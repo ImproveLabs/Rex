@@ -178,6 +178,26 @@ internal func isStoredBinding(_ binding: PatternBindingSyntax) -> Bool {
     }
 }
 
+/// The binding's own type annotation, or the trailing annotation shared with preceding bindings.
+internal func resolvedTypeAnnotation(
+  of binding: PatternBindingSyntax,
+  in varDecl: VariableDeclSyntax
+) -> TypeAnnotationSyntax? {
+  if let typeAnnotation = binding.typeAnnotation {
+    return typeAnnotation
+  }
+  var foundBinding = false
+  for candidate in varDecl.bindings {
+    if foundBinding, let typeAnnotation = candidate.typeAnnotation {
+      return typeAnnotation
+    }
+    if candidate.id == binding.id {
+      foundBinding = true
+    }
+  }
+  return nil
+}
+
 /// True if the type is written as an optional: `T?`, `T!`, or the explicit `Optional<T>`, also in
 /// parentheses (`(T?)`), which Swift treats as the same type. Used to decide argument requiredness (an
 /// optional parameter may be omitted) and record-field nullability.

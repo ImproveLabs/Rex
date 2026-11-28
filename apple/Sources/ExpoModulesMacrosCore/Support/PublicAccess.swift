@@ -15,10 +15,18 @@ internal func diagnoseNonPublicClass(
   guard !isLocal(context: context) else {
     return
   }
-  let accessModifier = classDecl.modifiers.first { accessLevelKeywords.contains($0.name.tokenKind) }
-  if let accessModifier,
-    [.keyword(.public), .keyword(.open)].contains(accessModifier.name.tokenKind)
-  {
+  let isInPublicExtension =
+    context.lexicalContext.first?.as(ExtensionDeclSyntax.self)?.modifiers.contains {
+      $0.detail == nil && $0.name.tokenKind == .keyword(.public)
+    } ?? false
+  let accessModifier = classDecl.modifiers.first {
+    $0.detail == nil && accessLevelKeywords.contains($0.name.tokenKind)
+  }
+  if let accessModifier {
+    if [.keyword(.public), .keyword(.open)].contains(accessModifier.name.tokenKind) {
+      return
+    }
+  } else if isInPublicExtension {
     return
   }
   let name = classDecl.name.text
@@ -29,7 +37,14 @@ internal func diagnoseNonPublicClass(
         "\(macroName) class '\(name)' should be public or open, so that the modules provider that autolinking generates in the app target can \(reason)",
         id: "\(idPrefix)-class-not-public"
       ),
-      fixIts: [makePublicFixIt(for: classDecl, replacing: accessModifier, idPrefix: idPrefix)]
+      fixIts: [
+        makePublicFixIt(
+          for: classDecl,
+          replacing: accessModifier,
+          inPublicExtension: isInPublicExtension,
+          idPrefix: idPrefix
+        )
+      ]
     )
   )
 }
@@ -47,13 +62,24 @@ private func isLocal(context: some MacroExpansionContext) -> Bool {
   }
 }
 
-/// The fix-it for a class that isn't public: replace its access modifier with `public`, or add `public` before
-/// its other modifiers.
+/// The fix-it for a class that isn't public: remove its narrowing access modifier when it lives
+/// directly inside a `public extension` (where `public` would be redundant), otherwise replace its
+/// access modifier with `public` or add `public` before its other modifiers.
 private func makePublicFixIt(
   for classDecl: ClassDeclSyntax,
   replacing accessModifier: DeclModifierSyntax?,
+  inPublicExtension: Bool,
   idPrefix: String
 ) -> FixIt {
+  if inPublicExtension, let accessModifier {
+    return FixIt(
+      message: PublicAccessFixItMessage(
+        "Remove '\(accessModifier.name.text)'",
+        id: "\(idPrefix)-class-remove-access"
+      ),
+      changes: removalChanges(of: accessModifier)
+    )
+  }
   let message = PublicAccessFixItMessage("Make the class 'public'", id: "\(idPrefix)-class-insert-public")
   if let accessModifier {
     let newModifier = accessModifier.with(\.name, accessModifier.name.with(\.tokenKind, .keyword(.public)))

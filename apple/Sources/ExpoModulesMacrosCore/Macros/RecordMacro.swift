@@ -731,26 +731,6 @@ private func unsetPrivatePropertyDiagnostics(of declaration: some DeclGroupSynta
   return diagnostics
 }
 
-/// The binding's own type annotation, or the trailing annotation shared with preceding bindings.
-private func resolvedTypeAnnotation(
-  of binding: PatternBindingSyntax,
-  in varDecl: VariableDeclSyntax
-) -> TypeAnnotationSyntax? {
-  if let typeAnnotation = binding.typeAnnotation {
-    return typeAnnotation
-  }
-  var foundBinding = false
-  for candidate in varDecl.bindings {
-    if foundBinding, let typeAnnotation = candidate.typeAnnotation {
-      return typeAnnotation
-    }
-    if candidate.id == binding.id {
-      foundBinding = true
-    }
-  }
-  return nil
-}
-
 /// The error for a `let` property with a default value, attached to the `let` keyword and carrying a
 /// fix-it that replaces it with `var`. The default still applies when JavaScript omits the property.
 private func letWithDefaultDiagnostic(for varDecl: VariableDeclSyntax, name: String) -> Diagnostic {

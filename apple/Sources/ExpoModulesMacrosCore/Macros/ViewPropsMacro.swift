@@ -1224,24 +1224,6 @@ private func unsetPrivatePropertyDiagnostics(of varDecl: VariableDeclSyntax) -> 
   }
 }
 
-/// The binding's own type annotation, or the trailing annotation shared with preceding bindings.
-private func resolvedTypeAnnotation(
-  of binding: PatternBindingSyntax,
-  in varDecl: VariableDeclSyntax
-) -> TypeAnnotationSyntax? {
-  if let typeAnnotation = binding.typeAnnotation {
-    return typeAnnotation
-  }
-  var foundBinding = false
-  for candidate in varDecl.bindings {
-    if foundBinding, let typeAnnotation = candidate.typeAnnotation {
-      return typeAnnotation
-    }
-    foundBinding = candidate.id == binding.id
-  }
-  return nil
-}
-
 /// True if the function type returns `Void`, written as `Void`, `Swift.Void` or `()`, in any number
 /// of enclosing parentheses, such as `(Void)` or `((()))`.
 private func returnsVoid(_ functionType: FunctionTypeSyntax) -> Bool {

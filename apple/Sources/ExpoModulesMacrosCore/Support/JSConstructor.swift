@@ -23,7 +23,7 @@ internal struct JSConstructor {
 
   /// The body statements, indented with `indent`: arity guard (exact when every parameter is required,
   /// otherwise a range check), per-argument decode through `JavaScriptDecodable.decode` on a zero-copy
-  /// `arguments.unownedValue(at:)` (the arity guard proves each index is in bounds) or a wrapper for a
+  /// `arguments.borrowedValue(at:)` (the arity guard proves each index is in bounds) or a wrapper for a
   /// closure argument, then `return [try] <Type>(label: arg0, ...)`. When a trailing run of parameters
   /// is omittable, the call branches on `arguments.count` so omitted trailing slots are never indexed.
   private func bodyStatements(typeName: String, functionName: String, indent: String) -> String {
@@ -65,7 +65,7 @@ internal struct JSConstructor {
     return argumentDecodeStatements(
       type: parameters[index].type,
       into: "arg\(index)",
-      from: "arguments.unownedValue(at: \(index))"
+      from: "arguments.borrowedValue(at: \(index))"
     )
   }
 

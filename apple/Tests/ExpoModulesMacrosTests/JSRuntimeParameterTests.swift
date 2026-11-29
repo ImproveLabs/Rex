@@ -64,11 +64,11 @@ struct JSRuntimeParameterTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("makeFunction") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("makeFunction") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "makeFunction", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.makeFunction(arg0, in: runtime)
               try JavaScriptFunction.encode(value, into: result, in: runtime)
             }
@@ -103,16 +103,16 @@ struct JSRuntimeParameterTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("install") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("install") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "install", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 self.install(arg0, runtime: runtime)
               default:
-                let arg1 = try Bool.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Bool.decode(arguments.borrowedValue(at: 1), in: runtime)
                 self.install(arg0, global: arg1, runtime: runtime)
               }
             }
@@ -160,7 +160,7 @@ struct JSRuntimeParameterTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("make") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("make") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "make", received: arguments.count, required: 0, maximum: 0))
               }
@@ -174,7 +174,7 @@ struct JSRuntimeParameterTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Cache(name: arg0, in: runtime)
           }
         }
@@ -201,11 +201,11 @@ struct JSRuntimeParameterTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("observe") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("observe") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "observe", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (String) -> Void = { @Sendable p0 in
                 arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -270,7 +270,7 @@ struct JSRuntimeParameterTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Shape", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Shape(name: arg0, in: runtime)
           }
         }
@@ -305,7 +305,7 @@ struct JSRuntimeParameterTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Circle", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try Double.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Circle(radius: arg0, in: runtime)
           }
         }

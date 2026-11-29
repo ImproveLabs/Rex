@@ -285,12 +285,12 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("merge") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("merge") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: ImageRef.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "merge", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try SharedRef<UIImage>.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try SharedRef<UIImage>.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = _self.merge(arg0)
               try SharedRef<UIImage>.encode(value, into: result, in: runtime)
             }
@@ -305,7 +305,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "ImageRef", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try SharedRef<UIImage>.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try SharedRef<UIImage>.decode(arguments.borrowedValue(at: 0), in: runtime)
             return ImageRef(image: arg0)
           }
 
@@ -461,7 +461,7 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: ImageRef.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
@@ -480,7 +480,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "ImageRef", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             return ImageRef(path: arg0)
           }
         }
@@ -524,7 +524,7 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Thumbnail.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
@@ -534,7 +534,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             constructor.defineProperty("clearCache", descriptor: .init(configurable: true, enumerable: true, writable: true))
-            constructor.setProperty("clearCache") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("clearCache") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "clearCache", received: arguments.count, required: 0, maximum: 0))
               }
@@ -654,7 +654,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           open override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("area") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("area") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Shape.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "area", received: arguments.count, required: 0, maximum: 0))
@@ -666,7 +666,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           open override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("unit") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("unit") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "unit", received: arguments.count, required: 0, maximum: 0))
               }
@@ -714,12 +714,12 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = _self.get(arg0)
               try String?.encode(value, into: result, in: runtime)
             }
@@ -762,7 +762,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("loadAsync") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("loadAsync") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAsync", received: arguments.count, required: 0, maximum: 0))
@@ -813,16 +813,16 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let ownerDescriptor = runtime.createObject()
             ownerDescriptor.setProperty("enumerable", value: true)
-            ownerDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            ownerDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try SomeType?.encode(_self.owner, into: result, in: runtime)
             }
-            ownerDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            ownerDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "owner", received: arguments.count, required: 1, maximum: 1))
               }
-              _self.owner = try SomeType?.decode(arguments.unownedValue(at: 0), in: runtime)
+              _self.owner = try SomeType?.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             prototype.defineProperty("owner", descriptor: ownerDescriptor)
           }
@@ -872,7 +872,7 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
@@ -927,7 +927,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Cache(name: arg0)
           }
         }
@@ -975,7 +975,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try Point.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try Point.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Cache(origin: arg0)
           }
 
@@ -1029,7 +1029,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try JavaScriptValue.decodeAnyDictionary(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try JavaScriptValue.decodeAnyDictionary(arguments.borrowedValue(at: 0), in: runtime)
             return Cache(config: arg0)
           }
         }
@@ -1077,12 +1077,12 @@ struct SharedObjectMacroTests {
             guard arguments.count >= 1 && arguments.count <= 2 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 2))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             switch arguments.count {
             case 1:
               return try Cache(name: arg0, in: runtime)
             default:
-              let arg1 = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg1 = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
               return try Cache(name: arg0, maxSize: arg1, in: runtime)
             }
           }
@@ -1130,18 +1130,18 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = _self.get(arg0)
               try String?.encode(value, into: result, in: runtime)
             }
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
@@ -1157,7 +1157,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Cache(name: arg0)
           }
         }
@@ -1198,11 +1198,11 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("open") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("open") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "open", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = Cache.open(arg0)
               try Cache.encode(value, into: result, in: runtime)
             }
@@ -1251,11 +1251,11 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("warmUp") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("warmUp") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "warmUp", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { _ in
                 try await Cache.warmUp(arg0)
                 return .undefined()
@@ -1302,14 +1302,14 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sharedDescriptor = runtime.createObject()
             sharedDescriptor.setProperty("enumerable", value: true)
-            sharedDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sharedDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Int.encode(Cache.shared, into: result, in: runtime)
             }
-            sharedDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sharedDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "shared", received: arguments.count, required: 1, maximum: 1))
               }
-              Cache.shared = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              Cache.shared = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             constructor.defineProperty("shared", descriptor: sharedDescriptor)
           }
@@ -1352,12 +1352,12 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = _self.get(arg0)
               try String?.encode(value, into: result, in: runtime)
             }
@@ -1365,11 +1365,11 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = Cache.get(arg0)
               try String?.encode(value, into: result, in: runtime)
             }
@@ -1420,14 +1420,14 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
             let countDescriptor = runtime.createObject()
             countDescriptor.setProperty("enumerable", value: true)
-            countDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            countDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try Int.encode(_self.count, into: result, in: runtime)
             }
@@ -1438,7 +1438,7 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Int.encode(Cache.size, into: result, in: runtime)
             }
             constructor.defineProperty("size", descriptor: sizeDescriptor)
@@ -1487,18 +1487,18 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("resize") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("resize") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "resize", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value: Bool
               switch arguments.count {
               case 1:
                 value = _self.resize(width: arg0)
               default:
-                let arg1 = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
                 value = _self.resize(width: arg0, height: arg1)
               }
               try Bool.encode(value, into: result, in: runtime)
@@ -1544,16 +1544,16 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let nameDescriptor = runtime.createObject()
             nameDescriptor.setProperty("enumerable", value: true)
-            nameDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            nameDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try String.encode(_self.name, into: result, in: runtime)
             }
-            nameDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            nameDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "name", received: arguments.count, required: 1, maximum: 1))
               }
-              _self.name = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              _self.name = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             prototype.defineProperty("name", descriptor: nameDescriptor)
           }
@@ -1595,7 +1595,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.defineLazyProperty("size", options: [.enumerable]) { (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> Int in
+            prototype.defineLazyProperty("size", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               return _self.size
             }
@@ -1643,7 +1643,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.defineLazyProperty("size", options: [.enumerable]) { (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> Int in
+            prototype.defineLazyProperty("size", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               return _self.size
             }
@@ -1651,7 +1651,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.defineLazyProperty("limit", options: [.enumerable]) { (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> Int in
+            constructor.defineLazyProperty("limit", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
               Cache.limit
             }
           }
@@ -1689,7 +1689,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.defineLazyProperty("origin", options: [.enumerable]) { (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
+            prototype.defineLazyProperty("origin", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
               return try JavaScriptValue.encoding(in: runtime) { slot in
                 try JavaScriptValue.encodeTuple(_self.origin as (Int, Int), labels: ["x", "y"], into: slot, in: runtime)
@@ -1734,7 +1734,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("clear") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("clear") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "clear", received: arguments.count, required: 0, maximum: 0))
@@ -1838,7 +1838,7 @@ struct SharedObjectMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try MyRecord.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try MyRecord.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Cache(config: arg0)
           }
 
@@ -1896,7 +1896,7 @@ struct SharedObjectMacroTests {
             case 0:
               return Cache(config: nil)
             default:
-              let arg0 = try MyRecord?.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try MyRecord?.decode(arguments.borrowedValue(at: 0), in: runtime)
               return Cache(config: arg0)
             }
           }
@@ -1940,7 +1940,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("resolve") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("resolve") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "resolve", received: arguments.count, required: 0, maximum: 1))
@@ -1950,7 +1950,7 @@ struct SharedObjectMacroTests {
               case 0:
                 value = _self.resolve(nil)
               default:
-                let arg0 = try MyRecord?.decode(arguments.unownedValue(at: 0), in: runtime)
+                let arg0 = try MyRecord?.decode(arguments.borrowedValue(at: 0), in: runtime)
                 value = _self.resolve(arg0)
               }
               try MyRecord?.encode(value, into: result, in: runtime)
@@ -2000,7 +2000,7 @@ struct SharedObjectMacroTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("default") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("default") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: `Type`.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "default", received: arguments.count, required: 0, maximum: 0))
@@ -2051,16 +2051,16 @@ struct SharedObjectMacroTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
-            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
               try JavaScriptValue.encodeTuple(_self.size as (Double, Double), labels: ["width", "height"], into: result, in: runtime)
             }
-            sizeDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            sizeDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "size", received: arguments.count, required: 1, maximum: 1))
               }
-              _self.size = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), labels: ["width", "height"], as: Double.self, Double.self, in: runtime)
+              _self.size = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 0), labels: ["width", "height"], as: Double.self, Double.self, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
           }
@@ -2126,7 +2126,7 @@ struct ExpoModuleClassesTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("fetch") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("fetch") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetch", received: arguments.count, required: 0, maximum: 0))
@@ -2180,21 +2180,21 @@ struct ExpoModuleClassesTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("readSync") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("readSync") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Document.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "readSync", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = try _self.read(arg0)
               try String.encode(value, into: result, in: runtime)
             }
-            prototype.setProperty("read") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("read") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Document.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "read", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = try await { @concurrent () async throws -> String in
                   try _self.read(arg0)
@@ -2208,19 +2208,19 @@ struct ExpoModuleClassesTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("exists") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("exists") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "exists", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = Document.exists(arg0)
               try Bool.encode(value, into: result, in: runtime)
             }
-            constructor.setProperty("existsAsync") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("existsAsync") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "existsAsync", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = await { @concurrent () async -> Bool in
                   Document.exists(arg0)
@@ -2259,7 +2259,7 @@ struct ExpoModuleClassesTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("ping") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("ping") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "ping", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2502,7 +2502,7 @@ struct ExpoModuleClassesTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("constructor") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("constructor") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Player.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "constructor", received: arguments.count, required: 0, maximum: 0))
@@ -2513,7 +2513,7 @@ struct ExpoModuleClassesTests {
 
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("constructor") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("constructor") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "constructor", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2521,7 +2521,7 @@ struct ExpoModuleClassesTests {
             }
             let prototypeDescriptor = runtime.createObject()
             prototypeDescriptor.setProperty("enumerable", value: true)
-            prototypeDescriptor.setProperty("get") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototypeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Int.encode(Player.prototype, into: result, in: runtime)
             }
             constructor.defineProperty("prototype", descriptor: prototypeDescriptor)
@@ -2596,7 +2596,7 @@ struct ExpoModuleClassesTests {
           @JavaScriptActor
           public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             constructor.defineProperty("name", descriptor: .init(configurable: true, enumerable: true, writable: true))
-            constructor.setProperty("name") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("name") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "name", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2604,7 +2604,7 @@ struct ExpoModuleClassesTests {
               try String.encode(value, into: result, in: runtime)
             }
             constructor.defineProperty("length", descriptor: .init(configurable: true, enumerable: true, writable: true))
-            constructor.setProperty("length") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("length") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "length", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2612,7 +2612,7 @@ struct ExpoModuleClassesTests {
               try Int.encode(value, into: result, in: runtime)
             }
             constructor.defineProperty("arguments", descriptor: .init(configurable: true, enumerable: true, writable: true))
-            constructor.setProperty("arguments") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("arguments") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "arguments", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2620,7 +2620,7 @@ struct ExpoModuleClassesTests {
               try [String].encode(value, into: result, in: runtime)
             }
             constructor.defineProperty("caller", descriptor: .init(configurable: true, enumerable: true, writable: true))
-            constructor.setProperty("caller") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("caller") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "caller", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2737,7 +2737,7 @@ struct ExpoModuleClassesTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Canvas", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), as: Int.self, Int.self, in: runtime)
+            let arg0 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 0), as: Int.self, Int.self, in: runtime)
             return Canvas(size: arg0)
           }
         }

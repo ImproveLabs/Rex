@@ -429,17 +429,17 @@ private func memberwiseInit(properties: [RecordProperty]) -> DeclSyntax {
     """
 }
 
-/// `from(object:appContext:)`, which forwards to the record's own unowned `decode(_:in:)` witness (see
+/// `from(object:appContext:)`, which forwards to the record's own borrowed `decode(_:in:)` witness (see
 /// `javaScriptCodableWitnesses`), where the property reads are.
 private func fromJSObjectFactory() -> DeclSyntax {
-  // The record declares only the unowned `decode`, so the call lends the value unowned. With an owning
+  // The record declares only the borrowed `decode`, so the call lends the value. With an owning
   // value it would reach an owning `decode` default, and `Record`'s converts through this factory.
   return """
     @JavaScriptActor
     public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
       let runtime = try appContext.runtime
-      return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-        return try decode(unownedValue, in: runtime)
+      return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+        return try decode(borrowedValue, in: runtime)
       }
     }
     """
@@ -508,7 +508,7 @@ private func factoryBody(properties: [RecordProperty], fieldLocals: [String], re
 }
 
 /// Per-property read statements, each producing a `let <field>` from the property of the JS object.
-/// The property is lent to a closure as a `JavaScriptUnownedValue` and decoded there the same way as
+/// The property is lent to a closure as a `JavaScriptBorrowedValue` and decoded there the same way as
 /// a `@JS` argument (see `decodeCall`), so the read doesn't allocate a `JavaScriptValue`. Only the
 /// generic free-form decode copies the value into one.
 private func jsObjectReadLines(
@@ -559,7 +559,9 @@ private func jsObjectReadLines(
     }
 
     let propName = propNameArgument(for: property, at: index, cached: cachesPropNames, propNamesLocal: names.propNames)
-    lines.append("  let \(names.fields[index]) = try \(names.object).withUnownedProperty(\(propName)) { \(valueVar) in")
+    lines.append(
+      "  let \(names.fields[index]) = try \(names.object).withBorrowedProperty(\(propName)) { \(valueVar) in"
+    )
     lines.append(contentsOf: aliasLines)
     if property.isRequired {
       lines.append("    guard !\(valueVar).isUndefined() else {")
@@ -610,7 +612,7 @@ private func toObjectMethod() -> DeclSyntax {
 /// `decode` reads each property off the JS object into a local, then constructs the record through the
 /// memberwise init. Required properties throw when undefined; defaulted properties fall back to the
 /// property's declared default (inlined) when undefined; optional properties become `nil` when
-/// undefined/null. It's the unowned overload: an owning value decodes through `JavaScriptDecodable`'s
+/// undefined/null. It's the borrowed overload: an owning value decodes through `JavaScriptDecodable`'s
 /// default, which forwards to it. `encode` builds the JS object, writing each property. Its parameter
 /// names the type, because a class can't take `Self` as a parameter type. `encode(_:into:in:)` builds
 /// the same object and moves it into the slot (an array element, an argument or a result), with no
@@ -656,7 +658,7 @@ private func javaScriptCodableWitnesses(
   return [
     """
     @JavaScriptActor
-    public static func decode(_ \(raw: decodeNames.value): borrowing JavaScriptUnownedValue, in \(raw: decodeNames.runtime): borrowing JavaScriptRuntime) throws -> Self {
+    public static func decode(_ \(raw: decodeNames.value): borrowing JavaScriptBorrowedValue, in \(raw: decodeNames.runtime): borrowing JavaScriptRuntime) throws -> Self {
     \(raw: decodeBody)
     }
     """,
@@ -776,7 +778,7 @@ private func propNamesLookupLines(
   ]
 }
 
-/// The first argument of the `withUnownedProperty` and `setProperty` calls for the property at `index`:
+/// The first argument of the `withBorrowedProperty` and `setProperty` calls for the property at `index`:
 /// its name from `propNamesLocal`, or the key as a string literal when the record can't hold the cache key.
 private func propNameArgument(
   for property: RecordProperty,

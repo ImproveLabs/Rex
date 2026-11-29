@@ -64,7 +64,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -157,7 +157,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -250,7 +250,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if [[Int]].decodableKinds.contains(kind) {
               do {
@@ -359,7 +359,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if Point.decodableKinds.contains(kind) {
               do {
@@ -492,7 +492,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if Int.decodableKinds.contains(kind) {
               do {
@@ -583,7 +583,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if Bool.decodableKinds.contains(kind) {
               do {
@@ -680,7 +680,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if MyRecord?.decodableKinds.contains(kind) {
               do {
@@ -765,7 +765,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -836,7 +836,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -907,7 +907,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -1135,7 +1135,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -1252,7 +1252,7 @@ struct UnionMacroTests {
             }
 
             @JavaScriptActor
-            public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+            public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
               let kind = JavaScriptValueKinds(of: value)
               if Int.decodableKinds.contains(kind) {
                 do {
@@ -1424,7 +1424,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if JavaScriptValueKinds.object.contains(kind) {
               do {
@@ -1542,7 +1542,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if Int.decodableKinds.contains(kind) {
               do {
@@ -1768,7 +1768,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if Int.decodableKinds.contains(kind) {
               do {
@@ -1902,7 +1902,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String.decodableKinds.contains(kind) {
               do {
@@ -2150,7 +2150,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String?.decodableKinds.contains(kind) {
               do {
@@ -2383,7 +2383,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             typealias _Payload0 = URL
             let kind = JavaScriptValueKinds(of: value)
             if _Payload0.decodableKinds.contains(kind) {
@@ -2488,7 +2488,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             typealias _Payload1 = Point
             typealias _Payload2 = Extra
             let kind = JavaScriptValueKinds(of: value)
@@ -2676,7 +2676,7 @@ struct UnionMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
             if String?.decodableKinds.contains(kind) {
               do {

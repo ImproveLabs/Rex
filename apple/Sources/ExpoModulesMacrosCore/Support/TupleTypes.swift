@@ -25,7 +25,7 @@ internal enum TupleConversion {
   indirect case dictionary(value: TupleConversion)
 
   /// The decode expression, as it appears after `try`, for a value read from `valueExpression` (a
-  /// `JavaScriptUnownedValue`). A tuple whose elements all conform passes the element types; any other
+  /// `JavaScriptBorrowedValue`). A tuple whose elements all conform passes the element types; any other
   /// tuple and every container pass closures, which take the value and the runtime as parameters that
   /// shadow the outer ones, so a closure captures nothing.
   func decodeExpression(of valueExpression: String, in runtime: String = "runtime") -> String {

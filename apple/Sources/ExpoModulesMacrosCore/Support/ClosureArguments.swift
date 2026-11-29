@@ -94,7 +94,7 @@ internal struct JSClosureType {
 }
 
 /// The statements that bind `name` to the native value of a `@JS` argument read from
-/// `valueExpression` (a `JavaScriptUnownedValue`). A closure gets a wrapper around the JS function,
+/// `valueExpression` (a `JavaScriptBorrowedValue`). A closure gets a wrapper around the JS function,
 /// and every other type decodes through `decodeCall`.
 internal func argumentDecodeStatements(
   type: TypeSyntax,

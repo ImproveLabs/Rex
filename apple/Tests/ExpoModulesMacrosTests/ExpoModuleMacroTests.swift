@@ -171,11 +171,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("greet") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("greet") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "greet", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.greet(name: arg0)
               try String.encode(value, into: result, in: runtime)
             }
@@ -204,12 +204,12 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("add") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("add") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "add", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try Double.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try Double.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg0 = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try Double.decode(arguments.borrowedValue(at: 1), in: runtime)
               let value = self.add(arg0, to: arg1)
               try Double.encode(value, into: result, in: runtime)
             }
@@ -238,17 +238,17 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("resize") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("resize") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "resize", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value: Bool
               switch arguments.count {
               case 1:
                 value = self.resize(width: arg0)
               default:
-                let arg1 = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
                 value = self.resize(width: arg0, height: arg1)
               }
               try Bool.encode(value, into: result, in: runtime)
@@ -278,16 +278,16 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("tag") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("tag") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "tag", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 self.tag(name: arg0, note: nil)
               default:
-                let arg1 = try String?.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try String?.decode(arguments.borrowedValue(at: 1), in: runtime)
                 self.tag(name: arg0, note: arg1)
               }
             }
@@ -316,7 +316,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("ping") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("ping") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "ping", received: arguments.count, required: 0, maximum: 1))
               }
@@ -325,7 +325,7 @@ struct ExpoModuleMacroTests {
               case 0:
                 value = self.ping()
               default:
-                let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+                let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
                 value = self.ping(times: arg0)
               }
               try Int.encode(value, into: result, in: runtime)
@@ -355,12 +355,12 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("transform") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("transform") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "transform", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try MyRecord.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg0 = try MyRecord.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
               let value = self.transform(value: arg0, count: arg1)
               try [MyRecord].encode(value, into: result, in: runtime)
             }
@@ -395,16 +395,16 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("tag") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("tag") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "tag", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 self.tag(name: arg0, note: nil)
               default:
-                let arg1 = try (String?).decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try (String?).decode(arguments.borrowedValue(at: 1), in: runtime)
                 self.tag(name: arg0, note: arg1)
               }
             }
@@ -433,13 +433,13 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("group") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("group") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 3 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "group", received: arguments.count, required: 3, maximum: 3))
               }
-              let arg0 = try [[Int]].decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try [String: Double]?.decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg2 = try Set<Bool>.decode(arguments.unownedValue(at: 2), in: runtime)
+              let arg0 = try [[Int]].decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try [String: Double]?.decode(arguments.borrowedValue(at: 1), in: runtime)
+              let arg2 = try Set<Bool>.decode(arguments.borrowedValue(at: 2), in: runtime)
               let value = self.group(values: arg0, weights: arg1, flags: arg2)
               try Dictionary<String, Array<String?>>.encode(value, into: result, in: runtime)
             }
@@ -468,12 +468,12 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("index") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("index") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "index", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try [[MyRecord]].decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try [Int: String].decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg0 = try [[MyRecord]].decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try [Int: String].decode(arguments.borrowedValue(at: 1), in: runtime)
               let value = self.index(records: arg0, names: arg1)
               try Set<MyRecord>.encode(value, into: result, in: runtime)
             }
@@ -508,12 +508,12 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("merge") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("merge") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "merge", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try MyRecord.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try OtherRecord.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg0 = try MyRecord.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try OtherRecord.decode(arguments.borrowedValue(at: 1), in: runtime)
               let value = self.merge(primary: arg0, secondary: arg1)
               try MyRecord.encode(value, into: result, in: runtime)
             }
@@ -550,7 +550,7 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let cacheDescriptor = runtime.createObject()
             cacheDescriptor.setProperty("enumerable", value: true)
-            cacheDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            cacheDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try MyRecord.encode(self.cache, into: result, in: runtime)
             }
             object.defineProperty("cache", descriptor: cacheDescriptor)
@@ -585,11 +585,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("make") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("make") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "make", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.make(count: arg0)
               try MyRecord?.encode(value, into: result, in: runtime)
             }
@@ -654,7 +654,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("doReset") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("doReset") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "doReset", received: arguments.count, required: 0, maximum: 0))
               }
@@ -685,7 +685,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("doWork") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("doWork") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "doWork", received: arguments.count, required: 0, maximum: 0))
               }
@@ -719,11 +719,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("fetchValue") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fetchValue") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetchValue", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = try await self.fetchValue(key: arg0)
                 return try await runtime.execute {
@@ -761,7 +761,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("performWork") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("performWork") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "performWork", received: arguments.count, required: 0, maximum: 0))
               }
@@ -770,11 +770,11 @@ struct ExpoModuleMacroTests {
                 return .undefined()
               }
             }
-            object.setProperty("fetchValue") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fetchValue") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetchValue", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = await self.fetchValue(key: arg0)
                 return try await runtime.execute {
@@ -807,11 +807,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("find") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("find") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "find", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 return { runtime in
@@ -821,7 +821,7 @@ struct ExpoModuleMacroTests {
                   }
                 }
               default:
-                let arg1 = try Int?.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Int?.decode(arguments.borrowedValue(at: 1), in: runtime)
                 return { runtime in
                   let result = try await self.find(key: arg0, limit: arg1)
                   return try await runtime.execute {
@@ -857,7 +857,7 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let statusDescriptor = runtime.createObject()
             statusDescriptor.setProperty("enumerable", value: true)
-            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try String.encode(self.status, into: result, in: runtime)
             }
             object.defineProperty("status", descriptor: statusDescriptor)
@@ -886,7 +886,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("config", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
+            object.defineLazyProperty("config", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
               self.config
             }
           }
@@ -920,7 +920,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("token", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
+            object.defineLazyProperty("token", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
               self.cachedToken.toJavaScriptValue(in: runtime)
             }
           }
@@ -948,7 +948,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("info", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
+            object.defineLazyProperty("info", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
               try JavaScriptValue.encodeAnyDictionary(self.info, in: runtime)
             }
           }
@@ -980,7 +980,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("cache", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
+            object.defineLazyProperty("cache", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
               self.cache
             }
           }
@@ -1018,7 +1018,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("cacheDir", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> String in
+            object.defineLazyProperty("cacheDir", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> String in
               self.cacheDir
             }
           }
@@ -1050,7 +1050,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("config", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
+            object.defineLazyProperty("config", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
               self.loadedConfig
             }
           }
@@ -1088,7 +1088,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("config", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
+            object.defineLazyProperty("config", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> MyRecord in
               try self.config
             }
           }
@@ -1122,7 +1122,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("version") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("version") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "version", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1171,10 +1171,10 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("version", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> String in
+            object.defineLazyProperty("version", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> String in
               self.version
             }
-            object.defineLazyProperty("count", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> Int in
+            object.defineLazyProperty("count", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
               self.count
             }
           }
@@ -1224,7 +1224,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("name", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> String in
+            object.defineLazyProperty("name", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> String in
               self.name
             }
           }
@@ -1261,7 +1261,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.defineLazyProperty("token", options: [.enumerable]) { [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> String in
+            object.defineLazyProperty("token", options: [.enumerable]) { [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> String in
               self.token
             }
           }
@@ -1300,14 +1300,14 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let readyDescriptor = runtime.createObject()
             readyDescriptor.setProperty("enumerable", value: true)
-            readyDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            readyDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Bool.encode(self.ready, into: result, in: runtime)
             }
-            readyDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            readyDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "ready", received: arguments.count, required: 1, maximum: 1))
               }
-              self.ready = try Bool.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.ready = try Bool.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             object.defineProperty("ready", descriptor: readyDescriptor)
           }
@@ -1337,14 +1337,14 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let configDescriptor = runtime.createObject()
             configDescriptor.setProperty("enumerable", value: true)
-            configDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            configDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try MyRecord.encode(self.config, into: result, in: runtime)
             }
-            configDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            configDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "config", received: arguments.count, required: 1, maximum: 1))
               }
-              self.config = try MyRecord.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.config = try MyRecord.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             object.defineProperty("config", descriptor: configDescriptor)
           }
@@ -1380,14 +1380,14 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let configDescriptor = runtime.createObject()
             configDescriptor.setProperty("enumerable", value: true)
-            configDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            configDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try MyRecord?.encode(self.config, into: result, in: runtime)
             }
-            configDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            configDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "config", received: arguments.count, required: 1, maximum: 1))
               }
-              self.config = try MyRecord?.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.config = try MyRecord?.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             object.defineProperty("config", descriptor: configDescriptor)
           }
@@ -1430,17 +1430,17 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("greet") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("greet") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "greet", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.greet(name: arg0)
               try String.encode(value, into: result, in: runtime)
             }
             let statusDescriptor = runtime.createObject()
             statusDescriptor.setProperty("enumerable", value: true)
-            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try String.encode(self.status, into: result, in: runtime)
             }
             object.defineProperty("status", descriptor: statusDescriptor)
@@ -1469,11 +1469,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = try await self.load(url: arg0)
                 return try await runtime.execute {
@@ -1506,11 +1506,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAsync", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = try await self.load(url: arg0)
                 return try await runtime.execute {
@@ -1542,19 +1542,19 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("textSync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("textSync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "textSync", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = try self.text(path: arg0)
               try String.encode(value, into: result, in: runtime)
             }
-            object.setProperty("text") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("text") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "text", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = try await { @concurrent () async throws -> String in
                   try self.text(path: arg0)
@@ -1588,24 +1588,24 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("write") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("write") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "write", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 self.write(arg0)
               default:
-                let arg1 = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
                 self.write(arg0, level: arg1)
               }
             }
-            object.setProperty("writeAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("writeAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "writeAsync", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 return { _ in
@@ -1615,7 +1615,7 @@ struct ExpoModuleMacroTests {
                   return .undefined()
                 }
               default:
-                let arg1 = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
                 return { _ in
                   await { @concurrent () async in
                     self.write(arg0, level: arg1)
@@ -1648,7 +1648,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1702,7 +1702,7 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let statusDescriptor = runtime.createObject()
             statusDescriptor.setProperty("enumerable", value: true)
-            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try String.encode(self.status, into: result, in: runtime)
             }
             object.defineProperty("status", descriptor: statusDescriptor)
@@ -1738,7 +1738,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1784,13 +1784,13 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
               self.load()
             }
-            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1801,13 +1801,13 @@ struct ExpoModuleMacroTests {
                 return .undefined()
               }
             }
-            object.setProperty("save") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("save") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "save", received: arguments.count, required: 0, maximum: 0))
               }
               self.save()
             }
-            object.setProperty("saveAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("saveAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "saveAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1853,13 +1853,13 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
               self.load()
             }
-            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1904,11 +1904,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptObject.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try JavaScriptObject.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { _ in
                 await self.load(arg0)
                 return .undefined()
@@ -1955,7 +1955,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("read") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("read") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "read", received: arguments.count, required: 0, maximum: 1))
               }
@@ -1963,11 +1963,11 @@ struct ExpoModuleMacroTests {
               case 0:
                 self.read(value: nil)
               default:
-                let arg0 = try JavaScriptValue?.decode(arguments.unownedValue(at: 0), in: runtime)
+                let arg0 = try JavaScriptValue?.decode(arguments.borrowedValue(at: 0), in: runtime)
                 self.read(value: arg0)
               }
             }
-            object.setProperty("readAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("readAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "readAsync", received: arguments.count, required: 0, maximum: 1))
               }
@@ -1980,7 +1980,7 @@ struct ExpoModuleMacroTests {
                   return .undefined()
                 }
               default:
-                let arg0 = try JavaScriptValue?.decode(arguments.unownedValue(at: 0), in: runtime)
+                let arg0 = try JavaScriptValue?.decode(arguments.borrowedValue(at: 0), in: runtime)
                 return { _ in
                   await { @concurrent () async in
                     self.read(value: arg0)
@@ -2034,18 +2034,18 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("update") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("update") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "update", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptObject.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try JavaScriptObject.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.update(arg0)
             }
-            object.setProperty("store") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("store") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "store", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptValue.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try JavaScriptValue.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { _ in
                 await self.store(arg0)
                 return .undefined()
@@ -2099,31 +2099,31 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("batch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("batch") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 4 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "batch", received: arguments.count, required: 4, maximum: 4))
               }
-              let arg0 = try [JavaScriptObject].decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try [String: JavaScriptValue?].decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg2 = try Set<JavaScriptArray>.decode(arguments.unownedValue(at: 2), in: runtime)
-              let arg3 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 3), labels: ["id", "value"], as: String.self, JavaScriptFunction.self, in: runtime)
+              let arg0 = try [JavaScriptObject].decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try [String: JavaScriptValue?].decode(arguments.borrowedValue(at: 1), in: runtime)
+              let arg2 = try Set<JavaScriptArray>.decode(arguments.borrowedValue(at: 2), in: runtime)
+              let arg3 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 3), labels: ["id", "value"], as: String.self, JavaScriptFunction.self, in: runtime)
               return { _ in
                 await self.batch(items: arg0, map: arg1, set: arg2, pair: arg3)
                 return .undefined()
               }
             }
-            object.setProperty("inspect") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("inspect") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "inspect", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.inspect(arg0)
             }
-            object.setProperty("inspectAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("inspectAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "inspectAsync", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { _ in
                 await { @concurrent () async in
                   self.inspect(arg0)
@@ -2216,7 +2216,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("fetch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fetch") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetch", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2227,7 +2227,7 @@ struct ExpoModuleMacroTests {
                 }
               }
             }
-            object.setProperty("fetchList") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fetchList") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetchList", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2238,7 +2238,7 @@ struct ExpoModuleMacroTests {
                 }
               }
             }
-            object.setProperty("compute") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("compute") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "compute", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2249,14 +2249,14 @@ struct ExpoModuleMacroTests {
                 }
               }
             }
-            object.setProperty("build") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("build") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "build", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.build()
               try JavaScriptValue.encodeTuple(value, into: result, in: runtime)
             }
-            object.setProperty("buildAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("buildAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "buildAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2350,18 +2350,18 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("make") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("make") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "make", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.make()
               try [JavaScriptObject].encode(value, into: result, in: runtime)
             }
-            object.setProperty("hold") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("hold") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "hold", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptRef<JavaScriptObject>.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try JavaScriptRef<JavaScriptObject>.decode(arguments.borrowedValue(at: 0), in: runtime)
               return { runtime in
                 let result = await self.hold(arg0)
                 return try await runtime.execute {
@@ -2452,13 +2452,13 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
               self.load()
             }
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2508,19 +2508,19 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
               self.load()
             }
-            object.setProperty("fetch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fetch") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetch", received: arguments.count, required: 0, maximum: 0))
               }
               self.fetch()
             }
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2565,13 +2565,13 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
               self.load()
             }
-            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("loadAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2614,7 +2614,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("compute") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("compute") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "compute", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2655,7 +2655,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("compute") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("compute") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "compute", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2755,7 +2755,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("compute") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("compute") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "compute", received: arguments.count, required: 0, maximum: 0))
               }
@@ -3073,13 +3073,13 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("move") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("move") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 3 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "move", received: arguments.count, required: 3, maximum: 3))
               }
-              let arg0 = try Point.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try Delta.decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg2 = try Tag.decode(arguments.unownedValue(at: 2), in: runtime)
+              let arg0 = try Point.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try Delta.decode(arguments.borrowedValue(at: 1), in: runtime)
+              let arg2 = try Tag.decode(arguments.borrowedValue(at: 2), in: runtime)
               self.move(point: arg0, by: arg1, tag: arg2)
             }
           }
@@ -3113,16 +3113,16 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("tag") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("tag") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "tag", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               switch arguments.count {
               case 1:
                 self.tag(name: arg0, note: nil)
               default:
-                let arg1 = try String?.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try String?.decode(arguments.borrowedValue(at: 1), in: runtime)
                 self.tag(name: arg0, note: arg1)
               }
             }
@@ -3151,11 +3151,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("store") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("store") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "store", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptValue.decodeAnyDictionary(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try JavaScriptValue.decodeAnyDictionary(arguments.borrowedValue(at: 0), in: runtime)
               self.store(config: arg0)
             }
           }
@@ -3223,11 +3223,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("swap") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("swap") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "swap", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), as: Int.self, String.self, in: runtime)
+              let arg0 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 0), as: Int.self, String.self, in: runtime)
               let value = self.swap(pair: arg0)
               try JavaScriptValue.encodeTuple(value, into: result, in: runtime)
             }
@@ -3256,12 +3256,12 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("move") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("move") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "move", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try Point.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 1), labels: ["x", "y"], as: Double.self, Double.self, in: runtime)
+              let arg0 = try Point.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 1), labels: ["x", "y"], as: Double.self, Double.self, in: runtime)
               let value = self.move(arg0, by: arg1)
               try JavaScriptValue.encodeTuple(value as (Point, Double), labels: ["point", "distance"], into: result, in: runtime)
             }
@@ -3301,7 +3301,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("select") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("select") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "select", received: arguments.count, required: 0, maximum: 1))
               }
@@ -3309,7 +3309,7 @@ struct ExpoModuleMacroTests {
               case 0:
                 self.select(nil)
               default:
-                let arg0 = try JavaScriptValue.decodeOptional(arguments.unownedValue(at: 0), in: runtime, wrapped: { value, runtime in
+                let arg0 = try JavaScriptValue.decodeOptional(arguments.borrowedValue(at: 0), in: runtime, wrapped: { value, runtime in
                     return try JavaScriptValue.decodeTuple(value, as: Int.self, Int.self, in: runtime)
                   })
                 self.select(arg0)
@@ -3317,16 +3317,16 @@ struct ExpoModuleMacroTests {
             }
             let selectionDescriptor = runtime.createObject()
             selectionDescriptor.setProperty("enumerable", value: true)
-            selectionDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            selectionDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try JavaScriptValue.encodeOptional(self.selection, into: result, in: runtime, wrapped: { value, slot, runtime in
                   try JavaScriptValue.encodeTuple(value as (Int, Int), labels: ["start", "end"], into: slot, in: runtime)
                 })
             }
-            selectionDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            selectionDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "selection", received: arguments.count, required: 1, maximum: 1))
               }
-              self.selection = try JavaScriptValue.decodeOptional(arguments.unownedValue(at: 0), in: runtime, wrapped: { value, runtime in
+              self.selection = try JavaScriptValue.decodeOptional(arguments.borrowedValue(at: 0), in: runtime, wrapped: { value, runtime in
                   return try JavaScriptValue.decodeTuple(value, labels: ["start", "end"], as: Int.self, Int.self, in: runtime)
                 })
             }
@@ -3356,11 +3356,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("lengths") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("lengths") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "lengths", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptValue.decodeArray(arguments.unownedValue(at: 0), in: runtime, element: { value, runtime in
+              let arg0 = try JavaScriptValue.decodeArray(arguments.borrowedValue(at: 0), in: runtime, element: { value, runtime in
                   return try JavaScriptValue.decodeTuple(value, labels: ["name", "range"], in: runtime, { value, runtime in
                       return try String.decode(value, in: runtime)
                     }, { value, runtime in
@@ -3405,11 +3405,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("transform") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("transform") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "transform", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable ((Int, Int)) throws -> (x: Int, y: Int) = { @Sendable p0 in
                 try arg0Callback.invokeBlocking(p0, argumentCount: 1, decoding: { value, runtime in
                     return try JavaScriptValue.decodeTuple(value, labels: ["x", "y"], as: Int.self, Int.self, in: runtime)
@@ -3446,11 +3446,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable ((Int, Int)) async -> Void = { @Sendable p0 in
                 do {
                   try await arg0Callback.invokeAsync(p0)
@@ -3509,32 +3509,32 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Point.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Point.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.load(arg0)
             }
-            object.setProperty("loadSize") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("loadSize") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadSize", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Size.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Size.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.load(arg0)
             }
-            object.setProperty("loadAt") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("loadAt") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAt", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Point.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Point.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.load(at: arg0)
             }
-            object.setProperty("save") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("save") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "save", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try MyRecord.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try MyRecord.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.save(arg0)
             }
           }
@@ -3588,14 +3588,14 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("merge") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("merge") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "merge", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try JavaScriptValue.decodeArray(arguments.unownedValue(at: 0), in: runtime, element: { value, runtime in
+              let arg0 = try JavaScriptValue.decodeArray(arguments.borrowedValue(at: 0), in: runtime, element: { value, runtime in
                   return try JavaScriptValue.decodeTuple(value, labels: ["start", "end"], as: Int.self, Point.self, in: runtime)
                 })
-              let arg1 = try Identifier.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg1 = try Identifier.decode(arguments.borrowedValue(at: 1), in: runtime)
               let value = self.merge(arg0, id: arg1)
               try JavaScriptValue.encodeOptional(value, into: result, in: runtime, wrapped: { value, slot, runtime in
                   try JavaScriptValue.encodeTuple(value as (Int, Point), labels: ["start", "end"], into: slot, in: runtime)
@@ -3649,15 +3649,15 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("use") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("use") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 5 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "use", received: arguments.count, required: 5, maximum: 5))
               }
-              let arg0 = try A.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try Loop.decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg2 = try Dependent.decode(arguments.unownedValue(at: 2), in: runtime)
-              let arg3 = try GenA.decode(arguments.unownedValue(at: 3), in: runtime)
-              let arg4 = try JavaScriptValue.decodeArray(arguments.unownedValue(at: 4), in: runtime, element: { value, runtime in
+              let arg0 = try A.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try Loop.decode(arguments.borrowedValue(at: 1), in: runtime)
+              let arg2 = try Dependent.decode(arguments.borrowedValue(at: 2), in: runtime)
+              let arg3 = try GenA.decode(arguments.borrowedValue(at: 3), in: runtime)
+              let arg4 = try JavaScriptValue.decodeArray(arguments.borrowedValue(at: 4), in: runtime, element: { value, runtime in
                   return try JavaScriptValue.decodeTuple(value, as: Int.self, Int.self, in: runtime)
                 })
               self.use(arg0, arg1, arg2, arg3, arg4)
@@ -3695,11 +3695,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("store") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("store") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "store", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try JavaScriptValue.decodeAnyDictionary(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try JavaScriptValue.decodeAnyDictionary(arguments.borrowedValue(at: 0), in: runtime)
               self.store(config: arg0)
             }
           }
@@ -3727,7 +3727,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("keep") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("keep") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "keep", received: arguments.count, required: 0, maximum: 1))
               }
@@ -3735,7 +3735,7 @@ struct ExpoModuleMacroTests {
               case 0:
                 self.keep(config: nil)
               default:
-                let arg0 = try arguments.unownedValue(at: 0).isUndefined() || arguments.unownedValue(at: 0).isNull() ? nil : JavaScriptValue.decodeAnyDictionary(arguments.unownedValue(at: 0), in: runtime)
+                let arg0 = try arguments.borrowedValue(at: 0).isUndefined() || arguments.borrowedValue(at: 0).isNull() ? nil : JavaScriptValue.decodeAnyDictionary(arguments.borrowedValue(at: 0), in: runtime)
                 self.keep(config: arg0)
               }
             }
@@ -3764,16 +3764,16 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("store") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("store") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "store", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try JavaScriptValue.decodeAny(arguments.unownedValue(at: 0).copied(in: runtime), as: [String: [Any]].self, in: runtime)
+              let arg0 = try JavaScriptValue.decodeAny(arguments.borrowedValue(at: 0).copied(in: runtime), as: [String: [Any]].self, in: runtime)
               switch arguments.count {
               case 1:
                 self.store(groups: arg0, rows: nil)
               default:
-                let arg1 = try JavaScriptValue.decodeAny(arguments.unownedValue(at: 1).copied(in: runtime), as: [[String: Any]]?.self, in: runtime)
+                let arg1 = try JavaScriptValue.decodeAny(arguments.borrowedValue(at: 1).copied(in: runtime), as: [[String: Any]]?.self, in: runtime)
                 self.store(groups: arg0, rows: arg1)
               }
             }
@@ -3802,12 +3802,12 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("inspect") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("inspect") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "inspect", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try JavaScriptValue.decodeAnyArray(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try JavaScriptValue.decodeAny(arguments.unownedValue(at: 1), in: runtime)
+              let arg0 = try JavaScriptValue.decodeAnyArray(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try JavaScriptValue.decodeAny(arguments.borrowedValue(at: 1), in: runtime)
               self.inspect(list: arg0, value: arg1)
             }
           }
@@ -3843,21 +3843,21 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.load()
               result.emplace(try JavaScriptValue.encodeAnyDictionary(value, in: runtime))
             }
-            object.setProperty("list") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("list") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "list", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.list()
               result.emplace(try JavaScriptValue.encodeAnyArray(value, in: runtime))
             }
-            object.setProperty("raw") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("raw") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "raw", received: arguments.count, required: 0, maximum: 0))
               }
@@ -3897,21 +3897,21 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("find") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("find") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "find", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.find()
               result.emplace(try JavaScriptValue.encodeAny(value as Any, in: runtime))
             }
-            object.setProperty("groups") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("groups") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "groups", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.groups()
               result.emplace(try JavaScriptValue.encodeAny(value as Any, in: runtime))
             }
-            object.setProperty("peek") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("peek") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "peek", received: arguments.count, required: 0, maximum: 0))
               }
@@ -3943,7 +3943,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("fetch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fetch") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetch", received: arguments.count, required: 0, maximum: 0))
               }
@@ -3985,26 +3985,26 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let metadataDescriptor = runtime.createObject()
             metadataDescriptor.setProperty("enumerable", value: true)
-            metadataDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            metadataDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               result.emplace(try JavaScriptValue.encodeAnyDictionary(self.metadata, in: runtime))
             }
-            metadataDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            metadataDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "metadata", received: arguments.count, required: 1, maximum: 1))
               }
-              self.metadata = try JavaScriptValue.decodeAnyDictionary(arguments.unownedValue(at: 0), in: runtime)
+              self.metadata = try JavaScriptValue.decodeAnyDictionary(arguments.borrowedValue(at: 0), in: runtime)
             }
             object.defineProperty("metadata", descriptor: metadataDescriptor)
             let groupsDescriptor = runtime.createObject()
             groupsDescriptor.setProperty("enumerable", value: true)
-            groupsDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            groupsDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               result.emplace(try JavaScriptValue.encodeAny(self.groups as Any, in: runtime))
             }
-            groupsDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            groupsDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "groups", received: arguments.count, required: 1, maximum: 1))
               }
-              self.groups = try JavaScriptValue.decodeAny(arguments.unownedValue(at: 0).copied(in: runtime), as: [String: [Any]]?.self, in: runtime)
+              self.groups = try JavaScriptValue.decodeAny(arguments.borrowedValue(at: 0).copied(in: runtime), as: [String: [Any]]?.self, in: runtime)
             }
             object.defineProperty("groups", descriptor: groupsDescriptor)
           }
@@ -4032,11 +4032,11 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("keyed") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("keyed") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "keyed", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try [Int: Any].decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try [Int: Any].decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.keyed(map: arg0)
               try Set<[String: Any]>.encode(value, into: result, in: runtime)
             }
@@ -4205,24 +4205,24 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("default") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("default") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "default", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.`default`(in: arg0)
               try Int.encode(value, into: result, in: runtime)
             }
             let `classDescriptor` = runtime.createObject()
             `classDescriptor`.setProperty("enumerable", value: true)
-            `classDescriptor`.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            `classDescriptor`.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Int.encode(self.`class`, into: result, in: runtime)
             }
-            `classDescriptor`.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            `classDescriptor`.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "class", received: arguments.count, required: 1, maximum: 1))
               }
-              self.`class` = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.`class` = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             object.defineProperty("class", descriptor: `classDescriptor`)
           }
@@ -4255,19 +4255,19 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("greet") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("greet") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "greet", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.greet(name: arg0)
               try String.encode(value, into: result, in: runtime)
             }
-            object.setProperty("greet") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("greet") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "greet", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
               let value = self.greet(times: arg0)
               try String.encode(value, into: result, in: runtime)
             }
@@ -4311,7 +4311,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("status") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("status") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "status", received: arguments.count, required: 0, maximum: 0))
               }
@@ -4320,7 +4320,7 @@ struct ExpoModuleMacroTests {
             }
             let statusDescriptor = runtime.createObject()
             statusDescriptor.setProperty("enumerable", value: true)
-            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            statusDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try String.encode(self.status, into: result, in: runtime)
             }
             object.defineProperty("status", descriptor: statusDescriptor)
@@ -4620,18 +4620,18 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("first") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("first") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "first", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try CustomA.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try CustomA.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.load(in: arg0)
             }
-            object.setProperty("second") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("second") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "second", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try CustomB.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try CustomB.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.load(in: arg0)
             }
           }
@@ -4672,16 +4672,16 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("apply") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("apply") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "apply", received: arguments.count, required: 1, maximum: 2))
               }
-              let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), labels: ["default", "class"], as: Int.self, String.self, in: runtime)
+              let arg0 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 0), labels: ["default", "class"], as: Int.self, String.self, in: runtime)
               switch arguments.count {
               case 1:
                 self.apply(arg0, note: nil)
               default:
-                let arg1 = try Swift.Optional<String>.decode(arguments.unownedValue(at: 1), in: runtime)
+                let arg1 = try Swift.Optional<String>.decode(arguments.borrowedValue(at: 1), in: runtime)
                 self.apply(arg0, note: arg1)
               }
             }
@@ -4727,7 +4727,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("greet") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("greet") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "greet", received: arguments.count, required: 0, maximum: 0))
               }
@@ -4779,14 +4779,14 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let onTapDescriptor = runtime.createObject()
             onTapDescriptor.setProperty("enumerable", value: true)
-            onTapDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            onTapDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try (() -> Void).encode(self.onTap, into: result, in: runtime)
             }
-            onTapDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            onTapDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "onTap", received: arguments.count, required: 1, maximum: 1))
               }
-              self.onTap = try (() -> Void).decode(arguments.unownedValue(at: 0), in: runtime)
+              self.onTap = try (() -> Void).decode(arguments.borrowedValue(at: 0), in: runtime)
             }
             object.defineProperty("onTap", descriptor: onTapDescriptor)
           }
@@ -4944,19 +4944,19 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("a") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("a") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "a", received: arguments.count, required: 0, maximum: 0))
               }
               self.a()
             }
-            object.setProperty("b") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("b") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "b", received: arguments.count, required: 0, maximum: 0))
               }
               self.b()
             }
-            object.setProperty("c") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("c") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "c", received: arguments.count, required: 0, maximum: 0))
               }
@@ -5017,14 +5017,14 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("neverThrows") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("neverThrows") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "neverThrows", received: arguments.count, required: 0, maximum: 0))
               }
               let value = self.neverThrows()
               try Int.encode(value, into: result, in: runtime)
             }
-            object.setProperty("maybeThrows") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("maybeThrows") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "maybeThrows", received: arguments.count, required: 0, maximum: 1))
               }
@@ -5033,7 +5033,7 @@ struct ExpoModuleMacroTests {
                 self.maybeThrows()
               default:
                 let arg0: (@Sendable (Int) throws -> Void)?
-                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
+                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.borrowedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     try arg0Callback.invokeBlocking(p0, argumentCount: 1) { _values, _arguments, _runtime in
                       try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -5045,13 +5045,13 @@ struct ExpoModuleMacroTests {
                 try self.maybeThrows(arg0)
               }
             }
-            object.setProperty("fail") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("fail") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fail", received: arguments.count, required: 0, maximum: 0))
               }
               try self.fail()
             }
-            object.setProperty("failAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("failAsync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "failAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -5061,7 +5061,7 @@ struct ExpoModuleMacroTests {
                 }()
               }
             }
-            object.setProperty("failNow") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("failNow") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "failNow", received: arguments.count, required: 0, maximum: 0))
               }
@@ -5101,7 +5101,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("direct") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("direct") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "direct", received: arguments.count, required: 0, maximum: 0))
               }
@@ -5110,7 +5110,7 @@ struct ExpoModuleMacroTests {
                 return .undefined()
               }
             }
-            object.setProperty("both") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("both") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "both", received: arguments.count, required: 0, maximum: 0))
               }
@@ -5150,13 +5150,13 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let offsetDescriptor = runtime.createObject()
             offsetDescriptor.setProperty("enumerable", value: true)
-            offsetDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            offsetDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Int.encode(self.offset, into: result, in: runtime)
             }
             object.defineProperty("offset", descriptor: offsetDescriptor)
             let ratioDescriptor = runtime.createObject()
             ratioDescriptor.setProperty("enumerable", value: true)
-            ratioDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            ratioDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Double.encode(self.ratio, into: result, in: runtime)
             }
             object.defineProperty("ratio", descriptor: ratioDescriptor)
@@ -5192,31 +5192,31 @@ struct ExpoModuleMacroTests {
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             let offsetDescriptor = runtime.createObject()
             offsetDescriptor.setProperty("enumerable", value: true)
-            offsetDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            offsetDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Int.encode(self.offset, into: result, in: runtime)
             }
             object.defineProperty("offset", descriptor: offsetDescriptor)
             let ratioDescriptor = runtime.createObject()
             ratioDescriptor.setProperty("enumerable", value: true)
-            ratioDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            ratioDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Double.encode(self.ratio, into: result, in: runtime)
             }
             object.defineProperty("ratio", descriptor: ratioDescriptor)
             let pointDescriptor = runtime.createObject()
             pointDescriptor.setProperty("enumerable", value: true)
-            pointDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            pointDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try Point.encode(self.point, into: result, in: runtime)
             }
             object.defineProperty("point", descriptor: pointDescriptor)
             let firstDescriptor = runtime.createObject()
             firstDescriptor.setProperty("enumerable", value: true)
-            firstDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            firstDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try CustomType.encode(self.first, into: result, in: runtime)
             }
             object.defineProperty("first", descriptor: firstDescriptor)
             let secondDescriptor = runtime.createObject()
             secondDescriptor.setProperty("enumerable", value: true)
-            secondDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            secondDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               try CustomType.encode(self.second, into: result, in: runtime)
             }
             object.defineProperty("second", descriptor: secondDescriptor)
@@ -5328,7 +5328,7 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("ping") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("ping") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "ping", received: arguments.count, required: 0, maximum: 1))
               }
@@ -5337,17 +5337,17 @@ struct ExpoModuleMacroTests {
               case 0:
                 value = self.`ping`(nil)
               default:
-                let arg0 = try MyRecord?.decode(arguments.unownedValue(at: 0), in: runtime)
+                let arg0 = try MyRecord?.decode(arguments.borrowedValue(at: 0), in: runtime)
                 value = self.`ping`(arg0)
               }
               try (any CustomProtocol).encode(value, into: result, in: runtime)
             }
-            object.setProperty("ping2") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("ping2") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "ping2", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), as: Int.self, Int.self, in: runtime)
-              let arg1 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 1), as: Int.self, String.self, in: runtime)
+              let arg0 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 0), as: Int.self, Int.self, in: runtime)
+              let arg1 = try JavaScriptValue.decodeTuple(arguments.borrowedValue(at: 1), as: Int.self, String.self, in: runtime)
               let value = self.ping(arg0, arg1)
               result.emplace(try JavaScriptValue.encodeAnyDictionary(value, in: runtime))
             }
@@ -5390,18 +5390,18 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("first") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("first") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "first", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try RecordA.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try RecordA.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.`load`(arg0)
             }
-            object.setProperty("first") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("first") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "first", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0 = try RecordB.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0 = try RecordB.decode(arguments.borrowedValue(at: 0), in: runtime)
               self.load(arg0)
             }
           }
@@ -5533,14 +5533,14 @@ struct ExpoModuleMacroTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("echo") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("echo") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 4 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "echo", received: arguments.count, required: 4, maximum: 4))
               }
-              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1 = try MyRecord?.decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg2 = try MyRecord?.decode(arguments.unownedValue(at: 2), in: runtime)
-              let arg3 = try (any CustomProtocol).decode(arguments.unownedValue(at: 3), in: runtime)
+              let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1 = try MyRecord?.decode(arguments.borrowedValue(at: 1), in: runtime)
+              let arg2 = try MyRecord?.decode(arguments.borrowedValue(at: 2), in: runtime)
+              let arg3 = try (any CustomProtocol).decode(arguments.borrowedValue(at: 3), in: runtime)
               let value = self.echo(arg0, arg1, arg2, arg3)
               try Int.encode(value, into: result, in: runtime)
             }

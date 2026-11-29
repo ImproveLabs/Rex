@@ -12,7 +12,7 @@ import SwiftSyntaxMacros
 /// - `decode(_:in:)`: an ordered decode that tries each case's payload converter in declaration order
 ///   and returns the first case that decodes; when none does, it throws
 ///   `Exceptions.UnionCaseMismatch` naming the union, the JS kind received, and the alternatives.
-///   Only the overload taking a borrowed `JavaScriptUnownedValue` is emitted. The overload taking an
+///   Only the overload taking a borrowed `JavaScriptBorrowedValue` is emitted. The overload taking an
 ///   owning `JavaScriptValue` comes from the `JavaScriptDecodable` default, which borrows the value
 ///   and calls this one.
 /// - `encode(_:in:)`: a `switch` over the cases, encoding the payload through its own type.
@@ -467,7 +467,7 @@ private func unqualifiedPayloadTypeName(_ type: TypeSyntax) -> String {
 // MARK: - Synthesized members
 
 /// `decode(_:in:)`: tries each case's payload converter in declaration order and returns the first
-/// case that decodes. Only the overload taking a borrowed `JavaScriptUnownedValue` is emitted; the
+/// case that decodes. Only the overload taking a borrowed `JavaScriptBorrowedValue` is emitted; the
 /// overload taking an owning `JavaScriptValue` comes from the `JavaScriptDecodable` default, which
 /// borrows the value and calls this one. Each payload decode receives the same borrowed value. The
 /// value's kind is read once, and each candidate is gated on its payload's `decodableKinds`, so a case
@@ -478,7 +478,7 @@ private func unqualifiedPayloadTypeName(_ type: TypeSyntax) -> String {
 /// error is discarded, since with several alternatives there is no single failure to surface. When no
 /// alternative accepts the value the factory throws `Exceptions.UnionCaseMismatch`, naming the union,
 /// the JS kind of the value received, and every payload type the union accepts.
-/// `JavaScriptUnownedValue` has no `kind`, so the error reads it from an owning copy; the copy is made
+/// `JavaScriptBorrowedValue` has no `kind`, so the error reads it from an owning copy; the copy is made
 /// only on this failure path.
 private func decodeMethod(union: UnionType, shadowingNames: Set<String>) -> DeclSyntax {
   var aliases = PayloadAliasScope(shadowingNames: shadowingNames)
@@ -500,7 +500,7 @@ private func decodeMethod(union: UnionType, shadowingNames: Set<String>) -> Decl
   let body = (aliases.aliasLines + lines).joined(separator: "\n")
   return """
     @JavaScriptActor
-    public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+    public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
     \(raw: body)
     }
     """

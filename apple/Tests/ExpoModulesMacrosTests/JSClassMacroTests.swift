@@ -140,7 +140,7 @@ struct JSClassMacroTests {
 
           @JavaScriptActor
           open class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("area") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("area") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try Shape._native(from: this.asObject(in: runtime))
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "area", received: arguments.count, required: 0, maximum: 0))
@@ -152,7 +152,7 @@ struct JSClassMacroTests {
 
           @JavaScriptActor
           open class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            constructor.setProperty("unit") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            constructor.setProperty("unit") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "unit", received: arguments.count, required: 0, maximum: 0))
               }
@@ -169,7 +169,7 @@ struct JSClassMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Shape2D", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Shape(name: arg0)
           }
         }
@@ -214,7 +214,7 @@ struct JSClassMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.defineProperty("area", descriptor: .init(configurable: true, enumerable: true, writable: true))
-            prototype.setProperty("area") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("area") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try Circle._native(from: this.asObject(in: runtime))
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "area", received: arguments.count, required: 0, maximum: 0))
@@ -283,7 +283,7 @@ struct JSClassMacroTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Square", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0 = try Double.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
             return Square(side: arg0)
           }
         }
@@ -725,16 +725,16 @@ struct JSClassMacroTests {
             guard arguments.count >= 1 && arguments.count <= 3 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Class", received: arguments.count, required: 1, maximum: 3))
             }
-            let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
             switch arguments.count {
             case 1:
               return try `Class`(name: arg0, tag: nil)
             case 2:
-              let arg1 = try String?.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg1 = try String?.decode(arguments.borrowedValue(at: 1), in: runtime)
               return try `Class`(name: arg0, tag: arg1)
             default:
-              let arg1 = try String?.decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg2 = try Int.decode(arguments.unownedValue(at: 2), in: runtime)
+              let arg1 = try String?.decode(arguments.borrowedValue(at: 1), in: runtime)
+              let arg2 = try Int.decode(arguments.borrowedValue(at: 2), in: runtime)
               return try `Class`(name: arg0, tag: arg1, limit: arg2)
             }
           }
@@ -783,7 +783,7 @@ struct JSClassMacroTests {
 
           @JavaScriptActor
           public class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("read") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("read") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try Token._native(from: this.asObject(in: runtime))
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "read", received: arguments.count, required: 0, maximum: 0))
@@ -860,12 +860,12 @@ struct JSClassMacroTests {
             guard arguments.count >= 1 && arguments.count <= 2 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Range", received: arguments.count, required: 1, maximum: 2))
             }
-            let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0 = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
             switch arguments.count {
             case 1:
               return Range(arg0, nil)
             default:
-              let arg1 = try String?.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg1 = try String?.decode(arguments.borrowedValue(at: 1), in: runtime)
               return Range(arg0, arg1)
             }
           }
@@ -967,7 +967,7 @@ struct JSClassMacroTests {
 
           @JavaScriptActor
           public class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("start") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("start") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try Timer._native(from: this.asObject(in: runtime))
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "start", received: arguments.count, required: 0, maximum: 0))

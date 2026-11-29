@@ -71,7 +71,7 @@ internal enum FreeFormConversion {
   }
 
   /// The decode expression, as it appears after `try`, for a `@JS` value read from `valueExpression`
-  /// (a `JavaScriptUnownedValue`) into `type` (spelled in expression position). For an optional
+  /// (a `JavaScriptBorrowedValue`) into `type` (spelled in expression position). For an optional
   /// free-form shape, `undefined` and `null` map to `nil` around the dedicated method, just like
   /// `Optional.decode`. The generic method takes an owning value, so the borrowed one is copied first.
   func decodeExpression(of valueExpression: String, as type: String, in runtime: String = "runtime") -> String {

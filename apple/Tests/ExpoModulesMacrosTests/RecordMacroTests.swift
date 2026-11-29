@@ -63,8 +63,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -100,21 +100,21 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
               return try String.decode(nameJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { countJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { countJSValue in
               return countJSValue.isUndefined() ? 0 : try Int.decode(countJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { noteJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { noteJSValue in
               return try String?.decode(noteJSValue, in: runtime)
             }
             return Self(name: field0, count: field1, note: field2)
@@ -184,8 +184,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -215,12 +215,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { ownerJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { ownerJSValue in
               return try MyRecord?.decode(ownerJSValue, in: runtime)
             }
             return Self(owner: field0)
@@ -281,8 +281,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -312,12 +312,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { countJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { countJSValue in
               return try (Int?).decode(countJSValue, in: runtime)
             }
             return Self(count: field0)
@@ -393,8 +393,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -430,24 +430,24 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { primaryJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { primaryJSValue in
               guard !primaryJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("primary")
               }
               return try MyRecord.decode(primaryJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { tagsJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { tagsJSValue in
               guard !tagsJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("tags")
               }
               return try [Tag].decode(tagsJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { countJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { countJSValue in
               return countJSValue.isUndefined() ? 0 : try Int.decode(countJSValue, in: runtime)
             }
             return Self(primary: field0, tags: field1, count: field2)
@@ -518,8 +518,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -555,24 +555,24 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { gridJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { gridJSValue in
               guard !gridJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("grid")
               }
               return try [[Int]].decode(gridJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { labelsJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { labelsJSValue in
               guard !labelsJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("labels")
               }
               return try [String: String].decode(labelsJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { tagsJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { tagsJSValue in
               guard !tagsJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("tags")
               }
@@ -648,8 +648,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -688,21 +688,21 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               return nameJSValue.isUndefined() ? "foo" : try String.decode(nameJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { ratioJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { ratioJSValue in
               return ratioJSValue.isUndefined() ? 1.0 : try Double.decode(ratioJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { countJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { countJSValue in
               return countJSValue.isUndefined() ? 0 : try Int.decode(countJSValue, in: runtime)
             }
-            let field3 = try object.withUnownedProperty(_propNames._name3) { flagJSValue in
+            let field3 = try object.withBorrowedProperty(_propNames._name3) { flagJSValue in
               return flagJSValue.isUndefined() ? false : try Bool.decode(flagJSValue, in: runtime)
             }
             return Self(name: field0, ratio: field1, count: field2, flag: field3)
@@ -801,8 +801,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -832,12 +832,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
@@ -895,8 +895,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -915,7 +915,7 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             _ = try value.asObject(in: runtime)
             return Self()
           }
@@ -969,8 +969,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1003,15 +1003,15 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { xJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { xJSValue in
               return xJSValue.isUndefined() ? 0 : try Double.decode(xJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { yJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { yJSValue in
               return yJSValue.isUndefined() ? 0 : try Double.decode(yJSValue, in: runtime)
             }
             return Self(x: field0, y: field1)
@@ -1212,8 +1212,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1243,12 +1243,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
@@ -1312,8 +1312,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1343,12 +1343,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
@@ -1410,8 +1410,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1441,12 +1441,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
@@ -1616,8 +1616,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1650,15 +1650,15 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { xJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { xJSValue in
               return xJSValue.isUndefined() ? 0 : try Double.decode(xJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { yJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { yJSValue in
               return yJSValue.isUndefined() ? 0 : try Double.decode(yJSValue, in: runtime)
             }
             return Self(x: field0, y: field1)
@@ -1728,8 +1728,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1762,15 +1762,15 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { xJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { xJSValue in
               return xJSValue.isUndefined() ? 0 : try Double.decode(xJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { yJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { yJSValue in
               return yJSValue.isUndefined() ? 0 : try Double.decode(yJSValue, in: runtime)
             }
             return Self(x: field0, y: field1)
@@ -1836,8 +1836,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1867,12 +1867,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { `defaultJSValue` in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { `defaultJSValue` in
               return `defaultJSValue`.isUndefined() ? 0 : try Int.decode(`defaultJSValue`, in: runtime)
             }
             return Self(default: field0)
@@ -1938,8 +1938,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -1972,18 +1972,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
               return try String.decode(nameJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { attributesJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { attributesJSValue in
               return try attributesJSValue.isUndefined() || attributesJSValue.isNull() ? nil : JavaScriptValue.decodeAnyDictionary(attributesJSValue, in: runtime)
             }
             return Self(name: field0, attributes: field1)
@@ -2054,8 +2054,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2091,21 +2091,21 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { itemsJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { itemsJSValue in
               guard !itemsJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("items")
               }
               return try JavaScriptValue.decodeAnyArray(itemsJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { metaJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { metaJSValue in
               return metaJSValue.isUndefined() ? [:] : try JavaScriptValue.decodeAnyDictionary(metaJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { groupsJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { groupsJSValue in
               return try JavaScriptValue.decodeAny(groupsJSValue.copied(in: runtime), as: [String: [Any]]?.self, in: runtime)
             }
             return Self(items: field0, meta: field1, groups: field2)
@@ -2173,8 +2173,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2207,18 +2207,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { valueJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { valueJSValue in
               guard !valueJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("value")
               }
               return try JavaScriptValue.decodeAny(valueJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { maybeJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { maybeJSValue in
               return try maybeJSValue.isUndefined() || maybeJSValue.isNull() ? nil : JavaScriptValue.decodeAny(maybeJSValue, in: runtime)
             }
             return Self(value: field0, maybe: field1)
@@ -2309,8 +2309,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2343,18 +2343,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { valueJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { valueJSValue in
               guard !valueJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("value")
               }
               return try JavaScriptValue.decodeAny(valueJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { listJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { listJSValue in
               return try listJSValue.isUndefined() || listJSValue.isNull() ? nil : JavaScriptValue.decodeAnyArray(listJSValue, in: runtime)
             }
             return Self(value: field0, list: field1)
@@ -2420,8 +2420,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2454,15 +2454,15 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { `defaultJSValue` in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { `defaultJSValue` in
               return `defaultJSValue`.isUndefined() ? 0 : try Int.decode(`defaultJSValue`, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { `classJSValue` in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { `classJSValue` in
               guard !`classJSValue`.isUndefined() else {
                 throw RecordPropertyRequiredException("class")
               }
@@ -2531,8 +2531,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2565,18 +2565,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { objectJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { objectJSValue in
               guard !objectJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("object")
               }
               return try String.decode(objectJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { countJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { countJSValue in
               return countJSValue.isUndefined() ? 0 : try Int.decode(countJSValue, in: runtime)
             }
             return Self(object: field0, count: field1)
@@ -2651,8 +2651,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2694,36 +2694,36 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { dictionaryJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { dictionaryJSValue in
               guard !dictionaryJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("dictionary")
               }
               return try String.decode(dictionaryJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { appContextJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { appContextJSValue in
               guard !appContextJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("appContext")
               }
               return try String.decode(appContextJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { runtimeJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { runtimeJSValue in
               guard !runtimeJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("runtime")
               }
               return try String.decode(runtimeJSValue, in: runtime)
             }
-            let field3 = try object.withUnownedProperty(_propNames._name3) { nameJSValue in
+            let field3 = try object.withBorrowedProperty(_propNames._name3) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
               return try String.decode(nameJSValue, in: runtime)
             }
-            let field4 = try object.withUnownedProperty(_propNames._name4) { nameValueJSValue in
+            let field4 = try object.withBorrowedProperty(_propNames._name4) { nameValueJSValue in
               return nameValueJSValue.isUndefined() ? 0 : try Int.decode(nameValueJSValue, in: runtime)
             }
             return Self(dictionary: field0, appContext: field1, runtime: field2, name: field3, nameValue: field4)
@@ -2798,8 +2798,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -2819,9 +2819,9 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
-            let field0 = try object.withUnownedProperty("value") { valueJSValue in
+            let field0 = try object.withBorrowedProperty("value") { valueJSValue in
               guard !valueJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("value")
               }
@@ -2882,8 +2882,8 @@ struct RecordMacroTests {
             @JavaScriptActor
             public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
               let runtime = try appContext.runtime
-              return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-                return try decode(unownedValue, in: runtime)
+              return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+                return try decode(borrowedValue, in: runtime)
               }
             }
 
@@ -2903,9 +2903,9 @@ struct RecordMacroTests {
             }
 
             @JavaScriptActor
-            public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+            public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
               let object = try value.asObject(in: runtime)
-              let field0 = try object.withUnownedProperty("name") { nameJSValue in
+              let field0 = try object.withBorrowedProperty("name") { nameJSValue in
                 guard !nameJSValue.isUndefined() else {
                   throw RecordPropertyRequiredException("name")
                 }
@@ -3018,8 +3018,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3052,15 +3052,15 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { rangeJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { rangeJSValue in
               return rangeJSValue.isUndefined() ? (0, 0) : try JavaScriptValue.decodeTuple(rangeJSValue, labels: ["start", "end"], as: Int.self, Int.self, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { pointsJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { pointsJSValue in
               return try JavaScriptValue.decodeOptional(pointsJSValue, in: runtime, wrapped: { value, runtime in
                   return try JavaScriptValue.decodeArray(value, in: runtime, element: { value, runtime in
                       return try JavaScriptValue.decodeTuple(value, as: Double.self, Double.self, in: runtime)
@@ -3212,8 +3212,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3243,12 +3243,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { countJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { countJSValue in
               return countJSValue.isUndefined() ? defaultCount : try Int?.decode(countJSValue, in: runtime)
             }
             return Self(count: field0)
@@ -3316,8 +3316,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3353,18 +3353,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { noteJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { noteJSValue in
               return try String?.decode(noteJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { explicitJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { explicitJSValue in
               return try Optional<String>.decode(explicitJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { sugarJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { sugarJSValue in
               return try String?.decode(sugarJSValue, in: runtime)
             }
             return Self(note: field0, explicit: field1, sugar: field2)
@@ -3432,8 +3432,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3463,12 +3463,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { countJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { countJSValue in
               return countJSValue.isUndefined() ? 0 : try Int.decode(countJSValue, in: runtime)
             }
             return Self(count: field0)
@@ -3569,8 +3569,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3600,12 +3600,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { countJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { countJSValue in
               return countJSValue.isUndefined() ? 0 : try Int.decode(countJSValue, in: runtime)
             }
             return Self(count: field0)
@@ -3710,8 +3710,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3747,18 +3747,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { `inoutJSValue` in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { `inoutJSValue` in
               return `inoutJSValue`.isUndefined() ? 0 : try Int.decode(`inoutJSValue`, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { `_JSValue` in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { `_JSValue` in
               return `_JSValue`.isUndefined() ? 1 : try Int.decode(`_JSValue`, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { `x²JSValue` in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { `x²JSValue` in
               return `x²JSValue`.isUndefined() ? 2 : try Int.decode(`x²JSValue`, in: runtime)
             }
             return Self(`inout`: field0, `_`: field1, `x²`: field2)
@@ -3839,8 +3839,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -3879,21 +3879,21 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value1: borrowing JavaScriptUnownedValue, in runtime1: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value1: borrowing JavaScriptBorrowedValue, in runtime1: borrowing JavaScriptRuntime) throws -> Self {
             let object1 = try value1.asObject(in: runtime1)
             let _propNames = runtime1.cached(_PropNames._key) {
               return _PropNames(runtime1)
             }
-            let field01 = try object1.withUnownedProperty(_propNames._name0) { aJSValue in
+            let field01 = try object1.withBorrowedProperty(_propNames._name0) { aJSValue in
               return aJSValue.isUndefined() ? value : try Int.decode(aJSValue, in: runtime1)
             }
-            let field1 = try object1.withUnownedProperty(_propNames._name1) { bJSValue in
+            let field1 = try object1.withBorrowedProperty(_propNames._name1) { bJSValue in
               return bJSValue.isUndefined() ? object : try String.decode(bJSValue, in: runtime1)
             }
-            let field2 = try object1.withUnownedProperty(_propNames._name2) { cJSValue in
+            let field2 = try object1.withBorrowedProperty(_propNames._name2) { cJSValue in
               return cJSValue.isUndefined() ? runtime : try String.decode(cJSValue, in: runtime1)
             }
-            let field3 = try object1.withUnownedProperty(_propNames._name3) { dJSValue in
+            let field3 = try object1.withBorrowedProperty(_propNames._name3) { dJSValue in
               return dJSValue.isUndefined() ? field0 : try Int.decode(dJSValue, in: runtime1)
             }
             return Self(a: field01, b: field1, c: field2, d: field3)
@@ -3989,8 +3989,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -4035,43 +4035,43 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { idJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { idJSValue in
               guard !idJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("id")
               }
               return try String.decode(idJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { xJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { xJSValue in
               guard !xJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("x")
               }
               return try Int.decode(xJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { yJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { yJSValue in
               guard !yJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("y")
               }
               return try Int.decode(yJSValue, in: runtime)
             }
-            let field3 = try object.withUnownedProperty(_propNames._name3) { URLJSValue in
+            let field3 = try object.withBorrowedProperty(_propNames._name3) { URLJSValue in
               typealias _FieldType = URL
               guard !URLJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("URL")
               }
               return try _FieldType.decode(URLJSValue, in: runtime)
             }
-            let field4 = try object.withUnownedProperty(_propNames._name4) { FoundationJSValue in
+            let field4 = try object.withBorrowedProperty(_propNames._name4) { FoundationJSValue in
               guard !FoundationJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("Foundation")
               }
               return try MyType.decode(FoundationJSValue, in: runtime)
             }
-            let field5 = try object.withUnownedProperty(_propNames._name5) { linkJSValue in
+            let field5 = try object.withBorrowedProperty(_propNames._name5) { linkJSValue in
               typealias _FieldType = Foundation.URL
               guard !linkJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("link")
@@ -4153,8 +4153,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -4187,18 +4187,18 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
               return try String.decode(nameJSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { `_JSValue` in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { `_JSValue` in
               return `_JSValue`.isUndefined() ? 0 : try Int.decode(`_JSValue`, in: runtime)
             }
             return Self(name: field0, `_`: field1)
@@ -4384,8 +4384,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -4436,32 +4436,32 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { _Type0JSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { _Type0JSValue in
               guard !_Type0JSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("_Type0")
               }
               return try MyType.decode(_Type0JSValue, in: runtime)
             }
-            let field1 = try object.withUnownedProperty(_propNames._name1) { PointJSValue in
+            let field1 = try object.withBorrowedProperty(_propNames._name1) { PointJSValue in
               typealias _FieldType = Point
               guard !PointJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("Point")
               }
               return try _FieldType.decode(PointJSValue, in: runtime)
             }
-            let field2 = try object.withUnownedProperty(_propNames._name2) { segmentJSValue in
+            let field2 = try object.withBorrowedProperty(_propNames._name2) { segmentJSValue in
               typealias _FieldType = Point
               guard !segmentJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("segment")
               }
               return try JavaScriptValue.decodeTuple(segmentJSValue, as: _FieldType.self, _FieldType.self, in: runtime)
             }
-            let field3 = try object.withUnownedProperty(_propNames._name3) { nestedJSValue in
+            let field3 = try object.withBorrowedProperty(_propNames._name3) { nestedJSValue in
               typealias _FieldType = Point
               guard !nestedJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("nested")
@@ -4472,28 +4472,28 @@ struct RecordMacroTests {
                   return try _FieldType.decode(value, in: runtime)
                 })
             }
-            let field4 = try object.withUnownedProperty(_propNames._name4) { StringJSValue in
+            let field4 = try object.withBorrowedProperty(_propNames._name4) { StringJSValue in
               typealias _FieldType = String
               guard !StringJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("String")
               }
               return try _FieldType.decode(StringJSValue, in: runtime)
             }
-            let field5 = try object.withUnownedProperty(_propNames._name5) { freeFormJSValue in
+            let field5 = try object.withBorrowedProperty(_propNames._name5) { freeFormJSValue in
               typealias _FieldType = [[String: Any]]
               guard !freeFormJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("freeForm")
               }
               return try JavaScriptValue.decodeAny(freeFormJSValue.copied(in: runtime), as: _FieldType.self, in: runtime)
             }
-            let field6 = try object.withUnownedProperty(_propNames._name6) { extraJSValue in
+            let field6 = try object.withBorrowedProperty(_propNames._name6) { extraJSValue in
               typealias _FieldType = Extra
               guard !extraJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("extra")
               }
               return try _FieldType.decode(extraJSValue, in: runtime)
             }
-            let field7 = try object.withUnownedProperty(_propNames._name7) { `defaultJSValue1` in
+            let field7 = try object.withBorrowedProperty(_propNames._name7) { `defaultJSValue1` in
               return `defaultJSValue1`.isUndefined() ? defaultJSValue : try Int.decode(`defaultJSValue1`, in: runtime)
             }
             return Self(_Type0: field0, Point: field1, segment: field2, nested: field3, String: field4, freeForm: field5, extra: field6, default: field7)
@@ -4586,8 +4586,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -4617,12 +4617,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }
@@ -4687,8 +4687,8 @@ struct RecordMacroTests {
           @JavaScriptActor
           public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
             let runtime = try appContext.runtime
-            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
-              return try decode(unownedValue, in: runtime)
+            return try object.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+              return try decode(borrowedValue, in: runtime)
             }
           }
 
@@ -4718,12 +4718,12 @@ struct RecordMacroTests {
           }
 
           @JavaScriptActor
-          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+          public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let object = try value.asObject(in: runtime)
             let _propNames = runtime.cached(_PropNames._key) {
               return _PropNames(runtime)
             }
-            let field0 = try object.withUnownedProperty(_propNames._name0) { nameJSValue in
+            let field0 = try object.withBorrowedProperty(_propNames._name0) { nameJSValue in
               guard !nameJSValue.isUndefined() else {
                 throw RecordPropertyRequiredException("name")
               }

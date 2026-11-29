@@ -853,7 +853,7 @@ private func containsWildcardParenLabel(_ type: TypeSyntax) -> Bool {
   return false
 }
 
-/// The decode expression for a boundary type read from `valueExpression` (a `JavaScriptUnownedValue`),
+/// The decode expression for a boundary type read from `valueExpression` (a `JavaScriptBorrowedValue`),
 /// as it appears after `try`. A type that mentions `Any` can't conform to `JavaScriptDecodable`, so it
 /// decodes through the `JavaScriptValue` free-form methods its `freeForm` conversion names, and a tuple
 /// through the `JavaScriptValue` tuple methods (see `TupleConversion`); every other type decodes through

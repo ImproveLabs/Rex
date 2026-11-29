@@ -39,7 +39,7 @@ internal enum Receiver {
   /// reads `self` directly; a static member calls the type directly). For a class instance, it is the
   /// statement of the case.
   ///
-  /// The statement reads the `this` object from the borrowed `JavaScriptUnownedValue` (`asObject(in:)`):
+  /// The statement reads the `this` object from the borrowed `JavaScriptBorrowedValue` (`asObject(in:)`):
   /// an async binding unwraps in its synchronous decode phase, before the borrowed value's lifetime ends,
   /// and only the recovered native instance crosses into the async body.
   var unwrapStatement: String? {

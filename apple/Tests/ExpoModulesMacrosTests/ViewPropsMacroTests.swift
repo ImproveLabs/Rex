@@ -104,7 +104,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -197,7 +197,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -272,7 +272,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -340,7 +340,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -419,7 +419,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -488,7 +488,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -597,7 +597,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -770,7 +770,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -840,7 +840,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -1671,7 +1671,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -1874,7 +1874,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -1949,7 +1949,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -2020,7 +2020,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -2644,7 +2644,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -2758,7 +2758,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -2848,7 +2848,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -2933,7 +2933,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -3006,7 +3006,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -3254,7 +3254,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -3325,7 +3325,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -3396,7 +3396,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -3732,7 +3732,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -3829,7 +3829,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -4085,7 +4085,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -4168,7 +4168,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -4243,7 +4243,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -4323,7 +4323,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -4408,7 +4408,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -4524,7 +4524,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5002,7 +5002,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
 
           nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
@@ -5124,7 +5124,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5199,7 +5199,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5276,7 +5276,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5353,7 +5353,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5427,7 +5427,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5497,7 +5497,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5579,7 +5579,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5651,7 +5651,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5740,7 +5740,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return
@@ -5804,7 +5804,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
           }
         }
         """
@@ -5932,7 +5932,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             switch name {
             case .base(let name):
               try self.base._decode(name, from: value, in: runtime)
@@ -6028,7 +6028,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             switch name {
             case .base(let name):
               try self.base._decode(name, from: value, in: runtime)
@@ -6111,7 +6111,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             switch name {
             case .base(let name):
               try self.base._decode(name, from: value, in: runtime)
@@ -6321,7 +6321,7 @@ struct ViewPropsMacroTests {
           }
 
           @JavaScriptActor
-          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {
             if value.isNull() || value.isUndefined() {
               Self._resetViewProp(name, in: &self)
               return

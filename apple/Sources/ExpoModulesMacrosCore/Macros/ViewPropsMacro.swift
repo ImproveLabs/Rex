@@ -205,7 +205,7 @@ public struct ViewPropsMacro: MemberMacro, ExtensionMacro {
         }
 
         @JavaScriptActor
-        public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {\(raw: decodeBody)
+        public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws {\(raw: decodeBody)
         }\(raw: bindEvents)
       }
       """

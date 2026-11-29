@@ -99,9 +99,9 @@ internal struct JSFunction {
   /// prefix. Receiver unwrap (shared objects only), then an arity guard (an exact check when every
   /// parameter is required, otherwise a range check) throwing `Exceptions.ArgumentsRangeMismatch`;
   /// then the decode of the always-present required prefix via `JavaScriptDecodable.decode` on a
-  /// zero-copy `arguments.unownedValue(at:)`; then the call and result encode via
+  /// zero-copy `arguments.borrowedValue(at:)`; then the call and result encode via
   /// `JavaScriptEncodable.encode`. When a trailing run of parameters is omittable the call branches
-  /// on `arguments.count`, decoding only the slots that branch actually has (`unownedValue(at:)` is
+  /// on `arguments.count`, decoding only the slots that branch actually has (`borrowedValue(at:)` is
   /// unchecked, so a slot the caller didn't pass is never indexed).
   private func bodyStatements(receiver: Receiver, indent: String) -> String {
     let required = requiredArgumentCount
@@ -211,7 +211,7 @@ internal struct JSFunction {
   }
 
   /// The lines binding `arg<index>`: a decode of the slot at `index` by its static type through
-  /// `JavaScriptDecodable.decode` on the borrowed `JavaScriptUnownedValue` — no owning value, no
+  /// `JavaScriptDecodable.decode` on the borrowed `JavaScriptBorrowedValue` — no owning value, no
   /// `jsi::Value` copy, no `Any` boxing, no force-cast; it returns the concrete type directly. A
   /// primitive's `decode` is `@inlinable` and lowers to the same direct accessor a hand-rolled fast
   /// path would use. A closure parameter takes several lines instead, wrapping the JS function.
@@ -219,7 +219,7 @@ internal struct JSFunction {
     return argumentDecodeStatements(
       type: parameters[index].type,
       into: "arg\(index)",
-      from: "arguments.unownedValue(at: \(index))"
+      from: "arguments.borrowedValue(at: \(index))"
     )
   }
 
@@ -318,7 +318,7 @@ internal struct JSFunction {
   /// A function bound under a symbol gets the symbol from the runtime first, so the statement is
   /// marked `try`.
   func decorateStatements(object: String, receiver: Receiver) -> String {
-    // Every `@JS` binding hands `this` in as a borrowed `JavaScriptUnownedValue` instead of
+    // Every `@JS` binding hands `this` in as a borrowed `JavaScriptBorrowedValue` instead of
     // allocating an owning `JavaScriptValue` and forming its `weak`-runtime reference on every call,
     // and consumes the arguments buffer. A module ignores `this`; a shared object unwraps it (still
     // borrowed), and an async binding does so in its synchronous decode phase before the borrow ends.
@@ -404,7 +404,7 @@ internal struct JSProperty {
     let callee = receiver.callee
     // A shared object's accessors unwrap the JS `this` into `_self` before reading/writing; a module
     // reads `self` directly. The unwrap leads each accessor body. Property accessors are synchronous, so
-    // they take the borrowed unowned `this`.
+    // they take the borrowed `this`.
     let unwrap = receiver.unwrapStatement.map { "\($0)\n" } ?? ""
     var lines: [String] = []
 
@@ -436,7 +436,7 @@ internal struct JSProperty {
           throw Exceptions.ArgumentsRangeMismatch((functionName: \(key.functionNameLiteral), received: arguments.count, required: 1, maximum: 1))
         }
         """
-      let decode = decodeCall(valueType, freeForm: freeForm, from: "arguments.unownedValue(at: 0)")
+      let decode = decodeCall(valueType, freeForm: freeForm, from: "arguments.borrowedValue(at: 0)")
       let setDecode = "\(callee).\(swiftName) = try \(decode)"
       lines.append(
         accessorClosure(descriptorName, "set", receiver: receiver, body: "\(unwrap)\(arityGuard)\n\(setDecode)")
@@ -481,7 +481,7 @@ internal struct JSProperty {
     // The factory gets the runtime as a parameter, which shadows the decorator's `runtime`, so it doesn't
     // capture it (see `resultSlotClosureParameters`).
     let factoryParameters =
-      "(this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> \(returnType)"
+      "(this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> \(returnType)"
     return """
         \(key.tryPrefix)\(object).defineLazyProperty(\(key.lazyPropertyArgument), options: [.enumerable]) { \(receiver.captureClause)\(factoryParameters) in
           \(body)
@@ -521,14 +521,14 @@ internal struct JSProperty {
 /// The closure gets `runtime` as a parameter, which shadows the decorator's `runtime`, so it doesn't
 /// capture it.
 private let resultSlotClosureParameters =
-  "(this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, "
+  "(this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, "
   + "result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime)"
 
 /// The parameter list of an asynchronous host function closure (`JavaScriptRuntime.AsyncHostFunctionClosure`).
 /// Like `resultSlotClosureParameters`, `runtime` shadows the decorator's `runtime` so the long-lived
 /// host function closure doesn't capture it.
 private let asyncClosureParameters =
-  "(this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, "
+  "(this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, "
   + "runtime: borrowing JavaScriptRuntime)"
 
 /// The statement that encodes `valueExpression` of a boundary type into the result slot `result`. A type

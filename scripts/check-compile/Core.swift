@@ -164,7 +164,7 @@ public struct JavaScriptValueKinds: OptionSet, Sendable {
     .undefined, .null, .bool, .number, .string, .object, .symbol, .function, .bigint,
   ]
 
-  public init(of value: borrowing JavaScriptUnownedValue) {
+  public init(of value: borrowing JavaScriptBorrowedValue) {
     switch value.storage {
     case .undefined:
       self = .undefined
@@ -183,7 +183,7 @@ public struct JavaScriptValueKinds: OptionSet, Sendable {
 }
 
 /// A borrowed JavaScript value backed by `JSStorage`.
-public struct JavaScriptUnownedValue: ~Copyable {
+public struct JavaScriptBorrowedValue: ~Copyable {
   public let storage: JSStorage
 
   public init(storage: JSStorage) {
@@ -239,15 +239,15 @@ public struct JavaScriptValuesBuffer: ~Copyable {
     return values.count
   }
 
-  public func unownedValue(at index: Int) -> JavaScriptUnownedValue {
-    return JavaScriptUnownedValue(storage: values[index])
+  public func borrowedValue(at index: Int) -> JavaScriptBorrowedValue {
+    return JavaScriptBorrowedValue(storage: values[index])
   }
 }
 
 extension JavaScriptRuntime {
   public typealias HostFunctionClosure =
     @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
+      _ this: borrowing JavaScriptBorrowedValue,
       _ arguments: consuming JavaScriptValuesBuffer,
       _ result: borrowing JavaScriptValue.Slot,
       _ runtime: borrowing JavaScriptRuntime
@@ -258,7 +258,7 @@ extension JavaScriptRuntime {
 
   public typealias AsyncHostFunctionClosure =
     @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
+      _ this: borrowing JavaScriptBorrowedValue,
       _ arguments: consuming JavaScriptValuesBuffer,
       _ runtime: borrowing JavaScriptRuntime
     ) throws -> AsyncFunctionBody
@@ -310,12 +310,12 @@ public final class JavaScriptValue: @unchecked Sendable {
     }
   }
 
-  public func withUnownedValue<R>(
+  public func withBorrowedValue<R>(
     in runtime: borrowing JavaScriptRuntime,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+    _ body: (borrowing JavaScriptBorrowedValue) throws -> R
   ) rethrows -> R {
-    let unowned = JavaScriptUnownedValue(storage: storage)
-    return try body(unowned)
+    let borrowed = JavaScriptBorrowedValue(storage: storage)
+    return try body(borrowed)
   }
 
   public func asObject() throws -> JavaScriptObject {
@@ -361,7 +361,7 @@ public final class JavaScriptValue: @unchecked Sendable {
 extension JavaScriptValue {
   @JavaScriptActor
   public static func decodeAny(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Any {
     return try storageToAny(value.storage)
@@ -369,7 +369,7 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   public static func decodeAnyArray(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> [Any] {
     if case .array(let items) = value.storage {
@@ -380,7 +380,7 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   public static func decodeAnyDictionary(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> [String: Any] {
     if case .object(let objectStorage) = value.storage {
@@ -524,7 +524,7 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   public static func decodeTuple<each Element: JavaScriptDecodable>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     as types: repeat (each Element).Type,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> (repeat each Element) {
@@ -538,14 +538,14 @@ extension JavaScriptValue {
       }
       let item = items[index]
       index += 1
-      return try T.decode(JavaScriptUnownedValue(storage: item), in: runtime)
+      return try T.decode(JavaScriptBorrowedValue(storage: item), in: runtime)
     }
     return (repeat try next(each types))
   }
 
   @JavaScriptActor
   public static func decodeTuple<each Element: JavaScriptDecodable>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     labels: [String],
     as types: repeat (each Element).Type,
     in runtime: borrowing JavaScriptRuntime
@@ -561,17 +561,17 @@ extension JavaScriptValue {
       let label = labels[index]
       index += 1
       let item = objectStorage.properties[label] ?? .undefined
-      return try T.decode(JavaScriptUnownedValue(storage: item), in: runtime)
+      return try T.decode(JavaScriptBorrowedValue(storage: item), in: runtime)
     }
     return (repeat try next(each types))
   }
 
   @JavaScriptActor
   public static func decodeTuple<each Element>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
     _ decoders: repeat
-      (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws ->
+      (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws ->
       each Element
   ) throws -> (repeat each Element) {
     guard case .array(let items) = value.storage else {
@@ -579,25 +579,25 @@ extension JavaScriptValue {
     }
     var index = 0
     func next<T>(
-      _ decoder: (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+      _ decoder: (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> T
     ) throws -> T {
       guard index < items.count else {
         throw DecodingError()
       }
       let item = items[index]
       index += 1
-      return try decoder(JavaScriptUnownedValue(storage: item), runtime)
+      return try decoder(JavaScriptBorrowedValue(storage: item), runtime)
     }
     return (repeat try next(each decoders))
   }
 
   @JavaScriptActor
   public static func decodeTuple<each Element>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     labels: [String],
     in runtime: borrowing JavaScriptRuntime,
     _ decoders: repeat
-      (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws ->
+      (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws ->
       each Element
   ) throws -> (repeat each Element) {
     guard case .object(let objectStorage) = value.storage else {
@@ -605,7 +605,7 @@ extension JavaScriptValue {
     }
     var index = 0
     func next<T>(
-      _ decoder: (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+      _ decoder: (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> T
     ) throws -> T {
       guard index < labels.count else {
         throw DecodingError()
@@ -613,7 +613,7 @@ extension JavaScriptValue {
       let label = labels[index]
       index += 1
       let item = objectStorage.properties[label] ?? .undefined
-      return try decoder(JavaScriptUnownedValue(storage: item), runtime)
+      return try decoder(JavaScriptBorrowedValue(storage: item), runtime)
     }
     return (repeat try next(each decoders))
   }
@@ -702,9 +702,9 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   public static func decodeOptional<T>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
-    wrapped: (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+    wrapped: (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> T
   ) throws -> T? {
     if value.isNull() || value.isUndefined() {
       return nil
@@ -714,28 +714,28 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   public static func decodeArray<T>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
-    element: (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+    element: (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> T
   ) throws -> [T] {
     guard case .array(let items) = value.storage else {
       return [try element(value, runtime)]
     }
-    return try items.map { try element(JavaScriptUnownedValue(storage: $0), runtime) }
+    return try items.map { try element(JavaScriptBorrowedValue(storage: $0), runtime) }
   }
 
   @JavaScriptActor
   public static func decodeDictionary<T>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
-    value decodeValue: (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+    value decodeValue: (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> T
   ) throws -> [String: T] {
     guard case .object(let objectStorage) = value.storage else {
       throw DecodingError()
     }
     var result: [String: T] = [:]
     for (key, item) in objectStorage.properties {
-      result[key] = try decodeValue(JavaScriptUnownedValue(storage: item), runtime)
+      result[key] = try decodeValue(JavaScriptBorrowedValue(storage: item), runtime)
     }
     return result
   }
@@ -815,7 +815,7 @@ public final class JavaScriptCallback: @unchecked Sendable {
 
   @JavaScriptActor
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> JavaScriptCallback {
     return JavaScriptCallback()
@@ -823,7 +823,7 @@ public final class JavaScriptCallback: @unchecked Sendable {
 
   @JavaScriptActor
   public static func decodeIfPresent(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> JavaScriptCallback? {
     if value.isNull() || value.isUndefined() {
@@ -864,7 +864,7 @@ public final class JavaScriptCallback: @unchecked Sendable {
   public func invokeBlocking<Values, Result>(
     _ values: Values,
     argumentCount: Int,
-    decoding: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> Result,
+    decoding: @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> Result,
     _ emplace: @JavaScriptActor (Values, borrowing Arguments, borrowing JavaScriptRuntime) throws -> Void
   ) throws -> Result {
     throw DecodingError()
@@ -928,7 +928,7 @@ public protocol JavaScriptDecodable: ~Copyable {
   static var decodableKinds: JavaScriptValueKinds { get }
 
   @JavaScriptActor
-  static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
+  static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
 }
 
 extension JavaScriptDecodable where Self: ~Copyable {
@@ -941,7 +941,7 @@ extension Bool: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
   public static var decodableKinds: JavaScriptValueKinds { .bool }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Bool {
     guard case .bool(let flag) = value.storage else {
@@ -963,7 +963,7 @@ extension Int: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
   public static var decodableKinds: JavaScriptValueKinds { .number }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Int {
     guard let number = value.number else {
@@ -985,7 +985,7 @@ extension Double: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
   public static var decodableKinds: JavaScriptValueKinds { .number }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Double {
     guard let number = value.number else {
@@ -1007,7 +1007,7 @@ extension String: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
   public static var decodableKinds: JavaScriptValueKinds { .string }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> String {
     switch value.storage {
@@ -1053,11 +1053,11 @@ extension Array: JavaScriptDecodable where Element: JavaScriptDecodable {
   }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Array {
     if case .array(let items) = value.storage {
-      return try items.map { try Element.decode(JavaScriptUnownedValue(storage: $0), in: runtime) }
+      return try items.map { try Element.decode(JavaScriptBorrowedValue(storage: $0), in: runtime) }
     }
     return [try Element.decode(value, in: runtime)]
   }
@@ -1085,7 +1085,7 @@ extension Dictionary: JavaScriptDecodable where Key == String, Value: JavaScript
   public static var decodableKinds: JavaScriptValueKinds { .object }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Dictionary {
     guard case .object(let objectStorage) = value.storage else {
@@ -1093,7 +1093,7 @@ extension Dictionary: JavaScriptDecodable where Key == String, Value: JavaScript
     }
     var result: [String: Value] = [:]
     for (key, item) in objectStorage.properties {
-      result[key] = try Value.decode(JavaScriptUnownedValue(storage: item), in: runtime)
+      result[key] = try Value.decode(JavaScriptBorrowedValue(storage: item), in: runtime)
     }
     return result
   }
@@ -1121,7 +1121,7 @@ extension Optional: JavaScriptDecodable where Wrapped: JavaScriptDecodable {
   }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Optional {
     return value.isNull() || value.isUndefined() ? nil : try Wrapped.decode(value, in: runtime)
@@ -1150,7 +1150,7 @@ extension Set: JavaScriptDecodable where Element: JavaScriptDecodable {
   }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Set {
     let elements = try [Element].decode(value, in: runtime)
@@ -1162,7 +1162,7 @@ extension JavaScriptValue: AnyArgument, JavaScriptEncodable, JavaScriptDecodable
   public static var decodableKinds: JavaScriptValueKinds { .all }
 
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> JavaScriptValue {
     return value.copied(in: runtime)
@@ -1220,20 +1220,20 @@ public struct JavaScriptObject: Sendable, ~Copyable {
   }
 
   @JavaScriptActor
-  public func withUnownedProperty<R>(
+  public func withBorrowedProperty<R>(
     _ name: String,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+    _ body: (borrowing JavaScriptBorrowedValue) throws -> R
   ) throws -> R {
-    let value = JavaScriptUnownedValue(storage: storage.properties[name] ?? .undefined)
+    let value = JavaScriptBorrowedValue(storage: storage.properties[name] ?? .undefined)
     return try body(value)
   }
 
   @JavaScriptActor
-  public func withUnownedProperty<R>(
+  public func withBorrowedProperty<R>(
     _ propName: borrowing JavaScriptPropNameID,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+    _ body: (borrowing JavaScriptBorrowedValue) throws -> R
   ) throws -> R {
-    let value = JavaScriptUnownedValue(storage: storage.properties[propName.name] ?? .undefined)
+    let value = JavaScriptBorrowedValue(storage: storage.properties[propName.name] ?? .undefined)
     return try body(value)
   }
 
@@ -1325,7 +1325,7 @@ public struct JavaScriptObject: Sendable, ~Copyable {
     options: PropertyOptions,
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T
   ) {
@@ -1337,7 +1337,7 @@ public struct JavaScriptObject: Sendable, ~Copyable {
     options: PropertyOptions,
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T
   ) throws {
@@ -1614,7 +1614,7 @@ public protocol AnyViewProps {
   @JavaScriptActor
   mutating func _decode(
     _ name: PropName,
-    from value: borrowing JavaScriptUnownedValue,
+    from value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws
 
@@ -1627,7 +1627,7 @@ extension AnyViewProps {
   @JavaScriptActor
   @inlinable
   public static func _decodeViewProp<T: JavaScriptDecodable>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> T {
     return try T.decode(value, in: runtime)
@@ -1730,7 +1730,7 @@ extension AnyJavaScriptClass {
 
 extension JavaScriptDecodable where Self: AnyJavaScriptClass {
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     throw DecodingError()
@@ -1968,7 +1968,7 @@ public func decoding<Props: AnyViewProps>(
   var changed = Props.PropSet()
   let runtime = JavaScriptRuntime()
   for (name, number) in values {
-    try props._decode(name, from: JavaScriptUnownedValue(number: number), in: runtime)
+    try props._decode(name, from: JavaScriptBorrowedValue(number: number), in: runtime)
     changed.insert(Props.propSet(for: name))
   }
   return (props, changed.rawValue)
@@ -2023,8 +2023,8 @@ public func roundTrip<Value: JavaScriptDecodable & JavaScriptEncodable>(
   in runtime: JavaScriptRuntime
 ) throws -> Value {
   let encoded = try Value.encode(value, in: runtime)
-  return try encoded.withUnownedValue(in: runtime) { unowned in
-    return try Value.decode(unowned, in: runtime)
+  return try encoded.withBorrowedValue(in: runtime) { borrowed in
+    return try Value.decode(borrowed, in: runtime)
   }
 }
 
@@ -2034,7 +2034,7 @@ public func decodeValue<Value: JavaScriptDecodable>(
   from storage: JSStorage,
   in runtime: JavaScriptRuntime
 ) throws -> Value {
-  return try Value.decode(JavaScriptUnownedValue(storage: storage), in: runtime)
+  return try Value.decode(JavaScriptBorrowedValue(storage: storage), in: runtime)
 }
 
 @JavaScriptActor

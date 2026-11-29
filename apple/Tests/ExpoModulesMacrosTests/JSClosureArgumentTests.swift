@@ -57,11 +57,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("subscribe") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("subscribe") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "subscribe", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (Int) -> Void = { @Sendable p0 in
                 arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -94,12 +94,12 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("measure") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("measure") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "measure", received: arguments.count, required: 2, maximum: 2))
               }
-              let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg1Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let arg1Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 1), in: runtime)
               let arg1: @Sendable (Point, Int) throws -> Size = { @Sendable p0, p1 in
                 try arg1Callback.invokeBlocking((p0, p1), argumentCount: 2, returning: Size.self) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values.0, at: 0, in: _runtime)
@@ -139,11 +139,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("lookup") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("lookup") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "lookup", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (String?) throws -> Size? = { @Sendable p0 in
                 try arg0Callback.invokeBlocking(p0, argumentCount: 1, returning: Size?.self) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -182,11 +182,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (Request) async throws -> Data = { @Sendable p0 in
                 try await arg0Callback.invokeAsync(p0, returning: Data.self)
               }
@@ -228,11 +228,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("run") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("run") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "run", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable () async -> Void = { @Sendable in
                 do {
                   try await arg0Callback.invokeAsync()
@@ -267,7 +267,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("start") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("start") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "start", received: arguments.count, required: 0, maximum: 1))
               }
@@ -276,7 +276,7 @@ struct JSClosureArgumentTests {
                 self.start(onDone: nil)
               default:
                 let arg0: (@Sendable (Bool) throws -> Void)?
-                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
+                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.borrowedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     try arg0Callback.invokeBlocking(p0, argumentCount: 1) { _values, _arguments, _runtime in
                       try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -334,7 +334,7 @@ struct JSClosureArgumentTests {
             guard arguments.count == 1 else {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Watcher", received: arguments.count, required: 1, maximum: 1))
             }
-            let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+            let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
             let arg0: @Sendable (String) -> Void = { @Sendable p0 in
               arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                 try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -366,11 +366,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("observe") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("observe") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "observe", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (borrowing Point, consuming Size, sending Item) throws -> Void = { @Sendable p0, p1, p2 in
                 try arg0Callback.invokeBlocking((p0, p1, p2), argumentCount: 3) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values.0, at: 0, in: _runtime)
@@ -421,12 +421,12 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("download") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            prototype.setProperty("download") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Downloader.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "download", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (Double) async throws -> Void = { @Sendable p0 in
                 try await arg0Callback.invokeAsync(p0)
               }
@@ -464,7 +464,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("sync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("sync") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "sync", received: arguments.count, required: 0, maximum: 1))
               }
@@ -478,7 +478,7 @@ struct JSClosureArgumentTests {
                 }
               default:
                 let arg0: (@Sendable (Double) -> Void)?
-                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
+                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.borrowedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                       try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -520,7 +520,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("run") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("run") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "run", received: arguments.count, required: 0, maximum: 1))
               }
@@ -528,7 +528,7 @@ struct JSClosureArgumentTests {
               case 0:
                 self.run()
               default:
-                let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+                let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
                 let arg0: @Sendable () -> Void = { @Sendable in
                   arg0Callback.invokeDetached()
                 }
@@ -562,11 +562,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("sort") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("sort") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "sort", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (Int, Int) -> Bool = { @Sendable p0, p1 in
                 try arg0Callback.invokeBlocking((p0, p1), argumentCount: 2, returning: Bool.self) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values.0, at: 0, in: _runtime)
@@ -852,7 +852,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("run") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("run") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "run", received: arguments.count, required: 0, maximum: 2))
               }
@@ -861,7 +861,7 @@ struct JSClosureArgumentTests {
                 self.run(nil, nil)
               case 1:
                 let arg0: (@Sendable (Int) -> Void)?
-                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
+                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.borrowedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                       try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -873,7 +873,7 @@ struct JSClosureArgumentTests {
                 self.run(arg0, nil)
               default:
                 let arg0: (@Sendable (Int) -> Void)?
-                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
+                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.borrowedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                       try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -883,7 +883,7 @@ struct JSClosureArgumentTests {
                   arg0 = nil
                 }
                 let arg1: (@Sendable (Int) -> Void)?
-                if let arg1Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 1), in: runtime) {
+                if let arg1Callback = try JavaScriptCallback.decodeIfPresent(arguments.borrowedValue(at: 1), in: runtime) {
                   arg1 = { @Sendable p0 in
                     arg1Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                       try _arguments.emplace(_values, at: 0, in: _runtime)
@@ -959,11 +959,11 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("watch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+            object.setProperty("watch") { [self] (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "watch", received: arguments.count, required: 1, maximum: 1))
               }
-              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0Callback = try JavaScriptCallback.decode(arguments.borrowedValue(at: 0), in: runtime)
               let arg0: @Sendable (Int) -> Void = { @Sendable p0 in
                 arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)

@@ -38,3 +38,38 @@ public final class ThrowingObject: SharedObject {
   @JS
   public init(value: Double, limit: Int = 10) throws {}
 }
+
+// An explicitly `@MainActor` `@SharedObject` subclass, exercising `nonisolated override` hooks.
+@MainActor
+@SharedObject
+public final class MainActorSharedObject: ChainRoot, @unchecked Sendable {
+  @JS
+  public func label() async -> String {
+    return "main"
+  }
+}
+
+// Static `@JS` methods named after restricted constructor properties (`name`, `length`, `arguments`,
+// `caller`) redefine each property as writable before binding.
+@SharedObject
+public final class ConstructorPropsObject: SharedObject {
+  @JS
+  public static func name() -> String {
+    return "ConstructorPropsObject"
+  }
+
+  @JS
+  public static func length() -> Int {
+    return 1
+  }
+
+  @JS
+  public static func arguments() -> [String] {
+    return []
+  }
+
+  @JS
+  public static func caller() -> String {
+    return "none"
+  }
+}

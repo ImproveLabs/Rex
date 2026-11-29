@@ -62,7 +62,7 @@ struct JSClosureArgumentTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "subscribe", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: (Int) -> Void = { @Sendable p0 in
+              let arg0: @Sendable (Int) -> Void = { @Sendable p0 in
                 arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)
                 }
@@ -100,7 +100,7 @@ struct JSClosureArgumentTests {
               }
               let arg0 = try String.decode(arguments.unownedValue(at: 0), in: runtime)
               let arg1Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 1), in: runtime)
-              let arg1: (Point, Int) throws -> Size = { @Sendable p0, p1 in
+              let arg1: @Sendable (Point, Int) throws -> Size = { @Sendable p0, p1 in
                 try arg1Callback.invokeBlocking((p0, p1), argumentCount: 2, returning: Size.self) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values.0, at: 0, in: _runtime)
                   try _arguments.emplace(_values.1, at: 1, in: _runtime)
@@ -144,7 +144,7 @@ struct JSClosureArgumentTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "lookup", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: (String?) throws -> Size? = { @Sendable p0 in
+              let arg0: @Sendable (String?) throws -> Size? = { @Sendable p0 in
                 try arg0Callback.invokeBlocking(p0, argumentCount: 1, returning: Size?.self) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)
                 }
@@ -233,7 +233,7 @@ struct JSClosureArgumentTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "run", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: () async -> Void = { @Sendable in
+              let arg0: @Sendable () async -> Void = { @Sendable in
                 do {
                   try await arg0Callback.invokeAsync()
                 } catch {
@@ -275,7 +275,7 @@ struct JSClosureArgumentTests {
               case 0:
                 self.start(onDone: nil)
               default:
-                let arg0: ((Bool) throws -> Void)?
+                let arg0: (@Sendable (Bool) throws -> Void)?
                 if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     try arg0Callback.invokeBlocking(p0, argumentCount: 1) { _values, _arguments, _runtime in
@@ -309,15 +309,15 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           init(onEvent: @escaping (String) -> Void) {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Watcher"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Watcher.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -335,7 +335,7 @@ struct JSClosureArgumentTests {
               throw Exceptions.ArgumentsRangeMismatch((functionName: "Watcher", received: arguments.count, required: 1, maximum: 1))
             }
             let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-            let arg0: (String) -> Void = { @Sendable p0 in
+            let arg0: @Sendable (String) -> Void = { @Sendable p0 in
               arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                 try _arguments.emplace(_values, at: 0, in: _runtime)
               }
@@ -371,7 +371,7 @@ struct JSClosureArgumentTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "observe", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: (borrowing Point, consuming Size, sending Item) throws -> Void = { @Sendable p0, p1, p2 in
+              let arg0: @Sendable (borrowing Point, consuming Size, sending Item) throws -> Void = { @Sendable p0, p1, p2 in
                 try arg0Callback.invokeBlocking((p0, p1, p2), argumentCount: 3) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values.0, at: 0, in: _runtime)
                   try _arguments.emplace(_values.1, at: 1, in: _runtime)
@@ -407,15 +407,15 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func download(onProgress: @escaping (Double) async throws -> Void) async {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Downloader"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Downloader.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -427,7 +427,7 @@ struct JSClosureArgumentTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "download", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: (Double) async throws -> Void = { @Sendable p0 in
+              let arg0: @Sendable (Double) async throws -> Void = { @Sendable p0 in
                 try await arg0Callback.invokeAsync(p0)
               }
               return {
@@ -477,7 +477,7 @@ struct JSClosureArgumentTests {
                   }
                 }
               default:
-                let arg0: ((Double) -> Void)?
+                let arg0: (@Sendable (Double) -> Void)?
                 if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
@@ -529,7 +529,7 @@ struct JSClosureArgumentTests {
                 self.run()
               default:
                 let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-                let arg0: () -> Void = { @Sendable in
+                let arg0: @Sendable () -> Void = { @Sendable in
                   arg0Callback.invokeDetached()
                 }
                 self.run(onDone: arg0)
@@ -567,7 +567,7 @@ struct JSClosureArgumentTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "sort", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: (Int, Int) -> Bool = { @Sendable p0, p1 in
+              let arg0: @Sendable (Int, Int) -> Bool = { @Sendable p0, p1 in
                 try arg0Callback.invokeBlocking((p0, p1), argumentCount: 2, returning: Bool.self) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values.0, at: 0, in: _runtime)
                   try _arguments.emplace(_values.1, at: 1, in: _runtime)
@@ -860,7 +860,7 @@ struct JSClosureArgumentTests {
               case 0:
                 self.run(nil, nil)
               case 1:
-                let arg0: ((Int) -> Void)?
+                let arg0: (@Sendable (Int) -> Void)?
                 if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
@@ -872,7 +872,7 @@ struct JSClosureArgumentTests {
                 }
                 self.run(arg0, nil)
               default:
-                let arg0: ((Int) -> Void)?
+                let arg0: (@Sendable (Int) -> Void)?
                 if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
                   arg0 = { @Sendable p0 in
                     arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
@@ -882,7 +882,7 @@ struct JSClosureArgumentTests {
                 } else {
                   arg0 = nil
                 }
-                let arg1: ((Int) -> Void)?
+                let arg1: (@Sendable (Int) -> Void)?
                 if let arg1Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 1), in: runtime) {
                   arg1 = { @Sendable p0 in
                     arg1Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
@@ -936,6 +936,46 @@ struct JSClosureArgumentTests {
         func run(_ transform: sending @escaping (Int) throws -> Int) {}
         @JS
         func show(_ render: sending @MainActor (Int) -> Void) {}
+        """
+    )
+  }
+
+  @Test
+  func `Nested attributed and parenthesized closure unwraps cleanly without duplicating @Sendable`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func watch(onChange: @escaping (@Sendable (Int) -> Void)) async {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func watch(onChange: @escaping (@Sendable (Int) -> Void)) async {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("watch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "watch", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg0: @Sendable (Int) -> Void = { @Sendable p0 in
+                arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
+                  try _arguments.emplace(_values, at: 0, in: _runtime)
+                }
+              }
+              return {
+                await self.watch(onChange: arg0)
+                return .undefined()
+              }
+            }
+          }
+        }
         """
     )
   }

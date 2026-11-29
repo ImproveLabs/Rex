@@ -117,15 +117,15 @@ struct JSNameLiteralTests {
       expandedSource: ##"""
         public final class Cache: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -200,6 +200,115 @@ struct JSNameLiteralTests {
           severity: .error,
           notes: [NoteSpec(message: "'read' is first bound here", line: 4, column: 8)]
         )
+      ]
+    )
+  }
+
+  @Test
+  func `Implicit member expressions other than known JSOptions are diagnosed as non-literal JS names`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Store: SharedObject {
+        @JS(.some("custom"))
+        init() {}
+
+        @JS(.init("custom"))
+        func load() -> Int { 0 }
+
+        @JS(.customName)
+        func save() -> Int { 0 }
+
+        @JS(.none)
+        func clear() -> Int { 0 }
+      }
+      """,
+      expandedSource: """
+        public final class Store: SharedObject {
+          @JavaScriptActor
+          init() {}
+          @JavaScriptActor
+          func load() -> Int { 0 }
+          @JavaScriptActor
+          func save() -> Int { 0 }
+          @JavaScriptActor
+          func clear() -> Int { 0 }
+
+          nonisolated public override class var _jsName: String {
+            "Store"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Store.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            prototype.setProperty("load") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Store.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.load()
+              try Int.encode(value, into: result, in: runtime)
+            }
+            prototype.setProperty("save") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Store.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "save", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.save()
+              try Int.encode(value, into: result, in: runtime)
+            }
+            prototype.setProperty("clear") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Store.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "clear", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.clear()
+              try Int.encode(value, into: result, in: runtime)
+            }
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
+            guard arguments.count == 0 else {
+              throw Exceptions.ArgumentsRangeMismatch((functionName: "Store", received: arguments.count, required: 0, maximum: 0))
+            }
+            return Store()
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS initializer can't have a custom JavaScript name: JavaScript constructs an instance with 'new', using the class's name. Rename the class with @SharedObject(\"...\") or @JSClass(\"...\") instead",
+          line: 3,
+          column: 7,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "@JS name must be a string literal without interpolation: the macro reads the JavaScript name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 6,
+          column: 7,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "@JS name must be a string literal without interpolation: the macro reads the JavaScript name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 9,
+          column: 7,
+          severity: .error
+        ),
       ]
     )
   }

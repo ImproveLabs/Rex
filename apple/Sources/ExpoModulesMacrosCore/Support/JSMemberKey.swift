@@ -17,9 +17,9 @@ internal enum JSMemberKey: Hashable {
   case registeredSymbol(String)
 
   /// The key of a `@JS` member: the `symbol:` argument of the attribute when it has one, else the
-  /// string name of the attribute, else `defaultName`.
+  /// string name of the attribute, else `defaultName` (escaped for string-literal interpolation).
   init(attribute: AttributeSyntax, defaultName: String) {
-    self = symbolKey(of: attribute) ?? .name(jsNameArgument(of: attribute) ?? defaultName)
+    self = symbolKey(of: attribute) ?? .name(jsNameArgument(of: attribute) ?? swiftStringLiteralContent(defaultName))
   }
 
   var isSymbol: Bool {
@@ -42,6 +42,21 @@ internal enum JSMemberKey: Hashable {
       return false
     }
     return name == "hasInstance" || name == "toStringTag"
+  }
+
+  /// True for a property name that a JavaScript constructor function cannot overwrite via `[[Set]]`
+  /// (`setProperty`):
+  /// - `name` and `length`, non-writable, configurable own data properties on every function;
+  /// - `arguments` and `caller`, restricted accessor properties on `Function.prototype` whose setter
+  ///   always throws a `TypeError`.
+  ///
+  /// A static `@JS` function under such a name is redefined as a writable own data property with
+  /// `defineProperty` before it is bound.
+  var isConstructorReadOnly: Bool {
+    guard case .name(let name) = self else {
+      return false
+    }
+    return name == "name" || name == "length" || name == "arguments" || name == "caller"
   }
 
   /// How diagnostics name the key, as JavaScript code would write it: `name`, `Symbol.iterator` or

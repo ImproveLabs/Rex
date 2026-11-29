@@ -106,7 +106,7 @@ internal func memberConformanceAssertion(name: String, types: [AssertedType]) ->
   }
   let labels = parameters.map { "\($0.label.map(argumentLabel(for:)) ?? "_"):" }.joined()
   return MemberConformanceAssertion(
-    signature: "\(name)(\(labels))",
+    signature: "\(withoutBackticks(name))(\(labels))",
     helper: "func \(name)(\(declared.joined(separator: ", "))) {}",
     call: "\(name)(\(passed.joined(separator: ", ")))"
   )
@@ -140,8 +140,12 @@ internal func typeConformanceAssertions(
 /// trailing optionals and asserted. Shared with `@Event`, where an *optional* free-form type
 /// (`[String: Any]?`) is kept and asserted for a clean diagnostic. `@JS` leaves out every type that
 /// mentions `Any` before it gets here.
-internal func assertableBoundaryType(_ type: String, constraint: String) -> String? {
-  guard !isFreeFormBoundaryType(type) else {
+internal func assertableBoundaryType(
+  _ type: String,
+  constraint: String,
+  skipFreeForm: Bool = true
+) -> String? {
+  if skipFreeForm, isFreeFormBoundaryType(type) {
     return nil
   }
   guard !isKnownConforming(TypeSyntax(stringLiteral: type), setsConform: setsConform(to: constraint)) else {
@@ -155,6 +159,7 @@ internal func assertableBoundaryType(_ type: String, constraint: String) -> Stri
 /// `Set<String>`). Each of these containers conforms whenever its element does. A set counts only when
 /// `setsConform` is true. Anything else, such as a dictionary with another key type, returns `false`.
 private func isKnownConforming(_ type: TypeSyntax, setsConform: Bool) -> Bool {
+  let type = withoutParentheses(type)
   if let identifier = type.as(IdentifierTypeSyntax.self), identifier.genericArgumentClause == nil {
     return knownConformingPrimitives.contains(identifier.name.text)
   }
@@ -206,12 +211,16 @@ internal func opaqueMetatypeParameter(constraint: String) -> String {
 /// `assertableBoundaryType` (which drops what needs no assertion) and deduping in first-seen order. A
 /// type that holds a tuple converts element by element (see `TupleConversion`), so the types in it that
 /// convert through their own `decode` / `encode` are asserted in its place.
-internal func distinctAssertableTypes(_ types: [String], constraint: String) -> [String] {
+internal func distinctAssertableTypes(
+  _ types: [String],
+  constraint: String,
+  skipFreeForm: Bool = true
+) -> [String] {
   var seen: Set<String> = []
   var distinct: [String] = []
   let assertable = types.flatMap { type in
     let elementTypes = tupleConversion(of: type)?.conformingTypes ?? [type]
-    return elementTypes.compactMap { assertableBoundaryType($0, constraint: constraint) }
+    return elementTypes.compactMap { assertableBoundaryType($0, constraint: constraint, skipFreeForm: skipFreeForm) }
   }
   for type in assertable where seen.insert(type).inserted {
     distinct.append(type)
@@ -219,19 +228,29 @@ internal func distinctAssertableTypes(_ types: [String], constraint: String) -> 
   return distinct
 }
 
-/// Strips every trailing optional marker (`?`/`!`) so the assertion targets the core wrapped type.
-/// `Optional<W>: AnyArgument` holds exactly when `W: AnyArgument` (and `T!` is just `T?`), so each
-/// layer is conformance-equivalent to its wrapped type. Asserting the core gives a cleaner diagnostic
-/// (the direct `requires that '<type>' conform`, not the conditional-conformance phrasing through
-/// `Optional`) and sidesteps that `T!.self` is invalid in metatype position. Only *trailing* markers
-/// are stripped, so `[Int?]` keeps its inner `?`; a longhand `Optional<W>` isn't peeled but is still
-/// asserted whole, which remains correct.
+/// Strips every trailing optional marker (`?`/`!`), including through surrounding parentheses such as
+/// `(T!)` or `(T?)?`, so the assertion targets the core wrapped type and formats it for metatype
+/// position (`any P` -> `(any P)`). `Optional<W>: AnyArgument` holds exactly when `W: AnyArgument`
+/// (and `T!` is just `T?`), so each layer is conformance-equivalent to its wrapped type. Only sugar
+/// markers are stripped, so `[Int?]` keeps its inner `?`; a longhand `Optional<W>` isn't peeled but is
+/// still asserted whole, which remains correct.
 private func unwrappedOptional(_ type: String) -> String {
-  var result = Substring(type)
-  while result.hasSuffix("?") || result.hasSuffix("!") {
-    result = result.dropLast()
+  var current = TypeSyntax(stringLiteral: type)
+  var peeled = false
+  while true {
+    let unparenthesized = withoutParentheses(current)
+    if let optional = unparenthesized.as(OptionalTypeSyntax.self) {
+      current = optional.wrappedType
+      peeled = true
+    } else if let implicitlyUnwrapped = unparenthesized.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
+      current = implicitlyUnwrapped.wrappedType
+      peeled = true
+    } else {
+      break
+    }
   }
-  return String(result)
+  let result = peeled ? current.trimmedDescription : type
+  return expressionType(result)
 }
 
 /// The conformance assertion of one member: a local helper function named after the member, which takes

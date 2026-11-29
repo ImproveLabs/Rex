@@ -21,7 +21,7 @@ struct TupleTypeAliases {
       guard let alias = member.decl.as(TypeAliasDeclSyntax.self), alias.genericParameterClause == nil else {
         continue
       }
-      let name = alias.name.text
+      let name = alias.name.identifierName
       declared[name] = typeNode(from: alias.initializer.value).named("\(scope).\(name)")
     }
     // Aliases may refer to each other, so resolve each one once with cycle detection. An alias that

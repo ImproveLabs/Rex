@@ -38,15 +38,38 @@ public struct OptimizedFunctionAttachedMacro: PeerMacro {
       )
     }
 
+    if funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil {
+      throw MacroExpansionErrorMessage(
+        "@OptimizedFunction cannot be applied to 'async' functions"
+      )
+    }
+
+    if funcDecl.genericParameterClause != nil || funcDecl.genericWhereClause != nil {
+      throw MacroExpansionErrorMessage(
+        "@OptimizedFunction cannot be applied to generic functions"
+      )
+    }
+
+    if isTypeLevel(funcDecl.modifiers) {
+      throw MacroExpansionErrorMessage(
+        "@OptimizedFunction cannot be applied to 'static' or 'class' functions"
+      )
+    }
+
     let functionName = funcDecl.name.text
 
     var paramTypes: [String] = []
     for param in funcDecl.signature.parameterClause.parameters {
+      if param.ellipsis != nil {
+        throw MacroExpansionErrorMessage(
+          "@OptimizedFunction cannot be applied to functions with variadic parameters"
+        )
+      }
       paramTypes.append(param.type.trimmedDescription)
     }
 
     let returnType = funcDecl.signature.returnClause?.type.trimmedDescription ?? "Void"
-    let functionThrows = funcDecl.signature.effectSpecifiers?.throwsClause?.throwsSpecifier != nil
+    let functionThrows = ThrowingKind(funcDecl.signature.effectSpecifiers?.throwsClause) != .none
     let typeEncoding = try generateTypeEncoding(returnType: returnType, paramTypes: paramTypes)
     let implFuncName = funcDecl.name.text
     let blockParamTypes = paramTypes.joined(separator: ", ")
@@ -64,14 +87,14 @@ public struct OptimizedFunctionAttachedMacro: PeerMacro {
         ? "@convention(block) () -> \(returnType)"
         : "@convention(block) (\(blockParamTypes)) -> \(returnType)"
       let closureArgs = paramTypes.isEmpty ? "" : " \(argNames) in"
-      let implCall = paramTypes.isEmpty ? "impl()" : "impl(\(argNames))"
+      let implCall = paramTypes.isEmpty ? "_impl()" : "_impl(\(argNames))"
       let tryExpr = isVoid ? "try \(implCall)" : "return try \(implCall)"
       let unreachable = isVoid ? "" : "\n      fatalError(\"Unreachable\")"
 
       peerFunc = """
         private func \(raw: functionName)() -> OptimizedFunctionDescriptor {
-          let impl: \(raw: implType) = \(raw: implFuncName)
-          let wrapper: \(raw: wrapperType) = {\(raw: closureArgs)
+          let _impl: \(raw: implType) = \(raw: implFuncName)
+          let _wrapper: \(raw: wrapperType) = {\(raw: closureArgs)
             do {
               \(raw: tryExpr)
             } catch {
@@ -96,7 +119,7 @@ public struct OptimizedFunctionAttachedMacro: PeerMacro {
           return OptimizedSyncFunctionDefinition.createDescriptor(
             typeEncoding: "\(raw: typeEncoding)",
             argsCount: \(raw: String(paramTypes.count)),
-            block: wrapper as AnyObject
+            block: _wrapper as AnyObject
           )
         }
         """

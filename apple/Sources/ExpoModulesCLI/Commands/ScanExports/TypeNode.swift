@@ -232,9 +232,11 @@ func typeNode(from type: TypeSyntax) -> TypeNode {
   if let attributed = type.as(AttributedTypeSyntax.self) {
     return typeNode(from: attributed.baseType)
   }
-  // `(T)`: one unlabeled element in parentheses is the same type as `T`, as in `((Int) -> Void)?`.
+  // `(T)` or `(_: T)`: one unlabeled or wildcard-labeled element in parentheses is the same type as `T`,
+  // as in `((Int) -> Void)?` or `(_: Int)`.
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
-    let element = tuple.elements.first, element.firstName == nil
+    let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
   {
     return typeNode(from: element.type)
   }
@@ -277,7 +279,12 @@ func typeNode(from type: TypeSyntax) -> TypeNode {
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count >= 2,
     tuple.elements.allSatisfy({ $0.ellipsis == nil && $0.inoutKeyword == nil })
   {
-    let labels = tuple.elements.compactMap { $0.firstName?.identifierName }
+    let labels = tuple.elements.compactMap { element -> String? in
+      guard let firstName = element.firstName, firstName.tokenKind != .wildcard else {
+        return nil
+      }
+      return firstName.identifierName
+    }
     if labels.isEmpty {
       return .tuple(elements: tuple.elements.map { typeNode(from: $0.type) })
     }
@@ -342,8 +349,31 @@ private func functionNode(from type: FunctionTypeSyntax) -> TypeNode {
     parameters: parameters,
     returns: returns,
     isAsync: effects?.asyncSpecifier != nil,
-    isThrowing: effects?.throwsClause?.throwsSpecifier != nil
+    isThrowing: isThrowingClause(effects?.throwsClause)
   )
+}
+
+/// True when a `throws` clause can actually throw: `throws`, `rethrows`, or typed `throws(E)` where
+/// `E` isn't `Never` / `Swift.Never` (also inside redundant parentheses). Mirrors `throwingKind(of:)`
+/// in the macros.
+func isThrowingClause(_ clause: ThrowsClauseSyntax?) -> Bool {
+  guard let clause else {
+    return false
+  }
+  if let thrown = clause.type {
+    var current = thrown
+    while let tuple = current.as(TupleTypeSyntax.self), tuple.elements.count == 1,
+      let element = tuple.elements.first,
+      element.firstName == nil || element.firstName?.tokenKind == .wildcard
+    {
+      current = element.type
+    }
+    let text = current.trimmedDescription
+    if text == "Never" || text == "Swift.Never" {
+      return false
+    }
+  }
+  return true
 }
 
 /// True when a return clause is absent or written `Void` / `()` / `Swift.Void` (also in redundant
@@ -353,7 +383,8 @@ func isVoidType(_ type: TypeSyntax?) -> Bool {
     return true
   }
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
-    let element = tuple.elements.first, element.firstName == nil
+    let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
   {
     return isVoidType(element.type)
   }

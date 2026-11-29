@@ -3,9 +3,36 @@
 
 import Core
 
-// A standalone `@ExpoModule` (no `Module` superclass) registering classes and views, with `@JS`
-// functions, properties, options, closures, tuples, runtime parameters, and symbol keys.
-@ExpoModule("KitchenSink", classes: [ChainRoot.self, Counter.self], views: [CardView.self, SliderView.self])
+// A `~Copyable` payload for `@Event(.inline)` compile checks.
+public struct NonCopyablePayload: ~Copyable, Sendable, JavaScriptEncodable {
+  nonisolated public init() {}
+
+  @JavaScriptActor
+  public static func encode(
+    _ value: borrowing Self,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    return try String.encode("noncopyable", in: runtime)
+  }
+
+  @JavaScriptActor
+  public static func encode(
+    _ value: borrowing Self,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    try String.encode("noncopyable", into: slot, in: runtime)
+  }
+}
+
+// A standalone `@ExpoModule` (no `Module` superclass) registering classes (including a generic
+// specialization) and views, with `@JS` functions, properties, options, closures, tuples, runtime
+// parameters, and symbol keys.
+@ExpoModule(
+  "KitchenSink",
+  classes: [ChainRoot.self, Counter.self, GenericBox<Int>.self],
+  views: [CardView.self, SliderView.self]
+)
 public final class KitchenSinkModule {
   public typealias Span = (start: Int, end: Int)
 
@@ -47,6 +74,36 @@ public final class KitchenSinkModule {
     _ onOptional: sending ((Int) -> Void)?,
     _ onAsync: (String) async throws -> Int
   ) {}
+
+  @JS
+  public func asyncWithClosure(_ onTick: (Int) -> Void) async {
+    onTick(1)
+  }
+
+  @JS(.withAsync("runWithClosureAsync"))
+  public func runWithClosure(_ onTick: (Int) -> Void) {
+    onTick(1)
+  }
+
+  @JS
+  public func nonThrowingTyped(_ value: (_: Int), _ extra: (_: OptionalDefaultsRecord)?) throws(Never) -> (_: Int) {
+    return value
+  }
+
+  @JS
+  public func rethrowingHelper(_ body: (() throws -> Int)? = nil) rethrows -> Int {
+    return try body?() ?? 0
+  }
+
+  @JS(.withAsync("abortAsync"))
+  public func abortSync() -> Never {
+    fatalError("unreachable")
+  }
+
+  @JS
+  public func abortOnlyAsync() async -> Never {
+    fatalError("unreachable")
+  }
 
   @JS
   public func `default`(`in` value: Int) -> Int {
@@ -94,6 +151,9 @@ public final class SubclassModule: Module, @unchecked Sendable {
 
   @Event(.blocking)
   public var onRange: ((start: Int, end: Int)) -> Void
+
+  @Event(.inline)
+  public var onNonCopyable: (consuming NonCopyablePayload) -> Void
 
   @JS
   public func echo(_ value: PayloadUnion) -> PayloadUnion {

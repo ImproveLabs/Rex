@@ -306,4 +306,29 @@ struct TypeNodeTests {
         ])
     )
   }
+
+  @Test
+  func `Treats wildcard tuple labels as unlabeled and typed throws(Never) as non-throwing`() {
+    #expect(node("(_: Int)") == .primitive(name: "Int", jsType: .number))
+    #expect(
+      node("(_: Int, _: String)")
+        == .tuple(elements: [
+          .primitive(name: "Int", jsType: .number),
+          .primitive(name: "String", jsType: .string),
+        ])
+    )
+    #expect(
+      node("() throws(Never) -> (_: Void)")
+        == .function(parameters: [], returns: nil, isAsync: false, isThrowing: false)
+    )
+    #expect(
+      node("() throws((Swift.Never)) -> Int")
+        == .function(
+          parameters: [],
+          returns: .primitive(name: "Int", jsType: .number),
+          isAsync: false,
+          isThrowing: false
+        )
+    )
+  }
 }

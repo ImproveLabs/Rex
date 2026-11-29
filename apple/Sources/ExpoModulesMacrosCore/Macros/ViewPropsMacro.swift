@@ -1128,23 +1128,6 @@ private func validatedViewProps(
   )
 }
 
-/// The members of a type body in source order, with the members of every `#if` clause in place of
-/// the conditional declaration. The original conditions remain in the source; this is only for
-/// discovering declarations that exist in one or more compilation configurations.
-private func flattenedMembers(_ members: MemberBlockItemListSyntax) -> [MemberBlockItemSyntax] {
-  return members.flatMap { member -> [MemberBlockItemSyntax] in
-    guard let ifConfig = member.decl.as(IfConfigDeclSyntax.self) else {
-      return [member]
-    }
-    return ifConfig.clauses.flatMap { clause -> [MemberBlockItemSyntax] in
-      guard case .decls(let declarations) = clause.elements else {
-        return []
-      }
-      return flattenedMembers(declarations)
-    }
-  }
-}
-
 /// Whether Swift's own `init()` can't satisfy `AnyViewProps`, so the macro generates a public one.
 /// Swift synthesizes `init()` only when every stored property has a default and the type declares
 /// no initializer, and that `init()` is `internal`, which the conformance of a `public` or `package`

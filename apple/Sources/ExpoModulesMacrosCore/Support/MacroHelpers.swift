@@ -25,6 +25,11 @@ internal func literalContent(of literal: StringLiteralExprSyntax) -> String? {
   guard let value = literal.representedLiteralValue else {
     return nil
   }
+  return swiftStringLiteralContent(value)
+}
+
+/// `value` escaped so it can be placed directly between quotes in a plain Swift string literal.
+internal func swiftStringLiteralContent(_ value: String) -> String {
   return String(swiftStringLiteral(value).dropFirst().dropLast())
 }
 
@@ -58,16 +63,16 @@ internal func swiftStringLiteral(_ value: String) -> String {
 /// member-access expressions, one per variadic argument. Array literals are scanned too, though the
 /// variadic declarations in `expo-modules-core` don't accept them. The leading string literal, when
 /// present, is the JS name and is skipped, and so is the `symbol:` argument of `@JS`.
-internal func hasOption(_ attribute: AttributeSyntax, named option: String) -> Bool {
+internal func hasOption(_ attribute: AttributeSyntax, named option: String, optionType: String) -> Bool {
   guard let args = attribute.arguments?.as(LabeledExprListSyntax.self) else {
     return false
   }
   for arg in args where arg.label == nil {
-    if namesOption(arg.expression, option) {
+    if namesOption(arg.expression, option, optionType: optionType) {
       return true
     }
     if let array = arg.expression.as(ArrayExprSyntax.self),
-      array.elements.contains(where: { namesOption($0.expression, option) })
+      array.elements.contains(where: { namesOption($0.expression, option, optionType: optionType) })
     {
       return true
     }
@@ -75,9 +80,22 @@ internal func hasOption(_ attribute: AttributeSyntax, named option: String) -> B
   return false
 }
 
-/// True when the expression is the member access `.<option>` (or `JSOptions.<option>`, `EventOptions.<option>`).
-private func namesOption(_ expression: ExprSyntax, _ option: String) -> Bool {
-  guard let member = expression.as(MemberAccessExprSyntax.self) else {
+/// True when `base` is absent (implicit member syntax `.foo`) or names `<optionType>` (optionally
+/// qualified with `ExpoModulesCore.`).
+internal func isOptionBase(_ base: ExprSyntax?, optionType: String) -> Bool {
+  guard let base else {
+    return true
+  }
+  let text = base.trimmedDescription
+  return text == optionType || text == "\(macrosModuleName).\(optionType)"
+}
+
+/// True when the expression is the member access `.<option>` (or `<optionType>.<option>`,
+/// `ExpoModulesCore.<optionType>.<option>`).
+internal func namesOption(_ expression: ExprSyntax, _ option: String, optionType: String) -> Bool {
+  guard let member = expression.as(MemberAccessExprSyntax.self),
+    isOptionBase(member.base, optionType: optionType)
+  else {
     return false
   }
   return member.declName.baseName.text == option
@@ -90,14 +108,14 @@ internal func isConcurrentJSMember(_ decl: DeclSyntaxProtocol) -> Bool {
   guard let attribute = memberAttributes(of: decl).firstAttribute(named: "JS") else {
     return false
   }
-  return hasOption(attribute, named: "concurrent")
+  return hasOption(attribute, named: "concurrent", optionType: "JSOptions")
 }
 
 /// True if a `@JS` attribute lists `.cached`. The getter of such a property stores its first value as a
 /// data property on the JavaScript object, like the getter of a `lazy var` (see `JSProperty`). `@JS`
 /// reports the option on anything other than a getter-only computed property.
 internal func hasCachedOption(_ attribute: AttributeSyntax) -> Bool {
-  return hasOption(attribute, named: "cached")
+  return hasOption(attribute, named: "cached", optionType: "JSOptions")
 }
 
 /// The `.withAsync("name")` option of a `@JS` attribute, e.g. `@JS(.withAsync("loadAsync"))` or
@@ -108,17 +126,20 @@ internal func asyncVariantOption(of attribute: AttributeSyntax) -> FunctionCallE
 }
 
 /// Every `.withAsync(...)` option of a `@JS` attribute, in source order. Like `hasOption`, it scans
-/// the arguments and the elements of an array literal.
+/// the unlabeled arguments and the elements of an array literal.
 internal func asyncVariantOptions(of attribute: AttributeSyntax) -> [FunctionCallExprSyntax] {
   guard let args = attribute.arguments?.as(LabeledExprListSyntax.self) else {
     return []
   }
-  return args.flatMap { arg -> [FunctionCallExprSyntax] in
+  var result: [FunctionCallExprSyntax] = []
+  for arg in args where arg.label == nil {
     if let array = arg.expression.as(ArrayExprSyntax.self) {
-      return array.elements.compactMap { asyncOptionCall($0.expression) }
+      result.append(contentsOf: array.elements.compactMap { asyncOptionCall($0.expression) })
+    } else if let call = asyncOptionCall(arg.expression) {
+      result.append(call)
     }
-    return asyncOptionCall(arg.expression).map { [$0] } ?? []
   }
+  return result
 }
 
 /// The expression as a `.withAsync(...)` call (or `JSOptions.withAsync(...)`), or `nil` for anything
@@ -126,6 +147,7 @@ internal func asyncVariantOptions(of attribute: AttributeSyntax) -> [FunctionCal
 private func asyncOptionCall(_ expression: ExprSyntax) -> FunctionCallExprSyntax? {
   guard let call = expression.as(FunctionCallExprSyntax.self),
     let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+    isOptionBase(member.base, optionType: "JSOptions"),
     member.declName.baseName.text == "withAsync"
   else {
     return nil
@@ -178,7 +200,9 @@ internal func isStoredBinding(_ binding: PatternBindingSyntax) -> Bool {
     }
 }
 
-/// The binding's own type annotation, or the trailing annotation shared with preceding bindings.
+/// The binding's own type annotation, or the trailing annotation shared with preceding uninitialized
+/// bindings (e.g. `var a, b: String`). A binding with an initializer stops the walk so `var a = 1,
+/// b: String` doesn't attribute `String` to `a`.
 internal func resolvedTypeAnnotation(
   of binding: PatternBindingSyntax,
   in varDecl: VariableDeclSyntax
@@ -186,10 +210,18 @@ internal func resolvedTypeAnnotation(
   if let typeAnnotation = binding.typeAnnotation {
     return typeAnnotation
   }
+  guard binding.initializer == nil else {
+    return nil
+  }
   var foundBinding = false
   for candidate in varDecl.bindings {
-    if foundBinding, let typeAnnotation = candidate.typeAnnotation {
-      return typeAnnotation
+    if foundBinding {
+      if let typeAnnotation = candidate.typeAnnotation {
+        return typeAnnotation
+      }
+      if candidate.initializer != nil {
+        return nil
+      }
     }
     if candidate.id == binding.id {
       foundBinding = true
@@ -253,11 +285,11 @@ internal struct SpecifiedType {
 /// a fresh decoded value satisfies either way.
 internal let ownershipSpecifiers: Set<String> = ["borrowing", "consuming", "sending", "__shared", "__owned"]
 
-/// The type inside any number of unlabeled one-element parentheses: `(T)` and `((T))` are `T`. A
-/// label would make it a tuple, which Swift rejects with a single element anyway.
+/// The type inside any number of unlabeled one-element parentheses: `(T)`, `((T))`, and `(_: T)`
+/// are `T`. A label would make it a tuple, which Swift rejects with a single element anyway.
 internal func withoutParentheses(_ type: TypeSyntax) -> TypeSyntax {
   guard let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
-    only.firstName == nil
+    only.firstName == nil || only.firstName?.tokenKind == .wildcard
   else {
     return type
   }
@@ -404,11 +436,14 @@ internal func classListArgument(of attribute: AttributeSyntax, label: String) ->
       else {
         return nil
       }
-      // A bare `CardView.self` has a `DeclReferenceExprSyntax` base; a qualified
-      // `Outer.CardView.self` has a `MemberAccessExprSyntax` one. Both name a type the generated
-      // code can spell, so take the base verbatim rather than only its last component: dropping the
-      // qualified form would silently omit the entry, and the type would never be registered.
-      if base.is(DeclReferenceExprSyntax.self) || base.is(MemberAccessExprSyntax.self) {
+      // A bare `CardView.self` has a `DeclReferenceExprSyntax` base, a qualified
+      // `Outer.CardView.self` has a `MemberAccessExprSyntax` one, and a bound generic
+      // `GenericBox<Int>.self` has a `GenericSpecializationExprSyntax` one. All three name a type
+      // the generated code can spell, so take the base verbatim rather than only its last component.
+      if base.is(DeclReferenceExprSyntax.self)
+        || base.is(MemberAccessExprSyntax.self)
+        || base.is(GenericSpecializationExprSyntax.self)
+      {
         return base.trimmedDescription
       }
       return nil
@@ -418,20 +453,28 @@ internal func classListArgument(of attribute: AttributeSyntax, label: String) ->
 }
 
 /// Returns true if the class's inheritance clause names any of the given identifiers.
-/// Matches by base identifier only, so `Module`, `ExpoModulesCore.Module`, and
-/// `Module<Foo>` all match an entry of "Module".
+/// Matches by base identifier only (also through attributes, parentheses, and protocol compositions
+/// like `Module & Sendable`), so `Module`, `ExpoModulesCore.Module`, and `Module<Foo>` all match
+/// an entry of "Module".
 internal func inheritsFromAny(_ classDecl: ClassDeclSyntax, names: Set<String>) -> Bool {
   guard let inherited = classDecl.inheritanceClause?.inheritedTypes else {
     return false
   }
-  for entry in inherited {
-    var type = entry.type
-    while let attributed = type.as(AttributedTypeSyntax.self) {
-      type = attributed.baseType
-    }
-    if let name = baseIdentifier(of: type), names.contains(name) {
-      return true
-    }
+  return inherited.contains { typeMatchesAnyName($0.type, names: names) }
+}
+
+/// Returns true if `type` (unwrapping attributes, parentheses, and protocol compositions `A & B`)
+/// contains any type whose base identifier is in `names`.
+internal func typeMatchesAnyName(_ type: TypeSyntax, names: Set<String>) -> Bool {
+  let type = withoutParentheses(type)
+  if let attributed = type.as(AttributedTypeSyntax.self) {
+    return typeMatchesAnyName(attributed.baseType, names: names)
+  }
+  if let composition = type.as(CompositionTypeSyntax.self) {
+    return composition.elements.contains { typeMatchesAnyName($0.type, names: names) }
+  }
+  if let name = baseIdentifier(of: type) {
+    return names.contains(name)
   }
   return false
 }
@@ -476,9 +519,149 @@ internal func jsGenericParameterClause(of decl: DeclSyntaxProtocol) -> GenericPa
   return nil
 }
 
+/// The generic `where` clause of a `@JS` function or initializer, or `nil` when it has none. A
+/// non-generic member on a generic class can still carry a `where` clause constraining enclosing
+/// generic parameters, which the synthesized decorator cannot satisfy generically.
+internal func jsGenericWhereClause(of decl: DeclSyntaxProtocol) -> GenericWhereClauseSyntax? {
+  if let funcDecl = decl.as(FunctionDeclSyntax.self) {
+    return funcDecl.genericWhereClause
+  }
+  if let initDecl = decl.as(InitializerDeclSyntax.self) {
+    return initDecl.genericWhereClause
+  }
+  return nil
+}
+
+/// The first variadic parameter (`T...`) of a function or initializer, or `nil` when there is none.
+internal func firstVariadicParameter(of decl: DeclSyntaxProtocol) -> FunctionParameterSyntax? {
+  let parameters: FunctionParameterListSyntax
+  if let funcDecl = decl.as(FunctionDeclSyntax.self) {
+    parameters = funcDecl.signature.parameterClause.parameters
+  } else if let initDecl = decl.as(InitializerDeclSyntax.self) {
+    parameters = initDecl.signature.parameterClause.parameters
+  } else {
+    return nil
+  }
+  return parameters.first { $0.ellipsis != nil }
+}
+
+/// The first opaque `some` type inside `type`, or `nil` when there is none.
+internal func firstOpaqueSomeType(in type: some SyntaxProtocol) -> SomeOrAnyTypeSyntax? {
+  if let someOrAny = type.as(SomeOrAnyTypeSyntax.self),
+    someOrAny.someOrAnySpecifier.tokenKind == .keyword(.some)
+  {
+    return someOrAny
+  }
+  for child in type.children(viewMode: .sourceAccurate) {
+    if let found = firstOpaqueSomeType(in: child) {
+      return found
+    }
+  }
+  return nil
+}
+
+/// True when a `@JS` declaration uses an opaque `some` type anywhere in its signature (parameters,
+/// return type, or property type annotations).
+internal func hasOpaqueSomeType(in decl: DeclSyntaxProtocol) -> Bool {
+  if let funcDecl = decl.as(FunctionDeclSyntax.self) {
+    if funcDecl.signature.parameterClause.parameters.contains(where: { firstOpaqueSomeType(in: $0.type) != nil }) {
+      return true
+    }
+    return funcDecl.signature.returnClause.map { firstOpaqueSomeType(in: $0.type) != nil } ?? false
+  }
+  if let initDecl = decl.as(InitializerDeclSyntax.self) {
+    return initDecl.signature.parameterClause.parameters.contains(where: { firstOpaqueSomeType(in: $0.type) != nil })
+  }
+  if let varDecl = decl.as(VariableDeclSyntax.self) {
+    return varDecl.bindings.contains { binding in
+      resolvedTypeAnnotation(of: binding, in: varDecl).map { firstOpaqueSomeType(in: $0.type) != nil } ?? false
+    }
+  }
+  return false
+}
+
+/// True when a `@JS` member has an unsupported generic, `where`, variadic, or opaque `some` signature
+/// that `JSMacro` diagnoses, so `@ExpoModule`, `@SharedObject`, and `@JSClass` should omit it from
+/// bindings and conformance assertions.
+internal func hasUnsupportedJSSignature(_ decl: DeclSyntaxProtocol) -> Bool {
+  return jsGenericParameterClause(of: decl) != nil
+    || jsGenericWhereClause(of: decl) != nil
+    || firstVariadicParameter(of: decl) != nil
+    || hasOpaqueSomeType(in: decl)
+}
+
+/// How a Swift function, initializer, or getter throws, distinguishing `throws(Never)` (non-throwing)
+/// and `rethrows` (throws only when a passed closure argument is throwing) from unconditional `throws`.
+internal enum ThrowingKind {
+  case none
+  case always
+  case rethrowing
+
+  init(_ throwsClause: ThrowsClauseSyntax?) {
+    guard let throwsClause else {
+      self = .none
+      return
+    }
+    if throwsClause.throwsSpecifier.tokenKind == .keyword(.rethrows) {
+      self = .rethrowing
+      return
+    }
+    if let errorType = throwsClause.type, isNeverType(errorType) {
+      self = .none
+      return
+    }
+    self = .always
+  }
+
+  /// True when calling the declaration with `parameters[0..<arity]` requires `try`.
+  func throwsAtCall(parameters: [FunctionParameterSyntax], arity: Int) -> Bool {
+    switch self {
+    case .none:
+      return false
+    case .always:
+      return true
+    case .rethrowing:
+      return parameters.prefix(arity).contains { parameter in
+        JSClosureType(SpecifiedType(parameter.type).type)?.isThrowing == true
+      }
+    }
+  }
+}
+
+/// True when `type` is `Never` or `Swift.Never` (also inside redundant parentheses).
+internal func isNeverType(_ type: TypeSyntax) -> Bool {
+  let text = withoutParentheses(type).trimmedDescription
+  return text == "Never" || text == "Swift.Never"
+}
+
+/// True when the declaration directly carries `@concurrent` (or `@Swift.concurrent`).
+internal func hasConcurrentAttribute(_ decl: DeclSyntaxProtocol) -> Bool {
+  return memberAttributes(of: decl).contains { element in
+    guard let attribute = element.as(AttributeSyntax.self) else {
+      return false
+    }
+    let name = attribute.attributeName.trimmedDescription
+    return name == "concurrent" || name == "Swift.concurrent"
+  }
+}
+
+/// True when `@ExpoModule`, `@SharedObject`, or `@JSClass` should attach `@concurrent` to `member`.
+/// Skipped for non-async or non-function members (which `@JS` diagnoses) and when the author already
+/// wrote `@concurrent` directly on the member.
+internal func shouldStampConcurrent(on member: DeclSyntaxProtocol) -> Bool {
+  guard isConcurrentJSMember(member),
+    let funcDecl = member.as(FunctionDeclSyntax.self),
+    funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil,
+    !hasConcurrentAttribute(member)
+  else {
+    return false
+  }
+  return true
+}
+
 /// Decides whether the macro should stamp `@JavaScriptActor` on a `@JS`-marked member.
 /// The macro defers to the user when they've already chosen an isolation:
-/// - the member opted out with `@JS(.concurrent)`
+/// - the member opted out with `@JS(.concurrent)` or already carries `@concurrent`
 /// - the member lists `@JS(.withAsync("name"))`, whose variant runs it on the concurrent pool
 /// - the `nonisolated` modifier is present on the member
 /// - any attribute whose name matches a known global actor (`@MainActor`, `@JavaScriptActor`)
@@ -489,7 +672,7 @@ internal func shouldStampJavaScriptActor(
   on member: DeclSyntaxProtocol,
   enclosedBy enclosing: some DeclGroupSyntax
 ) -> Bool {
-  if isConcurrentJSMember(member) || hasAsyncVariant(member) {
+  if isConcurrentJSMember(member) || hasAsyncVariant(member) || hasConcurrentAttribute(member) {
     return false
   }
 
@@ -544,12 +727,24 @@ internal func hasGlobalActorShape(_ element: AttributeListSyntax.Element) -> Boo
   return name.hasSuffix("Actor")
 }
 
-/// The Swift default type of a literal expression — `String`, `Double`, `Int`, or `Bool` — or `nil`
-/// when the expression isn't one of those literals. Used to recover a property's type when it has no
-/// annotation but does have a literal default (`var name = "foo"` → `String`). This matches the type
-/// Swift itself would infer for the same un-annotated declaration; expressions whose type a syntactic
-/// macro can't know (function calls, collection literals, member access) return `nil`.
+/// The Swift default type of a literal expression (`String`, `Double`, `Int`, or `Bool`, including
+/// signed numeric literals such as `-1` or `-2.5`), or `nil` when the expression isn't one of those
+/// literals. Used to recover a property's type when it has no annotation but does have a literal
+/// default (`var name = "foo"` -> `String`). This matches the type Swift itself would infer for the
+/// same un-annotated declaration; expressions whose type a syntactic macro can't know (function
+/// calls, collection literals, member access) return `nil`.
 internal func inferredLiteralType(of expression: ExprSyntax) -> String? {
+  if let prefix = expression.as(PrefixOperatorExprSyntax.self),
+    prefix.operator.text == "-" || prefix.operator.text == "+"
+  {
+    if prefix.expression.is(FloatLiteralExprSyntax.self) {
+      return "Double"
+    }
+    if prefix.expression.is(IntegerLiteralExprSyntax.self) {
+      return "Int"
+    }
+    return nil
+  }
   if expression.is(StringLiteralExprSyntax.self) {
     return "String"
   }
@@ -596,15 +791,66 @@ extension AttributeListSyntax {
   }
 }
 
-/// A type spelled so it's valid in expression position (before `.decode`/`.encode`). Implicitly-unwrapped optionals (`T!`) are only allowed in
-/// type-annotation position, so a trailing `!` is rewritten to `?` (`T!` and `T?` are both
-/// `Optional<T>`, which the conversion layer treats identically). Other type spellings pass through
-/// unchanged.
+/// A type spelled so it's valid in expression or metatype position (before `.decode`/`.encode`/`.self`).
+/// Implicitly-unwrapped optionals (`T!`, `(T!)`) are only allowed in type-annotation position, so they
+/// are rewritten to `T?`. Wildcard-labeled single-element parentheses (`(_: T)`, `(_: T)?`) are
+/// illegal in expression position and are unwrapped. Existential (`any P`) and protocol composition
+/// (`A & B`) types need parentheses before a member access or `.self`. Other type spellings pass
+/// through unchanged.
 internal func expressionType(_ type: String) -> String {
-  guard type.hasSuffix("!") else {
-    return type
+  let parsed = TypeSyntax(stringLiteral: type)
+  let inner = withoutParentheses(parsed)
+  if let implicitlyUnwrapped = inner.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
+    return "\(optionalOperandType(implicitlyUnwrapped.wrappedType))?"
   }
-  return type.dropLast() + "?"
+  if let optional = inner.as(OptionalTypeSyntax.self), containsWildcardParenLabel(optional.wrappedType) {
+    return "\(optionalOperandType(optional.wrappedType))?"
+  }
+  if inner.is(SomeOrAnyTypeSyntax.self) || inner.is(CompositionTypeSyntax.self) || inner.is(FunctionTypeSyntax.self) {
+    return "(\(inner.trimmedDescription))"
+  }
+  if containsWildcardParenLabel(parsed) {
+    return inner.trimmedDescription
+  }
+  return type
+}
+
+/// Formats `type` so a trailing `?` attaches to the whole type and no wildcard-labeled single-element
+/// parentheses (`(_: T)`) or implicitly-unwrapped optionals (`T!`) remain.
+private func optionalOperandType(_ type: TypeSyntax) -> String {
+  let unwrapped = withoutParentheses(type)
+  if let implicitlyUnwrapped = unwrapped.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
+    return "\(optionalOperandType(implicitlyUnwrapped.wrappedType))?"
+  }
+  if let optional = unwrapped.as(OptionalTypeSyntax.self) {
+    return "\(optionalOperandType(optional.wrappedType))?"
+  }
+  if unwrapped.is(SomeOrAnyTypeSyntax.self) || unwrapped.is(CompositionTypeSyntax.self)
+    || unwrapped.is(FunctionTypeSyntax.self)
+  {
+    return "(\(unwrapped.trimmedDescription))"
+  }
+  return unwrapped.trimmedDescription
+}
+
+/// True when `type` has any enclosing single-element parenthesized layer written with a wildcard
+/// label (`(_: T)`), directly or beneath trailing optionals (`(_: T)?`, `(_: T)!`).
+private func containsWildcardParenLabel(_ type: TypeSyntax) -> Bool {
+  if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+    only.firstName == nil || only.firstName?.tokenKind == .wildcard
+  {
+    if only.firstName?.tokenKind == .wildcard {
+      return true
+    }
+    return containsWildcardParenLabel(only.type)
+  }
+  if let optional = type.as(OptionalTypeSyntax.self) {
+    return containsWildcardParenLabel(optional.wrappedType)
+  }
+  if let implicitlyUnwrapped = type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
+    return containsWildcardParenLabel(implicitlyUnwrapped.wrappedType)
+  }
+  return false
 }
 
 /// The decode expression for a boundary type read from `valueExpression` (a `JavaScriptUnownedValue`),
@@ -679,49 +925,59 @@ internal func derivedIdentifier(from name: String, prefix: String = "", suffix: 
 // MARK: - @JS property collection
 
 /// Collects the `@JS var` bindings of a declaration into `JSProperty` values for direct JSI binding.
-/// Shared between `@ExpoModule` and `@SharedObject` — the resulting properties are receiver-agnostic;
-/// the decorator that emits them picks the receiver (module `self` vs. shared-object `_self`).
+/// Shared between `@ExpoModule` and `@SharedObject`: the resulting properties are receiver-agnostic,
+/// and the decorator that emits them picks the receiver (module `self` vs. shared-object `_self`).
+/// `originalVarDecl` carries the source-attached tokens before `TupleTypeAliases` rewriting so
+/// collision sorting and diagnostics preserve exact source locations.
 internal func collectProperties(
   varDecl: VariableDeclSyntax,
-  attribute: AttributeSyntax
+  attribute: AttributeSyntax,
+  originalVarDecl: VariableDeclSyntax? = nil
 ) -> [JSProperty] {
   // A `let` is never settable; only `var` bindings can carry a setter. A property whose getter caches
   // its first value is read-only too.
   let isVar = varDecl.bindingSpecifier.tokenKind == .keyword(.var)
   let cachesValue = isLazy(varDecl.modifiers) || hasCachedOption(attribute)
+  let originalBindings = Array((originalVarDecl ?? varDecl).bindings)
 
-  return varDecl.bindings.compactMap { binding in
+  return varDecl.bindings.enumerated().compactMap { index, binding in
     guard let ident = binding.pattern.as(IdentifierPatternSyntax.self) else {
       return nil
     }
+    let originalToken =
+      originalBindings.indices.contains(index)
+      ? (originalBindings[index].pattern.as(IdentifierPatternSyntax.self)?.identifier ?? ident.identifier)
+      : ident.identifier
     let swiftName = ident.identifier.text
-    // Prefer the explicit annotation; recover the type from a literal default (`var x = false`)
-    // when there's none. `nil` falls back to inference at the use site.
+    let typeAnnotation = resolvedTypeAnnotation(of: binding, in: varDecl)
+    // Prefer the explicit (or shared trailing) annotation; recover the type from a literal default
+    // (`var x = false`) when there's none. `nil` falls back to inference at the use site.
     let valueType =
-      binding.typeAnnotation?.type.trimmedDescription
+      typeAnnotation?.type.trimmedDescription
       ?? binding.initializer.flatMap { inferredLiteralType(of: $0.value) }
     return JSProperty(
       swiftName: swiftName,
       key: JSMemberKey(attribute: attribute, defaultName: withoutBackticks(swiftName)),
       valueType: valueType,
       // A literal-inferred type never mentions `Any`, so only an explicit annotation can be free-form.
-      freeForm: binding.typeAnnotation.flatMap { freeFormConversion(of: $0.type) },
+      freeForm: typeAnnotation.flatMap { freeFormConversion(of: $0.type) },
       isSettable: isVar && !cachesValue && bindingIsSettable(binding),
       cachesValue: cachesValue,
       getterThrows: getterThrows(binding),
-      nameToken: ident.identifier
+      nameToken: originalToken
     )
   }
 }
 
-/// Whether the `get` accessor of a computed property is marked `throws`. A shorthand getter can't throw,
-/// and neither can a stored property.
+/// Whether the `get` accessor of a computed property can throw. A shorthand getter, a stored property,
+/// or a `throws(Never)` getter cannot throw.
 internal func getterThrows(_ binding: PatternBindingSyntax) -> Bool {
   guard case .accessors(let accessors) = binding.accessorBlock?.accessors else {
     return false
   }
   return accessors.contains {
-    $0.accessorSpecifier.tokenKind == .keyword(.get) && $0.effectSpecifiers?.throwsClause != nil
+    $0.accessorSpecifier.tokenKind == .keyword(.get)
+      && ThrowingKind($0.effectSpecifiers?.throwsClause) != .none
   }
 }
 
@@ -841,11 +1097,22 @@ internal func inheritsProtocol(named name: String, in declaration: some DeclGrou
   guard let inherited = inheritanceClause?.inheritedTypes else {
     return false
   }
-  return inherited.contains { entry in
-    var type = entry.type
-    while let attributed = type.as(AttributedTypeSyntax.self) {
-      type = attributed.baseType
+  return inherited.contains { typeMatchesAnyName($0.type, names: [name]) }
+}
+
+/// The members of a type body in source order, with the members of every `#if` clause in place of
+/// the conditional declaration. The original conditions remain in the source; this is only for
+/// discovering declarations that exist in one or more compilation configurations.
+internal func flattenedMembers(_ members: MemberBlockItemListSyntax) -> [MemberBlockItemSyntax] {
+  return members.flatMap { member -> [MemberBlockItemSyntax] in
+    guard let ifConfig = member.decl.as(IfConfigDeclSyntax.self) else {
+      return [member]
     }
-    return baseIdentifier(of: type) == name
+    return ifConfig.clauses.flatMap { clause -> [MemberBlockItemSyntax] in
+      guard case .decls(let declarations) = clause.elements else {
+        return []
+      }
+      return flattenedMembers(declarations)
+    }
   }
 }

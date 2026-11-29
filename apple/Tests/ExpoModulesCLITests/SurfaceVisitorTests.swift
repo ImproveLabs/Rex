@@ -1969,6 +1969,104 @@ struct BacktickedNameTests {
     #expect(visitor.unions.map(\.name) == ["Self"])
     #expect(visitor.unions.first?.members.map(\.name) == ["struct"])
   }
+
+  @Test
+  func `Mirrors signed literal defaults, backticked tuple aliases, generic classes, throws(Never), and option bases`() {
+    let visitor = surface(
+      """
+      @Record
+      struct Limits {
+        var min = -1
+        var max = +2.5
+      }
+
+      @ViewProps
+      struct SliderProps {
+        var offset = -10
+      }
+
+      @ExpoModule(classes: [GenericBox<Int>.self])
+      public final class MyModule: Module {
+        typealias `Pair` = (Int, Int)
+
+        @JS
+        var delta = -1
+
+        @JS
+        var first, second: Int
+
+        @JS
+        var inferred = 1, typed: String
+
+        @JS(OtherOptions.cached)
+        var notCached: Int = 0
+
+        @JS(ExpoModulesCore.JSOptions.cached)
+        var cached: Int = 0
+
+        @JS
+        func neverThrows(_ pair: `Pair`, _ raw: (_: Int, _: String)) throws(Never) -> (_: Int) { 0 }
+
+        @JS(Other.withAsync("ignored"), label: .withAsync("alsoIgnored"))
+        func syncOnly() {}
+
+        @JS(ExpoModulesCore.JSOptions.withAsync("syncAndAsync"))
+        func sync() {}
+
+        @Event(OtherOptions.inline)
+        var onDefault: () -> Void
+
+        @Event(ExpoModulesCore.EventOptions.blocking)
+        var onBlocking: () -> Void
+      }
+      """
+    )
+
+    let record = visitor.records.first
+    #expect(record?.properties.map(\.name) == ["min", "max"])
+    #expect(
+      record?.properties.map(\.type)
+        == [.primitive(name: "Int", jsType: .number), .primitive(name: "Double", jsType: .number)]
+    )
+
+    #expect(visitor.viewProps.first?.props.map(\.name) == ["offset"])
+    #expect(visitor.viewProps.first?.props.first?.type == .primitive(name: "Int", jsType: .number))
+
+    let module = visitor.modules.first
+    #expect(module?.classes.map(\.name) == ["GenericBox<Int>"])
+
+    let properties = Dictionary(uniqueKeysWithValues: (module?.properties ?? []).map { ($0.name, $0) })
+    #expect(properties["delta"]?.type == .primitive(name: "Int", jsType: .number))
+    #expect(properties["delta"]?.isSettable == true)
+    #expect(properties["first"]?.type == .primitive(name: "Int", jsType: .number))
+    #expect(properties["first"]?.isSettable == true)
+    #expect(properties["second"]?.type == .primitive(name: "Int", jsType: .number))
+    #expect(properties["inferred"]?.type == .primitive(name: "Int", jsType: .number))
+    #expect(properties["typed"]?.type == .primitive(name: "String", jsType: .string))
+    #expect(properties["notCached"]?.isSettable == true)
+    #expect(properties["cached"]?.isSettable == false)
+
+    let functions = Dictionary(uniqueKeysWithValues: (module?.functions ?? []).map { ($0.jsName ?? "", $0) })
+    #expect(functions["neverThrows"]?.isThrowing == false)
+    #expect(functions["neverThrows"]?.returns == .primitive(name: "Int", jsType: .number))
+    #expect(
+      functions["neverThrows"]?.parameters.map(\.type)
+        == [
+          .tuple(
+            elements: [.primitive(name: "Int", jsType: .number), .primitive(name: "Int", jsType: .number)],
+            name: "MyModule.Pair"
+          ),
+          .tuple(elements: [.primitive(name: "Int", jsType: .number), .primitive(name: "String", jsType: .string)]),
+        ]
+    )
+    #expect(functions["ignored"] == nil)
+    #expect(functions["alsoIgnored"] == nil)
+    #expect(functions["syncAndAsync"]?.isAsync == true)
+
+    let events = Dictionary(uniqueKeysWithValues: (module?.events ?? []).map { ($0.name, $0) })
+    #expect(events["onDefault"]?.dispatch == .scheduled)
+    #expect(events["onBlocking"]?.dispatch == .blocking)
+  }
 }
 
 @Suite("scan-exports over a directory")

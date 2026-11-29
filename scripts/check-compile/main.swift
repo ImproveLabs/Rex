@@ -249,6 +249,9 @@ func checkSharedObjects() -> [String] {
   expect(NumberRef._jsClassType, NumberRef.self, "NumberRef._jsClassType")
   expect(NumberRef._jsSuperclassType, nil, "NumberRef._jsSuperclassType")
   expect(Namespace.Nested._jsClassType, Namespace.Nested.self, "Namespace.Nested._jsClassType")
+  expect(MainActorSharedObject._jsClassType, MainActorSharedObject.self, "MainActorSharedObject._jsClassType")
+  expect(MainActorSharedObject._jsSuperclassType, ChainRoot.self, "MainActorSharedObject._jsSuperclassType")
+  expect(ConstructorPropsObject._jsClassType, ConstructorPropsObject.self, "ConstructorPropsObject._jsClassType")
   return failures
 }
 
@@ -273,6 +276,7 @@ func checkJSClasses() -> [String] {
   expect(ClassNamespace.Nested._jsClassType, ClassNamespace.Nested.self, "ClassNamespace.Nested._jsClassType")
   expect(Counter._jsSuperclassType, nil, "Counter._jsSuperclassType")
   expect(StepCounter._jsSuperclassType, Counter.self, "StepCounter._jsSuperclassType")
+  expect(MainActorStepCounter._jsSuperclassType, ClassRoot.self, "MainActorStepCounter._jsSuperclassType")
   expect(FinalCounter._jsClassType, FinalCounter.self, "FinalCounter._jsClassType")
 
   let leaf: any AnyJavaScriptClass.Type = ClassLeaf.self
@@ -476,7 +480,7 @@ func checkModules() throws -> [String] {
   let appContext = AppContext(runtime: runtime)
 
   expect(KitchenSinkModule._jsName, "KitchenSink", "KitchenSinkModule._jsName")
-  expect(KitchenSinkModule._classTypes.count, 2, "KitchenSinkModule._classTypes.count")
+  expect(KitchenSinkModule._classTypes.count, 3, "KitchenSinkModule._classTypes.count")
   expect(KitchenSinkModule._viewTypes.count, 2, "KitchenSinkModule._viewTypes.count")
   expect(SubclassModule._jsName, "SubclassModule", "SubclassModule._jsName")
 
@@ -485,7 +489,11 @@ func checkModules() throws -> [String] {
   try module._decorateModule(object: object, in: runtime)
   expect(
     object.storage.boundFunctions,
-    ["syncAdd", "compute", "computeAsync", "loadConcurrent", "withRuntime", "withClosures", "default", "shift"],
+    [
+      "syncAdd", "compute", "computeAsync", "loadConcurrent", "withRuntime", "withClosures",
+      "asyncWithClosure", "runWithClosure", "runWithClosureAsync", "nonThrowingTyped",
+      "rethrowingHelper", "abortSync", "abortAsync", "abortOnlyAsync", "default", "shift",
+    ],
     "KitchenSinkModule boundFunctions"
   )
   expect(object.storage.definedProperties, ["count"], "KitchenSinkModule definedProperties")
@@ -502,6 +510,7 @@ func checkModules() throws -> [String] {
   subclassModule.onOptions(OptionalDefaultsRecord())
   subclassModule.onCustom(.text("ok"))
   subclassModule.onRange((start: 1, end: 2))
+  subclassModule.onNonCopyable(NonCopyablePayload())
   expect(
     appContext.emittedEvents,
     [
@@ -510,6 +519,7 @@ func checkModules() throws -> [String] {
       "emit:options:OptionalDefaultsRecord(limit: Optional(5), note: nil, tag: nil, retries: 1, observerCount: 0)",
       "inline:customEvent",
       "blocking:range",
+      "inline:nonCopyable",
     ],
     "SubclassModule emittedEvents"
   )

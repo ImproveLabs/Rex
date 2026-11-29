@@ -14,22 +14,12 @@ import SwiftSyntax
 /// `MacroHelpers.decodeCall` and `encodeCall`), `@ViewProps` value props decode through it,
 /// `TypeConformanceAssertion` skips the free-form shapes, and `JSMacro` uses them for its diagnostics.
 
-/// The free-form boundary types: an untyped value (`Any`), an untyped array (`[Any]`), and an untyped
-/// string-keyed dictionary (`[String: Any]`). Matched by whitespace-normalized spelling so
-/// `[String: Any]` and `[String : Any]` both count.
-private let freeFormBoundaryTypes: Set<String> = ["Any", "[Any]", "[String:Any]"]
-
-/// True when a boundary type (as written) is exactly one of the free-form shapes, ignoring internal
-/// whitespace so `[String: Any]` and `[String :Any]` both match. An optional or nested free-form type
-/// doesn't match; `freeFormConversion(of:)` recognizes those.
+/// True when a boundary type (as written) is exactly one of the free-form shapes (`Any`, `[Any]`, or
+/// `[String: Any]`, in any equivalent spelling such as `Swift.Any`, `Array<Any>`,
+/// `Dictionary<String, Any>`, or parenthesized). An optional or nested free-form type doesn't match;
+/// `freeFormConversion(of:)` recognizes those.
 internal func isFreeFormBoundaryType(_ type: String) -> Bool {
-  return freeFormBoundaryTypes.contains(normalizedTypeSpelling(type))
-}
-
-/// A type spelling with all whitespace removed, so spelling variations of the same type
-/// (`[String: Any]` vs `[String :Any]`) compare equal.
-private func normalizedTypeSpelling(_ type: String) -> String {
-  return type.filter { !$0.isWhitespace }
+  return freeFormShape(of: TypeSyntax(stringLiteral: type)) != nil
 }
 
 /// How a type that mentions `Any` converts on the JS-value paths. Such a type can't conform to the JS
@@ -43,6 +33,7 @@ internal enum FreeFormConversion {
 
   /// Classifies a type that mentions `Any`; the caller checks `isConvertibleFreeFormType` first.
   init(type: TypeSyntax) {
+    let type = withoutParentheses(type)
     let wrapped = optionalWrappedType(type)
     switch freeFormShape(of: wrapped ?? type) {
     case .any:
@@ -132,6 +123,7 @@ internal func mentionsFreeFormAny(_ type: TypeSyntax) -> Bool {
 /// free-form conversions produce and accept, so any other type holding `Any` (`[Int: Any]`,
 /// `Set<[String: Any]>`, a user generic `Box<Any>`) could never convert.
 internal func isConvertibleFreeFormType(_ type: TypeSyntax) -> Bool {
+  let type = withoutParentheses(type)
   if isAnyType(type) {
     return true
   }
@@ -157,13 +149,14 @@ internal enum FreeFormShape {
 /// The free-form shape a type has exactly (`Any`, `[Any]` or `[String: Any]`, in any spelling), or
 /// `nil` for every other type, including nested and optional ones.
 internal func freeFormShape(of type: TypeSyntax) -> FreeFormShape? {
+  let type = withoutParentheses(type)
   if isAnyType(type) {
     return .any
   }
-  if let element = arrayElementType(type), isAnyType(element) {
+  if let element = arrayElementType(type), isAnyType(withoutParentheses(element)) {
     return .array
   }
-  if let value = stringKeyedDictionaryValueType(type), isAnyType(value) {
+  if let value = stringKeyedDictionaryValueType(type), isAnyType(withoutParentheses(value)) {
     return .dictionary
   }
   return nil

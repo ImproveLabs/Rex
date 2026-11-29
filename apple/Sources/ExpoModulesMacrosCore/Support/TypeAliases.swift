@@ -19,7 +19,7 @@ internal struct TupleTypeAliases {
       guard let alias = member.decl.as(TypeAliasDeclSyntax.self), alias.genericParameterClause == nil else {
         continue
       }
-      declared[alias.name.text] = alias.initializer.value
+      declared[withoutBackticks(alias.name.text)] = alias.initializer.value
     }
     // Aliases may refer to each other, so resolve each one once with cycle detection. An alias that
     // refers back to itself (directly or transitively) is invalid Swift and is left unresolved,
@@ -115,7 +115,7 @@ private final class AliasRewriter: SyntaxRewriter {
   }
 
   override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {
-    guard node.genericArgumentClause == nil, let aliased = lookup(node.name.text) else {
+    guard node.genericArgumentClause == nil, let aliased = lookup(withoutBackticks(node.name.text)) else {
       return super.visit(node)
     }
     return aliased.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
@@ -124,7 +124,7 @@ private final class AliasRewriter: SyntaxRewriter {
   override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
     guard node.baseType.as(IdentifierTypeSyntax.self)?.name.text == "Self",
       node.genericArgumentClause == nil,
-      let aliased = lookup(node.name.text)
+      let aliased = lookup(withoutBackticks(node.name.text))
     else {
       return super.visit(node)
     }

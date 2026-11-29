@@ -142,15 +142,15 @@ struct JSRuntimeParameterTests {
           @JavaScriptActor
           static func make(runtime: borrowing JavaScriptRuntime) -> Int { 1 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -206,7 +206,7 @@ struct JSRuntimeParameterTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "observe", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: (String) -> Void = { @Sendable p0 in
+              let arg0: @Sendable (String) -> Void = { @Sendable p0 in
                 arg0Callback.invokeDetached(p0, argumentCount: 1) { _values, _arguments, _runtime in
                   try _arguments.emplace(_values, at: 0, in: _runtime)
                 }
@@ -242,15 +242,15 @@ struct JSRuntimeParameterTests {
           @JavaScriptActor
           init(name: String, in runtime: borrowing JavaScriptRuntime) {}
 
-          open override class var _jsName: String {
+          nonisolated open override class var _jsName: String {
             "Shape"
           }
 
-          open override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated open override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Shape.self
           }
 
-          open override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated open override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -280,15 +280,15 @@ struct JSRuntimeParameterTests {
             super.init(name: "circle", in: runtime)
           }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Circle"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Circle.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 

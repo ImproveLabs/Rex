@@ -11,14 +11,14 @@ internal struct JSConstructor {
   /// The label of the parameter that takes the JavaScript runtime, or `nil` when the initializer has
   /// none.
   private let runtimeLabel: String?
-  /// True when the initializer is marked `throws`.
-  private let isThrowing: Bool
+  /// How the initializer throws (`throws`, `throws(Never)`, `rethrows`, or non-throwing).
+  private let throwingKind: ThrowingKind
 
   init(initDecl: InitializerDeclSyntax) {
     let declaredParameters = initDecl.signature.parameterClause.parameters
     self.parameters = declaredParameters.filter { !isRuntimeParameter($0) }
     self.runtimeLabel = declaredParameters.first(where: isRuntimeParameter)?.firstName.text
-    self.isThrowing = initDecl.signature.effectSpecifiers?.throwsClause?.throwsSpecifier != nil
+    self.throwingKind = ThrowingKind(initDecl.signature.effectSpecifiers?.throwsClause)
   }
 
   /// The body statements, indented with `indent`: arity guard (exact when every parameter is required,
@@ -70,7 +70,7 @@ internal struct JSConstructor {
   }
 
   private func callExpression(typeName: String, arity: Int) -> String {
-    let tryKeyword = isThrowing ? "try " : ""
+    let tryKeyword = throwingKind.throwsAtCall(parameters: parameters, arity: arity) ? "try " : ""
     let arguments = argumentCallList(parameters: parameters, arity: arity, runtimeLabel: runtimeLabel)
     return "\(tryKeyword)\(typeName)(\(arguments))"
   }

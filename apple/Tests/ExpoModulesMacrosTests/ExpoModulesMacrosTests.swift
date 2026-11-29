@@ -203,10 +203,10 @@ struct ExpoModulesMacrosTests {
         }
 
         private func validateValue() -> OptimizedFunctionDescriptor {
-          let impl: (Double) throws -> Void = validateValue
-          let wrapper: @convention(block) (Double) -> Void = { arg0 in
+          let _impl: (Double) throws -> Void = validateValue
+          let _wrapper: @convention(block) (Double) -> Void = { arg0 in
             do {
-              try impl(arg0)
+              try _impl(arg0)
             } catch {
               let nsError: NSError
               if let expoError = error as? Exception {
@@ -229,7 +229,7 @@ struct ExpoModulesMacrosTests {
           return OptimizedSyncFunctionDefinition.createDescriptor(
             typeEncoding: "v@?d",
             argsCount: 1,
-            block: wrapper as AnyObject
+            block: _wrapper as AnyObject
           )
         }
         """
@@ -257,10 +257,10 @@ struct ExpoModulesMacrosTests {
         }
 
         private func divide() -> OptimizedFunctionDescriptor {
-          let impl: (Double, Double) throws -> Double = divide
-          let wrapper: @convention(block) (Double, Double) -> Double = { arg0, arg1 in
+          let _impl: (Double, Double) throws -> Double = divide
+          let _wrapper: @convention(block) (Double, Double) -> Double = { arg0, arg1 in
             do {
-              return try impl(arg0, arg1)
+              return try _impl(arg0, arg1)
             } catch {
               let nsError: NSError
               if let expoError = error as? Exception {
@@ -284,7 +284,7 @@ struct ExpoModulesMacrosTests {
           return OptimizedSyncFunctionDefinition.createDescriptor(
             typeEncoding: "d@?dd",
             argsCount: 2,
-            block: wrapper as AnyObject
+            block: _wrapper as AnyObject
           )
         }
         """
@@ -306,10 +306,10 @@ struct ExpoModulesMacrosTests {
         }
 
         private func getConfig() -> OptimizedFunctionDescriptor {
-          let impl: () throws -> String = getConfig
-          let wrapper: @convention(block) () -> String = {
+          let _impl: () throws -> String = getConfig
+          let _wrapper: @convention(block) () -> String = {
             do {
-              return try impl()
+              return try _impl()
             } catch {
               let nsError: NSError
               if let expoError = error as? Exception {
@@ -333,7 +333,7 @@ struct ExpoModulesMacrosTests {
           return OptimizedSyncFunctionDefinition.createDescriptor(
             typeEncoding: "@@?",
             argsCount: 0,
-            block: wrapper as AnyObject
+            block: _wrapper as AnyObject
           )
         }
         """
@@ -431,6 +431,63 @@ struct ExpoModulesMacrosTests {
       diagnostics: [
         DiagnosticSpec(message: "Unsupported parameter type: Int?", line: 1, column: 1)
       ]
+    )
+  }
+
+  @Test
+  func `async, variadic, generic, and static functions produce diagnostics`() {
+    assertExpansion(
+      """
+      @OptimizedFunction
+      private func fetch() async -> Int { 1 }
+      @OptimizedFunction
+      private func sum(values: Int...) -> Int { 0 }
+      @OptimizedFunction
+      private func identity<T>(value: T) -> T { value }
+      @OptimizedFunction
+      private static func helper() -> Int { 1 }
+      """,
+      expandedSource: """
+        private func fetch() async -> Int { 1 }
+        private func sum(values: Int...) -> Int { 0 }
+        private func identity<T>(value: T) -> T { value }
+        private static func helper() -> Int { 1 }
+        """,
+      diagnostics: [
+        DiagnosticSpec(message: "@OptimizedFunction cannot be applied to 'async' functions", line: 1, column: 1),
+        DiagnosticSpec(
+          message: "@OptimizedFunction cannot be applied to functions with variadic parameters",
+          line: 3,
+          column: 1
+        ),
+        DiagnosticSpec(message: "@OptimizedFunction cannot be applied to generic functions", line: 5, column: 1),
+        DiagnosticSpec(
+          message: "@OptimizedFunction cannot be applied to 'static' or 'class' functions",
+          line: 7,
+          column: 1
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `throws(Never) emits the non-throwing descriptor`() {
+    assertExpansion(
+      """
+      @OptimizedFunction
+      private func nonThrowing(x: Int) throws(Never) -> Int { x }
+      """,
+      expandedSource: """
+        private func nonThrowing(x: Int) throws(Never) -> Int { x }
+
+        private func nonThrowing() -> OptimizedFunctionDescriptor {
+          return OptimizedSyncFunctionDefinition.createDescriptor(
+            typeEncoding: "q@?q",
+            argsCount: 1,
+            block: (nonThrowing as @convention(block) (Int) -> Int) as AnyObject
+          )
+        }
+        """
     )
   }
 }

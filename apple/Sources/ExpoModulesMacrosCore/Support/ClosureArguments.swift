@@ -39,8 +39,8 @@ internal struct JSClosureType {
       type = unparenthesized(wrapped)
     }
     var attributes: [AttributeSyntax] = []
-    if let attributed = type.as(AttributedTypeSyntax.self) {
-      attributes = attributed.attributes.compactMap { $0.as(AttributeSyntax.self) }
+    while let attributed = type.as(AttributedTypeSyntax.self) {
+      attributes.append(contentsOf: attributed.attributes.compactMap { $0.as(AttributeSyntax.self) })
       type = unparenthesized(attributed.baseType)
     }
     guard let functionType = type.as(FunctionTypeSyntax.self) else {
@@ -57,9 +57,14 @@ internal struct JSClosureType {
   }
 
   /// The type of the wrapper closure as the binding declares it. `@escaping` is left out, since it is
-  /// only valid on a parameter.
+  /// only valid on a parameter. `@Sendable` is always included because the generated wrapper literal is
+  /// `@Sendable`, allowing `async` and `.withAsync` bindings to send the wrapper across isolation
+  /// boundaries under Swift 6 while remaining subtype-compatible with non-`@Sendable` parameters.
   var wrapperTypeText: String {
-    let kept = attributes.filter { attributeName($0) != "escaping" }.map { $0.trimmedDescription + " " }
+    var kept = attributes.filter { attributeName($0) != "escaping" }.map { $0.trimmedDescription + " " }
+    if !attributes.contains(where: { attributeName($0) == "Sendable" }) {
+      kept.insert("@Sendable ", at: 0)
+    }
     let text = kept.joined() + functionType.trimmedDescription
     return isOptional ? "(\(text))?" : text
   }
@@ -237,19 +242,25 @@ internal func diagnoseClosureTypes(
     diagnoseClosureParameters(initDecl.signature.parameterClause.parameters, in: context)
     return
   }
-  if let varDecl = declaration.as(VariableDeclSyntax.self),
-    let type = varDecl.bindings.first?.typeAnnotation?.type,
-    let nested = firstFunctionType(in: type)
-  {
-    context.diagnose(
-      Diagnostic(
-        node: nested,
-        message: ClosureDiagnosticMessage(
-          "A @JS property can't have a closure type: a native closure can't be encoded to a JavaScript function",
-          id: "js-closure-property"
+  if let varDecl = declaration.as(VariableDeclSyntax.self) {
+    var diagnosedTypes: Set<SyntaxIdentifier> = []
+    for binding in varDecl.bindings {
+      guard let type = resolvedTypeAnnotation(of: binding, in: varDecl)?.type,
+        diagnosedTypes.insert(type.id).inserted,
+        let nested = firstFunctionType(in: type)
+      else {
+        continue
+      }
+      context.diagnose(
+        Diagnostic(
+          node: nested,
+          message: ClosureDiagnosticMessage(
+            "A @JS property can't have a closure type: a native closure can't be encoded to a JavaScript function",
+            id: "js-closure-property"
+          )
         )
       )
-    )
+    }
   }
 }
 
@@ -448,7 +459,8 @@ internal func firstFunctionType(in type: some SyntaxProtocol) -> FunctionTypeSyn
 /// same type as `(Int) -> Void`.
 private func unparenthesized(_ type: TypeSyntax) -> TypeSyntax {
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
-    let element = tuple.elements.first, element.firstName == nil
+    let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
   {
     return unparenthesized(element.type)
   }

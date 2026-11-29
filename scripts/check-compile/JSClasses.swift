@@ -84,3 +84,18 @@ public final class PositionalCounter {
   @JS
   public init(_ start: Int = 0, _ label: String?) {}
 }
+
+// An explicitly `@MainActor` `@JSClass` subclass, exercising `nonisolated override` class hooks.
+@MainActor
+@JSClass
+public final class MainActorStepCounter: ClassRoot, @unchecked Sendable {
+  @JS
+  public nonisolated override init() {
+    super.init()
+  }
+
+  @JS
+  public func label() async -> String {
+    return "main"
+  }
+}

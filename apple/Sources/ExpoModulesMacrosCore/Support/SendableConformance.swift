@@ -27,10 +27,8 @@ internal func uncheckedSendableExtension(
   return conformance.cast(ExtensionDeclSyntax.self)
 }
 
-/// Whether an inherited type is `Sendable`, with or without attributes such as `@unchecked`.
+/// Whether an inherited type is `Sendable`, with or without attributes such as `@unchecked`,
+/// parentheses, or protocol compositions (`Sendable & Codable`).
 private func isSendable(_ type: TypeSyntax) -> Bool {
-  if let attributed = type.as(AttributedTypeSyntax.self) {
-    return isSendable(attributed.baseType)
-  }
-  return baseIdentifier(of: type) == "Sendable"
+  return typeMatchesAnyName(type, names: ["Sendable"])
 }

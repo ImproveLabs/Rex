@@ -112,15 +112,15 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class Cache: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -150,15 +150,15 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class Cache: SharedObject, Sendable {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -189,15 +189,15 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class Thumbnail: ImageRef {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Thumbnail"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Thumbnail.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -230,15 +230,15 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class ImageRef: SharedRef<UIImage> {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "ImageRef"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             ImageRef.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -268,15 +268,15 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class Cache: Storage, AnySharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -306,15 +306,15 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class Cache: Storage, nonisolated AnySharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 

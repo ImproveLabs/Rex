@@ -95,6 +95,35 @@ internal func diagnoseReservedJSNames(
   }
 }
 
+/// Reports any `@JS` member nested inside an `#if` block of a class body. `@ExpoModule`,
+/// `@SharedObject`, and `@JSClass` inspect only top-level members of the class body, so a `@JS`
+/// member inside `#if` would otherwise be silently omitted from JavaScript.
+internal func diagnoseJSInIfConfig(in memberBlock: MemberBlockSyntax, in context: some MacroExpansionContext) {
+  for member in memberBlock.members {
+    guard let ifConfig = member.decl.as(IfConfigDeclSyntax.self) else {
+      continue
+    }
+    for clause in ifConfig.clauses {
+      guard case .decls(let declarations) = clause.elements else {
+        continue
+      }
+      for nested in flattenedMembers(declarations) {
+        guard let attribute = memberAttributes(of: nested.decl).firstAttribute(named: "JS") else {
+          continue
+        }
+        context.diagnose(
+          Diagnostic(
+            node: attribute,
+            message: JSInIfConfigMessage(
+              "A @JS member can't be declared inside '#if': @ExpoModule, @SharedObject and @JSClass bind only top-level members of the class body, so this member wouldn't be bound to JavaScript. Move the '#if' inside the member body instead"
+            )
+          )
+        )
+      }
+    }
+  }
+}
+
 /// Reports each `@Event` property of a class body whose JavaScript event name an earlier `@Event`
 /// property already uses. Both properties emit under that name, so a listener can't tell which one fired.
 internal func diagnoseEventNameCollisions(in memberBlock: MemberBlockSyntax, in context: some MacroExpansionContext) {
@@ -175,6 +204,16 @@ private struct JSNameCollisionMessage: DiagnosticMessage {
 private struct ReservedJSNameMessage: DiagnosticMessage {
   let message: String
   let diagnosticID = MessageID(domain: "ExpoModulesMacros", id: "js-reserved-name")
+  let severity: DiagnosticSeverity = .error
+
+  init(_ message: String) {
+    self.message = message
+  }
+}
+
+private struct JSInIfConfigMessage: DiagnosticMessage {
+  let message: String
+  let diagnosticID = MessageID(domain: "ExpoModulesMacros", id: "js-in-if-config")
   let severity: DiagnosticSeverity = .error
 
   init(_ message: String) {

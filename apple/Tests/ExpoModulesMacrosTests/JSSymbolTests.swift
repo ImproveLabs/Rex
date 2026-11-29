@@ -70,15 +70,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           static func isCache(_ value: JavaScriptValue) -> Bool { false }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -107,6 +107,9 @@ struct JSSymbolTests {
             }
             idDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 1, maximum: 1))
+              }
               _self.id = try String.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             try prototype.defineProperty(JavaScriptSymbol.for(runtime, "app.id"), descriptor: idDescriptor)
@@ -218,15 +221,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           static var tag: String { "Cache" }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -264,15 +267,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           func primitive(hint: String) -> String { "" }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Image"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Image.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -318,15 +321,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           func iterator() -> Int { 0 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "List"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             List.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -378,15 +381,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           func identifier() -> String { "" }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "List"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             List.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -408,6 +411,9 @@ struct JSSymbolTests {
             }
             idDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 1, maximum: 1))
+              }
               _self.id = try String.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             try prototype.defineProperty(JavaScriptSymbol.for(runtime, "app.id"), descriptor: idDescriptor)
@@ -446,15 +452,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           init() {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "List"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             List.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -571,15 +577,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           func constant() -> Int { 0 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "List"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             List.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -657,15 +663,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           func id() -> Int { 0 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "List"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             List.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -709,15 +715,15 @@ struct JSSymbolTests {
           @JavaScriptActor
           func other() -> Int { 0 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "List"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             List.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 

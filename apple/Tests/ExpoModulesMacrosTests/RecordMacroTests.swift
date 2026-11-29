@@ -274,12 +274,6 @@ struct RecordMacroTests {
         struct Options {
           var count: (Int?)
 
-          private func _assertTypesConformance() {
-            func count(_: (some JavaScriptDecodable & JavaScriptEncodable).Type) {
-            }
-            count((Int?).self)
-          }
-
           nonisolated public init() {
           }
 

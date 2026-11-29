@@ -99,15 +99,20 @@ extension EventMacro: PeerMacro {
     // the payload is asserted `JavaScriptEncodable` too.
     let name = event.swiftName
     let tupleElementTypes = event.payloadType.flatMap { tupleConversion(of: $0)?.conformingTypes }
-    let payloadConstraint =
-      tupleElementTypes == nil && event.dispatch == .scheduled
-      ? jsConvertibleProtocolName : javaScriptEncodableProtocolName
+    let usesEncodable = tupleElementTypes != nil || event.dispatch != .scheduled
+    let payloadConstraint = usesEncodable ? javaScriptEncodableProtocolName : jsConvertibleProtocolName
+    let payloadMetatypeConstraint =
+      usesEncodable ? "\(javaScriptEncodableProtocolName) & ~Copyable" : jsConvertibleProtocolName
     let payloads =
-      tupleElementTypes.map { distinctAssertableTypes($0, constraint: payloadConstraint) }
-      ?? event.payloadType.flatMap { assertableBoundaryType($0, constraint: payloadConstraint) }.map { [$0] } ?? []
+      tupleElementTypes.map {
+        distinctAssertableTypes($0, constraint: payloadConstraint, skipFreeForm: !usesEncodable)
+      }
+      ?? event.payloadType.flatMap {
+        assertableBoundaryType($0, constraint: payloadConstraint, skipFreeForm: !usesEncodable)
+      }.map { [$0] } ?? []
     let owner = enclosingTypeName(in: context) ?? "Self"
     let emitterParameter = opaqueMetatypeParameter(constraint: eventEmitterProtocolName)
-    let payloadParameters = payloads.map { _ in opaqueMetatypeParameter(constraint: payloadConstraint) }
+    let payloadParameters = payloads.map { _ in opaqueMetatypeParameter(constraint: payloadMetatypeConstraint) }
     let helper = "func \(name)(\((payloadParameters + [emitterParameter]).joined(separator: ", "))) {}"
     let call = "\(name)(\((payloads + [owner]).map { "\($0).self" }.joined(separator: ", ")))"
     let peerName = derivedIdentifier(from: name, prefix: "_assertTypesConformance_")
@@ -181,6 +186,17 @@ private func validatedEvent(
       "@Event property must declare a function type, such as '(Payload) -> Void' or '() -> Void'"
     )
   }
+  if let asyncSpecifier = functionType.effectSpecifiers?.asyncSpecifier {
+    throw DiagnosticsError(diagnostics: [
+      Diagnostic(
+        node: asyncSpecifier,
+        message: EventDiagnosticMessage(
+          "@Event function type can't be 'async': an event dispatches synchronously to JavaScript",
+          id: "event-async-closure"
+        )
+      )
+    ])
+  }
   guard isVoidReturn(functionType.returnClause.type) else {
     throw returnTypeDiagnostic(for: functionType.returnClause.type)
   }
@@ -189,27 +205,102 @@ private func validatedEvent(
       "@Event function type takes at most one payload parameter. Combine multiple values into a single record"
     )
   }
-  // The payload is encoded to JavaScript, and a native closure can't be encoded.
-  if let payloadClosure = functionType.parameters.first.flatMap({ firstFunctionType(in: $0.type) }) {
-    throw DiagnosticsError(diagnostics: [
-      Diagnostic(
-        node: payloadClosure,
-        message: EventDiagnosticMessage(
-          "@Event payload can't hold a closure: the payload is encoded to JavaScript, and a native closure can't be encoded",
-          id: "event-closure-payload"
+  let payloadType: String?
+  if let parameter = functionType.parameters.first {
+    if parameter.ellipsis != nil {
+      throw DiagnosticsError(diagnostics: [
+        Diagnostic(
+          node: parameter,
+          message: EventDiagnosticMessage(
+            "@Event payload can't be variadic. Pass an array instead",
+            id: "event-variadic-payload"
+          )
         )
-      )
-    ])
+      ])
+    }
+    let specified = SpecifiedType(parameter.type)
+    if let unsupported = specified.unsupportedSpecifier {
+      throw DiagnosticsError(diagnostics: [
+        Diagnostic(
+          node: parameter.type,
+          message: EventDiagnosticMessage(
+            "@Event payload can't be '\(unsupported)': the payload is encoded and sent to JavaScript, which can't write it back or share its isolation",
+            id: "event-payload-specifier"
+          )
+        )
+      ])
+    }
+    // The payload is encoded to JavaScript, and a native closure can't be encoded.
+    if let payloadClosure = firstFunctionType(in: specified.type) {
+      throw DiagnosticsError(diagnostics: [
+        Diagnostic(
+          node: payloadClosure,
+          message: EventDiagnosticMessage(
+            "@Event payload can't hold a closure: the payload is encoded to JavaScript, and a native closure can't be encoded",
+            id: "event-closure-payload"
+          )
+        )
+      ])
+    }
+    payloadType = specified.type.trimmedDescription
+  } else {
+    payloadType = nil
   }
 
+  try validateEventNameArgument(of: node)
   let swiftName = identifier.identifier.text
   let dispatch = try eventDispatch(of: node)
   return EventMember(
     swiftName: swiftName,
-    jsName: jsNameArgument(of: node) ?? defaultEventName(for: withoutBackticks(swiftName)),
-    payloadType: functionType.parameters.first?.type.trimmedDescription,
+    jsName: jsNameArgument(of: node) ?? swiftStringLiteralContent(defaultEventName(for: withoutBackticks(swiftName))),
+    payloadType: payloadType,
     dispatch: dispatch
   )
+}
+
+/// Member names accepted as an implicit-base member expression in `@Event`'s first argument position
+/// (known `EventOptions` cases plus `Optional.none`, which behaves like `nil`).
+private let knownEventOptionMembers: Set<String> = ["inline", "blocking", "none"]
+
+/// Throws if the first unlabeled argument of `@Event(...)` is a non-literal event name (such as a
+/// variable, constant, or interpolated string) rather than a plain string literal, `nil`, or an
+/// `EventOptions` value.
+private func validateEventNameArgument(of node: AttributeSyntax) throws {
+  guard let arguments = node.arguments?.as(LabeledExprListSyntax.self),
+    let first = arguments.first,
+    first.label == nil
+  else {
+    return
+  }
+  let expression = first.expression
+  if let literal = expression.as(StringLiteralExprSyntax.self) {
+    if literalContent(of: literal) == nil {
+      throw nonLiteralEventNameDiagnostic(for: expression)
+    }
+    return
+  }
+  if expression.is(NilLiteralExprSyntax.self) || expression.is(ArrayExprSyntax.self) {
+    return
+  }
+  if let member = expression.as(MemberAccessExprSyntax.self),
+    isOptionBase(member.base, optionType: "EventOptions"),
+    member.base != nil || knownEventOptionMembers.contains(member.declName.baseName.text)
+  {
+    return
+  }
+  throw nonLiteralEventNameDiagnostic(for: expression)
+}
+
+private func nonLiteralEventNameDiagnostic(for expression: ExprSyntax) -> DiagnosticsError {
+  return DiagnosticsError(diagnostics: [
+    Diagnostic(
+      node: expression,
+      message: EventDiagnosticMessage(
+        "@Event name must be a string literal without interpolation: the macro reads the event name from the source, so it can't be a variable, a constant or an interpolated string",
+        id: "event-name-literal"
+      )
+    )
+  ])
 }
 
 /// How an `@Event` is dispatched to JavaScript, picked by its option.
@@ -232,8 +323,8 @@ private enum EventDispatch {
 
 /// Reads the dispatch option of an `@Event` attribute. `.inline` and `.blocking` exclude each other.
 private func eventDispatch(of node: AttributeSyntax) throws -> EventDispatch {
-  let isInline = hasOption(node, named: "inline")
-  let isBlocking = hasOption(node, named: "blocking")
+  let isInline = hasOption(node, named: "inline", optionType: "EventOptions")
+  let isBlocking = hasOption(node, named: "blocking", optionType: "EventOptions")
   if isInline && isBlocking {
     throw conflictingOptionsDiagnostic(in: node)
   }
@@ -246,25 +337,31 @@ private func eventDispatch(of node: AttributeSyntax) throws -> EventDispatch {
   return .scheduled
 }
 
-/// The error for `@Event(.inline, .blocking)`, with a single Fix-It that removes the option written
-/// last. One Fix-It (rather than one for each option) lets the `fix` command apply it, since it skips
-/// a diagnostic with alternatives.
+/// The error for `@Event(.inline, .blocking)`, with a single Fix-It that removes every occurrence of
+/// the conflicting option written last. One Fix-It (rather than one for each option) lets the `fix`
+/// command apply it, since it skips a diagnostic with alternatives.
 private func conflictingOptionsDiagnostic(in node: AttributeSyntax) -> DiagnosticsError {
   let message = EventDiagnosticMessage(
     "@Event can't be both '.inline' and '.blocking': '.blocking' also runs the listeners inline on the JS thread. Remove one of the options",
     id: "event-conflicting-options"
   )
   guard let arguments = node.arguments?.as(LabeledExprListSyntax.self),
-    let index = arguments.lastIndex(where: { isDispatchOption($0.expression) })
+    let index = arguments.lastIndex(where: { $0.label == nil && isDispatchOption($0.expression) }),
+    let optionName = arguments[index].expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
   else {
     return DiagnosticsError(diagnostics: [Diagnostic(node: node, message: message)])
   }
-  let removed = arguments[index]
-  let optionName = removed.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? "option"
+  let fixedNode = removingArguments(
+    where: { $0.label == nil && namesOption($0.expression, optionName, optionType: "EventOptions") },
+    from: node
+  )
+  guard !hasOption(fixedNode, named: optionName, optionType: "EventOptions") else {
+    return DiagnosticsError(diagnostics: [Diagnostic(node: node, message: message)])
+  }
   let fixIt = FixIt(
     message: EventFixItMessage("Remove '.\(optionName)'", id: "event-remove-option"),
     changes: [
-      .replace(oldNode: Syntax(node), newNode: Syntax(removingArgument(removed, from: node)))
+      .replace(oldNode: Syntax(node), newNode: Syntax(fixedNode))
     ]
   )
   return DiagnosticsError(diagnostics: [Diagnostic(node: node, message: message, fixIts: [fixIt])])
@@ -272,11 +369,8 @@ private func conflictingOptionsDiagnostic(in node: AttributeSyntax) -> Diagnosti
 
 /// True when the expression is the `.inline` or `.blocking` option (or `EventOptions.<option>`).
 private func isDispatchOption(_ expression: ExprSyntax) -> Bool {
-  guard let member = expression.as(MemberAccessExprSyntax.self) else {
-    return false
-  }
-  let name = member.declName.baseName.text
-  return name == "inline" || name == "blocking"
+  return namesOption(expression, "inline", optionType: "EventOptions")
+    || namesOption(expression, "blocking", optionType: "EventOptions")
 }
 
 /// The JS name of an `@Event` property: the `@Event("…")` override, or the default name derived from
@@ -286,7 +380,8 @@ internal func eventJSName(of varDecl: VariableDeclSyntax, attribute: AttributeSy
   else {
     return nil
   }
-  return jsNameArgument(of: attribute) ?? defaultEventName(for: withoutBackticks(identifier.identifier.text))
+  return jsNameArgument(of: attribute)
+    ?? swiftStringLiteralContent(defaultEventName(for: withoutBackticks(identifier.identifier.text)))
 }
 
 // MARK: - Default event name
@@ -500,7 +595,8 @@ private func underlyingFunctionType(of type: TypeSyntax?) -> FunctionTypeSyntax?
     return underlyingFunctionType(of: attributed.baseType)
   }
   if let tuple = type.as(TupleTypeSyntax.self),
-    tuple.elements.count == 1, let element = tuple.elements.first, element.firstName == nil
+    tuple.elements.count == 1, let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
   {
     return underlyingFunctionType(of: element.type)
   }
@@ -514,7 +610,8 @@ private func underlyingFunctionType(of type: TypeSyntax?) -> FunctionTypeSyntax?
 private func isVoidReturn(_ type: TypeSyntax) -> Bool {
   // Peel single-element, unlabeled parentheses: `(Void)` and `(())` are the same type as their content.
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
-    let element = tuple.elements.first, element.firstName == nil
+    let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
   {
     return isVoidReturn(element.type)
   }

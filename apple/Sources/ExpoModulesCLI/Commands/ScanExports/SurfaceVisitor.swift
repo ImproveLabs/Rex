@@ -376,8 +376,8 @@ final class SurfaceVisitor: SyntaxVisitor {
     }
     let override = stringArgument(of: attribute)
     let dispatch: ExportedEventDispatch =
-      hasOption(attribute, named: "inline")
-      ? .inline : hasOption(attribute, named: "blocking") ? .blocking : .scheduled
+      hasOption(attribute, named: "inline", optionType: "EventOptions")
+      ? .inline : hasOption(attribute, named: "blocking", optionType: "EventOptions") ? .blocking : .scheduled
     var result: [ExportedEvent] = []
 
     for binding in varDecl.bindings {
@@ -428,7 +428,7 @@ final class SurfaceVisitor: SyntaxVisitor {
         parameters: exportedParameters,
         returns: returns,
         isAsync: isAsync,
-        isThrowing: effects?.throwsClause?.throwsSpecifier != nil,
+        isThrowing: isThrowingClause(effects?.throwsClause),
         isStatic: isTypeLevel(funcDecl.modifiers),
         accessLevel: spelledAccessLevel(of: funcDecl.modifiers),
         platforms: platforms
@@ -457,7 +457,8 @@ final class SurfaceVisitor: SyntaxVisitor {
     // A `lazy var` and a `.cached` property are read-only from JS, like a `let`: the macro binds them
     // getter-only, and the getter replaces the property with its first value.
     let cachesValue =
-      varDecl.modifiers.contains { $0.name.tokenKind == .keyword(.lazy) } || hasOption(attribute, named: "cached")
+      varDecl.modifiers.contains { $0.name.tokenKind == .keyword(.lazy) }
+      || hasOption(attribute, named: "cached", optionType: "JSOptions")
     let isStatic = isTypeLevel(varDecl.modifiers)
     let symbol = symbolArgument(of: attribute)
     let override = stringArgument(of: attribute)
@@ -468,7 +469,8 @@ final class SurfaceVisitor: SyntaxVisitor {
         continue
       }
       let name = ident.identifier.identifierName
-      let type = valueTypeNode(annotation: binding.typeAnnotation?.type, initializer: binding.initializer?.value)
+      let annotation = resolvedTypeAnnotation(of: binding, in: varDecl)
+      let type = valueTypeNode(annotation: annotation, initializer: binding.initializer?.value)
       result.append(
         ExportedProperty(
           name: name,
@@ -871,7 +873,8 @@ private func underlyingFunctionType(of type: TypeSyntax?) -> FunctionTypeSyntax?
     return underlyingFunctionType(of: attributed.baseType)
   }
   if let tuple = type.as(TupleTypeSyntax.self),
-    tuple.elements.count == 1, let element = tuple.elements.first, element.firstName == nil
+    tuple.elements.count == 1, let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
   {
     return underlyingFunctionType(of: element.type)
   }
@@ -937,12 +940,15 @@ private func isOptionalEventType(_ type: TypeSyntax) -> Bool {
 /// True if an `@Event` or `@JS` attribute lists the given option member (`@Event(.inline)`,
 /// `@Event("name", EventOptions.inline)` or `@JS(.cached)`). Mirrors `hasOption` in the macros, which
 /// also scans the elements of an array literal.
-private func hasOption(_ attribute: AttributeSyntax, named option: String) -> Bool {
+private func hasOption(_ attribute: AttributeSyntax, named option: String, optionType: String) -> Bool {
   guard let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) else {
     return false
   }
   let namesOption = { (expression: ExprSyntax) in
-    expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == option
+    guard let member = expression.as(MemberAccessExprSyntax.self) else {
+      return false
+    }
+    return member.declName.baseName.text == option && isOptionBase(member.base, optionType: optionType)
   }
   return arguments.contains { argument in
     guard argument.label == nil else {
@@ -955,6 +961,25 @@ private func hasOption(_ attribute: AttributeSyntax, named option: String) -> Bo
   }
 }
 
+/// True when a member-access base is implicit (`.foo`), the option type itself (`JSOptions.foo`), or
+/// module-qualified (`ExpoModulesCore.JSOptions.foo`). Mirrors `isOptionBase` in the macros.
+private func isOptionBase(_ base: ExprSyntax?, optionType: String) -> Bool {
+  guard let base else {
+    return true
+  }
+  if let reference = base.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil {
+    return reference.baseName.text == optionType
+  }
+  if let member = base.as(MemberAccessExprSyntax.self),
+    let moduleRef = member.base?.as(DeclReferenceExprSyntax.self),
+    moduleRef.argumentNames == nil,
+    moduleRef.baseName.text == "ExpoModulesCore"
+  {
+    return member.declName.baseName.text == optionType
+  }
+  return false
+}
+
 /// The name in a `@JS` attribute's `.withAsync("name")` option, in the arguments or inside an array
 /// literal (`@JS("load", [.withAsync("loadAsync")])`), or `nil` when the option is absent or its
 /// argument isn't a string literal without interpolation. The name is the value of the literal.
@@ -964,6 +989,9 @@ private func asyncVariantName(of attribute: AttributeSyntax) -> String? {
     return nil
   }
   let expressions = arguments.flatMap { argument -> [ExprSyntax] in
+    guard argument.label == nil else {
+      return []
+    }
     if let array = argument.expression.as(ArrayExprSyntax.self) {
       return array.elements.map(\.expression)
     }
@@ -972,7 +1000,8 @@ private func asyncVariantName(of attribute: AttributeSyntax) -> String? {
   for expression in expressions {
     guard let call = expression.as(FunctionCallExprSyntax.self),
       let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-      member.declName.baseName.text == "withAsync"
+      member.declName.baseName.text == "withAsync",
+      isOptionBase(member.base, optionType: "JSOptions")
     else {
       continue
     }
@@ -1213,7 +1242,7 @@ private func optionalWrappedType(of type: TypeSyntax) -> TypeSyntax? {
 /// also in parentheses (`(T?)`) or behind attributes, mirroring the macros' `isOptionalType`.
 private func isOptionalType(_ type: TypeSyntax) -> Bool {
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
-    only.firstName == nil
+    only.firstName == nil || only.firstName?.tokenKind == .wildcard
   {
     return isOptionalType(only.type)
   }
@@ -1253,6 +1282,7 @@ private func classListArgument(of attribute: AttributeSyntax, label: String) -> 
       memberAccess.declName.baseName.text == "self",
       let base = memberAccess.base,
       base.is(DeclReferenceExprSyntax.self) || base.is(MemberAccessExprSyntax.self)
+        || base.is(GenericSpecializationExprSyntax.self)
     else {
       return nil
     }
@@ -1275,6 +1305,35 @@ private func extendedPropsType(of attribute: AttributeSyntax) -> String? {
   return String(base.trimmedDescription.filter { $0 != "`" })
 }
 
+/// The type annotation of `binding`, or the trailing type annotation shared across comma-separated
+/// uninitialized bindings in `varDecl` (`var a, b: Int`). Stops at any binding that carries an
+/// initializer, since Swift doesn't propagate a later type annotation across an initialized binding
+/// (`var a = 1, b: String`). Mirrors `resolvedTypeAnnotation(of:in:)` in the macros.
+private func resolvedTypeAnnotation(of binding: PatternBindingSyntax, in varDecl: VariableDeclSyntax) -> TypeSyntax? {
+  if let annotation = binding.typeAnnotation?.type {
+    return annotation
+  }
+  guard binding.initializer == nil else {
+    return nil
+  }
+  var seen = false
+  for candidate in varDecl.bindings {
+    if !seen {
+      if candidate.id == binding.id {
+        seen = true
+      }
+      continue
+    }
+    if let annotation = candidate.typeAnnotation?.type {
+      return annotation
+    }
+    if candidate.initializer != nil {
+      return nil
+    }
+  }
+  return nil
+}
+
 /// The node for a property/field value type: the annotation, else the literal default's inferred
 /// primitive (`var n = 1` -> `Int`), else `nil`.
 private func valueTypeNode(annotation: TypeSyntax?, initializer: ExprSyntax?) -> TypeNode? {
@@ -1284,8 +1343,20 @@ private func valueTypeNode(annotation: TypeSyntax?, initializer: ExprSyntax?) ->
   return initializer.flatMap(inferredLiteralType)
 }
 
-/// The node for a simple literal default (`var n = 1` -> `Int`); `nil` for anything non-literal.
+/// The node for a simple literal default (`var n = 1` -> `Int`, `var n = -1` -> `Int`); `nil` for
+/// anything non-literal.
 private func inferredLiteralType(of expression: ExprSyntax) -> TypeNode? {
+  if let prefix = expression.as(PrefixOperatorExprSyntax.self),
+    prefix.operator.text == "-" || prefix.operator.text == "+"
+  {
+    if prefix.expression.is(IntegerLiteralExprSyntax.self) {
+      return .primitive(name: "Int", jsType: .number)
+    }
+    if prefix.expression.is(FloatLiteralExprSyntax.self) {
+      return .primitive(name: "Double", jsType: .number)
+    }
+    return nil
+  }
   switch expression.kind {
   case .stringLiteralExpr:
     return .primitive(name: "String", jsType: .string)

@@ -54,6 +54,25 @@ public struct JSMacro: PeerMacro {
       )
       return []
     }
+    if let genericWhereClause = jsGenericWhereClause(of: declaration) {
+      context.diagnose(
+        Diagnostic(
+          node: genericWhereClause,
+          message: JSDiagnosticMessage(
+            "A @JS function or initializer can't have a 'where' clause: the binding calls the member from the class's unconditional decorator, which can't satisfy extra generic constraints",
+            id: "js-generic-where-clause",
+            severity: .error
+          )
+        )
+      )
+      return []
+    }
+    if diagnoseVariadicParameters(in: declaration, in: context) {
+      return []
+    }
+    if diagnoseOpaqueSomeTypes(in: declaration, in: context) {
+      return []
+    }
     if let initDecl = declaration.as(InitializerDeclSyntax.self),
       diagnoseUnsupportedInitializer(initDecl, in: context)
     {
@@ -64,6 +83,7 @@ public struct JSMacro: PeerMacro {
     {
       return []
     }
+    diagnoseNameArgument(of: node, on: declaration, in: context)
     diagnoseParameterSpecifiers(in: declaration, in: context)
     diagnoseFreeFormTypes(in: declaration, in: context)
     diagnoseClosureTypes(in: declaration, in: context)
@@ -77,29 +97,27 @@ public struct JSMacro: PeerMacro {
     // In an `@ExpoModule`, `@SharedObject` or `@JSClass` class, the class macro emits the assertion
     // instead: it sees the type aliases declared in the class body, which this macro can't (see
     // `TupleTypeAliases`).
-    guard !isInBindingClass(context), let assertion = jsConformanceAssertion(for: declaration) else {
+    guard !isInBindingClass(context) else {
       return []
     }
-    return [assertion]
+    return jsConformanceAssertions(for: declaration)
   }
 }
 
-/// The conformance-assertion peer for a `@JS` member, or `nil` when the member has no type to assert.
-private func jsConformanceAssertion(for declaration: some DeclSyntaxProtocol) -> DeclSyntax? {
-  guard let member = boundaryMember(of: declaration) else {
-    return nil
+/// The conformance-assertion peers for a `@JS` member (one per binding for multi-binding properties),
+/// empty when the member has no type to assert.
+private func jsConformanceAssertions(for declaration: some DeclSyntaxProtocol) -> [DeclSyntax] {
+  return boundaryMembers(of: declaration).compactMap { member in
+    directionalConformanceAssertion(name: member.name, types: member.types, isStatic: member.isStatic)
   }
-  return directionalConformanceAssertion(name: member.name, types: member.types, isStatic: member.isStatic)
 }
 
-/// The conformance assertion of a `@JS` member, for an `@ExpoModule`, `@SharedObject` or `@JSClass`
-/// class to fold into its `_assertTypesConformance()` (see `classConformanceAssertions`), or `nil` when
-/// the member has no type to assert.
-internal func jsConformanceAssertionBody(for declaration: some DeclSyntaxProtocol) -> MemberConformanceAssertion? {
-  guard let member = boundaryMember(of: declaration) else {
-    return nil
+/// The conformance assertions of a `@JS` member, for an `@ExpoModule`, `@SharedObject` or `@JSClass`
+/// class to fold into its `_assertTypesConformance()` (see `classConformanceAssertions`).
+internal func jsConformanceAssertionBodies(for declaration: some DeclSyntaxProtocol) -> [MemberConformanceAssertion] {
+  return boundaryMembers(of: declaration).compactMap { member in
+    memberConformanceAssertion(name: member.name, types: member.types)
   }
-  return memberConformanceAssertion(name: member.name, types: member.types)
 }
 
 /// True when the member is declared directly in an `@ExpoModule`, `@SharedObject` or `@JSClass` class,
@@ -193,6 +211,16 @@ private func diagnosePlacement(
     let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
     classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
   {
+    let jsAttribute = initDecl.attributes.firstAttribute(named: "JS") ?? node
+    let fixIts =
+      isSeparatedByNewlineFromNextOriginalToken(jsAttribute)
+      ? [
+        FixIt(
+          message: JSFixItMessage("Remove '@JS'", id: "js-remove-attribute"),
+          changes: removalChanges(of: jsAttribute)
+        )
+      ]
+      : []
     context.diagnose(
       Diagnostic(
         node: node,
@@ -201,10 +229,146 @@ private func diagnosePlacement(
           id: "js-module-initializer",
           severity: .error
         ),
-        fixIts: removeAttributeFixIts(node, before: initDecl.initKeyword)
+        fixIts: fixIts
       )
     )
   }
+}
+
+/// Reports variadic parameters (`T...`) on a `@JS` function or initializer. Returns true when any
+/// diagnostic was emitted.
+private func diagnoseVariadicParameters(
+  in declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) -> Bool {
+  let parameters: FunctionParameterListSyntax
+  if let funcDecl = declaration.as(FunctionDeclSyntax.self) {
+    parameters = funcDecl.signature.parameterClause.parameters
+  } else if let initDecl = declaration.as(InitializerDeclSyntax.self) {
+    parameters = initDecl.signature.parameterClause.parameters
+  } else {
+    return false
+  }
+  var diagnosed = false
+  for parameter in parameters where parameter.ellipsis != nil {
+    context.diagnose(
+      Diagnostic(
+        node: parameter,
+        message: JSDiagnosticMessage(
+          "A @JS function or initializer can't take a variadic parameter. Use an array instead",
+          id: "js-variadic-parameter",
+          severity: .error
+        )
+      )
+    )
+    diagnosed = true
+  }
+  return diagnosed
+}
+
+/// Reports opaque `some` types anywhere in a `@JS` function, initializer, or property signature.
+/// Returns true when any diagnostic was emitted.
+private func diagnoseOpaqueSomeTypes(
+  in declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) -> Bool {
+  var types: [TypeSyntax] = []
+  if let funcDecl = declaration.as(FunctionDeclSyntax.self) {
+    types = funcDecl.signature.parameterClause.parameters.map(\.type)
+    if let returnType = funcDecl.signature.returnClause?.type {
+      types.append(returnType)
+    }
+  } else if let initDecl = declaration.as(InitializerDeclSyntax.self) {
+    types = initDecl.signature.parameterClause.parameters.map(\.type)
+  } else if let varDecl = declaration.as(VariableDeclSyntax.self) {
+    var seen: Set<SyntaxIdentifier> = []
+    for binding in varDecl.bindings {
+      if let type = resolvedTypeAnnotation(of: binding, in: varDecl)?.type,
+        seen.insert(type.id).inserted
+      {
+        types.append(type)
+      }
+    }
+  }
+  var diagnosed = false
+  for type in types {
+    if let opaque = firstOpaqueSomeType(in: type) {
+      context.diagnose(
+        Diagnostic(
+          node: opaque,
+          message: JSDiagnosticMessage(
+            "A @JS member can't use an opaque 'some' type: the binding decodes and encodes values by their concrete static type. Use a concrete type, a @Union, or 'JavaScriptValue'",
+            id: "js-opaque-type",
+            severity: .error
+          )
+        )
+      )
+      diagnosed = true
+    }
+  }
+  return diagnosed
+}
+
+/// Member names accepted as an implicit-base member expression in `@JS`'s first argument position
+/// (known `JSOptions` cases plus `Optional.none`, which behaves like `nil`).
+private let knownJSOptionMembers: Set<String> = ["concurrent", "cached", "none"]
+
+/// Reports a non-literal JS name argument on `@JS(...)` (such as a variable, constant, or interpolated
+/// string), and any custom JS name on a `@JS` initializer (constructors always use the class's name).
+private func diagnoseNameArgument(
+  of node: AttributeSyntax,
+  on declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) {
+  guard let args = node.arguments?.as(LabeledExprListSyntax.self),
+    let first = args.first,
+    first.label == nil
+  else {
+    return
+  }
+  let expression = first.expression
+  if expression.is(NilLiteralExprSyntax.self) || expression.is(ArrayExprSyntax.self) {
+    return
+  }
+  if let member = expression.as(MemberAccessExprSyntax.self),
+    isOptionBase(member.base, optionType: "JSOptions"),
+    member.base != nil || knownJSOptionMembers.contains(member.declName.baseName.text)
+  {
+    return
+  }
+  if let call = expression.as(FunctionCallExprSyntax.self),
+    let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+    isOptionBase(member.base, optionType: "JSOptions"),
+    member.declName.baseName.text == "withAsync"
+  {
+    return
+  }
+  if declaration.is(InitializerDeclSyntax.self) {
+    context.diagnose(
+      Diagnostic(
+        node: expression,
+        message: JSDiagnosticMessage(
+          "A @JS initializer can't have a custom JavaScript name: JavaScript constructs an instance with 'new', using the class's name. Rename the class with @SharedObject(\"...\") or @JSClass(\"...\") instead",
+          id: "js-name-on-initializer",
+          severity: .error
+        )
+      )
+    )
+    return
+  }
+  if let literal = expression.as(StringLiteralExprSyntax.self), literalContent(of: literal) != nil {
+    return
+  }
+  context.diagnose(
+    Diagnostic(
+      node: expression,
+      message: JSDiagnosticMessage(
+        "@JS name must be a string literal without interpolation: the macro reads the JavaScript name from the source, so it can't be a variable, a constant or an interpolated string",
+        id: "js-name-literal",
+        severity: .error
+      )
+    )
+  )
 }
 
 /// Reports `@JS` initializers that can't be bound to a JavaScript constructor:
@@ -271,23 +435,6 @@ private func diagnoseUnsupportedProperty(
   return diagnosed
 }
 
-/// The fix-it that removes a `@JS` attribute written on its own line, with the line break and
-/// indentation before it. The macro gets the attribute without the trivia after it, so when the
-/// declaration starts on the line of the attribute (`@JS init()`), the fix-it can't tell how much
-/// space to remove, and there is none. It edits only the text of the attribute, since the declaration
-/// that a peer macro gets can carry attributes that other macros added.
-private func removeAttributeFixIts(_ node: AttributeSyntax, before keyword: TokenSyntax) -> [FixIt] {
-  guard keyword.leadingTrivia.contains(where: \.isNewline) else {
-    return []
-  }
-  return [
-    FixIt(
-      message: JSFixItMessage("Remove '@JS'", id: "js-remove-attribute"),
-      changes: [.replaceText(range: node.position..<node.endPosition, with: "", in: Syntax(node))]
-    )
-  ]
-}
-
 /// Emits the diagnostics for the `symbol:` argument of `@JS`, which binds the member under a symbol
 /// (see `JSMemberKey`). The argument must be a case of `JavaScriptSymbol.WellKnown` or a string literal
 /// that the macro can read, and an initializer can't take it, since a constructor has no key.
@@ -335,7 +482,7 @@ private func diagnoseConcurrentOption(
   on declaration: some DeclSyntaxProtocol,
   in context: some MacroExpansionContext
 ) {
-  guard hasOption(node, named: "concurrent") else {
+  guard hasOption(node, named: "concurrent", optionType: "JSOptions") else {
     return
   }
   if let funcDecl = declaration.as(FunctionDeclSyntax.self) {
@@ -614,7 +761,7 @@ private func diagnoseJavaScriptValuesOffThread(
     return
   }
   let concurrentOption: (name: String, reason: String)?
-  if hasOption(node, named: "concurrent") {
+  if hasOption(node, named: "concurrent", optionType: "JSOptions") {
     concurrentOption = (".concurrent", "'.concurrent' runs the body on the concurrent thread pool")
   } else if asyncVariantOption(of: node) != nil {
     concurrentOption = (
@@ -653,7 +800,7 @@ private func diagnoseJavaScriptValuesOffThread(
   let returnSubject: String
   let reason: String
   let remedy: String
-  if hasOption(node, named: "concurrent") {
+  if hasOption(node, named: "concurrent", optionType: "JSOptions") {
     returnSubject = "A '.concurrent' function"
     reason = "'.concurrent' runs the body on the concurrent thread pool"
     // Removing `.concurrent` still leaves an `async` function that can't return a JSI value.
@@ -705,7 +852,7 @@ private func diagnoseRuntimeParameter(
     // `.concurrent` is checked first: its body never runs on the JavaScript thread, so making the
     // function synchronous doesn't help (a synchronous `.concurrent` function is an error too).
     let offThread: (reason: String, remedy: String)?
-    if hasOption(node, named: "concurrent") {
+    if hasOption(node, named: "concurrent", optionType: "JSOptions") {
       offThread = ("'.concurrent' runs the body on the concurrent thread pool", "Remove the parameter")
     } else if funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil {
       offThread = (
@@ -912,10 +1059,15 @@ private func diagnoseFreeFormTypes(
   } else if let initDecl = declaration.as(InitializerDeclSyntax.self) {
     // A constructor decodes its arguments exactly like a function and has no return value.
     types = initDecl.signature.parameterClause.parameters.map { SpecifiedType($0.type).type }
-  } else if let varDecl = declaration.as(VariableDeclSyntax.self),
-    let type = varDecl.bindings.first?.typeAnnotation?.type
-  {
-    types = [type]
+  } else if let varDecl = declaration.as(VariableDeclSyntax.self) {
+    var seen: Set<SyntaxIdentifier> = []
+    for binding in varDecl.bindings {
+      if let type = resolvedTypeAnnotation(of: binding, in: varDecl)?.type,
+        seen.insert(type.id).inserted
+      {
+        types.append(type)
+      }
+    }
   }
 
   for type in types
@@ -979,11 +1131,12 @@ private struct BoundaryMember {
 /// `diagnoseFreeFormTypes`. Returns `nil` for declaration kinds `@JS` doesn't read types from, a
 /// property whose type isn't spelled out (a syntactic macro can't recover it), or one whose type
 /// mentions `Any`.
-private func boundaryMember(of declaration: some DeclSyntaxProtocol) -> BoundaryMember? {
+private func boundaryMembers(of declaration: some DeclSyntaxProtocol) -> [BoundaryMember] {
   if let funcDecl = declaration.as(FunctionDeclSyntax.self) {
     var types = argumentBoundaryTypes(of: funcDecl.signature.parameterClause.parameters)
     if let returnType = funcDecl.signature.returnClause?.type,
-      !isVoidType(returnType) && !containsFunctionType(returnType) && !mentionsFreeFormAny(returnType)
+      !isVoidType(returnType) && !isNeverType(returnType) && !containsFunctionType(returnType)
+        && !mentionsFreeFormAny(returnType)
     {
       types.append(
         AssertedType(
@@ -993,45 +1146,50 @@ private func boundaryMember(of declaration: some DeclSyntaxProtocol) -> Boundary
         )
       )
     }
-    return BoundaryMember(name: funcDecl.name.text, types: types, isStatic: isTypeLevel(funcDecl.modifiers))
+    return [BoundaryMember(name: funcDecl.name.text, types: types, isStatic: isTypeLevel(funcDecl.modifiers))]
   }
 
   if let initDecl = declaration.as(InitializerDeclSyntax.self) {
     // A constructor decodes its arguments like a function does, and the instance it returns isn't
     // encoded. The name is escaped because it also names the assertion's nested helper, and `init` is
     // a keyword.
-    return BoundaryMember(
-      name: "`init`",
-      types: argumentBoundaryTypes(of: initDecl.signature.parameterClause.parameters),
-      isStatic: false
-    )
+    return [
+      BoundaryMember(
+        name: "`init`",
+        types: argumentBoundaryTypes(of: initDecl.signature.parameterClause.parameters),
+        isStatic: false
+      )
+    ]
   }
 
-  if let varDecl = declaration.as(VariableDeclSyntax.self),
-    let binding = varDecl.bindings.first,
-    let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
-    let type = binding.typeAnnotation?.type,
-    !containsFunctionType(type)
-  {
-    // A `let`, a `lazy var`, or a `var` with no setter is read-only (encodable only). A settable `var`
-    // is also decoded on write, so its value type is asserted in both directions. A type that mentions
-    // `Any` converts through the free-form methods instead, so it isn't asserted at all.
-    guard !mentionsFreeFormAny(type) else {
-      return nil
-    }
-    let typeText = type.trimmedDescription
+  if let varDecl = declaration.as(VariableDeclSyntax.self) {
     let isVar = varDecl.bindingSpecifier.tokenKind == .keyword(.var)
-    let isSettable = isVar && !isLazy(varDecl.modifiers) && bindingIsSettable(binding)
-    let decodable = AssertedType(label: nil, type: typeText, constraint: javaScriptDecodableProtocolName)
-    let encodable = AssertedType(label: nil, type: typeText, constraint: javaScriptEncodableProtocolName)
-    return BoundaryMember(
-      name: identifier.identifier.text,
-      types: (isSettable ? [decodable] : []) + [encodable],
-      isStatic: isTypeLevel(varDecl.modifiers)
-    )
+    let lazyVar = isLazy(varDecl.modifiers)
+    let isStatic = isTypeLevel(varDecl.modifiers)
+    return varDecl.bindings.compactMap { binding in
+      guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
+        let type = resolvedTypeAnnotation(of: binding, in: varDecl)?.type,
+        !containsFunctionType(type),
+        !mentionsFreeFormAny(type)
+      else {
+        return nil
+      }
+      // A `let`, a `lazy var`, or a `var` with no setter is read-only (encodable only). A settable
+      // `var` is also decoded on write, so its value type is asserted in both directions. A type that
+      // mentions `Any` converts through the free-form methods instead, so it isn't asserted at all.
+      let typeText = type.trimmedDescription
+      let isSettable = isVar && !lazyVar && bindingIsSettable(binding)
+      let decodable = AssertedType(label: nil, type: typeText, constraint: javaScriptDecodableProtocolName)
+      let encodable = AssertedType(label: nil, type: typeText, constraint: javaScriptEncodableProtocolName)
+      return BoundaryMember(
+        name: identifier.identifier.text,
+        types: (isSettable ? [decodable] : []) + [encodable],
+        isStatic: isStatic
+      )
+    }
   }
 
-  return nil
+  return []
 }
 
 /// The boundary types of a function's or constructor's arguments, under their argument labels: an

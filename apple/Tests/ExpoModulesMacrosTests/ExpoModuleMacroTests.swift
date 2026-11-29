@@ -409,12 +409,6 @@ struct ExpoModuleMacroTests {
               }
             }
           }
-
-          private func _assertTypesConformance() {
-            func tag(note _: (some JavaScriptDecodable & ~Copyable).Type) {
-            }
-            tag(note: (String?).self)
-          }
         }
         """
     )
@@ -1310,6 +1304,9 @@ struct ExpoModuleMacroTests {
               try Bool.encode(self.ready, into: result, in: runtime)
             }
             readyDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "ready", received: arguments.count, required: 1, maximum: 1))
+              }
               self.ready = try Bool.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             object.defineProperty("ready", descriptor: readyDescriptor)
@@ -1344,6 +1341,9 @@ struct ExpoModuleMacroTests {
               try MyRecord.encode(self.config, into: result, in: runtime)
             }
             configDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "config", received: arguments.count, required: 1, maximum: 1))
+              }
               self.config = try MyRecord.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             object.defineProperty("config", descriptor: configDescriptor)
@@ -1384,6 +1384,9 @@ struct ExpoModuleMacroTests {
               try MyRecord?.encode(self.config, into: result, in: runtime)
             }
             configDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "config", received: arguments.count, required: 1, maximum: 1))
+              }
               self.config = try MyRecord?.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             object.defineProperty("config", descriptor: configDescriptor)
@@ -2605,7 +2608,6 @@ struct ExpoModuleMacroTests {
       """,
       expandedSource: """
         public final class MyModule: Module {
-          @concurrent
           func compute() -> Int { 42 }
 
           nonisolated public static let _jsName = "MyModule"
@@ -2647,7 +2649,6 @@ struct ExpoModuleMacroTests {
       """,
       expandedSource: """
         public final class MyModule: Module {
-          @concurrent
           func compute() throws -> Int { 42 }
 
           nonisolated public static let _jsName = "MyModule"
@@ -3322,6 +3323,9 @@ struct ExpoModuleMacroTests {
                 })
             }
             selectionDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "selection", received: arguments.count, required: 1, maximum: 1))
+              }
               self.selection = try JavaScriptValue.decodeOptional(arguments.unownedValue(at: 0), in: runtime, wrapped: { value, runtime in
                   return try JavaScriptValue.decodeTuple(value, labels: ["start", "end"], as: Int.self, Int.self, in: runtime)
                 })
@@ -3406,7 +3410,7 @@ struct ExpoModuleMacroTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "transform", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: ((Int, Int)) throws -> (x: Int, y: Int) = { @Sendable p0 in
+              let arg0: @Sendable ((Int, Int)) throws -> (x: Int, y: Int) = { @Sendable p0 in
                 try arg0Callback.invokeBlocking(p0, argumentCount: 1, decoding: { value, runtime in
                     return try JavaScriptValue.decodeTuple(value, labels: ["x", "y"], as: Int.self, Int.self, in: runtime)
                   }) { _values, _arguments, _runtime in
@@ -3447,7 +3451,7 @@ struct ExpoModuleMacroTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0Callback = try JavaScriptCallback.decode(arguments.unownedValue(at: 0), in: runtime)
-              let arg0: ((Int, Int)) async -> Void = { @Sendable p0 in
+              let arg0: @Sendable ((Int, Int)) async -> Void = { @Sendable p0 in
                 do {
                   try await arg0Callback.invokeAsync(p0)
                 } catch {
@@ -3985,6 +3989,9 @@ struct ExpoModuleMacroTests {
               result.emplace(try JavaScriptValue.encodeAnyDictionary(self.metadata, in: runtime))
             }
             metadataDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "metadata", received: arguments.count, required: 1, maximum: 1))
+              }
               self.metadata = try JavaScriptValue.decodeAnyDictionary(arguments.unownedValue(at: 0), in: runtime)
             }
             object.defineProperty("metadata", descriptor: metadataDescriptor)
@@ -3994,6 +4001,9 @@ struct ExpoModuleMacroTests {
               result.emplace(try JavaScriptValue.encodeAny(self.groups as Any, in: runtime))
             }
             groupsDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "groups", received: arguments.count, required: 1, maximum: 1))
+              }
               self.groups = try JavaScriptValue.decodeAny(arguments.unownedValue(at: 0).copied(in: runtime), as: [String: [Any]]?.self, in: runtime)
             }
             object.defineProperty("groups", descriptor: groupsDescriptor)
@@ -4209,6 +4219,9 @@ struct ExpoModuleMacroTests {
               try Int.encode(self.`class`, into: result, in: runtime)
             }
             `classDescriptor`.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "class", received: arguments.count, required: 1, maximum: 1))
+              }
               self.`class` = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             object.defineProperty("class", descriptor: `classDescriptor`)
@@ -4767,10 +4780,13 @@ struct ExpoModuleMacroTests {
             let onTapDescriptor = runtime.createObject()
             onTapDescriptor.setProperty("enumerable", value: true)
             onTapDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              try () -> Void.encode(self.onTap, into: result, in: runtime)
+              try (() -> Void).encode(self.onTap, into: result, in: runtime)
             }
             onTapDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              self.onTap = try () -> Void.decode(arguments.unownedValue(at: 0), in: runtime)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "onTap", received: arguments.count, required: 1, maximum: 1))
+              }
+              self.onTap = try (() -> Void).decode(arguments.unownedValue(at: 0), in: runtime)
             }
             object.defineProperty("onTap", descriptor: onTapDescriptor)
           }
@@ -4790,6 +4806,751 @@ struct ExpoModuleMacroTests {
         @ExpoModule
         public final class MyModule: Module {
           @Event var onTap: () -> Void
+        }
+        """
+    )
+  }
+
+  @Test
+  func `@JS inside #if is diagnosed on the attribute`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        #if DEBUG
+        @JS
+        func debugOnly() {}
+        #endif
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          #if DEBUG
+          func debugOnly() {}
+          #endif
+
+          nonisolated public static let _jsName = "MyModule"
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS member can't be declared inside '#if': @ExpoModule, @SharedObject and @JSClass bind only top-level members of the class body, so this member wouldn't be bound to JavaScript. Move the '#if' inside the member body instead",
+          line: 4,
+          column: 3,
+          severity: .error
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `Variadic, opaque some, and where-constrained @JS members are diagnosed and left unbound`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule<T>: Module {
+        @JS
+        func sum(_ values: Int...) -> Int { 0 }
+        @JS
+        func opaqueParam(_ value: some Equatable) {}
+        @JS
+        func opaqueReturn() -> some Equatable { 1 }
+        @JS
+        var opaqueProp: some Equatable { 1 }
+        @JS
+        func constrained() where T: Equatable {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule<T>: Module {
+          @JavaScriptActor
+          func sum(_ values: Int...) -> Int { 0 }
+          @JavaScriptActor
+          func opaqueParam(_ value: some Equatable) {}
+          @JavaScriptActor
+          func opaqueReturn() -> some Equatable { 1 }
+          @JavaScriptActor
+          var opaqueProp: some Equatable { 1 }
+          @JavaScriptActor
+          func constrained() where T: Equatable {}
+
+          nonisolated public static let _jsName = "MyModule"
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message: "A @JS function or initializer can't take a variadic parameter. Use an array instead",
+          line: 5,
+          column: 12,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member can't use an opaque 'some' type: the binding decodes and encodes values by their concrete static type. Use a concrete type, a @Union, or 'JavaScriptValue'",
+          line: 7,
+          column: 29,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member can't use an opaque 'some' type: the binding decodes and encodes values by their concrete static type. Use a concrete type, a @Union, or 'JavaScriptValue'",
+          line: 9,
+          column: 26,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member can't use an opaque 'some' type: the binding decodes and encodes values by their concrete static type. Use a concrete type, a @Union, or 'JavaScriptValue'",
+          line: 11,
+          column: 19,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS function or initializer can't have a 'where' clause: the binding calls the member from the class's unconditional decorator, which can't satisfy extra generic constraints",
+          line: 13,
+          column: 22,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `Non-literal @JS name arguments are diagnosed while nil is accepted`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS(customName)
+        func a() {}
+        @JS(Names.concurrent)
+        func b() {}
+        @JS(nil)
+        func c() {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func a() {}
+          @JavaScriptActor
+          func b() {}
+          @JavaScriptActor
+          func c() {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("a") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "a", received: arguments.count, required: 0, maximum: 0))
+              }
+              self.a()
+            }
+            object.setProperty("b") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "b", received: arguments.count, required: 0, maximum: 0))
+              }
+              self.b()
+            }
+            object.setProperty("c") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "c", received: arguments.count, required: 0, maximum: 0))
+              }
+              self.c()
+            }
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@JS name must be a string literal without interpolation: the macro reads the JavaScript name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 3,
+          column: 7,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "@JS name must be a string literal without interpolation: the macro reads the JavaScript name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 5,
+          column: 7,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `throws(Never), rethrows, and Never returns emit minimal try and no dead encode`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func neverThrows() throws(Never) -> Int { 1 }
+
+        @JS
+        func maybeThrows(_ cb: ((Int) throws -> Void)? = nil) rethrows {}
+
+        @JS(.withAsync("failAsync"))
+        func fail() throws -> Never { fatalError() }
+
+        @JS
+        func failNow() async -> Never { fatalError() }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func neverThrows() throws(Never) -> Int { 1 }
+          @JavaScriptActor
+          func maybeThrows(_ cb: ((Int) throws -> Void)? = nil) rethrows {}
+          func fail() throws -> Never { fatalError() }
+          @JavaScriptActor
+          func failNow() async -> Never { fatalError() }
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("neverThrows") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "neverThrows", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = self.neverThrows()
+              try Int.encode(value, into: result, in: runtime)
+            }
+            object.setProperty("maybeThrows") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 0 && arguments.count <= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "maybeThrows", received: arguments.count, required: 0, maximum: 1))
+              }
+              switch arguments.count {
+              case 0:
+                self.maybeThrows()
+              default:
+                let arg0: (@Sendable (Int) throws -> Void)?
+                if let arg0Callback = try JavaScriptCallback.decodeIfPresent(arguments.unownedValue(at: 0), in: runtime) {
+                  arg0 = { @Sendable p0 in
+                    try arg0Callback.invokeBlocking(p0, argumentCount: 1) { _values, _arguments, _runtime in
+                      try _arguments.emplace(_values, at: 0, in: _runtime)
+                    }
+                  }
+                } else {
+                  arg0 = nil
+                }
+                try self.maybeThrows(arg0)
+              }
+            }
+            object.setProperty("fail") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "fail", received: arguments.count, required: 0, maximum: 0))
+              }
+              try self.fail()
+            }
+            object.setProperty("failAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "failAsync", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                try await { @concurrent () async throws -> Never in
+                  try self.fail()
+                }()
+              }
+            }
+            object.setProperty("failNow") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "failNow", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                await self.failNow()
+              }
+            }
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Direct @concurrent skips @JavaScriptActor and avoids duplicate @concurrent`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        @concurrent
+        func direct() async {}
+
+        @JS(.concurrent)
+        @concurrent
+        func both() async {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @concurrent
+          func direct() async {}
+          @concurrent
+          func both() async {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("direct") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "direct", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                await self.direct()
+                return .undefined()
+              }
+            }
+            object.setProperty("both") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "both", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                await self.both()
+                return .undefined()
+              }
+            }
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Signed numeric literals infer Int and Double on unannotated @JS properties`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        let offset = -1
+        @JS
+        let ratio = -2.5
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          let offset = -1
+          @JavaScriptActor
+          let ratio = -2.5
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let offsetDescriptor = runtime.createObject()
+            offsetDescriptor.setProperty("enumerable", value: true)
+            offsetDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try Int.encode(self.offset, into: result, in: runtime)
+            }
+            object.defineProperty("offset", descriptor: offsetDescriptor)
+            let ratioDescriptor = runtime.createObject()
+            ratioDescriptor.setProperty("enumerable", value: true)
+            ratioDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try Double.encode(self.ratio, into: result, in: runtime)
+            }
+            object.defineProperty("ratio", descriptor: ratioDescriptor)
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Multi-binding @JS var resolves types accurately without stealing trailing annotations across initializers`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        let offset = -1, ratio = -2.5, point: Point = Point()
+
+        @JS
+        let first, second: CustomType
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          let offset = -1, ratio = -2.5, point: Point = Point()
+          @JavaScriptActor
+          let first, second: CustomType
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let offsetDescriptor = runtime.createObject()
+            offsetDescriptor.setProperty("enumerable", value: true)
+            offsetDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try Int.encode(self.offset, into: result, in: runtime)
+            }
+            object.defineProperty("offset", descriptor: offsetDescriptor)
+            let ratioDescriptor = runtime.createObject()
+            ratioDescriptor.setProperty("enumerable", value: true)
+            ratioDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try Double.encode(self.ratio, into: result, in: runtime)
+            }
+            object.defineProperty("ratio", descriptor: ratioDescriptor)
+            let pointDescriptor = runtime.createObject()
+            pointDescriptor.setProperty("enumerable", value: true)
+            pointDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try Point.encode(self.point, into: result, in: runtime)
+            }
+            object.defineProperty("point", descriptor: pointDescriptor)
+            let firstDescriptor = runtime.createObject()
+            firstDescriptor.setProperty("enumerable", value: true)
+            firstDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try CustomType.encode(self.first, into: result, in: runtime)
+            }
+            object.defineProperty("first", descriptor: firstDescriptor)
+            let secondDescriptor = runtime.createObject()
+            secondDescriptor.setProperty("enumerable", value: true)
+            secondDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try CustomType.encode(self.second, into: result, in: runtime)
+            }
+            object.defineProperty("second", descriptor: secondDescriptor)
+          }
+
+          private func _assertTypesConformance() {
+            func point(_: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            point(Point.self)
+            func first(_: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            first(CustomType.self)
+            func second(_: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            second(CustomType.self)
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message: "peer macro can only be applied to a single variable",
+          line: 3,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message: "peer macro can only be applied to a single variable",
+          line: 6,
+          column: 3,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `Generic specializations in classes: and Module & Sendable composition are handled`() {
+    assertExpansion(
+      """
+      @ExpoModule(classes: [GenericBox<Int>.self])
+      public final class MyModule: Module & Sendable {
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module & Sendable {
+
+          nonisolated public static let _jsName = "MyModule"
+
+          nonisolated public static var _classTypes: [any AnyJavaScriptClass.Type] {
+            [GenericBox<Int>.self as any AnyJavaScriptClass.Type]
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Standalone @ExpoModule detects appContext and init(appContext:) inside #if`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule {
+        #if DEBUG
+        public weak var appContext: AppContext?
+        public required init(appContext: AppContext) { self.appContext = appContext }
+        #endif
+      }
+      """,
+      expandedSource: """
+        public final class MyModule {
+          #if DEBUG
+          public weak var appContext: AppContext?
+          public required init(appContext: AppContext) { self.appContext = appContext }
+          #endif
+
+          nonisolated public static let _jsName = "MyModule"
+        }
+
+        extension MyModule: nonisolated AnyModule {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Parenthesized IUO, existential, composition, wildcard tuple, and backticked tuple alias expand validly`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        typealias `Pair` = (Int, Int)
+
+        @JS
+        func `ping`(_ x: (MyRecord!)) -> any CustomProtocol { fatalError() }
+
+        @JS("ping2")
+        func ping(_ pair: sending `Pair`, _ raw: (_: Int, _: String)) -> ([String: Any]) { [:] }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          typealias `Pair` = (Int, Int)
+          @JavaScriptActor
+          func `ping`(_ x: (MyRecord!)) -> any CustomProtocol { fatalError() }
+          @JavaScriptActor
+          func ping(_ pair: sending `Pair`, _ raw: (_: Int, _: String)) -> ([String: Any]) { [:] }
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("ping") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 0 && arguments.count <= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "ping", received: arguments.count, required: 0, maximum: 1))
+              }
+              let value: (any CustomProtocol)
+              switch arguments.count {
+              case 0:
+                value = self.`ping`(nil)
+              default:
+                let arg0 = try MyRecord?.decode(arguments.unownedValue(at: 0), in: runtime)
+                value = self.`ping`(arg0)
+              }
+              try (any CustomProtocol).encode(value, into: result, in: runtime)
+            }
+            object.setProperty("ping2") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 2 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "ping2", received: arguments.count, required: 2, maximum: 2))
+              }
+              let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), as: Int.self, Int.self, in: runtime)
+              let arg1 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 1), as: Int.self, String.self, in: runtime)
+              let value = self.ping(arg0, arg1)
+              result.emplace(try JavaScriptValue.encodeAnyDictionary(value, in: runtime))
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func `ping`(_: (some JavaScriptDecodable & ~Copyable).Type, returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            `ping`(MyRecord.self, returning: (any CustomProtocol).self)
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Backticked overloads wrap duplicate assertion signatures in do blocks and collision lines stay attached`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        typealias Pair = (Int, Int)
+
+        @JS("first")
+        func `load`(_ a: RecordA) {}
+
+        @JS("first")
+        func load(_ b: RecordB) {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          typealias Pair = (Int, Int)
+          @JavaScriptActor
+          func `load`(_ a: RecordA) {}
+          @JavaScriptActor
+          func load(_ b: RecordB) {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("first") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "first", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try RecordA.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.`load`(arg0)
+            }
+            object.setProperty("first") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "first", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try RecordB.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.load(arg0)
+            }
+          }
+
+          private func _assertTypesConformance() {
+            do {
+              func `load`(_: (some JavaScriptDecodable & ~Copyable).Type) {
+              }
+              `load`(RecordA.self)
+            }
+            do {
+              func load(_: (some JavaScriptDecodable & ~Copyable).Type) {
+              }
+              load(RecordB.self)
+            }
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "The JavaScript name 'first' is already bound by an earlier @JS function. A JavaScript object holds one member per name, so JavaScript could reach only one of them. Give one of them another name with @JS(\"...\")",
+          line: 9,
+          column: 8,
+          severity: .error,
+          notes: [NoteSpec(message: "'first' is first bound here", line: 6, column: 8)]
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `@JS on a public module initializer with a comment removes only @JS and leaves no conformance assertion`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        // Keep this comment
+        @JS
+        public init(value: CustomType) {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          // Keep this comment
+          @JavaScriptActor
+          public init(value: CustomType) {}
+
+          nonisolated public static let _jsName = "MyModule"
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@JS on an initializer of an @ExpoModule class isn't bound to JavaScript: JavaScript doesn't construct a module, it gets the instance that the app context creates. Remove @JS, or construct a @JSClass or @SharedObject class from JavaScript instead",
+          line: 4,
+          column: 3,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@JS'")]
+        )
+      ],
+      fixedSource: """
+        @ExpoModule
+        public final class MyModule: Module {
+          // Keep this comment
+
+          public init(value: CustomType) {}
+        }
+        """
+    )
+  }
+
+  @Test
+  func `@JS on a module initializer above another attribute on the same line as init offers a fix-it`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        @MainActor init() {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @MainActor init() {}
+
+          nonisolated public static let _jsName = "MyModule"
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@JS on an initializer of an @ExpoModule class isn't bound to JavaScript: JavaScript doesn't construct a module, it gets the instance that the app context creates. Remove @JS, or construct a @JSClass or @SharedObject class from JavaScript instead",
+          line: 3,
+          column: 3,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@JS'")]
+        )
+      ],
+      fixedSource: """
+        @ExpoModule
+        public final class MyModule: Module {
+          @MainActor init() {}
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Wildcard-labeled single-element wrappers are unwrapped in decode, encode, and conformance assertions`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func echo(_ a: (_: Int), _ b: (_: MyRecord)?, _ c: (_: MyRecord)!, _ d: (_: any CustomProtocol)) -> (_: Int) {
+          a
+        }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func echo(_ a: (_: Int), _ b: (_: MyRecord)?, _ c: (_: MyRecord)!, _ d: (_: any CustomProtocol)) -> (_: Int) {
+            a
+          }
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("echo") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 4 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "echo", received: arguments.count, required: 4, maximum: 4))
+              }
+              let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg1 = try MyRecord?.decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg2 = try MyRecord?.decode(arguments.unownedValue(at: 2), in: runtime)
+              let arg3 = try (any CustomProtocol).decode(arguments.unownedValue(at: 3), in: runtime)
+              let value = self.echo(arg0, arg1, arg2, arg3)
+              try Int.encode(value, into: result, in: runtime)
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func echo(_: (some JavaScriptDecodable & ~Copyable).Type, _: (some JavaScriptDecodable & ~Copyable).Type) {
+            }
+            echo(MyRecord.self, (any CustomProtocol).self)
+          }
         }
         """
     )

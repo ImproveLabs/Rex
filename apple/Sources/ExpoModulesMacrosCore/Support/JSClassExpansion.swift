@@ -40,7 +40,7 @@ internal struct JSClassExpansion {
   /// The members that the macro adds to the class.
   func members(in context: some MacroExpansionContext) throws -> [DeclSyntax] {
     let typeName = classDecl.name.text
-    let jsName = jsNameArgument(of: macroAttribute) ?? withoutBackticks(typeName)
+    let jsName = jsNameArgument(of: macroAttribute) ?? swiftStringLiteralContent(withoutBackticks(typeName))
     let isFinal = classDecl.modifiers.contains { $0.name.tokenKind == .keyword(.final) }
     // The hooks of an `open` class are `open`, so that a subclass in another module can override them.
     let access = classDecl.modifiers.contains { $0.name.tokenKind == .keyword(.open) } ? "open" : "public"
@@ -62,16 +62,18 @@ internal struct JSClassExpansion {
     let aliases = TupleTypeAliases(in: classDecl.memberBlock)
 
     for member in classDecl.memberBlock.members {
-      // The types of a `@JS` member are read with the class's tuple aliases resolved.
-      let decl = aliases.resolving(member.decl)
+      // Keep the original source-attached declaration for diagnostic locations and collision sorting;
+      // read the types from `decl` with the class's tuple aliases resolved.
+      let originalDecl = member.decl
+      let decl = aliases.resolving(originalDecl)
       if let initDecl = decl.as(InitializerDeclSyntax.self),
         initDecl.attributes.firstAttribute(named: "JS") != nil
       {
         hasJSInitializer = true
       }
-      // A generic member or unsupported initializer (`init?`, `init!`, `async init`) is reported by `@JS`
-      // and left out, so the build has no errors in its binding.
-      if memberHasJSAttribute(decl) && jsGenericParameterClause(of: decl) != nil {
+      // A generic, `where`-constrained, variadic, opaque `some`, or unsupported initializer/property
+      // member is reported by `@JS` and left out, so the build has no errors in its binding.
+      if memberHasJSAttribute(decl) && hasUnsupportedJSSignature(decl) {
         continue
       }
       if let initDecl = decl.as(InitializerDeclSyntax.self),
@@ -86,8 +88,8 @@ internal struct JSClassExpansion {
       {
         continue
       }
-      if memberHasJSAttribute(decl), let assertion = jsConformanceAssertionBody(for: decl) {
-        assertions.append(assertion)
+      if memberHasJSAttribute(decl) {
+        assertions.append(contentsOf: jsConformanceAssertionBodies(for: decl))
       }
 
       if let initDecl = decl.as(InitializerDeclSyntax.self),
@@ -96,9 +98,11 @@ internal struct JSClassExpansion {
         // The first one is bound, so the rest of the expansion, such as the conformances, stays valid
         // and the build reports only this error.
         if constructor != nil {
+          let originalAttribute =
+            originalDecl.as(InitializerDeclSyntax.self)?.attributes.firstAttribute(named: "JS") ?? attribute
           context.diagnose(
             Diagnostic(
-              node: attribute,
+              node: originalAttribute,
               message: JSClassExpansionMessage(
                 "\(macroName) classes can have at most one @JS initializer: JavaScript classes have a single constructor",
                 id: "js-class-multiple-initializers",
@@ -115,7 +119,14 @@ internal struct JSClassExpansion {
       if let funcDecl = decl.as(FunctionDeclSyntax.self),
         let attribute = funcDecl.attributes.firstAttribute(named: "JS")
       {
-        let function = JSFunction(funcDecl: funcDecl, attribute: attribute)
+        let originalFuncDecl = originalDecl.as(FunctionDeclSyntax.self)
+        let originalAttribute = originalFuncDecl?.attributes.firstAttribute(named: "JS")
+        let function = JSFunction(
+          funcDecl: funcDecl,
+          attribute: attribute,
+          originalFuncDecl: originalFuncDecl,
+          originalAttribute: originalAttribute
+        )
         let bound = [function] + (function.asyncVariant.map { [$0] } ?? [])
         if isTypeLevel(funcDecl.modifiers) {
           staticFunctions.append(contentsOf: bound)
@@ -128,7 +139,11 @@ internal struct JSClassExpansion {
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: "JS")
       {
-        let collected = collectProperties(varDecl: varDecl, attribute: attribute)
+        let collected = collectProperties(
+          varDecl: varDecl,
+          attribute: attribute,
+          originalVarDecl: originalDecl.as(VariableDeclSyntax.self)
+        )
         if isTypeLevel(varDecl.modifiers) {
           staticProperties.append(contentsOf: collected)
         } else {
@@ -137,6 +152,7 @@ internal struct JSClassExpansion {
       }
     }
 
+    diagnoseJSInIfConfig(in: classDecl.memberBlock, in: context)
     diagnoseJSNameCollisions(functions: instanceFunctions, properties: instanceProperties, in: context)
     diagnoseJSNameCollisions(functions: staticFunctions, properties: staticProperties, in: context)
     diagnoseReservedJSNames(
@@ -168,7 +184,9 @@ internal struct JSClassExpansion {
     }
 
     // The resolved JS class name, read by core when it builds the class. A class property, which a
-    // subclass overrides, so core reads it through the concrete type's metatype.
+    // subclass overrides, so core reads it through the concrete type's metatype. Always `nonisolated`
+    // so `@MainActor` subclasses and modules built with `-default-isolation MainActor` satisfy the
+    // `nonisolated` superclass / protocol requirements.
     //
     // `_jsClassType` returns this class, written by name and not as `Self`, so a subclass without the
     // macro inherits it and core gives that subclass the JavaScript class of this one. Inside a generic
@@ -177,7 +195,7 @@ internal struct JSClassExpansion {
     // base `SharedObject` or `SharedRef`. A root has no JavaScript superclass, so it returns `nil`. Core
     // builds the JavaScript class of the superclass first and creates this one on it, so the JavaScript
     // chain follows the Swift chain.
-    let modifiers = isRoot ? "nonisolated \(access)" : "\(access) override"
+    let modifiers = isRoot ? "nonisolated \(access)" : "nonisolated \(access) override"
     let superclassType = isRoot ? "nil" : "super._jsClassType"
     var emitted: [DeclSyntax] = [
       "\(raw: modifiers) class var _jsName: String { \"\(raw: jsName)\" }",
@@ -251,7 +269,7 @@ internal struct JSClassExpansion {
     guard memberHasJSAttribute(member) else {
       return []
     }
-    if isConcurrentJSMember(member) {
+    if shouldStampConcurrent(on: member) {
       return ["@concurrent"]
     }
     guard shouldStampJavaScriptActor(on: member, enclosedBy: declaration) else {

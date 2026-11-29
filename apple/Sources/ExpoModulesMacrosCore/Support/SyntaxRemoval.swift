@@ -21,16 +21,22 @@ import SwiftSyntax
 internal func removalChanges(of element: some SyntaxProtocol) -> [FixIt.Change] {
   let textStart = element.positionAfterSkippingLeadingTrivia
   let textEnd = element.endPositionBeforeTrailingTrivia
-  let previousTrivia = element.previousToken(viewMode: .sourceAccurate)?.trailingTrivia ?? []
+  let previousToken = element.previousToken(viewMode: .sourceAccurate)
+  let previousTrivia = previousToken?.trailingTrivia ?? []
   let triviaBefore = previousTrivia + element.leadingTrivia
   let next = element.lastToken(viewMode: .sourceAccurate)?.nextToken(viewMode: .sourceAccurate)
   let withSpacesBefore = textStart.advanced(by: -trailingSpacesLength(of: triviaBefore))..<textEnd
+  let atStartOfFirstLine = previousToken == nil && element.leadingTrivia.pieces.allSatisfy(isSpace)
   let range: Range<AbsolutePosition>
-  if !triviaBefore.contains(where: \.isNewline) {
+  if !atStartOfFirstLine && !triviaBefore.contains(where: \.isNewline) {
     range = withSpacesBefore
   } else if !isFollowedByLineBreak(element, next: next) {
     let spacesAfter = element.trailingTrivia.pieces.prefix(while: isSpace).reduce(0) { $0 + $1.sourceLength.utf8Length }
     range = textStart..<textEnd.advanced(by: spacesAfter)
+  } else if atStartOfFirstLine, !mayBeAddedAttribute(next),
+    let lineBreakEnd = firstLineBreakAndIndentEnd(after: element, next: next)
+  {
+    range = textStart..<lineBreakEnd
   } else if let lineBreak = lineBreak(before: element, after: previousTrivia),
     !(endsWithLineComment(lineBreak.triviaBefore) && mayBeAddedAttribute(next))
   {
@@ -39,6 +45,21 @@ internal func removalChanges(of element: some SyntaxProtocol) -> [FixIt.Change] 
     range = withSpacesBefore
   }
   return [.replaceText(range: range, with: "", in: Syntax(element))]
+}
+
+/// True when `element` is separated by a line break from the next token written in the original
+/// source, stepping past attributes that `@ExpoModule` or `@SharedObject` may have added right after
+/// it (whose trailing trivia carries the original trivia after `element`).
+internal func isSeparatedByNewlineFromNextOriginalToken(_ element: some SyntaxProtocol) -> Bool {
+  var current = element.lastToken(viewMode: .sourceAccurate)?.nextToken(viewMode: .sourceAccurate)
+  var trailing = element.trailingTrivia
+  while let token = current, mayBeAddedAttribute(token),
+    let attribute = token.parent?.as(AttributeSyntax.self)
+  {
+    trailing = attribute.trailingTrivia
+    current = attribute.lastToken(viewMode: .sourceAccurate)?.nextToken(viewMode: .sourceAccurate)
+  }
+  return (trailing + (current?.leadingTrivia ?? [])).contains(where: \.isNewline)
 }
 
 /// The attributes that `@ExpoModule` and `@SharedObject` add to their members.
@@ -71,6 +92,42 @@ private func trailingSpacesLength(of trivia: Trivia) -> Int {
 private func isFollowedByLineBreak(_ element: some SyntaxProtocol, next: TokenSyntax?) -> Bool {
   let nextTrivia = next?.leadingTrivia ?? []
   return (element.trailingTrivia + nextTrivia).pieces.first { !isSpace($0) }?.isNewline ?? false
+}
+
+/// The position after the first line break following `element` and any leading spaces/tabs on that
+/// next line, or `nil` when no line break immediately follows `element`. Consuming the next line's
+/// indentation together with the line break ensures that removing a line-1 attribute from a
+/// `swiftc`-detached indented slice (where `element.position` begins after the outer indentation)
+/// keeps the following token aligned at the same indentation instead of doubling it.
+private func firstLineBreakAndIndentEnd(after element: some SyntaxProtocol, next: TokenSyntax?) -> AbsolutePosition? {
+  let pieces = Array((element.trailingTrivia + (next?.leadingTrivia ?? [])).pieces)
+  var offset = 0
+  var index = 0
+  while index < pieces.count && isSpace(pieces[index]) {
+    offset += pieces[index].sourceLength.utf8Length
+    index += 1
+  }
+  guard index < pieces.count, pieces[index].isNewline else {
+    return nil
+  }
+  let newlinePiece = pieces[index]
+  let singleBreakLength: Int
+  if case .carriageReturnLineFeeds = newlinePiece {
+    singleBreakLength = 2
+  } else {
+    singleBreakLength = 1
+  }
+  offset += singleBreakLength
+  // Only consume horizontal indentation on the next line when the newline piece contained a single
+  // line break (a multi-newline run means the next line is blank).
+  if newlinePiece.sourceLength.utf8Length == singleBreakLength {
+    index += 1
+    while index < pieces.count && isSpace(pieces[index]) {
+      offset += pieces[index].sourceLength.utf8Length
+      index += 1
+    }
+  }
+  return element.endPositionBeforeTrailingTrivia.advanced(by: offset)
 }
 
 /// The line break right before the element, when only spaces come between them: the position to
@@ -112,11 +169,20 @@ private func endsWithLineComment(_ trivia: [TriviaPiece]) -> Bool {
 /// argument follows, and an attribute left without arguments loses its parentheses, so removing the
 /// only option of `@JS(.withAsync("loadAsync"))` gives `@JS`.
 internal func removingArgument(_ argument: LabeledExprSyntax, from attribute: AttributeSyntax) -> AttributeSyntax {
+  return removingArguments(where: { $0.id == argument.id }, from: attribute)
+}
+
+/// The attribute without every argument matching `shouldRemove`. The last remaining argument loses its
+/// trailing comma, and an attribute left without arguments loses its parentheses.
+internal func removingArguments(
+  where shouldRemove: (LabeledExprSyntax) -> Bool,
+  from attribute: AttributeSyntax
+) -> AttributeSyntax {
   guard let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) else {
     return attribute
   }
   var remaining = Array(arguments)
-  remaining.removeAll { $0.id == argument.id }
+  remaining.removeAll(where: shouldRemove)
   if remaining.isEmpty {
     return
       attribute

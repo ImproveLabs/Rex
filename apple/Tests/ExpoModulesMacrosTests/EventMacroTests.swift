@@ -377,7 +377,7 @@ struct EventMacroTests {
           }
 
           private func _assertTypesConformance_onTick() {
-            func onTick(_: (some JavaScriptEncodable).Type, _: (some EventEmitter).Type) {
+            func onTick(_: (some JavaScriptEncodable & ~Copyable).Type, _: (some EventEmitter).Type) {
             }
             onTick(TickEvent.self, MyModule.self)
           }
@@ -994,12 +994,201 @@ struct EventMacroTests {
           }
 
           private func _assertTypesConformance_onMoved() {
-            func onMoved(_: (some JavaScriptEncodable).Type, _: (some EventEmitter).Type) {
+            func onMoved(_: (some JavaScriptEncodable & ~Copyable).Type, _: (some EventEmitter).Type) {
             }
             onMoved(Point.self, MyModule.self)
           }
         }
         """
+    )
+  }
+
+  @Test
+  func `Ownership specifier on event payload is stripped before conformance assertion`() {
+    assertExpansion(
+      """
+      class MyModule: Module {
+        @Event(.inline)
+        var onValue: (borrowing JavaScriptValue) -> Void
+      }
+      """,
+      expandedSource: """
+        class MyModule: Module {
+          var onValue: (borrowing JavaScriptValue) -> Void {
+            get {
+              { [weak self] payload in
+                self?.emitInline(event: "value", payload: payload)
+              }
+            }
+          }
+
+          private func _assertTypesConformance_onValue() {
+            func onValue(_: (some JavaScriptEncodable & ~Copyable).Type, _: (some EventEmitter).Type) {
+            }
+            onValue(JavaScriptValue.self, MyModule.self)
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `inout, variadic, and async event closures are diagnosed`() {
+    assertExpansion(
+      """
+      class MyModule: Module {
+        @Event
+        var onMutate: (inout Int) -> Void
+        @Event
+        var onMany: (Int...) -> Void
+        @Event
+        var onAsync: (Int) async -> Void
+      }
+      """,
+      expandedSource: """
+        class MyModule: Module {
+          var onMutate: (inout Int) -> Void
+          var onMany: (Int...) -> Void
+          var onAsync: (Int) async -> Void
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@Event payload can't be 'inout': the payload is encoded and sent to JavaScript, which can't write it back or share its isolation",
+          line: 3,
+          column: 18
+        ),
+        DiagnosticSpec(
+          message: "@Event payload can't be variadic. Pass an array instead",
+          line: 5,
+          column: 16
+        ),
+        DiagnosticSpec(
+          message: "@Event function type can't be 'async': an event dispatches synchronously to JavaScript",
+          line: 7,
+          column: 22
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `Free-form Dictionary, Array, and Swift.Any are skipped for scheduled events and asserted for inline events`() {
+    assertExpansion(
+      """
+      class MyModule: Module {
+        @Event
+        var onScheduled: (Dictionary<String, Any>) -> Void
+        @Event(.inline)
+        var onInline: ([String: Any]) -> Void
+      }
+      """,
+      expandedSource: """
+        class MyModule: Module {
+          var onScheduled: (Dictionary<String, Any>) -> Void {
+            get {
+              { [weak self] payload in
+                self?.emit(event: "scheduled", payload: payload)
+              }
+            }
+          }
+
+          private func _assertTypesConformance_onScheduled() {
+            func onScheduled(_: (some EventEmitter).Type) {
+            }
+            onScheduled(MyModule.self)
+          }
+          var onInline: ([String: Any]) -> Void {
+            get {
+              { [weak self] payload in
+                self?.emitInline(event: "inline", payload: payload)
+              }
+            }
+          }
+
+          private func _assertTypesConformance_onInline() {
+            func onInline(_: (some JavaScriptEncodable & ~Copyable).Type, _: (some EventEmitter).Type) {
+            }
+            onInline([String: Any].self, MyModule.self)
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Conflicting options fix-it removes all occurrences of the option written last`() {
+    assertExpansion(
+      """
+      class MyModule: Module {
+        @Event(.inline, .blocking, .inline)
+        var onTick: () -> Void
+      }
+      """,
+      expandedSource: """
+        class MyModule: Module {
+          var onTick: () -> Void
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@Event can't be both '.inline' and '.blocking': '.blocking' also runs the listeners inline on the JS thread. Remove one of the options",
+          line: 2,
+          column: 3,
+          fixIts: [FixItSpec(message: "Remove '.inline'")]
+        )
+      ],
+      fixedSource: """
+        class MyModule: Module {
+          @Event(.blocking)
+          var onTick: () -> Void
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Non-literal event names and unrelated member access are diagnosed`() {
+    assertExpansion(
+      """
+      class MyModule: Module {
+        @Event(eventName)
+        var onFirst: () -> Void
+        @Event(Constants.inline)
+        var onSecond: () -> Void
+        @Event(.customName)
+        var onThird: () -> Void
+      }
+      """,
+      expandedSource: """
+        class MyModule: Module {
+          var onFirst: () -> Void
+          var onSecond: () -> Void
+          var onThird: () -> Void
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@Event name must be a string literal without interpolation: the macro reads the event name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 2,
+          column: 10
+        ),
+        DiagnosticSpec(
+          message:
+            "@Event name must be a string literal without interpolation: the macro reads the event name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 4,
+          column: 10
+        ),
+        DiagnosticSpec(
+          message:
+            "@Event name must be a string literal without interpolation: the macro reads the event name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 6,
+          column: 10
+        ),
+      ]
     )
   }
 }

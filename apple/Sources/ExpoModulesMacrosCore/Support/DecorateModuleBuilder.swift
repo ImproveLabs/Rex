@@ -32,11 +32,14 @@ internal struct JSFunction {
   let parameters: [FunctionParameterSyntax]
   /// The label of the parameter that takes the JavaScript runtime, or `nil` when the function has none.
   private let runtimeLabel: String?
-  /// The declared return type as written, or `nil` when the function returns `Void`/nothing.
+  /// The declared return type as written, or `nil` when the function returns `Void`/`Never`/nothing.
   let returnType: String?
+  /// True when the function explicitly returns `Never` (or `Swift.Never`), so an `async` body omits
+  /// the trailing `return .undefined()` that Swift would warn is unreachable.
+  private let returnsNever: Bool
   /// How the return value encodes when its type mentions `Any`, or `nil` for any other type.
   let returnFreeForm: FreeFormConversion?
-  let isThrowing: Bool
+  private let throwingKind: ThrowingKind
   private(set) var isAsync: Bool
   /// The function's name in the source, where a JavaScript name collision is reported.
   private(set) var nameToken: TokenSyntax
@@ -46,22 +49,29 @@ internal struct JSFunction {
   /// pool instead of on the JavaScript thread.
   private(set) var isAsyncVariant = false
 
-  init(funcDecl: FunctionDeclSyntax, attribute: AttributeSyntax) {
+  init(
+    funcDecl: FunctionDeclSyntax,
+    attribute: AttributeSyntax,
+    originalFuncDecl: FunctionDeclSyntax? = nil,
+    originalAttribute: AttributeSyntax? = nil
+  ) {
     self.swiftName = funcDecl.name.text
     self.key = JSMemberKey(attribute: attribute, defaultName: withoutBackticks(funcDecl.name.text))
-    self.nameToken = funcDecl.name
+    self.nameToken = (originalFuncDecl ?? funcDecl).name
     let declaredParameters = funcDecl.signature.parameterClause.parameters
     self.parameters = declaredParameters.filter { !isRuntimeParameter($0) }
     self.runtimeLabel = declaredParameters.first(where: isRuntimeParameter)?.firstName.text
 
     let declaredReturnType = funcDecl.signature.returnClause?.type
-    self.returnType = isVoidType(declaredReturnType) ? nil : declaredReturnType?.trimmedDescription
+    let never = declaredReturnType.map(isNeverType) ?? false
+    self.returnsNever = never
+    self.returnType = (never || isVoidType(declaredReturnType)) ? nil : declaredReturnType?.trimmedDescription
     self.returnFreeForm = declaredReturnType.flatMap(freeFormConversion(of:))
 
     let effectSpecifiers = funcDecl.signature.effectSpecifiers
-    self.isThrowing = effectSpecifiers?.throwsClause?.throwsSpecifier != nil
+    self.throwingKind = ThrowingKind(effectSpecifiers?.throwsClause)
     self.isAsync = effectSpecifiers?.asyncSpecifier != nil
-    self.asyncVariantName = asyncVariantOption(of: attribute).flatMap(asyncVariantName(of:))
+    self.asyncVariantName = asyncVariantOption(of: originalAttribute ?? attribute).flatMap(asyncVariantName(of:))
   }
 
   /// The promise-returning binding that `.withAsync("name")` adds next to a synchronous function, or
@@ -188,6 +198,8 @@ internal struct JSFunction {
     if returnType != nil {
       lines.append(contentsOf: indented("let result = \(call)"))
       lines.append(contentsOf: encodeResultLines().map { "  " + $0 })
+    } else if returnsNever {
+      lines.append(contentsOf: indented(call))
     } else {
       lines.append(contentsOf: indented(call))
       lines.append("  return .undefined()")
@@ -211,9 +223,10 @@ internal struct JSFunction {
 
   /// The `<callee>.<name>(...)` call for the given arity, with the arguments from `callArguments`.
   private func callExpression(receiver: Receiver, arity: Int) -> String {
-    // `try` only for a throwing function. An `async` call that doesn't throw must not get one, or the
-    // expansion warns that no throwing call occurs within the `try` expression.
-    let tryKeyword = isThrowing ? "try " : ""
+    // `try` only when the call can throw at this arity (`throws` or `rethrows` with a throwing
+    // closure argument). A non-throwing or `throws(Never)` call must not get one, or the expansion
+    // warns that no throwing call occurs within the `try` expression.
+    let tryKeyword = throwingKind.throwsAtCall(parameters: parameters, arity: arity) ? "try " : ""
     let awaitKeyword = isAsync ? "await " : ""
     return "\(tryKeyword)\(awaitKeyword)\(receiver.callee).\(swiftName)(\(callArguments(arity: arity)))"
   }
@@ -225,9 +238,11 @@ internal struct JSFunction {
     // `Sendable`, as it does for the receiver and arguments of a `.concurrent` call. The signature is
     // spelled out because `@concurrent` needs an `async` closure, and a body without `await` would
     // infer a synchronous one.
-    let tryKeyword = isThrowing ? "try " : ""
-    let effects = isThrowing ? "async throws" : "async"
-    let returnClause = returnType.map { " -> \(expressionType($0))" } ?? ""
+    let throwsAtCall = throwingKind.throwsAtCall(parameters: parameters, arity: arity)
+    let tryKeyword = throwsAtCall ? "try " : ""
+    let effects = throwsAtCall ? "async throws" : "async"
+    let returnClause =
+      returnsNever ? " -> Never" : returnType.map { " -> \(expressionType($0))" } ?? ""
     return """
       \(tryKeyword)await { @concurrent () \(effects)\(returnClause) in
         \(tryKeyword)\(receiver.callee).\(swiftName)(\(callArguments(arity: arity)))
@@ -428,15 +443,21 @@ internal struct JSProperty {
       accessorClosure(descriptorName, "get", receiver: receiver, body: "\(unwrap)\(getBody)")
     )
 
-    // Setter: decode argument 0 by the static type through `decode` and write `<callee>.<name>`. A
-    // typed setter needs a known value type; when the type couldn't be inferred the property is bound
-    // getter-only (a settable var with neither an annotation nor a literal default is rare and can't
-    // be decoded).
+    // Setter: guard that at least one argument was supplied (e.g. a setter extracted via
+    // `Object.getOwnPropertyDescriptor` can be called with 0 arguments), then decode argument 0 by the
+    // static type through `decode` and write `<callee>.<name>`. A typed setter needs a known value
+    // type; when the type couldn't be inferred the property is bound getter-only (a settable var with
+    // neither an annotation nor a literal default is rare and can't be decoded).
     if isSettable, let valueType {
+      let arityGuard = """
+        guard arguments.count >= 1 else {
+          throw Exceptions.ArgumentsRangeMismatch((functionName: \(key.functionNameLiteral), received: arguments.count, required: 1, maximum: 1))
+        }
+        """
       let decode = decodeCall(valueType, freeForm: freeForm, from: "arguments.unownedValue(at: 0)")
       let setDecode = "\(callee).\(swiftName) = try \(decode)"
       lines.append(
-        accessorClosure(descriptorName, "set", receiver: receiver, body: "\(unwrap)\(setDecode)")
+        accessorClosure(descriptorName, "set", receiver: receiver, body: "\(unwrap)\(arityGuard)\n\(setDecode)")
       )
     }
 
@@ -553,11 +574,15 @@ private func decorateBody(
   properties: [JSProperty],
   object: String,
   receiver: Receiver,
-  replacesInherited: Bool = false
+  replacesInherited: Bool = false,
+  isConstructor: Bool = false
 ) -> String {
   let functionBody = functions.map { function in
     let binding = function.decorateStatements(object: object, receiver: receiver)
-    guard replacesInherited || function.key.isInheritedReadOnly else {
+    guard
+      replacesInherited || function.key.isInheritedReadOnly
+        || (isConstructor && function.key.isConstructorReadOnly)
+    else {
       return binding
     }
     let redefine =
@@ -630,7 +655,8 @@ internal func buildDecorateJSClassPhase(
     properties: properties,
     object: phase.rawValue,
     receiver: receiver,
-    replacesInherited: replacesInherited
+    replacesInherited: replacesInherited,
+    isConstructor: phase == .constructor
   )
   // An empty phase gets an empty body, without a blank line in it.
   let statements = body.isEmpty ? "" : "\(body)\n"

@@ -202,7 +202,7 @@ internal enum TupleConversion {
     guard let labels else {
       return []
     }
-    return ["labels: [\(labels.map { "\"\(withoutBackticks($0))\"" }.joined(separator: ", "))]"]
+    return ["labels: [\(labels.map { swiftStringLiteral(withoutBackticks($0)) }.joined(separator: ", "))]"]
   }
 }
 
@@ -225,9 +225,15 @@ internal func tupleConversion(of type: String) -> TupleConversion? {
 /// The conversion of `type`, which is `.conforming` when the type holds no recognized tuple.
 private func structure(of type: TypeSyntax) -> TupleConversion {
   let conforming = TupleConversion.conforming(type: type.trimmedDescription)
+  var type = type
+  while let attributed = type.as(AttributedTypeSyntax.self) {
+    type = attributed.baseType
+  }
   if let tuple = type.as(TupleTypeSyntax.self) {
-    // `(T)` is the same type as `T`.
-    if tuple.elements.count == 1, let only = tuple.elements.first, only.firstName == nil {
+    // `(T)` and `(_: T)` are the same type as `T`.
+    if tuple.elements.count == 1, let only = tuple.elements.first,
+      only.firstName == nil || only.firstName?.tokenKind == .wildcard
+    {
       return structure(of: only.type)
     }
     guard tuple.elements.count >= 2,
@@ -235,7 +241,12 @@ private func structure(of type: TypeSyntax) -> TupleConversion {
     else {
       return conforming
     }
-    let labels = tuple.elements.compactMap { $0.firstName?.text }
+    let labels = tuple.elements.compactMap { element -> String? in
+      guard let firstName = element.firstName, firstName.tokenKind != .wildcard else {
+        return nil
+      }
+      return firstName.text
+    }
     guard labels.isEmpty || labels.count == tuple.elements.count else {
       return conforming
     }

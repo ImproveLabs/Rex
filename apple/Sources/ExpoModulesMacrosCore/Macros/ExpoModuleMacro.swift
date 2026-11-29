@@ -50,7 +50,7 @@ public struct ExpoModuleMacro: MemberMacro {
     // class name) and emitted as a non-optional `_jsName` static below — so the
     // macro no longer emits a `Name(…)` DSL entry. Core reads the static for the module name,
     // ahead of its type-name fallback (which then only applies to non-macro DSL modules).
-    let moduleName = jsNameArgument(of: node) ?? withoutBackticks(classDecl.name.text)
+    let moduleName = jsNameArgument(of: node) ?? swiftStringLiteralContent(withoutBackticks(classDecl.name.text))
 
     // `@JS func`s (sync and async) and `@JS var`s are bound directly into the JS object by the
     // synthesized `_decorateModule` rather than described with a `Function(...)` / `Property(...)`
@@ -61,10 +61,17 @@ public struct ExpoModuleMacro: MemberMacro {
     let aliases = TupleTypeAliases(in: classDecl.memberBlock)
 
     for member in classDecl.memberBlock.members {
-      // The types of a `@JS` member are read with the class's tuple aliases resolved.
-      let decl = aliases.resolving(member.decl)
-      // A generic member is reported by `@JS` and left out, so the build has no errors in its binding.
-      if memberHasJSAttribute(decl) && jsGenericParameterClause(of: decl) != nil {
+      // Keep the original source-attached declaration for diagnostic locations and collision sorting;
+      // read the types from `decl` with the class's tuple aliases resolved.
+      let originalDecl = member.decl
+      let decl = aliases.resolving(originalDecl)
+      // A generic, `where`-constrained, variadic, or opaque `some` member is reported by `@JS` and
+      // left out, so the build has no errors in its binding.
+      if memberHasJSAttribute(decl) && hasUnsupportedJSSignature(decl) {
+        continue
+      }
+      // An initializer on a module is reported by `@JS` and isn't bound or asserted.
+      if decl.is(InitializerDeclSyntax.self) {
         continue
       }
       // So is a `static` or `class` member: the module object binds only instance members.
@@ -80,14 +87,21 @@ public struct ExpoModuleMacro: MemberMacro {
       {
         continue
       }
-      if memberHasJSAttribute(decl), let assertion = jsConformanceAssertionBody(for: decl) {
-        assertions.append(assertion)
+      if memberHasJSAttribute(decl) {
+        assertions.append(contentsOf: jsConformanceAssertionBodies(for: decl))
       }
 
       if let funcDecl = decl.as(FunctionDeclSyntax.self),
         let attribute = funcDecl.attributes.firstAttribute(named: "JS")
       {
-        let function = JSFunction(funcDecl: funcDecl, attribute: attribute)
+        let originalFuncDecl = originalDecl.as(FunctionDeclSyntax.self)
+        let originalAttribute = originalFuncDecl?.attributes.firstAttribute(named: "JS")
+        let function = JSFunction(
+          funcDecl: funcDecl,
+          attribute: attribute,
+          originalFuncDecl: originalFuncDecl,
+          originalAttribute: originalAttribute
+        )
         functions.append(function)
         if let variant = function.asyncVariant {
           functions.append(variant)
@@ -98,10 +112,17 @@ public struct ExpoModuleMacro: MemberMacro {
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: "JS")
       {
-        properties.append(contentsOf: collectProperties(varDecl: varDecl, attribute: attribute))
+        properties.append(
+          contentsOf: collectProperties(
+            varDecl: varDecl,
+            attribute: attribute,
+            originalVarDecl: originalDecl.as(VariableDeclSyntax.self)
+          )
+        )
       }
     }
 
+    diagnoseJSInIfConfig(in: classDecl.memberBlock, in: context)
     diagnoseJSNameCollisions(functions: functions, properties: properties, in: context)
     diagnoseReservedJSNames(functions: functions, properties: properties, on: .module, in: context)
     diagnoseEventNameCollisions(in: classDecl.memberBlock, in: context)
@@ -211,7 +232,7 @@ extension ExpoModuleMacro: MemberAttributeMacro {
     // `@JS(.concurrent)` is the inverse: instead of the JS-thread stamp the member gets
     // `@concurrent`, so its body runs on the concurrent pool. `shouldStampJavaScriptActor` already
     // skipped the stamp above, leaving the two mutually exclusive.
-    if isConcurrentJSMember(member) {
+    if shouldStampConcurrent(on: member) {
       attributes.append("@concurrent")
     }
 
@@ -273,13 +294,13 @@ extension ExpoModuleMacro: ExtensionMacro {
 // MARK: - Synthesized-member detection
 
 private func hasStoredProperty(_ classDecl: ClassDeclSyntax, named name: String) -> Bool {
-  for member in classDecl.memberBlock.members {
+  for member in flattenedMembers(classDecl.memberBlock.members) {
     guard let varDecl = member.decl.as(VariableDeclSyntax.self) else {
       continue
     }
     for binding in varDecl.bindings {
       if let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
-        identifier.identifier.text == name
+        withoutBackticks(identifier.identifier.text) == name
       {
         return true
       }
@@ -290,12 +311,12 @@ private func hasStoredProperty(_ classDecl: ClassDeclSyntax, named name: String)
 
 /// True if the class declares an initializer that satisfies the `init(appContext:)` protocol
 /// requirement: a single parameter labeled `appContext` whose type is written as `AppContext`
-/// (or `…​.AppContext`). Both must match — the label is part of the requirement, so
+/// (or `….AppContext`). Both must match: the label is part of the requirement, so
 /// `init(c: AppContext)` does *not* satisfy it (we still synthesize ours), and the type guards
 /// against a same-labeled init of an unrelated type. A macro can't resolve types, so this is a
 /// syntactic match on the spelled name.
 private func hasAppContextInitializer(_ classDecl: ClassDeclSyntax) -> Bool {
-  for member in classDecl.memberBlock.members {
+  for member in flattenedMembers(classDecl.memberBlock.members) {
     guard let initDecl = member.decl.as(InitializerDeclSyntax.self) else {
       continue
     }
@@ -303,7 +324,7 @@ private func hasAppContextInitializer(_ classDecl: ClassDeclSyntax) -> Bool {
     guard params.count == 1, let param = params.first else {
       continue
     }
-    if param.firstName.text == "appContext", baseIdentifier(of: param.type) == "AppContext" {
+    if withoutBackticks(param.firstName.text) == "appContext", baseIdentifier(of: param.type) == "AppContext" {
       return true
     }
   }

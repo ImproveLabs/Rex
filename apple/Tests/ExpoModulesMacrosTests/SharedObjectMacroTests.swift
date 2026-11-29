@@ -50,15 +50,15 @@ struct SharedObjectMacroTests {
       expandedSource: """
         public final class Cache: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -85,15 +85,15 @@ struct SharedObjectMacroTests {
       expandedSource: """
         class Cache: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -135,15 +135,15 @@ struct SharedObjectMacroTests {
       expandedSource: """
         private final class Cache: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -188,15 +188,15 @@ struct SharedObjectMacroTests {
         func makeCache() {
           final class Cache: SharedObject {
 
-            public override class var _jsName: String {
+            nonisolated public override class var _jsName: String {
               "Cache"
             }
 
-            public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
               Cache.self
             }
 
-            public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
               super._jsClassType
             }
 
@@ -223,15 +223,15 @@ struct SharedObjectMacroTests {
       expandedSource: """
         public final class Cache: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "MyCache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -271,15 +271,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func merge(_ other: SharedRef<UIImage>) -> SharedRef<UIImage> { self }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "ImageRef"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             ImageRef.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -335,15 +335,15 @@ struct SharedObjectMacroTests {
       expandedSource: """
         public final class Thumbnail: ImageRef {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Thumbnail"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Thumbnail.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -401,15 +401,15 @@ struct SharedObjectMacroTests {
             onReady(Player.self)
           }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Player"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Player.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -445,15 +445,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var size: Int { 1 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "ImageRef"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             ImageRef.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -508,15 +508,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static func clearCache() {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Thumbnail"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Thumbnail.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -557,15 +557,15 @@ struct SharedObjectMacroTests {
       expandedSource: """
         public final class Box<Value>: SharedObject {
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Box"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Box.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -595,15 +595,15 @@ struct SharedObjectMacroTests {
         public enum Images {
           public final class Thumbnail: SharedObject {
 
-            public override class var _jsName: String {
+            nonisolated public override class var _jsName: String {
               "Thumbnail"
             }
 
-            public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
               Thumbnail.self
             }
 
-            public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
               super._jsClassType
             }
 
@@ -640,15 +640,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static func unit() -> Shape { Shape() }
 
-          open override class var _jsName: String {
+          nonisolated open override class var _jsName: String {
             "Shape"
           }
 
-          open override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated open override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Shape.self
           }
 
-          open override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated open override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -700,15 +700,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func get(_ key: String) -> String? { nil }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -748,15 +748,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func load() async throws {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -797,15 +797,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var owner: SomeType!
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -819,6 +819,9 @@ struct SharedObjectMacroTests {
             }
             ownerDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "owner", received: arguments.count, required: 1, maximum: 1))
+              }
               _self.owner = try SomeType?.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             prototype.defineProperty("owner", descriptor: ownerDescriptor)
@@ -853,15 +856,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var size: Int { 42 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -899,15 +902,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init(name: String) {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -947,15 +950,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init(origin: borrowing Point) {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1001,15 +1004,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init(config: [String: Any]) {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1049,15 +1052,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init(name: String, maxSize: Int = 100, in runtime: borrowing JavaScriptRuntime) throws {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1113,15 +1116,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var size: Int { 42 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1177,15 +1180,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static func open(_ path: String) -> Cache { Cache() }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1230,15 +1233,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static func warmUp(_ path: String) async throws {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1279,15 +1282,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static var shared: Int = 0
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1303,6 +1306,9 @@ struct SharedObjectMacroTests {
               try Int.encode(Cache.shared, into: result, in: runtime)
             }
             sharedDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "shared", received: arguments.count, required: 1, maximum: 1))
+              }
               Cache.shared = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             constructor.defineProperty("shared", descriptor: sharedDescriptor)
@@ -1332,15 +1338,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static func get(_ key: String) -> String? { nil }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1398,15 +1404,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static var size: Int { 0 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1467,15 +1473,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func resize(width: Int, height: Int = 100) -> Bool { true }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1522,15 +1528,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var name: String = ""
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1544,6 +1550,9 @@ struct SharedObjectMacroTests {
             }
             nameDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "name", received: arguments.count, required: 1, maximum: 1))
+              }
               _self.name = try String.decode(arguments.unownedValue(at: 0), in: runtime)
             }
             prototype.defineProperty("name", descriptor: nameDescriptor)
@@ -1572,15 +1581,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           lazy var size: Int = computeSize()
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1620,15 +1629,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           static var limit: Int { computeLimit() }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1666,15 +1675,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var origin: (x: Int, y: Int) { (0, 0) }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Canvas"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Canvas.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1711,15 +1720,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func clear() {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1757,15 +1766,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init() {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1804,15 +1813,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init(config: MyRecord) {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1858,15 +1867,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           init(config: MyRecord!) {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1917,15 +1926,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func resolve(_ input: MyRecord!) -> MyRecord! { input }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -1977,15 +1986,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           func `default`() {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Type"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             `Type`.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2026,15 +2035,15 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           var size: Size = (0, 0)
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Canvas"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Canvas.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2048,6 +2057,9 @@ struct SharedObjectMacroTests {
             }
             sizeDescriptor.setProperty("set") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "size", received: arguments.count, required: 1, maximum: 1))
+              }
               _self.size = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), labels: ["width", "height"], as: Double.self, Double.self, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
@@ -2100,15 +2112,15 @@ struct ExpoModuleClassesTests {
           @concurrent
           func fetch() async -> Int { 1 }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2154,15 +2166,15 @@ struct ExpoModuleClassesTests {
           func read(_ count: Int) throws -> String { "" }
           static func exists(_ path: String) -> Bool { true }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Document"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Document.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2301,15 +2313,15 @@ struct ExpoModuleClassesTests {
             onChange(Player.self)
           }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Player"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Player.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2418,15 +2430,15 @@ struct ExpoModuleClassesTests {
             get async { 0 }
           }
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Cache"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Cache.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2476,15 +2488,15 @@ struct ExpoModuleClassesTests {
           @JavaScriptActor
           static func constructor() {}
 
-          public override class var _jsName: String {
+          nonisolated public override class var _jsName: String {
             "Player"
           }
 
-          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
             Player.self
           }
 
-          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
             super._jsClassType
           }
 
@@ -2531,6 +2543,213 @@ struct ExpoModuleClassesTests {
           column: 14,
           severity: .error
         ),
+      ]
+    )
+  }
+
+  @Test
+  func `Static functions named name, length, arguments, and caller redefine the constructor property before binding`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Metric: SharedObject {
+        @JS
+        static func name() -> String { "metric" }
+
+        @JS
+        static func length() -> Int { 1 }
+
+        @JS
+        static func arguments() -> [String] { [] }
+
+        @JS
+        static func caller() -> String { "" }
+      }
+      """,
+      expandedSource: """
+        public final class Metric: SharedObject {
+          @JavaScriptActor
+          static func name() -> String { "metric" }
+          @JavaScriptActor
+          static func length() -> Int { 1 }
+          @JavaScriptActor
+          static func arguments() -> [String] { [] }
+          @JavaScriptActor
+          static func caller() -> String { "" }
+
+          nonisolated public override class var _jsName: String {
+            "Metric"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Metric.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            constructor.defineProperty("name", descriptor: .init(configurable: true, enumerable: true, writable: true))
+            constructor.setProperty("name") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "name", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = Metric.name()
+              try String.encode(value, into: result, in: runtime)
+            }
+            constructor.defineProperty("length", descriptor: .init(configurable: true, enumerable: true, writable: true))
+            constructor.setProperty("length") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "length", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = Metric.length()
+              try Int.encode(value, into: result, in: runtime)
+            }
+            constructor.defineProperty("arguments", descriptor: .init(configurable: true, enumerable: true, writable: true))
+            constructor.setProperty("arguments") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "arguments", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = Metric.arguments()
+              try [String].encode(value, into: result, in: runtime)
+            }
+            constructor.defineProperty("caller", descriptor: .init(configurable: true, enumerable: true, writable: true))
+            constructor.setProperty("caller") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "caller", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = Metric.caller()
+              try String.encode(value, into: result, in: runtime)
+            }
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Custom JS name on a @JS initializer is diagnosed`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Cache: SharedObject {
+        @JS("create")
+        init() {}
+      }
+      """,
+      expandedSource: """
+        public final class Cache: SharedObject {
+          @JavaScriptActor
+          init() {}
+
+          nonisolated public override class var _jsName: String {
+            "Cache"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Cache.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
+            guard arguments.count == 0 else {
+              throw Exceptions.ArgumentsRangeMismatch((functionName: "Cache", received: arguments.count, required: 0, maximum: 0))
+            }
+            return Cache()
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS initializer can't have a custom JavaScript name: JavaScript constructs an instance with 'new', using the class's name. Rename the class with @SharedObject(\"...\") or @JSClass(\"...\") instead",
+          line: 3,
+          column: 7,
+          severity: .error
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `Duplicate @JS init diagnostic keeps its original line when tuple typealiases exist`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Canvas: SharedObject {
+        typealias Pair = (Int, Int)
+
+        @JS
+        init(size: Pair) {}
+
+        @JS
+        init(other: Int) {}
+      }
+      """,
+      expandedSource: """
+        public final class Canvas: SharedObject {
+          typealias Pair = (Int, Int)
+          @JavaScriptActor
+          init(size: Pair) {}
+          @JavaScriptActor
+          init(other: Int) {}
+
+          nonisolated public override class var _jsName: String {
+            "Canvas"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Canvas.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
+            guard arguments.count == 1 else {
+              throw Exceptions.ArgumentsRangeMismatch((functionName: "Canvas", received: arguments.count, required: 1, maximum: 1))
+            }
+            let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), as: Int.self, Int.self, in: runtime)
+            return Canvas(size: arg0)
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@SharedObject classes can have at most one @JS initializer: JavaScript classes have a single constructor",
+          line: 8,
+          column: 3,
+          severity: .error
+        )
       ]
     )
   }

@@ -545,14 +545,14 @@ private func inheritsOnlyProtocolsByConvention(_ clause: InheritanceClauseSyntax
   }
 }
 
-private struct ExpoViewDiagnosticMessage: DiagnosticMessage {
+private struct ExpoViewDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity
 
   init(_ message: String, id: String, severity: DiagnosticSeverity = .error) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
     self.severity = severity
   }
 }

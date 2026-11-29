@@ -30,10 +30,10 @@ extension Scanner {
 /// `@ViewProps` types plus `Enumerable` enums, and returns their exported surface plus the run's stats.
 /// Separate from the public entry so tests can drive it without argv/stdout.
 ///
-/// The pre-filter omits `@Event`: an event only declares a member of a module, shared object or class, so a
-/// file containing one already matches on its enclosing type. It does include `Enumerable`, which is a
-/// conformance rather than an attribute: an enum is commonly declared in a file of its own, which no
-/// macro attribute would match.
+/// The pre-filter includes `@Event` because an event can be declared in an `extension` in a separate
+/// file that contains no enclosing type macro. It also includes `Enumerable`, which is a conformance
+/// rather than an attribute: an enum is commonly declared in a file of its own, which no macro
+/// attribute would match.
 ///
 /// A `@SharedObject` or `@JSClass` class can inherit through a class without a macro, which can be declared
 /// in a file that the pre-filter skips. So the names of the classes in a skipped file are kept, and once every other
@@ -49,13 +49,14 @@ func scanExports(paths: [String]) -> ScanExportsResult {
   var unions: [ExportedUnion] = []
   var views: [ExportedView] = []
   var viewProps: [ViewPropsDeclaration] = []
+  var extensionEvents: [ExtensionEventsDeclaration] = []
   var plainClasses: [PlainClassDeclaration] = []
   // A class name -> the skipped files that may declare it.
   var classFiles: [String: [String]] = [:]
 
   let fileStats = scanFiles(
     paths: paths,
-    macros: [.expoModule, .sharedObject, .jsClass, .record, .union, .expoView, .viewProps],
+    macros: [.expoModule, .sharedObject, .jsClass, .record, .union, .expoView, .viewProps, .event],
     conformances: [enumerableConformanceName],
     skipped: { source, file in
       for name in declaredClassNames(in: source) {
@@ -74,15 +75,16 @@ func scanExports(paths: [String]) -> ScanExportsResult {
       unions.append(contentsOf: visitor.unions)
       views.append(contentsOf: visitor.views)
       viewProps.append(contentsOf: visitor.viewProps)
+      extensionEvents.append(contentsOf: visitor.extensionEvents)
       plainClasses.append(contentsOf: visitor.plainClasses)
     }
   )
 
   // Refs resolve only once every file has been walked: a type parsed in one file may name a type
   // declared in another, so the full set of declarations has to exist before any lookup is valid. The
-  // same holds for a view's `@ViewProps` struct, which is joined before the refs resolve so that the
-  // refs in its props resolve from the struct, and for a superclass, so the inherited members are
-  // merged last.
+  // same holds for extension `@Event` declarations and a view's `@ViewProps` struct, which are joined
+  // before the refs resolve so that their payload/prop refs resolve from the target type, and for a
+  // superclass, so the inherited members (including extension events) are merged last.
   let walked = ExportedSurface(
     modules: modules,
     sharedObjects: sharedObjects,
@@ -100,7 +102,7 @@ func scanExports(paths: [String]) -> ScanExportsResult {
     classFiles: classFiles
   )
   let elapsed = (clock.now - start).components
-  let surface = walked.joiningViewProps(viewProps).resolvingRefs()
+  let surface = walked.joiningExtensionEvents(extensionEvents).joiningViewProps(viewProps).resolvingRefs()
     .mergingInheritedMembers(through: superclasses.plainClasses)
 
   return ScanExportsResult(

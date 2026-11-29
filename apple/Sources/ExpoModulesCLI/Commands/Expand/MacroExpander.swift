@@ -47,9 +47,11 @@ func expandMacros(tree: SourceFileSyntax, file: String, symbols: [String]) -> Ex
 /// scope of the class, as Swift does (`scopedLookup`). A class that inherits `SharedObject`,
 /// `SharedRef`, or `AnySharedObject` (with or without module qualifiers, in any position of its
 /// inheritance clause) is treated as below that base, also when a file declares a type of that name.
+/// A class that directly conforms to `AnyJavaScriptClass` provides a JavaScript class to its
+/// subclasses without being a shared object.
 ///
-/// - `jsSubclassNames` holds the classes whose superclass is a base, has `@JSClass` or `@SharedObject`,
-///   or is in the set, also through classes without a macro.
+/// - `jsSubclassNames` holds the classes whose superclass is a base, conforms to `AnyJavaScriptClass`,
+///   has `@JSClass` or `@SharedObject`, or is in the set, also through classes without a macro.
 /// - `sharedObjectSubclassNames` holds the classes whose superclass is a base, has `@SharedObject`, or
 ///   is in the set.
 func expandHints(in trees: [SourceFileSyntax]) -> ExpandHints {
@@ -60,26 +62,82 @@ func expandHints(in trees: [SourceFileSyntax]) -> ExpandHints {
   let names = Dictionary(collector.classes.map { ($0.name, $0.name) }, uniquingKeysWith: { name, _ in name })
   let links = collector.classes.map { declaration -> ClassLink in
     if declaration.inheritsSharedObjectBase {
-      return ClassLink(name: declaration.name, macros: declaration.macros, superclass: .base)
+      return ClassLink(
+        name: declaration.name,
+        macros: declaration.macros,
+        inheritsJSClassProtocol: declaration.inheritsJSClassProtocol,
+        superclass: .base
+      )
     }
     guard let spelling = declaration.superclass else {
-      return ClassLink(name: declaration.name, macros: declaration.macros, superclass: nil)
+      return ClassLink(
+        name: declaration.name,
+        macros: declaration.macros,
+        inheritsJSClassProtocol: declaration.inheritsJSClassProtocol,
+        superclass: nil
+      )
     }
     let scope = declaration.name.split(separator: ".").dropLast().joined(separator: ".")
     return ClassLink(
       name: declaration.name,
       macros: declaration.macros,
+      inheritsJSClassProtocol: declaration.inheritsJSClassProtocol,
       superclass: scopedLookup(spelling, in: scope, entries: names).map(ClassLink.Superclass.declared)
     )
   }
   return ExpandHints(
-    jsSubclassNames: subclassNames(of: ["JSClass", "SharedObject"], in: links),
-    sharedObjectSubclassNames: subclassNames(of: ["SharedObject"], in: links)
+    jsSubclassNames: subclassNames(of: ["JSClass", "SharedObject"], includeJSClassProtocol: true, in: links),
+    sharedObjectSubclassNames: subclassNames(of: ["SharedObject"], includeJSClassProtocol: false, in: links)
   )
+}
+
+/// The unqualified names of superclasses reachable from `@JSClass` classes in `trees` that aren't
+/// declared in `trees` under their written spelling. Used by `expand` and `fix` to load skipped
+/// plain-class files before computing `ExpandHints`.
+func unresolvedSuperclassNames(in trees: [SourceFileSyntax]) -> Set<String> {
+  let collector = ClassCollector(viewMode: .sourceAccurate)
+  for tree in trees {
+    collector.walk(tree)
+  }
+  let byName = Dictionary(grouping: collector.classes, by: \.name)
+  var queue = collector.classes.filter { $0.macros.contains("JSClass") }
+  var visited: Set<String> = []
+  var missing: Set<String> = []
+  var index = 0
+  while index < queue.count {
+    let declaration = queue[index]
+    index += 1
+    if declaration.inheritsSharedObjectBase {
+      continue
+    }
+    guard let spelling = declaration.superclass,
+      !jsClassProtocolNames.contains(spelling.split(separator: ".").last.map(String.init) ?? spelling)
+    else {
+      continue
+    }
+    let scope = declaration.name.split(separator: ".").dropLast().joined(separator: ".")
+    var targets = scopedLookup(spelling, in: scope, entries: byName, dropsQualifiers: false)
+    if targets == nil {
+      if let trailing = spelling.split(separator: ".").last {
+        missing.insert(String(trailing))
+      }
+      targets = scopedLookup(spelling, in: scope, entries: byName)
+    }
+    if let targets {
+      for target in targets where visited.insert(target.name).inserted {
+        queue.append(contentsOf: byName[target.name] ?? [])
+      }
+    }
+  }
+  return missing
 }
 
 /// The base classes and the protocol of the shared objects, matching `JSClassMacro`.
 private let sharedObjectBaseNames: Set<String> = ["SharedObject", "SharedRef", "AnySharedObject"]
+
+/// The protocol whose direct conformance gives a class a JavaScript class without making it a
+/// shared object.
+private let jsClassProtocolNames: Set<String> = ["AnyJavaScriptClass"]
 
 /// A class of the expanded files with the class that its superclass names.
 private struct ClassLink {
@@ -92,6 +150,7 @@ private struct ClassLink {
 
   let name: String
   let macros: Set<String>
+  let inheritsJSClassProtocol: Bool
 
   /// `nil` when the class names no superclass, or one that the expanded files don't declare.
   let superclass: Superclass?
@@ -100,8 +159,16 @@ private struct ClassLink {
 /// The names of the classes whose superclass is a base or is in the chain of `macros`: a class with one
 /// of `macros`, a base, or a class whose superclass is in the chain, directly or through the other
 /// classes.
-private func subclassNames(of macros: Set<String>, in links: [ClassLink]) -> Set<String> {
-  var chain = Set(links.filter { !$0.macros.isDisjoint(with: macros) }.map(\.name))
+private func subclassNames(
+  of macros: Set<String>,
+  includeJSClassProtocol: Bool,
+  in links: [ClassLink]
+) -> Set<String> {
+  var chain = Set(
+    links.filter {
+      !$0.macros.isDisjoint(with: macros) || (includeJSClassProtocol && $0.inheritsJSClassProtocol)
+    }.map(\.name)
+  )
   let superclassIsInChain = { (link: ClassLink) -> Bool in
     switch link.superclass {
     case .base: true
@@ -127,6 +194,7 @@ private final class ClassCollector: SyntaxVisitor {
     let name: String
     let superclass: String?
     let inheritsSharedObjectBase: Bool
+    let inheritsJSClassProtocol: Bool
     let macros: Set<String>
   }
 
@@ -138,6 +206,7 @@ private final class ClassCollector: SyntaxVisitor {
         name: ExpandHints.qualifiedName(of: node, in: sequence(first: Syntax(node), next: \.parent).dropFirst()),
         superclass: ExpandHints.superclassSpelling(of: node),
         inheritsSharedObjectBase: inheritsAny(node, names: sharedObjectBaseNames),
+        inheritsJSClassProtocol: inheritsAny(node, names: jsClassProtocolNames),
         macros: Set(node.attributes.compactMap { $0.as(AttributeSyntax.self).map(attributeName(of:)) })
       )
     )
@@ -149,22 +218,28 @@ private func inheritsAny(_ classDecl: ClassDeclSyntax, names: Set<String>) -> Bo
   guard let inherited = classDecl.inheritanceClause?.inheritedTypes else {
     return false
   }
-  for entry in inherited {
-    var type = entry.type
-    while let attributed = type.as(AttributedTypeSyntax.self) {
-      type = attributed.baseType
-    }
-    let name: String?
-    if let identifier = type.as(IdentifierTypeSyntax.self) {
-      name = withoutBackticks(identifier.name.text)
-    } else if let member = type.as(MemberTypeSyntax.self) {
-      name = withoutBackticks(member.name.text)
-    } else {
-      name = nil
-    }
-    if let name, names.contains(name) {
-      return true
-    }
+  return inherited.contains { typeMatchesAny($0.type, names: names) }
+}
+
+private func typeMatchesAny(_ type: TypeSyntax, names: Set<String>) -> Bool {
+  if let attributed = type.as(AttributedTypeSyntax.self) {
+    return typeMatchesAny(attributed.baseType, names: names)
+  }
+  if let tuple = type.as(TupleTypeSyntax.self),
+    tuple.elements.count == 1,
+    let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
+  {
+    return typeMatchesAny(element.type, names: names)
+  }
+  if let composition = type.as(CompositionTypeSyntax.self) {
+    return composition.elements.contains { typeMatchesAny($0.type, names: names) }
+  }
+  if let identifier = type.as(IdentifierTypeSyntax.self) {
+    return names.contains(withoutBackticks(identifier.name.text))
+  }
+  if let member = type.as(MemberTypeSyntax.self) {
+    return names.contains(withoutBackticks(member.name.text))
   }
   return false
 }
@@ -174,7 +249,9 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
   let (expanded, context, rewrittenTree, sourceMap) = expand(tree, file: file)
 
   var diagnostics = ParseDiagnosticsGenerator.diagnostics(for: tree).map { diagnostic in
-    expansionDiagnostic(diagnostic) { position, _ in converter.location(for: position) }
+    var result = expansionDiagnostic(diagnostic) { position, _ in converter.location(for: position) }
+    result.utf8Offset = diagnostic.position.utf8Offset
+    return result
   }
   let originalDeclarations = OriginalDeclarations(rewrittenTree)
   diagnostics += context.diagnostics.map { diagnostic in
@@ -187,11 +264,14 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
       }
       return context.location(for: position, anchoredAt: node, fileName: file).offset
     }
+    let originalOffset = { (position: AbsolutePosition, node: Syntax) -> Int in
+      sourceMap.originalOffsetBefore(rewrittenOffset(position, node))
+    }
     let location = { (position: AbsolutePosition, node: Syntax) -> SourceLocation in
-      let offset = sourceMap.originalOffsetBefore(rewrittenOffset(position, node))
-      return converter.location(for: AbsolutePosition(utf8Offset: offset))
+      converter.location(for: AbsolutePosition(utf8Offset: originalOffset(position, node)))
     }
     var result = expansionDiagnostic(diagnostic, location: location)
+    result.utf8Offset = originalOffset(diagnostic.position, diagnostic.node)
     result.fixItEdits = diagnostic.fixIts.map { fixIt in
       originalEdits(of: fixIt, sourceMap: sourceMap, offset: rewrittenOffset) ?? []
     }
@@ -209,17 +289,17 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
 
   let declarations = SymbolIndex(tree).declarations
   var expansions: [Expansion] = []
-  var lineRanges: [ClosedRange<Int>] = []
+  var offsetRanges: [ClosedRange<Int>] = []
   for symbol in symbols {
     let types = declarations.filter { $0.path == symbol && $0.kind == .type }
     let members = declarations.filter { $0.path == symbol && $0.kind == .member }
 
     if !types.isEmpty {
-      let source = render(typePath: symbol, in: expanded, original: tree) { index in
+      let source = render(typePath: symbol, in: expanded, original: tree) { index, _ in
         index.filter { $0.path == symbol && $0.kind == .type }.map(\.node)
       }
       expansions.append(Expansion(symbol: symbol, source: source))
-      lineRanges += types.map { lineRange(of: $0.node, converter: converter) }
+      offsetRanges += types.map { offsetRange(of: $0.node) }
     } else if !members.isEmpty {
       let pruned = MemberPruner(
         parents: Set(members.compactMap(\.parent?.id)),
@@ -230,15 +310,43 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
         continue
       }
       let parentPath = String(symbol[..<(symbol.lastIndex(of: ".") ?? symbol.startIndex)])
+      // Record which parent declarations of `parentPath` held the member before expansion, so a
+      // macro-synthesized member of the same name (such as `@Record`'s `init`) on an unpruned
+      // primary type does not pull that type or its synthesized extensions into the output.
+      let prunedDeclarations = SymbolIndex(prunedTree).declarations
+      let matchedParentIDs = Set(
+        prunedDeclarations
+          .filter { $0.path == symbol && $0.kind == .member }
+          .compactMap(\.parent?.id)
+      )
+      let originalParents = prunedDeclarations.filter {
+        $0.path == parentPath && ($0.kind == .type || $0.kind == .extension)
+      }
+      let selectedOrdinals = Set(
+        originalParents.enumerated().compactMap { index, declaration in
+          matchedParentIDs.contains(declaration.node.id) ? index : nil
+        }
+      )
+      let includesTypeDeclaration = originalParents.contains {
+        $0.kind == .type && matchedParentIDs.contains($0.node.id)
+      }
       let (prunedExpansion, _, _, _) = expand(prunedTree, file: file)
-      // Only the types or extensions that declare the member: another extension of the same type
-      // isn't pruned.
-      let source = render(typePath: parentPath, in: prunedExpansion, original: prunedTree) { index in
-        let parents = Set(index.filter { $0.path == symbol && $0.kind == .member }.compactMap(\.parent?.id))
-        return index.filter { parents.contains($0.node.id) }.map(\.node)
+      let source = render(
+        typePath: parentPath,
+        in: prunedExpansion,
+        original: prunedTree,
+        includeAddedExtensions: includesTypeDeclaration
+      ) { index, addedExtensionIDs in
+        let expandedParents = index.filter {
+          $0.path == parentPath && ($0.kind == .type || $0.kind == .extension)
+            && !addedExtensionIDs.contains($0.node.id)
+        }
+        return expandedParents.enumerated().compactMap { index, declaration in
+          selectedOrdinals.contains(index) ? declaration.node : nil
+        }
       }
       expansions.append(Expansion(symbol: symbol, source: source))
-      lineRanges += members.map { lineRange(of: $0.node, converter: converter) }
+      offsetRanges += members.map { offsetRange(of: $0.node) }
     }
   }
 
@@ -246,7 +354,10 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
     file: file,
     expansions: expansions,
     diagnostics: diagnostics.filter { diagnostic in
-      lineRanges.contains { $0.contains(diagnostic.line) }
+      guard let offset = diagnostic.utf8Offset else {
+        return false
+      }
+      return offsetRanges.contains { $0.contains(offset) }
     }
   )
 }
@@ -429,23 +540,27 @@ private func symbolTypePath(of type: TypeSyntax) -> String {
 
 /// The expanded declarations that `select` picks from the symbols of `expanded`, each without the
 /// indentation of its nesting, followed by the extensions that the extension macros add for the type
-/// at `typePath`.
+/// at `typePath` when `includeAddedExtensions` is `true`.
 private func render(
   typePath: String,
   in expanded: Syntax,
   original: SourceFileSyntax,
-  select: ([SymbolDeclaration]) -> [Syntax]
+  includeAddedExtensions: Bool = true,
+  select: ([SymbolDeclaration], Set<SyntaxIdentifier>) -> [Syntax]
 ) -> String {
-  let declarations = select(SymbolIndex(expanded).declarations)
   // The macro system adds the extensions after the expanded statements of the file, with the type
   // name as the macro got it (qualified for a nested type). So they are the last statements, after
   // the extensions that already end the file.
   let statements = expanded.as(SourceFileSyntax.self)?.statements ?? []
   let addedCount =
     trailingExtensions(of: statements).count - trailingExtensions(of: original.statements).count
-  let addedExtensions = trailingExtensions(of: statements).suffix(max(addedCount, 0)).filter {
-    symbolTypePath(of: $0.extendedType) == typePath
-  }
+  let allAddedExtensions = Array(trailingExtensions(of: statements).suffix(max(addedCount, 0)))
+  let addedExtensionIDs = Set(allAddedExtensions.map(\.id))
+  let declarations = select(SymbolIndex(expanded).declarations, addedExtensionIDs)
+  let addedExtensions =
+    includeAddedExtensions
+    ? allAddedExtensions.filter { symbolTypePath(of: $0.extendedType) == typePath }
+    : []
   let nodes = declarations + addedExtensions.map(Syntax.init)
   return nodes.map(withoutNestingIndentation).joined(separator: "\n\n") + "\n"
 }
@@ -485,11 +600,19 @@ private func withoutNestingIndentation(_ node: Syntax) -> String {
   .joined(separator: "\n")
 }
 
-/// The lines of `node` in the original file, from its attributes to its closing brace.
-private func lineRange(of node: Syntax, converter: SourceLocationConverter) -> ClosedRange<Int> {
-  let start = converter.location(for: node.positionAfterSkippingLeadingTrivia).line
-  let end = converter.location(for: node.endPositionBeforeTrailingTrivia).line
+/// The UTF-8 byte range of `node` in the original file, from its attributes to its closing token.
+private func offsetRange(of node: Syntax) -> ClosedRange<Int> {
+  let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
+  let end = max(start, node.endPositionBeforeTrailingTrivia.utf8Offset)
   return start...end
+}
+
+/// Extracts the stable diagnostic identifier from structured Expo macro diagnostics.
+private func expoDiagnosticID(from message: any DiagnosticMessage) -> String? {
+  guard let expo = message as? any ExpoDiagnosticMessage, !expo.id.isEmpty else {
+    return nil
+  }
+  return expo.id
 }
 
 private func expansionDiagnostic(
@@ -498,6 +621,7 @@ private func expansionDiagnostic(
 ) -> ExpansionDiagnostic {
   let start = location(diagnostic.position, diagnostic.node)
   return ExpansionDiagnostic(
+    id: expoDiagnosticID(from: diagnostic.diagMessage),
     severity: severity(diagnostic.diagMessage.severity),
     message: diagnostic.message,
     line: start.line,

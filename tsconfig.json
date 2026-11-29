@@ -8,6 +8,7 @@
     "moduleResolution": "node",
     "rootDir": "./src",
     "outDir": "./build",
+    "newLine": "lf",
     "declaration": true,
     "declarationMap": false,
     "sourceMap": false,

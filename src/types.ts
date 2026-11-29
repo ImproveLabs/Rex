@@ -19,8 +19,8 @@ export type JSType =
  * A boundary type as a tagged tree, mirroring `TypeNode`. Discriminate on `kind`.
  *
  * `unknown` carries no `typeof`, and an `optional` reports its *wrapped* node's category, so
- * `(Int, String)?` (an optional around an unknown) has none either. Every other node always has one.
- * The absent (`undefined`) case is carried by the `optional` wrapper itself rather than by its
+ * `(any Sendable)?` (an optional around an unknown) has none either. Every other node always has
+ * one. The absent (`undefined`) case is carried by the `optional` wrapper itself rather than by its
  * wrapped node.
  */
 export type TypeNode =
@@ -339,9 +339,10 @@ export interface ExportedJSClass extends ExportedAccess, ExportedAvailability {
   superclass?: ExportedSuperclass;
   /**
    * The class's `@JS` members include the ones it inherits from its `@SharedObject` and `@JSClass`
-   * superclasses, the inherited ones first, with `inheritedFrom`. An own member replaces an inherited
-   * one with the same JS name. When the superclass depends on the platform, an inherited member has only
-   * the platforms that inherit it.
+   * superclasses, the inherited ones first, with `inheritedFrom`. An own function or property
+   * replaces an inherited one with the same JS name or symbol, separately for static and instance
+   * members; `events` are never replaced and are kept from both. When the superclass depends on the
+   * platform, an inherited member has only the platforms that inherit it.
    */
   functions: ExportedFunction[];
   properties: ExportedProperty[];
@@ -480,13 +481,13 @@ export interface ExportedViewEvent extends ExportedAccess, ExportedAvailability 
 }
 
 /**
- * An `@ExpoView` class with the props and events of the `@ViewProps` struct in its generic argument.
- * It is reported on its own rather than under a module.
+ * An `@ExpoView` class or SwiftUI `View` struct with the props and events of the `@ViewProps`
+ * struct in its generic argument. It is reported on its own rather than under a module.
  */
 export interface ExportedView extends ExportedAccess, ExportedAvailability {
-  /** The Swift class name. Only a view declared at file scope is reported. */
+  /** The Swift type name. Only a view declared at file scope is reported. */
   name: string;
-  /** The name the view registers under: the `@ExpoView<CardProps>("Foo")` override, else the class name. */
+  /** The name the view registers under: the `@ExpoView<CardProps>("Foo")` override, else the type name. */
   jsName: string;
   /**
    * The props type: the generic argument of `@ExpoView<CardProps>`, as written without backticks
@@ -544,25 +545,26 @@ export interface ScanStats {
 }
 
 /**
- * One class in the `scan-packages` output: an `@ExpoModule` class in `modules`, a `@SharedObject`
- * class in `sharedObjects`, a `@JSClass` class in `classes`, or an `@ExpoView` class in `views`.
+ * One declaration in the `scan-packages` output: an `@ExpoModule` class in `modules`, a
+ * `@SharedObject` class in `sharedObjects`, a `@JSClass` class in `classes`, or an `@ExpoView`
+ * class or SwiftUI `View` struct in `views`.
  */
 export interface ScannedClass {
   name: string;
   /**
    * The resolved JS name: the `@ExpoModule("Foo")`, `@SharedObject("Foo")`, `@JSClass("Foo")` or
-   * `@ExpoView<CardProps>("Foo")` override, else the class name.
+   * `@ExpoView<CardProps>("Foo")` override, else the type name.
    */
   jsName: string;
   /**
    * The spelled access level, or `internal` when none is written. The generated provider references
-   * the class from the app target, so anything below `public` can't be registered.
+   * the type from the app target, so anything below `public` can't be registered.
    */
   accessLevel: string;
   /**
-   * The OSes whose builds include this class, resolved from the enclosing `#if` conditions. An
-   * unconditional class lists every OS. Empty means no build is known to include it, so don't
-   * register it.
+   * The OSes whose builds include this declaration, resolved from the enclosing `#if` conditions
+   * and `@available` attributes. An unconditional declaration lists every OS. Empty means no build
+   * is known to include it, so don't register it.
    */
   platforms: ScannedPlatform[];
   file: string;
@@ -577,7 +579,7 @@ export interface ScanPackagesResult {
   sharedObjects: ScannedClass[];
   /** The top-level `@JSClass` classes, with the same platform rules as `modules`. */
   classes: ScannedClass[];
-  /** The top-level `@ExpoView` classes, with the same platform rules as `modules`. */
+  /** The top-level `@ExpoView` classes and SwiftUI `View` structs, with the same platform rules as `modules`. */
   views: ScannedClass[];
   warnings: ScanWarning[];
   stats: ScanStats;
@@ -605,6 +607,11 @@ export interface ExpansionNote {
  * and `column` are 1-based, and the column counts UTF-8 bytes, as in the compiler's output.
  */
 export interface ExpansionDiagnostic {
+  /**
+   * Stable machine-readable identifier for structured Expo macro diagnostics (for example
+   * `js-concurrent-requires-async`). Absent for syntax errors and plain messages.
+   */
+  id?: string;
   severity: 'error' | 'warning' | 'note' | 'remark';
   message: string;
   line: number;
@@ -641,6 +648,51 @@ export interface ExpandResult {
   files: ExpandedFile[];
 }
 
+/** One Fix-It that `fix` applied, at the location of its diagnostic in that pass. */
+export interface AppliedFixIt {
+  line: number;
+  column: number;
+  message: string;
+}
+
+/** One Fix-It that `fix` skipped, at the location of its diagnostic, with the reason why. */
+export interface SkippedFixIt {
+  line: number;
+  column: number;
+  message: string;
+  reason: string;
+}
+
+/** What `fix` applied, skipped, and saw left over in one source file. */
+export interface FixedFile {
+  /** The path as it was passed, or the absolute path of a file found in a directory. */
+  file: string;
+  /**
+   * Whether the file was written on disk. `false` with `dryRun`, when no Fix-It applied, when a
+   * hard link was already updated earlier in the run, or when writing failed.
+   */
+  written: boolean;
+  /** The Fix-Its applied across all passes, in pass and source order. */
+  applied: AppliedFixIt[];
+  /** The Fix-Its skipped on the final pass, with the reason each was skipped. */
+  skipped: SkippedFixIt[];
+  /** The diagnostics remaining after all applied Fix-Its (or the original diagnostics if writing failed). */
+  remainingDiagnostics: ExpansionDiagnostic[];
+  /** Whether `fix` stopped after the maximum number of passes while Fix-Its remained to apply. */
+  reachedPassLimit: boolean;
+  /** Present when writing the fixed file failed. */
+  writeError?: string;
+}
+
+/** The `fix --json` result. */
+export interface FixResult {
+  schemaVersion: number;
+  /** Whether `dryRun` was enabled (no files were written on disk). */
+  dryRun: boolean;
+  /** One entry per processed file: the files in argument order, a directory's files sorted. */
+  files: FixedFile[];
+}
+
 /**
  * The output schema versions this package was written against. The wrapper compares these to the
  * `schemaVersion` in each report and throws on a mismatch, so a binary/wrapper version skew surfaces
@@ -649,6 +701,7 @@ export interface ExpandResult {
 export const SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION = 2;
 export const SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION = 13;
 export const SUPPORTED_EXPAND_SCHEMA_VERSION = 1;
+export const SUPPORTED_FIX_SCHEMA_VERSION = 1;
 
 /** @deprecated Renamed to `SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION`. */
 export const SUPPORTED_SCAN_MODULES_SCHEMA_VERSION = SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION;

@@ -4,6 +4,9 @@
   "description": "Swift macro plugin for Expo modules",
   "main": "build/index.js",
   "types": "build/index.d.ts",
+  "bin": {
+    "expo-modules-macros": "build/cli.js"
+  },
   "license": "MIT",
   "author": "650 Industries, Inc.",
   "homepage": "https://github.com/expo/expo-modules-macros",
@@ -14,9 +17,11 @@
   "packageManager": "pnpm@12.14.0",
   "scripts": {
     "build": "node scripts/build.js",
-    "build:ts": "tsc -p tsconfig.json",
-    "clean": "rm -rf build",
-    "test": "tsc -p tsconfig.json && node --test \"tests/**/*.test.js\"",
+    "build:ts": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('build/cli.js', 0o755)\"",
+    "check": "node scripts/check.js",
+    "check:portability": "node scripts/check-portability.js",
+    "clean": "node -e \"require('node:fs').rmSync('build', { recursive: true, force: true })\"",
+    "test": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('build/cli.js', 0o755)\" && node --test \"tests/**/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "swift:format": "node scripts/swift-format.js",
     "swift:lint": "node scripts/swift-format.js --lint",

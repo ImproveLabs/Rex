@@ -478,14 +478,14 @@ private func attributeName(_ attribute: AttributeSyntax) -> String {
   return attribute.attributeName.trimmedDescription
 }
 
-private struct ClosureDiagnosticMessage: DiagnosticMessage {
+private struct ClosureDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity = .error
 
   init(_ message: String, id: String) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
   }
 }
 

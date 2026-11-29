@@ -282,14 +282,14 @@ internal struct JSClassExpansion {
   }
 }
 
-private struct JSClassExpansionMessage: DiagnosticMessage {
+private struct JSClassExpansionMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity
 
   init(_ message: String, id: String, severity: DiagnosticSeverity) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
     self.severity = severity
   }
 }

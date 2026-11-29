@@ -18,7 +18,7 @@ let package = Package(
     .executable(name: "ExpoModulesMacrosTool", targets: ["ExpoModulesMacrosTool"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0-latest")
+    .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0")
   ],
   targets: [
     // The macro implementations, shared by the plugin and the tool. The macro target can't be a

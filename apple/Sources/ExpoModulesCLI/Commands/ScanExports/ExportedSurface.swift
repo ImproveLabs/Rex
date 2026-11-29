@@ -54,7 +54,7 @@ struct ExportedParameter: Encodable, Equatable {
 
   /// True when the caller may omit it: a default value or an optional type. Distinct from the type
   /// being `.optional` (a defaulted non-optional is also omittable). Encoded as `optional`.
-  let isOptional: Bool
+  var isOptional: Bool
 
   /// The default value expression as source text (`1`, `"x"`, `.fast`), or `nil` when none is
   /// written. Not evaluated: it may be any expression.
@@ -665,6 +665,20 @@ struct ViewPropsDeclaration: Equatable {
   /// The props type of `@ViewProps(extending: BaseProps.self)` as written, without backticks, which the
   /// struct is looked up under from this one. `nil` when the struct extends no props.
   var baseLookupName: String? = nil
+}
+
+/// The `@Event` properties declared in an `extension` of a type. Not encoded:
+/// `ExportedSurface.joiningExtensionEvents(_:)` attaches them to the matching module, shared object,
+/// or class once every file has been walked.
+struct ExtensionEventsDeclaration: Equatable {
+  /// The extended type as written, without backticks or generic arguments (`MyModule`, `Outer.Player`).
+  let targetLookupName: String
+
+  /// The qualified name of the scope enclosing the `extension`, empty at file scope.
+  let scope: String
+
+  /// The events declared in the extension, in source order.
+  let events: [ExportedEvent]
 }
 
 /// The exported types grouped by kind, nested under `exports` in the result so the surface is one

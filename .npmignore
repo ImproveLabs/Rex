@@ -6,6 +6,7 @@ CLAUDE.md
 pnpm-workspace.yaml
 
 /.build/**/*
+/.github/**/*
 /.swiftpm/**/*
 /apple/Tests/**/*
 

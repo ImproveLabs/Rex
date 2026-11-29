@@ -525,6 +525,172 @@ struct IfConfigTests {
     #expect(visitor.detections.count == 1)
     #expect(visitor.warnings.isEmpty)
   }
+
+  @Test
+  func `Does not invert an unanswerable condition with ! or fall through to #else or #elseif`() {
+    let negated = visit(
+      """
+      #if !targetEnvironment(simulator)
+      @ExpoModule
+      final class DeviceModule {}
+      #endif
+      """,
+      platform: "iOS"
+    )
+    #expect(negated.detections.isEmpty)
+    #expect(negated.warnings.count == 1)
+
+    let withElse = visit(
+      """
+      #if targetEnvironment(simulator)
+      @ExpoModule
+      final class SimModule {}
+      #else
+      @ExpoModule
+      final class FallbackModule {}
+      #endif
+      """,
+      platform: "iOS"
+    )
+    #expect(withElse.detections.isEmpty)
+    #expect(withElse.warnings.count == 1)
+
+    let withElseIf = visit(
+      """
+      #if canImport(SomeVendoredSDK)
+      @ExpoModule
+      final class VendoredModule {}
+      #elseif os(iOS)
+      @ExpoModule
+      final class IOSModule {}
+      #endif
+      """,
+      platform: "iOS"
+    )
+    #expect(withElseIf.detections.isEmpty)
+    #expect(withElseIf.warnings.count == 1)
+  }
+
+  @Test
+  func `Short-circuits compound #if conditions with known-true || and known-false &&`() {
+    let macOrCatalyst = """
+      #if os(macOS) || targetEnvironment(macCatalyst)
+      @ExpoModule
+      final class DesktopModule {}
+      #endif
+      """
+    let macVisitor = visit(macOrCatalyst, platform: "macOS")
+    #expect(macVisitor.detections.map(\.name) == ["DesktopModule"])
+    #expect(macVisitor.warnings.isEmpty)
+    let iosVisitor = visit(macOrCatalyst, platform: "iOS")
+    #expect(iosVisitor.detections.isEmpty)
+    #expect(iosVisitor.warnings.count == 1)
+
+    let reversedOr = """
+      #if targetEnvironment(macCatalyst) || os(macOS)
+      @ExpoModule
+      final class ReversedDesktopModule {}
+      #endif
+      """
+    let reversedMac = visit(reversedOr, platform: "macOS")
+    #expect(reversedMac.detections.map(\.name) == ["ReversedDesktopModule"])
+    #expect(reversedMac.warnings.isEmpty)
+
+    let knownFalseAnd = """
+      #if os(macOS) && targetEnvironment(simulator)
+      @ExpoModule
+      final class NeverOnIOSModule {}
+      #endif
+      """
+    let iosAndVisitor = visit(knownFalseAnd, platform: "iOS")
+    #expect(iosAndVisitor.detections.isEmpty)
+    #expect(iosAndVisitor.warnings.isEmpty)
+    let macAndVisitor = visit(knownFalseAnd, platform: "macOS")
+    #expect(macAndVisitor.detections.isEmpty)
+    #expect(macAndVisitor.warnings.count == 1)
+
+    let precedence = """
+      #if os(iOS) || os(macOS) && false
+      @ExpoModule
+      final class PrecedenceModule {}
+      #endif
+      """
+    #expect(detect(precedence, platform: "iOS").map(\.name) == ["PrecedenceModule"])
+    #expect(detect(precedence, platform: "macOS").isEmpty)
+  }
+
+  @Test
+  func `Ignores #if blocks inside functions, extensions, enums, actors, protocols, and variables`() {
+    let visitor = visit(
+      """
+      @ExpoModule
+      public final class MyModule {}
+
+      extension MyModule {
+        #if targetEnvironment(simulator)
+        func simOnly() {}
+        #endif
+      }
+
+      func topLevelHelper() {
+        #if canImport(SomeInternalLib)
+        _ = 1
+        #endif
+      }
+
+      enum Namespace {
+        #if arch(arm64)
+        static let value = 1
+        #endif
+      }
+
+      actor Worker {
+        #if hasFeature(StrictConcurrency)
+        func run() {}
+        #endif
+      }
+
+      protocol HelperProtocol {
+        #if targetEnvironment(macCatalyst)
+        func assist()
+        #endif
+      }
+
+      let computed: Int = {
+        #if canImport(AnotherInternalLib)
+        return 1
+        #else
+        return 0
+        #endif
+      }()
+      """,
+      platform: "iOS"
+    )
+    #expect(visitor.detections.map(\.name) == ["MyModule"])
+    #expect(visitor.warnings.isEmpty)
+  }
+
+  @Test
+  func `Respects @available unavailable attributes on top-level declarations`() {
+    let source = """
+      @available(tvOS, unavailable)
+      @ExpoModule
+      public final class NoTVModule {}
+
+      @available(OSX, unavailable)
+      @ExpoModule
+      public final class NoMacModule {}
+
+      @available(*, unavailable)
+      @ExpoModule
+      public final class DisabledModule {}
+      """
+    // Unconditional walk sees all declarations; per-platform walks respect unavailability.
+    #expect(detect(source).map(\.name) == ["NoTVModule", "NoMacModule", "DisabledModule"])
+    #expect(detect(source, platform: "iOS").map(\.name) == ["NoTVModule", "NoMacModule"])
+    #expect(detect(source, platform: "tvos").map(\.name) == ["NoMacModule"])
+    #expect(detect(source, platform: "macOS").map(\.name) == ["NoTVModule"])
+  }
 }
 
 @Suite("Scanning a directory")
@@ -820,6 +986,61 @@ struct ScanTests {
       #expect(result.modules.map(\.jsName) == ["default"])
       #expect(result.views.map(\.name) == ["`switch`"])
       #expect(result.views.map(\.jsName) == ["switch"])
+    }
+  }
+
+  @Test
+  func `scanPackages skips @ExpoView without a generic props argument`() throws {
+    try withTree([
+      ("Bad.swift", "@ExpoView\npublic final class MissingPropsView: ExpoNativeView {}"),
+      ("Good.swift", "@ExpoView<CardProps>\npublic final class GoodView: ExpoNativeView {}"),
+    ]) { result in
+      #expect(result.views.map(\.name) == ["GoodView"])
+    }
+  }
+
+  @Test
+  func `scanPackages respects @available unavailable on modules and views`() throws {
+    try withTree([
+      (
+        "Available.swift",
+        """
+        @available(tvOS, unavailable)
+        @ExpoModule
+        public final class NoTVModule {}
+
+        @available(*, unavailable)
+        @ExpoModule
+        public final class DisabledModule {}
+
+        @available(macOS, unavailable)
+        @ExpoView<CardProps>
+        public final class MobileView: ExpoNativeView {}
+        """
+      )
+    ]) { result in
+      let byName = Dictionary(uniqueKeysWithValues: result.modules.map { ($0.name, $0.platforms) })
+      #expect(byName["NoTVModule"] == ["iOS", "macOS", "watchOS", "visionOS"])
+      #expect(byName["DisabledModule"] == [])
+      #expect(result.views.first?.platforms == ["iOS", "tvOS", "watchOS", "visionOS"])
+    }
+  }
+
+  @Test
+  func `scanPackages deduplicates overlapping directory and file paths and strips UTF-8 BOM`() throws {
+    let bom = String(decoding: utf8ByteOrderMark, as: UTF8.self)
+    try withTreeRoot([
+      ("A.swift", bom + "@ExpoModule\npublic final class FirstModule {}"),
+      ("Sub/B.swift", "@ExpoModule\npublic final class SecondModule {}"),
+    ]) { root in
+      let result = scanPackages(paths: [
+        root.path + "/",
+        root.appendingPathComponent("A.swift").path,
+        root.appendingPathComponent("Sub").path,
+      ])
+      #expect(result.modules.map(\.name) == ["FirstModule", "SecondModule"])
+      #expect(result.stats.filesScanned == 2)
+      #expect(result.stats.filesParsed == 2)
     }
   }
 }

@@ -30,6 +30,10 @@ final class SurfaceVisitor: SyntaxVisitor {
   /// The `@ViewProps` structs, which `ExportedSurface.joiningViewProps(_:)` copies into the views once
   /// every file has been walked.
   private(set) var viewProps: [ViewPropsDeclaration] = []
+  /// The `@Event` members declared in `extension` blocks, which
+  /// `ExportedSurface.joiningExtensionEvents(_:)` attaches to their target types once every file has
+  /// been walked.
+  private(set) var extensionEvents: [ExtensionEventsDeclaration] = []
   /// The classes without a macro that the surface reports, which a `@SharedObject` or `@JSClass` class
   /// can inherit through (see `ExportedSurface.mergingInheritedMembers(through:)`).
   private(set) var plainClasses: [PlainClassDeclaration] = []
@@ -63,9 +67,40 @@ final class SurfaceVisitor: SyntaxVisitor {
   }
 
   override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-    // Only for the types declared in its body. Members an extension adds to a module, shared object,
-    // or record are not part of the surface, since the macros only read the type's own body.
-    enclosingTypes(of: node) == nil ? .skipChildren : .visitChildren
+    guard let scope = enclosingTypes(of: node) else {
+      return .skipChildren
+    }
+    // `@Event` is a standalone macro on its property, so events declared in an extension work at
+    // runtime even though `@JS` members and record fields in extensions are not bound.
+    let extPlatforms = platformResolver.platforms(of: node)
+    if !extPlatforms.isEmpty, let targetName = spellingWithoutGenericArguments(of: node.extendedType) {
+      var events: [ExportedEvent] = []
+      for member in flattened(node.memberBlock.members) {
+        guard let varDecl = member.decl.as(VariableDeclSyntax.self),
+          varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) == nil,
+          let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.event.rawValue)
+        else {
+          continue
+        }
+        let platforms = platformResolver.platforms(of: varDecl)
+        guard !platforms.isEmpty else {
+          continue
+        }
+        if let event = makeEvent(varDecl: varDecl, attribute: attribute, platforms: platforms) {
+          events.append(event)
+        }
+      }
+      if !events.isEmpty {
+        extensionEvents.append(
+          ExtensionEventsDeclaration(
+            targetLookupName: targetName,
+            scope: scope.joined(separator: "."),
+            events: events
+          )
+        )
+      }
+    }
+    return .visitChildren
   }
 
   // A type declared in a function or accessor body or in a closure is local and never reported, so
@@ -146,7 +181,9 @@ final class SurfaceVisitor: SyntaxVisitor {
       return
     }
 
-    if let attribute = attributes.firstAttribute(named: DetectedMacro.expoModule.rawValue) {
+    if node.is(ClassDeclSyntax.self),
+      let attribute = attributes.firstAttribute(named: DetectedMacro.expoModule.rawValue)
+    {
       // Only a file-scope module is reported. Autolinking registers no other (`DetectionVisitor`
       // reads file scope only), so a nested one never loads.
       guard scope.isEmpty else {
@@ -175,7 +212,8 @@ final class SurfaceVisitor: SyntaxVisitor {
     }
 
     // `@SharedObject` comes first: it reports a class that has both macros, and `@JSClass` adds nothing to it.
-    let sharedObjectAttribute = attributes.firstAttribute(named: DetectedMacro.sharedObject.rawValue)
+    let sharedObjectAttribute =
+      node.is(ClassDeclSyntax.self) ? attributes.firstAttribute(named: DetectedMacro.sharedObject.rawValue) : nil
     let jsClassAttribute =
       node.is(ClassDeclSyntax.self) ? attributes.firstAttribute(named: DetectedMacro.jsClass.rawValue) : nil
     if let attribute = sharedObjectAttribute ?? jsClassAttribute {
@@ -305,7 +343,9 @@ final class SurfaceVisitor: SyntaxVisitor {
         varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) == nil,
         let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.event.rawValue)
       {
-        events.append(contentsOf: makeEvents(varDecl: varDecl, attribute: attribute, platforms: platforms))
+        if let event = makeEvent(varDecl: varDecl, attribute: attribute, platforms: platforms) {
+          events.append(event)
+        }
         continue
       }
 
@@ -360,51 +400,48 @@ final class SurfaceVisitor: SyntaxVisitor {
     return (functions, properties, events, initializer)
   }
 
-  /// Builds the `ExportedEvent` entries for an `@Event var`, applying the same checks
+  /// Builds the `ExportedEvent` for an `@Event var`, applying the same checks
   /// `EventMacro.validatedEvent(of:on:)` does. A rejected declaration expands to no event, so
   /// reporting one would describe a surface that does not exist. `@JS` on the same property is
-  /// caught by the caller, which reaches the `@JS` branch first.
-  private func makeEvents(
+  /// caught by the caller, which skips properties that carry `@JS`.
+  private func makeEvent(
     varDecl: VariableDeclSyntax,
     attribute: AttributeSyntax,
     platforms: [ExportedPlatform]
-  ) -> [ExportedEvent] {
+  ) -> ExportedEvent? {
+    let isInline = hasOption(attribute, named: "inline", optionType: "EventOptions")
+    let isBlocking = hasOption(attribute, named: "blocking", optionType: "EventOptions")
     guard varDecl.bindingSpecifier.tokenKind != .keyword(.let),
-      !isTypeLevel(varDecl.modifiers)
+      !isTypeLevel(varDecl.modifiers),
+      !(isInline && isBlocking),
+      varDecl.bindings.count == 1,
+      let binding = varDecl.bindings.first,
+      let ident = binding.pattern.as(IdentifierPatternSyntax.self),
+      binding.initializer == nil,
+      binding.accessorBlock == nil,
+      let functionType = underlyingFunctionType(of: binding.typeAnnotation?.type),
+      functionType.effectSpecifiers?.asyncSpecifier == nil,
+      isVoidEventReturn(functionType.returnClause.type),
+      functionType.parameters.count <= 1
     else {
-      return []
+      return nil
+    }
+    if let parameter = functionType.parameters.first,
+      parameter.ellipsis != nil || containsFunctionType(parameter.type)
+    {
+      return nil
     }
     let override = stringArgument(of: attribute)
-    let dispatch: ExportedEventDispatch =
-      hasOption(attribute, named: "inline", optionType: "EventOptions")
-      ? .inline : hasOption(attribute, named: "blocking", optionType: "EventOptions") ? .blocking : .scheduled
-    var result: [ExportedEvent] = []
-
-    for binding in varDecl.bindings {
-      // Binding-level checks, in the macro's order: a named binding with a function type that takes
-      // at most one payload and returns Void, with no initializer or hand-written accessors.
-      guard let ident = binding.pattern.as(IdentifierPatternSyntax.self),
-        binding.initializer == nil,
-        binding.accessorBlock == nil,
-        let functionType = underlyingFunctionType(of: binding.typeAnnotation?.type),
-        isVoidEventReturn(functionType.returnClause.type),
-        functionType.parameters.count <= 1
-      else {
-        continue
-      }
-      let name = ident.identifier.identifierName
-      result.append(
-        ExportedEvent(
-          name: name,
-          jsName: override ?? defaultEventName(for: name),
-          payload: functionType.parameters.first.map { typeNode(from: $0.type) },
-          dispatch: dispatch,
-          accessLevel: spelledAccessLevel(of: varDecl.modifiers),
-          platforms: platforms
-        )
-      )
-    }
-    return result
+    let dispatch: ExportedEventDispatch = isInline ? .inline : isBlocking ? .blocking : .scheduled
+    let name = ident.identifier.identifierName
+    return ExportedEvent(
+      name: name,
+      jsName: override ?? defaultEventName(for: name),
+      payload: functionType.parameters.first.map { typeNode(from: $0.type) },
+      dispatch: dispatch,
+      accessLevel: spelledAccessLevel(of: varDecl.modifiers),
+      platforms: platforms
+    )
   }
 
   /// Builds the `ExportedFunction` entries for a `@JS func`: JS-name fallback, parameters, a `Void`
@@ -900,12 +937,21 @@ private func takesRuntime(_ parameter: FunctionParameterSyntax) -> Bool {
     type = wrapped
   }
   if let identifier = type.as(IdentifierTypeSyntax.self) {
-    return identifier.name.text == "JavaScriptRuntime"
+    return identifier.name.identifierName == "JavaScriptRuntime"
   }
   if let member = type.as(MemberTypeSyntax.self) {
-    return member.name.text == "JavaScriptRuntime"
+    return member.name.identifierName == "JavaScriptRuntime"
   }
   return false
+}
+
+/// True when `node` is a function type or contains one anywhere inside it, mirroring
+/// `firstFunctionType(in:)` in the macros.
+private func containsFunctionType(_ node: some SyntaxProtocol) -> Bool {
+  if node.is(FunctionTypeSyntax.self) {
+    return true
+  }
+  return node.children(viewMode: .sourceAccurate).contains { containsFunctionType($0) }
 }
 
 /// True when an event's function type returns `Void`.
@@ -1056,13 +1102,16 @@ private let chainBaseNames: Set<String> = [
 ]
 
 /// A simple or qualified type name as written, without backticks or generic arguments, or `nil` for any
-/// other kind of type.
+/// other kind of type. Unwraps leading attributes and single-element parentheses.
 private func spellingWithoutGenericArguments(of type: TypeSyntax) -> String? {
-  if let identifier = type.as(IdentifierTypeSyntax.self) {
-    return identifier.name.text.filter { $0 != "`" }
+  let unwrapped = unwrappedInheritedType(type)
+  if let identifier = unwrapped.as(IdentifierTypeSyntax.self) {
+    return identifier.name.identifierName
   }
-  if let member = type.as(MemberTypeSyntax.self), let base = spellingWithoutGenericArguments(of: member.baseType) {
-    return base + "." + member.name.text.filter { $0 != "`" }
+  if let member = unwrapped.as(MemberTypeSyntax.self),
+    let base = spellingWithoutGenericArguments(of: member.baseType)
+  {
+    return base + "." + member.name.identifierName
   }
   return nil
 }
@@ -1130,17 +1179,57 @@ private func isExcludedByModifier(
 /// an enum through `Coding/…+Enumerable`, keyed on this conformance, so the scanner keys on it too.
 let enumerableConformanceName = "Enumerable"
 
+/// Unwraps leading attributes/specifiers (`nonisolated`, `@preconcurrency`, `@unchecked`) and
+/// single-element unlabeled parentheses around `type`.
+private func unwrappedInheritedType(_ type: TypeSyntax) -> TypeSyntax {
+  var current = type
+  while true {
+    if let attributed = current.as(AttributedTypeSyntax.self) {
+      current = attributed.baseType
+    } else if let tuple = current.as(TupleTypeSyntax.self),
+      tuple.elements.count == 1,
+      let element = tuple.elements.first,
+      element.firstName == nil || element.firstName?.tokenKind == .wildcard
+    {
+      current = element.type
+    } else {
+      return current
+    }
+  }
+}
+
+/// The trailing identifier name of a simple or qualified type (`ExpoModulesCore.Enumerable` ->
+/// `Enumerable`), without backticks, or `nil` for other type kinds (such as a composition).
+private func trailingTypeName(of type: TypeSyntax) -> String? {
+  let base = unwrappedInheritedType(type)
+  if let identifier = base.as(IdentifierTypeSyntax.self) {
+    return identifier.name.identifierName
+  }
+  if let member = base.as(MemberTypeSyntax.self) {
+    return member.name.identifierName
+  }
+  return nil
+}
+
+/// True when `type` names `name`, looking through attributes, parentheses, and `&` compositions.
+private func inheritedType(_ type: TypeSyntax, matches name: String) -> Bool {
+  let base = unwrappedInheritedType(type)
+  if let composition = base.as(CompositionTypeSyntax.self) {
+    return composition.elements.contains { inheritedType($0.type, matches: name) }
+  }
+  return trailingTypeName(of: base) == name
+}
+
 /// True when an inheritance clause names `name`. Matched on the trailing component of the written
-/// spelling, so a qualified `ExpoModulesCore.Enumerable` counts. Purely syntactic: a conformance added
-/// in a separate `extension`, or inherited through another protocol, is invisible to a scan and so is
-/// not reported.
+/// spelling, so a qualified `ExpoModulesCore.Enumerable` counts, looking through attributes
+/// (`nonisolated`, `@preconcurrency`), parentheses, and `&` compositions. Purely syntactic: a
+/// conformance added in a separate `extension`, or inherited through another protocol, is invisible
+/// to a scan and so is not reported.
 func inherits(from name: String, in clause: InheritanceClauseSyntax?) -> Bool {
   guard let clause else {
     return false
   }
-  return clause.inheritedTypes.contains { inherited in
-    inherited.type.trimmedDescription.split(separator: ".").last.map(String.init) == name
-  }
+  return clause.inheritedTypes.contains { inheritedType($0.type, matches: name) }
 }
 
 /// The raw value a case writes, or `nil` when it writes none.
@@ -1210,7 +1299,7 @@ private let knownNonRawValueProtocols: Set<String> = [
 /// that is the residual limit of reading this syntactically.
 func rawValueType(of clause: InheritanceClauseSyntax?) -> TypeNode? {
   guard let first = clause?.inheritedTypes.first?.type,
-    let trailing = first.trimmedDescription.split(separator: ".").last.map(String.init),
+    let trailing = trailingTypeName(of: first),
     !knownNonRawValueProtocols.contains(trailing)
   else {
     return nil
@@ -1228,11 +1317,11 @@ private func optionalWrappedType(of type: TypeSyntax) -> TypeSyntax? {
     return implicitlyUnwrapped.wrappedType
   }
   let clause: GenericArgumentClauseSyntax?
-  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Optional" {
+  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.identifierName == "Optional" {
     clause = identifier.genericArgumentClause
   } else if let member = type.as(MemberTypeSyntax.self),
-    member.name.text == "Optional",
-    member.baseType.as(IdentifierTypeSyntax.self)?.name.text == "Swift"
+    member.name.identifierName == "Optional",
+    member.baseType.as(IdentifierTypeSyntax.self)?.name.identifierName == "Swift"
   {
     clause = member.genericArgumentClause
   } else {
@@ -1295,7 +1384,7 @@ private func classListArgument(of attribute: AttributeSyntax, label: String) -> 
     else {
       return nil
     }
-    return base.trimmedDescription
+    return String(base.trimmedDescription.filter { $0 != "`" })
   }
 }
 

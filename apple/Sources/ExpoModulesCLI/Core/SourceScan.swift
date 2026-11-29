@@ -31,7 +31,7 @@ func scanFiles(
   let prefilter = MacroPrefilter(macros: macros, conformances: conformances)
 
   for file in swiftFiles(in: paths) {
-    guard let source = try? String(contentsOfFile: file, encoding: .utf8) else {
+    guard let (source, _) = readSource(atPath: file) else {
       writeToStandardError("warning: could not read \(file)\n")
       continue
     }
@@ -175,9 +175,32 @@ private let prunedDirectoryNames: Set<String> = [
   "Tests", "UITests", "__tests__", "__mocks__", "example", "examples", "e2e",
 ]
 
+/// The bytes of a UTF-8 byte order mark.
+let utf8ByteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
+
+/// The contents of the file at `path` as text, without a UTF-8 byte order mark, and the bytes that
+/// were read. `nil` when the file can't be read or isn't UTF-8.
+func readSource(atPath path: String) -> (source: String, contents: Data)? {
+  guard let contents = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
+    return nil
+  }
+  let text = contents.starts(with: utf8ByteOrderMark) ? contents.dropFirst(utf8ByteOrderMark.count) : contents[...]
+  guard let source = String(bytes: text, encoding: .utf8) else {
+    return nil
+  }
+  return (source, contents)
+}
+
+/// The absolute path of `path` with symbolic links resolved, to tell whether two paths name the same
+/// file. A path that the directory walk returns can differ from the one passed for the same file, for
+/// example `/private/var` and `/var` on macOS.
+func fileIdentity(_ path: String) -> String {
+  URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+}
+
 /// Expands the given paths into the list of `.swift` files to parse: a file path passes through,
-/// a directory is enumerated recursively (skipping `prunedDirectoryNames`). Order is deterministic
-/// so output is stable across runs.
+/// a directory is enumerated recursively (skipping `prunedDirectoryNames`), and overlapping inputs
+/// are deduplicated by canonical path. Order is deterministic so output is stable across runs.
 ///
 /// Reported paths are absolute, so the output is unambiguous and independent of the caller's working
 /// directory. (A future `--root` option could emit paths relative to a given base when a portable,
@@ -185,6 +208,14 @@ private let prunedDirectoryNames: Set<String> = [
 func swiftFiles(in paths: [String]) -> [String] {
   let fileManager = FileManager.default
   var result: [String] = []
+  var seen: Set<String> = []
+
+  func appendIfNew(_ filePath: String) {
+    let standardized = URL(fileURLWithPath: filePath).standardizedFileURL
+    if seen.insert(standardized.resolvingSymlinksInPath().path).inserted {
+      result.append(standardized.path)
+    }
+  }
 
   for path in paths {
     guard let isDirectory = isDirectory(atPath: path, fileManager: fileManager) else {
@@ -193,11 +224,14 @@ func swiftFiles(in paths: [String]) -> [String] {
     }
 
     if isDirectory {
-      result.append(contentsOf: swiftFiles(inDirectory: URL(fileURLWithPath: path), fileManager: fileManager))
+      let directory = URL(fileURLWithPath: path).standardizedFileURL
+      for file in swiftFiles(inDirectory: directory, fileManager: fileManager).sorted() {
+        appendIfNew(file)
+      }
     } else if path.hasSuffix(".swift") {
       // A directory walk already yields absolute paths; resolve a directly-passed file the same way
       // so every reported path is absolute regardless of how it was spelled.
-      result.append(URL(fileURLWithPath: path).standardizedFileURL.path)
+      appendIfNew(path)
     }
   }
 
@@ -236,9 +270,10 @@ private func swiftFiles(inDirectoryAtPath directory: String, fileManager: FileMa
     return []
   }
 
+  let base = directory.hasSuffix("/") ? directory : directory + "/"
   var result: [String] = []
   for name in names where !name.hasPrefix(".") {
-    let path = directory + "/" + name
+    let path = base + name
     // `attributesOfItem` doesn't follow a symbolic link, so a link reads as `.typeSymbolicLink`.
     let type = (try? fileManager.attributesOfItem(atPath: path))?[.type] as? FileAttributeType
     if type == .typeDirectory {

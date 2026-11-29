@@ -3614,3 +3614,314 @@ struct InheritedSharedObjectMembersTests {
     #expect(try encoded("Far")["superclass"] as? [String: String] == ["name": "Remote"])
   }
 }
+
+@Suite("Exports surface: scanner parity and extensions")
+struct ScannerParityTests {
+  private func withTree(_ files: [String: String], _ body: (URL) throws -> Void) throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appendingPathComponent(
+      "exports-parity-\(ProcessInfo.processInfo.globallyUniqueString)"
+    )
+    defer { try? fileManager.removeItem(at: root) }
+    for (relativePath, contents) in files {
+      let url = root.appendingPathComponent(relativePath)
+      try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try contents.write(to: url, atomically: true, encoding: .utf8)
+    }
+    try body(root)
+  }
+
+  @Test
+  func `Unwraps attributes, parentheses, and compositions in inherits and rawValueType`() throws {
+    let visitor = surface(
+      """
+      enum AttributedStatus: String, nonisolated Enumerable {
+        case ok
+      }
+
+      enum PreconcurrencyStatus: Int, @preconcurrency Enumerable {
+        case one = 1
+      }
+
+      enum ComposedStatus: String, (Enumerable & Sendable) {
+        case ready
+      }
+
+      enum BareNonisolated: nonisolated Enumerable {
+        case none
+      }
+
+      enum BareUncheckedSendable: @unchecked Sendable, Enumerable {
+        case none
+      }
+
+      enum BareComposed: Codable & Enumerable {
+        case none
+      }
+      """
+    )
+    let byName = Dictionary(uniqueKeysWithValues: visitor.enums.map { ($0.name, $0) })
+    #expect(byName["AttributedStatus"]?.rawType == .primitive(name: "String", jsType: .string))
+    #expect(byName["PreconcurrencyStatus"]?.rawType == .primitive(name: "Int", jsType: .number))
+    #expect(byName["ComposedStatus"]?.rawType == .primitive(name: "String", jsType: .string))
+    #expect(byName["BareNonisolated"]?.rawType == nil)
+    #expect(byName["BareUncheckedSendable"]?.rawType == nil)
+    #expect(byName["BareComposed"]?.rawType == nil)
+  }
+
+  @Test
+  func `Recomputes parameter optionality and strips backticks for tuple type aliases`() throws {
+    let visitor = surface(
+      """
+      @ExpoModule
+      public final class GeoModule: Module {
+        typealias MaybePoint = (x: Double, y: Double)?
+        typealias `default` = (Int, String)
+
+        @JS
+        func pin(_ point: MaybePoint, _ pair: `default`) {}
+      }
+      """
+    )
+    let function = try #require(visitor.modules.first?.functions.first)
+    #expect(function.parameters.count == 2)
+    #expect(function.parameters[0].isOptional == true)
+    #expect(
+      function.parameters[0].type
+        == .optional(
+          wrapped: .object(
+            properties: [
+              TypeNodeProperty(name: "x", type: .primitive(name: "Double", jsType: .number)),
+              TypeNodeProperty(name: "y", type: .primitive(name: "Double", jsType: .number)),
+            ],
+            name: nil
+          )
+        )
+    )
+    #expect(function.parameters[1].isOptional == false)
+    #expect(
+      function.parameters[1].type
+        == .tuple(
+          elements: [
+            .primitive(name: "Int", jsType: .number),
+            .primitive(name: "String", jsType: .string),
+          ],
+          name: "GeoModule.default"
+        )
+    )
+  }
+
+  @Test
+  func `Collects @Event declarations in extensions across files, resolves payload refs, and inherits them`() throws {
+    try withTree([
+      "Module.swift": """
+      @ExpoModule
+      public final class PlayerModule: Module {
+        @Record
+        struct State {
+          var playing: Bool = false
+        }
+
+        @Event
+        var onReady: () -> Void
+      }
+
+      @SharedObject
+      open class BasePlayer: SharedObject {}
+
+      @SharedObject
+      public final class VideoPlayer: BasePlayer {}
+      """,
+      "Module+Events.swift": """
+      extension PlayerModule {
+        @Event
+        var onStateChange: (State) -> Void
+
+        #if os(iOS)
+        @Event(.inline)
+        var onInterruption: () -> Void
+        #endif
+      }
+
+      extension BasePlayer {
+        @Event
+        var onProgress: (Double) -> Void
+      }
+      """,
+    ]) { root in
+      let result = scanExports(paths: [root.path])
+      let module = try #require(result.exports.modules.first { $0.name == "PlayerModule" })
+      #expect(module.events.map(\.jsName) == ["ready", "stateChange", "interruption"])
+      #expect(module.events[1].payload == .ref(name: "PlayerModule.State", refKind: .record))
+      #expect(module.events[2].dispatch == .inline)
+      #expect(module.events[2].platforms.map(\.name) == ["iOS"])
+
+      let base = try #require(result.exports.sharedObjects.first { $0.name == "BasePlayer" })
+      #expect(base.events.map(\.jsName) == ["progress"])
+      let sub = try #require(result.exports.sharedObjects.first { $0.name == "VideoPlayer" })
+      #expect(sub.events.map(\.jsName) == ["progress"])
+      #expect(sub.events.first?.inheritedFrom == "BasePlayer")
+    }
+  }
+
+  @Test
+  func `Intersects extension @Event platforms with #if-split target declarations`() throws {
+    try withTree([
+      "Split.swift": """
+      #if os(iOS)
+      @ExpoModule
+      public final class SplitModule: Module {}
+      #else
+      @ExpoModule
+      public final class SplitModule: Module {}
+      #endif
+      """,
+      "Split+Events.swift": """
+      extension SplitModule {
+        @Event
+        var onTick: () -> Void
+
+        #if os(iOS)
+        @Event
+        var onHaptic: () -> Void
+        #endif
+      }
+      """,
+    ]) { root in
+      let result = scanExports(paths: [root.path])
+      let modules = result.exports.modules.filter { $0.name == "SplitModule" }
+      #expect(modules.count == 2)
+      #expect(modules[0].events.map(\.jsName) == ["tick", "haptic"])
+      #expect(modules[0].events[0].platforms.map(\.name) == ["iOS"])
+      #expect(modules[1].events.map(\.jsName) == ["tick"])
+      #expect(modules[1].events[0].platforms.map(\.name) == ["macOS", "tvOS", "watchOS", "visionOS"])
+    }
+  }
+
+  @Test
+  func `Strips backticks from MemberTypeSyntax refs and @ExpoModule classes arguments`() throws {
+    try withTree([
+      "Backticks.swift": """
+      enum `Outer` {
+        @Record
+        struct `Default` {
+          var value: `Swift`.`String` = ""
+        }
+      }
+
+      @SharedObject("JSDefault")
+      public final class `default`: SharedObject {}
+
+      @ExpoModule(classes: [`default`.self])
+      public final class MyModule: Module {
+        @JS
+        func read(_ input: `Outer`.`Default`) -> `Outer`.`Default` { input }
+      }
+      """
+    ]) { root in
+      let result = scanExports(paths: [root.path])
+      let module = try #require(result.exports.modules.first)
+      #expect(module.classes == [ExportedClass(name: "default", jsName: "JSDefault")])
+      let function = try #require(module.functions.first)
+      #expect(function.parameters.first?.type == .ref(name: "Outer.Default", refKind: .record))
+      #expect(function.returns == .ref(name: "Outer.Default", refKind: .record))
+      let record = try #require(result.exports.records.first)
+      #expect(record.properties.first?.type == .primitive(name: "String", jsType: .string))
+    }
+  }
+
+  @Test
+  func `Finds plain superclass declarations with UTF-8 BOM and comments after class`() throws {
+    let bom = String(decoding: utf8ByteOrderMark, as: UTF8.self)
+    #expect(declaredClassNames(in: bom + "class BomBase {}") == ["BomBase"])
+    #expect(declaredClassNames(in: "open class /* note */ CommentBase {}") == ["CommentBase"])
+    #expect(declaredClassNames(in: "class/* outer /* nested */ */NestedCommentBase {}") == ["NestedCommentBase"])
+    #expect(declaredClassNames(in: "class // line comment\n  LineCommentBase {}") == ["LineCommentBase"])
+    #expect(
+      declaredClassNames(
+        in: """
+          /// A base class
+          /// for media playback.
+          class DocCommentedBase: SharedObject {}
+          """
+      ).contains("DocCommentedBase")
+    )
+    #expect(
+      declaredClassNames(
+        in: """
+          // Note: class /* starts a block comment
+          class AfterUnclosedComment {}
+          """
+      ).contains("AfterUnclosedComment")
+    )
+    #expect(
+      declaredClassNames(
+        in: """
+          // class /* mentions block comment start
+          class BetweenCommentTokens {}
+          // closes with */
+          """
+      ).contains("BetweenCommentTokens")
+    )
+
+    try withTree([
+      "Base.swift": """
+      @SharedObject
+      open class Root: SharedObject {
+        @JS func ping() {}
+      }
+      """,
+      "Middle.swift": bom + "class /* helper */ Middle: Root {}\n",
+      "Sub.swift": """
+      @SharedObject
+      public final class Leaf: Middle {}
+      """,
+    ]) { root in
+      let result = scanExports(paths: [root.path])
+      let leaf = try #require(result.exports.sharedObjects.first { $0.name == "Leaf" })
+      #expect(leaf.superclass == ExportedSuperclass(name: "Root", jsName: "Root"))
+      #expect(leaf.functions.map(\.jsName) == ["ping"])
+    }
+  }
+
+  @Test
+  func `Ignores @ExpoModule and @SharedObject on structs and invalid @Event shapes`() throws {
+    let visitor = surface(
+      """
+      @ExpoModule
+      struct NotAModule {
+        @JS func f() {}
+      }
+
+      @SharedObject
+      struct NotASharedObject {
+        @JS func g() {}
+      }
+
+      @ExpoModule
+      public final class EventsModule: Module {
+        @Event var onA, onB: () -> Void
+        @Event(.inline, .blocking) var onConflict: () -> Void
+        @Event var onClosurePayload: (() -> Void) -> Void
+        @Event var onNestedClosurePayload: ([(Int) -> Void]) -> Void
+        @Event var onGood: (Int) -> Void
+      }
+      """
+    )
+    #expect(visitor.sharedObjects.isEmpty)
+    #expect(visitor.modules.map(\.name) == ["EventsModule"])
+    #expect(visitor.modules.first?.events.map(\.name) == ["onGood"])
+  }
+
+  @Test
+  func `Deduplicates overlapping input paths in scanExports`() throws {
+    try withTree([
+      "Module.swift": "@ExpoModule\npublic final class SingleModule: Module {}\n"
+    ]) { root in
+      let file = root.appendingPathComponent("Module.swift").path
+      let result = scanExports(paths: [root.path, file])
+      #expect(result.exports.modules.map(\.name) == ["SingleModule"])
+      #expect(result.stats.filesScanned == 1)
+    }
+  }
+}

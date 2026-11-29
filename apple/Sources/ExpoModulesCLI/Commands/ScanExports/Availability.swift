@@ -1,4 +1,3 @@
-import SwiftIfConfig
 import SwiftParser
 import SwiftSyntax
 
@@ -20,25 +19,27 @@ private let availabilityPlatformNames: [String: String] = [
 
 /// Answers which platforms build a declaration in one file: those whose `#if` evaluation keeps it,
 /// less those an `@available` attribute on it or on an enclosing type makes unavailable. The `#if`
-/// regions are evaluated once per platform for the whole file. Each platform also carries the
-/// deprecation the declaration's own `@available` attributes give it there.
+/// regions are evaluated once per platform for the whole file using three-valued logic. Each
+/// platform also carries the deprecation the declaration's own `@available` attributes give it there.
 ///
 /// A condition the scan cannot answer (`#if DEBUG`, `targetEnvironment`, a non-SDK `canImport`)
-/// makes its region inactive on every platform, so a declaration under one is built nowhere.
+/// makes its `#if` block inactive on every platform, so a declaration under one is built nowhere.
 struct PlatformResolver {
-  private let regions: [(platform: String, regions: ConfiguredRegions)]
+  private let activeClausesByPlatform: [(platform: String, activeClauses: Set<SyntaxIdentifier>)]
 
   init(tree: SourceFileSyntax) {
-    regions = applePlatforms.map { platform in
-      (platform, tree.configuredRegions(in: ScanBuildConfiguration(platform: platform, defines: [])))
+    activeClausesByPlatform = applePlatforms.map { platform in
+      let collector = ActiveIfConfigCollector(configuration: ScanBuildConfiguration(platform: platform, defines: []))
+      collector.walk(tree)
+      return (platform, collector.activeClauses)
     }
   }
 
   /// The platforms that build `node`, in `applePlatforms` order. Empty when none does.
   func platforms(of node: some SyntaxProtocol) -> [ExportedPlatform] {
     let availability = Availability(of: node)
-    return regions.compactMap { platform, regions in
-      guard regions.isActive(node) == .active, !availability.isUnavailable(on: platform) else {
+    return activeClausesByPlatform.compactMap { platform, activeClauses in
+      guard isActive(node, in: activeClauses), !availability.isUnavailable(on: platform) else {
         return nil
       }
       return ExportedPlatform(
@@ -48,13 +49,63 @@ struct PlatformResolver {
       )
     }
   }
+
+  /// True when `node` is not enclosed in an inactive `#if` clause. Because
+  /// `ActiveIfConfigCollector` descends only into active clauses, checking the nearest enclosing
+  /// `IfConfigClauseSyntax` suffices for any nesting depth.
+  private func isActive(_ node: some SyntaxProtocol, in activeClauses: Set<SyntaxIdentifier>) -> Bool {
+    var current: Syntax? = Syntax(node)
+    while let ancestor = current {
+      if let clause = ancestor.as(IfConfigClauseSyntax.self) {
+        return activeClauses.contains(clause.id)
+      }
+      current = ancestor.parent
+    }
+    return true
+  }
+}
+
+/// Walks a file once for one platform and records the `IfConfigClauseSyntax` IDs whose branches are
+/// active under `evaluateIfConfigDecl(_:in:)`. Inactive branches and function/accessor/closure bodies
+/// are skipped.
+private final class ActiveIfConfigCollector: SyntaxVisitor {
+  private let configuration: ScanBuildConfiguration
+  private(set) var activeClauses: Set<SyntaxIdentifier> = []
+
+  init(configuration: ScanBuildConfiguration) {
+    self.configuration = configuration
+    super.init(viewMode: .sourceAccurate)
+  }
+
+  override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
+    let (clause, _) = evaluateIfConfigDecl(node, in: configuration)
+    if let clause {
+      activeClauses.insert(clause.id)
+      if let elements = clause.elements {
+        walk(elements)
+      }
+    }
+    return .skipChildren
+  }
+
+  override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
 }
 
 /// What the `@available` attributes on a declaration and its enclosing declarations say. A member
 /// cannot be more available than the type it is declared in, so the attributes combine: a platform
 /// any of them makes unavailable is unavailable, and the latest introduced version wins.
 /// Deprecations are read from the declaration's own attributes only.
-private struct Availability {
+struct Availability {
   private var unavailable: Set<String> = []
   private var isUnavailableEverywhere = false
   private(set) var introduced: [String: String] = [:]
@@ -83,7 +134,7 @@ private struct Availability {
   }
 
   func isUnavailable(on platform: String) -> Bool {
-    return isUnavailableEverywhere || unavailable.contains(platform)
+    return isUnavailableEverywhere || unavailable.contains(platform.lowercased())
   }
 
   /// The deprecation on `platform`: the platform's own, with any field it leaves out taken from the
@@ -130,7 +181,7 @@ private struct Availability {
       switch argument.argument {
       case .token(let token) where token.text == "unavailable":
         if let platform {
-          unavailable.insert(platform)
+          unavailable.insert(platform.lowercased())
         } else {
           isUnavailableEverywhere = true
         }

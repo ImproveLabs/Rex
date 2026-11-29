@@ -996,14 +996,14 @@ private func markFinalFixIt(for classDecl: ClassDeclSyntax) -> FixIt {
   )
 }
 
-private struct RecordDiagnosticMessage: DiagnosticMessage {
+private struct RecordDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity = .error
 
   init(_ message: String, id: String) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
   }
 }
 

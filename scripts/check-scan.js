@@ -9,22 +9,33 @@
 // on every platform. The macOS, Windows and Linux workflows run it with the binaries they build, and
 // the Publish workflow with the release binaries before it publishes them.
 //
-// Usage: node scripts/check-scan.js <package-dir>
+// Usage: node scripts/check-scan.js <package-dir> [--binary <binary>]
 //        node scripts/check-scan.js <package-dir> --update <binary>
 //
-// With `--update`, it only scans `EXPORTS_FIXTURE` with the given binary, for example
-// `.build/debug/ExpoModulesMacrosTool`, and writes the result to `check-scan-exports.json`.
+// With `--binary`, runs every check against the given executable (for example
+// `.build/debug/ExpoModulesMacrosTool`) instead of checking `getScannerBinaryPath()`.
+// With `--update`, it only scans `EXPORTS_FIXTURE` with the given binary and writes the result to
+// `check-scan-exports.json`.
 
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const [packageDir, updateFlag, updateBinaryPath] = process.argv.slice(2);
-if (!packageDir || (updateFlag !== undefined && (updateFlag !== '--update' || !updateBinaryPath))) {
-  console.error('Usage: node scripts/check-scan.js <package-dir> [--update <binary>]');
+const rawArgs = process.argv.slice(2);
+const packageDir = rawArgs[0];
+const flag = rawArgs[1];
+const flagValue = rawArgs[2];
+if (
+  !packageDir ||
+  rawArgs.length > 3 ||
+  (flag !== undefined && ((flag !== '--update' && flag !== '--binary') || !flagValue))
+) {
+  console.error('Usage: node scripts/check-scan.js <package-dir> [--binary <binary> | --update <binary>]');
   process.exit(2);
 }
+const updateBinaryPath = flag === '--update' ? flagValue : undefined;
+const overrideBinaryPath = flag === '--binary' ? path.resolve(flagValue) : undefined;
 
 const expectedExportsPath = path.join(__dirname, 'check-scan-exports.json');
 
@@ -235,19 +246,24 @@ async function update(scanExports) {
   console.log(`Wrote ${expectedExportsPath}`);
 }
 
-async function check({ expandMacros, getScannerBinaryPath, scanExports, scanPackages }) {
-  const binaryPath = getScannerBinaryPath();
-  if (!binaryPath.endsWith(expectedBinaryPath)) {
-    throw new Error(`getScannerBinaryPath() returned ${binaryPath}, not a path ending in ${expectedBinaryPath}`);
+async function check({ expandMacros, fixMacros, getScannerBinaryPath, scanExports, scanPackages }) {
+  const binaryPath = overrideBinaryPath ?? getScannerBinaryPath();
+  if (!overrideBinaryPath) {
+    if (!binaryPath.endsWith(expectedBinaryPath)) {
+      throw new Error(`getScannerBinaryPath() returned ${binaryPath}, not a path ending in ${expectedBinaryPath}`);
+    }
+    console.log(`getScannerBinaryPath() returned ${binaryPath}`);
+  } else {
+    console.log(`Using --binary ${binaryPath}`);
   }
-  console.log(`getScannerBinaryPath() returned ${binaryPath}`);
 
+  const callOptions = { binaryPath: overrideBinaryPath, timeout: 60_000 };
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-check-'));
   try {
     const moduleFile = path.join(fixture, 'Module.swift');
     fs.writeFileSync(moduleFile, '@ExpoModule\npublic final class ScanCheckModule {}\n');
     fs.writeFileSync(path.join(fixture, 'Shape.swift'), '@JSClass\npublic final class ScanCheckShape {}\n');
-    const result = await scanPackages([fixture], { timeout: 60_000 });
+    const result = await scanPackages([fixture], callOptions);
     const module = result.modules.find((candidate) => candidate.name === 'ScanCheckModule');
     if (!module) {
       throw new Error(`scanPackages didn't report ScanCheckModule:\n${JSON.stringify(result, null, 2)}`);
@@ -259,17 +275,34 @@ async function check({ expandMacros, getScannerBinaryPath, scanExports, scanPack
     }
     console.log(`scanPackages reported ${jsClass.name} in classes`);
 
-    const expanded = await expandMacros([moduleFile], { timeout: 60_000 });
+    const expanded = await expandMacros([moduleFile], callOptions);
     const source = expanded.files[0]?.expansions[0]?.source ?? '';
     if (!source.includes('_jsName = "ScanCheckModule"')) {
       throw new Error(`expandMacros didn't expand ScanCheckModule:\n${JSON.stringify(expanded, null, 2)}`);
     }
     console.log(`expandMacros expanded ${module.name}`);
+
+    const fixableFile = path.join(fixture, 'Fixable.swift');
+    const fixableSource = '@ExpoModule\npublic final class FixableModule {\n  @JS(.concurrent)\n  func work() -> Int { 1 }\n}\n';
+    fs.writeFileSync(fixableFile, fixableSource);
+    const fixed = await fixMacros([fixableFile], { ...callOptions, dryRun: true });
+    if (
+      fixed.dryRun !== true ||
+      fixed.files[0]?.written !== false ||
+      fixed.files[0]?.applied.length !== 1 ||
+      fixed.files[0]?.remainingDiagnostics.length !== 0
+    ) {
+      throw new Error(`fixMacros dry-run returned unexpected result:\n${JSON.stringify(fixed, null, 2)}`);
+    }
+    if (fs.readFileSync(fixableFile, 'utf8') !== fixableSource) {
+      throw new Error('fixMacros with dryRun modified the file on disk');
+    }
+    console.log(`fixMacros simulated ${fixed.files[0].applied.length} Fix-It without modifying the file`);
   } finally {
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 
-  const actual = await scanExportsFixture(scanExports);
+  const actual = await scanExportsFixture(scanExports, overrideBinaryPath);
   const expected = JSON.parse(fs.readFileSync(expectedExportsPath, 'utf8'));
   assert.deepStrictEqual(
     actual,
@@ -284,7 +317,7 @@ async function check({ expandMacros, getScannerBinaryPath, scanExports, scanPack
 
 async function main() {
   const wrapper = require(path.resolve(packageDir));
-  if (updateFlag) {
+  if (updateBinaryPath) {
     await update(wrapper.scanExports);
   } else {
     await check(wrapper);

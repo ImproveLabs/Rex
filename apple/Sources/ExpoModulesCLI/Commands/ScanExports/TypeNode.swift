@@ -248,7 +248,7 @@ func typeNode(from type: TypeSyntax) -> TypeNode {
   // `Swift.*`, `CoreGraphics.CGFloat` / `CoreFoundation.CGFloat`, and `ExpoModulesCore.SharedRef<T>`
   // / `ExpoModulesCore.Promise<T>` qualifiers that name the same types as their bare forms.
   if let member = type.as(MemberTypeSyntax.self) {
-    let base = member.baseType.as(IdentifierTypeSyntax.self)?.name.text
+    let base = member.baseType.as(IdentifierTypeSyntax.self)?.name.identifierName
     let name = member.name.identifierName
     if base == "Swift" {
       if name != "CGFloat", member.genericArgumentClause == nil, let jsType = primitiveJSTypes[name] {
@@ -272,7 +272,7 @@ func typeNode(from type: TypeSyntax) -> TypeNode {
     {
       return nominalNode(name: name, generics: generics)
     }
-    return .ref(name: member.trimmedDescription)
+    return .ref(name: memberTypeSpelling(of: member))
   }
   // `(A, B)` / `(x: A, y: B)`, matching the tuples the macros convert: two or more elements, all
   // labeled or none, without a variadic or `inout` element.
@@ -376,20 +376,59 @@ func isThrowingClause(_ clause: ThrowsClauseSyntax?) -> Bool {
   return true
 }
 
+/// Qualified member type spelling with backticks stripped from every identifier component, so
+/// `` `Outer`.`Default` `` becomes `Outer.Default` and matches the declaration name in `RefIndex`.
+private func memberTypeSpelling(of member: MemberTypeSyntax) -> String {
+  let base: String
+  if let nested = member.baseType.as(MemberTypeSyntax.self) {
+    base = memberTypeSpelling(of: nested)
+  } else if let identifier = member.baseType.as(IdentifierTypeSyntax.self) {
+    if let generics = identifier.genericArgumentClause {
+      let args = genericArguments(generics).map(\.spelling).joined(separator: ", ")
+      base = "\(identifier.name.identifierName)<\(args)>"
+    } else {
+      base = identifier.name.identifierName
+    }
+  } else {
+    base = member.baseType.trimmedDescription
+  }
+  let name = member.name.identifierName
+  if let generics = member.genericArgumentClause {
+    let args = genericArguments(generics).map(\.spelling).joined(separator: ", ")
+    return "\(base).\(name)<\(args)>"
+  }
+  return "\(base).\(name)"
+}
+
 /// True when a return clause is absent or written `Void` / `()` / `Swift.Void` (also in redundant
-/// parentheses), so the surface reports `nil`. Shared by function returns, closures, and events.
+/// parentheses or backticks), so the surface reports `nil`. Shared by function returns, closures,
+/// and events.
 func isVoidType(_ type: TypeSyntax?) -> Bool {
   guard let type else {
     return true
   }
-  if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
-    let element = tuple.elements.first,
-    element.firstName == nil || element.firstName?.tokenKind == .wildcard
-  {
-    return isVoidType(element.type)
+  if let tuple = type.as(TupleTypeSyntax.self) {
+    if tuple.elements.isEmpty {
+      return true
+    }
+    if tuple.elements.count == 1,
+      let element = tuple.elements.first,
+      element.firstName == nil || element.firstName?.tokenKind == .wildcard
+    {
+      return isVoidType(element.type)
+    }
+    return false
   }
-  let text = type.trimmedDescription
-  return text == "Void" || text == "()" || text == "Swift.Void"
+  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.genericArgumentClause == nil {
+    return identifier.name.identifierName == "Void"
+  }
+  if let member = type.as(MemberTypeSyntax.self),
+    member.genericArgumentClause == nil,
+    member.baseType.as(IdentifierTypeSyntax.self)?.name.identifierName == "Swift"
+  {
+    return member.name.identifierName == "Void"
+  }
+  return false
 }
 
 extension TypeNode {

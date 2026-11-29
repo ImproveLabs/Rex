@@ -255,13 +255,17 @@ async function mainLinux() {
   console.log(`Built ${outputPath} for ${arch}`);
 }
 
-async function mainMacOS() {
+async function mainMacOS({ requireUniversal = false } = {}) {
   const outputPath = path.join(appleDir, 'ExpoModulesMacros');
 
   const archs = [];
   for (const arch of ['arm64', 'x86_64']) {
     if (await canBuildForArch(arch)) {
       archs.push(arch);
+    } else if (requireUniversal) {
+      throw new Error(
+        `Universal macOS build required, but the Swift toolchain cannot run for ${arch}.`
+      );
     } else {
       console.warn(`The Swift toolchain cannot run for ${arch} - the built binary will not support ${arch} Macs.`);
     }
@@ -284,17 +288,29 @@ async function mainMacOS() {
   }
 
   await spawnAsync('strip', [outputPath]);
-  await verifyArchs(outputPath, archs);
+  await verifyArchs(outputPath, requireUniversal ? ['arm64', 'x86_64'] : archs);
   await spawnAsync('lipo', ['-info', outputPath]);
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  let requireUniversal = false;
+  for (const arg of args) {
+    if (arg === '--require-universal') {
+      requireUniversal = true;
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+
   if (process.platform === 'win32') {
     await mainWindows();
   } else if (process.platform === 'linux') {
     await mainLinux();
+  } else if (process.platform === 'darwin') {
+    await mainMacOS({ requireUniversal });
   } else {
-    await mainMacOS();
+    throw new Error(`Building on ${process.platform} is not supported`);
   }
 }
 

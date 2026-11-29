@@ -81,8 +81,8 @@ struct ScannerCLITests {
         )
     )
     #expect(
-      ScannerCLI.parse(arguments: ["fix", "--dry-run", "--", "-h"])
-        == .success(.fix(FixOptions(paths: ["-h"], symbols: [], dryRun: true, onlyErrors: false)))
+      ScannerCLI.parse(arguments: ["fix", "--dry-run", "--json", "--", "-h"])
+        == .success(.fix(FixOptions(paths: ["-h"], symbols: [], dryRun: true, onlyErrors: false, json: true)))
     )
   }
 

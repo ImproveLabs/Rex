@@ -1,5 +1,4 @@
 import SwiftDiagnostics
-import SwiftIfConfig
 import SwiftParser
 import SwiftSyntax
 
@@ -54,7 +53,7 @@ final class DetectionVisitor: SyntaxVisitor {
       // Every branch is visited, so a declaration in any clause is recorded.
       return .visitChildren
     }
-    let (clause, clauseDiagnostics) = node.activeClause(in: configuration)
+    let (clause, clauseDiagnostics) = evaluateIfConfigDecl(node, in: configuration)
     diagnostics.append(contentsOf: clauseDiagnostics)
     if let elements = clause?.elements {
       // A nested `#if` inside the active clause comes back through this method.
@@ -64,7 +63,7 @@ final class DetectionVisitor: SyntaxVisitor {
   }
 
   override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-    if isTopLevel(node) {
+    if isTopLevel(node), isAvailable(node) {
       record(attributes: node.attributes, modifiers: node.modifiers, name: node.name.text, kind: "class", at: node)
     }
     // Members live in the type body; we never report them, so there's no reason to descend.
@@ -72,10 +71,56 @@ final class DetectionVisitor: SyntaxVisitor {
   }
 
   override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-    if isTopLevel(node) {
+    if isTopLevel(node), isAvailable(node) {
       record(attributes: node.attributes, modifiers: node.modifiers, name: node.name.text, kind: "struct", at: node)
     }
     return .skipChildren
+  }
+
+  // Only top-level classes and structs are reported, so skip non-top-level scopes to avoid
+  // evaluating internal `#if` blocks and surfacing warnings for declarations we never inspect.
+
+  override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+    .skipChildren
+  }
+
+  private func isAvailable(_ node: some SyntaxProtocol) -> Bool {
+    guard let configuration else {
+      return true
+    }
+    return !Availability(of: node).isUnavailable(on: configuration.platform)
   }
 
   /// True when the declaration sits at file scope: its parent chain reaches the source file through

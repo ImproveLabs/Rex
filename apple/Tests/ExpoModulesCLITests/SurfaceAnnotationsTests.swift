@@ -551,4 +551,31 @@ struct DeprecationTests {
       ]
     )
   }
+
+  @Test
+  func `Uses three-valued #if logic in scan-exports without inverting unknown or falling into #else`() {
+    let visitor = surface(
+      """
+      #if !targetEnvironment(simulator)
+      @ExpoModule
+      public final class DeviceOnlyModule {}
+      #endif
+
+      #if targetEnvironment(simulator)
+      @ExpoModule
+      public final class SimModule {}
+      #else
+      @ExpoModule
+      public final class ElseModule {}
+      #endif
+
+      #if os(macOS) || targetEnvironment(macCatalyst)
+      @ExpoModule
+      public final class DesktopModule {}
+      #endif
+      """
+    )
+    #expect(visitor.modules.map(\.name) == ["DesktopModule"])
+    #expect(visitor.modules.first?.platforms == platforms("macOS"))
+  }
 }

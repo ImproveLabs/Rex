@@ -59,13 +59,6 @@ extension Scanner {
   }
 }
 
-/// The absolute path of `path` with symbolic links resolved, to tell whether two paths name the same
-/// file. A path that the directory walk returns can differ from the one passed for the same file, for
-/// example `/private/var` and `/var` on macOS.
-private func fileIdentity(_ path: String) -> String {
-  URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
-}
-
 /// An input that `expand` can't take.
 struct ExpandInputError: Error, Equatable {
   let message: String
@@ -79,8 +72,8 @@ struct ExpandInputError: Error, Equatable {
 /// and only the files that use one of the macros are expanded, with their absolute paths. A file that
 /// a directory also contains is expanded once.
 func expandFiles(options: ExpandOptions, expander: MacroExpander) -> Result<ExpandResult, ExpandInputError> {
-  expandSources(options: options, expander: expander).map { sources in
-    let files = sources.map(\.expanded)
+  expandSources(options: options, expander: expander).map { expanded in
+    let files = expanded.sources.map(\.expanded)
     return ExpandResult(
       schemaVersion: expandSchemaVersion,
       files: options.diagnosticsOnly
@@ -98,15 +91,22 @@ struct ExpandedSource {
   let expanded: ExpandedFile
 }
 
+/// The expanded files of a run plus any skipped plain-class files parsed solely for `ExpandHints`.
+struct ExpandedSources {
+  let sources: [ExpandedSource]
+  let hintTrees: [SourceFileSyntax]
+}
+
 /// The files of `options` with their sources, raw bytes and parsed trees, expanded with `expander`,
 /// as `expandFiles` describes. `fix` uses it too, because it edits the sources and reuses the other
-/// files' trees for cross-file `ExpandHints`.
+/// files' trees (plus skipped superclass hint trees) for cross-file `ExpandHints`.
 func expandSources(
   options: ExpandOptions,
   expander: MacroExpander
-) -> Result<[ExpandedSource], ExpandInputError> {
+) -> Result<ExpandedSources, ExpandInputError> {
   let prefilter = MacroPrefilter(attributeNames: expander.attributeNames)
   var sources: [(file: String, source: String, contents: Data)] = []
+  var classFiles: [String: [String]] = [:]
   var seen: Set<String> = []
   for path in options.paths {
     switch isDirectory(atPath: path) {
@@ -120,6 +120,10 @@ func expandSources(
         seen.insert(fileIdentity(file))
         if mightContainMacro(in: source, prefilter: prefilter) {
           sources.append((file, source, contents))
+        } else {
+          for name in declaredClassNames(in: source) {
+            classFiles[name, default: []].append(file)
+          }
         }
       }
     case .some(false):
@@ -140,8 +144,9 @@ func expandSources(
   let parsed = sources.map {
     (file: $0.file, source: $0.source, contents: $0.contents, tree: Parser.parse(source: $0.source))
   }
-  // `@JSClass` reads the classes of all the expanded files.
-  let hints = expandHints(in: parsed.map(\.tree))
+  let hintTrees = additionalHintTrees(for: parsed.map(\.tree), classFiles: classFiles)
+  // `@JSClass` reads the classes of all the expanded files and any skipped plain-class superclasses.
+  let hints = expandHints(in: parsed.map(\.tree) + hintTrees)
   let files = ExpandHints.$current.withValue(hints) {
     parsed.map {
       ExpandedSource(
@@ -163,23 +168,35 @@ func expandSources(
     )
   }
 
-  return .success(files)
+  return .success(ExpandedSources(sources: files, hintTrees: hintTrees))
 }
 
-/// The bytes of a UTF-8 byte order mark.
-let utf8ByteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
-
-/// The contents of the file at `path` as text, without a UTF-8 byte order mark, and the bytes that
-/// were read. `nil` when the file can't be read or isn't UTF-8.
-func readSource(atPath path: String) -> (source: String, contents: Data)? {
-  guard let contents = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
-    return nil
+/// Parses skipped files from `classFiles` that may declare an unresolved superclass of a `@JSClass`
+/// class in `trees`, repeating until no new superclass file is found. These trees contribute only to
+/// `ExpandHints` and are not included in the expanded output.
+private func additionalHintTrees(
+  for trees: [SourceFileSyntax],
+  classFiles: [String: [String]]
+) -> [SourceFileSyntax] {
+  guard !classFiles.isEmpty else {
+    return []
   }
-  let text = contents.starts(with: utf8ByteOrderMark) ? contents.dropFirst(utf8ByteOrderMark.count) : contents[...]
-  guard let source = String(bytes: text, encoding: .utf8) else {
-    return nil
+  var hintTrees: [SourceFileSyntax] = []
+  var visitedFiles: Set<String> = []
+  while true {
+    let missing = unresolvedSuperclassNames(in: trees + hintTrees)
+    let files = Set(missing.flatMap { classFiles[$0] ?? [] }).subtracting(visitedFiles)
+    guard !files.isEmpty else {
+      return hintTrees
+    }
+    for file in files.sorted() {
+      visitedFiles.insert(file)
+      guard let (source, _) = readSource(atPath: file) else {
+        continue
+      }
+      hintTrees.append(Parser.parse(source: source))
+    }
   }
-  return (source, contents)
 }
 
 /// The expanded sources as text. A single expansion is printed as it is; more than one each get a

@@ -525,14 +525,14 @@ private func returnTypeDiagnostic(for returnType: TypeSyntax) -> DiagnosticsErro
   return DiagnosticsError(diagnostics: [Diagnostic(node: returnType, message: message, fixIts: [fixIt])])
 }
 
-private struct EventDiagnosticMessage: DiagnosticMessage {
+private struct EventDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity = .error
 
   init(_ message: String, id: String) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
   }
 }
 

@@ -109,14 +109,14 @@ private func makePublicFixIt(
   return FixIt(message: message, changes: [.replace(oldNode: Syntax(classDecl), newNode: Syntax(newDecl))])
 }
 
-private struct PublicAccessDiagnosticMessage: DiagnosticMessage {
+private struct PublicAccessDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity = .warning
 
   init(_ message: String, id: String) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
   }
 }
 

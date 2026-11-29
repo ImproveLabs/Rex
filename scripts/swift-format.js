@@ -14,6 +14,43 @@
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
+const path = require('node:path');
+
+/**
+ * Reads `SWIFT_FORMAT_VERSION` from `.github/workflows/swift-format.yml`, or returns `null` when
+ * unavailable.
+ */
+function pinnedSwiftFormatVersion() {
+  const workflowPath = path.join(__dirname, '..', '.github', 'workflows', 'swift-format.yml');
+  try {
+    const contents = fs.readFileSync(workflowPath, 'utf8');
+    const match = contents.match(/SWIFT_FORMAT_VERSION:\s*['"]?([0-9][^'"\s]*)['"]?/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Warns to stderr when the local `swift-format` version differs from the version CI pins.
+ */
+function warnIfVersionDiffers(command, commandArgs) {
+  const pinned = pinnedSwiftFormatVersion();
+  if (!pinned) {
+    return;
+  }
+  const result = childProcess.spawnSync(command, [...commandArgs, '--version'], { encoding: 'utf8' });
+  if (result.error || result.status !== 0) {
+    return;
+  }
+  const localVersion = result.stdout.trim();
+  const pinnedPattern = new RegExp(`(?:^|\\s)${pinned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|\\s)`);
+  if (localVersion && !pinnedPattern.test(localVersion)) {
+    console.error(
+      `warning: local swift-format (${localVersion}) differs from CI's pinned version (${pinned}); formatting may differ from CI.`
+    );
+  }
+}
 
 /**
  * Returns the command that runs swift-format.
@@ -62,6 +99,7 @@ function main() {
   }
 
   const [command, ...commandArgs] = swiftFormatCommand();
+  warnIfVersionDiffers(command, commandArgs);
   const modeArgs = lint ? ['lint', '--strict'] : ['format', '--in-place'];
   const result = childProcess.spawnSync(command, [...commandArgs, ...modeArgs, '--parallel', ...files], {
     stdio: 'inherit',

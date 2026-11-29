@@ -58,6 +58,10 @@ public struct ExpansionDiagnostic: Codable, Equatable, Sendable {
     case remark
   }
 
+  /// Stable machine-readable diagnostic identifier for structured Expo macro diagnostics (for
+  /// example `js-concurrent-requires-async`), or `nil` for syntax errors and plain error messages.
+  public let id: String?
+
   public let severity: Severity
   public let message: String
 
@@ -76,16 +80,21 @@ public struct ExpansionDiagnostic: Codable, Equatable, Sendable {
   /// diagnostic is equal to itself after a JSON round trip.
   public var fixItEdits: [[ExpansionEdit]] = []
 
+  /// The UTF-8 byte offset of the diagnostic in the original file, for exact `--symbol` range
+  /// filtering. Not part of the JSON report, nor of equality.
+  var utf8Offset: Int? = nil
+
   private enum CodingKeys: String, CodingKey {
-    case severity, message, line, column, notes, fixIts
+    case id, severity, message, line, column, notes, fixIts
   }
 
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.severity == rhs.severity && lhs.message == rhs.message && lhs.line == rhs.line
+    lhs.id == rhs.id && lhs.severity == rhs.severity && lhs.message == rhs.message && lhs.line == rhs.line
       && lhs.column == rhs.column && lhs.notes == rhs.notes && lhs.fixIts == rhs.fixIts
   }
 
   public init(
+    id: String? = nil,
     severity: Severity,
     message: String,
     line: Int,
@@ -94,6 +103,7 @@ public struct ExpansionDiagnostic: Codable, Equatable, Sendable {
     fixIts: [String] = [],
     fixItEdits: [[ExpansionEdit]] = []
   ) {
+    self.id = id
     self.severity = severity
     self.message = message
     self.line = line

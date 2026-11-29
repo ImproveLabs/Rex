@@ -175,6 +175,61 @@ extension TypeNode {
 }
 
 extension ExportedSurface {
+  /// This surface with `@Event` members declared in `extension` blocks attached to their matching
+  /// modules, shared objects, and classes. Runs before `resolvingRefs()` and
+  /// `mergingInheritedMembers(through:)` so payload refs resolve in the target type's scope and
+  /// subclasses inherit extension events from their superclasses.
+  func joiningExtensionEvents(_ declarations: [ExtensionEventsDeclaration]) -> ExportedSurface {
+    guard !declarations.isEmpty else {
+      return self
+    }
+    let allNames = modules.map(\.name) + sharedObjects.map(\.name) + classes.map(\.name)
+    let targetNames = Dictionary(allNames.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
+    var eventsByTarget: [String: [ExportedEvent]] = [:]
+    for declaration in declarations {
+      guard let target = scopedLookup(declaration.targetLookupName, in: declaration.scope, entries: targetNames)
+      else {
+        continue
+      }
+      eventsByTarget[target, default: []].append(contentsOf: declaration.events)
+    }
+    guard !eventsByTarget.isEmpty else {
+      return self
+    }
+    func matchingEvents(for name: String, platforms targetPlatforms: [ExportedPlatform]) -> [ExportedEvent] {
+      guard let extra = eventsByTarget[name], !extra.isEmpty else {
+        return []
+      }
+      let allowed = Set(targetPlatforms.map(\.name))
+      return extra.compactMap { event in
+        var filtered = event
+        filtered.platforms = event.platforms.filter { allowed.contains($0.name) }
+        return filtered.platforms.isEmpty ? nil : filtered
+      }
+    }
+    return ExportedSurface(
+      modules: modules.map { module in
+        var joined = module
+        joined.events += matchingEvents(for: module.name, platforms: module.platforms)
+        return joined
+      },
+      sharedObjects: sharedObjects.map { sharedObject in
+        var joined = sharedObject
+        joined.events += matchingEvents(for: sharedObject.name, platforms: sharedObject.platforms)
+        return joined
+      },
+      classes: classes.map { jsClass in
+        var joined = jsClass
+        joined.events += matchingEvents(for: jsClass.name, platforms: jsClass.platforms)
+        return joined
+      },
+      records: records,
+      enums: enums,
+      unions: unions,
+      views: views
+    )
+  }
+
   /// This surface with every `.ref` in every reported type resolved against its own declarations. The
   /// second pass `scanExports` runs once the walk is done.
   ///

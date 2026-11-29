@@ -203,12 +203,13 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
   )
 }
 
-/// Whether the macro on the declaration accepts its kind, so the declaration is registered.
+/// Whether the macro on the declaration accepts its kind and shape, so the declaration is registered.
 private func isRegistrable(_ detection: Detection) -> Bool {
-  if detection.declarationKind == "class" {
-    return true
+  if detection.macro == .expoView {
+    return (detection.declarationKind == "class" || detection.declarationKind == "struct")
+      && detection.genericArgument != nil
   }
-  return detection.macro == .expoView && detection.declarationKind == "struct"
+  return detection.declarationKind == "class"
 }
 
 /// Identifies one declaration across the per-platform walks of the same tree: the source position

@@ -1,11 +1,12 @@
+import SwiftDiagnostics
 import SwiftIfConfig
 import SwiftSyntax
 
 /// The build configuration that `#if` conditions are evaluated against during a scan, built from
 /// the CLI's `--platform` and `--define` options. The scan is static: it knows the target OS and
 /// the spelled compilation flags, and nothing else. Every condition it cannot answer throws, which
-/// SwiftIfConfig turns into an inactive region plus a diagnostic, so an unanswerable `#if` skips
-/// its declarations and surfaces a warning instead of guessing.
+/// `evaluateIfConfigDecl(_:in:)` turns into an unknown value plus a diagnostic, so an unanswerable
+/// `#if` leaves the whole `#if` block inactive and surfaces a warning instead of guessing.
 struct ScanBuildConfiguration: BuildConfiguration {
   /// The target OS name to answer `os(...)` with, as spelled in the condition (`iOS`, `macOS`,
   /// `tvOS`, `watchOS`, `visionOS`; compared case-insensitively). A scan without a target OS runs
@@ -110,12 +111,184 @@ private let sdkFrameworkPlatforms: [String: Set<String>] = [
   "WidgetKit": ["ios", "macos", "watchos", "visionos"],
 ]
 
-/// An unanswerable `#if` condition. SwiftIfConfig converts the thrown error into a diagnostic on
-/// the condition's node and treats the region as inactive.
+/// An unanswerable `#if` condition. `evaluateIfConfigDecl(_:in:)` converts the thrown error into
+/// a diagnostic on the condition's node and treats the condition as unknown.
 struct ScanConfigurationError: Error, CustomStringConvertible {
   let description: String
 
   init(_ description: String) {
     self.description = description
   }
+}
+
+/// Evaluates an `#if` / `#elseif` / `#else` declaration against `configuration` using three-valued
+/// logic (true, false, unknown).
+///
+/// `SwiftIfConfig`'s default evaluation collapses thrown errors to `false`, which inverts `!unknown`
+/// to `true`, falls through to `#elseif`/`#else` after an unanswerable condition, and fails to
+/// short-circuit `knownTrue || unknown` when the left-hand side is an `os(...)` check. Evaluating
+/// `!`, `&&`, and `||` with Kleene three-valued logic avoids all three issues:
+/// - `!unknown` stays `unknown`.
+/// - `true || unknown` and `unknown || true` evaluate to `true` without warnings; `false && unknown`
+///   and `unknown && false` evaluate to `false` without warnings.
+/// - Once a clause evaluates to `unknown`, evaluation stops and returns `nil` so no subsequent
+///   `#elseif` or `#else` clause activates.
+func evaluateIfConfigDecl(
+  _ node: IfConfigDeclSyntax,
+  in configuration: ScanBuildConfiguration
+) -> (clause: IfConfigClauseSyntax?, diagnostics: [Diagnostic]) {
+  var diagnostics: [Diagnostic] = []
+  for clause in node.clauses {
+    if clause.poundKeyword.tokenKind == .poundElse {
+      return (clause, diagnostics)
+    }
+    guard let condition = clause.condition else {
+      return (nil, diagnostics)
+    }
+    let (value, clauseDiagnostics) = evaluateCondition(condition, in: configuration)
+    diagnostics.append(contentsOf: clauseDiagnostics)
+    switch value {
+    case .known(true):
+      return (clause, diagnostics)
+    case .known(false):
+      continue
+    case .unknown:
+      return (nil, diagnostics)
+    }
+  }
+  return (nil, diagnostics)
+}
+
+private enum ConditionValue: Equatable {
+  case known(Bool)
+  case unknown
+}
+
+/// Evaluates an `#if` condition expression with three-valued logic, delegating leaf checks to
+/// `SwiftIfConfig`.
+private func evaluateCondition(
+  _ expr: ExprSyntax,
+  in configuration: ScanBuildConfiguration
+) -> (value: ConditionValue, diagnostics: [Diagnostic]) {
+  if let tuple = expr.as(TupleExprSyntax.self),
+    tuple.elements.count == 1,
+    let element = tuple.elements.first,
+    element.label == nil
+  {
+    return evaluateCondition(element.expression, in: configuration)
+  }
+  if let prefix = expr.as(PrefixOperatorExprSyntax.self),
+    prefix.operator.text == "!"
+  {
+    let (inner, diagnostics) = evaluateCondition(prefix.expression, in: configuration)
+    switch inner {
+    case .known(let flag):
+      return (.known(!flag), diagnostics)
+    case .unknown:
+      return (.unknown, diagnostics)
+    }
+  }
+  if let infix = expr.as(InfixOperatorExprSyntax.self),
+    let op = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text
+  {
+    if op == "&&" {
+      return evaluateConjunction([infix.leftOperand, infix.rightOperand], in: configuration)
+    }
+    if op == "||" {
+      return evaluateDisjunction([[infix.leftOperand], [infix.rightOperand]], in: configuration)
+    }
+  }
+  if let sequence = expr.as(SequenceExprSyntax.self) {
+    let elements = Array(sequence.elements)
+    if elements.count >= 3, elements.count.isMultiple(of: 2) == false {
+      // Split into OR-separated groups of AND-separated factors (`&&` binds tighter than `||`).
+      var orGroups: [[ExprSyntax]] = [[elements[0]]]
+      var allLogical = true
+      var index = 1
+      while index < elements.count {
+        guard let op = elements[index].as(BinaryOperatorExprSyntax.self)?.operator.text,
+          op == "&&" || op == "||"
+        else {
+          allLogical = false
+          break
+        }
+        let rhs = elements[index + 1]
+        if op == "&&" {
+          orGroups[orGroups.count - 1].append(rhs)
+        } else {
+          orGroups.append([rhs])
+        }
+        index += 2
+      }
+      if allLogical {
+        return evaluateDisjunction(orGroups, in: configuration)
+      }
+    }
+  }
+  return evaluateLeafCondition(expr, in: configuration)
+}
+
+private func evaluateConjunction(
+  _ factors: [ExprSyntax],
+  in configuration: ScanBuildConfiguration
+) -> (value: ConditionValue, diagnostics: [Diagnostic]) {
+  var hasUnknown = false
+  var diagnostics: [Diagnostic] = []
+  for factor in factors {
+    let (value, factorDiagnostics) = evaluateCondition(factor, in: configuration)
+    switch value {
+    case .known(false):
+      return (.known(false), [])
+    case .known(true):
+      diagnostics.append(contentsOf: factorDiagnostics)
+    case .unknown:
+      hasUnknown = true
+      diagnostics.append(contentsOf: factorDiagnostics)
+    }
+  }
+  return (hasUnknown ? .unknown : .known(true), diagnostics)
+}
+
+private func evaluateDisjunction(
+  _ groups: [[ExprSyntax]],
+  in configuration: ScanBuildConfiguration
+) -> (value: ConditionValue, diagnostics: [Diagnostic]) {
+  var hasUnknown = false
+  var diagnostics: [Diagnostic] = []
+  for group in groups {
+    let (value, groupDiagnostics) = evaluateConjunction(group, in: configuration)
+    switch value {
+    case .known(true):
+      return (.known(true), [])
+    case .known(false):
+      diagnostics.append(contentsOf: groupDiagnostics)
+    case .unknown:
+      hasUnknown = true
+      diagnostics.append(contentsOf: groupDiagnostics)
+    }
+  }
+  return (hasUnknown ? .unknown : .known(false), diagnostics)
+}
+
+private func evaluateLeafCondition(
+  _ expr: ExprSyntax,
+  in configuration: ScanBuildConfiguration
+) -> (value: ConditionValue, diagnostics: [Diagnostic]) {
+  let probe = IfConfigDeclSyntax(
+    clauses: IfConfigClauseListSyntax([
+      IfConfigClauseSyntax(
+        poundKeyword: .poundIfToken(),
+        condition: expr.detached,
+        elements: .statements([])
+      )
+    ])
+  )
+  let (active, rawDiagnostics) = probe.activeClause(in: configuration)
+  let diagnostics = rawDiagnostics.map { diagnostic in
+    Diagnostic(node: Syntax(expr), message: diagnostic.diagMessage)
+  }
+  if diagnostics.contains(where: { $0.diagMessage.severity == .error }) {
+    return (.unknown, diagnostics)
+  }
+  return (.known(active != nil), diagnostics)
 }

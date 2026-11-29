@@ -1,15 +1,19 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 
+import { getScannerBinaryPath, missingBinaryMessage } from './binary';
 import {
   ExpandResult,
+  FixResult,
   ScanExportsResult,
   ScanPackagesResult,
   SUPPORTED_EXPAND_SCHEMA_VERSION,
+  SUPPORTED_FIX_SCHEMA_VERSION,
   SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION,
   SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION,
 } from './types';
 
+export { getScannerBinaryPath } from './binary';
 export * from './types';
 
 /** Options accepted by `scanPackages`, mirroring the CLI's `scan-packages` flags. */
@@ -55,9 +59,33 @@ export interface ExpandMacrosOptions {
   timeout?: number;
 }
 
+/** Options accepted by `fixMacros`, mirroring the CLI's `fix` flags. */
+export interface FixMacrosOptions {
+  /**
+   * Limits fixes to these symbols: a type (`'MyModule'`, `'MyModule.Options'`) or a member
+   * (`'MyModule.greet'`). Each symbol must be declared in one of the files, or the call fails with
+   * a `ScannerError`.
+   */
+  symbols?: string[];
+
+  /** Computes Fix-Its and remaining diagnostics without modifying files on disk. */
+  dryRun?: boolean;
+
+  /** Applies only Fix-Its attached to error diagnostics, skipping warnings. */
+  onlyErrors?: boolean;
+
+  /** Overrides the scanner binary path. Defaults to the one shipped with this package. */
+  binaryPath?: string;
+
+  /** Milliseconds after which the scanner is killed and the call fails. No limit by default. */
+  timeout?: number;
+}
+
 /**
- * Thrown when the scanner exits non-zero. Exit code 2 is a usage error (bad subcommand or flags) and
- * 1 means the report couldn't be encoded; both put a message on stderr, carried here as `stderr`.
+ * Thrown when invoking the scanner fails: a non-zero exit code (for example exit code 2 for usage
+ * errors or 1 for encoding errors), a spawn error (`ENOENT`, `EACCES`), a timeout, a `maxBuffer`
+ * overflow, signal termination, or invalid JSON output. Spawn, timeout, signal, buffer, and JSON
+ * errors have `exitCode: null`.
  */
 export class ScannerError extends Error {
   constructor(
@@ -86,70 +114,8 @@ export class ScannerSchemaVersionError extends Error {
 }
 
 /**
- * The platforms whose binaries ship in packages of their own, one per architecture, with the
- * machines that those packages install on.
- */
-const platformPackageMachines: Partial<Record<NodeJS.Platform, string>> = {
-  win32: 'Windows x64 and arm64',
-  linux: 'Linux x64 and arm64 with glibc',
-};
-
-/**
- * The package with the binary for the current platform and architecture, for example
- * `@expo/modules-macros-win32-x64` or `@expo/modules-macros-linux-arm64`. It is an optional
- * dependency of this package, and its `os`, `cpu` and (on Linux) `libc` fields make package managers
- * install it only on a matching machine.
- */
-function platformBinaryPackageName(): string {
-  return `@expo/modules-macros-${process.platform}-${process.arch}`;
-}
-
-/**
- * Absolute path to the scanner binary for the current platform. It doubles as the macro plugin
- * executable.
- *
- * - macOS: the universal binary shipped in this package, next to the Swift package rather than in a
- *   `bin` directory.
- * - Windows and Linux: `ExpoModulesMacros.exe` or `ExpoModulesMacros` from the package for the
- *   current platform and architecture (see `platformBinaryPackageName`). When that package isn't
- *   installed, for example in this repository, it falls back to the executable that `pnpm run build`
- *   writes to `platforms/<platform>-<arch>`.
- *
- * The path isn't checked here; running a missing binary fails with a `ScannerError` that says how to
- * get it.
- */
-export function getScannerBinaryPath(): string {
-  if (process.platform === 'darwin') {
-    return path.join(__dirname, '..', 'apple', 'ExpoModulesMacros');
-  }
-  const fileName = process.platform === 'win32' ? 'ExpoModulesMacros.exe' : 'ExpoModulesMacros';
-  try {
-    const packageJson = require.resolve(`${platformBinaryPackageName()}/package.json`);
-    return path.join(path.dirname(packageJson), fileName);
-  } catch {
-    return path.join(__dirname, '..', 'platforms', `${process.platform}-${process.arch}`, fileName);
-  }
-}
-
-/** The message for a scanner binary that doesn't exist at `binaryPath`. */
-function missingBinaryMessage(binaryPath: string): string {
-  if (process.platform === 'darwin') {
-    return `The scanner binary is missing at ${binaryPath}. Run \`pnpm run build\` in this package to build it.`;
-  }
-  const machines = platformPackageMachines[process.platform];
-  if (machines === undefined) {
-    return `The scanner binary is missing at ${binaryPath}. No binary is built for ${process.platform}.`;
-  }
-  return (
-    `The scanner binary is missing at ${binaryPath}. It comes from the optional package ` +
-    `${platformBinaryPackageName()}, which your package manager installs only on ${machines}. ` +
-    'Reinstall dependencies without skipping optional ones (for example without `--omit=optional`), ' +
-    'or run `pnpm run build` in this package to build it locally.'
-  );
-}
-
-/**
- * Runs a scanner subcommand and parses its JSON report.
+ * Runs a scanner subcommand, validates its JSON envelope and `schemaVersion`, and returns the
+ * parsed report.
  *
  * Callers separate options from positional paths with `--`, so paths that start with `-` (such as
  * `-h` or `--define`) are passed verbatim instead of being interpreted as CLI flags.
@@ -158,9 +124,15 @@ function missingBinaryMessage(binaryPath: string): string {
  * `expo/packages` produces ~17 KB, so the raised `maxBuffer` is headroom for a far larger tree
  * rather than a limit anything is expected to approach.
  */
-function runScanner<T>(binaryPath: string, args: string[], timeout = 0): Promise<T> {
+function runScanner<T>(
+  binaryPath: string,
+  args: string[],
+  expectedSchemaVersion: number,
+  timeout = 0
+): Promise<T> {
   // The error messages name only the subcommand: the paths can be hundreds of package roots.
-  const command = `${path.basename(binaryPath)} ${args[0]}`;
+  const subcommand = args[0];
+  const command = `${path.basename(binaryPath)} ${subcommand}`;
   return new Promise((resolve, reject) => {
     const child = execFile(
       binaryPath,
@@ -168,35 +140,40 @@ function runScanner<T>(binaryPath: string, args: string[], timeout = 0): Promise
       { maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', timeout },
       (error, stdout, stderr) => {
         if (error) {
-          // A spawn failure reports a string `code` (e.g. 'ENOENT'); a non-zero exit reports a
-          // number. Only the latter is an exit status.
+          // A spawn/buffer/signal failure reports a string or null `code`; a non-zero exit reports
+          // a number. Only the latter is an exit status.
           const exitCode = typeof error.code === 'number' ? error.code : null;
           if (error.code === 'ENOENT') {
-            reject(
-              new ScannerError(
-                missingBinaryMessage(binaryPath),
-                null,
-                stderr
-              )
-            );
+            reject(new ScannerError(missingBinaryMessage(binaryPath), null, stderr));
             return;
           }
           if (timeout > 0 && error.killed) {
             reject(new ScannerError(`\`${command}\` timed out after ${timeout} ms.`, null, stderr));
             return;
           }
-          reject(
-            new ScannerError(
-              `\`${command}\` failed: ${stderr.trim() || error.message}`,
-              exitCode,
-              stderr
-            )
-          );
+          const trimmedStderr = stderr.trim();
+          // When `exitCode === null` (for example `maxBuffer` exceeded or signal termination), keep
+          // the failure reason even if warnings were written to stderr. Format signal terminations
+          // explicitly so we don't leak Node's default `"Command failed: <argv>\n<stderr>"`.
+          let detail: string;
+          if (exitCode === null) {
+            const reason = error.signal
+              ? `terminated by signal ${error.signal}`
+              : error.message;
+            detail =
+              trimmedStderr && !reason.includes(trimmedStderr)
+                ? `${reason}\n${trimmedStderr}`
+                : reason;
+          } else {
+            detail = trimmedStderr || error.message;
+          }
+          reject(new ScannerError(`\`${command}\` failed: ${detail}`, exitCode, stderr));
           return;
         }
 
+        let parsed: unknown;
         try {
-          resolve(JSON.parse(stdout) as T);
+          parsed = JSON.parse(stdout);
         } catch (parseError) {
           reject(
             new ScannerError(
@@ -205,7 +182,38 @@ function runScanner<T>(binaryPath: string, args: string[], timeout = 0): Promise
               stderr
             )
           );
+          return;
         }
+
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          reject(
+            new ScannerError(
+              "Could not parse the scanner's JSON output: expected a JSON object.",
+              null,
+              stderr
+            )
+          );
+          return;
+        }
+
+        const version = (parsed as { schemaVersion?: unknown }).schemaVersion;
+        if (typeof version !== 'number' || !Number.isInteger(version)) {
+          reject(
+            new ScannerError(
+              "Could not parse the scanner's JSON output: missing numeric schemaVersion.",
+              null,
+              stderr
+            )
+          );
+          return;
+        }
+
+        if (version !== expectedSchemaVersion) {
+          reject(new ScannerSchemaVersionError(subcommand, version, expectedSchemaVersion));
+          return;
+        }
+
+        resolve(parsed as T);
       }
     );
     // The scanner never reads stdin. An executable without the scanner CLI would start the macro
@@ -215,8 +223,9 @@ function runScanner<T>(binaryPath: string, args: string[], timeout = 0): Promise
 }
 
 /**
- * Fast scan for top-level `@ExpoModule`, `@SharedObject`, `@JSClass` and `@ExpoView` classes, for autolinking. Each
- * path is a `.swift` file or a directory, scanned recursively.
+ * Fast scan for top-level `@ExpoModule`, `@SharedObject`, `@JSClass` classes and `@ExpoView`
+ * classes or SwiftUI `View` structs, for autolinking. Each path is a `.swift` file or a directory,
+ * scanned recursively.
  *
  * Conditions the scan can't answer statically come back in `warnings` rather than throwing, so the
  * caller can surface them alongside its own diagnostics.
@@ -235,20 +244,12 @@ export async function scanPackages(
   }
   args.push('--', ...paths);
 
-  const result = await runScanner<ScanPackagesResult>(
+  return runScanner<ScanPackagesResult>(
     options.binaryPath ?? getScannerBinaryPath(),
     args,
+    SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION,
     options.timeout
   );
-
-  if (result.schemaVersion !== SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION) {
-    throw new ScannerSchemaVersionError(
-      'scan-packages',
-      result.schemaVersion,
-      SUPPORTED_SCAN_PACKAGES_SCHEMA_VERSION
-    );
-  }
-  return result;
 }
 
 /** @deprecated Renamed to `scanPackages`. */
@@ -274,20 +275,12 @@ export async function scanExports(
     throw new TypeError('scanExports requires at least one path');
   }
 
-  const result = await runScanner<ScanExportsResult>(
+  return runScanner<ScanExportsResult>(
     options.binaryPath ?? getScannerBinaryPath(),
     ['scan-exports', '--', ...paths],
+    SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION,
     options.timeout
   );
-
-  if (result.schemaVersion !== SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION) {
-    throw new ScannerSchemaVersionError(
-      'scan-exports',
-      result.schemaVersion,
-      SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION
-    );
-  }
-  return result;
 }
 
 /**
@@ -321,14 +314,47 @@ export async function expandMacros(
   }
   args.push('--', ...paths);
 
-  const result = await runScanner<ExpandResult>(
+  return runScanner<ExpandResult>(
     options.binaryPath ?? getScannerBinaryPath(),
     args,
+    SUPPORTED_EXPAND_SCHEMA_VERSION,
     options.timeout
   );
+}
 
-  if (result.schemaVersion !== SUPPORTED_EXPAND_SCHEMA_VERSION) {
-    throw new ScannerSchemaVersionError('expand', result.schemaVersion, SUPPORTED_EXPAND_SCHEMA_VERSION);
+/**
+ * Applies the Fix-Its attached to macro diagnostics in place (or simulates them with `dryRun`) and
+ * returns the structured `FixResult` with applied Fix-Its, skipped Fix-Its, remaining diagnostics,
+ * and any per-file write error.
+ *
+ * Remaining diagnostics or per-file write errors do not make the call throw: inspect `writeError`
+ * and `remainingDiagnostics` on each entry of `files`. Invalid inputs (missing path, non-Swift
+ * file, unknown symbol) throw a `ScannerError`.
+ */
+export async function fixMacros(
+  paths: string[],
+  options: FixMacrosOptions = {}
+): Promise<FixResult> {
+  if (paths.length === 0) {
+    throw new TypeError('fixMacros requires at least one path');
   }
-  return result;
+
+  const args = ['fix', '--json'];
+  for (const symbol of options.symbols ?? []) {
+    args.push('--symbol', symbol);
+  }
+  if (options.dryRun) {
+    args.push('--dry-run');
+  }
+  if (options.onlyErrors) {
+    args.push('--only-errors');
+  }
+  args.push('--', ...paths);
+
+  return runScanner<FixResult>(
+    options.binaryPath ?? getScannerBinaryPath(),
+    args,
+    SUPPORTED_FIX_SCHEMA_VERSION,
+    options.timeout
+  );
 }

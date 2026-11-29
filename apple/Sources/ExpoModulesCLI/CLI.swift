@@ -146,8 +146,11 @@ public enum ScannerCLI {
     if subcommand != .expand && subcommand != .fix && !expandOptions.symbols.isEmpty {
       return .failure(CLIUsageError(message: "--symbol is an option of expand and fix"))
     }
-    if subcommand != .expand && (expandOptions.json || expandOptions.diagnosticsOnly) {
-      return .failure(CLIUsageError(message: "--json and --diagnostics-only are options of expand"))
+    if subcommand != .expand && subcommand != .fix && expandOptions.json {
+      return .failure(CLIUsageError(message: "--json is an option of expand and fix"))
+    }
+    if subcommand != .expand && expandOptions.diagnosticsOnly {
+      return .failure(CLIUsageError(message: "--diagnostics-only is an option of expand"))
     }
     if subcommand != .fix && (dryRun || onlyErrors) {
       return .failure(CLIUsageError(message: "--dry-run and --only-errors are options of fix"))
@@ -199,7 +202,15 @@ public enum ScannerCLI {
         return .failure(CLIUsageError(message: "fix requires at least one path"))
       }
       return .success(
-        .fix(FixOptions(paths: paths, symbols: expandOptions.symbols, dryRun: dryRun, onlyErrors: onlyErrors))
+        .fix(
+          FixOptions(
+            paths: paths,
+            symbols: expandOptions.symbols,
+            dryRun: dryRun,
+            onlyErrors: onlyErrors,
+            json: expandOptions.json
+          )
+        )
       )
     }
   }
@@ -235,11 +246,11 @@ private var usageText: String {
   options (expand and fix):
     --symbol <name>      expand only a type ('MyModule', 'MyModule.Options') or a member
                          ('MyModule.greet'), and use only its diagnostics; repeatable
+    --json               print a JSON report instead of text; exits with 0 also when errors
+                         remain or a file cannot be written
 
   options (expand only):
     --diagnostics-only   print only the diagnostics, followed by a summary
-    --json               print a JSON report with the expansions and diagnostics instead; exits with
-                         0 also when there is an error
 
   options (fix only):
     --dry-run            print the Fix-Its without changing the files

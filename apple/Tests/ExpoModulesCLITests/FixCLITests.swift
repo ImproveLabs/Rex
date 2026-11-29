@@ -314,15 +314,143 @@ struct FixCLITests {
 
   @Test(arguments: [
     ["fix"],
-    ["fix", "--json", "File.swift"],
     ["fix", "--diagnostics-only", "File.swift"],
     ["fix", "--define", "DEBUG", "File.swift"],
     ["expand", "--dry-run", "File.swift"],
     ["expand", "--only-errors", "File.swift"],
     ["scan-packages", "--dry-run", "/tmp"],
+    ["scan-exports", "--json", "/tmp"],
   ])
   func `Rejects the options that fix doesn't take, and the options of fix elsewhere`(arguments: [String]) {
     #expect(ScannerCLI.run(arguments: arguments, expander: replacingExpander([])) == 2)
+  }
+
+  @Test
+  func `fixFiles returns structured applied, skipped, remainingDiagnostics, and writeError`() throws {
+    try withFile("let x = \"a\"\n") { file in
+      let unfixable = ExpansionDiagnostic(
+        id: "test-unfixable",
+        severity: .error,
+        message: "manual fix needed",
+        line: 1,
+        column: 1
+      )
+      let expander = MacroExpander(attributeNames: []) { source, path, _ in
+        var diags: [ExpansionDiagnostic] = [unfixable]
+        if let range = source.range(of: "a") {
+          let offset = source.utf8.distance(from: source.utf8.startIndex, to: range.lowerBound)
+          diags.insert(
+            diagnostic([("Replace 'a'", [ExpansionEdit(offset: offset, original: "a", replacement: "b")])]),
+            at: 0
+          )
+        }
+        return ExpandedFile(file: path, expansions: [], diagnostics: diags)
+      }
+
+      // Dry run simulates applied Fix-Its and remaining diagnostics without writing the file.
+      let dryResult = try fixFiles(
+        options: FixOptions(paths: [file], dryRun: true, json: true),
+        expander: expander
+      ).get()
+      #expect(dryResult.schemaVersion == fixSchemaVersion)
+      #expect(dryResult.dryRun == true)
+      let dryFile = try #require(dryResult.files.first)
+      #expect(dryFile.written == false)
+      #expect(dryFile.applied == [AppliedFixIt(line: 1, column: 1, message: "Replace 'a'")])
+      #expect(dryFile.skipped.isEmpty)
+      #expect(dryFile.remainingDiagnostics == [unfixable])
+      #expect(dryFile.reachedPassLimit == false)
+      #expect(dryFile.writeError == nil)
+      #expect(try String(contentsOfFile: file, encoding: .utf8) == "let x = \"a\"\n")
+
+      // Write failure reports `writeError`, `written == false`, empty `applied` and `skipped`,
+      // `reachedPassLimit == false`, and original diagnostics.
+      let failResult = try fixFiles(options: FixOptions(paths: [file], json: true), expander: expander) {
+        _,
+        _,
+        _ in
+        throw FixWriteError(description: "disk full")
+      }.get()
+      let failFile = try #require(failResult.files.first)
+      #expect(failFile.written == false)
+      #expect(failFile.applied.isEmpty)
+      #expect(failFile.skipped.isEmpty)
+      #expect(failFile.reachedPassLimit == false)
+      #expect(failFile.writeError == "disk full")
+      #expect(failFile.remainingDiagnostics.count == 2)
+
+      // JSON CLI exits 0 even when write fails because the report carries `writeError`.
+      // Run while `file` still contains `"a"` so the write closure is actually invoked.
+      var writeAttempted = false
+      let jsonStatus = Scanner.runFix(options: FixOptions(paths: [file], json: true), expander: expander) {
+        _,
+        _,
+        _ in
+        writeAttempted = true
+        throw FixWriteError(description: "disk full")
+      }
+      #expect(writeAttempted)
+      #expect(jsonStatus == 0)
+
+      // Successful write sets `written == true` and updates the file on disk.
+      let liveResult = try fixFiles(options: FixOptions(paths: [file], json: true), expander: expander).get()
+      let liveFile = try #require(liveResult.files.first)
+      #expect(liveFile.written == true)
+      #expect(liveFile.applied == [AppliedFixIt(line: 1, column: 1, message: "Replace 'a'")])
+      #expect(liveFile.remainingDiagnostics == [unfixable])
+      #expect(try String(contentsOfFile: file, encoding: .utf8) == "let x = \"b\"\n")
+    }
+  }
+
+  @Test
+  func `Final pass probe keeps newly revealed skipped Fix-Its and write failures clear simulated state`() throws {
+    // Pass 1..maxFixPasses increments a counter from 0 to 10; on state 10, only a diagnostic with
+    // two alternative Fix-Its remains (skipped, not applied), so `reachedPassLimit` is false and
+    // `skipped` must reflect the post-pass-10 source.
+    let counterExpander = MacroExpander(attributeNames: []) { source, path, _ in
+      let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard let value = Int(trimmed) else {
+        return ExpandedFile(file: path, expansions: [], diagnostics: [])
+      }
+      if value < maxFixPasses {
+        let next = "\(value + 1)"
+        let fix = diagnostic([
+          ("Increment to \(next)", [ExpansionEdit(offset: 0, original: trimmed, replacement: next)])
+        ])
+        return ExpandedFile(file: path, expansions: [], diagnostics: [fix])
+      }
+      let alternatives = diagnostic([
+        ("Choice A", [ExpansionEdit(offset: 0, original: trimmed, replacement: "A")]),
+        ("Choice B", [ExpansionEdit(offset: 0, original: trimmed, replacement: "B")]),
+      ])
+      return ExpandedFile(file: path, expansions: [], diagnostics: [alternatives])
+    }
+
+    try withFile("0\n") { file in
+      let dryResult = try fixFiles(
+        options: FixOptions(paths: [file], dryRun: true, json: true),
+        expander: counterExpander
+      ).get()
+      let dryFile = try #require(dryResult.files.first)
+      #expect(dryFile.applied.count == maxFixPasses)
+      #expect(dryFile.reachedPassLimit == false)
+      #expect(dryFile.skipped.map(\.message) == ["Choice A", "Choice B"])
+      #expect(dryFile.remainingDiagnostics.count == 1)
+
+      // When writing fails, `skipped` and `reachedPassLimit` revert to match the unchanged file.
+      let failResult = try fixFiles(options: FixOptions(paths: [file], json: true), expander: counterExpander) {
+        _,
+        _,
+        _ in
+        throw FixWriteError(description: "read-only")
+      }.get()
+      let failFile = try #require(failResult.files.first)
+      #expect(failFile.written == false)
+      #expect(failFile.applied.isEmpty)
+      #expect(failFile.skipped.isEmpty)
+      #expect(failFile.reachedPassLimit == false)
+      #expect(failFile.writeError == "read-only")
+    }
   }
 
   @Test

@@ -1086,14 +1086,14 @@ private func unconvertibleFreeFormError(for type: String) -> JSDiagnosticMessage
   )
 }
 
-private struct JSDiagnosticMessage: DiagnosticMessage {
+private struct JSDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity
 
   init(_ message: String, id: String, severity: DiagnosticSeverity) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
     self.severity = severity
   }
 }

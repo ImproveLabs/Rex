@@ -1,7 +1,7 @@
 <p>
   <a href="https://docs.expo.dev/modules/">
     <img
-      src=".github/resources/expo-modules-macros.svg"
+      src="https://raw.githubusercontent.com/expo/expo-modules-macros/main/.github/resources/expo-modules-macros.svg"
       alt="expo-modules-macros"
       height="64" />
   </a>
@@ -96,15 +96,17 @@ options (scan-packages only):
 
 options (expand and fix):
   --symbol <name>      only a type ('MyModule', 'MyModule.Options') or a member ('MyModule.greet'); repeatable
+  --json               a JSON report instead of text
 
 options (expand only):
   --diagnostics-only   only the diagnostics, followed by a summary
-  --json               a JSON report instead of text
 
 options (fix only):
   --dry-run            print the Fix-Its without changing the files
   --only-errors        apply only the Fix-Its of errors, not those of warnings
 ```
+
+The package also exposes an `expo-modules-macros` binary (`npx expo-modules-macros <subcommand> ...`) that resolves the right platform executable and forwards CLI arguments without accidentally starting the plugin server when called with no arguments.
 
 `scan-modules` is a deprecated alias of `scan-packages`, and `scanModules()` of `scanPackages()` in the TypeScript wrapper.
 
@@ -129,7 +131,7 @@ A file is always expanded and keeps its path as it was passed. A directory is wa
 
 With `--symbol`, only the diagnostics inside those declarations are printed.
 
-With `--json`, `expand` prints an `ExpandResult` with its own `schemaVersion`, and the exit code is `0` also with error diagnostics, because the report holds them. A missing path, a file that isn't Swift, or a symbol that no file declares is a usage error (`2`) in both modes.
+With `--json`, `expand` prints an `ExpandResult` with its own `schemaVersion`, and the exit code is `0` also with error diagnostics, because the report holds them. Structured Expo macro diagnostics include a stable `id` field (omitted for syntax errors and untyped messages). A missing path, a file that isn't Swift, or a symbol that no file declares is a usage error (`2`) in both modes.
 
 The macros only read the syntax tree, so the expansion is what the compiler gets, with three differences:
 
@@ -159,18 +161,19 @@ Each applied Fix-It is printed to stdout as `<file>:<line>:<column>: fix-it: <me
 
 `fix` writes a file only when it still has the contents that `fix` read, so it doesn't overwrite a change saved meanwhile. It writes the file in place, so on macOS and Linux, symbolic and hard links, permissions, the owner, extended attributes and ACLs stay, and a read-only file isn't written. When a write fails, `fix` writes the original contents back and reports whether the file is unchanged; when that fails too, it saves them to a file in the temporary directory and names it. A file that can't be written is reported, and the other files are still fixed. A UTF-8 byte order mark is kept.
 
-The exit code is `0` also when a Fix-It is skipped or errors remain, `1` when a file can't be written, and `2` for an input that `expand` doesn't take.
+With `--json`, `fix` prints a `FixResult` with its own `schemaVersion`, reporting the applied Fix-Its, skipped Fix-Its, remaining diagnostics (after the last pass), and any per-file `writeError`. The exit code is `0` in `--json` mode also when a Fix-It is skipped, errors remain, or a file can't be written, because the report carries those details. In text mode, the exit code is `0` also when a Fix-It is skipped or errors remain, and `1` when a file can't be written. In both modes, `2` is returned for an input that `expand` doesn't take.
 
 # TypeScript wrapper
 
 Node consumers can call the scanner through this package instead of locating the binary and shelling out themselves:
 
 ```ts
-import { expandMacros, scanPackages, scanExports } from 'expo-modules-macros';
+import { expandMacros, fixMacros, scanPackages, scanExports } from 'expo-modules-macros';
 
 const { modules, warnings } = await scanPackages(['ios/'], { defines: ['DEBUG'], timeout: 30_000 });
 const { exports } = await scanExports(['ios/']);
 const { files } = await expandMacros(['ios/HapticsModule.swift'], { symbols: ['HapticsModule.impactAsync'] });
+const { files: fixed } = await fixMacros(['ios/'], { dryRun: true });
 ```
 
 The binary is a compiled executable, so each call still spawns a process. What the wrapper owns is the part consumers would otherwise duplicate: resolving the shipped binary, building the arguments, parsing the JSON, checking `schemaVersion`, and turning a non-zero exit or an exceeded `timeout` into a `ScannerError`. The result types are hand-written mirrors of the Swift `Codable` types, which is what the version check guards against drifting.
@@ -216,11 +219,11 @@ swift build
 swift test
 ```
 
-The scripts and the TypeScript wrapper use [pnpm](https://pnpm.io), at the version in `packageManager` in `package.json`. Run `pnpm install` to install the TypeScript dependencies, and `pnpm run typecheck` to check the wrapper.
+The scripts and the TypeScript wrapper use [pnpm](https://pnpm.io), at the version in `packageManager` in `package.json`. Run `pnpm install` to install the TypeScript dependencies, `pnpm run typecheck` to check the wrapper, `pnpm test` to build and run the Node tests, and `pnpm run check` to run the full local validation suite (portability lint, formatting lint, Swift build and tests, macro compile check on macOS, TypeScript checks and tests, and `check-scan.js` against the debug binary).
 
 The Swift sources are formatted with [swift-format](https://github.com/swiftlang/swift-format), using the same configuration (`.swift-format`) as the `expo/expo` repository. `pnpm run swift:format` formats the `.swift` files that Git tracks or doesn't ignore in place, and `pnpm run swift:lint` checks them without changes, as CI does.
 
-The scripts run the `swift-format` on `PATH`, or on macOS the one in the selected Xcode when there is none on `PATH`. CI uses swift-format `604.0.0`, which can format differently from the one in Xcode. To get the version that CI uses, build it from source:
+The scripts run the `swift-format` on `PATH`, or on macOS the one in the selected Xcode when there is none on `PATH`, and warn when its version differs from CI's pinned `SWIFT_FORMAT_VERSION` (`604.0.0`). To get the version that CI uses, build it from source:
 
 ```sh
 git clone --depth 1 --branch 604.0.0 https://github.com/swiftlang/swift-format.git /tmp/swift-format
@@ -233,7 +236,7 @@ Then add `~/.local/bin` to `PATH`.
 
 `pnpm run build` runs `scripts/build.js`, which builds the release binary, the `ExpoModulesMacrosTool` executable, with SwiftPM's native build system.
 
-- On macOS, it builds for arm64 and x86_64, merges the slices into `apple/ExpoModulesMacros` with `lipo`, strips it, and verifies both slices are present. SwiftPM only builds macro tools for the host architecture, so the x86_64 slice is produced by running the toolchain under Rosetta; the script installs Rosetta if it is missing.
+- On macOS, it builds for arm64 and x86_64, merges the slices into `apple/ExpoModulesMacros` with `lipo`, strips it, and verifies both slices are present. SwiftPM only builds macro tools for the host architecture, so the x86_64 slice is produced by running the toolchain under Rosetta; the script installs Rosetta if it is missing. Pass `--require-universal` (as CI and Publish do) to fail immediately when either architecture cannot be built; without it, local builds warn and fall back to the available architecture.
 - On Windows, it builds for the host architecture only, with the Swift runtime linked in statically and without debug info, and writes `platforms/win32-<arch>/ExpoModulesMacros.exe` (`x64` or `arm64`, as Node's `process.arch` names them), the file that the package for that architecture publishes. It strips the executable with `llvm-strip` from the Swift toolchain and checks the architecture in its header.
 - On Linux, it also builds for the host architecture only, with the Swift runtime linked in statically, and writes `platforms/linux-<arch>/ExpoModulesMacros`. It strips the executable with `strip` and checks the architecture in its ELF header. The executable needs the glibc version of the machine it's built on or a newer one, so CI and the Publish workflow build it in the `swift:6.4.0-rhel-ubi9` image (Red Hat UBI 9, glibc 2.34).
 
@@ -243,7 +246,7 @@ The macOS binary is committed to the repository. The Windows and Linux binaries 
 
 The **Publish** workflow is manual (`workflow_dispatch`) and takes a release type. It bumps the version, builds the universal binary, and publishes to npm through OIDC trusted publishing. The commit, tag and GitHub release are created only after the publish succeeds, so a failed build leaves the branch untouched.
 
-Windows and Linux jobs (x64 and arm64 for each) build their binaries first. Verify jobs then install each binary from its packed package and scan through the TypeScript wrapper with `scripts/check-scan.js`, on Windows runners without Swift and, for Linux, in the Ubuntu 22.04, Debian 12 and Amazon Linux 2023 images. The publish job does the same for the macOS binary, so a failed check stops the release before anything is published. After the version bump, `scripts/set-platform-versions.js` gives the packages in `platforms/` the same version and lists them in this package's `optionalDependencies` with that exact version. The workflow publishes the four platform packages before `expo-modules-macros`, so this package is never on npm without them. Each package needs trusted publishing configured on npmjs.com for the Publish workflow.
+Windows and Linux jobs (x64 and arm64 for each) build their binaries first. Verify jobs then install each binary from its packed package, check plugin-server (`< /dev/null` or `< NUL`) and `--help` execution, and scan through the TypeScript wrapper with `scripts/check-scan.js`, on Windows runners without Swift and, for Linux, in the Ubuntu 22.04, Debian 12 and Amazon Linux 2023 images. The publish job builds the macOS binary with `--require-universal` and checks both universal slices, plugin-server and `--help` execution, and `scripts/check-scan.js`, so a failed check stops the release before anything is published. After the version bump, `scripts/set-platform-versions.js` gives the packages in `platforms/` the same version and lists them in this package's `optionalDependencies` with that exact version. The workflow publishes the four platform packages before `expo-modules-macros`, so this package is never on npm without them. Each package needs trusted publishing configured on npmjs.com for the Publish workflow.
 
 Prerelease versions (`prepatch`, `preminor`, `premajor`, `prerelease`) are published with the `next` dist-tag, and the others with `latest`. With **Dry run** checked, the workflow builds everything and runs `npm publish --dry-run` for the five packages, but doesn't publish, commit, tag or create a release. Use it to check a change to the workflow.
 

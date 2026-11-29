@@ -54,7 +54,11 @@ struct TupleTypeAliases {
 
   func resolving(_ parameter: ExportedParameter) -> ExportedParameter {
     var resolvedParameter = parameter
-    resolvedParameter.type = resolving(parameter.type)
+    let resolvedType = resolving(parameter.type)
+    resolvedParameter.type = resolvedType
+    if case .optional = resolvedType {
+      resolvedParameter.isOptional = true
+    }
     return resolvedParameter
   }
 }

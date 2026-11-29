@@ -155,6 +155,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm add --save-optional (Join-Path $env:RUNNER_TEMP $pack[0].filename)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = (Resolve-Path "node_modules/@expo/modules-macros-win32-${{ matrix.arch }}/ExpoModulesMacros.exe").Path
+          cmd /c "`"$exe`" < NUL"
+          if ($LASTEXITCODE -ne 0) { throw "The plugin server exited with $LASTEXITCODE" }
+          & $exe --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "The scanner CLI exited with $LASTEXITCODE" }
           pnpm run build:ts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/check-scan.js .
@@ -210,10 +215,12 @@ jobs:
       - name: Scan on each distribution
         run: |
           node_dir="$(dirname "$(dirname "$(command -v node)")")"
+          tool="./node_modules/@expo/modules-macros-linux-${{ matrix.arch }}/ExpoModulesMacros"
           for image in ubuntu:22.04 debian:12 amazonlinux:2023; do
             echo "::group::$image"
             run=(docker run --rm -v "$PWD:/work:ro" -v "$node_dir:/node:ro" -w /work "$image")
             "${run[@]}" getconf GNU_LIBC_VERSION
+            "${run[@]}" sh -c '"$1" < /dev/null && "$1" --help > /dev/null' _ "$tool"
             "${run[@]}" /node/bin/node scripts/check-scan.js .
             echo "::endgroup::"
           done
@@ -225,6 +232,7 @@ jobs:
     # from the build-windows and build-linux jobs.
     # The package declares swift-tools-version 6.2, which requires Xcode 26+.
     runs-on: macos-26
+    timeout-minutes: 45
     permissions:
       # Required for npm trusted publishing (OIDC) and provenance.
       id-token: write
@@ -297,14 +305,24 @@ jobs:
         run: pnpm install
 
       - name: Build release tool
-        # Runs scripts/build.js: builds the release plugin binary,
-        # copies it to apple/ExpoModulesMacros, and strips it.
-        run: pnpm run build
+        # Runs scripts/build.js with `--require-universal`: builds the universal
+        # (arm64 + x86_64) release plugin binary, copies it to apple/ExpoModulesMacros,
+        # and strips it.
+        run: node scripts/build.js --require-universal
 
       - name: Verify the macOS tool
-        # Scans through the TypeScript wrapper, which must find the binary in `apple/`, before
-        # anything is published. The verify-windows and verify-linux jobs check the other binaries.
+        # Checks both universal slices, plugin-server and CLI modes, and scans through the
+        # TypeScript wrapper, which must find the binary in `apple/`, before anything is published.
+        # The verify-windows and verify-linux jobs check the other binaries.
         run: |
+          archs="$(lipo -archs apple/ExpoModulesMacros)"
+          echo "Architectures: $archs"
+          case "$archs" in *arm64*) ;; *) echo "Missing arm64 slice"; exit 1;; esac
+          case "$archs" in *x86_64*) ;; *) echo "Missing x86_64 slice"; exit 1;; esac
+          arch -arm64 apple/ExpoModulesMacros < /dev/null
+          arch -x86_64 apple/ExpoModulesMacros < /dev/null
+          arch -arm64 apple/ExpoModulesMacros --help > /dev/null
+          arch -x86_64 apple/ExpoModulesMacros --help > /dev/null
           pnpm run build:ts
           node scripts/check-scan.js .
 

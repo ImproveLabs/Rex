@@ -545,6 +545,167 @@ struct ExpandTests {
     #expect(member.source.contains("extension `MyModule` {"))
     #expect(member.source.contains("func greet() {}"))
   }
+
+  @Test
+  func `Loads skipped plain-class files for ExpandHints in expandFiles`() throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appendingPathComponent(
+      "macros-expand-plain-\(ProcessInfo.processInfo.globallyUniqueString)"
+    )
+    defer { try? fileManager.removeItem(at: root) }
+    try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+
+    try "@JSClass\nopen class Shape {}\n".write(
+      to: root.appendingPathComponent("Shape.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "open class Intermediate: Shape {}\n".write(
+      to: root.appendingPathComponent("Intermediate.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "@JSClass\npublic final class Circle: Intermediate {}\n".write(
+      to: root.appendingPathComponent("Circle.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "open class SharedBridge: SharedObject {}\n".write(
+      to: root.appendingPathComponent("SharedBridge.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "@JSClass\npublic final class BadSub: SharedBridge {}\n".write(
+      to: root.appendingPathComponent("BadSub.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "open class ConformingSharedBridge: SharedBridge, AnyJavaScriptClass {}\n".write(
+      to: root.appendingPathComponent("ConformingSharedBridge.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "@JSClass\npublic final class BadConformingSub: ConformingSharedBridge {}\n".write(
+      to: root.appendingPathComponent("BadConformingSub.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+
+    let files = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: .default).get().files
+    // Plain-class files are loaded for hints only, not emitted in expanded output.
+    #expect(
+      !files.contains {
+        $0.file.hasSuffix("Intermediate.swift") || $0.file.hasSuffix("SharedBridge.swift")
+          || $0.file.hasSuffix("ConformingSharedBridge.swift")
+      }
+    )
+    let circleExpansion = try #require(files.first { $0.file.hasSuffix("Circle.swift") }?.expansions.only)
+    #expect(circleExpansion.source.contains("public override class var _jsName"))
+    #expect(!circleExpansion.source.contains("extension Circle"))
+
+    let badSubFile = try #require(files.first { $0.file.hasSuffix("BadSub.swift") })
+    #expect(badSubFile.diagnostics.contains { $0.message.hasPrefix("A @JSClass class can't be a shared object") })
+
+    let badConformingSubFile = try #require(files.first { $0.file.hasSuffix("BadConformingSub.swift") })
+    #expect(
+      badConformingSubFile.diagnostics.contains {
+        $0.message.hasPrefix("A @JSClass class can't be a shared object")
+      }
+    )
+  }
+
+  @Test
+  func `Recognizes direct AnyJavaScriptClass conformance and compositions in expandHints`() throws {
+    let source = """
+      open class ManualRoot: AnyJavaScriptClass {}
+
+      @JSClass
+      public final class SubOfManual: ManualRoot {}
+
+      @JSClass
+      open class DirectJSRoot: AnyJavaScriptClass {}
+
+      open class ComposedShared: NSObject, (AnySharedObject & Sendable) {}
+
+      @JSClass
+      public final class SubOfComposedShared: ComposedShared {}
+      """
+    let result = expandMacros(source: source, file: "Hints.swift", symbols: [])
+    let expansion = try #require(result.expansions.only)
+    // `SubOfManual` inherits `AnyJavaScriptClass` from `ManualRoot`, so it is a subclass, not a shared object.
+    #expect(expansion.source.contains("public override class var _jsName: String {\n    \"SubOfManual\""))
+    #expect(!expansion.source.contains("extension SubOfManual"))
+    // `DirectJSRoot` conforms directly to `AnyJavaScriptClass`, so it remains a root.
+    #expect(expansion.source.contains("nonisolated open class var _jsName: String {\n    \"DirectJSRoot\""))
+    // `SubOfComposedShared` inherits from a shared object through a protocol composition.
+    let reported = result.diagnostics.filter { $0.message.hasPrefix("A @JSClass class can't be a shared object") }
+    #expect(reported.map(\.line) == [11])
+  }
+
+  @Test
+  func `Filters --symbol diagnostics by exact source offset when two declarations share a line`() throws {
+    let source = """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS(.concurrent) func first() {}; @JS(.concurrent) func second() {}
+      }
+      """
+    let firstDiags = expandMacros(source: source, file: "f.swift", symbols: ["MyModule.first"]).diagnostics
+    #expect(firstDiags.count == 1)
+    #expect(firstDiags.first?.column == 3)
+
+    let secondDiags = expandMacros(source: source, file: "f.swift", symbols: ["MyModule.second"]).diagnostics
+    #expect(secondDiags.count == 1)
+    #expect(secondDiags.first?.column == 37)
+  }
+
+  @Test
+  func `Expanding --symbol Type.init in an extension does not dump the unpruned primary type`() throws {
+    let source = """
+      @Record
+      struct Options {
+        var name: String = ""
+        var count: Int = 0
+      }
+
+      extension Options {
+        init(custom: Int) {
+          self.count = custom
+        }
+      }
+      """
+    let expansion = try #require(
+      expandMacros(source: source, file: "Options.swift", symbols: ["Options.init"]).expansions.only
+    )
+    #expect(expansion.source.contains("extension Options {"))
+    #expect(expansion.source.contains("init(custom: Int)"))
+    #expect(!expansion.source.contains("struct Options {"))
+    #expect(!expansion.source.contains("extension Options: nonisolated Record"))
+  }
+
+  @Test
+  func `Includes stable diagnostic IDs for Expo macro diagnostics and omits them for syntax errors`() throws {
+    let source = """
+      @ExpoModule
+      final class MyModule: Module {
+        @JS(.concurrent)
+        func load() -> Int { 1 }
+
+        @Record
+        enum Wrong { case a }
+      }
+      """
+    let diagnostics = expandMacros(source: source, file: "f.swift", symbols: []).diagnostics
+    let byMessage = Dictionary(uniqueKeysWithValues: diagnostics.map { ($0.message, $0) })
+    #expect(diagnostics.contains { $0.id == "expomodule-class-not-public" })
+    #expect(diagnostics.contains { $0.id == "js-concurrent-requires-async" })
+    // Plain `MacroExpansionErrorMessage` has no custom Expo diagnostic ID.
+    #expect(byMessage["@Record can only be applied to a struct or class"]?.id == nil)
+
+    let syntaxDiags = expandMacros(source: "struct S {\n  func f( {}\n}\n", file: "f.swift", symbols: []).diagnostics
+    #expect(!syntaxDiags.isEmpty)
+    #expect(syntaxDiags.allSatisfy { $0.id == nil })
+  }
 }
 
 @Suite("fix")
@@ -886,6 +1047,58 @@ struct FixTests {
     let fixedSub = try String(contentsOf: subFile, encoding: .utf8)
     #expect(fixedSub.contains("public final class Circle: Shape {"))
     #expect(fixedSub.contains("func area() async -> Double { 1 }"))
+  }
+
+  @Test
+  func `Preserves skipped plain-class ExpandHints across fix passes and respects same-line --symbol`() throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appendingPathComponent(
+      "macros-fix-plain-\(ProcessInfo.processInfo.globallyUniqueString)"
+    )
+    defer { try? fileManager.removeItem(at: root) }
+    try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+
+    try "@JSClass\nopen class Shape {\n  @JS init() {}\n}\n".write(
+      to: root.appendingPathComponent("Shape.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "open class PlainBridge: Shape {}\n".write(
+      to: root.appendingPathComponent("PlainBridge.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    let subFile = root.appendingPathComponent("Circle.swift")
+    try """
+    @JSClass
+    final class Circle: PlainBridge {
+      @JS(.concurrent) func first() {}; @JS(.concurrent) func second() {}
+    }
+
+    """.write(to: subFile, atomically: true, encoding: .utf8)
+
+    var circleHintsPerPass: [Bool] = []
+    let spyExpander = MacroExpander(
+      attributeNames: Set(ProvidedMacro.all.map(\.name)),
+      expand: { source, file, symbols in
+        if file.hasSuffix("Circle.swift") {
+          circleHintsPerPass.append(ExpandHints.current?.jsSubclassNames.contains("Circle") == true)
+        }
+        return expandMacros(source: source, file: file, symbols: symbols)
+      },
+      expandTree: { tree, file, symbols in
+        if file.hasSuffix("Circle.swift") {
+          circleHintsPerPass.append(ExpandHints.current?.jsSubclassNames.contains("Circle") == true)
+        }
+        return expandMacros(tree: tree, file: file, symbols: symbols)
+      }
+    )
+
+    #expect(ScannerCLI.run(arguments: ["fix", "--symbol", "Circle.second", root.path], expander: spyExpander) == 0)
+    #expect(circleHintsPerPass == [true, true])
+
+    let fixedSub = try String(contentsOf: subFile, encoding: .utf8)
+    #expect(fixedSub.contains("@JS(.concurrent) func first() {}; @JS(.concurrent) func second() async {}"))
   }
 
   private func withFile(_ source: String, _ body: (_ file: String) throws -> Void) throws {

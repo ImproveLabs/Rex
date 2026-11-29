@@ -679,14 +679,14 @@ private func unusableInitializerDiagnostic(
   return Diagnostic(node: node, message: message, fixIts: [fixIt])
 }
 
-private struct ViewPropsDiagnosticMessage: DiagnosticMessage {
+private struct ViewPropsDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
-  let diagnosticID: MessageID
+  let id: String
   let severity: DiagnosticSeverity
 
   init(_ message: String, id: String, severity: DiagnosticSeverity = .error) {
     self.message = message
-    self.diagnosticID = MessageID(domain: "ExpoModulesMacros", id: id)
+    self.id = id
     self.severity = severity
   }
 }

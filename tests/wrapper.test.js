@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const fs = require('node:fs');
 const Module = require('node:module');
 const os = require('node:os');
 const path = require('node:path');
@@ -87,6 +88,14 @@ function makeExpandPayload(schemaVersion = wrapper.SUPPORTED_EXPAND_SCHEMA_VERSI
   };
 }
 
+function makeFixPayload(schemaVersion = wrapper.SUPPORTED_FIX_SCHEMA_VERSION) {
+  return {
+    schemaVersion,
+    dryRun: false,
+    files: [],
+  };
+}
+
 describe('input validation', () => {
   it('rejects empty paths with TypeError for every entry point', async () => {
     await assert.rejects(() => wrapper.scanPackages([]), {
@@ -104,6 +113,10 @@ describe('input validation', () => {
     await assert.rejects(() => wrapper.expandMacros([]), {
       name: 'TypeError',
       message: 'expandMacros requires at least one path',
+    });
+    await assert.rejects(() => wrapper.fixMacros([]), {
+      name: 'TypeError',
+      message: 'fixMacros requires at least one path',
     });
   });
 
@@ -212,6 +225,37 @@ describe('flag forwarding and -- separator', () => {
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0].args, ['expand', '--json', '--', 'File.swift']);
   });
+
+  it('forwards fixMacros symbols, dryRun, onlyErrors, and paths after --', async (t) => {
+    const payload = makeFixPayload();
+    const calls = mockExecFile(t, (_call, callback) => {
+      callback(null, JSON.stringify(payload), '');
+    });
+
+    const result = await wrapper.fixMacros(['-weird.swift', '--help'], {
+      symbols: ['MyModule.load'],
+      dryRun: true,
+      onlyErrors: true,
+      binaryPath: '/custom/ExpoModulesMacros',
+      timeout: 3000,
+    });
+
+    assert.deepEqual(result, payload);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].args, [
+      'fix',
+      '--json',
+      '--symbol',
+      'MyModule.load',
+      '--dry-run',
+      '--only-errors',
+      '--',
+      '-weird.swift',
+      '--help',
+    ]);
+    assert.equal(calls[0].options.timeout, 3000);
+    assert.equal(calls[0].stdinEnded, true);
+  });
 });
 
 describe('ScannerError handling', () => {
@@ -266,6 +310,26 @@ describe('ScannerError handling', () => {
         arch: 'x64',
         binaryPath: '/missing/freebsd/ExpoModulesMacros',
         expectedSubstrings: ['/missing/freebsd/ExpoModulesMacros', 'No binary is built for freebsd'],
+      },
+      {
+        platform: 'linux',
+        arch: 'riscv64',
+        binaryPath: '/missing/linux-riscv64/ExpoModulesMacros',
+        expectedSubstrings: [
+          '/missing/linux-riscv64/ExpoModulesMacros',
+          'No binary is built for linux riscv64',
+          'Linux x64 and arm64 with glibc',
+        ],
+      },
+      {
+        platform: 'win32',
+        arch: 'ia32',
+        binaryPath: 'C:\\missing\\win32-ia32\\ExpoModulesMacros.exe',
+        expectedSubstrings: [
+          'C:\\missing\\win32-ia32\\ExpoModulesMacros.exe',
+          'No binary is built for win32 ia32',
+          'Windows x64 and arm64',
+        ],
       },
     ];
 
@@ -390,6 +454,93 @@ describe('ScannerError handling', () => {
       }
     );
   });
+
+  it('preserves error.message alongside stderr warnings when exitCode is null', async (t) => {
+    mockExecFile(t, (_call, callback) => {
+      const error = Object.assign(new Error('stdout maxBuffer length exceeded'), {
+        code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+      });
+      callback(error, '', 'warning: could not read Unreadable.swift\n');
+    });
+
+    await assert.rejects(
+      () => wrapper.scanPackages(['/tmp'], { binaryPath: '/tools/ExpoModulesMacros' }),
+      (error) => {
+        assert.ok(error instanceof wrapper.ScannerError);
+        assert.equal(error.exitCode, null);
+        assert.ok(error.message.includes('stdout maxBuffer length exceeded'));
+        assert.ok(error.message.includes('warning: could not read Unreadable.swift'));
+        return true;
+      }
+    );
+  });
+
+  it('reports signal termination without leaking argv or duplicating stderr', async (t) => {
+    mockExecFile(t, (_call, callback) => {
+      const error = Object.assign(
+        new Error('Command failed: /tools/ExpoModulesMacros scan-packages -- /secret/pkg\nwarning: boom\n'),
+        { code: null, signal: 'SIGSEGV' }
+      );
+      callback(error, '', 'warning: boom\n');
+    });
+
+    await assert.rejects(
+      () => wrapper.scanPackages(['/secret/pkg'], { binaryPath: '/tools/ExpoModulesMacros' }),
+      (error) => {
+        assert.ok(error instanceof wrapper.ScannerError);
+        assert.equal(error.exitCode, null);
+        assert.equal(
+          error.message,
+          '`ExpoModulesMacros scan-packages` failed: terminated by signal SIGSEGV\nwarning: boom'
+        );
+        assert.ok(!error.message.includes('/secret/pkg'));
+        return true;
+      }
+    );
+  });
+
+  it('explains glibc requirement when ENOENT occurs for an existing binary on Linux', async (t) => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-macros-musl-'));
+    const existingBinary = path.join(tempDir, 'ExpoModulesMacros');
+    fs.writeFileSync(existingBinary, 'fake-elf');
+    t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
+
+    withPlatform(t, 'linux', 'x64');
+    mockExecFile(t, (_call, callback) => {
+      const error = Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' });
+      callback(error, '', '');
+    });
+
+    await assert.rejects(
+      () => wrapper.scanPackages(['/tmp'], { binaryPath: existingBinary }),
+      (error) => {
+        assert.ok(error instanceof wrapper.ScannerError);
+        assert.ok(error.message.includes('glibc 2.34'));
+        assert.ok(error.message.includes('musl'));
+        return true;
+      }
+    );
+  });
+
+  it('throws ScannerError when JSON output is not an object or lacks numeric schemaVersion', async (t) => {
+    for (const raw of ['null', '[]', '"text"', '{}', '{"schemaVersion":"2"}', '{"schemaVersion":1.5}']) {
+      await t.test(`payload ${raw}`, async (subtest) => {
+        mockExecFile(subtest, (_call, callback) => {
+          callback(null, raw, 'stderr note\n');
+        });
+
+        await assert.rejects(
+          () => wrapper.scanPackages(['/tmp'], { binaryPath: '/tools/ExpoModulesMacros' }),
+          (error) => {
+            assert.ok(error instanceof wrapper.ScannerError);
+            assert.equal(error.exitCode, null);
+            assert.equal(error.stderr, 'stderr note\n');
+            return true;
+          }
+        );
+      });
+    }
+  });
 });
 
 describe('ScannerSchemaVersionError handling', () => {
@@ -443,6 +594,24 @@ describe('ScannerSchemaVersionError handling', () => {
         assert.equal(error.command, 'expand');
         assert.equal(error.found, found);
         assert.equal(error.expected, wrapper.SUPPORTED_EXPAND_SCHEMA_VERSION);
+        return true;
+      }
+    );
+  });
+
+  it('throws for fixMacros schema mismatch', async (t) => {
+    const found = wrapper.SUPPORTED_FIX_SCHEMA_VERSION + 1;
+    mockExecFile(t, (_call, callback) => {
+      callback(null, JSON.stringify(makeFixPayload(found)), '');
+    });
+
+    await assert.rejects(
+      () => wrapper.fixMacros(['File.swift'], { binaryPath: '/tools/ExpoModulesMacros' }),
+      (error) => {
+        assert.ok(error instanceof wrapper.ScannerSchemaVersionError);
+        assert.equal(error.command, 'fix');
+        assert.equal(error.found, found);
+        assert.equal(error.expected, wrapper.SUPPORTED_FIX_SCHEMA_VERSION);
         return true;
       }
     );
@@ -512,5 +681,74 @@ describe('getScannerBinaryPath', () => {
       wrapper.getScannerBinaryPath(),
       path.join(repoRoot, 'platforms', 'win32-arm64', 'ExpoModulesMacros.exe')
     );
+  });
+});
+
+describe('bin CLI wrapper (build/cli.js)', () => {
+  const cliPath = path.join(repoRoot, 'build', 'cli.js');
+
+  it('starts with a node shebang and is executable on POSIX', () => {
+    const firstLine = fs.readFileSync(cliPath, 'utf8').split('\n')[0];
+    assert.equal(firstLine, '#!/usr/bin/env node');
+    if (process.platform !== 'win32') {
+      assert.notEqual(fs.statSync(cliPath).mode & 0o111, 0);
+    }
+  });
+
+  it('prints usage and exits 2 on zero args without hanging in plugin server mode', () => {
+    // Only run end-to-end when the host binary is present.
+    if (!fs.existsSync(wrapper.getScannerBinaryPath())) {
+      return;
+    }
+    const result = childProcess.spawnSync(process.execPath, [cliPath], {
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /usage:/);
+  });
+
+  it('propagates binary non-zero exit status and signal on zero args instead of returning 2', (t) => {
+    if (process.platform === 'win32') {
+      return;
+    }
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-macros-cli-fail-'));
+    const fakeExitBin = path.join(tempDir, 'ExpoModulesMacros-exit');
+    const fakeSignalBin = path.join(tempDir, 'ExpoModulesMacros-signal');
+    fs.writeFileSync(fakeExitBin, '#!/bin/sh\necho "missing glibc" >&2\nexit 127\n', { mode: 0o755 });
+    fs.writeFileSync(fakeSignalBin, '#!/bin/sh\nkill -TERM $$\n', { mode: 0o755 });
+    t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
+
+    const runWithFakeBinary = (fakeBin) =>
+      childProcess.spawnSync(
+        process.execPath,
+        [
+          '-e',
+          'const [binMod, fakeBin, cli] = process.argv.slice(1); require(binMod).getScannerBinaryPath = () => fakeBin; process.argv = [process.execPath, cli]; require(cli);',
+          path.join(repoRoot, 'build', 'binary.js'),
+          fakeBin,
+          cliPath,
+        ],
+        { encoding: 'utf8', timeout: 15_000 }
+      );
+
+    const exitResult = runWithFakeBinary(fakeExitBin);
+    assert.equal(exitResult.status, 127);
+    assert.match(exitResult.stderr, /missing glibc/);
+
+    const signalResult = runWithFakeBinary(fakeSignalBin);
+    assert.equal(signalResult.status, 128 + os.constants.signals.SIGTERM);
+  });
+
+  it('forwards --help and exits 0', () => {
+    if (!fs.existsSync(wrapper.getScannerBinaryPath())) {
+      return;
+    }
+    const result = childProcess.spawnSync(process.execPath, [cliPath, '--help'], {
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /usage:/);
   });
 });

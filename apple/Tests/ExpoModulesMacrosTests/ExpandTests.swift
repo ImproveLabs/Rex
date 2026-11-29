@@ -31,7 +31,7 @@ struct ExpandTests {
     #expect(result.diagnostics.isEmpty)
     let expansion = try #require(result.expansions.only)
     #expect(expansion.symbol == nil)
-    #expect(expansion.source.contains("public static let _jsName = \"MyModule\""))
+    #expect(expansion.source.contains("nonisolated public static let _jsName = \"MyModule\""))
     #expect(expansion.source.contains("object.setProperty(\"greet\")"))
     #expect(expansion.source.contains("object.setProperty(\"add\")"))
     #expect(expansion.source.contains("extension MyModule.Options: nonisolated Record {"))

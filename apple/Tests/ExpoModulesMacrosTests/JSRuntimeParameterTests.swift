@@ -60,7 +60,7 @@ struct JSRuntimeParameterTests {
           @JavaScriptActor
           func makeFunction(_ name: String, in runtime: borrowing JavaScriptRuntime) -> JavaScriptFunction {}
 
-          public static let _jsName = "HostModule"
+          nonisolated public static let _jsName = "HostModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -99,7 +99,7 @@ struct JSRuntimeParameterTests {
           @JavaScriptActor
           func install(_ name: String, global: Bool = false, runtime: borrowing JavaScriptRuntime) {}
 
-          public static let _jsName = "HostModule"
+          nonisolated public static let _jsName = "HostModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -197,7 +197,7 @@ struct JSRuntimeParameterTests {
           @JavaScriptActor
           func observe(_ listener: @escaping (String) -> Void, in runtime: borrowing JavaScriptRuntime) {}
 
-          public static let _jsName = "HostModule"
+          nonisolated public static let _jsName = "HostModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {

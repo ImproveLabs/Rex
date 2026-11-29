@@ -1884,7 +1884,7 @@ struct RecordMacroTests {
             let field0 = try object.withUnownedProperty(_propNames._name0) { `defaultJSValue` in
               return `defaultJSValue`.isUndefined() ? 0 : try Int.decode(`defaultJSValue`, in: runtime)
             }
-            return Self(`default`: field0)
+            return Self(default: field0)
           }
 
           @JavaScriptActor
@@ -2477,7 +2477,7 @@ struct RecordMacroTests {
               }
               return try String.decode(`classJSValue`, in: runtime)
             }
-            return Self(`default`: field0, `class`: field1)
+            return Self(default: field0, class: field1)
           }
 
           @JavaScriptActor
@@ -3687,6 +3687,124 @@ struct RecordMacroTests {
           column: 15
         )
       ]
+    )
+  }
+
+  @Test
+  func `Escaped inout, underscore, and non-ASCII raw identifiers keep backticks in call labels`() {
+    assertExpansion(
+      """
+      @Record
+      struct SpecialLabels {
+        var `inout`: Int = 0
+        var `_`: Int = 1
+        var `x²`: Int = 2
+      }
+      """,
+      expandedSource: """
+        struct SpecialLabels {
+          var `inout`: Int = 0
+          var `_`: Int = 1
+          var `x²`: Int = 2
+
+          nonisolated public init() {
+          }
+
+          nonisolated public init(`inout`: Int, `_`: Int, `x²`: Int) {
+            self.`inout` = `inout`
+            self.`_` = `_`
+            self.`x²` = `x²`
+          }
+
+          @JavaScriptActor
+          public static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self {
+            let runtime = try appContext.runtime
+            return try object.asValue().withUnownedValue(in: runtime) { unownedValue in
+              return try decode(unownedValue, in: runtime)
+            }
+          }
+
+          nonisolated public static func from(dictionary: [String: Any], appContext: AppContext) throws -> Self {
+            throw RecordDictionaryConversionException(String(describing: Self.self))
+          }
+
+          nonisolated public func toDictionary(appContext: AppContext? = nil) -> [String: Any] {
+            var dictionary: [String: Any] = [:]
+            dictionary["inout"] = self.`inout`
+            dictionary["_"] = self.`_`
+            dictionary["x²"] = self.`x²`
+            return dictionary
+          }
+
+          @JavaScriptActor
+          public func toObject(appContext: AppContext) throws -> JavaScriptObject {
+            return try Self.encode(self, in: appContext.runtime).asObject()
+          }
+
+          nonisolated private final class _PropNames {
+            static let _key = JavaScriptRuntime.Cache.Key<_PropNames>()
+
+            let _name0: JavaScriptPropNameID
+            let _name1: JavaScriptPropNameID
+            let _name2: JavaScriptPropNameID
+
+            init(_ runtime: borrowing JavaScriptRuntime) {
+              self._name0 = JavaScriptPropNameID(runtime, string: "inout")
+              self._name1 = JavaScriptPropNameID(runtime, string: "_")
+              self._name2 = JavaScriptPropNameID(runtime, string: "x²")
+            }
+          }
+
+          @JavaScriptActor
+          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+            let object = try value.asObject(in: runtime)
+            let _propNames = runtime.cached(_PropNames._key) {
+              return _PropNames(runtime)
+            }
+            let field0 = try object.withUnownedProperty(_propNames._name0) { `inoutJSValue` in
+              return `inoutJSValue`.isUndefined() ? 0 : try Int.decode(`inoutJSValue`, in: runtime)
+            }
+            let field1 = try object.withUnownedProperty(_propNames._name1) { `_JSValue` in
+              return `_JSValue`.isUndefined() ? 1 : try Int.decode(`_JSValue`, in: runtime)
+            }
+            let field2 = try object.withUnownedProperty(_propNames._name2) { `x²JSValue` in
+              return `x²JSValue`.isUndefined() ? 2 : try Int.decode(`x²JSValue`, in: runtime)
+            }
+            return Self(`inout`: field0, `_`: field1, `x²`: field2)
+          }
+
+          @JavaScriptActor
+          public static func encode(_ value: SpecialLabels, in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue {
+            let object = runtime.createObject()
+            let _propNames = runtime.cached(_PropNames._key) {
+              return _PropNames(runtime)
+            }
+            try object.setProperty(_propNames._name0, encoding: value.`inout`)
+            try object.setProperty(_propNames._name1, encoding: value.`_`)
+            try object.setProperty(_propNames._name2, encoding: value.`x²`)
+            return object.takeValue()
+          }
+
+          @JavaScriptActor
+          public static func encode(
+            _ value: SpecialLabels,
+            into slot: borrowing JavaScriptValue.Slot,
+            in runtime: borrowing JavaScriptRuntime
+          ) throws {
+            let object = runtime.createObject()
+            let _propNames = runtime.cached(_PropNames._key) {
+              return _PropNames(runtime)
+            }
+            try object.setProperty(_propNames._name0, encoding: value.`inout`)
+            try object.setProperty(_propNames._name1, encoding: value.`_`)
+            try object.setProperty(_propNames._name2, encoding: value.`x²`)
+            slot.emplace(object)
+          }
+        }
+
+        extension SpecialLabels: nonisolated Record {
+        }
+        """
     )
   }
 }

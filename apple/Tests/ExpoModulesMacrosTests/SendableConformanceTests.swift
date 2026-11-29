@@ -46,7 +46,7 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
 
         extension MyModule: @unchecked Sendable {
@@ -66,16 +66,16 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class MyModule {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
         }
 
-        extension MyModule: AnyModule {
+        extension MyModule: nonisolated AnyModule {
         }
 
         extension MyModule: @unchecked Sendable {
@@ -95,7 +95,7 @@ struct SendableConformanceTests {
       expandedSource: """
         public final class MyModule: Module, @unchecked Sendable {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )

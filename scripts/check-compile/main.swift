@@ -283,7 +283,249 @@ func checkJSClasses() -> [String] {
   return failures
 }
 
-let failures = try await check() + checkViews() + checkSharedObjects() + checkJSClasses()
+// Checks `@Record` construction, decoding (including optional defaults vs explicit `null`, required
+// fields, free-form `Any`, generic records, and class records with tuples), encoding, and dictionary
+// conversion.
+@JavaScriptActor
+func checkRecords() throws -> [String] {
+  var failures: [String] = []
+  func expect<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+    if actual != expected {
+      failures.append("\(label): \(actual) isn't \(expected)")
+    }
+  }
+
+  let runtime = JavaScriptRuntime()
+  let appContext = AppContext(runtime: runtime)
+
+  let defaults = OptionalDefaultsRecord()
+  expect(defaults.limit, 5, "OptionalDefaultsRecord().limit")
+  expect(defaults.note, nil, "OptionalDefaultsRecord().note")
+  expect(defaults.tag, nil, "OptionalDefaultsRecord().tag")
+  expect(defaults.retries, 1, "OptionalDefaultsRecord().retries")
+
+  let omitted = try decodeValue(OptionalDefaultsRecord.self, from: .object(JSObjectStorage()), in: runtime)
+  expect(omitted.limit, 5, "OptionalDefaultsRecord omitted limit uses declared default")
+  expect(omitted.note, nil, "OptionalDefaultsRecord omitted note")
+  expect(omitted.tag, nil, "OptionalDefaultsRecord omitted tag")
+  expect(omitted.retries, 1, "OptionalDefaultsRecord omitted retries")
+
+  let explicitNull = try decodeValue(
+    OptionalDefaultsRecord.self,
+    from: .object(JSObjectStorage(["limit": .null])),
+    in: runtime
+  )
+  expect(explicitNull.limit, nil, "OptionalDefaultsRecord explicit null limit decodes to nil")
+
+  let explicitValues = try decodeValue(
+    OptionalDefaultsRecord.self,
+    from: .object(
+      JSObjectStorage(["limit": .number(9), "note": .string("hi"), "tag": .string("t"), "retries": .number(3)])
+    ),
+    in: runtime
+  )
+  expect(explicitValues.limit, 9, "OptionalDefaultsRecord explicit limit")
+  expect(explicitValues.note, "hi", "OptionalDefaultsRecord explicit note")
+  expect(explicitValues.tag, "t", "OptionalDefaultsRecord explicit tag")
+  expect(explicitValues.retries, 3, "OptionalDefaultsRecord explicit retries")
+
+  let request = RequestRecord(path: "/items", default: true, `inout`: 4, options: explicitValues)
+  let requestRoundTrip = try roundTrip(request, in: runtime)
+  expect(requestRoundTrip.path, "/items", "RequestRecord.path roundTrip")
+  expect(requestRoundTrip.`default`, true, "RequestRecord.default roundTrip")
+  expect(requestRoundTrip.`inout`, 4, "RequestRecord.inout roundTrip")
+  expect(requestRoundTrip.options.limit, 9, "RequestRecord.options.limit roundTrip")
+  expect(request.toDictionary()["path"] as? String, "/items", "RequestRecord.toDictionary path")
+  expect(request.toDictionary()["default"] as? Bool, true, "RequestRecord.toDictionary default")
+  expect(request.toDictionary()["inout"] as? Int, 4, "RequestRecord.toDictionary inout")
+
+  do {
+    _ = try decodeValue(RequestRecord.self, from: .object(JSObjectStorage()), in: runtime)
+    failures.append("RequestRecord missing required property should throw")
+  } catch let error as RecordPropertyRequiredException {
+    expect(error.key, "path", "RecordPropertyRequiredException.key")
+  }
+
+  do {
+    _ = try RequestRecord.from(dictionary: ["path": "/x"], appContext: appContext)
+    failures.append("RequestRecord.from(dictionary:) should throw")
+  } catch is RecordDictionaryConversionException {
+    // Expected.
+  }
+
+  let freeForm = FreeFormRecord(
+    payload: "hello",
+    items: [1.0, "two"],
+    metadata: ["ok": true],
+    nested: [["n": 4.0]]
+  )
+  let freeFormRoundTrip = try roundTrip(freeForm, in: runtime)
+  expect(freeFormRoundTrip.payload as? String, "hello", "FreeFormRecord.payload roundTrip")
+  expect(freeFormRoundTrip.items.count, 2, "FreeFormRecord.items roundTrip")
+  expect(freeFormRoundTrip.metadata?["ok"] as? Bool, true, "FreeFormRecord.metadata roundTrip")
+  expect(freeFormRoundTrip.nested?.first?["n"] as? Double, 4.0, "FreeFormRecord.nested roundTrip")
+
+  let box = try roundTrip(BoxRecord(value: 42, label: "answer"), in: runtime)
+  expect(box.value, 42, "BoxRecord.value roundTrip")
+  expect(box.label, "answer", "BoxRecord.label roundTrip")
+
+  let classRecord = try roundTrip(ClassRecord(title: "window", range: (start: 2, end: 8)), in: runtime)
+  expect(classRecord.title, "window", "ClassRecord.title roundTrip")
+  expect(classRecord.range.start, 2, "ClassRecord.range.start roundTrip")
+  expect(classRecord.range.end, 8, "ClassRecord.range.end roundTrip")
+  return failures
+}
+
+// Checks `@Union` decoding, encoding, `as(_:)`, and mismatch errors.
+@JavaScriptActor
+func checkUnions() throws -> [String] {
+  var failures: [String] = []
+  func expect<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+    if actual != expected {
+      failures.append("\(label): \(actual) isn't \(expected)")
+    }
+  }
+
+  let runtime = JavaScriptRuntime()
+
+  let textUnion = try decodeValue(PayloadUnion.self, from: .string("hello"), in: runtime)
+  expect(try textUnion.as(String.self), "hello", "PayloadUnion text as(String.self)")
+
+  let countUnion = try decodeValue(PayloadUnion.self, from: .number(7), in: runtime)
+  expect(try countUnion.as(Int.self), 7, "PayloadUnion count as(Int.self)")
+
+  let optionsUnion = try decodeValue(
+    PayloadUnion.self,
+    from: .object(JSObjectStorage(["limit": .number(12)])),
+    in: runtime
+  )
+  expect(try optionsUnion.as(OptionalDefaultsRecord.self).limit, 12, "PayloadUnion options decode")
+
+  let numbersUnion = try decodeValue(
+    PayloadUnion.self,
+    from: .array([.number(1), .number(2), .number(3)]),
+    in: runtime
+  )
+  expect(try numbersUnion.as([Int].self), [1, 2, 3], "PayloadUnion numbers decode")
+
+  do {
+    _ = try textUnion.as(Int.self)
+    failures.append("PayloadUnion.as(Int.self) on text case should throw")
+  } catch let error as Exceptions.UnionCaseMismatch {
+    expect(error.unionName, "PayloadUnion", "UnionCaseMismatch.unionName")
+    expect(error.received, "String", "UnionCaseMismatch.received")
+    expect(error.expected, ["Int"], "UnionCaseMismatch.expected")
+  }
+
+  do {
+    _ = try decodeValue(PayloadUnion.self, from: .bool(true), in: runtime)
+    failures.append("PayloadUnion decode of bool should throw")
+  } catch let error as Exceptions.UnionCaseMismatch {
+    expect(error.received, "bool", "PayloadUnion mismatch received kind")
+  }
+
+  let pairRoundTrip = try roundTrip(FlexibleUnion.pair((x: 3, y: 4)), in: runtime)
+  if case .pair(let pair) = pairRoundTrip {
+    expect(pair.x, 3, "FlexibleUnion.pair.x roundTrip")
+    expect(pair.y, 4, "FlexibleUnion.pair.y roundTrip")
+  } else {
+    failures.append("FlexibleUnion.pair roundTrip decoded unexpected case")
+  }
+
+  let nullUnion = try decodeValue(FlexibleUnion.self, from: .null, in: runtime)
+  expect(try nullUnion.as(String?.self), nil, "FlexibleUnion null decodes to maybeText(nil)")
+
+  let keywordInt = try decodeValue(KeywordLabelUnion.self, from: .number(9), in: runtime)
+  expect(try keywordInt.as(Int.self), 9, "KeywordLabelUnion default label decode")
+  let keywordText = try decodeValue(KeywordLabelUnion.self, from: .string("hi"), in: runtime)
+  expect(try keywordText.as(String.self), "hi", "KeywordLabelUnion inout label decode")
+  return failures
+}
+
+// Exercises `AnyModule` conformance from a nonisolated context, as `ModuleRegistry` in core does.
+nonisolated func checkModuleRegistration() -> [String] {
+  var failures: [String] = []
+  let runtime = JavaScriptRuntime()
+  let appContext = AppContext(runtime: runtime)
+  let kitchenSink = registerModule(KitchenSinkModule.self, appContext: appContext)
+  if kitchenSink.appContext !== appContext {
+    failures.append("registerModule(KitchenSinkModule.self) didn't set appContext")
+  }
+  let subclass = registerModule(SubclassModule.self, appContext: appContext)
+  if subclass.appContext !== appContext {
+    failures.append("registerModule(SubclassModule.self) didn't set appContext")
+  }
+  let mainActor = registerModule(MainActorModule.self, appContext: appContext)
+  if mainActor.appContext !== appContext {
+    failures.append("registerModule(MainActorModule.self) didn't set appContext")
+  }
+  return failures
+}
+
+// Checks `@ExpoModule` metadata, `_decorateModule`, and `@Event` dispatch on modules and shared objects.
+@JavaScriptActor
+func checkModules() throws -> [String] {
+  var failures: [String] = []
+  func expect<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+    if actual != expected {
+      failures.append("\(label): \(actual) isn't \(expected)")
+    }
+  }
+
+  let runtime = JavaScriptRuntime()
+  let appContext = AppContext(runtime: runtime)
+
+  expect(KitchenSinkModule._jsName, "KitchenSink", "KitchenSinkModule._jsName")
+  expect(KitchenSinkModule._classTypes.count, 2, "KitchenSinkModule._classTypes.count")
+  expect(KitchenSinkModule._viewTypes.count, 2, "KitchenSinkModule._viewTypes.count")
+  expect(SubclassModule._jsName, "SubclassModule", "SubclassModule._jsName")
+
+  let module = KitchenSinkModule(appContext: appContext)
+  let object = runtime.createObject()
+  try module._decorateModule(object: object, in: runtime)
+  expect(
+    object.storage.boundFunctions,
+    ["syncAdd", "compute", "computeAsync", "loadConcurrent", "withRuntime", "withClosures", "default", "shift"],
+    "KitchenSinkModule boundFunctions"
+  )
+  expect(object.storage.definedProperties, ["count"], "KitchenSinkModule definedProperties")
+  expect(object.storage.lazyProperties, ["lazyLabel", "cachedVersion"], "KitchenSinkModule lazyProperties")
+  expect(
+    object.storage.boundSymbols,
+    ["Symbol.iterator", "Symbol.for(app.token)", "Symbol.toStringTag"],
+    "KitchenSinkModule boundSymbols"
+  )
+
+  let subclassModule = SubclassModule(appContext: appContext)
+  subclassModule.onPing()
+  subclassModule.onProgress(42)
+  subclassModule.onOptions(OptionalDefaultsRecord())
+  subclassModule.onCustom(.text("ok"))
+  subclassModule.onRange((start: 1, end: 2))
+  expect(
+    appContext.emittedEvents,
+    [
+      "emit:ping",
+      "emit:progress:42",
+      "emit:options:OptionalDefaultsRecord(limit: Optional(5), note: nil, tag: nil, retries: 1, observerCount: 0)",
+      "inline:customEvent",
+      "blocking:range",
+    ],
+    "SubclassModule emittedEvents"
+  )
+
+  appContext.emittedEvents.removeAll()
+  let emitter = EmitterObject()
+  emitter.appContext = appContext
+  emitter.onChange(7)
+  emitter.onDone()
+  expect(appContext.emittedEvents, ["emit:change:7", "inline:done"], "EmitterObject emittedEvents")
+  return failures
+}
+
+let failures =
+  try await check() + checkViews() + checkSharedObjects() + checkJSClasses() + checkRecords() + checkUnions()
+  + checkModuleRegistration() + checkModules()
 for failure in failures {
   print("error: \(failure)")
 }

@@ -1,11 +1,12 @@
-// Stand-ins for the ExpoModulesJSI and expo-modules-core symbols that the `@ViewProps`, `@ExpoView`, `@SharedObject`
-// and `@JSClass` expansions use, with the signatures of the real ones. `AnyViewProps` and the macro declarations
+// Stand-ins for the ExpoModulesJSI and expo-modules-core symbols that the macro expansions in this
+// directory use, with the signatures of the real ones. `AnyViewProps` and the macro declarations
 // are copies of `ios/Core/Views/v2/AnyViewProps.swift` and `ios/Core/ExpoModulesMacros.swift` in
 // expo-modules-core. The view protocols keep the requirements and defaults of
-// `ios/Core/Views/v2/AnyNativeView.swift` and `AnyNativeSwiftUIView.swift` that the expansions and the views of
-// `Views.swift` use. `AnyJavaScriptClass` has the hooks that core requires, and `SharedObject` keeps the hooks of
-// `ios/Core/SharedObjects/SharedObject.swift` that the expansions of the classes in `SharedObjects.swift` override.
-// `check-compile.js` builds this file as the `Core` module, with library evolution.
+// `ios/Core/Views/v2/AnyNativeView.swift` and `AnyNativeSwiftUIView.swift` that the expansions and
+// the views of `Views.swift` use. `AnyJavaScriptClass` has the hooks that core requires,
+// `SharedObject` keeps the hooks of `ios/Core/SharedObjects/SharedObject.swift`, `Record` keeps
+// `ios/Core/Records/Record.swift`, and `AnyModule` / `EventEmitter` keep the module and event
+// hooks. `check-compile.js` builds this file as the `Core` module, with library evolution.
 
 import SwiftUI
 
@@ -18,42 +19,228 @@ public actor JavaScriptActor: GlobalActor {
   private init() {}
 }
 
-public final class JavaScriptRuntime: Sendable {
-  public init() {}
+/// Backing storage for stand-in JavaScript values so `main.swift` can exercise `@ViewProps`,
+/// `@Record`, `@Union`, and `@ExpoModule` expansions at run time.
+public enum JSStorage: @unchecked Sendable {
+  case undefined
+  case null
+  case bool(Bool)
+  case number(Double)
+  case string(String)
+  case array([JSStorage])
+  case object(JSObjectStorage)
 }
 
-/// A JavaScript value that is `null` or a number.
+/// Mutable backing store for a stand-in `JavaScriptObject`.
+public final class JSObjectStorage: @unchecked Sendable {
+  public var properties: [String: JSStorage]
+  public var boundFunctions: [String] = []
+  public var boundSymbols: [String] = []
+  public var definedProperties: [String] = []
+  public var lazyProperties: [String] = []
+
+  public init(_ properties: [String: JSStorage] = [:]) {
+    self.properties = properties
+  }
+}
+
+public final class JavaScriptRuntime: @unchecked Sendable {
+  private var cacheStorage: [ObjectIdentifier: AnyObject] = [:]
+
+  public init() {}
+
+  public enum Cache {
+    public final class Key<Value: AnyObject>: @unchecked Sendable {
+      public init() {}
+    }
+  }
+
+  @JavaScriptActor
+  public func cached<Value: AnyObject>(_ key: Cache.Key<Value>, make: () -> Value) -> Value {
+    let id = ObjectIdentifier(key)
+    if let existing = cacheStorage[id] as? Value {
+      return existing
+    }
+    let value = make()
+    cacheStorage[id] = value
+    return value
+  }
+
+  @JavaScriptActor
+  public func createObject() -> JavaScriptObject {
+    return JavaScriptObject(storage: JSObjectStorage())
+  }
+
+  public func execute<Result>(
+    _ body: sending @JavaScriptActor () throws -> sending Result
+  ) async throws -> sending Result {
+    return try await runOnJSActor(body)
+  }
+
+  @JavaScriptActor
+  private func runOnJSActor<Result>(
+    _ body: sending @JavaScriptActor () throws -> sending Result
+  ) throws -> sending Result {
+    return try body()
+  }
+}
+
+public struct JavaScriptPropNameID: ~Copyable {
+  let name: String
+
+  public init(_ runtime: borrowing JavaScriptRuntime, string: String) {
+    self.name = string
+  }
+}
+
+public struct JavaScriptSymbol: ~Copyable {
+  public enum WellKnown: String, Sendable {
+    case asyncIterator
+    case hasInstance
+    case isConcatSpreadable
+    case iterator
+    case match
+    case matchAll
+    case replace
+    case search
+    case species
+    case split
+    case toPrimitive
+    case toStringTag
+    case unscopables
+  }
+
+  public enum Shared: Sendable {
+    case wellKnown(WellKnown)
+    case `for`(String)
+
+    var description: String {
+      switch self {
+      case .wellKnown(let symbol):
+        return "Symbol.\(symbol.rawValue)"
+      case .for(let key):
+        return "Symbol.for(\(key))"
+      }
+    }
+  }
+
+  let description: String
+
+  @JavaScriptActor
+  public static func wellKnown(
+    _ runtime: borrowing JavaScriptRuntime,
+    _ symbol: WellKnown
+  ) throws -> JavaScriptSymbol {
+    return JavaScriptSymbol(description: "Symbol.\(symbol.rawValue)")
+  }
+
+  @JavaScriptActor
+  public static func `for`(
+    _ runtime: borrowing JavaScriptRuntime,
+    _ key: String
+  ) throws -> JavaScriptSymbol {
+    return JavaScriptSymbol(description: "Symbol.for(\(key))")
+  }
+}
+
+/// Bitmask of JavaScript value kinds, used by `@Union` to skip incompatible candidates.
+public struct JavaScriptValueKinds: OptionSet, Sendable {
+  public let rawValue: UInt32
+
+  public init(rawValue: UInt32) {
+    self.rawValue = rawValue
+  }
+
+  public static let undefined = JavaScriptValueKinds(rawValue: 1 << 0)
+  public static let null = JavaScriptValueKinds(rawValue: 1 << 1)
+  public static let bool = JavaScriptValueKinds(rawValue: 1 << 2)
+  public static let number = JavaScriptValueKinds(rawValue: 1 << 3)
+  public static let string = JavaScriptValueKinds(rawValue: 1 << 4)
+  public static let object = JavaScriptValueKinds(rawValue: 1 << 5)
+  public static let symbol = JavaScriptValueKinds(rawValue: 1 << 6)
+  public static let function = JavaScriptValueKinds(rawValue: 1 << 7)
+  public static let bigint = JavaScriptValueKinds(rawValue: 1 << 8)
+  public static let all: JavaScriptValueKinds = [
+    .undefined, .null, .bool, .number, .string, .object, .symbol, .function, .bigint,
+  ]
+
+  public init(of value: borrowing JavaScriptUnownedValue) {
+    switch value.storage {
+    case .undefined:
+      self = .undefined
+    case .null:
+      self = .null
+    case .bool:
+      self = .bool
+    case .number:
+      self = .number
+    case .string:
+      self = .string
+    case .array, .object:
+      self = .object
+    }
+  }
+}
+
+/// A borrowed JavaScript value backed by `JSStorage`.
 public struct JavaScriptUnownedValue: ~Copyable {
-  let number: Double?
+  public let storage: JSStorage
+
+  public init(storage: JSStorage) {
+    self.storage = storage
+  }
 
   public init(number: Double?) {
-    self.number = number
+    self.storage = number.map(JSStorage.number) ?? .null
+  }
+
+  var number: Double? {
+    if case .number(let value) = storage {
+      return value
+    }
+    return nil
   }
 
   public func isNull() -> Bool {
-    return number == nil
+    if case .null = storage {
+      return true
+    }
+    return false
   }
 
   public func isUndefined() -> Bool {
+    if case .undefined = storage {
+      return true
+    }
     return false
   }
 
   public func copied(in runtime: JavaScriptRuntime) -> JavaScriptValue {
-    return JavaScriptValue(number: number)
+    return JavaScriptValue(storage: storage)
   }
 
-  /// The JavaScript `this` of a `@JS` instance member of a JavaScript class. The value is never an object.
   public func asObject(in runtime: JavaScriptRuntime) throws -> JavaScriptObject {
-    throw DecodingError()
+    guard case .object(let objectStorage) = storage else {
+      throw DecodingError()
+    }
+    return JavaScriptObject(storage: objectStorage)
   }
 }
 
-/// The arguments of a JavaScript call, which the `@JS` members of `JSClasses.swift` read.
+/// The arguments of a JavaScript call, which the `@JS` members read.
 public struct JavaScriptValuesBuffer: ~Copyable {
-  public let count: Int
+  let values: [JSStorage]
+
+  public init(_ values: [JSStorage] = []) {
+    self.values = values
+  }
+
+  public var count: Int {
+    return values.count
+  }
 
   public func unownedValue(at index: Int) -> JavaScriptUnownedValue {
-    return JavaScriptUnownedValue(number: nil)
+    return JavaScriptUnownedValue(storage: values[index])
   }
 }
 
@@ -71,29 +258,117 @@ extension JavaScriptRuntime {
       _ result: borrowing JavaScriptValue.Slot,
       _ runtime: borrowing JavaScriptRuntime
     ) throws -> Void
+
+  public typealias AsyncFunctionBody = @Sendable () async throws -> sending JavaScriptValue
+
+  public typealias AsyncFunctionClosure =
+    @JavaScriptActor (
+      _ this: borrowing JavaScriptUnownedValue,
+      _ arguments: consuming JavaScriptValuesBuffer
+    ) throws -> AsyncFunctionBody
 }
 
-/// An owning JavaScript value that is `null` or a number.
-public final class JavaScriptValue {
-  let number: Double?
-
-  public init(number: Double?) {
-    self.number = number
+/// An owning JavaScript value backed by `JSStorage`.
+public final class JavaScriptValue: @unchecked Sendable {
+  public enum Kind: String, Sendable {
+    case undefined
+    case null
+    case bool
+    case number
+    case string
+    case object
   }
 
-  /// Where a host function writes its result.
-  public struct Slot: ~Copyable {}
+  public let storage: JSStorage
+
+  public init(storage: JSStorage) {
+    self.storage = storage
+  }
+
+  public init(number: Double?) {
+    self.storage = number.map(JSStorage.number) ?? .null
+  }
+
+  public static func undefined() -> JavaScriptValue {
+    return JavaScriptValue(storage: .undefined)
+  }
+
+  public static func null() -> JavaScriptValue {
+    return JavaScriptValue(storage: .null)
+  }
+
+  public var kind: Kind {
+    switch storage {
+    case .undefined:
+      return .undefined
+    case .null:
+      return .null
+    case .bool:
+      return .bool
+    case .number:
+      return .number
+    case .string:
+      return .string
+    case .array, .object:
+      return .object
+    }
+  }
+
+  public func withUnownedValue<R>(
+    in runtime: borrowing JavaScriptRuntime,
+    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+  ) rethrows -> R {
+    let unowned = JavaScriptUnownedValue(storage: storage)
+    return try body(unowned)
+  }
+
+  public func asObject() throws -> JavaScriptObject {
+    guard case .object(let objectStorage) = storage else {
+      throw DecodingError()
+    }
+    return JavaScriptObject(storage: objectStorage)
+  }
+
+  /// Where a host function or encoder writes its result.
+  public struct Slot: ~Copyable {
+    final class Box {
+      var storage: JSStorage = .undefined
+    }
+
+    let box = Box()
+
+    public init() {}
+
+    public func emplace(_ value: JavaScriptValue) {
+      box.storage = value.storage
+    }
+
+    public func emplace(_ object: consuming JavaScriptObject) {
+      box.storage = .object(object.storage)
+    }
+
+    func emplaceStorage(_ storage: JSStorage) {
+      box.storage = storage
+    }
+
+    public func takeStorage() -> JSStorage {
+      return box.storage
+    }
+  }
 }
 
-// The free-form decoding of `JavaScriptCodable+Any.swift` in ExpoModulesJSI, for types that hold `Any`.
-// Each method puts the number in the shape that it returns.
+// MARK: - Free-form Any conversions
+
+// The free-form conversions of `JavaScriptCodable+Any.swift` in ExpoModulesJSI, for types that hold `Any`.
+// Numbers preserve the legacy `Props.swift` shapes (`[n]`, `["value": n]`, `[["value": n]]`) while
+// objects, arrays, strings and booleans decode and encode structurally for `@Record` round-trips.
 extension JavaScriptValue {
   @JavaScriptActor
   public static func decodeAny(
     _ value: borrowing JavaScriptUnownedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Any {
-    return try freeFormNumber(value.number)
+    return try storageToAny(value.storage)
   }
 
   @JavaScriptActor
@@ -101,6 +376,9 @@ extension JavaScriptValue {
     _ value: borrowing JavaScriptUnownedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> [Any] {
+    if case .array(let items) = value.storage {
+      return try items.map(storageToAny)
+    }
     return [try freeFormNumber(value.number)]
   }
 
@@ -109,21 +387,62 @@ extension JavaScriptValue {
     _ value: borrowing JavaScriptUnownedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> [String: Any] {
+    if case .object(let objectStorage) = value.storage {
+      var result: [String: Any] = [:]
+      for (key, item) in objectStorage.properties {
+        result[key] = try storageToAny(item)
+      }
+      return result
+    }
     return ["value": try freeFormNumber(value.number)]
   }
 
-  /// Puts the number in an array with one dictionary, the shape of a modifier array, and casts it to `type`.
   @JavaScriptActor
   public static func decodeAny<T>(
     _ value: borrowing JavaScriptValue,
     as type: T.Type,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> T {
-    let decoded: [[String: Any]] = [["value": try freeFormNumber(value.number)]]
-    guard let result = decoded as Any as? T else {
+    if case .number(let number) = value.storage {
+      let decoded: [[String: Any]] = [["value": number]]
+      guard let result = decoded as Any as? T else {
+        throw DecodingError()
+      }
+      return result
+    }
+    let decoded = try storageToAny(value.storage)
+    guard let result = decoded as? T else {
       throw DecodingError()
     }
     return result
+  }
+
+  @JavaScriptActor
+  public static func encodeAny(
+    _ value: Any,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    return JavaScriptValue(storage: try anyToStorage(value))
+  }
+
+  @JavaScriptActor
+  public static func encodeAnyArray(
+    _ value: [Any],
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    return JavaScriptValue(storage: .array(try value.map(anyToStorage)))
+  }
+
+  @JavaScriptActor
+  public static func encodeAnyDictionary(
+    _ value: [String: Any],
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    var dict: [String: JSStorage] = [:]
+    for (key, item) in value {
+      dict[key] = try anyToStorage(item)
+    }
+    return JavaScriptValue(storage: .object(JSObjectStorage(dict)))
   }
 
   private static func freeFormNumber(_ number: Double?) throws -> Double {
@@ -132,69 +451,1167 @@ extension JavaScriptValue {
     }
     return number
   }
+
+  private static func storageToAny(_ storage: JSStorage) throws -> Any {
+    switch storage {
+    case .undefined, .null:
+      throw DecodingError()
+    case .bool(let value):
+      return value
+    case .number(let value):
+      return value
+    case .string(let value):
+      return value
+    case .array(let items):
+      return try items.map(storageToAny)
+    case .object(let objectStorage):
+      var dict: [String: Any] = [:]
+      for (key, item) in objectStorage.properties {
+        dict[key] = try storageToAny(item)
+      }
+      return dict
+    }
+  }
+
+  private static func anyToStorage(_ value: Any) throws -> JSStorage {
+    if let optional = value as? OptionalProtocol, optional.isNilValue {
+      return .null
+    }
+    if let bool = value as? Bool {
+      return .bool(bool)
+    }
+    if let int = value as? Int {
+      return .number(Double(int))
+    }
+    if let double = value as? Double {
+      return .number(double)
+    }
+    if let string = value as? String {
+      return .string(string)
+    }
+    if let array = value as? [Any] {
+      return .array(try array.map(anyToStorage))
+    }
+    if let dict = value as? [String: Any] {
+      var mapped: [String: JSStorage] = [:]
+      for (key, item) in dict {
+        mapped[key] = try anyToStorage(item)
+      }
+      return .object(JSObjectStorage(mapped))
+    }
+    throw DecodingError()
+  }
 }
+
+private protocol OptionalProtocol {
+  var isNilValue: Bool { get }
+}
+
+extension Optional: OptionalProtocol {
+  var isNilValue: Bool {
+    return self == nil
+  }
+}
+
+// MARK: - Tuple and container conversions
+
+extension JavaScriptValue {
+  @JavaScriptActor
+  public static func encoding(
+    in runtime: borrowing JavaScriptRuntime,
+    _ body: (borrowing JavaScriptValue.Slot) throws -> Void
+  ) throws -> JavaScriptValue {
+    let slot = JavaScriptValue.Slot()
+    try body(slot)
+    return JavaScriptValue(storage: slot.takeStorage())
+  }
+
+  @JavaScriptActor
+  public static func decodeTuple<each Element: JavaScriptDecodable>(
+    _ value: borrowing JavaScriptUnownedValue,
+    as types: repeat (each Element).Type,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> (repeat each Element) {
+    guard case .array(let items) = value.storage else {
+      throw DecodingError()
+    }
+    var index = 0
+    func next<T: JavaScriptDecodable>(_ type: T.Type) throws -> T {
+      guard index < items.count else {
+        throw DecodingError()
+      }
+      let item = items[index]
+      index += 1
+      return try T.decode(JavaScriptUnownedValue(storage: item), in: runtime)
+    }
+    return (repeat try next(each types))
+  }
+
+  @JavaScriptActor
+  public static func decodeTuple<each Element: JavaScriptDecodable>(
+    _ value: borrowing JavaScriptUnownedValue,
+    labels: [String],
+    as types: repeat (each Element).Type,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> (repeat each Element) {
+    guard case .object(let objectStorage) = value.storage else {
+      throw DecodingError()
+    }
+    var index = 0
+    func next<T: JavaScriptDecodable>(_ type: T.Type) throws -> T {
+      guard index < labels.count else {
+        throw DecodingError()
+      }
+      let label = labels[index]
+      index += 1
+      let item = objectStorage.properties[label] ?? .undefined
+      return try T.decode(JavaScriptUnownedValue(storage: item), in: runtime)
+    }
+    return (repeat try next(each types))
+  }
+
+  @JavaScriptActor
+  public static func decodeTuple<each Element>(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime,
+    _ decoders: repeat
+      @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws ->
+      each Element
+  ) throws -> (repeat each Element) {
+    guard case .array(let items) = value.storage else {
+      throw DecodingError()
+    }
+    var index = 0
+    func next<T>(
+      _ decoder: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+    ) throws -> T {
+      guard index < items.count else {
+        throw DecodingError()
+      }
+      let item = items[index]
+      index += 1
+      return try decoder(JavaScriptUnownedValue(storage: item), runtime)
+    }
+    return (repeat try next(each decoders))
+  }
+
+  @JavaScriptActor
+  public static func decodeTuple<each Element>(
+    _ value: borrowing JavaScriptUnownedValue,
+    labels: [String],
+    in runtime: borrowing JavaScriptRuntime,
+    _ decoders: repeat
+      @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws ->
+      each Element
+  ) throws -> (repeat each Element) {
+    guard case .object(let objectStorage) = value.storage else {
+      throw DecodingError()
+    }
+    var index = 0
+    func next<T>(
+      _ decoder: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+    ) throws -> T {
+      guard index < labels.count else {
+        throw DecodingError()
+      }
+      let label = labels[index]
+      index += 1
+      let item = objectStorage.properties[label] ?? .undefined
+      return try decoder(JavaScriptUnownedValue(storage: item), runtime)
+    }
+    return (repeat try next(each decoders))
+  }
+
+  @JavaScriptActor
+  public static func encodeTuple<each Element: JavaScriptEncodable>(
+    _ value: (repeat each Element),
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    var items: [JSStorage] = []
+    func append<T: JavaScriptEncodable>(_ element: T) throws {
+      let elementSlot = JavaScriptValue.Slot()
+      try T.encode(element, into: elementSlot, in: runtime)
+      items.append(elementSlot.takeStorage())
+    }
+    repeat try append(each value)
+    slot.emplaceStorage(.array(items))
+  }
+
+  @JavaScriptActor
+  public static func encodeTuple<each Element: JavaScriptEncodable>(
+    _ value: (repeat each Element),
+    labels: [String],
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    var dict: [String: JSStorage] = [:]
+    var index = 0
+    func append<T: JavaScriptEncodable>(_ element: T) throws {
+      let elementSlot = JavaScriptValue.Slot()
+      try T.encode(element, into: elementSlot, in: runtime)
+      dict[labels[index]] = elementSlot.takeStorage()
+      index += 1
+    }
+    repeat try append(each value)
+    slot.emplaceStorage(.object(JSObjectStorage(dict)))
+  }
+
+  @JavaScriptActor
+  public static func encodeTuple<each Element>(
+    _ value: (repeat each Element),
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime,
+    _ encoders: repeat
+      @JavaScriptActor (each Element, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
+      throws -> Void
+  ) throws {
+    var items: [JSStorage] = []
+    func append<T>(
+      _ element: T,
+      _ encoder: @JavaScriptActor (T, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+    ) throws {
+      let elementSlot = JavaScriptValue.Slot()
+      try encoder(element, elementSlot, runtime)
+      items.append(elementSlot.takeStorage())
+    }
+    repeat try append(each value, each encoders)
+    slot.emplaceStorage(.array(items))
+  }
+
+  @JavaScriptActor
+  public static func encodeTuple<each Element>(
+    _ value: (repeat each Element),
+    labels: [String],
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime,
+    _ encoders: repeat
+      @JavaScriptActor (each Element, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
+      throws -> Void
+  ) throws {
+    var dict: [String: JSStorage] = [:]
+    var index = 0
+    func append<T>(
+      _ element: T,
+      _ encoder: @JavaScriptActor (T, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+    ) throws {
+      let elementSlot = JavaScriptValue.Slot()
+      try encoder(element, elementSlot, runtime)
+      dict[labels[index]] = elementSlot.takeStorage()
+      index += 1
+    }
+    repeat try append(each value, each encoders)
+    slot.emplaceStorage(.object(JSObjectStorage(dict)))
+  }
+
+  @JavaScriptActor
+  public static func decodeOptional<T>(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime,
+    wrapped: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+  ) throws -> T? {
+    if value.isNull() || value.isUndefined() {
+      return nil
+    }
+    return try wrapped(value, runtime)
+  }
+
+  @JavaScriptActor
+  public static func decodeArray<T>(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime,
+    element: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+  ) throws -> [T] {
+    guard case .array(let items) = value.storage else {
+      return [try element(value, runtime)]
+    }
+    return try items.map { try element(JavaScriptUnownedValue(storage: $0), runtime) }
+  }
+
+  @JavaScriptActor
+  public static func decodeDictionary<T>(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime,
+    value decodeValue: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> T
+  ) throws -> [String: T] {
+    guard case .object(let objectStorage) = value.storage else {
+      throw DecodingError()
+    }
+    var result: [String: T] = [:]
+    for (key, item) in objectStorage.properties {
+      result[key] = try decodeValue(JavaScriptUnownedValue(storage: item), runtime)
+    }
+    return result
+  }
+
+  @JavaScriptActor
+  public static func encodeOptional<T>(
+    _ value: T?,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime,
+    wrapped: @JavaScriptActor (T, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    guard let value else {
+      slot.emplaceStorage(.null)
+      return
+    }
+    try wrapped(value, slot, runtime)
+  }
+
+  @JavaScriptActor
+  public static func encodeArray<T>(
+    _ value: [T],
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime,
+    element: @JavaScriptActor (T, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    var items: [JSStorage] = []
+    for item in value {
+      let itemSlot = JavaScriptValue.Slot()
+      try element(item, itemSlot, runtime)
+      items.append(itemSlot.takeStorage())
+    }
+    slot.emplaceStorage(.array(items))
+  }
+
+  @JavaScriptActor
+  public static func encodeDictionary<T>(
+    _ value: [String: T],
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime,
+    value encodeValue: @JavaScriptActor (T, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    var dict: [String: JSStorage] = [:]
+    for (key, item) in value {
+      let itemSlot = JavaScriptValue.Slot()
+      try encodeValue(item, itemSlot, runtime)
+      dict[key] = itemSlot.takeStorage()
+    }
+    slot.emplaceStorage(.object(JSObjectStorage(dict)))
+  }
+}
+
+// MARK: - JavaScriptCallback
+
+/// Stand-in for the callback wrapper used by `@JS` closure arguments.
+public final class JavaScriptCallback: @unchecked Sendable {
+  public struct Arguments: ~Copyable {
+    public init() {}
+
+    @JavaScriptActor
+    public func emplace<T: JavaScriptEncodable>(
+      _ value: T,
+      at index: Int,
+      in runtime: borrowing JavaScriptRuntime
+    ) throws {}
+
+    @JavaScriptActor
+    public func emplace(
+      at index: Int,
+      _ encode: @JavaScriptActor (borrowing JavaScriptValue.Slot) throws -> Void
+    ) throws {
+      let slot = JavaScriptValue.Slot()
+      try encode(slot)
+    }
+  }
+
+  public init() {}
+
+  @JavaScriptActor
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptCallback {
+    return JavaScriptCallback()
+  }
+
+  @JavaScriptActor
+  public static func decodeIfPresent(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptCallback? {
+    if value.isNull() || value.isUndefined() {
+      return nil
+    }
+    return JavaScriptCallback()
+  }
+
+  public func invokeDetached() {}
+
+  public func invokeDetached<Values>(
+    _ values: Values,
+    argumentCount: Int,
+    _ emplace: @JavaScriptActor (Values, borrowing Arguments, borrowing JavaScriptRuntime) throws -> Void
+  ) {}
+
+  public func invokeBlocking() throws {}
+
+  public func invokeBlocking<Result: JavaScriptDecodable>(returning type: Result.Type) throws -> Result {
+    throw DecodingError()
+  }
+
+  public func invokeBlocking<Values>(
+    _ values: Values,
+    argumentCount: Int,
+    _ emplace: @JavaScriptActor (Values, borrowing Arguments, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {}
+
+  public func invokeBlocking<Values, Result: JavaScriptDecodable>(
+    _ values: Values,
+    argumentCount: Int,
+    returning type: Result.Type,
+    _ emplace: @JavaScriptActor (Values, borrowing Arguments, borrowing JavaScriptRuntime) throws -> Void
+  ) throws -> Result {
+    throw DecodingError()
+  }
+
+  public func invokeBlocking<Values, Result>(
+    _ values: Values,
+    argumentCount: Int,
+    decoding: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> Result,
+    _ emplace: @JavaScriptActor (Values, borrowing Arguments, borrowing JavaScriptRuntime) throws -> Void
+  ) throws -> Result {
+    throw DecodingError()
+  }
+
+  public func invokeAsync<each Arg: JavaScriptEncodable & Sendable>(_ args: repeat each Arg) async throws {}
+
+  public func invokeAsync<each Arg: JavaScriptEncodable & Sendable, Result: JavaScriptDecodable & Sendable>(
+    _ args: repeat each Arg,
+    returning type: Result.Type
+  ) async throws -> Result {
+    throw DecodingError()
+  }
+
+  public func reportError(_ error: any Error) {}
+}
+
+// MARK: - Protocols and primitive conformances
 
 public struct DecodingError: Error {}
 
-public protocol JavaScriptEncodable: ~Copyable {}
+public protocol AnyArgument {}
 
-extension Int: JavaScriptEncodable {}
+public protocol JavaScriptEncodable: ~Copyable {
+  @JavaScriptActor
+  static func encode(_ value: borrowing Self, in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue
+
+  @JavaScriptActor
+  static func encode(
+    _ value: borrowing Self,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws
+}
+
+extension JavaScriptEncodable {
+  @JavaScriptActor
+  public static func encode(_ value: borrowing Self, in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue
+  {
+    let slot = JavaScriptValue.Slot()
+    try Self.encode(value, into: slot, in: runtime)
+    return JavaScriptValue(storage: slot.takeStorage())
+  }
+
+  @JavaScriptActor
+  public static func encode(
+    _ value: borrowing Self,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    slot.emplace(try Self.encode(value, in: runtime))
+  }
+
+  @JavaScriptActor
+  public func toJavaScriptValue(in runtime: borrowing JavaScriptRuntime) -> JavaScriptValue {
+    return (try? Self.encode(self, in: runtime)) ?? .undefined()
+  }
+}
 
 public protocol JavaScriptDecodable: ~Copyable {
+  static var decodableKinds: JavaScriptValueKinds { get }
+
   @JavaScriptActor
   static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
 }
 
-extension Int: JavaScriptDecodable {
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
-    -> Int
-  {
+extension JavaScriptDecodable where Self: ~Copyable {
+  public static var decodableKinds: JavaScriptValueKinds {
+    return .all
+  }
+}
+
+extension Bool: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .bool }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Bool {
+    guard case .bool(let flag) = value.storage else {
+      throw DecodingError()
+    }
+    return flag
+  }
+
+  public static func encode(
+    _ value: Bool,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    slot.emplaceStorage(.bool(value))
+  }
+}
+
+extension Int: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Int {
     guard let number = value.number else {
       throw DecodingError()
     }
     return Int(number)
   }
+
+  public static func encode(
+    _ value: Int,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
 }
 
-extension Double: JavaScriptDecodable {
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
-    -> Double
-  {
+extension Double: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Double {
     guard let number = value.number else {
       throw DecodingError()
     }
     return number
   }
+
+  public static func encode(
+    _ value: Double,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    slot.emplaceStorage(.number(value))
+  }
 }
 
-extension String: JavaScriptDecodable {
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
-    -> String
-  {
-    guard let number = value.number else {
+extension String: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .string }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> String {
+    switch value.storage {
+    case .string(let text):
+      return text
+    case .number(let number):
+      return String(number)
+    default:
       throw DecodingError()
     }
-    return String(number)
+  }
+
+  public static func encode(
+    _ value: String,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    slot.emplaceStorage(.string(value))
+  }
+}
+
+extension Array: AnyArgument where Element: AnyArgument {}
+
+extension Array: JavaScriptEncodable where Element: JavaScriptEncodable {
+  public static func encode(
+    _ value: Array,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    var items: [JSStorage] = []
+    for element in value {
+      let elementSlot = JavaScriptValue.Slot()
+      try Element.encode(element, into: elementSlot, in: runtime)
+      items.append(elementSlot.takeStorage())
+    }
+    slot.emplaceStorage(.array(items))
   }
 }
 
 extension Array: JavaScriptDecodable where Element: JavaScriptDecodable {
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
-    -> Array
-  {
+  public static var decodableKinds: JavaScriptValueKinds {
+    return Element.decodableKinds.union(.object)
+  }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Array {
+    if case .array(let items) = value.storage {
+      return try items.map { try Element.decode(JavaScriptUnownedValue(storage: $0), in: runtime) }
+    }
     return [try Element.decode(value, in: runtime)]
   }
 }
 
-extension Optional: JavaScriptDecodable where Wrapped: JavaScriptDecodable {
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
-    -> Optional
-  {
-    return value.isNull() ? nil : try Wrapped.decode(value, in: runtime)
+extension Dictionary: AnyArgument where Key == String, Value: AnyArgument {}
+
+extension Dictionary: JavaScriptEncodable where Key == String, Value: JavaScriptEncodable {
+  public static func encode(
+    _ value: Dictionary,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    var dict: [String: JSStorage] = [:]
+    for (key, item) in value {
+      let itemSlot = JavaScriptValue.Slot()
+      try Value.encode(item, into: itemSlot, in: runtime)
+      dict[key] = itemSlot.takeStorage()
+    }
+    slot.emplaceStorage(.object(JSObjectStorage(dict)))
   }
 }
 
-// MARK: - expo-modules-core
+extension Dictionary: JavaScriptDecodable where Key == String, Value: JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .object }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Dictionary {
+    guard case .object(let objectStorage) = value.storage else {
+      throw DecodingError()
+    }
+    var result: [String: Value] = [:]
+    for (key, item) in objectStorage.properties {
+      result[key] = try Value.decode(JavaScriptUnownedValue(storage: item), in: runtime)
+    }
+    return result
+  }
+}
+
+extension Optional: AnyArgument where Wrapped: AnyArgument {}
+
+extension Optional: JavaScriptEncodable where Wrapped: JavaScriptEncodable {
+  public static func encode(
+    _ value: Optional,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    guard let value else {
+      slot.emplaceStorage(.null)
+      return
+    }
+    try Wrapped.encode(value, into: slot, in: runtime)
+  }
+}
+
+extension Optional: JavaScriptDecodable where Wrapped: JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds {
+    return Wrapped.decodableKinds.union([.null, .undefined])
+  }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Optional {
+    return value.isNull() || value.isUndefined() ? nil : try Wrapped.decode(value, in: runtime)
+  }
+}
+
+extension Set: JavaScriptEncodable where Element: JavaScriptEncodable {
+  public static func encode(
+    _ value: Set,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    var items: [JSStorage] = []
+    for element in value {
+      let elementSlot = JavaScriptValue.Slot()
+      try Element.encode(element, into: elementSlot, in: runtime)
+      items.append(elementSlot.takeStorage())
+    }
+    slot.emplaceStorage(.array(items))
+  }
+}
+
+extension Set: JavaScriptDecodable where Element: JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds {
+    return Element.decodableKinds.union(.object)
+  }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> Set {
+    let elements = try [Element].decode(value, in: runtime)
+    return Set(elements)
+  }
+}
+
+extension JavaScriptValue: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .all }
+
+  public static func decode(
+    _ value: borrowing JavaScriptUnownedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    return value.copied(in: runtime)
+  }
+
+  public static func encode(
+    _ value: JavaScriptValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    return value
+  }
+
+  public static func encode(
+    _ value: JavaScriptValue,
+    into slot: borrowing JavaScriptValue.Slot,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws {
+    slot.emplace(value)
+  }
+}
+
+// MARK: - JavaScriptObject
+
+/// Stand-in for `JavaScriptObject` supporting both `@Record` property reads/writes and `@JS` member
+/// bindings.
+public struct JavaScriptObject: Sendable, ~Copyable {
+  public let storage: JSObjectStorage
+
+  public struct PropertyDescriptor {
+    public init(configurable: Bool = false, enumerable: Bool = false, writable: Bool = false) {}
+  }
+
+  public struct PropertyOptions: OptionSet, Sendable {
+    public let rawValue: Int
+
+    public init(rawValue: Int) {
+      self.rawValue = rawValue
+    }
+
+    public static let enumerable = PropertyOptions(rawValue: 1 << 0)
+    public static let configurable = PropertyOptions(rawValue: 1 << 1)
+    public static let writable = PropertyOptions(rawValue: 1 << 2)
+  }
+
+  public init(storage: JSObjectStorage = JSObjectStorage()) {
+    self.storage = storage
+  }
+
+  public func asValue() -> JavaScriptValue {
+    return JavaScriptValue(storage: .object(storage))
+  }
+
+  public consuming func takeValue() -> JavaScriptValue {
+    return JavaScriptValue(storage: .object(storage))
+  }
+
+  @JavaScriptActor
+  public func withUnownedProperty<R>(
+    _ name: String,
+    _ body: @JavaScriptActor (borrowing JavaScriptUnownedValue) throws -> R
+  ) throws -> R {
+    let value = JavaScriptUnownedValue(storage: storage.properties[name] ?? .undefined)
+    return try body(value)
+  }
+
+  @JavaScriptActor
+  public func withUnownedProperty<R>(
+    _ propName: borrowing JavaScriptPropNameID,
+    _ body: @JavaScriptActor (borrowing JavaScriptUnownedValue) throws -> R
+  ) throws -> R {
+    let value = JavaScriptUnownedValue(storage: storage.properties[propName.name] ?? .undefined)
+    return try body(value)
+  }
+
+  public func setProperty(_ name: String, value: Bool) {
+    storage.properties[name] = .bool(value)
+  }
+
+  public func setProperty(_ name: String, value: JavaScriptValue) {
+    storage.properties[name] = value.storage
+  }
+
+  public func setProperty(_ propName: borrowing JavaScriptPropNameID, value: JavaScriptValue) {
+    storage.properties[propName.name] = value.storage
+  }
+
+  @JavaScriptActor
+  public func setProperty<T: JavaScriptEncodable>(_ name: String, encoding value: T) throws {
+    let slot = JavaScriptValue.Slot()
+    try T.encode(value, into: slot, in: JavaScriptRuntime())
+    storage.properties[name] = slot.takeStorage()
+  }
+
+  @JavaScriptActor
+  public func setProperty<T: JavaScriptEncodable>(
+    _ propName: borrowing JavaScriptPropNameID,
+    encoding value: T
+  ) throws {
+    let slot = JavaScriptValue.Slot()
+    try T.encode(value, into: slot, in: JavaScriptRuntime())
+    storage.properties[propName.name] = slot.takeStorage()
+  }
+
+  @JavaScriptActor
+  public func setProperty(
+    _ name: String,
+    _ encode: @JavaScriptActor (borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    let slot = JavaScriptValue.Slot()
+    try encode(slot, JavaScriptRuntime())
+    storage.properties[name] = slot.takeStorage()
+  }
+
+  @JavaScriptActor
+  public func setProperty(
+    _ propName: borrowing JavaScriptPropNameID,
+    _ encode: @JavaScriptActor (borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    let slot = JavaScriptValue.Slot()
+    try encode(slot, JavaScriptRuntime())
+    storage.properties[propName.name] = slot.takeStorage()
+  }
+
+  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.VoidFunctionClosure) {
+    storage.boundFunctions.append(name)
+  }
+
+  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {
+    storage.boundFunctions.append(name)
+  }
+
+  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure) {
+    storage.boundFunctions.append(name)
+  }
+
+  public func setProperty(
+    _ symbol: borrowing JavaScriptSymbol,
+    function: sending @escaping JavaScriptRuntime.VoidFunctionClosure
+  ) {
+    storage.boundSymbols.append(symbol.description)
+  }
+
+  public func setProperty(
+    _ symbol: borrowing JavaScriptSymbol,
+    function: sending @escaping JavaScriptRuntime.HostFunctionClosure
+  ) {
+    storage.boundSymbols.append(symbol.description)
+  }
+
+  public func setProperty(
+    _ symbol: borrowing JavaScriptSymbol,
+    function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure
+  ) {
+    storage.boundSymbols.append(symbol.description)
+  }
+
+  public func defineProperty(_ name: String, descriptor: borrowing JavaScriptObject) {
+    storage.definedProperties.append(name)
+  }
+
+  public func defineProperty(_ symbol: borrowing JavaScriptSymbol, descriptor: borrowing JavaScriptObject) {
+    storage.boundSymbols.append(symbol.description)
+  }
+
+  public func defineProperty(_ name: String, descriptor: PropertyDescriptor) {}
+
+  public func defineProperty(_ symbol: borrowing JavaScriptSymbol, descriptor: PropertyDescriptor) {}
+
+  public func defineLazyProperty<T: JavaScriptEncodable>(
+    _ name: String,
+    options: PropertyOptions,
+    factory:
+      sending @escaping @JavaScriptActor (
+        _ this: borrowing JavaScriptUnownedValue,
+        _ runtime: borrowing JavaScriptRuntime
+      ) throws -> T
+  ) {
+    storage.lazyProperties.append(name)
+  }
+
+  public func defineLazyProperty<T: JavaScriptEncodable>(
+    symbol: JavaScriptSymbol.Shared,
+    options: PropertyOptions,
+    factory:
+      sending @escaping @JavaScriptActor (
+        _ this: borrowing JavaScriptUnownedValue,
+        _ runtime: borrowing JavaScriptRuntime
+      ) throws -> T
+  ) throws {
+    storage.boundSymbols.append(symbol.description)
+  }
+}
+
+// MARK: - Exceptions
+
+public enum Exceptions {
+  public struct ArgumentsRangeMismatch: Error, Sendable {
+    public init(_ param: (functionName: String, received: Int, required: Int, maximum: Int)) {}
+  }
+
+  public struct UnionCaseMismatch: Error, Sendable {
+    public let unionName: String
+    public let received: String
+    public let expected: [String]
+
+    public init(_ param: (unionName: String, received: String, expected: [String])) {
+      self.unionName = param.unionName
+      self.received = param.received
+      self.expected = param.expected
+    }
+  }
+}
+
+public struct RecordPropertyRequiredException: Error, Sendable {
+  public let key: String
+
+  public init(_ key: String) {
+    self.key = key
+  }
+}
+
+public struct RecordDictionaryConversionException: Error, Sendable {
+  public let typeName: String
+
+  public init(_ typeName: String) {
+    self.typeName = typeName
+  }
+}
+
+// MARK: - Records and Unions
+
+public protocol Record: JavaScriptDecodable, JavaScriptEncodable, AnyArgument {
+  init()
+
+  @JavaScriptActor
+  static func from(object: borrowing JavaScriptObject, appContext: AppContext) throws -> Self
+
+  static func from(dictionary: [String: Any], appContext: AppContext) throws -> Self
+
+  func toDictionary(appContext: AppContext?) -> [String: Any]
+
+  @JavaScriptActor
+  func toObject(appContext: AppContext) throws -> JavaScriptObject
+}
+
+extension Record {
+  public static var decodableKinds: JavaScriptValueKinds { .object }
+}
+
+@attached(
+  member,
+  names: named(_assertTypesConformance),
+  named(init),
+  named(from),
+  named(toDictionary),
+  named(toObject),
+  named(_PropNames),
+  named(decode),
+  named(encode)
+)
+@attached(extension, conformances: Record)
+public macro Record() =
+  #externalMacro(module: "ExpoModulesMacros", type: "RecordMacro")
+
+@attached(
+  member,
+  names: named(_assertTypesConformance),
+  named(decodableKinds),
+  named(decode),
+  named(encode),
+  named(`as`),
+  named(_payloadTypeName)
+)
+@attached(extension, conformances: JavaScriptDecodable, JavaScriptEncodable)
+public macro Union() =
+  #externalMacro(module: "ExpoModulesMacros", type: "UnionMacro")
+
+// MARK: - Events and Modules
+
+public enum EventOptions {
+  case inline
+  case blocking
+}
+
+public protocol EventEmitter: AnyObject {
+  var appContext: AppContext? { get }
+}
+
+extension EventEmitter {
+  public func emit(event: String) {
+    appContext?.emittedEvents.append("emit:\(event)")
+  }
+
+  public func emit<Payload: JavaScriptEncodable>(event: String, payload: sending Payload) {
+    appContext?.emittedEvents.append("emit:\(event):\(payload)")
+  }
+
+  @_disfavoredOverload
+  public func emit<Payload: AnyArgument>(event: String, payload: sending Payload) {
+    appContext?.emittedEvents.append("emit:\(event):\(payload)")
+  }
+
+  public func emit<Payload>(
+    event: String,
+    payload: sending Payload,
+    encode:
+      @escaping @Sendable @JavaScriptActor (Payload, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
+      throws -> Void
+  ) {
+    appContext?.emittedEvents.append("emit:\(event):\(payload)")
+  }
+
+  public func emitInline(event: String) {
+    appContext?.emittedEvents.append("inline:\(event)")
+  }
+
+  public func emitInline<Payload: JavaScriptEncodable & ~Copyable>(event: String, payload: consuming sending Payload) {
+    appContext?.emittedEvents.append("inline:\(event)")
+  }
+
+  public func emitInline<Payload: ~Copyable>(
+    event: String,
+    payload: consuming sending Payload,
+    encode:
+      @escaping @Sendable @JavaScriptActor (
+        consuming Payload, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime
+      ) throws -> Void
+  ) {
+    appContext?.emittedEvents.append("inline:\(event)")
+  }
+
+  @available(*, noasync)
+  public func emitBlocking(event: String) {
+    appContext?.emittedEvents.append("blocking:\(event)")
+  }
+
+  @available(*, noasync)
+  public func emitBlocking<Payload: JavaScriptEncodable & ~Copyable>(
+    event: String,
+    payload: consuming sending Payload
+  ) {
+    appContext?.emittedEvents.append("blocking:\(event)")
+  }
+
+  @available(*, noasync)
+  public func emitBlocking<Payload: ~Copyable>(
+    event: String,
+    payload: consuming sending Payload,
+    encode:
+      @escaping @Sendable @JavaScriptActor (
+        consuming Payload, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime
+      ) throws -> Void
+  ) {
+    appContext?.emittedEvents.append("blocking:\(event)")
+  }
+}
+
+public struct ModuleDefinition {
+  public init() {}
+}
+
+@resultBuilder
+public struct ModuleDefinitionBuilder {
+  public static func buildBlock() -> ModuleDefinition {
+    return ModuleDefinition()
+  }
+}
+
+public protocol AnyModule: AnyObject, AnyArgument {
+  var appContext: AppContext? { get }
+  static var _jsName: String { get }
+  static var _classTypes: [any AnyJavaScriptClass.Type] { get }
+  static var _viewTypes: [any AnyNativeView.Type] { get }
+
+  init(appContext: AppContext)
+
+  func definition() -> ModuleDefinition
+
+  @JavaScriptActor
+  func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws
+}
+
+extension AnyModule {
+  public static var _jsName: String {
+    return String(describing: self)
+  }
+  public static var _classTypes: [any AnyJavaScriptClass.Type] { [] }
+  public static var _viewTypes: [any AnyNativeView.Type] { [] }
+
+  public func definition() -> ModuleDefinition {
+    return ModuleDefinition()
+  }
+
+  @JavaScriptActor
+  public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
+open class BaseModule: EventEmitter, @unchecked Sendable {
+  public weak var appContext: AppContext?
+
+  public required init(appContext: AppContext) {
+    self.appContext = appContext
+  }
+}
+
+public typealias Module = AnyModule & BaseModule
+
+/// Exercises `AnyModule` conformance from a nonisolated generic context, matching
+/// `ModuleRegistry.register(moduleType:)` in `expo-modules-core`.
+public func registerModule<M: AnyModule>(_ type: M.Type, appContext: AppContext) -> M {
+  _ = type._jsName
+  _ = type._classTypes
+  _ = type._viewTypes
+  return type.init(appContext: appContext)
+}
+
+@attached(accessor)
+@attached(peer, names: arbitrary)
+public macro Event(_ name: String? = nil, _ options: EventOptions...) =
+  #externalMacro(module: "ExpoModulesMacros", type: "EventMacro")
+
+@attached(accessor)
+@attached(peer, names: arbitrary)
+public macro Event(_ options: EventOptions...) =
+  #externalMacro(module: "ExpoModulesMacros", type: "EventMacro")
+
+@attached(
+  member,
+  names: named(_jsName),
+  named(_classTypes),
+  named(_viewTypes),
+  named(appContext),
+  named(init),
+  named(_decorateModule),
+  named(_assertTypesConformance)
+)
+@attached(memberAttribute)
+@attached(extension, conformances: AnyModule, Sendable)
+public macro ExpoModule(
+  _ name: String? = nil,
+  classes: [Any.Type] = [],
+  views: [Any.Type] = []
+) = #externalMacro(module: "ExpoModulesMacros", type: "ExpoModuleMacro")
+
+// MARK: - ViewProps
 
 public protocol AnyViewProps {
   associatedtype PropName: RawRepresentable, CaseIterable where PropName.RawValue == String
@@ -292,21 +1709,6 @@ public macro ViewProps<Base: AnyViewProps>(extending base: Base.Type) =
 
 // MARK: - Shared objects
 
-/// The object that the decorator phases of a JavaScript class bind members on. Only the functions of
-/// `JSClasses.swift` bind members, so it binds only functions.
-public struct JavaScriptObject: Sendable, ~Copyable {
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.VoidFunctionClosure) {}
-
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {}
-}
-
-/// The error that a binding throws for a wrong number of arguments.
-public enum Exceptions {
-  public struct ArgumentsRangeMismatch: Error {
-    public init(_ param: (functionName: String, received: Int, required: Int, maximum: Int)) {}
-  }
-}
-
 /// The protocol of the classes with a JavaScript class, with the hooks that core calls when it builds the class.
 /// `SharedObject` implements them, and the `@JSClass` expansion of a root class. The members of a root that core reads
 /// off the main actor are `nonisolated`, which `-default-isolation MainActor` checks.
@@ -357,7 +1759,9 @@ public protocol AnySharedObject: AnyJavaScriptClass {}
 /// The base class of the shared objects, with the hooks that the `@SharedObject` expansion overrides. The base
 /// class has no JavaScript class in the chain of a `@SharedObject` class, so `_jsClassType` and `_jsSuperclassType`
 /// return `nil`.
-open class SharedObject: AnySharedObject {
+open class SharedObject: AnySharedObject, EventEmitter {
+  public weak var appContext: AppContext?
+
   public init() {}
 
   open class var _jsName: String {
@@ -377,6 +1781,14 @@ open class SharedObject: AnySharedObject {
 
   @JavaScriptActor
   open class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+
+  @JavaScriptActor
+  public static func native<T: SharedObject>(
+    from object: borrowing JavaScriptObject,
+    as type: T.Type
+  ) throws -> T {
+    throw DecodingError()
+  }
 
   @JavaScriptActor
   open class func _constructInstance(
@@ -427,6 +1839,14 @@ public macro JS(_ jsName: String? = nil, _ options: JSOptions...) =
 public macro JS(_ options: JSOptions...) =
   #externalMacro(module: "ExpoModulesMacros", type: "JSMacro")
 
+@attached(peer, names: arbitrary)
+public macro JS(symbol: JavaScriptSymbol.WellKnown, _ options: JSOptions...) =
+  #externalMacro(module: "ExpoModulesMacros", type: "JSMacro")
+
+@attached(peer, names: arbitrary)
+public macro JS(symbol: String, _ options: JSOptions...) =
+  #externalMacro(module: "ExpoModulesMacros", type: "JSMacro")
+
 @attached(
   member,
   conformances: AnyJavaScriptClass,
@@ -446,7 +1866,18 @@ public macro JSClass(_ name: String? = nil) =
 // MARK: - Views
 
 public class AppContext: @unchecked Sendable {
-  public init() {}
+  private let _runtime: JavaScriptRuntime
+  public var emittedEvents: [String] = []
+
+  public init(runtime: JavaScriptRuntime = JavaScriptRuntime()) {
+    self._runtime = runtime
+  }
+
+  public var runtime: JavaScriptRuntime {
+    get throws {
+      return _runtime
+    }
+  }
 }
 
 /// The props of a UIKit view, which `ExpoNativeView` holds.
@@ -597,4 +2028,34 @@ public func makingView<Content: AnyNativeSwiftUIView>(
 /// The name that a view registers under, from generic code with no isolation.
 public func jsName<View: AnyNativeView>(of type: View.Type) -> String {
   return View._jsName
+}
+
+// MARK: - Generic use of records and unions
+
+@JavaScriptActor
+public func roundTrip<Value: JavaScriptDecodable & JavaScriptEncodable>(
+  _ value: Value,
+  in runtime: JavaScriptRuntime
+) throws -> Value {
+  let encoded = try Value.encode(value, in: runtime)
+  return try encoded.withUnownedValue(in: runtime) { unowned in
+    return try Value.decode(unowned, in: runtime)
+  }
+}
+
+@JavaScriptActor
+public func decodeValue<Value: JavaScriptDecodable>(
+  _ type: Value.Type,
+  from storage: JSStorage,
+  in runtime: JavaScriptRuntime
+) throws -> Value {
+  return try Value.decode(JavaScriptUnownedValue(storage: storage), in: runtime)
+}
+
+@JavaScriptActor
+public func encodeValue<Value: JavaScriptEncodable>(
+  _ value: Value,
+  in runtime: JavaScriptRuntime
+) throws -> JSStorage {
+  return try Value.encode(value, in: runtime).storage
 }

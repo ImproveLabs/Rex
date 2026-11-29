@@ -424,7 +424,9 @@ private func fromDictionaryFactory() -> DeclSyntax {
 private func factoryBody(properties: [RecordProperty], readLines: [String]) -> String {
   var lines: [String] = []
   lines.append(contentsOf: readLines)
-  let initArgs = properties.enumerated().map { "\($1.name): \(fieldLocal($0))" }.joined(separator: ", ")
+  let initArgs = properties.enumerated().map { "\(argumentLabel(for: $1.name)): \(fieldLocal($0))" }.joined(
+    separator: ", "
+  )
   lines.append("  return Self(\(initArgs))")
   return lines.joined(separator: "\n")
 }

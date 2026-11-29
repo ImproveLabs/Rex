@@ -49,7 +49,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -66,7 +66,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         final class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -98,7 +98,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         internal final class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -130,7 +130,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         open class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -146,7 +146,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule: Module {
 
-          public static let _jsName = "CustomName"
+          nonisolated public static let _jsName = "CustomName"
         }
         """
     )
@@ -167,7 +167,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func greet(name: String) -> String { "Hi" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -200,7 +200,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func add(_ a: Double, to b: Double) -> Double { a + b }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -234,7 +234,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func resize(width: Int, height: Int = 100) -> Bool { true }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -274,7 +274,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func tag(name: String, note: String?) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -312,7 +312,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func ping(times: Int = 1) -> Int { times }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -351,7 +351,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func transform(value: MyRecord, count: Int) -> [MyRecord] { [] }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -391,7 +391,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func tag(name: String, note: (String?)) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -435,7 +435,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func group(values: [[Int]], weights: [String: Double]?, flags: Set<Bool>) -> Dictionary<String, Array<String?>> { [:] }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -470,7 +470,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func index(records: [[MyRecord]], names: [Int: String]) -> Set<MyRecord> { [] }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -510,7 +510,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func merge(primary: MyRecord, secondary: OtherRecord) -> MyRecord { primary }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -550,7 +550,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           var cache: MyRecord { MyRecord() }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -587,7 +587,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func make(count: Int) -> MyRecord! { nil }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -626,7 +626,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           static func describe(_ value: MyRecord) -> String { "" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -656,7 +656,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func reset() throws {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -687,7 +687,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func performWork() async throws {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -721,7 +721,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func fetchValue(key: String) async throws -> Int { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -763,7 +763,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func fetchValue(key: String) async -> Int { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -809,7 +809,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func find(key: String, limit: Int?) async throws -> Int { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -857,7 +857,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           var status: String { "ok" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -888,7 +888,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           lazy var config: MyRecord = loadConfig()
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -922,7 +922,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           lazy var cachedToken = makeToken()
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -950,7 +950,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           lazy var info: [String: Any] = loadInfo()
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -982,7 +982,7 @@ struct ExpoModuleMacroTests {
             didSet {}
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1020,7 +1020,7 @@ struct ExpoModuleMacroTests {
             FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.path ?? ""
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1052,7 +1052,7 @@ struct ExpoModuleMacroTests {
             get { loadConfig() }
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1090,7 +1090,7 @@ struct ExpoModuleMacroTests {
             get throws { try loadConfig() }
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1124,7 +1124,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func version() -> String { "1.0" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1173,7 +1173,7 @@ struct ExpoModuleMacroTests {
             didSet {}
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1226,7 +1226,7 @@ struct ExpoModuleMacroTests {
             set {}
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1263,7 +1263,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           lazy var token: String = makeToken()
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1300,7 +1300,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           var ready: Bool = false
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1334,7 +1334,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           var config: MyRecord
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1374,7 +1374,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           var config: MyRecord!
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1423,7 +1423,7 @@ struct ExpoModuleMacroTests {
 
           func notExposed() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1462,7 +1462,7 @@ struct ExpoModuleMacroTests {
           @concurrent
           func load(url: String) async throws -> String { url }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1499,7 +1499,7 @@ struct ExpoModuleMacroTests {
           @concurrent
           func load(url: String) async throws -> String { url }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1535,7 +1535,7 @@ struct ExpoModuleMacroTests {
         public final class FileModule: Module {
           func text(path: String) throws -> String { path }
 
-          public static let _jsName = "FileModule"
+          nonisolated public static let _jsName = "FileModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1581,7 +1581,7 @@ struct ExpoModuleMacroTests {
         public final class LogModule: Module {
           func write(_ message: String, level: Int = 0) {}
 
-          public static let _jsName = "LogModule"
+          nonisolated public static let _jsName = "LogModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1641,7 +1641,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           func load() async -> Int { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1693,7 +1693,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           var status: String { "ok" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1731,7 +1731,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           func load() -> Int { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1777,7 +1777,7 @@ struct ExpoModuleMacroTests {
           func load() {}
           nonisolated func save() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1846,7 +1846,7 @@ struct ExpoModuleMacroTests {
           @MainActor
           func load() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1897,7 +1897,7 @@ struct ExpoModuleMacroTests {
           @concurrent
           func load(_ object: borrowing JavaScriptObject) async {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -1948,7 +1948,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           func read(value: JavaScriptValue?) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2027,7 +2027,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func store(_ value: JavaScriptValue) async {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2077,7 +2077,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           func load() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2133,7 +2133,7 @@ struct ExpoModuleMacroTests {
           func load() {}
           func fetch() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2190,7 +2190,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           func load() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2240,7 +2240,7 @@ struct ExpoModuleMacroTests {
           @concurrent
           func compute() -> Int { 42 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2282,7 +2282,7 @@ struct ExpoModuleMacroTests {
           @concurrent
           func compute() throws -> Int { 42 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2382,7 +2382,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           nonisolated func compute() -> Int { 42 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2441,7 +2441,7 @@ struct ExpoModuleMacroTests {
             onReady(MyModule.self)
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -2458,16 +2458,16 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
         }
 
-        extension MyModule: AnyModule {
+        extension MyModule: nonisolated AnyModule {
         }
         """
     )
@@ -2484,16 +2484,16 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule: SomeOtherBase {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
         }
 
-        extension MyModule: AnyModule {
+        extension MyModule: nonisolated AnyModule {
         }
         """
     )
@@ -2510,7 +2510,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -2527,7 +2527,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule: BaseModule {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -2544,11 +2544,11 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public final class MyModule: AnyModule {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
         }
@@ -2569,14 +2569,14 @@ struct ExpoModuleMacroTests {
         public final class MyModule {
           public weak var appContext: AppContext?
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
         }
 
-        extension MyModule: AnyModule {
+        extension MyModule: nonisolated AnyModule {
         }
         """
     )
@@ -2588,19 +2588,19 @@ struct ExpoModuleMacroTests {
       """
       @ExpoModule
       public final class MyModule {
-        public required init(appContext: AppContext) {}
+        nonisolated public required init(appContext: AppContext) {}
       }
       """,
       expandedSource: """
         public final class MyModule {
-          public required init(appContext: AppContext) {}
+          nonisolated public required init(appContext: AppContext) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
         }
 
-        extension MyModule: AnyModule {
+        extension MyModule: nonisolated AnyModule {
         }
         """
     )
@@ -2619,16 +2619,16 @@ struct ExpoModuleMacroTests {
         public final class MyModule {
           public required init(c: AppContext) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
         }
 
-        extension MyModule: AnyModule {
+        extension MyModule: nonisolated AnyModule {
         }
         """
     )
@@ -2652,7 +2652,7 @@ struct ExpoModuleMacroTests {
             Name("MyModule")
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -2677,7 +2677,7 @@ struct ExpoModuleMacroTests {
             Name("MyModule")
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -2700,7 +2700,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func move(point: borrowing Point, by delta: consuming Delta, tag: sending Tag) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2740,7 +2740,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func tag(name: String, note: borrowing String?) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2778,7 +2778,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func store(config: borrowing [String: Any]) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2850,7 +2850,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func swap(pair: (Int, String)) -> (String, Int) { (pair.1, pair.0) }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2883,7 +2883,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func move(_ point: Point, by offset: (x: Double, y: Double)) -> (point: Point, distance: Double) { fatalError() }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2928,7 +2928,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func select(_ range: (Int, Int)?) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -2980,7 +2980,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func lengths(of ranges: [(name: String, range: (Int, Point))]) -> [String: (Int, Int)?] { [:] }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3029,7 +3029,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func transform(with body: ((Int, Int)) throws -> (x: Int, y: Int)) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3070,7 +3070,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func load(with body: @escaping ((Int, Int)) async -> Void) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3133,7 +3133,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func save(_ record: MyRecord) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3212,7 +3212,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func merge(_ spans: Spans, id: Identifier) -> Span? { nil }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3273,7 +3273,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func use(_ a: A, _ loop: Loop, _ dep: Dependent, _ gen: GenA, _ pairs: Pairs) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3319,7 +3319,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func store(config: [String: Any]) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3351,7 +3351,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func keep(config: [String: Any]?) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3388,7 +3388,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func store(groups: [String: [Any]], rows: [[String: Any]]?) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3426,7 +3426,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func inspect(list: [Any], value: Any) { }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3467,7 +3467,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func raw() -> Any { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3521,7 +3521,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func peek() -> Any? { nil }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3567,7 +3567,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func fetch() async throws -> [String: Any] { [:] }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3607,7 +3607,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           var groups: [String: [Any]]? = nil
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3650,7 +3650,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func keyed(map: [Int: Any]) -> Set<[String: Any]> { [] }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3695,9 +3695,11 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public static let _viewTypes: [any AnyNativeView.Type] = [CardView.self as any AnyNativeView.Type, BadgeView.self as any AnyNativeView.Type]
+          nonisolated public static var _viewTypes: [any AnyNativeView.Type] {
+            [CardView.self as any AnyNativeView.Type, BadgeView.self as any AnyNativeView.Type]
+          }
         }
         """
     )
@@ -3714,11 +3716,15 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public static let _classTypes: [any AnyJavaScriptClass.Type] = [Cache.self as any AnyJavaScriptClass.Type]
+          nonisolated public static var _classTypes: [any AnyJavaScriptClass.Type] {
+            [Cache.self as any AnyJavaScriptClass.Type]
+          }
 
-          public static let _viewTypes: [any AnyNativeView.Type] = [CardView.self as any AnyNativeView.Type]
+          nonisolated public static var _viewTypes: [any AnyNativeView.Type] {
+            [CardView.self as any AnyNativeView.Type]
+          }
         }
         """
     )
@@ -3735,7 +3741,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -3754,9 +3760,11 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public static let _viewTypes: [any AnyNativeView.Type] = [Outer.CardView.self as any AnyNativeView.Type]
+          nonisolated public static var _viewTypes: [any AnyNativeView.Type] {
+            [Outer.CardView.self as any AnyNativeView.Type]
+          }
         }
         """
     )
@@ -3773,7 +3781,7 @@ struct ExpoModuleMacroTests {
       expandedSource: """
         public class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """
     )
@@ -3815,7 +3823,7 @@ struct ExpoModuleMacroTests {
             `onClass`(MyModule.self)
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3824,7 +3832,7 @@ struct ExpoModuleMacroTests {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "default", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0 = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
-              let value = self.`default`(`in`: arg0)
+              let value = self.`default`(in: arg0)
               try Int.encode(value, into: result, in: runtime)
             }
             let `classDescriptor` = runtime.createObject()
@@ -3862,7 +3870,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func greet(times: Int) -> String { "Hi" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3918,7 +3926,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func readStatus() -> String { "ok" }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -3992,7 +4000,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           init() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -4027,7 +4035,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           @JavaScriptActor init() {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -4056,7 +4064,7 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           subscript(index: Int) -> Int { index }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -4112,7 +4120,7 @@ struct ExpoModuleMacroTests {
             progress(MyModule.self)
           }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -4169,7 +4177,7 @@ struct ExpoModuleMacroTests {
           @JavaScriptActor
           func echo<T: JavaScriptCodable>(_ value: T) -> T { value }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
         }
         """,
       diagnostics: [
@@ -4181,6 +4189,86 @@ struct ExpoModuleMacroTests {
           severity: .error
         )
       ]
+    )
+  }
+
+  @Test
+  func `: nonisolated AnyModule does not get a redundant AnyModule conformance`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: nonisolated AnyModule {
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: nonisolated AnyModule {
+
+          nonisolated public static let _jsName = "MyModule"
+
+          nonisolated(unsafe) public weak var appContext: AppContext?
+
+          nonisolated public required init(appContext: AppContext) {
+            self.appContext = appContext
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Overloads differing only by backticked keyword labels wrap assertion helpers in do blocks`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS("first")
+        func load(`in` a: CustomA) {}
+
+        @JS("second")
+        func load(in b: CustomB) {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func load(`in` a: CustomA) {}
+          @JavaScriptActor
+          func load(in b: CustomB) {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("first") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "first", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try CustomA.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.load(in: arg0)
+            }
+            object.setProperty("second") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "second", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try CustomB.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.load(in: arg0)
+            }
+          }
+
+          private func _assertTypesConformance() {
+            do {
+              func load(`in` _: (some JavaScriptDecodable & ~Copyable).Type) {
+              }
+              load(in: CustomA.self)
+            }
+            do {
+              func load(in _: (some JavaScriptDecodable & ~Copyable).Type) {
+              }
+              load(in: CustomB.self)
+            }
+          }
+        }
+        """
     )
   }
 }

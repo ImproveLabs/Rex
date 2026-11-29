@@ -2075,9 +2075,11 @@ struct ExpoModuleClassesTests {
       expandedSource: """
         public final class MyModule: Module {
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
-          public static let _classTypes: [any AnyJavaScriptClass.Type] = [Cache.self as any AnyJavaScriptClass.Type, UserSession.self as any AnyJavaScriptClass.Type]
+          nonisolated public static var _classTypes: [any AnyJavaScriptClass.Type] {
+            [Cache.self as any AnyJavaScriptClass.Type, UserSession.self as any AnyJavaScriptClass.Type]
+          }
         }
         """
     )
@@ -2237,9 +2239,11 @@ struct ExpoModuleClassesTests {
           @JavaScriptActor
           func ping() -> String { "pong" }
 
-          public static let _jsName = "CustomName"
+          nonisolated public static let _jsName = "CustomName"
 
-          public static let _classTypes: [any AnyJavaScriptClass.Type] = [Cache.self as any AnyJavaScriptClass.Type]
+          nonisolated public static var _classTypes: [any AnyJavaScriptClass.Type] {
+            [Cache.self as any AnyJavaScriptClass.Type]
+          }
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {

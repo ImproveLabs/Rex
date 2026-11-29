@@ -66,11 +66,19 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .text(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .text(payload)
+              } catch {
+              }
             }
-            if SourceOptions.decodableKinds.contains(kind), let payload = try? SourceOptions.decode(value, in: runtime) {
-              return .options(payload)
+            if SourceOptions.decodableKinds.contains(kind) {
+              do {
+                let payload = try SourceOptions.decode(value, in: runtime)
+                return .options(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String", "SourceOptions"]))
           }
@@ -151,11 +159,19 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .named(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .named(payload)
+              } catch {
+              }
             }
-            if Double.decodableKinds.contains(kind), let payload = try? Double.decode(value, in: runtime) {
-              return .points(payload)
+            if Double.decodableKinds.contains(kind) {
+              do {
+                let payload = try Double.decode(value, in: runtime)
+                return .points(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Size", received: value.copied(in: runtime).kind.rawValue, expected: ["String", "Double"]))
           }
@@ -236,11 +252,19 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if [[Int]].decodableKinds.contains(kind), let payload = try? [[Int]].decode(value, in: runtime) {
-              return .grid(payload)
+            if [[Int]].decodableKinds.contains(kind) {
+              do {
+                let payload = try [[Int]].decode(value, in: runtime)
+                return .grid(payload)
+              } catch {
+              }
             }
-            if Set<String>.decodableKinds.contains(kind), let payload = try? Set<String>.decode(value, in: runtime) {
-              return .tags(payload)
+            if Set<String>.decodableKinds.contains(kind) {
+              do {
+                let payload = try Set<String>.decode(value, in: runtime)
+                return .tags(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Selection", received: value.copied(in: runtime).kind.rawValue, expected: ["[[Int]]", "Set<String>"]))
           }
@@ -337,17 +361,33 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if Point.decodableKinds.contains(kind), let payload = try? Point.decode(value, in: runtime) {
-              return .single(payload)
+            if Point.decodableKinds.contains(kind) {
+              do {
+                let payload = try Point.decode(value, in: runtime)
+                return .single(payload)
+              } catch {
+              }
             }
-            if [Point].decodableKinds.contains(kind), let payload = try? [Point].decode(value, in: runtime) {
-              return .many(payload)
+            if [Point].decodableKinds.contains(kind) {
+              do {
+                let payload = try [Point].decode(value, in: runtime)
+                return .many(payload)
+              } catch {
+              }
             }
-            if [String: Point].decodableKinds.contains(kind), let payload = try? [String: Point].decode(value, in: runtime) {
-              return .keyed(payload)
+            if [String: Point].decodableKinds.contains(kind) {
+              do {
+                let payload = try [String: Point].decode(value, in: runtime)
+                return .keyed(payload)
+              } catch {
+              }
             }
-            if Int?.decodableKinds.contains(kind), let payload = try? Int?.decode(value, in: runtime) {
-              return .maybe(payload)
+            if Int?.decodableKinds.contains(kind) {
+              do {
+                let payload = try Int?.decode(value, in: runtime)
+                return .maybe(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Input", received: value.copied(in: runtime).kind.rawValue, expected: ["Point", "[Point]", "[String: Point]", "Int?"]))
           }
@@ -454,11 +494,19 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if Int.decodableKinds.contains(kind), let payload = try? Int.decode(value, in: runtime) {
-              return .id(value: payload)
+            if Int.decodableKinds.contains(kind) {
+              do {
+                let payload = try Int.decode(value, in: runtime)
+                return .id(value: payload)
+              } catch {
+              }
             }
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .name(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .name(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Reference", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "String"]))
           }
@@ -537,11 +585,19 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if Bool.decodableKinds.contains(kind), let payload = try? Bool.decode(value, in: runtime) {
-              return .flag(payload)
+            if Bool.decodableKinds.contains(kind) {
+              do {
+                let payload = try Bool.decode(value, in: runtime)
+                return .flag(payload)
+              } catch {
+              }
             }
-            if Int.decodableKinds.contains(kind), let payload = try? Int.decode(value, in: runtime) {
-              return .count(payload)
+            if Int.decodableKinds.contains(kind) {
+              do {
+                let payload = try Int.decode(value, in: runtime)
+                return .count(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Scalar", received: value.copied(in: runtime).kind.rawValue, expected: ["Bool", "Int"]))
           }
@@ -626,8 +682,12 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if MyRecord?.decodableKinds.contains(kind), let payload = try? MyRecord?.decode(value, in: runtime) {
-              return .record(payload)
+            if MyRecord?.decodableKinds.contains(kind) {
+              do {
+                let payload = try MyRecord?.decode(value, in: runtime)
+                return .record(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Slot", received: value.copied(in: runtime).kind.rawValue, expected: ["MyRecord!"]))
           }
@@ -707,8 +767,12 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .text(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .text(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
           }
@@ -774,8 +838,12 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .text(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .text(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
           }
@@ -841,8 +909,12 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .text(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .text(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
           }
@@ -1065,8 +1137,12 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .text(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .text(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
           }
@@ -1178,11 +1254,19 @@ struct UnionMacroTests {
             @JavaScriptActor
             public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
               let kind = JavaScriptValueKinds(of: value)
-              if Int.decodableKinds.contains(kind), let payload = try? Int.decode(value, in: runtime) {
-                return .leaf(payload)
+              if Int.decodableKinds.contains(kind) {
+                do {
+                  let payload = try Int.decode(value, in: runtime)
+                  return .leaf(payload)
+                } catch {
+                }
               }
-              if [Node].decodableKinds.contains(kind), let payload = try? [Node].decode(value, in: runtime) {
-                return .children(payload)
+              if [Node].decodableKinds.contains(kind) {
+                do {
+                  let payload = try [Node].decode(value, in: runtime)
+                  return .children(payload)
+                } catch {
+                }
               }
               throw Exceptions.UnionCaseMismatch((unionName: "Node", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "[Node]"]))
             }
@@ -1342,11 +1426,19 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if JavaScriptValueKinds.object.contains(kind), let payload = try? JavaScriptValue.decodeTuple(value, as: Double.self, Double.self, in: runtime) {
-              return .pair(payload)
+            if JavaScriptValueKinds.object.contains(kind) {
+              do {
+                let payload = try JavaScriptValue.decodeTuple(value, as: Double.self, Double.self, in: runtime)
+                return .pair(payload)
+              } catch {
+              }
             }
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .label(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .label(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Coordinate", received: value.copied(in: runtime).kind.rawValue, expected: ["(Double, Double)", "String"]))
           }
@@ -1452,23 +1544,47 @@ struct UnionMacroTests {
           @JavaScriptActor
           public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
             let kind = JavaScriptValueKinds(of: value)
-            if Int.decodableKinds.contains(kind), let payload = try? Int.decode(value, in: runtime) {
-              return .int(payload)
+            if Int.decodableKinds.contains(kind) {
+              do {
+                let payload = try Int.decode(value, in: runtime)
+                return .int(payload)
+              } catch {
+              }
             }
-            if Swift.Double.decodableKinds.contains(kind), let payload = try? Swift.Double.decode(value, in: runtime) {
-              return .double(payload)
+            if Swift.Double.decodableKinds.contains(kind) {
+              do {
+                let payload = try Swift.Double.decode(value, in: runtime)
+                return .double(payload)
+              } catch {
+              }
             }
-            if Float.decodableKinds.contains(kind), let payload = try? Float.decode(value, in: runtime) {
-              return .float(payload)
+            if Float.decodableKinds.contains(kind) {
+              do {
+                let payload = try Float.decode(value, in: runtime)
+                return .float(payload)
+              } catch {
+              }
             }
-            if Int32.decodableKinds.contains(kind), let payload = try? Int32.decode(value, in: runtime) {
-              return .int32(payload)
+            if Int32.decodableKinds.contains(kind) {
+              do {
+                let payload = try Int32.decode(value, in: runtime)
+                return .int32(payload)
+              } catch {
+              }
             }
-            if JavaScriptValue.decodableKinds.contains(kind), let payload = try? JavaScriptValue.decode(value, in: runtime) {
-              return .any(payload)
+            if JavaScriptValue.decodableKinds.contains(kind) {
+              do {
+                let payload = try JavaScriptValue.decode(value, in: runtime)
+                return .any(payload)
+              } catch {
+              }
             }
-            if String.decodableKinds.contains(kind), let payload = try? String.decode(value, in: runtime) {
-              return .text(payload)
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .text(payload)
+              } catch {
+              }
             }
             throw Exceptions.UnionCaseMismatch((unionName: "Value", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "Swift.Double", "Float", "Int32", "JavaScriptValue", "String"]))
           }
@@ -1627,6 +1743,121 @@ struct UnionMacroTests {
           column: 16
         )
       ]
+    )
+  }
+
+  @Test
+  func `Backticked keyword payload labels unescape regular keywords and keep inout and underscore escaped`() {
+    assertExpansion(
+      """
+      @Union
+      enum EscapedLabels {
+        case first(`default`: Int)
+        case second(`inout`: String)
+        case third(`_`: Bool)
+      }
+      """,
+      expandedSource: """
+        enum EscapedLabels {
+          case first(`default`: Int)
+          case second(`inout`: String)
+          case third(`_`: Bool)
+
+          nonisolated public static var decodableKinds: JavaScriptValueKinds {
+            return [Int.decodableKinds, String.decodableKinds, Bool.decodableKinds]
+          }
+
+          @JavaScriptActor
+          public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+            let kind = JavaScriptValueKinds(of: value)
+            if Int.decodableKinds.contains(kind) {
+              do {
+                let payload = try Int.decode(value, in: runtime)
+                return .first(default: payload)
+              } catch {
+              }
+            }
+            if String.decodableKinds.contains(kind) {
+              do {
+                let payload = try String.decode(value, in: runtime)
+                return .second(`inout`: payload)
+              } catch {
+              }
+            }
+            if Bool.decodableKinds.contains(kind) {
+              do {
+                let payload = try Bool.decode(value, in: runtime)
+                return .third(`_`: payload)
+              } catch {
+              }
+            }
+            throw Exceptions.UnionCaseMismatch((unionName: "EscapedLabels", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "String", "Bool"]))
+          }
+
+          @JavaScriptActor
+          public static func encode(_ value: Self, in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue {
+            switch value {
+            case .first(let payload):
+              return try Int.encode(payload, in: runtime)
+            case .second(let payload):
+              return try String.encode(payload, in: runtime)
+            case .third(let payload):
+              return try Bool.encode(payload, in: runtime)
+            }
+          }
+
+          @JavaScriptActor
+          public static func encode(
+            _ value: Self,
+            into slot: borrowing JavaScriptValue.Slot,
+            in runtime: borrowing JavaScriptRuntime
+          ) throws {
+            switch value {
+            case .first(let payload):
+              try Int.encode(payload, into: slot, in: runtime)
+            case .second(let payload):
+              try String.encode(payload, into: slot, in: runtime)
+            case .third(let payload):
+              try Bool.encode(payload, into: slot, in: runtime)
+            }
+          }
+
+          nonisolated public func `as`(_ type: Int.Type) throws -> Int {
+            if case .first(let payload) = self {
+              return payload
+            }
+            throw Exceptions.UnionCaseMismatch((unionName: "EscapedLabels", received: _payloadTypeName, expected: ["Int"]))
+          }
+
+          nonisolated public func `as`(_ type: String.Type) throws -> String {
+            if case .second(let payload) = self {
+              return payload
+            }
+            throw Exceptions.UnionCaseMismatch((unionName: "EscapedLabels", received: _payloadTypeName, expected: ["String"]))
+          }
+
+          nonisolated public func `as`(_ type: Bool.Type) throws -> Bool {
+            if case .third(let payload) = self {
+              return payload
+            }
+            throw Exceptions.UnionCaseMismatch((unionName: "EscapedLabels", received: _payloadTypeName, expected: ["Bool"]))
+          }
+
+          nonisolated private var _payloadTypeName: String {
+            switch self {
+            case .first:
+              return "Int"
+            case .second:
+              return "String"
+            case .third:
+              return "Bool"
+            }
+          }
+        }
+
+        extension EscapedLabels: nonisolated JavaScriptDecodable, nonisolated JavaScriptEncodable {
+        }
+        """
     )
   }
 }

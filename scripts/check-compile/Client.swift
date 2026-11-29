@@ -54,3 +54,17 @@ public final class ClientObject: ChainRoot, @unchecked Sendable {}
 // the root implements, from another module.
 @JSClass
 public final class ClientClass: ClassRoot, @unchecked Sendable {}
+
+// Uses a `@Record`, a `@Union`, and an `@ExpoModule` of the `Fixtures` module through its
+// `.swiftinterface`.
+public func makeClientRecord() -> OptionalDefaultsRecord {
+  return OptionalDefaultsRecord()
+}
+
+public func unwrapClientUnion(_ value: PayloadUnion) throws -> String {
+  return try value.as(String.self)
+}
+
+public func clientModuleName() -> String {
+  return KitchenSinkModule._jsName
+}

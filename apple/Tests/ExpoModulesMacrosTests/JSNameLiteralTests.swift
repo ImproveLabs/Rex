@@ -67,11 +67,11 @@ struct JSNameLiteralTests {
             onChange(Files.self)
           }
 
-          public static let _jsName = "My\"Module"
+          nonisolated public static let _jsName = "My\"Module"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
 
@@ -100,7 +100,7 @@ struct JSNameLiteralTests {
           }
         }
 
-        extension Files: AnyModule {
+        extension Files: nonisolated AnyModule {
         }
         """##
     )
@@ -161,11 +161,11 @@ struct JSNameLiteralTests {
           @JavaScriptActor
           func other() -> Int { 0 }
 
-          public static let _jsName = "Files"
+          nonisolated public static let _jsName = "Files"
 
-          public weak var appContext: AppContext?
+          nonisolated(unsafe) public weak var appContext: AppContext?
 
-          public required init(appContext: AppContext) {
+          nonisolated public required init(appContext: AppContext) {
             self.appContext = appContext
           }
 
@@ -188,7 +188,7 @@ struct JSNameLiteralTests {
           }
         }
 
-        extension Files: AnyModule {
+        extension Files: nonisolated AnyModule {
         }
         """##,
       diagnostics: [

@@ -102,9 +102,9 @@ internal func memberConformanceAssertion(name: String, types: [AssertedType]) ->
     return parameter.label.map { "\($0) _: \(metatype)" } ?? "_: \(metatype)"
   }
   let passed = parameters.map { parameter in
-    return parameter.label.map { "\($0): \(parameter.type).self" } ?? "\(parameter.type).self"
+    return parameter.label.map { "\(argumentLabel(for: $0)): \(parameter.type).self" } ?? "\(parameter.type).self"
   }
-  let labels = parameters.map { "\($0.label ?? "_"):" }.joined()
+  let labels = parameters.map { "\($0.label.map(argumentLabel(for:)) ?? "_"):" }.joined()
   return MemberConformanceAssertion(
     signature: "\(name)(\(labels))",
     helper: "func \(name)(\(declared.joined(separator: ", "))) {}",

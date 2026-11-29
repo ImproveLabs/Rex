@@ -716,10 +716,10 @@ internal func argumentCallList(
     guard let value else {
       continue
     }
-    callArguments.append(label == "_" ? value : "\(label): \(value)")
+    callArguments.append(label == "_" ? value : "\(argumentLabel(for: label)): \(value)")
   }
   if let runtimeLabel {
-    callArguments.append(runtimeLabel == "_" ? "runtime" : "\(runtimeLabel): runtime")
+    callArguments.append(runtimeLabel == "_" ? "runtime" : "\(argumentLabel(for: runtimeLabel)): runtime")
   }
   return callArguments.joined(separator: ", ")
 }

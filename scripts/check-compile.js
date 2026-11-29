@@ -5,11 +5,11 @@
 // that doesn't compile, or that compiles only in some build settings. This builds the stand-in core
 // module of `Core.swift` with library evolution, then, in each configuration of `CONFIGURATIONS`:
 //
-// - builds `Props.swift`, `Views.swift`, `SharedObjects.swift` and `JSClasses.swift` as a library, with no warnings
-//   allowed;
+// - builds `Props.swift`, `Views.swift`, `SharedObjects.swift`, `JSClasses.swift`, `Records.swift`,
+//   `Unions.swift` and `Modules.swift` as a library, with no warnings allowed;
 // - with library evolution, also verifies its `.swiftinterface` and builds `Client.swift` from it;
 // - builds the same files and `main.swift` as an executable and runs it, which checks the decoded and reset
-//   values, the views, and the JavaScript class chain of the shared objects and the JavaScript classes.
+//   values, the views, the JavaScript class chain, records, unions, modules and events.
 //
 // It also type-checks `JSClassErrors.swift` once and expects an error on each line after an `expect-error`
 // comment.
@@ -57,6 +57,16 @@ const CONFIGURATIONS = [
   { name: 'no default isolation', flags: [] },
   { name: 'library evolution', flags: ['-enable-library-evolution'], libraryEvolution: true },
   { name: 'default isolation MainActor', flags: ['-default-isolation', 'MainActor', ...UPCOMING_FEATURES] },
+];
+
+const FIXTURE_FILES = [
+  'Props.swift',
+  'Views.swift',
+  'SharedObjects.swift',
+  'JSClasses.swift',
+  'Records.swift',
+  'Unions.swift',
+  'Modules.swift',
 ];
 
 function fixture(file) {
@@ -130,12 +140,9 @@ function check(configuration, coreDirectory, directory) {
     ...interfaceFlags,
     '-o',
     path.join(libraryDirectory, `lib${LIBRARY_MODULE}.dylib`),
-    fixture('Props.swift'),
-    fixture('Views.swift'),
-    fixture('SharedObjects.swift'),
-    fixture('JSClasses.swift'),
+    ...FIXTURE_FILES.map(fixture),
   ]);
-  console.log(`  built Props.swift, Views.swift, SharedObjects.swift and JSClasses.swift as a library`);
+  console.log(`  built ${FIXTURE_FILES.join(', ')} as a library`);
 
   if (configuration.libraryEvolution) {
     // The interface directory has no binary module, so `import Fixtures` builds the module from the
@@ -169,10 +176,7 @@ function check(configuration, coreDirectory, directory) {
     'Checks',
     '-o',
     executable,
-    fixture('Props.swift'),
-    fixture('Views.swift'),
-    fixture('SharedObjects.swift'),
-    fixture('JSClasses.swift'),
+    ...FIXTURE_FILES.map(fixture),
     fixture('main.swift'),
   ]);
   const result = childProcess.spawnSync(executable, { encoding: 'utf8' });

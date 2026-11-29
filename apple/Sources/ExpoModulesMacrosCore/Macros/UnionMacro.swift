@@ -134,7 +134,7 @@ private struct UnionCase {
   /// `.id(value: payload)` for a labeled associated value.
   var construction: String {
     if let payloadLabel {
-      return ".\(name)(\(payloadLabel): payload)"
+      return ".\(name)(\(argumentLabel(for: payloadLabel)): payload)"
     }
     return ".\(name)(payload)"
   }
@@ -363,20 +363,24 @@ private func unqualifiedPayloadTypeName(_ type: TypeSyntax) -> String {
 /// overload taking an owning `JavaScriptValue` comes from the `JavaScriptDecodable` default, which
 /// borrows the value and calls this one. Each payload decode receives the same borrowed value. The
 /// value's kind is read once, and each candidate is gated on its payload's `decodableKinds`, so a case
-/// that can't accept that kind is skipped with a mask test instead of a thrown and discarded error. `try?` turns a candidate's failure into "try the next one" without erasing the
-/// payload (each `payload` local keeps its concrete type); the candidate's own error is discarded, since
-/// with several alternatives there is no single failure to surface. When no alternative accepts the
-/// value the factory throws `Exceptions.UnionCaseMismatch`, naming the union, the JS kind of the value
-/// received, and every payload type the union accepts. `JavaScriptUnownedValue` has no `kind`, so the
-/// error reads it from an owning copy; the copy is made only on this failure path.
+/// that can't accept that kind is skipped with a mask test instead of a thrown and discarded error. A
+/// `do`/`catch` turns a candidate's failure into "try the next one" without erasing the payload (each
+/// `payload` local keeps its concrete type, and optional payloads such as `String?` or a typealias of
+/// one aren't flattened by `try?` when decoding `null`/`undefined` as `nil`); the candidate's own
+/// error is discarded, since with several alternatives there is no single failure to surface. When no
+/// alternative accepts the value the factory throws `Exceptions.UnionCaseMismatch`, naming the union,
+/// the JS kind of the value received, and every payload type the union accepts.
+/// `JavaScriptUnownedValue` has no `kind`, so the error reads it from an owning copy; the copy is made
+/// only on this failure path.
 private func decodeMethod(union: UnionType) -> DeclSyntax {
   var lines: [String] = ["  let kind = JavaScriptValueKinds(of: value)"]
   for unionCase in union.cases {
     let conversion = payloadConversion(unionCase)
-    lines.append(
-      "  if \(conversion.decodableKindsExpression).contains(kind), let payload = try? \(conversion.decodeExpression(of: "value")) {"
-    )
-    lines.append("    return \(unionCase.construction)")
+    lines.append("  if \(conversion.decodableKindsExpression).contains(kind) {")
+    lines.append("    do {")
+    lines.append("      let payload = try \(conversion.decodeExpression(of: "value"))")
+    lines.append("      return \(unionCase.construction)")
+    lines.append("    } catch {}")
     lines.append("  }")
   }
   let expected = union.cases.map { "\"\($0.payloadType)\"" }.joined(separator: ", ")

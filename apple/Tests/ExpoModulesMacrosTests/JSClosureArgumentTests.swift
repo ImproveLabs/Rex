@@ -53,7 +53,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func subscribe(onChange: @escaping (Int) -> Void) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -90,7 +90,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func measure(name: String, layout: (Point, Int) throws -> Size) throws {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -135,7 +135,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func lookup(resolve: (String?) throws -> Size?) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -178,7 +178,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func load(fetch: @escaping @Sendable (Request) async throws -> Data) async throws -> Int { 0 }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -224,7 +224,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func run(task: () async -> Void) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -263,7 +263,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func start(onDone: ((Bool) throws -> Void)?) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -362,7 +362,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func observe(handler: (borrowing Point, consuming Size, sending Item) throws -> Void) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -460,7 +460,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func sync(onProgress: ((Double) -> Void)?) async throws -> Bool { true }
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -516,7 +516,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func run(onDone: @escaping () -> Void = {}) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -558,7 +558,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func sort(compare: (Int, Int) -> Bool) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -848,7 +848,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           func run(_ onDone: sending ((Int) -> Void)?, _ onCancel: borrowing ((Int) -> Void)?) {}
 
-          public static let _jsName = "MyModule"
+          nonisolated public static let _jsName = "MyModule"
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {

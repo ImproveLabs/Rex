@@ -153,8 +153,7 @@ struct ExpandTests {
     let circle = "@JSClass\npublic final class Circle: Shape {}\n"
     try circle.write(to: root.appendingPathComponent("Circle.swift"), atomically: true, encoding: .utf8)
 
-    let expander = MacroExpander(attributeNames: Set(ProvidedMacro.all.map(\.name)), expand: expandMacros)
-    let files = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: expander).get().files
+    let files = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: .default).get().files
     let circleExpansion = try #require(files.first { $0.file.hasSuffix("Circle.swift") }?.expansions.only)
     #expect(circleExpansion.source.contains("public override class var _jsName"))
     #expect(!circleExpansion.source.contains("extension Circle"))
@@ -409,11 +408,148 @@ struct ExpandTests {
     let result = expandMacros(source: "struct S {\n  func f( {}\n}\n", file: "f.swift", symbols: [])
     #expect(result.diagnostics.contains { $0.severity == .error && $0.line == 2 })
   }
+
+  @Test
+  func `Expands @ExpoModulesCore-qualified macro attributes and leaves other modules untouched`() throws {
+    let source = """
+      @ExpoModulesCore.ExpoModule
+      public final class MyModule: Module {
+        @ExpoModulesCore.JS
+        func greet(name: String) -> String { "Hi" }
+
+        @ExpoModulesCore.Event
+        var onTick: () -> Void
+
+        @ExpoModulesCore.Record
+        struct Options {
+          var verbose: Bool = false
+        }
+      }
+
+      @ExpoModulesCore.ViewProps
+      struct CardProps {
+        var title: String = ""
+      }
+
+      @ExpoModulesCore.ExpoView<CardProps>
+      public final class CardView: ExpoNativeView {}
+
+      @ExpoModulesCore.JSClass
+      open class Shape {}
+
+      @ExpoModulesCore.JSClass
+      public final class Circle: Shape {}
+
+      @ExpoModulesCore.SharedObject
+      open class BaseStore: SharedObject {}
+
+      @ExpoModulesCore.JSClass
+      public final class BadSubStore: BaseStore {}
+
+      @OtherModule.ExpoModule
+      public final class Unrelated {}
+
+      let typeAttr: @ExpoModulesCore.JS () -> Void
+      """
+    let result = expandMacros(source: source, file: "Qualified.swift", symbols: [])
+    let expansion = try #require(result.expansions.only)
+    #expect(expansion.source.contains("nonisolated public static let _jsName = \"MyModule\""))
+    #expect(expansion.source.contains("object.setProperty(\"greet\")"))
+    #expect(expansion.source.contains("self?.emit(event: \"tick\")"))
+    #expect(expansion.source.contains("extension MyModule.Options: nonisolated Record {"))
+    #expect(expansion.source.contains("extension CardProps: nonisolated AnyViewProps {"))
+    #expect(expansion.source.contains("public typealias Props = CardProps"))
+    #expect(expansion.source.contains("extension Shape: nonisolated AnyJavaScriptClass,"))
+    #expect(expansion.source.contains("public override class var _jsName: String {\n    \"Circle\""))
+    #expect(!expansion.source.contains("extension Circle"))
+    #expect(expansion.source.contains("@OtherModule.ExpoModule"))
+    #expect(expansion.source.contains("let typeAttr: @ExpoModulesCore.JS () -> Void"))
+    let reported = result.diagnostics.filter { $0.message.hasPrefix("A @JSClass class can't be a shared object") }
+    #expect(reported.map { [$0.line, $0.column] } == [[32, 1]])
+  }
+
+  @Test
+  func `Reports diagnostics at the original column after @ExpoModulesCore-qualified attributes`() throws {
+    let source = """
+      @ExpoModulesCore.ExpoModule
+      public final class MyModule: Module {
+        @ExpoModulesCore.JS func take(callbacks: [() -> Void]) {}
+      }
+      """
+    let diagnostics = expandMacros(source: source, file: "Qualified.swift", symbols: []).diagnostics
+    #expect(diagnostics.map { [$0.line, $0.column] } == [[3, 45]])
+  }
+
+  @Test
+  func `Treats subclasses of AnySharedObject as shared objects in expandHints`() throws {
+    let source = """
+      open class DirectBase: AnySharedObject {}
+
+      @JSClass
+      public final class SubDirect: DirectBase {}
+
+      open class ConformingBase: NSObject, ExpoModulesCore.AnySharedObject {}
+
+      @JSClass
+      public final class SubConforming: ConformingBase {}
+
+      open class NonisolatedBase: NSObject, nonisolated AnySharedObject {}
+
+      @JSClass
+      public final class SubNonisolated: NonisolatedBase {}
+
+      @JSClass
+      public final class DirectNonisolated: nonisolated AnySharedObject {}
+      """
+    let result = expandMacros(source: source, file: "SharedBases.swift", symbols: [])
+    let reported = result.diagnostics.filter { $0.message.hasPrefix("A @JSClass class can't be a shared object") }
+    #expect(reported.map(\.line) == [3, 8, 13, 16])
+    let expansion = try #require(result.expansions.only)
+    #expect(!expansion.source.contains("extension SubDirect"))
+    #expect(!expansion.source.contains("extension SubConforming"))
+    #expect(!expansion.source.contains("extension SubNonisolated"))
+    #expect(!expansion.source.contains("extension DirectNonisolated"))
+  }
+
+  @Test
+  func `Includes synthesized extensions when expanding a backticked type symbol`() throws {
+    let source = """
+      @Record
+      struct `Default` {
+        var count: Int = 0
+      }
+
+      enum `Outer` {
+        @Record
+        struct `Default` {
+          var flag: Bool = false
+        }
+      }
+
+      extension `MyModule` {
+        @JS
+        func greet() {}
+      }
+      """
+    let top = try #require(expandMacros(source: source, file: "f.swift", symbols: ["Default"]).expansions.only)
+    #expect(top.source.contains("struct `Default` {"))
+    #expect(top.source.contains("extension `Default`: nonisolated Record {"))
+
+    let nested = try #require(expandMacros(source: source, file: "f.swift", symbols: ["Outer.Default"]).expansions.only)
+    #expect(nested.source.contains("struct `Default` {"))
+    #expect(nested.source.contains("extension `Outer`.`Default`: nonisolated Record {"))
+
+    let member = try #require(
+      expandMacros(source: source, file: "f.swift", symbols: ["MyModule.greet"]).expansions.only
+    )
+    #expect(member.source.contains("extension `MyModule` {"))
+    #expect(member.source.contains("func greet() {}"))
+  }
 }
 
 @Suite("fix")
 struct FixTests {
-  private let expander = MacroExpander(attributeNames: Set(ProvidedMacro.all.map(\.name)), expand: expandMacros)
+  private let expander = MacroExpander.default
 
   @Test
   func `Applies the Fix-Its in place, also those that a macro reports after the first is applied`() throws {
@@ -641,6 +777,115 @@ struct FixTests {
       let allFixed = try String(contentsOfFile: file, encoding: .utf8)
       #expect(allFixed.contains("\npublic final class MyModule: Module {"))
     }
+  }
+
+  @Test
+  func `Applies Fix-Its on @ExpoModulesCore-qualified attributes cleanly`() throws {
+    let source = """
+      @ExpoModulesCore.ExpoModule
+      final class MyModule: Module {
+        @ExpoModulesCore.Event @ExpoModulesCore.JS var onB: () -> Void
+
+        @ExpoModulesCore.JS(.concurrent)
+        func load() -> Int { 1 }
+
+        @ExpoModulesCore.JS(.withAsync("saveAsync"))
+        func save() async {}
+      }
+
+      @ExpoModulesCore.Record
+      struct Options {
+        @ExpoModulesCore.Field var name: String = ""
+      }
+
+      @ExpoModulesCore.JSClass
+      public final class Store: SharedObject {}
+
+      """
+    try withFile(source) { file in
+      #expect(ScannerCLI.run(arguments: ["fix", file], expander: expander) == 0)
+      let fixed = try String(contentsOfFile: file, encoding: .utf8)
+      #expect(
+        fixed == """
+          @ExpoModulesCore.ExpoModule
+          public final class MyModule: Module {
+            @ExpoModulesCore.Event var onB: () -> Void
+
+            @ExpoModulesCore.JS(.concurrent)
+            func load() async -> Int { 1 }
+
+            @ExpoModulesCore.JS
+            func save() async {}
+          }
+
+          @ExpoModulesCore.Record
+          struct Options {
+            var name: String = ""
+          }
+
+          @ExpoModulesCore.SharedObject
+          public final class Store: SharedObject {}
+
+          """
+      )
+      #expect(expandMacros(source: fixed, file: file, symbols: []).diagnostics.isEmpty)
+    }
+  }
+
+  @Test
+  func `Preserves cross-file ExpandHints across later fix passes`() throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appendingPathComponent(
+      "macros-fix-hints-\(ProcessInfo.processInfo.globallyUniqueString)"
+    )
+    defer { try? fileManager.removeItem(at: root) }
+    try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+
+    let baseFile = root.appendingPathComponent("Shape.swift")
+    try """
+    @JSClass
+    open class Shape {
+      @JS
+      init() {}
+    }
+
+    """.write(to: baseFile, atomically: true, encoding: .utf8)
+
+    let subFile = root.appendingPathComponent("Circle.swift")
+    try """
+    @JSClass
+    final class Circle: Shape {
+      @JS(.concurrent)
+      func area() -> Double { 1 }
+    }
+
+    """.write(to: subFile, atomically: true, encoding: .utf8)
+
+    var circleHintsPerPass: [Bool] = []
+    let spyExpander = MacroExpander(
+      attributeNames: Set(ProvidedMacro.all.map(\.name)),
+      expand: { source, file, symbols in
+        if file.hasSuffix("Circle.swift") {
+          circleHintsPerPass.append(ExpandHints.current?.jsSubclassNames.contains("Circle") == true)
+        }
+        return expandMacros(source: source, file: file, symbols: symbols)
+      },
+      expandTree: { tree, file, symbols in
+        if file.hasSuffix("Circle.swift") {
+          circleHintsPerPass.append(ExpandHints.current?.jsSubclassNames.contains("Circle") == true)
+        }
+        return expandMacros(tree: tree, file: file, symbols: symbols)
+      }
+    )
+
+    #expect(ScannerCLI.run(arguments: ["fix", root.path], expander: spyExpander) == 0)
+    // Pass 1 ran in `expandSources` and Pass 2 ran in `fixSource`; both must see `Circle` as a subclass.
+    #expect(circleHintsPerPass.count == 2)
+    #expect(circleHintsPerPass == [true, true])
+
+    let fixedSub = try String(contentsOf: subFile, encoding: .utf8)
+    #expect(fixedSub.contains("public final class Circle: Shape {"))
+    #expect(fixedSub.contains("func area() async -> Double { 1 }"))
   }
 
   private func withFile(_ source: String, _ body: (_ file: String) throws -> Void) throws {

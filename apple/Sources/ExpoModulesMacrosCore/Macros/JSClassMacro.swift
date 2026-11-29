@@ -192,19 +192,32 @@ private func rootConformanceExtension(
 }
 
 /// The error for `@JSClass` on a shared object. The fix-it replaces the name of the attribute and keeps
-/// its arguments, so `@SharedObject` gives the class its JavaScript class.
+/// its module qualifier and arguments, so `@SharedObject` gives the class its JavaScript class.
 private func sharedObjectSuperclassDiagnostic(for node: AttributeSyntax) -> Diagnostic {
-  let name = node.attributeName
-  let fixIt = FixIt(
-    message: JSClassFixItMessage("Use '@SharedObject'", id: "jsclass-use-shared-object"),
-    changes: [
-      .replace(
-        oldNode: Syntax(name),
-        newNode: Syntax(
-          IdentifierTypeSyntax(name: .identifier("SharedObject")).with(\.trailingTrivia, name.trailingTrivia)
+  let change: FixIt.Change
+  if let member = node.attributeName.as(MemberTypeSyntax.self) {
+    change = .replace(
+      oldNode: Syntax(member.name),
+      newNode: Syntax(
+        TokenSyntax.identifier(
+          "SharedObject",
+          leadingTrivia: member.name.leadingTrivia,
+          trailingTrivia: member.name.trailingTrivia
         )
       )
-    ]
+    )
+  } else {
+    let name = node.attributeName
+    change = .replace(
+      oldNode: Syntax(name),
+      newNode: Syntax(
+        IdentifierTypeSyntax(name: .identifier("SharedObject")).with(\.trailingTrivia, name.trailingTrivia)
+      )
+    )
+  }
+  let fixIt = FixIt(
+    message: JSClassFixItMessage("Use '@SharedObject'", id: "jsclass-use-shared-object"),
+    changes: [change]
   )
   return Diagnostic(
     node: node,

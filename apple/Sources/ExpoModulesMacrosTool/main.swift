@@ -19,9 +19,5 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.isEmpty {
   try runPluginServer()
 } else {
-  let expander = MacroExpander(
-    attributeNames: Set(ProvidedMacro.all.map(\.name)),
-    expand: expandMacros
-  )
-  exit(ScannerCLI.run(arguments: arguments, expander: expander))
+  exit(ScannerCLI.run(arguments: arguments, expander: .default))
 }

@@ -1,3 +1,6 @@
+import ExpoModulesMacrosCore
+import SwiftSyntax
+
 /// Version of the `expand --json` output shape. Independent of the scan schema versions: bump it when
 /// the shape of `ExpandResult` changes, together with `SUPPORTED_EXPAND_SCHEMA_VERSION` and the mirror
 /// types in `src/types.ts`.
@@ -134,8 +137,7 @@ public struct ExpansionNote: Codable, Equatable, Sendable {
   }
 }
 
-/// Expands the macros in one source file. The macro implementations live in the plugin executable,
-/// which this library can't depend on, so the executable passes this in (see `ScannerCLI`).
+/// Expands the macros in one source file. Tests replace it with stubs; the CLI uses `.default`.
 public struct MacroExpander {
   /// The attribute names of the macros, such as `ExpoModule`. A file found in a directory is expanded
   /// only when it contains one of them after an `@`.
@@ -147,11 +149,41 @@ public struct MacroExpander {
   ///   - symbols: The `--symbol` values. Empty to expand the whole file.
   let expand: (_ source: String, _ file: String, _ symbols: [String]) -> ExpandedFile
 
+  /// Expands an already-parsed syntax tree so `expand` and `fix` don't parse each file twice.
+  private let expandTree: ((_ tree: SourceFileSyntax, _ file: String, _ symbols: [String]) -> ExpandedFile)?
+
+  /// The expander backed by the plugin's macros, reusing pre-parsed syntax trees.
+  public static var `default`: MacroExpander {
+    MacroExpander(
+      attributeNames: Set(ProvidedMacro.all.map(\.name)),
+      expand: expandMacros(source:file:symbols:),
+      expandTree: expandMacros(tree:file:symbols:)
+    )
+  }
+
   public init(
     attributeNames: Set<String>,
     expand: @escaping (_ source: String, _ file: String, _ symbols: [String]) -> ExpandedFile
   ) {
     self.attributeNames = attributeNames
     self.expand = expand
+    self.expandTree = nil
+  }
+
+  init(
+    attributeNames: Set<String>,
+    expand: @escaping (_ source: String, _ file: String, _ symbols: [String]) -> ExpandedFile,
+    expandTree: @escaping (_ tree: SourceFileSyntax, _ file: String, _ symbols: [String]) -> ExpandedFile
+  ) {
+    self.attributeNames = attributeNames
+    self.expand = expand
+    self.expandTree = expandTree
+  }
+
+  func expand(source: String, tree: SourceFileSyntax, file: String, symbols: [String]) -> ExpandedFile {
+    if let expandTree {
+      return expandTree(tree, file, symbols)
+    }
+    return expand(source, file, symbols)
   }
 }

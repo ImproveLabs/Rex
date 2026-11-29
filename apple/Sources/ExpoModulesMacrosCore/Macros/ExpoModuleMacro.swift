@@ -212,7 +212,7 @@ extension ExpoModuleMacro: MemberAttributeMacro {
     // they already wrote `@ModuleDefinitionBuilder` themselves, which would otherwise be
     // a duplicate attribute.
     if isModuleDefinitionFunction(member),
-      !memberAttributes(of: member).contains(where: { hasAttributeName($0, "ModuleDefinitionBuilder") })
+      memberAttributes(of: member).firstAttribute(named: "ModuleDefinitionBuilder") == nil
     {
       attributes.append("@ModuleDefinitionBuilder")
     }
@@ -230,13 +230,6 @@ private func isModuleDefinitionFunction(_ member: some DeclSyntaxProtocol) -> Bo
     return false
   }
   return baseIdentifier(of: returnType) == "ModuleDefinition"
-}
-
-private func hasAttributeName(_ element: AttributeListSyntax.Element, _ name: String) -> Bool {
-  guard let attribute = element.as(AttributeSyntax.self) else {
-    return false
-  }
-  return attribute.attributeName.trimmedDescription == name
 }
 
 extension ExpoModuleMacro: ExtensionMacro {

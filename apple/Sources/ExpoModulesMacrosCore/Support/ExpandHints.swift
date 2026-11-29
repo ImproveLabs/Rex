@@ -11,14 +11,14 @@ import SwiftSyntax
 /// modules, count as one.
 public struct ExpandHints: Sendable {
   /// The qualified names of the classes in the expanded files whose superclass has a JavaScript class:
-  /// `SharedObject`, `SharedRef`, a class with `@JSClass` or `@SharedObject`, or a class that inherits
-  /// from one of them. `@JSClass` treats such a class as a subclass. A superclass in another file or
-  /// package isn't found, so `expand` shows such a class as a root.
+  /// `SharedObject`, `SharedRef`, `AnySharedObject`, a class with `@JSClass` or `@SharedObject`, or a
+  /// class that inherits from one of them. `@JSClass` treats such a class as a subclass. A superclass in
+  /// another file or package isn't found, so `expand` shows such a class as a root.
   public var jsSubclassNames: Set<String>
 
   /// The qualified names of the classes in the expanded files whose superclass is a shared object:
-  /// `SharedObject`, `SharedRef`, a class with `@SharedObject`, or a class that inherits from one of
-  /// them. `@JSClass` reports such a class.
+  /// `SharedObject`, `SharedRef`, `AnySharedObject`, a class with `@SharedObject`, or a class that
+  /// inherits from one of them. `@JSClass` reports such a class.
   public var sharedObjectSubclassNames: Set<String>
 
   public init(jsSubclassNames: Set<String>, sharedObjectSubclassNames: Set<String>) {

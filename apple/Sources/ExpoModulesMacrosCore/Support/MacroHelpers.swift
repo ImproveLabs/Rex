@@ -416,7 +416,11 @@ internal func inheritsFromAny(_ classDecl: ClassDeclSyntax, names: Set<String>) 
     return false
   }
   for entry in inherited {
-    if let name = baseIdentifier(of: entry.type), names.contains(name) {
+    var type = entry.type
+    while let attributed = type.as(AttributedTypeSyntax.self) {
+      type = attributed.baseType
+    }
+    if let name = baseIdentifier(of: type), names.contains(name) {
       return true
     }
   }
@@ -552,11 +556,29 @@ internal func inferredLiteralType(of expression: ExprSyntax) -> String? {
   return nil
 }
 
+/// The module that declares the Expo macros and attributes, which an attribute may be qualified
+/// with, such as `@ExpoModulesCore.JS` or `@ExpoModulesCore.ExpoView<CardProps>`.
+private let macrosModuleName = "ExpoModulesCore"
+
+/// The attribute's unqualified name, ignoring any generic arguments and a leading `ExpoModulesCore.`
+/// qualifier. Other module qualifiers stay intact so `@OtherModule.JS` does not match `JS`.
+internal func expoAttributeName(of attribute: AttributeSyntax) -> String {
+  if let identifier = attribute.attributeName.as(IdentifierTypeSyntax.self) {
+    return identifier.name.text
+  }
+  if let member = attribute.attributeName.as(MemberTypeSyntax.self),
+    member.baseType.as(IdentifierTypeSyntax.self)?.name.text == macrosModuleName
+  {
+    return member.name.text
+  }
+  return attribute.attributeName.trimmedDescription
+}
+
 extension AttributeListSyntax {
   internal func firstAttribute(named name: String) -> AttributeSyntax? {
     for element in self {
       if let attr = element.as(AttributeSyntax.self),
-        attr.attributeName.trimmedDescription == name
+        expoAttributeName(of: attr) == name
       {
         return attr
       }

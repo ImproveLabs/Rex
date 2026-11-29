@@ -349,6 +349,37 @@ struct FixCLITests {
     #expect(renderFixSummary(applied: 0, files: 0, failed: 1, dryRun: false) == "Could not write 1 file.\n")
   }
 
+  @Test
+  func `fixSource reuses the parsed tree on later passes when expandTree is provided`() {
+    var treeCalls = 0
+    var sourceCalls = 0
+    let expander = MacroExpander(
+      attributeNames: ["ExpoModule"],
+      expand: { _, file, _ in
+        sourceCalls += 1
+        return ExpandedFile(file: file, expansions: [], diagnostics: [])
+      },
+      expandTree: { tree, file, _ in
+        treeCalls += 1
+        let text = tree.description
+        let diagnostics: [ExpansionDiagnostic] =
+          text == "let x = \"a\""
+          ? [diagnostic([("Replace", [ExpansionEdit(offset: 9, original: "a", replacement: "b")])])]
+          : []
+        return ExpandedFile(file: file, expansions: [], diagnostics: diagnostics)
+      }
+    )
+    let first = ExpandedFile(
+      file: "f.swift",
+      expansions: [],
+      diagnostics: [diagnostic([("Replace", [ExpansionEdit(offset: 9, original: "a", replacement: "b")])])]
+    )
+    let fixed = fixSource("let x = \"a\"", expanded: first, symbols: [], expander: expander)
+    #expect(fixed.source == "let x = \"b\"")
+    #expect(treeCalls == 1)
+    #expect(sourceCalls == 0)
+  }
+
   private func withFile(_ contents: String, _ body: (_ file: String) throws -> Void) throws {
     let fileManager = FileManager.default
     let root = fileManager.temporaryDirectory.appendingPathComponent(

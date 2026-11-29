@@ -1,5 +1,6 @@
 import ExpoModulesMacrosCore
 import SwiftParser
+import SwiftSyntax
 
 #if canImport(FoundationEssentials)
 import FoundationEssentials
@@ -89,12 +90,21 @@ func expandFiles(options: ExpandOptions, expander: MacroExpander) -> Result<Expa
   }
 }
 
-/// The files of `options` with their sources and the bytes that were read, expanded with `expander`,
-/// as `expandFiles` describes. `fix` uses it too, because it edits the sources.
+/// One source file that `expandSources` read, parsed and expanded.
+struct ExpandedSource {
+  let source: String
+  let contents: Data
+  let tree: SourceFileSyntax
+  let expanded: ExpandedFile
+}
+
+/// The files of `options` with their sources, raw bytes and parsed trees, expanded with `expander`,
+/// as `expandFiles` describes. `fix` uses it too, because it edits the sources and reuses the other
+/// files' trees for cross-file `ExpandHints`.
 func expandSources(
   options: ExpandOptions,
   expander: MacroExpander
-) -> Result<[(source: String, contents: Data, expanded: ExpandedFile)], ExpandInputError> {
+) -> Result<[ExpandedSource], ExpandInputError> {
   let prefilter = MacroPrefilter(attributeNames: expander.attributeNames)
   var sources: [(file: String, source: String, contents: Data)] = []
   var seen: Set<String> = []
@@ -127,11 +137,19 @@ func expandSources(
     }
   }
 
+  let parsed = sources.map {
+    (file: $0.file, source: $0.source, contents: $0.contents, tree: Parser.parse(source: $0.source))
+  }
   // `@JSClass` reads the classes of all the expanded files.
-  let hints = expandHints(in: sources.map { Parser.parse(source: $0.source) })
+  let hints = expandHints(in: parsed.map(\.tree))
   let files = ExpandHints.$current.withValue(hints) {
-    sources.map {
-      (source: $0.source, contents: $0.contents, expanded: expander.expand($0.source, $0.file, options.symbols))
+    parsed.map {
+      ExpandedSource(
+        source: $0.source,
+        contents: $0.contents,
+        tree: $0.tree,
+        expanded: expander.expand(source: $0.source, tree: $0.tree, file: $0.file, symbols: options.symbols)
+      )
     }
   }
 

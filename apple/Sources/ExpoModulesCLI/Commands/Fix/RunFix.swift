@@ -1,3 +1,7 @@
+import ExpoModulesMacrosCore
+import SwiftParser
+import SwiftSyntax
+
 #if canImport(FoundationEssentials)
 import FoundationEssentials
 #else
@@ -54,7 +58,7 @@ extension Scanner {
     expander: MacroExpander,
     write: (_ source: String, _ path: String, _ original: Data) throws -> Bool = writeFixedSource
   ) -> Int32 {
-    let sources: [(source: String, contents: Data, expanded: ExpandedFile)]
+    let sources: [ExpandedSource]
     switch expandSources(options: ExpandOptions(paths: options.paths, symbols: options.symbols), expander: expander) {
     case .success(let expanded):
       sources = expanded
@@ -63,33 +67,39 @@ extension Scanner {
       return 2
     }
 
+    var trees = sources.map(\.tree)
     var appliedCount = 0
     var fixedFiles = 0
     var failedFiles = 0
-    for (source, contents, expanded) in sources {
+    for (index, item) in sources.enumerated() {
+      let otherTrees = trees.enumerated().compactMap { $0.offset == index ? nil : $0.element }
       let fixed = fixSource(
-        source,
-        expanded: expanded,
+        item.source,
+        expanded: item.expanded,
         symbols: options.symbols,
         onlyErrors: options.onlyErrors,
+        otherTrees: otherTrees,
         expander: expander
       )
-      writeToStandardError(renderSkippedFixIts(fixed, file: expanded.file))
+      writeToStandardError(renderSkippedFixIts(fixed, file: item.expanded.file))
       guard !fixed.applied.isEmpty else {
         continue
       }
       if !options.dryRun {
         do {
-          guard try write(fixed.source, expanded.file, contents) else {
+          guard try write(fixed.source, item.expanded.file, item.contents) else {
             continue
           }
         } catch {
-          writeToStandardError("error: could not write '\(expanded.file)': \(error)\n")
+          writeToStandardError("error: could not write '\(item.expanded.file)': \(error)\n")
           failedFiles += 1
           continue
         }
       }
-      writeToStandardOutput(renderAppliedFixIts(fixed, file: expanded.file))
+      if index + 1 < sources.count {
+        trees[index] = Parser.parse(source: fixed.source)
+      }
+      writeToStandardOutput(renderAppliedFixIts(fixed, file: item.expanded.file))
       appliedCount += fixed.applied.count
       fixedFiles += 1
     }
@@ -159,22 +169,30 @@ let maxFixPasses = 10
 /// first error, so after applying Fix-Its, this expands the result again and applies the new Fix-Its,
 /// until none applies or after `maxFixPasses` passes. The location of an applied Fix-It is in the
 /// source of its pass. The skipped Fix-Its are those of the last pass. With `onlyErrors`, the Fix-Its
-/// of warnings and other diagnostics that aren't errors are left out.
+/// of warnings and other diagnostics that aren't errors are left out. `otherTrees` holds the parsed
+/// trees of the other expanded files so cross-file `ExpandHints` stay active on every pass.
 func fixSource(
   _ source: String,
   expanded: ExpandedFile,
   symbols: [String],
   onlyErrors: Bool = false,
+  otherTrees: [SourceFileSyntax] = [],
   expander: MacroExpander
 ) -> FixedSource {
   let selected = { (diagnostics: [ExpansionDiagnostic]) in
     onlyErrors ? diagnostics.filter { $0.severity == .error } : diagnostics
   }
+  let expandPass = { (text: String) -> [ExpansionDiagnostic] in
+    let tree = Parser.parse(source: text)
+    let hints = expandHints(in: [tree] + otherTrees)
+    return ExpandHints.$current.withValue(hints) {
+      expander.expand(source: text, tree: tree, file: expanded.file, symbols: symbols).diagnostics
+    }
+  }
   var fixed = applyFixIts(to: source, diagnostics: selected(expanded.diagnostics))
   var applied = fixed.applied
   for _ in 1..<maxFixPasses where !fixed.applied.isEmpty {
-    let diagnostics = expander.expand(fixed.source, expanded.file, symbols).diagnostics
-    fixed = applyFixIts(to: fixed.source, diagnostics: selected(diagnostics))
+    fixed = applyFixIts(to: fixed.source, diagnostics: selected(expandPass(fixed.source)))
     applied += fixed.applied
   }
   // After the last pass, expand once more to tell whether Fix-Its are left.
@@ -182,7 +200,7 @@ func fixSource(
     !fixed.applied.isEmpty
     && !applyFixIts(
       to: fixed.source,
-      diagnostics: selected(expander.expand(fixed.source, expanded.file, symbols).diagnostics)
+      diagnostics: selected(expandPass(fixed.source))
     ).applied.isEmpty
   return FixedSource(
     source: fixed.source,

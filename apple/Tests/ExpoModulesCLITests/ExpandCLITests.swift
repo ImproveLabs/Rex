@@ -138,6 +138,39 @@ struct ExpandCLITests {
     }
   }
 
+  @Test
+  func `A directory discovers files using @ExpoModulesCore-qualified attributes`() throws {
+    try withTree([
+      ("ios/MyModule.swift", "@ExpoModulesCore.ExpoModule\npublic final class MyModule: Module {}\n"),
+      ("ios/Helpers.swift", "struct Helpers {}\n"),
+    ]) { root in
+      let result = try expandFiles(options: ExpandOptions(paths: [root + "/ios"]), expander: stubExpander()).get()
+      #expect(result.files.map { URL(fileURLWithPath: $0.file).lastPathComponent } == ["MyModule.swift"])
+    }
+  }
+
+  @Test
+  func `expandFiles reuses the parsed syntax tree when expandTree is provided`() throws {
+    try withFile { file, _ in
+      var treeCalls = 0
+      var sourceCalls = 0
+      let expander = MacroExpander(
+        attributeNames: ["ExpoModule"],
+        expand: { _, path, _ in
+          sourceCalls += 1
+          return ExpandedFile(file: path, expansions: [Expansion(symbol: nil, source: "")], diagnostics: [])
+        },
+        expandTree: { _, path, _ in
+          treeCalls += 1
+          return ExpandedFile(file: path, expansions: [Expansion(symbol: nil, source: "")], diagnostics: [])
+        }
+      )
+      _ = try expandFiles(options: ExpandOptions(paths: [file]), expander: expander).get()
+      #expect(treeCalls == 1)
+      #expect(sourceCalls == 0)
+    }
+  }
+
   /// Writes a `.swift` file into a fresh temporary directory and hands both paths to `body`. The
   /// directory is removed afterward.
   private func withFile(_ body: (_ file: String, _ directory: String) throws -> Void) throws {

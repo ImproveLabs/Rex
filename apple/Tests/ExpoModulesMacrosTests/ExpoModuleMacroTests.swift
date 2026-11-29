@@ -4309,4 +4309,121 @@ struct ExpoModuleMacroTests {
         """
     )
   }
+
+  @Test
+  func `Recognizes @ExpoModulesCore-qualified attributes on members and enclosing modules`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @ExpoModulesCore.ModuleDefinitionBuilder
+        public func definition() -> ModuleDefinition {
+          Constants(["version": 1])
+        }
+
+        @ExpoModulesCore.JS
+        func greet() -> String { "Hi" }
+
+        @OtherModule.JS
+        func ignored() -> String { "Nope" }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @ExpoModulesCore.ModuleDefinitionBuilder
+          public func definition() -> ModuleDefinition {
+            Constants(["version": 1])
+          }
+
+          @ExpoModulesCore.JS
+          @JavaScriptActor
+          func greet() -> String { "Hi" }
+
+          @OtherModule.JS
+          func ignored() -> String { "Nope" }
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("greet") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "greet", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = self.greet()
+              try String.encode(value, into: result, in: runtime)
+            }
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `@JS recognizes an enclosing @ExpoModulesCore.ExpoModule class`() {
+    assertExpansion(
+      """
+      @ExpoModulesCore.ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func greet() {}
+      }
+      """,
+      expandedSource: """
+        @ExpoModulesCore.ExpoModule
+        public final class MyModule: Module {
+          func greet() {}
+        }
+        """
+    )
+  }
+
+  @Test
+  func `@Event diagnoses a co-located @ExpoModulesCore.JS attribute with a fix-it`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @Event @ExpoModulesCore.JS var onTap: () -> Void
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @ExpoModulesCore.JS
+          @JavaScriptActor var onTap: () -> Void
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let onTapDescriptor = runtime.createObject()
+            onTapDescriptor.setProperty("enumerable", value: true)
+            onTapDescriptor.setProperty("get") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              try () -> Void.encode(self.onTap, into: result, in: runtime)
+            }
+            onTapDescriptor.setProperty("set") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              self.onTap = try () -> Void.decode(arguments.unownedValue(at: 0), in: runtime)
+            }
+            object.defineProperty("onTap", descriptor: onTapDescriptor)
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@Event and @JS can't be combined on the same property: an event is exposed to JavaScript on its own. Remove @JS",
+          line: 3,
+          column: 10,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@JS'")]
+        )
+      ],
+      fixedSource: """
+        @ExpoModule
+        public final class MyModule: Module {
+          @Event var onTap: () -> Void
+        }
+        """
+    )
+  }
 }

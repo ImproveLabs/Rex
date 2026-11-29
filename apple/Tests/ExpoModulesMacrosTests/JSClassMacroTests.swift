@@ -1,4 +1,6 @@
 import ExpoModulesMacrosCore
+import SwiftDiagnostics
+import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
@@ -1071,5 +1073,74 @@ struct JSClassMacroTests {
         }
         """
     )
+  }
+
+  @Test
+  func `@SharedObject diagnoses a co-located @ExpoModulesCore.JSClass attribute`() {
+    assertExpansion(
+      """
+      @SharedObject
+      @ExpoModulesCore.JSClass
+      public final class Cache: SharedObject {}
+      """,
+      expandedSource: """
+        @ExpoModulesCore.JSClass
+        public final class Cache: SharedObject {}
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @SharedObject class can't also have @JSClass: @SharedObject gives the class its JavaScript class. Remove @JSClass",
+          line: 2,
+          column: 1,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@JSClass'")]
+        )
+      ],
+      fixedSource: """
+        @SharedObject
+        public final class Cache: SharedObject {}
+        """
+    )
+  }
+
+  @Test
+  func `Qualified @ExpoModulesCore.JSClass on a SharedObject keeps the module qualifier in its fix-it`() throws {
+    let source = """
+      @ExpoModulesCore.JSClass("Custom")
+      public final class Store: SharedObject {}
+      """
+    let tree = Parser.parse(source: source)
+    let classDecl = try #require(tree.statements.first?.item.as(ClassDeclSyntax.self))
+    let attribute = try #require(classDecl.attributes.first?.as(AttributeSyntax.self))
+    let context = BasicMacroExpansionContext(
+      sourceFiles: [tree: .init(moduleName: "Test", fullFilePath: "Store.swift")]
+    )
+    do {
+      _ = try JSClassMacro.expansion(
+        of: attribute,
+        providingMembersOf: classDecl,
+        conformingTo: rootConformances,
+        in: context
+      )
+      Issue.record("Expected JSClassMacro to throw a diagnostic for a SharedObject subclass")
+    } catch let error as DiagnosticsError {
+      let diagnostic = try #require(error.diagnostics.first)
+      let fixIt = try #require(diagnostic.fixIts.first)
+      #expect(fixIt.message.message == "Use '@SharedObject'")
+      let edit = try #require(fixIt.edits.first)
+      #expect(edit.replacement == "SharedObject")
+      var bytes = Array(source.utf8)
+      bytes.replaceSubrange(
+        edit.range.lowerBound.utf8Offset..<edit.range.upperBound.utf8Offset,
+        with: Array(edit.replacement.utf8)
+      )
+      #expect(
+        String(decoding: bytes, as: UTF8.self) == """
+          @ExpoModulesCore.SharedObject("Custom")
+          public final class Store: SharedObject {}
+          """
+      )
+    }
   }
 }

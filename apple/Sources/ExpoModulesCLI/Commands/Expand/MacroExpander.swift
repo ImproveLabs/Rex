@@ -29,18 +29,24 @@ import SwiftSyntaxMacros
 /// class that can have the macro. The caller sets it for all the files that it expands; otherwise it
 /// comes from this file.
 public func expandMacros(source: String, file: String, symbols: [String]) -> ExpandedFile {
-  let tree = Parser.parse(source: source)
+  expandMacros(tree: Parser.parse(source: source), file: file, symbols: symbols)
+}
+
+/// Expands the macros in an already-parsed syntax tree, reusing `ExpandHints.current` when set or
+/// computing single-file hints otherwise.
+func expandMacros(tree: SourceFileSyntax, file: String, symbols: [String]) -> ExpandedFile {
   guard ExpandHints.current != nil else {
     return ExpandHints.$current.withValue(expandHints(in: [tree])) {
-      expandMacros(tree: tree, file: file, symbols: symbols)
+      expandMacrosWithHints(tree: tree, file: file, symbols: symbols)
     }
   }
-  return expandMacros(tree: tree, file: file, symbols: symbols)
+  return expandMacrosWithHints(tree: tree, file: file, symbols: symbols)
 }
 
 /// The `ExpandHints` of the classes in `trees`. The superclass of a class is found by its name in the
-/// scope of the class, as Swift does (`scopedLookup`). A superclass whose name, without its qualifiers,
-/// is `SharedObject` or `SharedRef` is that base, also when a file declares a class of that name.
+/// scope of the class, as Swift does (`scopedLookup`). A class that inherits `SharedObject`,
+/// `SharedRef`, or `AnySharedObject` (with or without module qualifiers, in any position of its
+/// inheritance clause) is treated as below that base, also when a file declares a type of that name.
 ///
 /// - `jsSubclassNames` holds the classes whose superclass is a base, has `@JSClass` or `@SharedObject`,
 ///   or is in the set, also through classes without a macro.
@@ -53,11 +59,11 @@ func expandHints(in trees: [SourceFileSyntax]) -> ExpandHints {
   }
   let names = Dictionary(collector.classes.map { ($0.name, $0.name) }, uniquingKeysWith: { name, _ in name })
   let links = collector.classes.map { declaration -> ClassLink in
+    if declaration.inheritsSharedObjectBase {
+      return ClassLink(name: declaration.name, macros: declaration.macros, superclass: .base)
+    }
     guard let spelling = declaration.superclass else {
       return ClassLink(name: declaration.name, macros: declaration.macros, superclass: nil)
-    }
-    if let name = spelling.split(separator: ".").last, sharedObjectBaseNames.contains(String(name)) {
-      return ClassLink(name: declaration.name, macros: declaration.macros, superclass: .base)
     }
     let scope = declaration.name.split(separator: ".").dropLast().joined(separator: ".")
     return ClassLink(
@@ -72,13 +78,13 @@ func expandHints(in trees: [SourceFileSyntax]) -> ExpandHints {
   )
 }
 
-/// The base classes of the shared objects.
-private let sharedObjectBaseNames: Set<String> = ["SharedObject", "SharedRef"]
+/// The base classes and the protocol of the shared objects, matching `JSClassMacro`.
+private let sharedObjectBaseNames: Set<String> = ["SharedObject", "SharedRef", "AnySharedObject"]
 
 /// A class of the expanded files with the class that its superclass names.
 private struct ClassLink {
   enum Superclass {
-    /// `SharedObject` or `SharedRef`.
+    /// `SharedObject`, `SharedRef`, or `AnySharedObject`.
     case base
     /// A class of the expanded files, by its qualified name.
     case declared(String)
@@ -120,6 +126,7 @@ private final class ClassCollector: SyntaxVisitor {
   struct Class {
     let name: String
     let superclass: String?
+    let inheritsSharedObjectBase: Bool
     let macros: Set<String>
   }
 
@@ -130,34 +137,63 @@ private final class ClassCollector: SyntaxVisitor {
       Class(
         name: ExpandHints.qualifiedName(of: node, in: sequence(first: Syntax(node), next: \.parent).dropFirst()),
         superclass: ExpandHints.superclassSpelling(of: node),
-        macros: Set(node.attributes.compactMap { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription })
+        inheritsSharedObjectBase: inheritsAny(node, names: sharedObjectBaseNames),
+        macros: Set(node.attributes.compactMap { $0.as(AttributeSyntax.self).map(attributeName(of:)) })
       )
     )
     return .visitChildren
   }
 }
 
-private func expandMacros(tree: SourceFileSyntax, file: String, symbols: [String]) -> ExpandedFile {
+private func inheritsAny(_ classDecl: ClassDeclSyntax, names: Set<String>) -> Bool {
+  guard let inherited = classDecl.inheritanceClause?.inheritedTypes else {
+    return false
+  }
+  for entry in inherited {
+    var type = entry.type
+    while let attributed = type.as(AttributedTypeSyntax.self) {
+      type = attributed.baseType
+    }
+    let name: String?
+    if let identifier = type.as(IdentifierTypeSyntax.self) {
+      name = withoutBackticks(identifier.name.text)
+    } else if let member = type.as(MemberTypeSyntax.self) {
+      name = withoutBackticks(member.name.text)
+    } else {
+      name = nil
+    }
+    if let name, names.contains(name) {
+      return true
+    }
+  }
+  return false
+}
+
+private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols: [String]) -> ExpandedFile {
   let converter = SourceLocationConverter(fileName: file, tree: tree)
-  let (expanded, context) = expand(tree, file: file)
+  let (expanded, context, rewrittenTree, sourceMap) = expand(tree, file: file)
 
   var diagnostics = ParseDiagnosticsGenerator.diagnostics(for: tree).map { diagnostic in
     expansionDiagnostic(diagnostic) { position, _ in converter.location(for: position) }
   }
-  let originalDeclarations = OriginalDeclarations(tree)
+  let originalDeclarations = OriginalDeclarations(rewrittenTree)
   diagnostics += context.diagnostics.map { diagnostic in
-    let location = { (position: AbsolutePosition, node: Syntax) -> SourceLocation in
+    let rewrittenOffset = { (position: AbsolutePosition, node: Syntax) -> Int in
       let original = originalDeclarations.position(of: position, in: node) {
         context.location(for: node.root.position, anchoredAt: node, fileName: file).offset
       }
       if let original {
-        return converter.location(for: original)
+        return original.utf8Offset
       }
-      return context.location(for: position, anchoredAt: node, fileName: file)
+      return context.location(for: position, anchoredAt: node, fileName: file).offset
+    }
+    let location = { (position: AbsolutePosition, node: Syntax) -> SourceLocation in
+      let offset = sourceMap.originalOffsetBefore(rewrittenOffset(position, node))
+      return converter.location(for: AbsolutePosition(utf8Offset: offset))
     }
     var result = expansionDiagnostic(diagnostic, location: location)
     result.fixItEdits = diagnostic.fixIts.map { fixIt in
-      originalEdits(of: fixIt) { location($0, $1).offset } ?? []
+      originalEdits(of: fixIt, sourceMap: sourceMap, offset: rewrittenOffset) ?? []
     }
     return result
   }
@@ -194,7 +230,7 @@ private func expandMacros(tree: SourceFileSyntax, file: String, symbols: [String
         continue
       }
       let parentPath = String(symbol[..<(symbol.lastIndex(of: ".") ?? symbol.startIndex)])
-      let (prunedExpansion, _) = expand(prunedTree, file: file)
+      let (prunedExpansion, _, _, _) = expand(prunedTree, file: file)
       // Only the types or extensions that declare the member: another extension of the same type
       // isn't pruned.
       let source = render(typePath: parentPath, in: prunedExpansion, original: prunedTree) { index in
@@ -215,28 +251,180 @@ private func expandMacros(tree: SourceFileSyntax, file: String, symbols: [String
   )
 }
 
-/// Expands every macro of the plugin in `tree`.
+/// Expands every macro of the plugin in `tree`. `SwiftSyntaxMacroExpansion` resolves attached macros
+/// only by `IdentifierTypeSyntax`, so `@ExpoModulesCore.<Macro>` attributes are unqualified before
+/// expansion and offsets are mapped back through `sourceMap`.
 private func expand(
   _ tree: SourceFileSyntax,
   file: String
-) -> (expanded: Syntax, context: BasicMacroExpansionContext) {
+) -> (
+  expanded: Syntax,
+  context: BasicMacroExpansionContext,
+  rewrittenTree: SourceFileSyntax,
+  sourceMap: RewrittenSourceMap
+) {
   let specs = Dictionary(
     uniqueKeysWithValues: ProvidedMacro.all.map {
       ($0.name, MacroSpec(type: $0.type, conformances: $0.conformances))
     }
   )
+  let (rewrittenTree, sourceMap) = unqualifiedMacroTree(for: tree, macroNames: Set(specs.keys))
   let context = BasicMacroExpansionContext(
-    sourceFiles: [tree: .init(moduleName: "ExpandedModule", fullFilePath: file)]
+    sourceFiles: [rewrittenTree: .init(moduleName: "ExpandedModule", fullFilePath: file)]
   )
-  let expanded = tree.expand(
+  let expanded = rewrittenTree.expand(
     macroSpecs: specs,
     contextGenerator: { node in
       BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
     },
     // The generated code follows the indentation of the file.
-    indentationWidth: BasicFormat.inferIndentation(of: tree) ?? .spaces(2)
+    indentationWidth: BasicFormat.inferIndentation(of: rewrittenTree) ?? .spaces(2)
   )
-  return (expanded, context)
+  return (expanded, context, rewrittenTree, sourceMap)
+}
+
+/// Rewrites `@ExpoModulesCore.<Macro>` attributes (including generic ones like
+/// `@ExpoModulesCore.ExpoView<Props>`) to `@<Macro>` so `SwiftSyntaxMacroExpansion` dispatches them,
+/// and returns a map back to the original UTF-8 offsets.
+private func unqualifiedMacroTree(
+  for tree: SourceFileSyntax,
+  macroNames: Set<String>
+) -> (SourceFileSyntax, RewrittenSourceMap) {
+  let rewriter = QualifiedMacroAttributeRewriter(macroNames: macroNames, rootOffset: tree.position.utf8Offset)
+  let rewritten = rewriter.rewrite(tree)
+  guard !rewriter.rawDeletions.isEmpty, let rewrittenFile = rewritten.as(SourceFileSyntax.self) else {
+    return (tree, RewrittenSourceMap(deletions: []))
+  }
+  return (rewrittenFile, RewrittenSourceMap(rawDeletions: rewriter.rawDeletions))
+}
+
+private final class QualifiedMacroAttributeRewriter: SyntaxRewriter {
+  struct RawDeletion {
+    let originalOffset: Int
+    let removedBytes: [UInt8]
+  }
+
+  private let macroNames: Set<String>
+  private let rootOffset: Int
+  private(set) var rawDeletions: [RawDeletion] = []
+
+  init(macroNames: Set<String>, rootOffset: Int) {
+    self.macroNames = macroNames
+    self.rootOffset = rootOffset
+    super.init(viewMode: .sourceAccurate)
+  }
+
+  override func visit(_ node: AttributeSyntax) -> AttributeSyntax {
+    let matchedOriginal: RawDeletion?
+    if node.parent?.parent?.is(DeclSyntax.self) == true,
+      let member = node.attributeName.as(MemberTypeSyntax.self),
+      member.baseType.as(IdentifierTypeSyntax.self)?.name.text == macrosModuleName,
+      macroNames.contains(member.name.text)
+    {
+      let memberBytes = Array(member.description.utf8)
+      let start = member.positionAfterSkippingLeadingTrivia.utf8Offset - member.position.utf8Offset
+      let end = member.name.positionAfterSkippingLeadingTrivia.utf8Offset - member.position.utf8Offset
+      matchedOriginal = RawDeletion(
+        originalOffset: member.positionAfterSkippingLeadingTrivia.utf8Offset - rootOffset,
+        removedBytes: Array(memberBytes[start..<end])
+      )
+    } else {
+      matchedOriginal = nil
+    }
+    if let matchedOriginal {
+      rawDeletions.append(matchedOriginal)
+    }
+    let visited = super.visit(node)
+    guard matchedOriginal != nil, let member = visited.attributeName.as(MemberTypeSyntax.self) else {
+      return visited
+    }
+    let unqualified = IdentifierTypeSyntax(
+      name: member.name.with(\.leadingTrivia, member.leadingTrivia),
+      genericArgumentClause: member.genericArgumentClause
+    )
+    return visited.with(\.attributeName, TypeSyntax(unqualified))
+  }
+}
+
+/// Maps UTF-8 offsets and replaced ranges from a tree whose `@ExpoModulesCore.` macro prefixes were
+/// stripped back to the original source file.
+private struct RewrittenSourceMap {
+  struct Deletion {
+    let rewrittenOffset: Int
+    let removedBytes: [UInt8]
+  }
+
+  let deletions: [Deletion]
+
+  init(deletions: [Deletion]) {
+    self.deletions = deletions
+  }
+
+  init(rawDeletions: [QualifiedMacroAttributeRewriter.RawDeletion]) {
+    var cumulativeRemoved = 0
+    self.deletions = rawDeletions.map { raw in
+      let deletion = Deletion(
+        rewrittenOffset: raw.originalOffset - cumulativeRemoved,
+        removedBytes: raw.removedBytes
+      )
+      cumulativeRemoved += raw.removedBytes.count
+      return deletion
+    }
+  }
+
+  /// The original UTF-8 offset of `rewrittenOffset`, landing before any prefix deleted at that point.
+  func originalOffsetBefore(_ rewrittenOffset: Int) -> Int {
+    var offset = rewrittenOffset
+    for deletion in deletions where deletion.rewrittenOffset < rewrittenOffset {
+      offset += deletion.removedBytes.count
+    }
+    return offset
+  }
+
+  /// The original UTF-8 offset of `rewrittenOffset`, landing after any prefix deleted at that point.
+  func originalOffsetAfter(_ rewrittenOffset: Int) -> Int {
+    var offset = rewrittenOffset
+    for deletion in deletions where deletion.rewrittenOffset <= rewrittenOffset {
+      offset += deletion.removedBytes.count
+    }
+    return offset
+  }
+
+  /// The first deletion point strictly after `rewrittenOffset`, if any.
+  func nextDeletionOffset(strictlyAfter rewrittenOffset: Int) -> Int? {
+    deletions.first { $0.rewrittenOffset > rewrittenOffset }?.rewrittenOffset
+  }
+
+  /// Re-inserts any stripped prefixes whose deletion point falls strictly inside `range` into `bytes`.
+  func restoringDeletions(in bytes: [UInt8], range: Range<Int>) -> [UInt8] {
+    let inside = deletions.filter { range.lowerBound < $0.rewrittenOffset && $0.rewrittenOffset < range.upperBound }
+    guard !inside.isEmpty else {
+      return bytes
+    }
+    var result: [UInt8] = []
+    result.reserveCapacity(bytes.count + inside.reduce(0) { $0 + $1.removedBytes.count })
+    var cursor = 0
+    for deletion in inside {
+      let split = deletion.rewrittenOffset - range.lowerBound
+      result.append(contentsOf: bytes[cursor..<split])
+      result.append(contentsOf: deletion.removedBytes)
+      cursor = split
+    }
+    result.append(contentsOf: bytes[cursor...])
+    return result
+  }
+}
+
+/// The dotted type path of `type` with backticks stripped from each component, so
+/// `` `Outer`.`Default` `` becomes `Outer.Default`.
+private func symbolTypePath(of type: TypeSyntax) -> String {
+  if let identifier = type.as(IdentifierTypeSyntax.self) {
+    return withoutBackticks(identifier.name.text)
+  }
+  if let member = type.as(MemberTypeSyntax.self) {
+    return "\(symbolTypePath(of: member.baseType)).\(withoutBackticks(member.name.text))"
+  }
+  return withoutBackticks(type.trimmedDescription)
 }
 
 /// The expanded declarations that `select` picks from the symbols of `expanded`, each without the
@@ -256,7 +444,7 @@ private func render(
   let addedCount =
     trailingExtensions(of: statements).count - trailingExtensions(of: original.statements).count
   let addedExtensions = trailingExtensions(of: statements).suffix(max(addedCount, 0)).filter {
-    $0.extendedType.trimmedDescription == typePath
+    symbolTypePath(of: $0.extendedType) == typePath
   }
   let nodes = declarations + addedExtensions.map(Syntax.init)
   return nodes.map(withoutNestingIndentation).joined(separator: "\n\n") + "\n"
@@ -333,6 +521,7 @@ private func expansionDiagnostic(
 /// from the declaration, so a change has its own tree, which can differ from the diagnostic's.
 private func originalEdits(
   of fixIt: FixIt,
+  sourceMap: RewrittenSourceMap,
   offset: (AbsolutePosition, Syntax) -> Int
 ) -> [ExpansionEdit]? {
   // The edit of each change in the tree of its node. `FixIt.edits` drops an edit that overlaps an
@@ -365,27 +554,47 @@ private func originalEdits(
     }
     var original = Array(old.dropFirst(prefix).dropLast(suffix))
     var replacement = Array(new.dropFirst(prefix).dropLast(suffix))
+    let rewrittenStart = offset(edit.range.lowerBound.advanced(by: prefix), node)
     if original.isEmpty {
       // An insertion has no text that `fix` can check in the file, so it also replaces the bytes after
-      // it with themselves, up to a character boundary and not into another change of the Fix-It.
+      // it with themselves, up to a character boundary and not into another change of the Fix-It
+      // or across a rewritten attribute prefix.
       let insertion = start + prefix
       let nextChange = changes.enumerated().filter { $0.offset != index && $0.element.node.root.id == root.id }
         .map { $0.element.edit.range.lowerBound.utf8Offset - root.position.utf8Offset }
         .filter { $0 >= insertion }.min()
-      var contextEnd = min(insertion + insertionContextLength, text.count, nextChange ?? text.count)
+      let nextDeletion = sourceMap.nextDeletionOffset(strictlyAfter: rewrittenStart).map {
+        insertion + ($0 - rewrittenStart)
+      }
+      var contextEnd = min(
+        insertion + insertionContextLength,
+        text.count,
+        nextChange ?? text.count,
+        nextDeletion ?? text.count
+      )
       while contextEnd > insertion && contextEnd < text.count && text[contextEnd] & 0xC0 == 0x80 {
         contextEnd -= 1
       }
       original = Array(text[insertion..<contextEnd])
       replacement += original
-    }
-    edits.append(
-      ExpansionEdit(
-        offset: offset(edit.range.lowerBound.advanced(by: prefix), node),
-        original: String(decoding: original, as: UTF8.self),
-        replacement: String(decoding: replacement, as: UTF8.self)
+      edits.append(
+        ExpansionEdit(
+          offset: sourceMap.originalOffsetAfter(rewrittenStart),
+          original: String(decoding: original, as: UTF8.self),
+          replacement: String(decoding: replacement, as: UTF8.self)
+        )
       )
-    )
+    } else {
+      let rewrittenEnd = rewrittenStart + original.count
+      let mappedOriginal = sourceMap.restoringDeletions(in: original, range: rewrittenStart..<rewrittenEnd)
+      edits.append(
+        ExpansionEdit(
+          offset: sourceMap.originalOffsetAfter(rewrittenStart),
+          original: String(decoding: mappedOriginal, as: UTF8.self),
+          replacement: String(decoding: replacement, as: UTF8.self)
+        )
+      )
+    }
   }
   return edits
 }
@@ -626,7 +835,7 @@ private final class SymbolIndex: SyntaxVisitor {
   }
 
   override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-    let path = qualified(node.extendedType.trimmedDescription)
+    let path = qualified(symbolTypePath(of: node.extendedType))
     declarations.append(SymbolDeclaration(path: path, kind: .extension, node: Syntax(node), parent: nil))
     scopes.append((path, Syntax(node)))
     return .visitChildren

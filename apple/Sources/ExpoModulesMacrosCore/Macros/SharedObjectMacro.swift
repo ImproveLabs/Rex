@@ -142,10 +142,9 @@ private func anySharedObjectExtension(
 }
 
 /// The error for a `@SharedObject` class without an inheritance clause, with a fix-it that makes it
-/// inherit from `SharedObject`: `class Cache {` becomes `class Cache: SharedObject {`.
+/// inherit from `SharedObject`: `class Cache {` becomes `class Cache: SharedObject {`, and
+/// `class Box<T> {` becomes `class Box<T>: SharedObject {`.
 private func missingBaseClassDiagnostic(for classDecl: ClassDeclSyntax) -> Diagnostic {
-  // The name carries the space before `{` as trailing trivia, so move it onto the clause to keep the
-  // spacing.
   let name = classDecl.name
   let clause = InheritanceClauseSyntax(
     colon: .colonToken(trailingTrivia: .space),
@@ -158,11 +157,7 @@ private func missingBaseClassDiagnostic(for classDecl: ClassDeclSyntax) -> Diagn
     changes: [
       .replace(
         oldNode: Syntax(classDecl),
-        newNode: Syntax(
-          classDecl
-            .with(\.name, name.with(\.trailingTrivia, []))
-            .with(\.inheritanceClause, clause.with(\.trailingTrivia, name.trailingTrivia))
-        )
+        newNode: Syntax(insertingInheritanceClause(clause, into: classDecl))
       )
     ]
   )

@@ -350,7 +350,7 @@ final class SurfaceVisitor: SyntaxVisitor {
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue)
       {
-        guard allowsTypeLevel || !isTypeLevel(varDecl.modifiers) else {
+        guard allowsTypeLevel || !isTypeLevel(varDecl.modifiers), !hasAsyncGetter(varDecl) else {
           continue
         }
         properties.append(contentsOf: makeProperties(varDecl: varDecl, attribute: attribute, platforms: platforms))
@@ -486,6 +486,19 @@ final class SurfaceVisitor: SyntaxVisitor {
       )
     }
     return result
+  }
+
+  /// True when any binding of a variable declaration has an `async` getter, mirroring `JSMacro`
+  /// and `ExpoModuleMacro` / `JSClassExpansion`, which reject and skip `get async` properties.
+  private func hasAsyncGetter(_ varDecl: VariableDeclSyntax) -> Bool {
+    return varDecl.bindings.contains { binding in
+      guard case .accessors(let accessors) = binding.accessorBlock?.accessors else {
+        return false
+      }
+      return accessors.contains {
+        $0.accessorSpecifier.tokenKind == .keyword(.get) && $0.effectSpecifiers?.asyncSpecifier != nil
+      }
+    }
   }
 
   /// True when a binding is assignable from JS, mirroring the macro's `bindingIsSettable`: a `let` is

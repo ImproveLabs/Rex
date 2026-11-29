@@ -426,6 +426,35 @@ struct ModuleSurfaceTests {
   }
 
   @Test
+  func `Skips @JS properties with async getters`() throws {
+    let scanned = surface(
+      """
+      @ExpoModule
+      final class M {
+        @JS var asyncProp: String { get async { "ok" } }
+        @JS var asyncThrowingProp: Int { get async throws { 1 } }
+        @JS var syncThrowingProp: Int { get throws { 2 } }
+      }
+
+      @SharedObject
+      final class S: SharedObject {
+        @JS var asyncProp: Int { get async { 0 } }
+        @JS var syncProp: Int { 1 }
+      }
+
+      @JSClass
+      final class C {
+        @JS var asyncProp: Int { get async { 0 } }
+        @JS var syncProp: Int { 1 }
+      }
+      """
+    )
+    #expect(try #require(scanned.modules.first).properties.map(\.name) == ["syncThrowingProp"])
+    #expect(try #require(scanned.sharedObjects.first).properties.map(\.name) == ["syncProp"])
+    #expect(try #require(scanned.classes.first).properties.map(\.name) == ["syncProp"])
+  }
+
+  @Test
   func `Resolves a module's jsName: explicit override, else the class name`() {
     #expect(surface("@ExpoModule\nfinal class Plain {}").modules.first?.jsName == "Plain")
     #expect(surface("@ExpoModule(\"JS\")\nfinal class Renamed {}").modules.first?.jsName == "JS")

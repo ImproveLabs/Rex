@@ -59,6 +59,11 @@ public struct JSMacro: PeerMacro {
     {
       return []
     }
+    if let varDecl = declaration.as(VariableDeclSyntax.self),
+      diagnoseUnsupportedProperty(varDecl, in: context)
+    {
+      return []
+    }
     diagnoseParameterSpecifiers(in: declaration, in: context)
     diagnoseFreeFormTypes(in: declaration, in: context)
     diagnoseClosureTypes(in: declaration, in: context)
@@ -241,6 +246,31 @@ private func diagnoseUnsupportedInitializer(
   return diagnosed
 }
 
+/// Reports a `@JS` computed property whose `get` accessor is `async`, because JavaScript property
+/// access runs synchronously. Returns true when any diagnostic was emitted.
+private func diagnoseUnsupportedProperty(
+  _ varDecl: VariableDeclSyntax,
+  in context: some MacroExpansionContext
+) -> Bool {
+  var diagnosed = false
+  for binding in varDecl.bindings {
+    if let asyncSpecifier = asyncGetterSpecifier(binding) {
+      context.diagnose(
+        Diagnostic(
+          node: asyncSpecifier,
+          message: JSDiagnosticMessage(
+            "A @JS property getter can't be 'async': JavaScript property access runs synchronously. Expose an async @JS function instead",
+            id: "js-async-property",
+            severity: .error
+          )
+        )
+      )
+      diagnosed = true
+    }
+  }
+  return diagnosed
+}
+
 /// The fix-it that removes a `@JS` attribute written on its own line, with the line break and
 /// indentation before it. The macro gets the attribute without the trivia after it, so when the
 /// declaration starts on the line of the attribute (`@JS init()`), the fix-it can't tell how much
@@ -274,7 +304,7 @@ private func diagnoseSymbolArgument(
       Diagnostic(
         node: argument,
         message: JSDiagnosticMessage(
-          "'symbol:' applies only to a @JS function or property: JavaScript constructs a shared object with 'new', so an initializer isn't bound under a key",
+          "'symbol:' applies only to a @JS function or property: JavaScript constructs an instance with 'new', so an initializer isn't bound under a key",
           id: "js-symbol-on-initializer",
           severity: .error
         )
@@ -522,12 +552,6 @@ private func insertAsyncFixIt(for funcDecl: FunctionDeclSyntax) -> FixIt {
   )
 }
 
-/// Reports a function or constructor parameter whose specifier a decoded argument can't honor: an
-/// `inout` parameter expects its writes to reach the caller, and an `isolated` one expects an actor,
-/// while a `@JS` argument is a fresh value decoded from JavaScript. Ownership specifiers (`borrowing`,
-/// `consuming`, `sending`) are fine: the binding passes the decoded value under whichever convention
-/// the parameter asks for. The specifier is left off the decode and the assertion (see
-/// `SpecifiedType`); a parameter reported here is also left out of the assertion.
 /// The JSI types that own an engine value and release it wherever they are dropped. Such a value is
 /// valid only on the JavaScript thread. `JavaScriptPromise` releases its value on the JavaScript
 /// thread, and `JavaScriptRef` and `JavaScriptCallback` exist to carry a value across threads, so they
@@ -537,10 +561,50 @@ private let javaScriptThreadBoundTypes: Set<String> = [
   "JavaScriptTypedArray", "JavaScriptBigInt", "JavaScriptWeakObject",
 ]
 
-/// Emits the diagnostic for a JSI value parameter of a `@JS(.concurrent)` function or of the variant
-/// that `@JS(.withAsync("name"))` adds. Both run the body on the concurrent thread pool, never on the
-/// JavaScript thread, so the body can't use the value, and the value is released off the JavaScript
-/// thread too.
+/// The first JSI thread-bound type found in `type`, walking through parentheses, specifiers,
+/// optionals, arrays, dictionaries, sets and tuples, along with whether it appeared inside a
+/// container or tuple. Arbitrary generic types (such as `JavaScriptRef<JavaScriptObject>`) are not
+/// entered because they exist to carry a value across threads.
+private func firstJavaScriptThreadBoundType(
+  in type: TypeSyntax,
+  nested: Bool = false
+) -> (name: String, nested: Bool)? {
+  let type = withoutParentheses(type)
+  if let attributed = type.as(AttributedTypeSyntax.self) {
+    return firstJavaScriptThreadBoundType(in: attributed.baseType, nested: nested)
+  }
+  if let wrapped = optionalWrappedType(type) {
+    return firstJavaScriptThreadBoundType(in: wrapped, nested: nested)
+  }
+  if let element = arrayElementType(type) {
+    return firstJavaScriptThreadBoundType(in: element, nested: true)
+  }
+  if let dictTypes = dictionaryKeyValueTypes(type) {
+    return firstJavaScriptThreadBoundType(in: dictTypes.key, nested: true)
+      ?? firstJavaScriptThreadBoundType(in: dictTypes.value, nested: true)
+  }
+  if let element = setElementType(type) {
+    return firstJavaScriptThreadBoundType(in: element, nested: true)
+  }
+  if let tuple = type.as(TupleTypeSyntax.self) {
+    for element in tuple.elements {
+      if let found = firstJavaScriptThreadBoundType(in: element.type, nested: true) {
+        return found
+      }
+    }
+    return nil
+  }
+  if let name = baseIdentifier(of: type), javaScriptThreadBoundTypes.contains(name) {
+    return (name, nested)
+  }
+  return nil
+}
+
+/// Emits diagnostics for JSI thread-bound types that would cross off the JavaScript thread:
+/// - parameters and return values of `@JS(.concurrent)` functions or `@JS(.withAsync("name"))`
+///   functions, whose body runs on the concurrent thread pool;
+/// - return values of `async` `@JS` functions, which can resume on another thread after an `await`
+///   and hand the returned value back across threads to be encoded.
 private func diagnoseJavaScriptValuesOffThread(
   of node: AttributeSyntax,
   on declaration: some DeclSyntaxProtocol,
@@ -549,35 +613,74 @@ private func diagnoseJavaScriptValuesOffThread(
   guard let funcDecl = declaration.as(FunctionDeclSyntax.self) else {
     return
   }
-  let option: String
-  let reason: String
+  let concurrentOption: (name: String, reason: String)?
   if hasOption(node, named: "concurrent") {
-    option = ".concurrent"
-    reason = "'.concurrent' runs the body on the concurrent thread pool"
+    concurrentOption = (".concurrent", "'.concurrent' runs the body on the concurrent thread pool")
   } else if asyncVariantOption(of: node) != nil {
-    option = ".withAsync"
+    concurrentOption = (
+      ".withAsync", "the variant that '.withAsync' adds runs the function on the concurrent thread pool"
+    )
+  } else {
+    concurrentOption = nil
+  }
+
+  if let option = concurrentOption {
+    for parameter in funcDecl.signature.parameterClause.parameters {
+      guard let found = firstJavaScriptThreadBoundType(in: SpecifiedType(parameter.type).type) else {
+        continue
+      }
+      let parameterName = (parameter.secondName ?? parameter.firstName).text
+      let relation = found.nested ? "contain" : "be"
+      context.diagnose(
+        Diagnostic(
+          node: parameter.type,
+          message: JSDiagnosticMessage(
+            "'\(parameterName)' can't \(relation) a '\(found.name)' in a '\(option.name)' function: \(option.reason), and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '\(option.name)'",
+            id: "js-javascript-value-off-thread",
+            severity: .error
+          )
+        )
+      )
+    }
+  }
+
+  guard let returnType = funcDecl.signature.returnClause?.type,
+    let found = firstJavaScriptThreadBoundType(in: returnType)
+  else {
+    return
+  }
+
+  let returnSubject: String
+  let reason: String
+  let remedy: String
+  if hasOption(node, named: "concurrent") {
+    returnSubject = "A '.concurrent' function"
+    reason = "'.concurrent' runs the body on the concurrent thread pool"
+    // Removing `.concurrent` still leaves an `async` function that can't return a JSI value.
+    remedy = ""
+  } else if funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil {
+    returnSubject = "An 'async' @JS function"
+    reason = "an 'async' function can resume on another thread after an 'await'"
+    remedy = ", or make the function synchronous"
+  } else if asyncVariantOption(of: node) != nil {
+    returnSubject = "A '.withAsync' function"
     reason = "the variant that '.withAsync' adds runs the function on the concurrent thread pool"
+    remedy = ", or remove '.withAsync'"
   } else {
     return
   }
-  for parameter in funcDecl.signature.parameterClause.parameters {
-    let type = SpecifiedType(parameter.type).type
-    guard let name = baseIdentifier(of: optionalWrappedType(type) ?? type), javaScriptThreadBoundTypes.contains(name)
-    else {
-      continue
-    }
-    let parameterName = (parameter.secondName ?? parameter.firstName).text
-    context.diagnose(
-      Diagnostic(
-        node: parameter.type,
-        message: JSDiagnosticMessage(
-          "'\(parameterName)' can't be a '\(name)' in a '\(option)' function: \(reason), and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '\(option)'",
-          id: "js-javascript-value-off-thread",
-          severity: .error
-        )
+
+  let returned = found.nested ? "a type containing '\(found.name)'" : "a '\(found.name)'"
+  context.diagnose(
+    Diagnostic(
+      node: returnType,
+      message: JSDiagnosticMessage(
+        "\(returnSubject) can't return \(returned): \(reason), and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any]\(remedy)",
+        id: "js-javascript-value-off-thread",
+        severity: .error
       )
     )
-  }
+  )
 }
 
 /// Emits the diagnostics for a parameter that takes the JavaScript runtime (see `isRuntimeParameter`).
@@ -749,6 +852,12 @@ private func borrowingType(_ type: TypeSyntax, like original: TypeSyntax) -> Typ
     .with(\.trailingTrivia, original.trailingTrivia)
 }
 
+/// Reports a function or constructor parameter whose specifier a decoded argument can't honor: an
+/// `inout` parameter expects its writes to reach the caller, and an `isolated` one expects an actor,
+/// while a `@JS` argument is a fresh value decoded from JavaScript. Ownership specifiers (`borrowing`,
+/// `consuming`, `sending`) are fine: the binding passes the decoded value under whichever convention
+/// the parameter asks for. The specifier is left off the decode and the assertion (see
+/// `SpecifiedType`); a parameter reported here is also left out of the assertion.
 private func diagnoseParameterSpecifiers(
   in declaration: some DeclSyntaxProtocol,
   in context: some MacroExpansionContext

@@ -80,6 +80,12 @@ internal struct JSClassExpansion {
       {
         continue
       }
+      if let varDecl = decl.as(VariableDeclSyntax.self),
+        varDecl.attributes.firstAttribute(named: "JS") != nil,
+        hasAsyncGetter(varDecl)
+      {
+        continue
+      }
       if memberHasJSAttribute(decl), let assertion = jsConformanceAssertionBody(for: decl) {
         assertions.append(assertion)
       }

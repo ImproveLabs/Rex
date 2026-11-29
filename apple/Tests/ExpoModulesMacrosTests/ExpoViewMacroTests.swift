@@ -532,6 +532,35 @@ struct ExpoViewMacroTests {
   }
 
   @Test
+  func `A generic struct without an inheritance clause keeps spacing in the View fix-it`() {
+    assertExpansion(
+      """
+      @ExpoView<SliderProps>
+      struct Box<T> {
+      }
+      """,
+      expandedSource: """
+        struct Box<T> {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message: "@ExpoView struct must be a SwiftUI view. Add `: View` to the struct declaration",
+          line: 2,
+          column: 8,
+          fixIts: [FixItSpec(message: "Conform to 'View'")]
+        )
+      ],
+      applyFixIts: ["Conform to 'View'"],
+      fixedSource: """
+        @ExpoView<SliderProps>
+        struct Box<T>: View {
+        }
+        """
+    )
+  }
+
+  @Test
   func `A struct that conforms to other protocols only produces a diagnostic`() {
     assertExpansion(
       """
@@ -743,6 +772,35 @@ struct ExpoViewMacroTests {
       fixedSource: """
         @ExpoView<CardProps>
         class CardView: ExpoNativeView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `A generic class without an inheritance clause keeps spacing in the ExpoNativeView fix-it`() {
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      class Box<T> {
+      }
+      """,
+      expandedSource: """
+        class Box<T> {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message: "@ExpoView class must inherit from ExpoNativeView. Add `: ExpoNativeView` to the class declaration",
+          line: 2,
+          column: 7,
+          fixIts: [FixItSpec(message: "Inherit from 'ExpoNativeView'")]
+        )
+      ],
+      applyFixIts: ["Inherit from 'ExpoNativeView'"],
+      fixedSource: """
+        @ExpoView<CardProps>
+        class Box<T>: ExpoNativeView {
         }
         """
     )

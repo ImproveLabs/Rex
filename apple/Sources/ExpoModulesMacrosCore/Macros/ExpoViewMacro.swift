@@ -382,7 +382,6 @@ private func missingViewConformanceDiagnostic(for structDecl: StructDeclSyntax) 
       changes: [.replace(oldNode: Syntax(clause), newNode: Syntax(clause.with(\.inheritedTypes, inherited)))]
     )
   } else {
-    let name = structDecl.name
     let clause = InheritanceClauseSyntax(
       colon: .colonToken(trailingTrivia: .space),
       inheritedTypes: InheritedTypeListSyntax([viewType])
@@ -392,11 +391,7 @@ private func missingViewConformanceDiagnostic(for structDecl: StructDeclSyntax) 
       changes: [
         .replace(
           oldNode: Syntax(structDecl),
-          newNode: Syntax(
-            structDecl
-              .with(\.name, name.with(\.trailingTrivia, []))
-              .with(\.inheritanceClause, clause.with(\.trailingTrivia, name.trailingTrivia))
-          )
+          newNode: Syntax(insertingInheritanceClause(clause, into: structDecl))
         )
       ]
     )
@@ -422,9 +417,7 @@ private func missingBaseClassDiagnostic(for classDecl: ClassDeclSyntax) -> Diagn
   var fixIts: [FixIt] = []
 
   if classDecl.inheritanceClause == nil {
-    // `class CardView {` → `class CardView: ExpoNativeView {`. The name carries the space before `{` as
-    // trailing trivia, so move it onto the clause to keep the spacing.
-    let name = classDecl.name
+    // `class CardView {` -> `class CardView: ExpoNativeView {`, and `class Box<T> {` -> `class Box<T>: ExpoNativeView {`.
     let clause = InheritanceClauseSyntax(
       colon: .colonToken(trailingTrivia: .space),
       inheritedTypes: InheritedTypeListSyntax([
@@ -437,11 +430,7 @@ private func missingBaseClassDiagnostic(for classDecl: ClassDeclSyntax) -> Diagn
         changes: [
           .replace(
             oldNode: Syntax(classDecl),
-            newNode: Syntax(
-              classDecl
-                .with(\.name, name.with(\.trailingTrivia, []))
-                .with(\.inheritanceClause, clause.with(\.trailingTrivia, name.trailingTrivia))
-            )
+            newNode: Syntax(insertingInheritanceClause(clause, into: classDecl))
           )
         ]
       )

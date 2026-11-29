@@ -1,6 +1,8 @@
 .claude
 .gitattributes
 .swift-format
+AGENTS.md
+CLAUDE.md
 pnpm-workspace.yaml
 
 /.build/**/*

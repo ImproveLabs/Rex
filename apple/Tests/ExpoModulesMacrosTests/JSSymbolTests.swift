@@ -9,6 +9,10 @@ private let symbolMacroSpecs: [String: MacroSpec] = [
   "JS": MacroSpec(type: JSMacro.self),
   "ExpoModule": MacroSpec(type: ExpoModuleMacro.self, conformances: ["AnyModule"]),
   "SharedObject": MacroSpec(type: SharedObjectMacro.self),
+  "JSClass": MacroSpec(
+    type: JSClassMacro.self,
+    conformances: ["AnyJavaScriptClass", "AnySharedObject", "JavaScriptDecodable"]
+  ),
 ]
 
 private func assertExpansion(
@@ -474,7 +478,66 @@ struct JSSymbolTests {
       diagnostics: [
         DiagnosticSpec(
           message:
-            "'symbol:' applies only to a @JS function or property: JavaScript constructs a shared object with 'new', so an initializer isn't bound under a key",
+            "'symbol:' applies only to a @JS function or property: JavaScript constructs an instance with 'new', so an initializer isn't bound under a key",
+          line: 3,
+          column: 7,
+          severity: .error
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `symbol: on a @JSClass initializer uses class-agnostic wording`() {
+    assertExpansion(
+      """
+      @JSClass
+      public final class Point {
+        @JS(symbol: .iterator)
+        init() {}
+      }
+      """,
+      expandedSource: """
+        public final class Point {
+          @JavaScriptActor
+          init() {}
+
+          nonisolated public class var _jsName: String {
+            "Point"
+          }
+
+          nonisolated public class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Point.self
+          }
+
+          nonisolated public class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            nil
+          }
+
+          @JavaScriptActor
+          public class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
+            guard arguments.count == 0 else {
+              throw Exceptions.ArgumentsRangeMismatch((functionName: "Point", received: arguments.count, required: 0, maximum: 0))
+            }
+            return Point()
+          }
+        }
+
+        extension Point: nonisolated AnyJavaScriptClass, nonisolated JavaScriptDecodable {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "'symbol:' applies only to a @JS function or property: JavaScript constructs an instance with 'new', so an initializer isn't bound under a key",
           line: 3,
           column: 7,
           severity: .error

@@ -2064,6 +2064,374 @@ struct ExpoModuleMacroTests {
   }
 
   @Test
+  func `JavaScript value types inside containers and tuples of .concurrent and .withAsync parameters are diagnosed`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS(.concurrent)
+        func batch(
+          items: [JavaScriptObject],
+          map: [String: JavaScriptValue?],
+          set: Set<JavaScriptArray>,
+          pair: (id: String, value: JavaScriptFunction)
+        ) async {}
+
+        @JS(.withAsync("inspectAsync"))
+        func inspect(_ entries: Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>) {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @concurrent
+          func batch(
+            items: [JavaScriptObject],
+            map: [String: JavaScriptValue?],
+            set: Set<JavaScriptArray>,
+            pair: (id: String, value: JavaScriptFunction)
+          ) async {}
+          func inspect(_ entries: Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>) {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("batch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 4 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "batch", received: arguments.count, required: 4, maximum: 4))
+              }
+              let arg0 = try [JavaScriptObject].decode(arguments.unownedValue(at: 0), in: runtime)
+              let arg1 = try [String: JavaScriptValue?].decode(arguments.unownedValue(at: 1), in: runtime)
+              let arg2 = try Set<JavaScriptArray>.decode(arguments.unownedValue(at: 2), in: runtime)
+              let arg3 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 3), labels: ["id", "value"], as: String.self, JavaScriptFunction.self, in: runtime)
+              return {
+                await self.batch(items: arg0, map: arg1, set: arg2, pair: arg3)
+                return .undefined()
+              }
+            }
+            object.setProperty("inspect") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "inspect", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.decode(arguments.unownedValue(at: 0), in: runtime)
+              self.inspect(arg0)
+            }
+            object.setProperty("inspectAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "inspectAsync", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.decode(arguments.unownedValue(at: 0), in: runtime)
+              return {
+                await { @concurrent () async in
+                  self.inspect(arg0)
+                }()
+                return .undefined()
+              }
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func batch(items _: (some JavaScriptDecodable & ~Copyable).Type, map _: (some JavaScriptDecodable & ~Copyable).Type, set _: (some JavaScriptDecodable & ~Copyable).Type, pair _: (some JavaScriptDecodable & ~Copyable).Type) {
+            }
+            batch(items: [JavaScriptObject].self, map: [String: JavaScriptValue?].self, set: Set<JavaScriptArray>.self, pair: JavaScriptFunction.self)
+            func inspect(_: (some JavaScriptDecodable & ~Copyable).Type) {
+            }
+            inspect(Dictionary<String, Array<ExpoModulesCore.JavaScriptTypedArray>>.self)
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "'items' can't contain a 'JavaScriptObject' in a '.concurrent' function: '.concurrent' runs the body on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '.concurrent'",
+          line: 6,
+          column: 12,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "'map' can't contain a 'JavaScriptValue' in a '.concurrent' function: '.concurrent' runs the body on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '.concurrent'",
+          line: 7,
+          column: 10,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "'set' can't contain a 'JavaScriptArray' in a '.concurrent' function: '.concurrent' runs the body on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '.concurrent'",
+          line: 8,
+          column: 10,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "'pair' can't contain a 'JavaScriptFunction' in a '.concurrent' function: '.concurrent' runs the body on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '.concurrent'",
+          line: 9,
+          column: 11,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "'entries' can't contain a 'JavaScriptTypedArray' in a '.withAsync' function: the variant that '.withAsync' adds runs the function on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '.withAsync'",
+          line: 12,
+          column: 27,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `JavaScript value return types of async, .concurrent, and .withAsync functions are diagnosed`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func fetch() async -> JavaScriptObject { fatalError() }
+
+        @JS
+        func fetchList() async -> [JavaScriptValue] { [] }
+
+        @JS(.concurrent)
+        func compute() async -> JavaScriptObject? { nil }
+
+        @JS(.withAsync("buildAsync"))
+        func build() -> (Int, JavaScriptValue) { fatalError() }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func fetch() async -> JavaScriptObject { fatalError() }
+          @JavaScriptActor
+          func fetchList() async -> [JavaScriptValue] { [] }
+          @concurrent
+          func compute() async -> JavaScriptObject? { nil }
+          func build() -> (Int, JavaScriptValue) { fatalError() }
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("fetch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "fetch", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                let result = await self.fetch()
+                return try await runtime.execute {
+                  return try JavaScriptObject.encode(result, in: runtime)
+                }
+              }
+            }
+            object.setProperty("fetchList") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "fetchList", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                let result = await self.fetchList()
+                return try await runtime.execute {
+                  return try [JavaScriptValue].encode(result, in: runtime)
+                }
+              }
+            }
+            object.setProperty("compute") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "compute", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                let result = await self.compute()
+                return try await runtime.execute {
+                  return try JavaScriptObject?.encode(result, in: runtime)
+                }
+              }
+            }
+            object.setProperty("build") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "build", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = self.build()
+              try JavaScriptValue.encodeTuple(value, into: result, in: runtime)
+            }
+            object.setProperty("buildAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "buildAsync", received: arguments.count, required: 0, maximum: 0))
+              }
+              return {
+                let result = await { @concurrent () async -> (Int, JavaScriptValue) in
+                  self.build()
+                }()
+                return try await runtime.execute {
+                  return try JavaScriptValue.encoding(in: runtime) { slot in
+                    try JavaScriptValue.encodeTuple(result, into: slot, in: runtime)
+                  }
+                }
+              }
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func fetch(returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            fetch(returning: JavaScriptObject.self)
+            func fetchList(returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            fetchList(returning: [JavaScriptValue].self)
+            func compute(returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            compute(returning: JavaScriptObject.self)
+            func build(returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            build(returning: JavaScriptValue.self)
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "An 'async' @JS function can't return a 'JavaScriptObject': an 'async' function can resume on another thread after an 'await', and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any], or make the function synchronous",
+          line: 5,
+          column: 25,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "An 'async' @JS function can't return a type containing 'JavaScriptValue': an 'async' function can resume on another thread after an 'await', and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any], or make the function synchronous",
+          line: 8,
+          column: 29,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A '.concurrent' function can't return a 'JavaScriptObject': '.concurrent' runs the body on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any]",
+          line: 11,
+          column: 27,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A '.withAsync' function can't return a type containing 'JavaScriptValue': the variant that '.withAsync' adds runs the function on the concurrent thread pool, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any], or remove '.withAsync'",
+          line: 13,
+          column: 19,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `Synchronous JSI returns and cross-thread wrappers like JavaScriptRef aren't diagnosed`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func make() -> [JavaScriptObject] { [] }
+
+        @JS(.concurrent)
+        func hold(_ ref: JavaScriptRef<JavaScriptObject>) async -> JavaScriptRef<JavaScriptValue> {
+          fatalError()
+        }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func make() -> [JavaScriptObject] { [] }
+          @concurrent
+          func hold(_ ref: JavaScriptRef<JavaScriptObject>) async -> JavaScriptRef<JavaScriptValue> {
+            fatalError()
+          }
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("make") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "make", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = self.make()
+              try [JavaScriptObject].encode(value, into: result, in: runtime)
+            }
+            object.setProperty("hold") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "hold", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try JavaScriptRef<JavaScriptObject>.decode(arguments.unownedValue(at: 0), in: runtime)
+              return {
+                let result = await self.hold(arg0)
+                return try await runtime.execute {
+                  return try JavaScriptRef<JavaScriptValue>.encode(result, in: runtime)
+                }
+              }
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func make(returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            make(returning: [JavaScriptObject].self)
+            func hold(_: (some JavaScriptDecodable & ~Copyable).Type, returning _: (some JavaScriptEncodable & ~Copyable).Type) {
+            }
+            hold(JavaScriptRef<JavaScriptObject>.self, returning: JavaScriptRef<JavaScriptValue>.self)
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `An async @JS property getter is diagnosed and left unbound`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        var status: String {
+          get async { "ok" }
+        }
+
+        @JS
+        var count: Int {
+          get async throws { 1 }
+        }
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          var status: String {
+            get async { "ok" }
+          }
+          @JavaScriptActor
+          var count: Int {
+            get async throws { 1 }
+          }
+
+          nonisolated public static let _jsName = "MyModule"
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS property getter can't be 'async': JavaScript property access runs synchronously. Expose an async @JS function instead",
+          line: 6,
+          column: 9,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS property getter can't be 'async': JavaScript property access runs synchronously. Expose an async @JS function instead",
+          line: 11,
+          column: 9,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
   func `@JS(.withAsync) variant name that the function's own binding uses is a collision`() {
     assertExpansion(
       """

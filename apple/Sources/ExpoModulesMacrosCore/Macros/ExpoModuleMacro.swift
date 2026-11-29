@@ -73,6 +73,13 @@ public struct ExpoModuleMacro: MemberMacro {
       {
         continue
       }
+      // An `async` getter is reported by `@JS` and left out, since JS property access is synchronous.
+      if let varDecl = decl.as(VariableDeclSyntax.self),
+        varDecl.attributes.firstAttribute(named: "JS") != nil,
+        hasAsyncGetter(varDecl)
+      {
+        continue
+      }
       if memberHasJSAttribute(decl), let assertion = jsConformanceAssertionBody(for: decl) {
         assertions.append(assertion)
       }

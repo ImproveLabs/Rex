@@ -2371,6 +2371,87 @@ struct ExpoModuleClassesTests {
   }
 
   @Test
+  func `Generic @SharedObject class without inheritance clause keeps spacing in fix-it`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Box<T> where T: Sendable {
+      }
+      """,
+      expandedSource: """
+        public final class Box<T> where T: Sendable {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@SharedObject class 'Box' must inherit from 'SharedObject', directly or through another class such as 'SharedRef'. Add ': SharedObject' to the class declaration",
+          line: 2,
+          column: 20,
+          fixIts: [FixItSpec(message: "Inherit from 'SharedObject'")]
+        )
+      ],
+      fixedSource: """
+        @SharedObject
+        public final class Box<T>: SharedObject where T: Sendable {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `An async @JS property getter on a @SharedObject is diagnosed and left unbound`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Cache: SharedObject {
+        @JS
+        var size: Int {
+          get async { 0 }
+        }
+      }
+      """,
+      expandedSource: """
+        public final class Cache: SharedObject {
+          @JavaScriptActor
+          var size: Int {
+            get async { 0 }
+          }
+
+          public override class var _jsName: String {
+            "Cache"
+          }
+
+          public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Cache.self
+          }
+
+          public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS property getter can't be 'async': JavaScript property access runs synchronously. Expose an async @JS function instead",
+          line: 6,
+          column: 9,
+          severity: .error
+        )
+      ]
+    )
+  }
+
+  @Test
   func `Members named constructor on the prototype or prototype on the constructor are errors`() {
     assertExpansion(
       """

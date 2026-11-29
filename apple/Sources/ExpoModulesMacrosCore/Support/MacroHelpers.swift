@@ -290,16 +290,25 @@ internal func arrayElementType(_ type: TypeSyntax) -> TypeSyntax? {
   return arguments[0]
 }
 
-/// The value type of `[String: V]` or `Dictionary<String, V>`, or `nil` for any other type, including a
-/// dictionary with a different key type.
-internal func stringKeyedDictionaryValueType(_ type: TypeSyntax) -> TypeSyntax? {
+/// The key and value types of `[K: V]`, `Dictionary<K, V>`, or `Swift.Dictionary<K, V>`, or `nil`
+/// for any other type.
+internal func dictionaryKeyValueTypes(_ type: TypeSyntax) -> (key: TypeSyntax, value: TypeSyntax)? {
   if let dictionary = type.as(DictionaryTypeSyntax.self) {
-    return isStringType(dictionary.key) ? dictionary.value : nil
+    return (dictionary.key, dictionary.value)
   }
   guard let arguments = genericArguments(of: type, named: "Dictionary"), arguments.count == 2 else {
     return nil
   }
-  return isStringType(arguments[0]) ? arguments[1] : nil
+  return (arguments[0], arguments[1])
+}
+
+/// The value type of `[String: V]` or `Dictionary<String, V>`, or `nil` for any other type, including a
+/// dictionary with a different key type.
+internal func stringKeyedDictionaryValueType(_ type: TypeSyntax) -> TypeSyntax? {
+  guard let (key, value) = dictionaryKeyValueTypes(type) else {
+    return nil
+  }
+  return isStringType(key) ? value : nil
 }
 
 /// The element type of `Set<T>`, or `nil` for any other type.
@@ -714,6 +723,64 @@ internal func getterThrows(_ binding: PatternBindingSyntax) -> Bool {
   return accessors.contains {
     $0.accessorSpecifier.tokenKind == .keyword(.get) && $0.effectSpecifiers?.throwsClause != nil
   }
+}
+
+/// The `async` specifier of a computed property's `get` accessor, or `nil` when it isn't `async`.
+internal func asyncGetterSpecifier(_ binding: PatternBindingSyntax) -> TokenSyntax? {
+  guard case .accessors(let accessors) = binding.accessorBlock?.accessors else {
+    return nil
+  }
+  for accessor in accessors where accessor.accessorSpecifier.tokenKind == .keyword(.get) {
+    if let asyncSpecifier = accessor.effectSpecifiers?.asyncSpecifier {
+      return asyncSpecifier
+    }
+  }
+  return nil
+}
+
+/// Whether any binding of a variable declaration has an `async` getter.
+internal func hasAsyncGetter(_ varDecl: VariableDeclSyntax) -> Bool {
+  return varDecl.bindings.contains { asyncGetterSpecifier($0) != nil }
+}
+
+/// Returns `classDecl` with `clause` inserted as its inheritance clause, moving the trailing trivia
+/// of the preceding token (`genericParameterClause` when present, else `name`) onto `clause` so the
+/// spacing before `{` or `where` stays intact.
+internal func insertingInheritanceClause(
+  _ clause: InheritanceClauseSyntax,
+  into classDecl: ClassDeclSyntax
+) -> ClassDeclSyntax {
+  if let genericParameterClause = classDecl.genericParameterClause {
+    return
+      classDecl
+      .with(\.genericParameterClause, genericParameterClause.with(\.trailingTrivia, []))
+      .with(\.inheritanceClause, clause.with(\.trailingTrivia, genericParameterClause.trailingTrivia))
+  }
+  let name = classDecl.name
+  return
+    classDecl
+    .with(\.name, name.with(\.trailingTrivia, []))
+    .with(\.inheritanceClause, clause.with(\.trailingTrivia, name.trailingTrivia))
+}
+
+/// Returns `structDecl` with `clause` inserted as its inheritance clause, moving the trailing trivia
+/// of the preceding token (`genericParameterClause` when present, else `name`) onto `clause` so the
+/// spacing before `{` or `where` stays intact.
+internal func insertingInheritanceClause(
+  _ clause: InheritanceClauseSyntax,
+  into structDecl: StructDeclSyntax
+) -> StructDeclSyntax {
+  if let genericParameterClause = structDecl.genericParameterClause {
+    return
+      structDecl
+      .with(\.genericParameterClause, genericParameterClause.with(\.trailingTrivia, []))
+      .with(\.inheritanceClause, clause.with(\.trailingTrivia, genericParameterClause.trailingTrivia))
+  }
+  let name = structDecl.name
+  return
+    structDecl
+    .with(\.name, name.with(\.trailingTrivia, []))
+    .with(\.inheritanceClause, clause.with(\.trailingTrivia, name.trailingTrivia))
 }
 
 /// Whether a `var` binding is settable from JS. A stored property (no accessor block) is settable;

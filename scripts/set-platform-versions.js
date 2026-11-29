@@ -3,7 +3,8 @@
 
 // Sets the version of every package in `platforms/` to the version of `expo-modules-macros`, and
 // lists them, with that exact version, as optional dependencies of `expo-modules-macros`. The
-// Publish workflow runs it after the version bump, so the three packages always ship together.
+// Publish workflow runs it after the version bump, so the four platform packages and the main
+// package always ship together.
 //
 // Usage: node scripts/set-platform-versions.js
 
@@ -25,10 +26,12 @@ const rootPackage = readJson(rootPackagePath);
 const version = rootPackage.version;
 const optionalDependencies = {};
 
-for (const entry of fs.readdirSync(platformsDir, { withFileTypes: true })) {
-  if (!entry.isDirectory()) {
-    continue;
-  }
+const entries = fs
+  .readdirSync(platformsDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+for (const entry of entries) {
   const packagePath = path.join(platformsDir, entry.name, 'package.json');
   const platformPackage = readJson(packagePath);
   platformPackage.version = version;

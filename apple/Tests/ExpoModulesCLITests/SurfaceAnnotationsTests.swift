@@ -503,12 +503,20 @@ struct DeprecationTests {
         @ExpoModule
         final class M {
           @JS @available(*, deprecated, message: "Use \"play\" or \\ instead.\nSee \u{2192} docs.") func f() {}
+          @JS @available(*, deprecated, message: #"Keep C:\path\n literal."#) func g() {}
         }
         """#
       ).modules.first
     )
-    let message = module.functions.first?.platforms.first?.deprecated?.message
-    #expect(message == "Use \"play\" or \\ instead.\nSee \u{2192} docs.")
+    let byName = Dictionary(uniqueKeysWithValues: module.functions.map { ($0.name, $0) })
+    #expect(
+      byName["f"]?.platforms.first?.deprecated?.message
+        == "Use \"play\" or \\ instead.\nSee \u{2192} docs."
+    )
+    #expect(
+      byName["g"]?.platforms.first?.deprecated?.message
+        == #"Keep C:\path\n literal."#
+    )
   }
 
   @Test

@@ -242,14 +242,33 @@ func typeNode(from type: TypeSyntax) -> TypeNode {
   if let identifier = type.as(IdentifierTypeSyntax.self) {
     return nominalNode(name: identifier.name.identifierName, generics: identifier.genericArgumentClause)
   }
-  // A qualified nominal type: `Foo.Bar`. Kept as a ref under its full spelling, except core's own
-  // `ExpoModulesCore.SharedRef<T>`, which is the same type as a bare `SharedRef<T>`.
+  // A qualified nominal type: `Foo.Bar`. Kept as a ref under its full spelling, except standard
+  // `Swift.*`, `CoreGraphics.CGFloat` / `CoreFoundation.CGFloat`, and `ExpoModulesCore.SharedRef<T>`
+  // / `ExpoModulesCore.Promise<T>` qualifiers that name the same types as their bare forms.
   if let member = type.as(MemberTypeSyntax.self) {
-    if member.baseType.as(IdentifierTypeSyntax.self)?.name.text == "ExpoModulesCore",
-      member.name.text == "SharedRef",
+    let base = member.baseType.as(IdentifierTypeSyntax.self)?.name.text
+    let name = member.name.identifierName
+    if base == "Swift" {
+      if name != "CGFloat", member.genericArgumentClause == nil, let jsType = primitiveJSTypes[name] {
+        return .primitive(name: name, jsType: jsType)
+      }
+      if let generics = member.genericArgumentClause,
+        name == "Optional" || name == "Array" || name == "Dictionary"
+      {
+        return nominalNode(name: name, generics: generics)
+      }
+    }
+    if base == "CoreGraphics" || base == "CoreFoundation",
+      name == "CGFloat",
+      member.genericArgumentClause == nil
+    {
+      return .primitive(name: "CGFloat", jsType: .number)
+    }
+    if base == "ExpoModulesCore",
+      name == "SharedRef" || name == "Promise",
       let generics = member.genericArgumentClause
     {
-      return nominalNode(name: "SharedRef", generics: generics)
+      return nominalNode(name: name, generics: generics)
     }
     return .ref(name: member.trimmedDescription)
   }
@@ -258,7 +277,7 @@ func typeNode(from type: TypeSyntax) -> TypeNode {
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count >= 2,
     tuple.elements.allSatisfy({ $0.ellipsis == nil && $0.inoutKeyword == nil })
   {
-    let labels = tuple.elements.compactMap { $0.firstName?.text }
+    let labels = tuple.elements.compactMap { $0.firstName?.identifierName }
     if labels.isEmpty {
       return .tuple(elements: tuple.elements.map { typeNode(from: $0.type) })
     }
@@ -327,14 +346,19 @@ private func functionNode(from type: FunctionTypeSyntax) -> TypeNode {
   )
 }
 
-/// True when a return clause is absent or written `Void` / `()`, so the surface reports `nil`. Shared
-/// by the function-return read and the closure-type parser.
+/// True when a return clause is absent or written `Void` / `()` / `Swift.Void` (also in redundant
+/// parentheses), so the surface reports `nil`. Shared by function returns, closures, and events.
 func isVoidType(_ type: TypeSyntax?) -> Bool {
   guard let type else {
     return true
   }
+  if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
+    let element = tuple.elements.first, element.firstName == nil
+  {
+    return isVoidType(element.type)
+  }
   let text = type.trimmedDescription
-  return text == "Void" || text == "()"
+  return text == "Void" || text == "()" || text == "Swift.Void"
 }
 
 extension TypeNode {

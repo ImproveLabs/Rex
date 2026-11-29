@@ -724,12 +724,12 @@ internal func argumentCallList(
   return callArguments.joined(separator: ", ")
 }
 
-/// True when a return clause is absent or written as `Void` / `()` — i.e. the function returns
-/// nothing JS-visible, so the binding closure returns `Void`.
+/// True when a return clause is absent or written as `Void` / `()` / `Swift.Void` (also in redundant
+/// parentheses), so the binding closure returns `Void`.
 private func isVoidType(_ type: TypeSyntax?) -> Bool {
   guard let type else {
     return true
   }
-  let text = type.trimmedDescription
-  return text == "Void" || text == "()"
+  let text = withoutParentheses(type).trimmedDescription
+  return text == "Void" || text == "()" || text == "Swift.Void"
 }

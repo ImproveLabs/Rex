@@ -4271,4 +4271,42 @@ struct ExpoModuleMacroTests {
         """
     )
   }
+
+  @Test
+  func `Backticked tuple labels emit bare JS keys and Swift.Optional / Swift.Void are recognized`() {
+    assertExpansion(
+      """
+      @ExpoModule
+      public final class MyModule: Module {
+        @JS
+        func apply(_ pair: (`default`: Int, `class`: String), note: Swift.Optional<String>) -> Swift.Void {}
+      }
+      """,
+      expandedSource: """
+        public final class MyModule: Module {
+          @JavaScriptActor
+          func apply(_ pair: (`default`: Int, `class`: String), note: Swift.Optional<String>) -> Swift.Void {}
+
+          nonisolated public static let _jsName = "MyModule"
+
+          @JavaScriptActor
+          public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            object.setProperty("apply") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 && arguments.count <= 2 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "apply", received: arguments.count, required: 1, maximum: 2))
+              }
+              let arg0 = try JavaScriptValue.decodeTuple(arguments.unownedValue(at: 0), labels: ["default", "class"], as: Int.self, String.self, in: runtime)
+              switch arguments.count {
+              case 1:
+                self.apply(arg0, note: nil)
+              default:
+                let arg1 = try Swift.Optional<String>.decode(arguments.unownedValue(at: 1), in: runtime)
+                self.apply(arg0, note: arg1)
+              }
+            }
+          }
+        }
+        """
+    )
+  }
 }

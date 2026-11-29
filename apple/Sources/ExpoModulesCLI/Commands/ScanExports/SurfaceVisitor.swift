@@ -153,7 +153,7 @@ final class SurfaceVisitor: SyntaxVisitor {
         return
       }
       let aliases = TupleTypeAliases(in: members, scope: qualified)
-      let (functions, properties, events, _) = collectJSMembers(members)
+      let (functions, properties, events, _) = collectJSMembers(members, allowsTypeLevel: false)
       modules.append(
         ExportedModule(
           name: qualified,
@@ -180,7 +180,7 @@ final class SurfaceVisitor: SyntaxVisitor {
       node.is(ClassDeclSyntax.self) ? attributes.firstAttribute(named: DetectedMacro.jsClass.rawValue) : nil
     if let attribute = sharedObjectAttribute ?? jsClassAttribute {
       let aliases = TupleTypeAliases(in: members, scope: qualified)
-      var (functions, properties, events, initializer) = collectJSMembers(members)
+      var (functions, properties, events, initializer) = collectJSMembers(members, allowsTypeLevel: true)
       functions = functions.map(aliases.resolving)
       properties = properties.map(aliases.resolving)
       if let parameters = initializer?.parameters {
@@ -277,9 +277,11 @@ final class SurfaceVisitor: SyntaxVisitor {
   }
 
   /// The exported members of a module / shared-object body: `@JS` functions and properties, `@Event`
-  /// events, and the single `@JS init` (`nil` when absent).
+  /// events, and the single `@JS init` (`nil` when absent). `allowsTypeLevel` is `false` for
+  /// `@ExpoModule` (which binds only instance members) and `true` for `@SharedObject` / `@JSClass`.
   private func collectJSMembers(
-    _ members: MemberBlockItemListSyntax
+    _ members: MemberBlockItemListSyntax,
+    allowsTypeLevel: Bool
   ) -> (
     functions: [ExportedFunction], properties: [ExportedProperty], events: [ExportedEvent],
     initializer: ExportedInitializer?
@@ -314,9 +316,10 @@ final class SurfaceVisitor: SyntaxVisitor {
       if let initDecl = decl.as(InitializerDeclSyntax.self),
         initDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) != nil
       {
-        // Failable and async initializers are rejected by `@JS` and left unbound.
+        // Failable, async, and generic initializers are rejected by `@JS` and left unbound.
         guard initDecl.optionalMark == nil,
-          initDecl.signature.effectSpecifiers?.asyncSpecifier == nil
+          initDecl.signature.effectSpecifiers?.asyncSpecifier == nil,
+          initDecl.genericParameterClause == nil
         else {
           continue
         }
@@ -334,6 +337,12 @@ final class SurfaceVisitor: SyntaxVisitor {
       if let funcDecl = decl.as(FunctionDeclSyntax.self),
         let attribute = funcDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue)
       {
+        // Generic functions, and `static`/`class` members on `@ExpoModule`, are rejected and left unbound.
+        guard funcDecl.genericParameterClause == nil,
+          allowsTypeLevel || !isTypeLevel(funcDecl.modifiers)
+        else {
+          continue
+        }
         functions.append(contentsOf: makeFunctions(funcDecl: funcDecl, attribute: attribute, platforms: platforms))
         continue
       }
@@ -341,6 +350,9 @@ final class SurfaceVisitor: SyntaxVisitor {
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue)
       {
+        guard allowsTypeLevel || !isTypeLevel(varDecl.modifiers) else {
+          continue
+        }
         properties.append(contentsOf: makeProperties(varDecl: varDecl, attribute: attribute, platforms: platforms))
       }
     }
@@ -463,7 +475,8 @@ final class SurfaceVisitor: SyntaxVisitor {
           jsName: symbol == nil ? override ?? name : nil,
           symbol: symbol,
           type: type,
-          isSettable: !cachesValue && isSettable(binding: binding, isLet: isLet),
+          // A property with no known type cannot decode incoming JS values, so the macro binds it getter-only.
+          isSettable: !cachesValue && type != nil && isSettable(binding: binding, isLet: isLet),
           isStatic: isStatic,
           // Only a stored property has an initializer; a computed one has none to report.
           defaultValue: binding.initializer?.value.trimmedDescription,
@@ -863,13 +876,7 @@ private func takesRuntime(_ parameter: FunctionParameterSyntax) -> Bool {
     }
     type = attributed.baseType
   }
-  if let optional = type.as(OptionalTypeSyntax.self) {
-    type = optional.wrappedType
-  } else if let implicitlyUnwrapped = type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
-    type = implicitlyUnwrapped.wrappedType
-  } else if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Optional",
-    let argument = identifier.genericArgumentClause?.arguments.first, case .type(let wrapped) = argument.argument
-  {
+  if let wrapped = optionalWrappedType(of: type) {
     type = wrapped
   }
   if let identifier = type.as(IdentifierTypeSyntax.self) {
@@ -881,21 +888,14 @@ private func takesRuntime(_ parameter: FunctionParameterSyntax) -> Bool {
   return false
 }
 
-/// True when an event's function type returns `Void`. The shared `isVoidType` is not reused: it
-/// accepts neither `Swift.Void` nor a parenthesized `(Void)`, so it would drop valid events.
+/// True when an event's function type returns `Void`.
 private func isVoidEventReturn(_ type: TypeSyntax) -> Bool {
-  if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1,
-    let element = tuple.elements.first, element.firstName == nil
-  {
-    return isVoidEventReturn(element.type)
-  }
-  let text = type.trimmedDescription
-  return text == "Void" || text == "()" || text == "Swift.Void"
+  return isVoidType(type)
 }
 
 /// The function type a `@ViewProps` property declares, or `nil` when the type isn't a function.
-/// Unwraps parentheses, attributes (`@Sendable`), and the optional spellings `T?`, `T!`, and
-/// `Optional<T>`, like `underlyingFunctionType` in `ViewPropsMacro`.
+/// Unwraps parentheses, attributes (`@Sendable`), and the optional spellings `T?`, `T!`,
+/// `Optional<T>`, and `Swift.Optional<T>`, like `underlyingFunctionType` in `ViewPropsMacro`.
 private func viewEventFunctionType(of type: TypeSyntax) -> FunctionTypeSyntax? {
   if let functionType = type.as(FunctionTypeSyntax.self) {
     return functionType
@@ -906,17 +906,7 @@ private func viewEventFunctionType(of type: TypeSyntax) -> FunctionTypeSyntax? {
   if let attributed = type.as(AttributedTypeSyntax.self) {
     return viewEventFunctionType(of: attributed.baseType)
   }
-  if let optional = type.as(OptionalTypeSyntax.self) {
-    return viewEventFunctionType(of: optional.wrappedType)
-  }
-  if let implicitlyUnwrapped = type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
-    return viewEventFunctionType(of: implicitlyUnwrapped.wrappedType)
-  }
-  if let identifier = type.as(IdentifierTypeSyntax.self),
-    identifier.name.text == "Optional",
-    let argument = identifier.genericArgumentClause?.arguments.first,
-    case .type(let wrapped) = argument.argument
-  {
+  if let wrapped = optionalWrappedType(of: type) {
     return viewEventFunctionType(of: wrapped)
   }
   return nil
@@ -1058,14 +1048,11 @@ private func declaredNativeRefType(in members: MemberBlockItemListSyntax) -> Str
   }
   let expression = item.as(ReturnStmtSyntax.self)?.expression ?? item.as(ExprSyntax.self)
   guard let literal = expression?.as(StringLiteralExprSyntax.self),
-    literal.segments.count == 1,
-    let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+    let value = literal.representedLiteralValue
   else {
     return .some(nil)
   }
-  // An escape would need real unescaping, so it's treated as unreadable, as in `writtenRawValue(of:)`.
-  let content = segment.content.text
-  return .some(content.contains("\\") ? nil : content)
+  return .some(value)
 }
 
 private func isTypeLevel(_ modifiers: DeclModifierListSyntax) -> Bool {
@@ -1113,9 +1100,8 @@ func inherits(from name: String, in clause: InheritanceClauseSyntax?) -> Bool {
 /// integer raw value may be any literal expression the scanner can't evaluate. Which of the two a
 /// `rawValue` holds follows from the enum's `rawType`, and `ExportedEnumCase` documents that contract.
 ///
-/// A literal this can't decode is treated as writing no raw value rather than reported half-read: an
-/// interpolated string (`case a = "x\(y)"`, not a legal raw value anyway), or one whose segment carries
-/// a backslash escape, which would need real unescaping to turn into its value. A `String` case then
+/// A literal this can't decode (such as an interpolated string `"x\(y)"`, not a legal raw value
+/// anyway) is treated as writing no raw value rather than reported half-read. A `String` case then
 /// falls back to the derived name, keeping that invariant intact.
 private func writtenRawValue(of element: EnumCaseElementSyntax) -> String? {
   guard let value = element.rawValue?.value else {
@@ -1125,16 +1111,7 @@ private func writtenRawValue(of element: EnumCaseElementSyntax) -> String? {
     // Not a string: an integer literal, a negative value, or an expression. Source text verbatim.
     return value.trimmedDescription
   }
-  guard literal.segments.count == 1,
-    let segment = literal.segments.first?.as(StringSegmentSyntax.self)
-  else {
-    return nil
-  }
-  // The segment's text is the literal's content with its delimiters already stripped, so a plain
-  // `"act"` and a raw `#"act"#` both read as `act`. An escape is left to the fallback rather than
-  // emitted raw, since `\n` here is two characters, not a newline.
-  let content = segment.content.text
-  return content.contains("\\") ? nil : content
+  return literal.representedLiteralValue
 }
 
 /// The raw value Swift gives a `String`-backed case that writes none: the case's own name.
@@ -1190,8 +1167,37 @@ func rawValueType(of clause: InheritanceClauseSyntax?) -> TypeNode? {
   return typeNode(from: first)
 }
 
-/// True when a type is written as an optional: `T?`, `T!`, or `Optional<T>`, also in parentheses
-/// (`(T?)`) or behind attributes, mirroring the macros' `isOptionalType`.
+/// The type wrapped by one optional layer (`T?`, `T!`, `Optional<T>`, or `Swift.Optional<T>`), or
+/// `nil` when the type isn't optional.
+private func optionalWrappedType(of type: TypeSyntax) -> TypeSyntax? {
+  if let optional = type.as(OptionalTypeSyntax.self) {
+    return optional.wrappedType
+  }
+  if let implicitlyUnwrapped = type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
+    return implicitlyUnwrapped.wrappedType
+  }
+  let clause: GenericArgumentClauseSyntax?
+  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Optional" {
+    clause = identifier.genericArgumentClause
+  } else if let member = type.as(MemberTypeSyntax.self),
+    member.name.text == "Optional",
+    member.baseType.as(IdentifierTypeSyntax.self)?.name.text == "Swift"
+  {
+    clause = member.genericArgumentClause
+  } else {
+    clause = nil
+  }
+  if let arguments = clause?.arguments, arguments.count == 1,
+    let argument = arguments.first,
+    case .type(let wrapped) = argument.argument
+  {
+    return wrapped
+  }
+  return nil
+}
+
+/// True when a type is written as an optional: `T?`, `T!`, `Optional<T>`, or `Swift.Optional<T>`,
+/// also in parentheses (`(T?)`) or behind attributes, mirroring the macros' `isOptionalType`.
 private func isOptionalType(_ type: TypeSyntax) -> Bool {
   if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
     only.firstName == nil
@@ -1201,13 +1207,7 @@ private func isOptionalType(_ type: TypeSyntax) -> Bool {
   if let attributed = type.as(AttributedTypeSyntax.self) {
     return isOptionalType(attributed.baseType)
   }
-  if type.is(OptionalTypeSyntax.self) || type.is(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
-    return true
-  }
-  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Optional" {
-    return true
-  }
-  return false
+  return optionalWrappedType(of: type) != nil
 }
 
 /// The first attribute whose name matches `name` as `attributeName(of:)` reads it, so

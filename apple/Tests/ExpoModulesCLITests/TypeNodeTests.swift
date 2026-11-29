@@ -273,4 +273,37 @@ struct TypeNodeTests {
     // An unmodeled spelling has no known category.
     #expect(node("(x: Int, Bool)").jsType == nil)
   }
+
+  @Test
+  func `Recognizes Swift-qualified standard types and CoreGraphics.CGFloat`() {
+    #expect(node("Swift.String") == .primitive(name: "String", jsType: .string))
+    #expect(node("Swift.Int64") == .primitive(name: "Int64", jsType: .bigint))
+    #expect(node("CoreGraphics.CGFloat") == .primitive(name: "CGFloat", jsType: .number))
+    #expect(node("Swift.CGFloat") == .ref(name: "Swift.CGFloat"))
+    #expect(node("Swift.Optional<String>") == .optional(wrapped: .primitive(name: "String", jsType: .string)))
+    #expect(node("Swift.Array<Int>") == .array(element: .primitive(name: "Int", jsType: .number)))
+    #expect(
+      node("Swift.Dictionary<Swift.String, Point>")
+        == .dictionary(key: .primitive(name: "String", jsType: .string), value: .ref(name: "Point"))
+    )
+    #expect(
+      node("() -> Swift.Void")
+        == .function(parameters: [], returns: nil, isAsync: false, isThrowing: false)
+    )
+    #expect(
+      node("() -> (Void)")
+        == .function(parameters: [], returns: nil, isAsync: false, isThrowing: false)
+    )
+  }
+
+  @Test
+  func `Strips backticks from labeled tuple element names`() {
+    #expect(
+      node("(`default`: Int, `class`: String)")
+        == .object(properties: [
+          TypeNodeProperty(name: "default", type: .primitive(name: "Int", jsType: .number)),
+          TypeNodeProperty(name: "class", type: .primitive(name: "String", jsType: .string)),
+        ])
+    )
+  }
 }

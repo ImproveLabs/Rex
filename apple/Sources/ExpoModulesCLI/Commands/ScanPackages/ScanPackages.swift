@@ -1,3 +1,4 @@
+import ExpoModulesMacrosCore
 import SwiftParser
 
 #if canImport(FoundationEssentials)
@@ -168,10 +169,12 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
         continue
       }
       // Resolve the JS name the way the macro does: explicit `@ExpoModule("Foo")`,
-      // `@SharedObject("Foo")`, `@JSClass("Foo")` or `@ExpoView<CardProps>("Foo")` override, else the class name.
+      // `@SharedObject("Foo")`, `@JSClass("Foo")` or `@ExpoView<CardProps>("Foo")` override, else
+      // the unescaped class name. Keep any backticks on `name` itself so generated Swift code
+      // (`ExpoModulesProvider.swift`) can reference keyword-named classes verbatim.
       let scanned = ScannedClass(
         name: detection.name,
-        jsName: detection.jsName ?? detection.name,
+        jsName: detection.jsName ?? withoutBackticks(detection.name),
         accessLevel: detection.accessLevel,
         platforms: platformsByDetection[detectionKey(detection)] ?? [],
         file: detection.file

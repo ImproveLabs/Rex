@@ -198,21 +198,15 @@ internal func resolvedTypeAnnotation(
   return nil
 }
 
-/// True if the type is written as an optional: `T?`, `T!`, or the explicit `Optional<T>`, also in
-/// parentheses (`(T?)`), which Swift treats as the same type. Used to decide argument requiredness (an
-/// optional parameter may be omitted) and record-field nullability.
+/// True if the type is written as an optional: `T?`, `T!`, `Optional<T>`, or `Swift.Optional<T>`,
+/// also in parentheses (`(T?)`), which Swift treats as the same type. Used to decide argument
+/// requiredness (an optional parameter may be omitted) and record-field nullability.
 internal func isOptionalType(_ type: TypeSyntax) -> Bool {
   let type = withoutParentheses(type)
   if let attributed = type.as(AttributedTypeSyntax.self) {
     return isOptionalType(attributed.baseType)
   }
-  if type.is(OptionalTypeSyntax.self) || type.is(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
-    return true
-  }
-  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Optional" {
-    return true
-  }
-  return false
+  return optionalWrappedType(type) != nil
 }
 
 /// True when the parameter takes the JavaScript runtime instead of a JavaScript argument: its type,
@@ -270,8 +264,8 @@ internal func withoutParentheses(_ type: TypeSyntax) -> TypeSyntax {
   return withoutParentheses(only.type)
 }
 
-/// The type wrapped by one optional layer (`T?`, `T!` or `Optional<T>`), or `nil` when the type isn't
-/// optional.
+/// The type wrapped by one optional layer (`T?`, `T!`, `Optional<T>`, or `Swift.Optional<T>`), or
+/// `nil` when the type isn't optional.
 internal func optionalWrappedType(_ type: TypeSyntax) -> TypeSyntax? {
   if let optional = type.as(OptionalTypeSyntax.self) {
     return optional.wrappedType
@@ -279,12 +273,8 @@ internal func optionalWrappedType(_ type: TypeSyntax) -> TypeSyntax? {
   if let implicitlyUnwrapped = type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
     return implicitlyUnwrapped.wrappedType
   }
-  if let identifier = type.as(IdentifierTypeSyntax.self),
-    identifier.name.text == "Optional",
-    let argument = identifier.genericArgumentClause?.arguments.first,
-    case .type(let wrapped) = argument.argument
-  {
-    return wrapped
+  if let arguments = genericArguments(of: type, named: "Optional"), arguments.count == 1 {
+    return arguments[0]
   }
   return nil
 }

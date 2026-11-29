@@ -591,7 +591,7 @@ struct ExportedViewProp: Encodable, Equatable {
   /// since those exclude a property from the props.
   let accessLevel: String?
 
-  let platforms: [ExportedPlatform]
+  var platforms: [ExportedPlatform]
 
   /// The qualified name of the `@ViewProps` struct that declares the prop, which its refs are looked up
   /// from: the view's props struct, or a struct that it extends. Set when the prop is copied into a view.
@@ -636,7 +636,7 @@ struct ExportedViewEvent: Encodable, Equatable {
   /// The spelled access modifier, or `nil` when none is written.
   let accessLevel: String?
 
-  let platforms: [ExportedPlatform]
+  var platforms: [ExportedPlatform]
 
   /// The qualified name of the `@ViewProps` struct that declares the event, which the refs of its
   /// payload are looked up from, as for `ExportedViewProp.scope`. Not encoded.

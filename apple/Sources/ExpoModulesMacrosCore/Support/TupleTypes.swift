@@ -202,7 +202,7 @@ internal enum TupleConversion {
     guard let labels else {
       return []
     }
-    return ["labels: [\(labels.map { "\"\($0)\"" }.joined(separator: ", "))]"]
+    return ["labels: [\(labels.map { "\"\(withoutBackticks($0))\"" }.joined(separator: ", "))]"]
   }
 }
 

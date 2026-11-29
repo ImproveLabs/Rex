@@ -6184,4 +6184,63 @@ struct ViewPropsMacroTests {
       ]
     )
   }
+
+  @Test
+  func `An event prop typed Swift.Optional<() -> Void> produces the optional-event diagnostic`() {
+    assertExpansion(
+      """
+      @ViewProps
+      struct Props {
+        var onTap: Swift.Optional<() -> Void> = nil
+      }
+      """,
+      expandedSource: """
+        struct Props {
+          var onTap: Swift.Optional<() -> Void> = nil
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "Event props cannot be optional: 'onTap' is registered once at view creation, so its presence can't vary. Drop the '?'",
+          line: 3,
+          column: 14,
+          fixIts: [FixItSpec(message: "Make 'onTap' non-optional")]
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `An uninitialized value prop typed Swift.Optional<String> offers the optional-sugar fix-it`() {
+    assertExpansion(
+      """
+      @ViewProps
+      struct Props {
+        var title: Swift.Optional<String>
+      }
+      """,
+      expandedSource: """
+        struct Props {
+          var title: Swift.Optional<String>
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "View prop 'title' needs an initial value, which is its default when React removes the prop. A type written as 'Swift.Optional<String>' gets no implicit nil, so write it as 'String?'",
+          line: 3,
+          column: 7,
+          fixIts: [FixItSpec(message: "Write the type as 'String?'")]
+        )
+      ],
+      applyFixIts: ["Write the type as 'String?'"],
+      fixedSource: """
+        @ViewProps
+        struct Props {
+          var title: String?
+        }
+        """
+    )
+  }
 }

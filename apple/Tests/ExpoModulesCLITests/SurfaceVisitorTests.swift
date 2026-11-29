@@ -360,6 +360,7 @@ struct ModuleSurfaceTests {
             get { "" }
             set {}
           }
+          @JS var untyped = load()
         }
         """
       ).modules.first
@@ -387,6 +388,41 @@ struct ModuleSurfaceTests {
     #expect(byName["cacheDir"]?.isSettable == false)
     // `.cached` with a setter, which the macro reports: bound getter-only, so read-only.
     #expect(byName["title"]?.isSettable == false)
+    // Untyped var: bound getter-only because there is no static type to decode incoming JS values.
+    #expect(byName["untyped"]?.type == nil)
+    #expect(byName["untyped"]?.isSettable == false)
+  }
+
+  @Test
+  func `Skips static @JS members on @ExpoModule and generic @JS functions and initializers`() throws {
+    let scanned = surface(
+      """
+      @ExpoModule
+      final class M {
+        @JS static func staticFn() {}
+        @JS class var classProp: Int { 1 }
+        @JS func genericFn<T>(_ x: T) -> T { x }
+        @JS func validFn() -> Swift.Void {}
+      }
+
+      @SharedObject
+      final class S: SharedObject {
+        @JS init<T>(_ x: T) {}
+        @JS func genericMethod<T>(_ x: T) {}
+        @JS static func factory() -> Int { 1 }
+        @JS func instanceMethod() {}
+      }
+      """
+    )
+    let module = try #require(scanned.modules.first)
+    #expect(module.functions.map(\.name) == ["validFn"])
+    #expect(module.functions.first?.returns == nil)
+    #expect(module.properties.isEmpty)
+
+    let shared = try #require(scanned.sharedObjects.first)
+    #expect(shared.initializer == nil)
+    #expect(shared.functions.map(\.name) == ["factory", "instanceMethod"])
+    #expect(shared.functions.map(\.isStatic) == [true, false])
   }
 
   @Test
@@ -907,22 +943,28 @@ struct EnumSurfaceTests {
   }
 
   @Test
-  func `Decodes a raw string literal and falls back on an escape`() throws {
-    let enumeration = try #require(
-      surface(
-        #"""
-        enum Status: String, Enumerable {
-          case a = #"raw"#
-          case b = "tab\there"
-        }
-        """#
-      ).enums.first
-    )
+  func `Decodes raw string literals and escape sequences in raw values and nativeRefType`() throws {
+    let scanned = surface(
+      #"""
+      enum Status: String, Enumerable {
+        case a = #"C:\path"#
+        case b = "tab\there"
+      }
 
-    // A raw literal's delimiters are stripped like any other's. An escape would need real unescaping
-    // to become its value, so that case falls back to the derived name rather than reporting `\t`
-    // as the two characters it is written as.
-    #expect(enumeration.cases.map(\.rawValue) == ["raw", "b"])
+      @SharedObject
+      final class EscapedRef: SharedRef<String> {
+        override var nativeRefType: String { #"ns\type"# }
+      }
+
+      @SharedObject
+      final class UnescapedRef: SharedRef<String> {
+        override var nativeRefType: String { "line\nref" }
+      }
+      """#
+    )
+    let enumeration = try #require(scanned.enums.first)
+    #expect(enumeration.cases.map(\.rawValue) == [#"C:\path"#, "tab\there"])
+    #expect(scanned.sharedObjects.map(\.sharedRef?.nativeRefType) == [#"ns\type"#, "line\nref"])
   }
 
   @Test
@@ -2251,6 +2293,174 @@ struct RefResolutionTests {
     )
 
     #expect(surface.views.first?.props?.map(\.name) == ["first", "second"])
+  }
+
+  @Test
+  func `Child @ViewProps(extending:) shadows base props and events of the same name`() throws {
+    let surface = try resolvedSurface(
+      """
+      @ViewProps
+      struct BaseProps {
+        var title: String = ""
+        var count: Int = 0
+        var onChange: (Int) -> Void
+        var onReady: () -> Void
+      }
+
+      @ViewProps(extending: BaseProps.self)
+      struct ChildProps {
+        var title: Int = 1
+        var onChange: (String) -> Void
+      }
+
+      @ExpoView<ChildProps>
+      final class ChildView: ExpoNativeView {}
+      """
+    )
+
+    let view = try #require(surface.views.first)
+    #expect(view.props?.map(\.name) == ["title", "count"])
+    #expect(view.props?.first?.type == .primitive(name: "Int", jsType: .number))
+    #expect(view.events?.map(\.name) == ["onChange", "onReady"])
+    #expect(view.events?.first?.payload == .primitive(name: "String", jsType: .string))
+  }
+
+  @Test
+  func `Per-platform #if branches extending different @ViewProps bases keep each base's props on its own platforms`()
+    throws
+  {
+    let surface = try resolvedSurface(
+      """
+      @ViewProps
+      struct IOSBaseProps {
+        var title: String = ""
+        var onChange: (String) -> Void
+      }
+
+      @ViewProps
+      struct OtherBaseProps {
+        var title: Int = 0
+        var onChange: (Int) -> Void
+      }
+
+      #if os(iOS)
+      @ViewProps(extending: IOSBaseProps.self)
+      struct ChildProps {}
+      #else
+      @ViewProps(extending: OtherBaseProps.self)
+      struct ChildProps {}
+      #endif
+
+      @ExpoView<ChildProps>
+      final class ChildView: ExpoNativeView {}
+      """
+    )
+
+    let view = try #require(surface.views.first)
+    let titles = try #require(view.props?.filter { $0.name == "title" })
+    #expect(titles.count == 2)
+    #expect(titles[0].type == .primitive(name: "String", jsType: .string))
+    #expect(titles[0].platforms.map(\.name) == ["iOS"])
+    #expect(titles[1].type == .primitive(name: "Int", jsType: .number))
+    #expect(titles[1].platforms.map(\.name) == ["macOS", "tvOS", "watchOS", "visionOS"])
+
+    let events = try #require(view.events?.filter { $0.name == "onChange" })
+    #expect(events.count == 2)
+    #expect(events[0].payload == .primitive(name: "String", jsType: .string))
+    #expect(events[0].platforms.map(\.name) == ["iOS"])
+    #expect(events[1].payload == .primitive(name: "Int", jsType: .number))
+    #expect(events[1].platforms.map(\.name) == ["macOS", "tvOS", "watchOS", "visionOS"])
+  }
+
+  @Test
+  func `A platform-scoped @ViewProps(extending:) shadowing a cross-platform base drops the shadowed base member`()
+    throws
+  {
+    let surface = try resolvedSurface(
+      """
+      @ViewProps
+      struct BaseProps {
+        var title: String = ""
+        var count: Int = 0
+        var onChange: (String) -> Void
+        var onReady: () -> Void
+      }
+
+      #if os(iOS)
+      @ViewProps(extending: BaseProps.self)
+      struct IOSProps {
+        var title: Int = 1
+        var onChange: (Int) -> Void
+      }
+
+      @ExpoView<IOSProps>
+      final class IOSView: ExpoNativeView {}
+      #endif
+
+      #if os(iOS)
+      @ViewProps(extending: BaseProps.self)
+      struct PartialProps {
+        var title: Int = 1
+      }
+      #elseif os(macOS)
+      @ViewProps(extending: BaseProps.self)
+      struct PartialProps {}
+      #endif
+
+      #if os(iOS) || os(macOS)
+      @ExpoView<PartialProps>
+      final class PartialView: ExpoNativeView {}
+      #endif
+      """
+    )
+
+    let byName = Dictionary(uniqueKeysWithValues: surface.views.map { ($0.name, $0) })
+    let iosView = try #require(byName["IOSView"])
+    #expect(iosView.props?.map(\.name) == ["title", "count"])
+    #expect(iosView.props?.first?.type == .primitive(name: "Int", jsType: .number))
+    #expect(iosView.events?.map(\.name) == ["onChange", "onReady"])
+    #expect(iosView.events?.first?.payload == .primitive(name: "Int", jsType: .number))
+
+    let partialView = try #require(byName["PartialView"])
+    let partialTitles = try #require(partialView.props?.filter { $0.name == "title" })
+    #expect(partialTitles.count == 2)
+    #expect(partialTitles[0].type == .primitive(name: "Int", jsType: .number))
+    #expect(partialTitles[0].platforms.map(\.name) == ["iOS"])
+    #expect(partialTitles[1].type == .primitive(name: "String", jsType: .string))
+    #expect(partialTitles[1].platforms.map(\.name) == ["macOS"])
+  }
+
+  @Test
+  func `Swift.Optional is recognized as optional in records, @JS parameters, and @ViewProps events`() throws {
+    let scanned = surface(
+      """
+      @Record
+      struct Options {
+        var label: Swift.Optional<String>
+      }
+
+      @ExpoModule
+      final class M {
+        @JS func greet(_ name: Swift.Optional<String>, in runtime: Swift.Optional<JavaScriptRuntime>) {}
+      }
+
+      @ViewProps
+      struct CardProps {
+        var onTap: Swift.Optional<() -> Void>
+      }
+      """
+    )
+    let record = try #require(scanned.records.first)
+    #expect(record.properties.first?.isOptional == true)
+    #expect(record.properties.first?.type == .optional(wrapped: .primitive(name: "String", jsType: .string)))
+
+    let fn = try #require(scanned.modules.first?.functions.first)
+    #expect(fn.parameters.count == 1)
+    #expect(fn.parameters.first?.type == .optional(wrapped: .primitive(name: "String", jsType: .string)))
+
+    let props = try #require(scanned.viewProps.first)
+    #expect(props.events.isEmpty)
+    #expect(props.props.isEmpty)
   }
 
   @Test

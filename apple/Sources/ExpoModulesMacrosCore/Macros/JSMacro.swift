@@ -965,9 +965,10 @@ private func argumentBoundaryTypes(of parameters: FunctionParameterListSyntax) -
   return types
 }
 
-/// True when a return clause is written as `Void` / `()` — nothing crosses the boundary, so it needs
-/// no conformance assertion. (A missing return clause never reaches here: `returnClause` is `nil`.)
+/// True when a return clause is written as `Void` / `()` / `Swift.Void` (also in redundant
+/// parentheses): nothing crosses the boundary, so it needs no conformance assertion. (A missing
+/// return clause never reaches here: `returnClause` is `nil`.)
 private func isVoidType(_ type: TypeSyntax) -> Bool {
-  let text = type.trimmedDescription
-  return text == "Void" || text == "()"
+  let text = withoutParentheses(type).trimmedDescription
+  return text == "Void" || text == "()" || text == "Swift.Void"
 }

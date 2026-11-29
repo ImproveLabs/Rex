@@ -478,8 +478,6 @@ private func unqualifiedPayloadTypeName(_ type: TypeSyntax) -> String {
 /// error is discarded, since with several alternatives there is no single failure to surface. When no
 /// alternative accepts the value the factory throws `Exceptions.UnionCaseMismatch`, naming the union,
 /// the JS kind of the value received, and every payload type the union accepts.
-/// `JavaScriptBorrowedValue` has no `kind`, so the error reads it from an owning copy; the copy is made
-/// only on this failure path.
 private func decodeMethod(union: UnionType, shadowingNames: Set<String>) -> DeclSyntax {
   var aliases = PayloadAliasScope(shadowingNames: shadowingNames)
   var lines: [String] = ["  let kind = JavaScriptValueKinds(of: value)"]
@@ -495,7 +493,7 @@ private func decodeMethod(union: UnionType, shadowingNames: Set<String>) -> Decl
   let expected = union.cases.map { swiftStringLiteral($0.payloadType) }.joined(separator: ", ")
   let unionName = swiftStringLiteral(withoutBackticks(union.name))
   let mismatch =
-    "(unionName: \(unionName), received: value.copied(in: runtime).kind.rawValue, expected: [\(expected)])"
+    "(unionName: \(unionName), received: value.kind.rawValue, expected: [\(expected)])"
   lines.append("  throw Exceptions.UnionCaseMismatch(\(mismatch))")
   let body = (aliases.aliasLines + lines).joined(separator: "\n")
   return """

@@ -80,7 +80,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String", "SourceOptions"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.kind.rawValue, expected: ["String", "SourceOptions"]))
           }
 
           @JavaScriptActor
@@ -173,7 +173,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Size", received: value.copied(in: runtime).kind.rawValue, expected: ["String", "Double"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Size", received: value.kind.rawValue, expected: ["String", "Double"]))
           }
 
           @JavaScriptActor
@@ -266,7 +266,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Selection", received: value.copied(in: runtime).kind.rawValue, expected: ["[[Int]]", "Set<String>"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Selection", received: value.kind.rawValue, expected: ["[[Int]]", "Set<String>"]))
           }
 
           @JavaScriptActor
@@ -389,7 +389,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Input", received: value.copied(in: runtime).kind.rawValue, expected: ["Point", "[Point]", "[String: Point]", "Int?"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Input", received: value.kind.rawValue, expected: ["Point", "[Point]", "[String: Point]", "Int?"]))
           }
 
           @JavaScriptActor
@@ -508,7 +508,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Reference", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Reference", received: value.kind.rawValue, expected: ["Int", "String"]))
           }
 
           @JavaScriptActor
@@ -599,7 +599,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Scalar", received: value.copied(in: runtime).kind.rawValue, expected: ["Bool", "Int"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Scalar", received: value.kind.rawValue, expected: ["Bool", "Int"]))
           }
 
           @JavaScriptActor
@@ -689,7 +689,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Slot", received: value.copied(in: runtime).kind.rawValue, expected: ["MyRecord!"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Slot", received: value.kind.rawValue, expected: ["MyRecord!"]))
           }
 
           @JavaScriptActor
@@ -774,7 +774,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.kind.rawValue, expected: ["String"]))
           }
 
           @JavaScriptActor
@@ -845,7 +845,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.kind.rawValue, expected: ["String"]))
           }
 
           @JavaScriptActor
@@ -916,7 +916,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.kind.rawValue, expected: ["String"]))
           }
 
           @JavaScriptActor
@@ -1144,7 +1144,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.copied(in: runtime).kind.rawValue, expected: ["String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Source", received: value.kind.rawValue, expected: ["String"]))
           }
 
           @JavaScriptActor
@@ -1268,7 +1268,7 @@ struct UnionMacroTests {
                 } catch {
                 }
               }
-              throw Exceptions.UnionCaseMismatch((unionName: "Node", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "[Node]"]))
+              throw Exceptions.UnionCaseMismatch((unionName: "Node", received: value.kind.rawValue, expected: ["Int", "[Node]"]))
             }
 
             @JavaScriptActor
@@ -1440,7 +1440,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Coordinate", received: value.copied(in: runtime).kind.rawValue, expected: ["(Double, Double)", "String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Coordinate", received: value.kind.rawValue, expected: ["(Double, Double)", "String"]))
           }
 
           @JavaScriptActor
@@ -1586,7 +1586,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Value", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "Swift.Double", "Float", "Int32", "JavaScriptValue", "String"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Value", received: value.kind.rawValue, expected: ["Int", "Swift.Double", "Float", "Int32", "JavaScriptValue", "String"]))
           }
 
           @JavaScriptActor
@@ -1791,7 +1791,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "EscapedLabels", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "String", "Bool"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "EscapedLabels", received: value.kind.rawValue, expected: ["Int", "String", "Bool"]))
           }
 
           @JavaScriptActor
@@ -1939,7 +1939,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "JSONValue", received: value.copied(in: runtime).kind.rawValue, expected: ["String", "[JSONValue]", "[String: JSONValue]", "JSONValue?", "CustomBox<JSONValue>"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "JSONValue", received: value.kind.rawValue, expected: ["String", "[JSONValue]", "[String: JSONValue]", "JSONValue?", "CustomBox<JSONValue>"]))
           }
 
           @JavaScriptActor
@@ -2201,7 +2201,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Shadowed", received: value.copied(in: runtime).kind.rawValue, expected: ["String?", "String", "(Double?)", "Int32", "Int32?", "JavaScriptValue?", "Bool"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Shadowed", received: value.kind.rawValue, expected: ["String?", "String", "(Double?)", "Int32", "Int32?", "JavaScriptValue?", "Bool"]))
           }
 
           @JavaScriptActor
@@ -2393,7 +2393,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Resource", received: value.copied(in: runtime).kind.rawValue, expected: ["URL"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Resource", received: value.kind.rawValue, expected: ["URL"]))
           }
 
           @JavaScriptActor
@@ -2531,7 +2531,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Shape", received: value.copied(in: runtime).kind.rawValue, expected: ["Int", "Point", "(Point, Point)", "((Point, Point), Point)", "Extra"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Shape", received: value.kind.rawValue, expected: ["Int", "Point", "(Point, Point)", "((Point, Point), Point)", "Extra"]))
           }
 
           @JavaScriptActor
@@ -2706,7 +2706,7 @@ struct UnionMacroTests {
               } catch {
               }
             }
-            throw Exceptions.UnionCaseMismatch((unionName: "Redundant", received: value.copied(in: runtime).kind.rawValue, expected: ["String?", "String??", "`Double`", "Int32"]))
+            throw Exceptions.UnionCaseMismatch((unionName: "Redundant", received: value.kind.rawValue, expected: ["String?", "String??", "`Double`", "Int32"]))
           }
 
           @JavaScriptActor

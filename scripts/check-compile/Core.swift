@@ -215,6 +215,10 @@ public struct JavaScriptBorrowedValue: ~Copyable {
     return false
   }
 
+  public var kind: JavaScriptValue.Kind {
+    return JavaScriptValue(storage: storage).kind
+  }
+
   public func copied(in runtime: JavaScriptRuntime) -> JavaScriptValue {
     return JavaScriptValue(storage: storage)
   }

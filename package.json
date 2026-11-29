@@ -16,6 +16,7 @@
     "build": "node scripts/build.js",
     "build:ts": "tsc -p tsconfig.json",
     "clean": "rm -rf build",
+    "test": "tsc -p tsconfig.json && node --test \"tests/**/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "swift:format": "node scripts/swift-format.js",
     "swift:lint": "node scripts/swift-format.js --lint",

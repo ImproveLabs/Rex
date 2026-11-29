@@ -9,6 +9,7 @@ pnpm-workspace.yaml
 
 # The TypeScript wrapper ships compiled, from /build.
 /src/**/*
+/tests/**/*
 /tsconfig.json
 /node_modules/**/*
 

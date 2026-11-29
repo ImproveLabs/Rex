@@ -71,17 +71,16 @@ jobs:
           arch -arm64 apple/ExpoModulesMacros --help > /dev/null
           arch -x86_64 apple/ExpoModulesMacros --help > /dev/null
 
-      - name: Typecheck the TypeScript wrapper
+      - name: Typecheck and test the TypeScript wrapper
         run: |
           pnpm install
           pnpm run typecheck
+          pnpm test
 
       - name: Scan through the TypeScript wrapper
         # The wrapper must find the release tool in `apple/`, and `scanExports` must report the
         # surface in `scripts/check-scan-exports.json`, which the Windows and Linux workflows also check.
-        run: |
-          pnpm run build:ts
-          node scripts/check-scan.js .
+        run: node scripts/check-scan.js .
 
       - name: Wait for the compile check
         wait: check-compile

@@ -109,7 +109,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm add --save-optional $env:PLATFORM_PACKAGE_TARBALL
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pnpm run build:ts
+          pnpm test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/check-scan.js .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

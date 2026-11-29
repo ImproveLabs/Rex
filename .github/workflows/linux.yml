@@ -126,6 +126,6 @@ jobs:
         run: |
           pnpm install
           pnpm add --save-optional "$PLATFORM_PACKAGE_TARBALL"
-          pnpm run build:ts
+          pnpm test
           node scripts/check-scan.js .
 

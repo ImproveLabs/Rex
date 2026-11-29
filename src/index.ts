@@ -151,33 +151,13 @@ function missingBinaryMessage(binaryPath: string): string {
 /**
  * Runs a scanner subcommand and parses its JSON report.
  *
- * Paths are passed after the options. The CLI has no `--` separator, so a path spelled exactly
- * `--define` would be read as that option instead; such a path isn't representable and the scan
- * fails with a usage error rather than scanning the wrong thing. `-h`/`--help` are worse, since the
- * CLI answers them from anywhere in argv by printing usage and exiting 0, which would surface as an
- * opaque parse failure. `assertRepresentablePaths` rejects those before spawning.
+ * Callers separate options from positional paths with `--`, so paths that start with `-` (such as
+ * `-h` or `--define`) are passed verbatim instead of being interpreted as CLI flags.
  *
  * Output is buffered rather than streamed: the report is only usable once complete. Scanning all of
  * `expo/packages` produces ~17 KB, so the raised `maxBuffer` is headroom for a far larger tree
  * rather than a limit anything is expected to approach.
  */
-/**
- * Rejects paths the CLI can't receive as paths. `-h`/`--help` are recognized anywhere in argv, so
- * passing one as a path prints usage and exits 0: the scan never runs, and without this the caller
- * would see a JSON parse failure pointing at the wrong cause.
- */
-function assertRepresentablePaths(command: string, paths: string[]): void {
-  const helpFlag = paths.find((candidate) => candidate === '-h' || candidate === '--help');
-  if (helpFlag !== undefined) {
-    throw new TypeError(
-      `${command} cannot scan a path named \`${helpFlag}\`: the scanner reads it as a help ` +
-        'request. Pass a path that resolves to the same file, such as `./' +
-        helpFlag +
-        '`.'
-    );
-  }
-}
-
 function runScanner<T>(binaryPath: string, args: string[], timeout = 0): Promise<T> {
   // The error messages name only the subcommand: the paths can be hundreds of package roots.
   const command = `${path.basename(binaryPath)} ${args[0]}`;
@@ -248,13 +228,12 @@ export async function scanPackages(
   if (paths.length === 0) {
     throw new TypeError('scanPackages requires at least one path');
   }
-  assertRepresentablePaths('scanPackages', paths);
 
   const args = ['scan-packages'];
   for (const define of options.defines ?? []) {
     args.push('--define', define);
   }
-  args.push(...paths);
+  args.push('--', ...paths);
 
   const result = await runScanner<ScanPackagesResult>(
     options.binaryPath ?? getScannerBinaryPath(),
@@ -294,11 +273,10 @@ export async function scanExports(
   if (paths.length === 0) {
     throw new TypeError('scanExports requires at least one path');
   }
-  assertRepresentablePaths('scanExports', paths);
 
   const result = await runScanner<ScanExportsResult>(
     options.binaryPath ?? getScannerBinaryPath(),
-    ['scan-exports', ...paths],
+    ['scan-exports', '--', ...paths],
     options.timeout
   );
 
@@ -333,7 +311,6 @@ export async function expandMacros(
   if (paths.length === 0) {
     throw new TypeError('expandMacros requires at least one path');
   }
-  assertRepresentablePaths('expandMacros', paths);
 
   const args = ['expand', '--json'];
   for (const symbol of options.symbols ?? []) {
@@ -342,7 +319,7 @@ export async function expandMacros(
   if (options.diagnosticsOnly) {
     args.push('--diagnostics-only');
   }
-  args.push(...paths);
+  args.push('--', ...paths);
 
   const result = await runScanner<ExpandResult>(
     options.binaryPath ?? getScannerBinaryPath(),

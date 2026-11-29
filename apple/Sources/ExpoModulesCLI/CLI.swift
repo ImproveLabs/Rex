@@ -1,3 +1,25 @@
+private enum Subcommand: String {
+  case scanPackages = "scan-packages"
+  case scanExports = "scan-exports"
+  case expand
+  case fix
+}
+
+/// The parsed result of `ScannerCLI.parse(arguments:)`.
+enum CLIAction: Equatable {
+  case help
+  case scanPackages(paths: [String], defines: [String], deprecatedAlias: Bool)
+  case scanExports(paths: [String])
+  case expand(ExpandOptions)
+  case fix(FixOptions)
+}
+
+/// A CLI usage failure returned by `ScannerCLI.parse(arguments:)`.
+/// `message` is `nil` when no arguments were passed at all (only the usage text is printed).
+struct CLIUsageError: Error, Equatable {
+  let message: String?
+}
+
 /// Command-line front end for the scanner: parses the subcommand and paths, then delegates to the
 /// matching `Scanner` entry (which runs the scan and writes its JSON output). Lives in the library
 /// so the macro plugin executable can dispatch into it: the compiler always launches that executable
@@ -20,20 +42,55 @@ public enum ScannerCLI {
   /// `expander` expands the macros for `expand` and `fix`. The plugin executable passes it, because the
   /// macro implementations live there; without it, `expand` and `fix` are usage errors.
   public static func run(arguments: [String], expander: MacroExpander? = nil) -> Int32 {
-    // `-h`/`--help` anywhere is treated as a help request: print usage to stdout and exit 0.
-    if arguments.contains(where: { $0 == "-h" || $0 == "--help" }) {
-      writeToStandardOutput(usageText)
-      return 0
-    }
-
-    guard var subcommand = arguments.first else {
+    switch parse(arguments: arguments) {
+    case .failure(let error):
+      if let message = error.message {
+        return usageError(message)
+      }
       writeToStandardError(usageText)
       return 2
+
+    case .success(.help):
+      writeToStandardOutput(usageText)
+      return 0
+
+    case .success(.scanPackages(let paths, let defines, let deprecatedAlias)):
+      if deprecatedAlias {
+        // `scan-modules` is the former name of `scan-packages`, kept as a deprecated alias.
+        writeToStandardError("warning: scan-modules is deprecated, use scan-packages\n")
+      }
+      return Scanner.runPackages(paths: paths, defines: defines)
+
+    case .success(.scanExports(let paths)):
+      return Scanner.runExports(paths: paths)
+
+    case .success(.expand(let options)):
+      guard let expander else {
+        return usageError("expand is only available in the macro plugin executable")
+      }
+      return Scanner.runExpand(options: options, expander: expander)
+
+    case .success(.fix(let options)):
+      guard let expander else {
+        return usageError("fix is only available in the macro plugin executable")
+      }
+      return Scanner.runFix(options: options, expander: expander)
     }
-    // `scan-modules` is the former name of `scan-packages`, kept as a deprecated alias.
-    if subcommand == "scan-modules" {
-      writeToStandardError("warning: scan-modules is deprecated, use scan-packages\n")
-      subcommand = "scan-packages"
+  }
+
+  /// Parses CLI arguments into an action without executing side effects.
+  static func parse(arguments: [String]) -> Result<CLIAction, CLIUsageError> {
+    guard let rawSubcommand = arguments.first else {
+      return .failure(CLIUsageError(message: nil))
+    }
+    if rawSubcommand == "-h" || rawSubcommand == "--help" {
+      return .success(.help)
+    }
+
+    let deprecatedAlias = rawSubcommand == "scan-modules"
+    guard let subcommand = Subcommand(rawValue: deprecatedAlias ? Subcommand.scanPackages.rawValue : rawSubcommand)
+    else {
+      return .failure(CLIUsageError(message: "unknown subcommand '\(rawSubcommand)'"))
     }
 
     var paths: [String] = []
@@ -42,23 +99,32 @@ public enum ScannerCLI {
     var expandOptions = ExpandOptions()
     var dryRun = false
     var onlyErrors = false
+    var parsingOptions = true
 
     var rest = arguments.dropFirst().makeIterator()
     while let argument = rest.next() {
+      guard parsingOptions else {
+        paths.append(argument)
+        continue
+      }
       switch argument {
+      case "--":
+        parsingOptions = false
+      case "-h", "--help":
+        return .success(.help)
       case "--platform":
         guard let value = rest.next() else {
-          return usageError("--platform requires a value")
+          return .failure(CLIUsageError(message: "--platform requires a value"))
         }
         platform = value
       case "--define":
         guard let value = rest.next() else {
-          return usageError("--define requires a value")
+          return .failure(CLIUsageError(message: "--define requires a value"))
         }
         defines.append(value)
       case "--symbol":
         guard let value = rest.next() else {
-          return usageError("--symbol requires a value")
+          return .failure(CLIUsageError(message: "--symbol requires a value"))
         }
         expandOptions.symbols.append(value)
       case "--json":
@@ -69,77 +135,72 @@ public enum ScannerCLI {
         dryRun = true
       case "--only-errors":
         onlyErrors = true
+      case _ where argument.hasPrefix("-"):
+        return .failure(CLIUsageError(message: "unknown option '\(argument)'"))
       default:
         paths.append(argument)
       }
     }
 
     // The scans print JSON in any case and have no symbols to filter.
-    if subcommand != "expand" && subcommand != "fix" && !expandOptions.symbols.isEmpty {
-      return usageError("--symbol is an option of expand and fix")
+    if subcommand != .expand && subcommand != .fix && !expandOptions.symbols.isEmpty {
+      return .failure(CLIUsageError(message: "--symbol is an option of expand and fix"))
     }
-    if subcommand != "expand" && (expandOptions.json || expandOptions.diagnosticsOnly) {
-      return usageError("--json and --diagnostics-only are options of expand")
+    if subcommand != .expand && (expandOptions.json || expandOptions.diagnosticsOnly) {
+      return .failure(CLIUsageError(message: "--json and --diagnostics-only are options of expand"))
     }
-    if subcommand != "fix" && (dryRun || onlyErrors) {
-      return usageError("--dry-run and --only-errors are options of fix")
+    if subcommand != .fix && (dryRun || onlyErrors) {
+      return .failure(CLIUsageError(message: "--dry-run and --only-errors are options of fix"))
     }
 
     switch subcommand {
-    case "scan-packages":
+    case .scanPackages:
       // scan-packages is platform-agnostic: each reported module carries the platforms that include
       // it, and the consumer filters. An option selecting one platform would silently drop data.
       guard platform == nil else {
-        return usageError(
-          "scan-packages does not take --platform; each module reports its 'platforms' and the consumer filters"
+        return .failure(
+          CLIUsageError(
+            message:
+              "scan-packages does not take --platform; each module reports its 'platforms' and the consumer filters"
+          )
         )
       }
       guard !paths.isEmpty else {
-        return usageError("scan-packages requires at least one path")
+        return .failure(CLIUsageError(message: "scan-packages requires at least one path"))
       }
-      return Scanner.runPackages(paths: paths, defines: defines)
+      return .success(.scanPackages(paths: paths, defines: defines, deprecatedAlias: deprecatedAlias))
 
-    case "scan-exports":
+    case .scanExports:
       // The exports surface visitor doesn't evaluate `#if` blocks yet, so accepting the options
       // here would silently do nothing.
       guard platform == nil, defines.isEmpty else {
-        return usageError("scan-exports does not support --platform or --define")
+        return .failure(CLIUsageError(message: "scan-exports does not support --platform or --define"))
       }
       guard !paths.isEmpty else {
-        return usageError("scan-exports requires at least one path")
+        return .failure(CLIUsageError(message: "scan-exports requires at least one path"))
       }
-      return Scanner.runExports(paths: paths)
+      return .success(.scanExports(paths: paths))
 
-    case "expand":
+    case .expand:
       guard platform == nil, defines.isEmpty else {
-        return usageError("expand does not support --platform or --define")
+        return .failure(CLIUsageError(message: "expand does not support --platform or --define"))
       }
       guard !paths.isEmpty else {
-        return usageError("expand requires at least one path")
-      }
-      guard let expander else {
-        return usageError("expand is only available in the macro plugin executable")
+        return .failure(CLIUsageError(message: "expand requires at least one path"))
       }
       expandOptions.paths = paths
-      return Scanner.runExpand(options: expandOptions, expander: expander)
+      return .success(.expand(expandOptions))
 
-    case "fix":
+    case .fix:
       guard platform == nil, defines.isEmpty else {
-        return usageError("fix does not support --platform or --define")
+        return .failure(CLIUsageError(message: "fix does not support --platform or --define"))
       }
       guard !paths.isEmpty else {
-        return usageError("fix requires at least one path")
+        return .failure(CLIUsageError(message: "fix requires at least one path"))
       }
-      guard let expander else {
-        return usageError("fix is only available in the macro plugin executable")
-      }
-      return Scanner.runFix(
-        options: FixOptions(paths: paths, symbols: expandOptions.symbols, dryRun: dryRun, onlyErrors: onlyErrors),
-        expander: expander
+      return .success(
+        .fix(FixOptions(paths: paths, symbols: expandOptions.symbols, dryRun: dryRun, onlyErrors: onlyErrors))
       )
-
-    default:
-      return usageError("unknown subcommand '\(subcommand)'")
     }
   }
 }
@@ -156,7 +217,7 @@ private var toolName: String {
 
 private var usageText: String {
   """
-  usage: \(toolName) <subcommand> [options] <path> [<path> ...]
+  usage: \(toolName) <subcommand> [options] [--] <path> [<path> ...]
 
   subcommands:
     scan-packages  fast scan for top-level @ExpoModule, @SharedObject, @JSClass and @ExpoView types (autolinking)
@@ -186,6 +247,7 @@ private var usageText: String {
 
   options:
     -h, --help        print this help and exit
+    --                treat the following arguments as paths
 
   """
 }

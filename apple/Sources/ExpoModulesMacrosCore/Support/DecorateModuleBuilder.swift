@@ -182,11 +182,13 @@ internal struct JSFunction {
 
   /// The `return { … }` statement closing an async binding's decode phase: the returned closure is
   /// the function's async body (`AsyncFunctionBody`), awaiting the call and encoding the result. It
-  /// captures only what the call needs — the decoded `arg<i>` locals, the receiver, and `runtime`
-  /// for the encode — never `this` or the arguments buffer, which are only valid for the duration
-  /// of the host call. The `asyncVariant` binding awaits its call on the concurrent pool instead.
+  /// captures only what the call needs (the decoded `arg<i>` locals and the receiver), never `this`,
+  /// the arguments buffer, or `runtime` from the host call: `AsyncFunctionBody` receives `runtime`
+  /// as its parameter when it runs. The `asyncVariant` binding awaits its call on the concurrent
+  /// pool instead.
   private func asyncBodyLines(receiver: Receiver, arity: Int) -> [String] {
-    var lines: [String] = ["return {"]
+    let bodyUsesRuntime = returnType != nil || runtimeLabel != nil
+    var lines: [String] = [bodyUsesRuntime ? "return { runtime in" : "return { _ in"]
     let call =
       isAsyncVariant
       ? concurrentCallExpression(receiver: receiver, arity: arity)
@@ -315,43 +317,23 @@ internal struct JSFunction {
   ///
   /// A function bound under a symbol gets the symbol from the runtime first, so the statement is
   /// marked `try`.
-  /// Whether the body of a synchronous binding uses the runtime: to decode an argument, to unwrap a class
-  /// instance from `this`, or to pass it to a function that takes the runtime.
-  private func bodyUsesRuntime(receiver: Receiver) -> Bool {
-    if runtimeLabel != nil || !parameters.isEmpty {
-      return true
-    }
-    if case .instance = receiver {
-      return true
-    }
-    return false
-  }
-
   func decorateStatements(object: String, receiver: Receiver) -> String {
     // Every `@JS` binding hands `this` in as a borrowed `JavaScriptUnownedValue` instead of
     // allocating an owning `JavaScriptValue` and forming its `weak`-runtime reference on every call,
-    // and consumes the arguments buffer — sync and async closures share one parameter shape and
-    // differ only in what they return. A module ignores `this`; a shared object unwraps it (still
-    // borrowed) — an async binding does so in its synchronous decode phase, before the borrow ends.
+    // and consumes the arguments buffer. A module ignores `this`; a shared object unwraps it (still
+    // borrowed), and an async binding does so in its synchronous decode phase before the borrow ends.
     // The parameter list is parenthesized and fully typed, since Swift rejects a type annotation on
     // a shorthand `{ [capture] name, name in }` parameter.
-    // A sync function binds through the result-slot overload (`JavaScriptRuntime.HostFunctionClosure`):
-    // it encodes its result into the slot and gets the runtime as a parameter. A sync function that
-    // returns nothing binds through the `Void` overload (`JavaScriptRuntime.VoidFunctionClosure`)
-    // instead, which leaves JS's result as `undefined`. A call through it is faster than through a
-    // result-slot closure that writes nothing. The closure declares `-> Void` because a body of several
-    // statements without a `return` is otherwise ambiguous between the overloads. The `Void` overload
-    // doesn't get the runtime, so it's only for a body that doesn't use it: a function that decodes
-    // arguments, unwraps a shared object or takes the runtime binds through the result-slot overload even
-    // when it returns nothing. Capturing the decorator's runtime instead would make the runtime own a
-    // closure that retains it, so a runtime that owns its engine would never be freed.
+    // Every sync function binds through `JavaScriptRuntime.HostFunctionClosure`: it gets `this`,
+    // `arguments`, `result`, and `runtime`, encoding its return value into `result` or leaving the
+    // slot untouched so JS receives `undefined`.
+    // Every async function binds through `JavaScriptRuntime.AsyncHostFunctionClosure`: it gets
+    // `this`, `arguments`, and `runtime` for the synchronous decode phase, and returns an
+    // `AsyncFunctionBody` that receives `runtime` when it runs.
+    // In both cases the closure's `runtime` parameter shadows the decorator's `runtime`, so the
+    // long-lived host function never captures it.
     let captures = receiver.captureClause
-    let parameters =
-      isAsync
-      ? "(this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer)"
-      : returnType == nil && !bodyUsesRuntime(receiver: receiver)
-        ? "(this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void"
-        : resultSlotClosureParameters
+    let parameters = isAsync ? asyncClosureParameters : resultSlotClosureParameters
 
     return """
         \(key.tryPrefix)\(object).setProperty(\(key.expression)) { \(captures)\(parameters) in
@@ -535,12 +517,19 @@ internal struct JSProperty {
   }
 }
 
-/// The parameter list of a binding closure that writes its result into the engine's result slot
-/// (`JavaScriptRuntime.HostFunctionClosure`). The closure gets the runtime as a parameter, which shadows
-/// the decorator's `runtime`, so it doesn't capture it.
+/// The parameter list of a synchronous host function closure (`JavaScriptRuntime.HostFunctionClosure`).
+/// The closure gets `runtime` as a parameter, which shadows the decorator's `runtime`, so it doesn't
+/// capture it.
 private let resultSlotClosureParameters =
   "(this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, "
   + "result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime)"
+
+/// The parameter list of an asynchronous host function closure (`JavaScriptRuntime.AsyncHostFunctionClosure`).
+/// Like `resultSlotClosureParameters`, `runtime` shadows the decorator's `runtime` so the long-lived
+/// host function closure doesn't capture it.
+private let asyncClosureParameters =
+  "(this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, "
+  + "runtime: borrowing JavaScriptRuntime)"
 
 /// The statement that encodes `valueExpression` of a boundary type into the result slot `result`. A type
 /// that mentions `Any` has no `encode(_:into:in:)`, so its free-form encode result is moved into the slot,

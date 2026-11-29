@@ -84,11 +84,11 @@ struct JSNameLiteralTests {
               let value = self.read()
               try Int.encode(value, into: result, in: runtime)
             }
-            object.setProperty("read\"FileAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+            object.setProperty("read\"FileAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "read\"FileAsync", received: arguments.count, required: 0, maximum: 0))
               }
-              return {
+              return { runtime in
                 let result = await { @concurrent () async -> Int in
                   self.read()
                 }()

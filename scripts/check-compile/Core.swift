@@ -245,12 +245,6 @@ public struct JavaScriptValuesBuffer: ~Copyable {
 }
 
 extension JavaScriptRuntime {
-  public typealias VoidFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> Void
-
   public typealias HostFunctionClosure =
     @JavaScriptActor (
       _ this: borrowing JavaScriptUnownedValue,
@@ -259,12 +253,14 @@ extension JavaScriptRuntime {
       _ runtime: borrowing JavaScriptRuntime
     ) throws -> Void
 
-  public typealias AsyncFunctionBody = @Sendable () async throws -> sending JavaScriptValue
+  public typealias AsyncFunctionBody =
+    @JavaScriptActor (_ runtime: JavaScriptRuntime) async throws -> JavaScriptValue
 
-  public typealias AsyncFunctionClosure =
+  public typealias AsyncHostFunctionClosure =
     @JavaScriptActor (
       _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
+      _ arguments: consuming JavaScriptValuesBuffer,
+      _ runtime: borrowing JavaScriptRuntime
     ) throws -> AsyncFunctionBody
 }
 
@@ -1290,23 +1286,12 @@ public struct JavaScriptObject: Sendable, ~Copyable {
     storage.properties[propName.name] = slot.takeStorage()
   }
 
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.VoidFunctionClosure) {
-    storage.boundFunctions.append(name)
-  }
-
   public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {
     storage.boundFunctions.append(name)
   }
 
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure) {
+  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.AsyncHostFunctionClosure) {
     storage.boundFunctions.append(name)
-  }
-
-  public func setProperty(
-    _ symbol: borrowing JavaScriptSymbol,
-    function: sending @escaping JavaScriptRuntime.VoidFunctionClosure
-  ) {
-    storage.boundSymbols.append(symbol.description)
   }
 
   public func setProperty(
@@ -1318,7 +1303,7 @@ public struct JavaScriptObject: Sendable, ~Copyable {
 
   public func setProperty(
     _ symbol: borrowing JavaScriptSymbol,
-    function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure
+    function: sending @escaping JavaScriptRuntime.AsyncHostFunctionClosure
   ) {
     storage.boundSymbols.append(symbol.description)
   }

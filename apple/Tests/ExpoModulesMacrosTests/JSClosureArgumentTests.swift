@@ -182,7 +182,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+            object.setProperty("load") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
               }
@@ -190,7 +190,7 @@ struct JSClosureArgumentTests {
               let arg0: @Sendable (Request) async throws -> Data = { @Sendable p0 in
                 try await arg0Callback.invokeAsync(p0, returning: Data.self)
               }
-              return {
+              return { runtime in
                 let result = try await self.load(fetch: arg0)
                 return try await runtime.execute {
                   return try Int.encode(result, in: runtime)
@@ -421,7 +421,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            prototype.setProperty("download") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+            prototype.setProperty("download") { (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Downloader.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "download", received: arguments.count, required: 1, maximum: 1))
@@ -430,7 +430,7 @@ struct JSClosureArgumentTests {
               let arg0: @Sendable (Double) async throws -> Void = { @Sendable p0 in
                 try await arg0Callback.invokeAsync(p0)
               }
-              return {
+              return { _ in
                 await _self.download(onProgress: arg0)
                 return .undefined()
               }
@@ -464,13 +464,13 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("sync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+            object.setProperty("sync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "sync", received: arguments.count, required: 0, maximum: 1))
               }
               switch arguments.count {
               case 0:
-                return {
+                return { runtime in
                   let result = try await self.sync(onProgress: nil)
                   return try await runtime.execute {
                     return try Bool.encode(result, in: runtime)
@@ -487,7 +487,7 @@ struct JSClosureArgumentTests {
                 } else {
                   arg0 = nil
                 }
-                return {
+                return { runtime in
                   let result = try await self.sync(onProgress: arg0)
                   return try await runtime.execute {
                     return try Bool.encode(result, in: runtime)
@@ -959,7 +959,7 @@ struct JSClosureArgumentTests {
 
           @JavaScriptActor
           public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-            object.setProperty("watch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+            object.setProperty("watch") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "watch", received: arguments.count, required: 1, maximum: 1))
               }
@@ -969,7 +969,7 @@ struct JSClosureArgumentTests {
                   try _arguments.emplace(_values, at: 0, in: _runtime)
                 }
               }
-              return {
+              return { _ in
                 await self.watch(onChange: arg0)
                 return .undefined()
               }

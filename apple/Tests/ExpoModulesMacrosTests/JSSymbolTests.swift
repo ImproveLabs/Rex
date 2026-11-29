@@ -177,12 +177,12 @@ struct JSSymbolTests {
               let arg0 = try Bool.decode(arguments.unownedValue(at: 0), in: runtime)
               self.dispose(force: arg0)
             }
-            object.setProperty("disposeAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
+            object.setProperty("disposeAsync") { [self] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "disposeAsync", received: arguments.count, required: 1, maximum: 1))
               }
               let arg0 = try Bool.decode(arguments.unownedValue(at: 0), in: runtime)
-              return {
+              return { _ in
                 await { @concurrent () async in
                   self.dispose(force: arg0)
                 }()

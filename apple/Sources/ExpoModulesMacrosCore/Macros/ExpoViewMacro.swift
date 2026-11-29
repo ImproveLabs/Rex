@@ -85,7 +85,7 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro {
     in context: some MacroExpansionContext
   ) throws -> [DeclSyntax] {
     if let structDecl = declaration.as(StructDeclSyntax.self) {
-      return try swiftUIViewMembers(of: node, structDecl: structDecl)
+      return try swiftUIViewMembers(of: node, structDecl: structDecl, in: context)
     }
     guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
       throw MacroExpansionErrorMessage("@ExpoView can only be applied to a class or a struct")
@@ -125,6 +125,7 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro {
     }
 
     // Reported without throwing, so the class still gets its members and conformance.
+    diagnoseNameArgument(of: node, in: context)
     if let diagnostic = didUpdatePropsDiagnostic(in: classDecl.memberBlock, propsType: propsType) {
       context.diagnose(diagnostic)
     }
@@ -169,7 +170,9 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro {
     } else {
       return []
     }
-    guard !inheritsProtocol(named: conformance, in: declaration) else {
+    guard protocols.contains(where: { baseIdentifier(of: $0) == conformance }),
+      !inheritsProtocol(named: conformance, in: declaration)
+    else {
       return []
     }
     let ext: DeclSyntax = """
@@ -206,21 +209,37 @@ private func didUpdatePropsDiagnostic(in memberBlock: MemberBlockSyntax, propsTy
   var fixIts: [FixIt] = []
   let parameters = method.signature.parameterClause.parameters
   if hasDidUpdatePropsShape(method), parameters.count == 1, let parameter = parameters.first {
-    let parameterName = parameter.secondName ?? parameter.firstName
-    let newParameter =
-      parameter
-      .with(\.firstName, .wildcardToken(trailingTrivia: .space))
-      .with(\.secondName, parameterName.with(\.leadingTrivia, []).with(\.trailingTrivia, []))
-      .with(
-        \.type,
-        TypeSyntax(stringLiteral: expectedType)
-          .with(\.leadingTrivia, parameter.type.leadingTrivia)
-          .with(\.trailingTrivia, parameter.type.trailingTrivia)
-      )
+    let trailingTrivia =
+      parameter.defaultValue?.trailingTrivia ?? parameter.ellipsis?.trailingTrivia ?? parameter.type.trailingTrivia
+    let newType = TypeSyntax(stringLiteral: expectedType)
+      .with(\.leadingTrivia, parameter.type.leadingTrivia)
+      .with(\.trailingTrivia, trailingTrivia)
+    let newParameter: FunctionParameterSyntax
+    let fixItDescription: String
+    if (parameter.secondName ?? parameter.firstName).tokenKind == .wildcard {
+      newParameter =
+        parameter
+        .with(\.firstName, .wildcardToken(leadingTrivia: parameter.firstName.leadingTrivia))
+        .with(\.secondName, nil)
+        .with(\.type, newType)
+        .with(\.ellipsis, nil)
+        .with(\.defaultValue, nil)
+      fixItDescription = "_: \(expectedType)"
+    } else {
+      let parameterName = parameter.secondName ?? parameter.firstName
+      newParameter =
+        parameter
+        .with(\.firstName, .wildcardToken(leadingTrivia: parameter.firstName.leadingTrivia, trailingTrivia: .space))
+        .with(\.secondName, parameterName.with(\.leadingTrivia, []).with(\.trailingTrivia, []))
+        .with(\.type, newType)
+        .with(\.ellipsis, nil)
+        .with(\.defaultValue, nil)
+      fixItDescription = "_ \(parameterName.text): \(expectedType)"
+    }
     fixIts.append(
       FixIt(
         message: ExpoViewFixItMessage(
-          "Change the parameter to '_ \(parameterName.text): \(expectedType)'",
+          "Change the parameter to '\(fixItDescription)'",
           id: "expoview-fix-did-update-props"
         ),
         changes: [.replace(oldNode: Syntax(parameter), newNode: Syntax(newParameter))]
@@ -242,24 +261,27 @@ private func didUpdatePropsDiagnostic(in memberBlock: MemberBlockSyntax, propsTy
 /// `async`, doesn't throw, has no generic parameters and returns nothing.
 private func hasDidUpdatePropsShape(_ method: FunctionDeclSyntax) -> Bool {
   let effects = method.signature.effectSpecifiers
-  guard effects?.asyncSpecifier == nil, effects?.throwsClause == nil, method.genericParameterClause == nil else {
+  guard effects?.asyncSpecifier == nil,
+    ThrowingKind(effects?.throwsClause) == .none,
+    method.genericParameterClause == nil
+  else {
     return false
   }
   guard let returnType = method.signature.returnClause?.type else {
     return true
   }
-  let type = withoutParentheses(returnType)
-  if let tuple = type.as(TupleTypeSyntax.self) {
-    return tuple.elements.isEmpty
-  }
-  return ["Void", "Swift.Void"].contains(type.trimmedDescription)
+  return isVoidTypeSyntax(returnType)
 }
 
-/// Whether the method has the parameter of the `AnyNativeUIKitView` requirement: one unlabeled parameter whose type is
-/// the diff of the props type, in one of the spellings that name it without a type alias.
+/// Whether the method has the parameter of the `AnyNativeUIKitView` requirement: one unlabeled,
+/// non-variadic parameter whose type is the diff of the props type, in one of the spellings that name
+/// it without a type alias.
 private func hasDidUpdatePropsParameter(_ method: FunctionDeclSyntax, propsType: String) -> Bool {
   let parameters = method.signature.parameterClause.parameters
-  guard parameters.count == 1, let parameter = parameters.first, parameter.firstName.tokenKind == .wildcard else {
+  guard parameters.count == 1, let parameter = parameters.first,
+    parameter.firstName.tokenKind == .wildcard,
+    parameter.ellipsis == nil
+  else {
     return false
   }
   let props = propsType.filter { !$0.isWhitespace }
@@ -267,15 +289,52 @@ private func hasDidUpdatePropsParameter(_ method: FunctionDeclSyntax, propsType:
     "\(props).Diff", "Props.Diff", "Self.Props.Diff",
     "PropsDiff<\(props)>", "PropsDiff<Props>", "PropsDiff<Self.Props>",
     "ExpoModulesCore.PropsDiff<\(props)>", "ExpoModulesCore.PropsDiff<Props>",
+    "ExpoModulesCore.PropsDiff<Self.Props>",
   ]
   return diffTypes.contains(parameter.type.trimmedDescription.filter { !$0.isWhitespace })
+}
+
+/// Reports a non-literal view name argument on `@ExpoView<Props>(...)`, such as a variable, constant,
+/// or interpolated string. Absent arguments, `nil`, `.none`, and plain string literals are accepted.
+private func diagnoseNameArgument(of node: AttributeSyntax, in context: some MacroExpansionContext) {
+  guard let args = node.arguments?.as(LabeledExprListSyntax.self),
+    let first = args.first,
+    first.label == nil
+  else {
+    return
+  }
+  let expression = first.expression
+  if expression.is(NilLiteralExprSyntax.self) {
+    return
+  }
+  if let member = expression.as(MemberAccessExprSyntax.self),
+    member.base == nil && member.declName.baseName.text == "none"
+  {
+    return
+  }
+  if let literal = expression.as(StringLiteralExprSyntax.self), literalContent(of: literal) != nil {
+    return
+  }
+  context.diagnose(
+    Diagnostic(
+      node: expression,
+      message: ExpoViewDiagnosticMessage(
+        "@ExpoView name must be a string literal without interpolation: the macro reads the view name from the source, so it can't be a variable, a constant or an interpolated string",
+        id: "expoview-name-literal"
+      )
+    )
+  )
 }
 
 // MARK: - SwiftUI views
 
 /// The members of a SwiftUI view struct: the `Props` typealias, the `props` and `children` constants, the weak
 /// `appContext` property, the initializer that core calls with them, and the `_jsName` override.
-private func swiftUIViewMembers(of node: AttributeSyntax, structDecl: StructDeclSyntax) throws -> [DeclSyntax] {
+private func swiftUIViewMembers(
+  of node: AttributeSyntax,
+  structDecl: StructDeclSyntax,
+  in context: some MacroExpansionContext
+) throws -> [DeclSyntax] {
   guard conformsToSwiftUIView(structDecl) else {
     throw DiagnosticsError(diagnostics: [missingViewConformanceDiagnostic(for: structDecl)])
   }
@@ -300,6 +359,8 @@ private func swiftUIViewMembers(of node: AttributeSyntax, structDecl: StructDecl
       "@ExpoView requires its props type as a generic argument, as in `@ExpoView<MyViewProps>`"
     )
   }
+
+  diagnoseNameArgument(of: node, in: context)
 
   var members: [DeclSyntax] = [
     "public typealias Props = \(raw: propsType)",
@@ -328,18 +389,20 @@ private func isValidSwiftUIView(_ structDecl: StructDeclSyntax) -> Bool {
     && existingSynthesizedSwiftUIMember(in: structDecl.memberBlock) == nil
 }
 
-/// Whether the struct names `View` or `SwiftUI.View` in its inheritance clause. A macro can't resolve names, so a
-/// conformance through another protocol or an extension isn't seen.
+/// Whether the struct names `View` or `SwiftUI.View` in its inheritance clause (including behind
+/// attributes such as `@preconcurrency View` or compositions such as `View & Sendable`). A macro
+/// can't resolve names, so a conformance through another protocol or an extension isn't seen.
 private func conformsToSwiftUIView(_ structDecl: StructDeclSyntax) -> Bool {
-  return structDecl.inheritanceClause?.inheritedTypes.contains { baseIdentifier(of: $0.type) == "View" } ?? false
+  return inheritsProtocol(named: "View", in: structDecl)
 }
 
-/// The name of a member that the struct form synthesizes and the struct already declares: a `props`, `children` or
-/// `appContext` property, or an initializer with the labels `props:children:appContext:`. `nil` when there is none.
-/// An initializer with other labels, such as `props:children:`, is a separate overload, so the struct can declare it.
+/// The name of a member that the struct form synthesizes and the struct already declares: an instance
+/// `props`, `children` or `appContext` property, or an initializer with the labels
+/// `props:children:appContext:`. `nil` when there is none. `static` properties and initializers with
+/// other labels, such as `props:children:`, don't collide, so the struct can declare them.
 private func existingSynthesizedSwiftUIMember(in memberBlock: MemberBlockSyntax) -> String? {
   for member in memberBlock.members {
-    if let variable = member.decl.as(VariableDeclSyntax.self) {
+    if let variable = member.decl.as(VariableDeclSyntax.self), !isTypeLevel(variable.modifiers) {
       for binding in variable.bindings {
         if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
           ["props", "children", "appContext"].contains(withoutBackticks(name))
@@ -349,7 +412,9 @@ private func existingSynthesizedSwiftUIMember(in memberBlock: MemberBlockSyntax)
       }
     }
     if let initializer = member.decl.as(InitializerDeclSyntax.self) {
-      let labels = initializer.signature.parameterClause.parameters.map { $0.firstName.text }
+      let labels = initializer.signature.parameterClause.parameters.map { parameter -> String in
+        parameter.firstName.tokenKind == .wildcard ? "_" : withoutBackticks(parameter.firstName.text)
+      }
       if labels == ["props", "children", "appContext"] {
         return "init(props:children:appContext:)"
       }
@@ -508,19 +573,19 @@ private struct ExpoViewFixItMessage: FixItMessage {
 private func existingPropsMemberKind(in memberBlock: MemberBlockSyntax) -> String? {
   for member in memberBlock.members {
     let decl = member.decl
-    if let typealiasDecl = decl.as(TypeAliasDeclSyntax.self), typealiasDecl.name.text == "Props" {
+    if let typealiasDecl = decl.as(TypeAliasDeclSyntax.self), withoutBackticks(typealiasDecl.name.text) == "Props" {
       return "typealias"
     }
-    if let structDecl = decl.as(StructDeclSyntax.self), structDecl.name.text == "Props" {
+    if let structDecl = decl.as(StructDeclSyntax.self), withoutBackticks(structDecl.name.text) == "Props" {
       return "struct"
     }
-    if let nestedClass = decl.as(ClassDeclSyntax.self), nestedClass.name.text == "Props" {
+    if let nestedClass = decl.as(ClassDeclSyntax.self), withoutBackticks(nestedClass.name.text) == "Props" {
       return "class"
     }
-    if let enumDecl = decl.as(EnumDeclSyntax.self), enumDecl.name.text == "Props" {
+    if let enumDecl = decl.as(EnumDeclSyntax.self), withoutBackticks(enumDecl.name.text) == "Props" {
       return "enum"
     }
-    if let actorDecl = decl.as(ActorDeclSyntax.self), actorDecl.name.text == "Props" {
+    if let actorDecl = decl.as(ActorDeclSyntax.self), withoutBackticks(actorDecl.name.text) == "Props" {
       return "actor"
     }
   }

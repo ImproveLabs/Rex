@@ -198,7 +198,10 @@ public struct ExpoModuleMacro: MemberMacro {
 
     // The conformance assertions of the `@JS` members, which `@JS` leaves to this macro (see
     // `jsConformanceAssertionBody`).
-    if let assertion = classConformanceAssertions(assertions) {
+    if let assertion = classConformanceAssertions(
+      assertions,
+      shadowingNames: declaredValueAndFunctionMemberNames(in: declaration)
+    ) {
       emitted.append(assertion)
     }
 

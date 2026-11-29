@@ -5,13 +5,10 @@ import SwiftSyntaxMacros
 import SwiftSyntaxMacrosGenericTestSupport
 import Testing
 
-private let expoViewMacroSpecs: [String: MacroSpec] = [
-  "ExpoView": MacroSpec(type: ExpoViewMacro.self, conformances: ["AnyNativeUIKitView", "AnyNativeSwiftUIView"])
-]
-
 private func assertExpansion(
   _ original: String,
   expandedSource expected: String,
+  conformances: [TypeSyntax] = ["AnyNativeUIKitView", "AnyNativeSwiftUIView"],
   diagnostics: [DiagnosticSpec] = [],
   applyFixIts: [String]? = nil,
   fixedSource: String? = nil,
@@ -24,7 +21,7 @@ private func assertExpansion(
     original,
     expandedSource: expected,
     diagnostics: diagnostics,
-    macroSpecs: expoViewMacroSpecs,
+    macroSpecs: ["ExpoView": MacroSpec(type: ExpoViewMacro.self, conformances: conformances)],
     applyFixIts: applyFixIts,
     fixedSource: fixedSource,
     indentationWidth: .spaces(2),
@@ -929,6 +926,273 @@ struct ExpoViewMacroTests {
           column: 7
         )
       ]
+    )
+  }
+
+  @Test
+  func `Separate-extension conformance emits no duplicate extension and accepts ExpoModulesCore.PropsDiff<Self.Props>`()
+  {
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      class CardView: ExpoNativeView {
+        func didUpdateProps(_ diff: ExpoModulesCore.PropsDiff<Self.Props>) {}
+      }
+      """,
+      expandedSource: """
+        class CardView: ExpoNativeView {
+          func didUpdateProps(_ diff: ExpoModulesCore.PropsDiff<Self.Props>) {}
+
+          public typealias Props = CardProps
+        }
+        """,
+      conformances: []
+    )
+  }
+
+  @Test
+  func `didUpdateProps variadic, wildcard-only, multiline, and defaulted parameters produce clean fix-its`() {
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      class VariadicView: ExpoNativeView {
+        func didUpdateProps(_ diff: CardProps.Diff...) {}
+      }
+      """,
+      expandedSource: """
+        class VariadicView: ExpoNativeView {
+          func didUpdateProps(_ diff: CardProps.Diff...) {}
+
+          public typealias Props = CardProps
+        }
+
+        extension VariadicView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "'didUpdateProps' never runs, because it doesn't match the method that core calls: 'func didUpdateProps(_ diff: CardProps.Diff)', which isn't 'async', doesn't throw and returns nothing. Change the method to match it",
+          line: 3,
+          column: 8,
+          severity: .warning,
+          fixIts: [FixItSpec(message: "Change the parameter to '_ diff: CardProps.Diff'")]
+        )
+      ],
+      fixedSource: """
+        @ExpoView<CardProps>
+        class VariadicView: ExpoNativeView {
+          func didUpdateProps(_ diff: CardProps.Diff) {}
+        }
+        """
+    )
+
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      class WildcardView: ExpoNativeView {
+        func didUpdateProps(
+          // keep comment
+          _: CardProps = CardProps()
+        ) {}
+      }
+      """,
+      expandedSource: """
+        class WildcardView: ExpoNativeView {
+          func didUpdateProps(
+            // keep comment
+            _: CardProps = CardProps()
+          ) {}
+
+          public typealias Props = CardProps
+        }
+
+        extension WildcardView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "'didUpdateProps' never runs, because it doesn't match the method that core calls: 'func didUpdateProps(_ diff: CardProps.Diff)', which isn't 'async', doesn't throw and returns nothing. Change the method to match it",
+          line: 3,
+          column: 8,
+          severity: .warning,
+          fixIts: [FixItSpec(message: "Change the parameter to '_: CardProps.Diff'")]
+        )
+      ],
+      fixedSource: """
+        @ExpoView<CardProps>
+        class WildcardView: ExpoNativeView {
+          func didUpdateProps(
+            // keep comment
+            _: CardProps.Diff
+          ) {}
+        }
+        """
+    )
+  }
+
+  @Test
+  func `SwiftUI view accepts @preconcurrency View and static props, and rejects backticked Props collision`() {
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      struct SliderView: @preconcurrency View {
+        static let props = "meta"
+        var body: some View { EmptyView() }
+      }
+      """,
+      expandedSource: """
+        struct SliderView: @preconcurrency View {
+          static let props = "meta"
+          var body: some View { EmptyView() }
+
+          public typealias Props = CardProps
+
+          public let props: Props
+
+          public let children: ExpoSwiftUI.Children
+
+          public weak let appContext: AppContext?
+
+          public init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
+            self.props = props
+            self.children = children
+            self.appContext = appContext
+          }
+        }
+
+        extension SliderView: AnyNativeSwiftUIView {
+        }
+        """
+    )
+
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      class CollidingView: ExpoNativeView {
+        typealias `Props` = Int
+      }
+      """,
+      expandedSource: """
+        class CollidingView: ExpoNativeView {
+          typealias `Props` = Int
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@ExpoView synthesizes a `Props` typealias, but this class already declares a typealias named 'Props'. Rename it",
+          line: 1,
+          column: 1
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `Non-literal @ExpoView name arguments are diagnosed while nil and .none are accepted`() {
+    assertExpansion(
+      """
+      @ExpoView<CardProps>(viewName)
+      class FirstView: ExpoNativeView {}
+
+      @ExpoView<CardProps>("Fancy\\(kind)")
+      struct SecondView: View {
+        var body: some View { EmptyView() }
+      }
+
+      @ExpoView<CardProps>(.none)
+      class ThirdView: ExpoNativeView {}
+      """,
+      expandedSource: """
+        class FirstView: ExpoNativeView {
+
+          public typealias Props = CardProps
+        }
+        struct SecondView: View {
+          var body: some View { EmptyView() }
+
+          public typealias Props = CardProps
+
+          public let props: Props
+
+          public let children: ExpoSwiftUI.Children
+
+          public weak let appContext: AppContext?
+
+          public init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
+            self.props = props
+            self.children = children
+            self.appContext = appContext
+          }
+        }
+        class ThirdView: ExpoNativeView {
+
+          public typealias Props = CardProps
+        }
+
+        extension FirstView: AnyNativeUIKitView {
+        }
+
+        extension SecondView: AnyNativeSwiftUIView {
+        }
+
+        extension ThirdView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@ExpoView name must be a string literal without interpolation: the macro reads the view name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 1,
+          column: 22
+        ),
+        DiagnosticSpec(
+          message:
+            "@ExpoView name must be a string literal without interpolation: the macro reads the view name from the source, so it can't be a variable, a constant or an interpolated string",
+          line: 4,
+          column: 22
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `Labeled wildcard didUpdateProps fix-it rewrites to unlabeled wildcard without duplicating underscore`() {
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      class CardView: ExpoNativeView {
+        func didUpdateProps(diff _: CardProps) {}
+      }
+      """,
+      expandedSource: """
+        class CardView: ExpoNativeView {
+          func didUpdateProps(diff _: CardProps) {}
+
+          public typealias Props = CardProps
+        }
+
+        extension CardView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "'didUpdateProps' never runs, because it doesn't match the method that core calls: 'func didUpdateProps(_ diff: CardProps.Diff)', which isn't 'async', doesn't throw and returns nothing. Change the method to match it",
+          line: 3,
+          column: 8,
+          severity: .warning,
+          fixIts: [FixItSpec(message: "Change the parameter to '_: CardProps.Diff'")]
+        )
+      ],
+      fixedSource: """
+        @ExpoView<CardProps>
+        class CardView: ExpoNativeView {
+          func didUpdateProps(_: CardProps.Diff) {}
+        }
+        """
     )
   }
 }

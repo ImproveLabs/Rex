@@ -172,7 +172,9 @@ public struct ViewPropsMacro: MemberMacro, ExtensionMacro {
     guard let props = try? validatedViewProps(of: declaration, attribute: node, in: context.lexicalContext) else {
       return []
     }
-    let alreadyConforms = inheritsProtocol(named: viewPropsProtocolName, in: declaration)
+    let alreadyConforms =
+      !protocols.contains(where: { baseIdentifier(of: $0) == viewPropsProtocolName })
+      || inheritsProtocol(named: viewPropsProtocolName, in: declaration)
 
     // With no value prop and no base, `PropName` has no case, so the function can't be called and its
     // body is empty, like the one of `_decode`. Swift reports any statement in it, also an empty
@@ -227,9 +229,9 @@ private let maxValueProps = 64
 /// The error for an optional event prop, attached to the declared type and carrying a fix-it that
 /// unwraps it. Events are registered once at view creation from a static name list, so there is no
 /// shape that could express "sometimes emitted".
-private func optionalEventDiagnostic(for type: TypeSyntax, name: String) -> Diagnostic {
+private func optionalEventDiagnostic(for type: TypeSyntax, name: String, offerFixIt: Bool = true) -> Diagnostic {
   var fixIts: [FixIt] = []
-  if let unwrapped = unwrappedOptionalType(type) {
+  if offerFixIt, let unwrapped = unwrappedOptionalType(type) {
     fixIts.append(
       FixIt(
         message: ViewPropsFixItMessage("Make '\(name)' non-optional", id: "viewprops-unwrap-event"),
@@ -319,7 +321,8 @@ private func letPropDiagnostic(
 /// the return type and carrying a fix-it that changes it to `Void`. Core dispatches the event to
 /// JavaScript, which can't return a value to the caller, and the generated `init()` couldn't give the
 /// event an empty closure.
-private func eventReturnTypeDiagnostic(for returnType: TypeSyntax, name: String) -> Diagnostic {
+private func eventReturnTypeDiagnostic(for returnType: TypeSyntax, name: String, offerFixIt: Bool = true) -> Diagnostic
+{
   let message = ViewPropsDiagnosticMessage(
     "Event prop '\(withoutBackticks(name))' must return Void, because an event is sent to JavaScript, which can't return a value. Change the return type '\(returnType.trimmedDescription)' to 'Void'",
     id: "viewprops-event-return-type"
@@ -331,7 +334,7 @@ private func eventReturnTypeDiagnostic(for returnType: TypeSyntax, name: String)
     message: ViewPropsFixItMessage("Change the return type to 'Void'", id: "viewprops-event-return-void"),
     changes: [.replace(oldNode: Syntax(returnType), newNode: Syntax(void))]
   )
-  return Diagnostic(node: returnType, message: message, fixIts: [fixIt])
+  return Diagnostic(node: returnType, message: message, fixIts: offerFixIt ? [fixIt] : [])
 }
 
 /// The error for an event prop whose function type takes more than one parameter, attached to the
@@ -357,11 +360,12 @@ private func eventParameterDiagnostic(
   in functionType: FunctionTypeSyntax,
   binding: PatternBindingSyntax,
   name: String,
-  structDeclaresInitializer: Bool
+  structDeclaresInitializer: Bool,
+  offerTypeFixIt: Bool = true
 ) -> Diagnostic? {
   let eventName = withoutBackticks(name)
   let initialValue = binding.initializer?.value
-  let offersFixIt = !structDeclaresInitializer && (initialValue.map(isEmptyClosure) ?? true)
+  let offersFixIt = offerTypeFixIt && !structDeclaresInitializer && (initialValue.map(isEmptyClosure) ?? true)
 
   if let attributed = parameter.type.as(AttributedTypeSyntax.self),
     attributed.specifiers.contains(where: { $0.trimmedDescription == "inout" })
@@ -384,7 +388,7 @@ private func eventParameterDiagnostic(
       fixIts: offersFixIt ? [fixIt] : []
     )
   }
-  if isVoidType(parameter.type) {
+  if isVoidTypeSyntax(parameter.type) {
     var changes: [FixIt.Change] = [
       .replace(
         oldNode: Syntax(functionType),
@@ -533,7 +537,8 @@ private func isEmptyClosure(_ expression: ExprSyntax) -> Bool {
 private func missingDefaultDiagnostic(
   for pattern: IdentifierPatternSyntax,
   name: String,
-  type: TypeSyntax?
+  type: TypeSyntax?,
+  offerFixIt: Bool = true
 ) -> Diagnostic {
   if let type, let sugared = optionalSugar(for: type) {
     let fixIt = FixIt(
@@ -547,7 +552,7 @@ private func missingDefaultDiagnostic(
       "View prop '\(withoutBackticks(name))' needs an initial value, which is its default when React removes the prop. A type written as '\(type.trimmedDescription)' gets no implicit nil, so write it as '\(sugared.trimmedDescription)'",
       id: "viewprops-missing-default"
     )
-    return Diagnostic(node: pattern, message: message, fixIts: [fixIt])
+    return Diagnostic(node: pattern, message: message, fixIts: offerFixIt ? [fixIt] : [])
   }
   let message = ViewPropsDiagnosticMessage(
     "View prop '\(withoutBackticks(name))' needs an initial value, which is its default when React removes the prop. Give it one, or make its type optional with '?', which defaults to nil",
@@ -971,10 +976,12 @@ private func validatedViewProps(
       // and `_eventNames` need the bare name.
       let name = ident.identifier.text
 
-      // Prefer the explicit annotation. When it's omitted, recover the type from a literal default
-      // (`var title = ""`). Anything a syntactic macro can't resolve still needs an annotation,
-      // since the decode surface names the type.
-      let declaredType = binding.typeAnnotation?.type
+      // Prefer the explicit annotation (including one shared across comma-separated uninitialized
+      // bindings such as `var width, height: Double?`). When it's omitted, recover the type from a
+      // literal default (`var title = ""`). Anything a syntactic macro can't resolve still needs an
+      // annotation, since the decode surface names the type.
+      let ownsTypeAnnotation = binding.typeAnnotation != nil
+      let declaredType = resolvedTypeAnnotation(of: binding, in: varDecl)?.type
       let resolvedType =
         declaredType?.trimmedDescription
         ?? binding.initializer.flatMap { inferredLiteralType(of: $0.value) }
@@ -993,18 +1000,23 @@ private func validatedViewProps(
       // dynamic, but events are registered once at view creation from a static name list, so there
       // is no shape that could express "sometimes emitted".
       if let declaredType, isOptionalType(declaredType), underlyingFunctionType(of: declaredType) != nil {
-        propDiagnostics.append(optionalEventDiagnostic(for: declaredType, name: name))
+        propDiagnostics.append(optionalEventDiagnostic(for: declaredType, name: name, offerFixIt: ownsTypeAnnotation))
         continue
       }
 
       let eventFunctionType = declaredType.flatMap(underlyingFunctionType)
       let isEvent = eventFunctionType != nil
-      // `PropSet` stores its mask in `rawValue`, so a value prop of that name would emit a static
-      // member shadowing it and the option set would not compile ("circular reference"). The error
-      // would point at generated code, so catch it here and name the property.
+      // `PropSet` stores its mask in `rawValue` and `PropName` conforms to `CaseIterable` (`allCases`),
+      // so a value prop of either name would collide with synthesized members and fail compilation
+      // inside the macro expansion. Catch both here and name the property.
       if !isEvent && withoutBackticks(name) == "rawValue" {
         throw MacroExpansionErrorMessage(
           "'rawValue' can't be used as a prop name: it collides with the synthesized PropSet's storage. Rename the property"
+        )
+      }
+      if !isEvent && withoutBackticks(name) == "allCases" {
+        throw MacroExpansionErrorMessage(
+          "'allCases' can't be used as a prop name: it collides with the synthesized PropName's CaseIterable conformance. Rename the property"
         )
       }
       // Only stored storage takes an initial value; a computed prop with a setter needs none.
@@ -1025,7 +1037,13 @@ private func validatedViewProps(
       if let eventFunctionType {
         // An event is dispatched to JavaScript, which can't hand a value back to the caller.
         if !returnsVoid(eventFunctionType) {
-          propDiagnostics.append(eventReturnTypeDiagnostic(for: eventFunctionType.returnClause.type, name: name))
+          propDiagnostics.append(
+            eventReturnTypeDiagnostic(
+              for: eventFunctionType.returnClause.type,
+              name: name,
+              offerFixIt: ownsTypeAnnotation
+            )
+          )
         }
         // JavaScript gets one payload object for an event, so the closure that `_bindEvents(to:)`
         // assigns can pass on at most one parameter.
@@ -1037,7 +1055,8 @@ private func validatedViewProps(
             in: eventFunctionType,
             binding: binding,
             name: name,
-            structDeclaresInitializer: declaresUsableInitializer || declaresOtherInitializer
+            structDeclaresInitializer: declaresUsableInitializer || declaresOtherInitializer,
+            offerTypeFixIt: ownsTypeAnnotation
           )
         {
           propDiagnostics.append(diagnostic)
@@ -1090,7 +1109,9 @@ private func validatedViewProps(
       // A removed prop is reset to its value in a fresh `Self()`, so every value prop needs a
       // default: its initial value, or the `nil` that Swift gives an optional `var` without one.
       if needsInitialValue && !(declaredType.map(hasImplicitNilDefault) ?? false) {
-        propDiagnostics.append(missingDefaultDiagnostic(for: ident, name: name, type: declaredType))
+        propDiagnostics.append(
+          missingDefaultDiagnostic(for: ident, name: name, type: declaredType, offerFixIt: ownsTypeAnnotation)
+        )
       }
       valueProps.append(prop)
     }
@@ -1204,22 +1225,14 @@ private func unsetPrivatePropertyDiagnostics(of varDecl: VariableDeclSyntax) -> 
     else {
       return nil
     }
-    return unsetPrivatePropertyDiagnostic(for: ident, access: access.name.text)
+    return unsetPrivatePropertyDiagnostic(for: ident, access: access.trimmedDescription)
   }
 }
 
 /// True if the function type returns `Void`, written as `Void`, `Swift.Void` or `()`, in any number
 /// of enclosing parentheses, such as `(Void)` or `((()))`.
 private func returnsVoid(_ functionType: FunctionTypeSyntax) -> Bool {
-  return isVoidType(functionType.returnClause.type)
-}
-
-private func isVoidType(_ type: TypeSyntax) -> Bool {
-  let type = withoutParentheses(type)
-  if let tuple = type.as(TupleTypeSyntax.self) {
-    return tuple.elements.isEmpty
-  }
-  return ["Void", "Swift.Void"].contains(type.trimmedDescription)
+  return isVoidTypeSyntax(functionType.returnClause.type)
 }
 
 /// True if the binding is computed with a `mutating get`.
@@ -1286,7 +1299,7 @@ private func propNameEnum(valueProps: [ViewProp], baseType: String?) -> DeclSynt
     .map { prop in
       prop.name == prop.wireName
         ? "  case \(prop.name)"
-        : "  case \(prop.name) = \"\(prop.wireName)\""
+        : "  case \(prop.name) = \(swiftStringLiteral(prop.wireName))"
     }
     .joined(separator: "\n")
   if valueProps.isEmpty {
@@ -1319,8 +1332,17 @@ private func propNameEnum(valueProps: [ViewProp], baseType: String?) -> DeclSynt
 private func extendingPropNameEnum(valueProps: [ViewProp], baseType: String) -> DeclSyntax {
   let ownCases = valueProps.map { "  case \($0.name)" }
   // The case is passed as a function rather than in a closure: when the `PropName` of the base has no
-  // case, Swift reports the body of a closure that takes one as "will never be executed".
-  let baseCases = "\(baseType).PropName.allCases.map(PropName.base)"
+  // case, Swift reports the body of a closure that takes one as "will never be executed". Filtering
+  // happens after `.map(PropName.base)` on the inhabited `PropName` type when own props exist, so
+  // shadowed base props are dropped without duplicating keys or triggering an uninhabited-closure warning.
+  let baseCases: String
+  if valueProps.isEmpty {
+    baseCases = "\(baseType).PropName.allCases.map(PropName.base)"
+  } else {
+    let ownWireNames = valueProps.map { swiftStringLiteral($0.wireName) }.joined(separator: ", ")
+    baseCases =
+      "\(baseType).PropName.allCases.map(PropName.base).filter { ![\(ownWireNames)].contains($0.rawValue) }"
+  }
   let allCases =
     valueProps.isEmpty
     ? baseCases
@@ -1336,7 +1358,7 @@ private func extendingPropNameEnum(valueProps: [ViewProp], baseType: String) -> 
   if valueProps.isEmpty {
     initializerBody = indented(baseInitializer, by: 4)
   } else {
-    let cases = valueProps.map { "    case \"\($0.wireName)\":\n      self = .\($0.name)" }
+    let cases = valueProps.map { "    case \(swiftStringLiteral($0.wireName)):\n      self = .\($0.name)" }
     initializerBody = """
           switch rawValue {
       \(cases.joined(separator: "\n"))
@@ -1346,7 +1368,7 @@ private func extendingPropNameEnum(valueProps: [ViewProp], baseType: String) -> 
       """
   }
   let rawValueCases =
-    valueProps.map { "    case .\($0.name):\n      return \"\($0.wireName)\"" }
+    valueProps.map { "    case .\($0.name):\n      return \(swiftStringLiteral($0.wireName))" }
     + ["    case .base(let name):\n      return name.rawValue"]
 
   return """
@@ -1394,18 +1416,32 @@ private func propSetStruct(valueProps: [ViewProp], baseType: String?) -> DeclSyn
       "  public static let \(prop.name) = PropSet(rawValue: 1 << \(index))"
     }
   if let baseType {
-    let shifted = valueProps.isEmpty ? "props.rawValue" : "props.rawValue << \(valueProps.count)"
     if !memberLines.isEmpty {
       memberLines.append("")
     }
-    memberLines.append(
-      """
-        @inlinable
-        public static func base(_ props: \(baseType).PropSet) -> PropSet {
-          return PropSet(rawValue: \(shifted))
-        }
-      """
-    )
+    if valueProps.isEmpty {
+      memberLines.append(
+        """
+          @inlinable
+          public static func base(_ props: \(baseType).PropSet) -> PropSet {
+            return PropSet(rawValue: props.rawValue)
+          }
+        """
+      )
+    } else {
+      let overflowMessage = swiftStringLiteral(
+        "'\(baseType)' has base props that overflow the 64-bit changed-props mask when shifted by \(valueProps.count)"
+      )
+      memberLines.append(
+        """
+          @inlinable
+          public static func base(_ props: \(baseType).PropSet) -> PropSet {
+            precondition(props.rawValue.leadingZeroBitCount >= \(valueProps.count), \(overflowMessage))
+            return PropSet(rawValue: props.rawValue << \(valueProps.count))
+          }
+        """
+      )
+    }
   }
   let members = memberLines.joined(separator: "\n")
 
@@ -1437,10 +1473,13 @@ private func propSetStruct(valueProps: [ViewProp], baseType: String?) -> DeclSyn
 /// event prop is a React prop name Fabric carries as-is — unlike `@Event` on a module, which strips
 /// the `on` prefix. The events of the base come after the own events.
 private func eventNamesConstant(eventProps: [ViewEvent], baseType: String?) -> DeclSyntax {
-  let ownNames = "[\(eventProps.map { "\"\($0.wireName)\"" }.joined(separator: ", "))]"
+  let ownNames = "[\(eventProps.map { swiftStringLiteral($0.wireName) }.joined(separator: ", "))]"
   let names: String
   if let baseType {
-    names = eventProps.isEmpty ? "\(baseType)._eventNames" : "\(ownNames) + \(baseType)._eventNames"
+    names =
+      eventProps.isEmpty
+      ? "\(baseType)._eventNames"
+      : "\(ownNames) + \(baseType)._eventNames.filter { !\(ownNames).contains($0) }"
   } else {
     names = ownNames
   }
@@ -1449,7 +1488,8 @@ private func eventNamesConstant(eventProps: [ViewEvent], baseType: String?) -> D
     """
 }
 
-/// `allProps`, every bit set: the low bits of the own props, and the bits of the base props above them.
+/// `allProps`, every bit set: the low bits of the own props, and the bits of the unshadowed base
+/// props above them.
 ///
 /// `allProps` is read on every first application of props, once per view instance, so it's a stored
 /// constant with the mask already folded rather than a computed property rebuilding an array literal
@@ -1458,7 +1498,8 @@ private func eventNamesConstant(eventProps: [ViewEvent], baseType: String?) -> D
 ///
 /// The macro can't count the props of the base, so the constant of a struct with own value props checks
 /// at run time that the shifted base props still fit in the 64 bits. Otherwise the base props in the
-/// high bits would never be reported as changed.
+/// high bits would never be reported as changed. Computing the mask from `PropName.allCases` excludes
+/// base props shadowed by own props with the same wire name.
 private func allPropsConstant(valueProps: [ViewProp], baseType: String?, propsType: some TypeSyntaxProtocol) -> String {
   let ownMask = valueProps.isEmpty ? "0" : "0b" + String(repeating: "1", count: valueProps.count)
   guard let baseType else {
@@ -1473,16 +1514,11 @@ private func allPropsConstant(valueProps: [ViewProp], baseType: String?, propsTy
     nonisolated public static let allProps: PropSet = {
         precondition(
           \(baseType).allProps.rawValue.leadingZeroBitCount >= \(valueProps.count),
-          \(stringLiteral(message))
+          \(swiftStringLiteral(message))
         )
-        return PropSet(rawValue: \(ownMask)).union(.base(\(baseType).allProps))
+        return PropName.allCases.reduce(into: PropSet()) { $0.insert(propSet(for: $1)) }
       }()
     """
-}
-
-/// `text` as a Swift string literal, with its quotes and backslashes escaped.
-private func stringLiteral(_ text: String) -> String {
-  return StringLiteralExprSyntax(content: text).description
 }
 
 /// `_bindEvents(to:)`, which sets each event prop to a closure that dispatches the event with its name in
@@ -1498,7 +1534,7 @@ private func bindEventsFunction(eventProps: [ViewEvent], extendsBase: Bool) -> S
   }
   var assignments = eventProps.map { event in
     let payload = event.takesPayload ? ", $0" : ""
-    return "    self.\(event.name) = { _events.dispatch(\"\(event.wireName)\"\(payload)) }"
+    return "    self.\(event.name) = { _events.dispatch(\(swiftStringLiteral(event.wireName))\(payload)) }"
   }
   if extendsBase {
     assignments.append("    self.\(basePropertyName)._bindEvents(to: _events)")
@@ -1606,12 +1642,7 @@ private func resetFunction(valueProps: [ViewProp], extendsBase: Bool) -> DeclSyn
       guard case .initialValue(let expression) = prop.defaultValue else {
         return []
       }
-      return expression.tokens(viewMode: .sourceAccurate).compactMap { token in
-        guard case .identifier(let text) = token.tokenKind else {
-          return nil
-        }
-        return withoutBackticks(text)
-      }
+      return identifierNames(in: expression)
     }
   )
   let nameParameter = unusedName("_name", in: usedNames)
@@ -1646,18 +1677,6 @@ private func resetFunction(valueProps: [ViewProp], extendsBase: Bool) -> DeclSyn
       }
     }
     """
-}
-
-/// `base`, or `base` with the lowest number after it that gives a name not in `names`.
-private func unusedName(_ base: String, in names: Set<String>) -> String {
-  if !names.contains(base) {
-    return base
-  }
-  var number = 1
-  while names.contains("\(base)\(number)") {
-    number += 1
-  }
-  return "\(base)\(number)"
 }
 
 /// The public `init()` that `AnyViewProps` requires, when Swift's own can't satisfy it: it gives each

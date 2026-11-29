@@ -858,14 +858,19 @@ private func containsWildcardParenLabel(_ type: TypeSyntax) -> Bool {
 /// decodes through the `JavaScriptValue` free-form methods its `freeForm` conversion names, and a tuple
 /// through the `JavaScriptValue` tuple methods (see `TupleConversion`); every other type decodes through
 /// its own static `decode`, spelled in expression position (`T!` rewritten to `T?`).
-internal func decodeCall(_ type: String, freeForm: FreeFormConversion?, from valueExpression: String) -> String {
+internal func decodeCall(
+  _ type: String,
+  freeForm: FreeFormConversion?,
+  from valueExpression: String,
+  in runtime: String = "runtime"
+) -> String {
   if let freeForm {
-    return freeForm.decodeExpression(of: valueExpression, as: expressionType(type))
+    return freeForm.decodeExpression(of: valueExpression, as: expressionType(type), in: runtime)
   }
   if let tuple = tupleConversion(of: type) {
-    return tuple.decodeExpression(of: valueExpression)
+    return tuple.decodeExpression(of: valueExpression, in: runtime)
   }
-  return "\(expressionType(type)).decode(\(valueExpression), in: runtime)"
+  return "\(expressionType(type)).decode(\(valueExpression), in: \(runtime))"
 }
 
 /// The encode expression for the native value `valueExpression` of a boundary type, as it appears
@@ -1064,17 +1069,181 @@ internal func bindingIsSettable(_ binding: PatternBindingSyntax) -> Bool {
 
 /// True if the variable declaration carries a modifier that excludes it from being a stored property
 /// of the surface: `static`, `class` (type-level storage), `private`, `fileprivate`, or `lazy`.
-/// Shared by `@Record` and `@ViewProps`, which apply the same "every stored property counts" rule.
-internal func isExcludedByModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
+/// When `excludePrivateSet` is `false` (used by `@Record`), `private(set)` and `fileprivate(set)`
+/// are not excluded because the property's getter is readable and the synthesized initializer sits
+/// inside the type body.
+internal func isExcludedByModifier(
+  _ modifiers: DeclModifierListSyntax,
+  excludePrivateSet: Bool = true
+) -> Bool {
   for modifier in modifiers {
     switch modifier.name.tokenKind {
-    case .keyword(.static), .keyword(.class), .keyword(.private), .keyword(.fileprivate), .keyword(.lazy):
+    case .keyword(.static), .keyword(.class), .keyword(.lazy):
       return true
+    case .keyword(.private), .keyword(.fileprivate):
+      if excludePrivateSet || modifier.detail == nil {
+        return true
+      }
     default:
       continue
     }
   }
   return false
+}
+
+/// `base`, or `base` with the lowest number after it that gives a bare name not in `names`.
+/// Backticks on `base` are preserved, with any numeric suffix placed inside them.
+internal func unusedName(_ base: String, in names: Set<String>) -> String {
+  let bare = withoutBackticks(base)
+  let isEscaped = bare != base
+  if !names.contains(bare) {
+    return base
+  }
+  var number = 1
+  while names.contains("\(bare)\(number)") {
+    number += 1
+  }
+  return isEscaped ? "`\(bare)\(number)`" : "\(bare)\(number)"
+}
+
+/// Bare identifier names of all non-type value, function, and enum-case members declared in
+/// `declaration` (including `private`, `static`, computed, and `#if`-wrapped members). Used to
+/// detect identifiers that shadow global or module types in expression position inside synthesized
+/// methods.
+internal func declaredValueAndFunctionMemberNames(in declaration: some DeclGroupSyntax) -> Set<String> {
+  var names: Set<String> = []
+  for member in flattenedMembers(declaration.memberBlock.members) {
+    if let varDecl = member.decl.as(VariableDeclSyntax.self) {
+      for binding in varDecl.bindings {
+        collectPatternIdentifierNames(in: binding.pattern, into: &names)
+      }
+    } else if let funcDecl = member.decl.as(FunctionDeclSyntax.self) {
+      names.insert(withoutBackticks(funcDecl.name.text))
+    } else if let caseDecl = member.decl.as(EnumCaseDeclSyntax.self) {
+      for element in caseDecl.elements {
+        names.insert(withoutBackticks(element.name.text))
+      }
+    }
+  }
+  return names
+}
+
+private func collectPatternIdentifierNames(in pattern: PatternSyntax, into names: inout Set<String>) {
+  if let ident = pattern.as(IdentifierPatternSyntax.self) {
+    names.insert(withoutBackticks(ident.identifier.text))
+  } else if let tuple = pattern.as(TuplePatternSyntax.self) {
+    for element in tuple.elements {
+      collectPatternIdentifierNames(in: element.pattern, into: &names)
+    }
+  } else if let binding = pattern.as(ValueBindingPatternSyntax.self) {
+    collectPatternIdentifierNames(in: binding.pattern, into: &names)
+  }
+}
+
+/// Bare identifier names appearing in `expression` (with backticks stripped), used to avoid
+/// shadowing symbols referenced by property default-value expressions in generated methods.
+internal func identifierNames(in expression: ExprSyntax) -> [String] {
+  return expression.tokens(viewMode: .sourceAccurate).compactMap { token in
+    guard case .identifier(let text) = token.tokenKind else {
+      return nil
+    }
+    return withoutBackticks(text)
+  }
+}
+
+/// True when `type` spells `Void`, `Swift.Void`, or `()` (also inside redundant parentheses).
+internal func isVoidTypeSyntax(_ type: TypeSyntax) -> Bool {
+  let inner = withoutParentheses(type)
+  if let tuple = inner.as(TupleTypeSyntax.self) {
+    return tuple.elements.isEmpty
+  }
+  let text = inner.trimmedDescription
+  return text == "Void" || text == "Swift.Void"
+}
+
+/// Canonical syntactic key for comparing whether two type spellings denote the same Swift type
+/// (normalizing whitespace, redundant parentheses, optional/array/dictionary sugar vs generic forms,
+/// `()` vs `Void`, wildcard tuple labels, backticks, and standard `Swift.*` / `CoreGraphics.CGFloat`
+/// / `ExpoModulesCore.JavaScriptValue` qualifiers).
+internal func canonicalTypeKey(_ type: TypeSyntax) -> String {
+  let inner = withoutParentheses(type)
+  if let attributed = inner.as(AttributedTypeSyntax.self),
+    attributed.attributes.isEmpty && attributed.specifiers.isEmpty
+  {
+    return canonicalTypeKey(attributed.baseType)
+  }
+  if let wrapped = optionalWrappedType(inner) {
+    return "Optional<\(canonicalTypeKey(wrapped))>"
+  }
+  if let element = arrayElementType(inner) {
+    return "Array<\(canonicalTypeKey(element))>"
+  }
+  if let (key, value) = dictionaryKeyValueTypes(inner) {
+    return "Dictionary<\(canonicalTypeKey(key)),\(canonicalTypeKey(value))>"
+  }
+  if let element = setElementType(inner) {
+    return "Set<\(canonicalTypeKey(element))>"
+  }
+  if let tuple = inner.as(TupleTypeSyntax.self) {
+    if tuple.elements.isEmpty {
+      return "Void"
+    }
+    let elements = tuple.elements.map { element -> String in
+      let label: String
+      if let firstName = element.firstName, firstName.tokenKind != .wildcard {
+        label = "\(withoutBackticks(firstName.text)):"
+      } else {
+        label = ""
+      }
+      return "\(label)\(canonicalTypeKey(element.type))"
+    }
+    return "(\(elements.joined(separator: ",")))"
+  }
+  if let identifier = inner.as(IdentifierTypeSyntax.self) {
+    let name = withoutBackticks(identifier.name.text)
+    return canonicalNominalKey(name: name, generics: identifier.genericArgumentClause)
+  }
+  if let member = inner.as(MemberTypeSyntax.self) {
+    let name = withoutBackticks(member.name.text)
+    if let baseId = member.baseType.as(IdentifierTypeSyntax.self), baseId.genericArgumentClause == nil {
+      let base = withoutBackticks(baseId.name.text)
+      if base == "Swift" && knownSwiftTypeNames.contains(name) {
+        return canonicalNominalKey(name: name, generics: member.genericArgumentClause)
+      }
+      if (base == "CoreGraphics" || base == "CoreFoundation") && name == "CGFloat",
+        member.genericArgumentClause == nil
+      {
+        return "CGFloat"
+      }
+      if (base == "ExpoModulesCore" || base == "ExpoModulesJSI") && name == "JavaScriptValue",
+        member.genericArgumentClause == nil
+      {
+        return "JavaScriptValue"
+      }
+    }
+    let qualified = "\(canonicalTypeKey(member.baseType)).\(name)"
+    return canonicalNominalKey(name: qualified, generics: member.genericArgumentClause)
+  }
+  return inner.trimmedDescription.filter { !$0.isWhitespace }
+}
+
+private let knownSwiftTypeNames: Set<String> = [
+  "Any", "Array", "Bool", "Dictionary", "Double", "Float", "Float16",
+  "Int", "Int8", "Int16", "Int32", "Int64", "Never", "Optional", "Set",
+  "String", "UInt", "UInt8", "UInt16", "UInt32", "UInt64", "Void",
+]
+
+private func canonicalNominalKey(name: String, generics: GenericArgumentClauseSyntax?) -> String {
+  guard let generics else {
+    return name
+  }
+  let args = generics.arguments.map { arg -> String in
+    if case .type(let argType) = arg.argument {
+      return canonicalTypeKey(argType)
+    }
+    return arg.trimmedDescription.filter { !$0.isWhitespace }
+  }
+  return "\(name)<\(args.joined(separator: ","))>"
 }
 
 /// True if the type's inheritance clause already lists a protocol with the given name. Matches

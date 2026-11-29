@@ -54,3 +54,71 @@ nonisolated public final class ClassRecord {
   public var title: String
   public var range: (start: Int, end: Int) = (start: 0, end: 10)
 }
+
+// Default expressions referencing names that `decode` normally binds (`value`, `object`, `runtime`,
+// `field0`), plus `private(set)` and multi-binding shared trailing type annotations.
+@Record
+public struct ShadowingDefaultsRecord: Sendable {
+  public nonisolated static let value = 10
+  public nonisolated static let object = "obj"
+  public nonisolated static let runtime = "rt"
+  public nonisolated static let field0 = 99
+
+  public private(set) var a: Int = value
+  public var b: String = object
+  public var c: String = runtime
+  public var d: Int = field0
+  public var x, y: Int?
+}
+
+// Separate-extension `Record` conformance, overloaded `init(name: Int)`, and type-name shadowing in
+// `_assertTypesConformance()`.
+@Record
+public struct SeparateExtensionRecord: Sendable {
+  public typealias Defaults = OptionalDefaultsRecord
+
+  public var name: String
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  public var OptionalDefaultsRecord: OptionalDefaultsRecord
+
+  nonisolated public init(name: Int) {
+    self.name = String(name)
+    self.OptionalDefaultsRecord = Defaults()
+  }
+}
+
+extension SeparateExtensionRecord: nonisolated Record {}
+
+// Exercises tuple, nested-tuple, generic free-form, private-member, `_Type0`, and backticked
+// `defaultJSValue` shadowing in `@Record`.
+@Record
+nonisolated public struct ShadowedComplexRecord {
+  nonisolated public static let defaultJSValue = 7
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  private var _Type0 = 0
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  private var PayloadUnion = 0
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  public var OptionalDefaultsRecord: OptionalDefaultsRecord
+  public var segment: (OptionalDefaultsRecord, OptionalDefaultsRecord)
+  public var nested: ((OptionalDefaultsRecord, OptionalDefaultsRecord), OptionalDefaultsRecord)
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  public var String: String
+  public var freeFormNested: [[String: Any]]
+  public var extra: PayloadUnion
+  public var `default`: Int = defaultJSValue
+}
+
+// Exercises ownership-specifier matching (`borrowing`) and distinct variadic overload skipping.
+@Record
+public struct OwnershipInitRecord {
+  public var name: String
+
+  nonisolated public init(name: borrowing String) {
+    self.name = copy name
+  }
+
+  nonisolated public init(name: String...) throws {
+    self.name = name.joined(separator: ",")
+  }
+}

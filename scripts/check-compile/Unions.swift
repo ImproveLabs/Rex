@@ -28,3 +28,28 @@ public enum KeywordLabelUnion {
   case integer(`default`: Int)
   case text(`inout`: String)
 }
+
+// A recursive `indirect enum` union exercising non-recursive `decodableKinds` and nested decoding.
+@Union
+public indirect enum JSONValue: Sendable {
+  case text(String)
+  case number(Double)
+  case flag(Bool)
+  case object([String: JSONValue])
+  case array([JSONValue])
+}
+
+// A union whose cases and non-case members collide with payload type names (including inside flat
+// and nested tuples) and with `_Payload0`.
+@Union
+public enum ShadowedTupleUnion: Sendable {
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  private static let PayloadUnion = 0
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  case _Payload0(Int)
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  case OptionalDefaultsRecord(OptionalDefaultsRecord)
+  case segment((OptionalDefaultsRecord, OptionalDefaultsRecord))
+  case nested(((OptionalDefaultsRecord, OptionalDefaultsRecord), OptionalDefaultsRecord))
+  case other(PayloadUnion)
+}

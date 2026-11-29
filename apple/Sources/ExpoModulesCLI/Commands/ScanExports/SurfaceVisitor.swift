@@ -539,7 +539,7 @@ final class SurfaceVisitor: SyntaxVisitor {
     // `@Record` reads only the properties written directly in the body, so `#if` is not looked into.
     for member in members {
       guard let varDecl = member.decl.as(VariableDeclSyntax.self),
-        !isExcludedByModifier(varDecl.modifiers)
+        !isExcludedByModifier(varDecl.modifiers, excludePrivateSet: false)
       else {
         continue
       }
@@ -554,7 +554,10 @@ final class SurfaceVisitor: SyntaxVisitor {
         guard let ident = binding.pattern.as(IdentifierPatternSyntax.self) else {
           continue
         }
-        let annotation = binding.typeAnnotation?.type
+        let annotation = resolvedTypeAnnotation(of: binding, in: varDecl)
+        if let annotation, isVoidType(annotation) {
+          continue
+        }
         guard let type = valueTypeNode(annotation: annotation, initializer: binding.initializer?.value) else {
           continue
         }
@@ -607,7 +610,7 @@ final class SurfaceVisitor: SyntaxVisitor {
           continue
         }
         let name = ident.identifier.identifierName
-        let annotation = binding.typeAnnotation?.type
+        let annotation = resolvedTypeAnnotation(of: binding, in: varDecl)
 
         if let annotation, let functionType = viewEventFunctionType(of: annotation) {
           // An optional function type and a non-`Void` result are errors in the macro.
@@ -699,7 +702,8 @@ final class SurfaceVisitor: SyntaxVisitor {
       for element in caseDecl.elements {
         guard let parameters = element.parameterClause?.parameters,
           parameters.count == 1, let parameter = parameters.first,
-          parameter.defaultValue == nil
+          parameter.defaultValue == nil,
+          !isVoidType(parameter.type)
         else {
           continue
         }
@@ -1106,11 +1110,16 @@ private func isTypeLevel(_ modifiers: DeclModifierListSyntax) -> Bool {
 /// True when a modifier excludes a property from being a `@Record` field or a `@ViewProps` prop
 /// (`static`, `class`, `private`, `fileprivate`, `lazy`), mirroring `isExcludedByModifier` in the
 /// macros.
-private func isExcludedByModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
+private func isExcludedByModifier(
+  _ modifiers: DeclModifierListSyntax,
+  excludePrivateSet: Bool = true
+) -> Bool {
   modifiers.contains { modifier in
     switch modifier.name.tokenKind {
-    case .keyword(.static), .keyword(.class), .keyword(.private), .keyword(.fileprivate), .keyword(.lazy):
+    case .keyword(.static), .keyword(.class), .keyword(.lazy):
       return true
+    case .keyword(.private), .keyword(.fileprivate):
+      return excludePrivateSet || modifier.detail == nil
     default:
       return false
     }

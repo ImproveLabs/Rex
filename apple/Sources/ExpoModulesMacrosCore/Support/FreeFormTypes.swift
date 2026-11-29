@@ -74,13 +74,13 @@ internal enum FreeFormConversion {
   /// (a `JavaScriptUnownedValue`) into `type` (spelled in expression position). For an optional
   /// free-form shape, `undefined` and `null` map to `nil` around the dedicated method, just like
   /// `Optional.decode`. The generic method takes an owning value, so the borrowed one is copied first.
-  func decodeExpression(of valueExpression: String, as type: String) -> String {
+  func decodeExpression(of valueExpression: String, as type: String, in runtime: String = "runtime") -> String {
     switch self {
     case .shape(let decodeMethod, _, let isOptional, _):
-      let call = "JavaScriptValue.\(decodeMethod)(\(valueExpression), in: runtime)"
+      let call = "JavaScriptValue.\(decodeMethod)(\(valueExpression), in: \(runtime))"
       return isOptional ? "\(valueExpression).isUndefined() || \(valueExpression).isNull() ? nil : \(call)" : call
     case .generic:
-      return "JavaScriptValue.decodeAny(\(valueExpression).copied(in: runtime), as: \(type).self, in: runtime)"
+      return "JavaScriptValue.decodeAny(\(valueExpression).copied(in: \(runtime)), as: \(type).self, in: \(runtime))"
     }
   }
 

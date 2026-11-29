@@ -51,3 +51,21 @@ struct LabeledView: View {
     Text(props.title)
   }
 }
+
+// Separate-extension `AnyNativeUIKitView` conformance with `Core.PropsDiff<Props>` witness spelling.
+@ExpoView<PublicProps>
+public final class SeparateExtensionCardView: ExpoNativeView {
+  public func didUpdateProps(_ diff: PropsDiff<Props>) {}
+}
+
+extension SeparateExtensionCardView: AnyNativeUIKitView {}
+
+// A SwiftUI view using `View & Sendable` composition and declaring a non-colliding `static let props`.
+@ExpoView<PublicProps>
+public struct ComposedSliderView: View & Sendable {
+  public static let props = "meta"
+
+  public var body: some View {
+    Text(props.title)
+  }
+}

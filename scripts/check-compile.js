@@ -57,6 +57,11 @@ const CONFIGURATIONS = [
   { name: 'no default isolation', flags: [] },
   { name: 'library evolution', flags: ['-enable-library-evolution'], libraryEvolution: true },
   { name: 'default isolation MainActor', flags: ['-default-isolation', 'MainActor', ...UPCOMING_FEATURES] },
+  {
+    name: 'library evolution + default isolation MainActor',
+    flags: ['-enable-library-evolution', '-default-isolation', 'MainActor', ...UPCOMING_FEATURES],
+    libraryEvolution: true,
+  },
 ];
 
 const FIXTURE_FILES = [

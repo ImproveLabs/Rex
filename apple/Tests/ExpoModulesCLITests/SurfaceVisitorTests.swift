@@ -1978,11 +1978,22 @@ struct BacktickedNameTests {
       struct Limits {
         var min = -1
         var max = +2.5
+        public private(set) var id: String
+        var x, y: Int
+        var empty: ()
       }
 
       @ViewProps
       struct SliderProps {
         var offset = -10
+        var width, height: Double?
+        private(set) var internalState = 0
+      }
+
+      @Union
+      enum Mixed {
+        case text(String)
+        case empty(())
       }
 
       @ExpoModule(classes: [GenericBox<Int>.self])
@@ -2023,14 +2034,28 @@ struct BacktickedNameTests {
     )
 
     let record = visitor.records.first
-    #expect(record?.properties.map(\.name) == ["min", "max"])
+    #expect(record?.properties.map(\.name) == ["min", "max", "id", "x", "y"])
     #expect(
       record?.properties.map(\.type)
-        == [.primitive(name: "Int", jsType: .number), .primitive(name: "Double", jsType: .number)]
+        == [
+          .primitive(name: "Int", jsType: .number),
+          .primitive(name: "Double", jsType: .number),
+          .primitive(name: "String", jsType: .string),
+          .primitive(name: "Int", jsType: .number),
+          .primitive(name: "Int", jsType: .number),
+        ]
     )
 
-    #expect(visitor.viewProps.first?.props.map(\.name) == ["offset"])
-    #expect(visitor.viewProps.first?.props.first?.type == .primitive(name: "Int", jsType: .number))
+    #expect(visitor.viewProps.first?.props.map(\.name) == ["offset", "width", "height"])
+    #expect(
+      visitor.viewProps.first?.props.map(\.type)
+        == [
+          .primitive(name: "Int", jsType: .number),
+          .optional(wrapped: .primitive(name: "Double", jsType: .number)),
+          .optional(wrapped: .primitive(name: "Double", jsType: .number)),
+        ]
+    )
+    #expect(visitor.unions.first?.members.map(\.name) == ["text"])
 
     let module = visitor.modules.first
     #expect(module?.classes.map(\.name) == ["GenericBox<Int>"])

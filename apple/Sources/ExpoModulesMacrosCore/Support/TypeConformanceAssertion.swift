@@ -69,10 +69,17 @@ internal func directionalConformanceAssertion(name: String, types: [AssertedType
   }
   let staticKeyword = isStatic ? "static " : ""
   let peerName = derivedIdentifier(from: name, prefix: "_assertTypesConformance_")
+  let allShadowing: Set<String> = [assertion.bareHelperName]
+  var reservedNames = allShadowing
+  var aliasCounter = 0
+  let bodyLines = assertion.renderLines(
+    shadowingNames: allShadowing,
+    reservedNames: &reservedNames,
+    aliasCounter: &aliasCounter
+  )
   return """
     private \(raw: staticKeyword)func \(raw: peerName)() {
-    \(raw: assertion.helper)
-    \(raw: assertion.call)
+    \(raw: bodyLines.joined(separator: "\n"))
     }
     """
 }
@@ -97,41 +104,120 @@ internal func memberConformanceAssertion(name: String, types: [AssertedType]) ->
   guard !parameters.isEmpty else {
     return nil
   }
+  let constraintIdentifiers = typeIdentifierTokens(in: parameters.map(\.constraint))
+  let bareName = withoutBackticks(name)
+  let helperName =
+    constraintIdentifiers.contains(bareName)
+    ? unusedName(derivedIdentifier(from: name, prefix: "_assert_"), in: constraintIdentifiers)
+    : name
+  let bareHelperName = withoutBackticks(helperName)
   let declared = parameters.map { parameter in
     let metatype = "(some \(parameter.constraint) & ~Copyable).Type"
     return parameter.label.map { "\($0) _: \(metatype)" } ?? "_: \(metatype)"
   }
-  let passed = parameters.map { parameter in
-    return parameter.label.map { "\(argumentLabel(for: $0)): \(parameter.type).self" } ?? "\(parameter.type).self"
-  }
   let labels = parameters.map { "\($0.label.map(argumentLabel(for:)) ?? "_"):" }.joined()
   return MemberConformanceAssertion(
-    signature: "\(withoutBackticks(name))(\(labels))",
-    helper: "func \(name)(\(declared.joined(separator: ", "))) {}",
-    call: "\(name)(\(passed.joined(separator: ", ")))"
+    signature: "\(bareHelperName)(\(labels))",
+    bareHelperName: bareHelperName,
+    helperName: helperName,
+    parameters: parameters,
+    helper: "func \(helperName)(\(declared.joined(separator: ", "))) {}"
   )
 }
 
-/// One conformance-assertion peer covering several members' assertions at once — used by `@Record`,
-/// which folds every property into a single `_assertTypesConformance()` rather than emitting a peer
-/// per property. Each assertion keeps its own named nested helper, so the per-member naming in the
-/// diagnostic is preserved even though they share one peer.
+/// One conformance-assertion peer covering several members' assertions at once, used by `@Record`
+/// and `@Union`, which fold every member into a single `_assertTypesConformance()` rather than
+/// emitting a peer per member. Each assertion keeps its own named nested helper, so the per-member
+/// naming in the diagnostic is preserved even though they share one peer.
+///
+/// When an asserted type references an identifier that matches any declared member name (such as a
+/// property `var URL: URL`, a case `case URL(URL)`, or a sibling `var Foundation: MyType` before
+/// `Foundation.URL`), the type is bound through a local `typealias` (which resolves in type position,
+/// immune to value/member/function shadowing) before taking `.self`.
 ///
 /// Returns `nil` when no assertion has anything left to verify (all known to conform / empty), so the
 /// caller emits nothing.
 internal func typeConformanceAssertions(
   for assertions: [ConformanceAssertion],
-  constraint: String
+  constraint: String,
+  shadowingNames: Set<String> = []
 ) -> DeclSyntax? {
-  let bodies = assertions.compactMap { conformanceAssertionBody($0, constraint: constraint) }
-  guard !bodies.isEmpty else {
+  let constraintIdentifiers = typeIdentifierTokens(in: [constraint])
+  struct PreparedAssertion {
+    let helperName: String
+    let bareHelperName: String
+    let distinctTypes: [String]
+  }
+  var prepared: [PreparedAssertion] = []
+  var helperCounts: [String: Int] = [:]
+  var allShadowing = shadowingNames
+  for assertion in assertions {
+    allShadowing.insert(withoutBackticks(assertion.name))
+    let distinct = distinctAssertableTypes(assertion.types, constraint: constraint)
+    guard !distinct.isEmpty else {
+      continue
+    }
+    let bareName = withoutBackticks(assertion.name)
+    let helperName =
+      constraintIdentifiers.contains(bareName)
+      ? unusedName(derivedIdentifier(from: assertion.name, prefix: "_assert_"), in: constraintIdentifiers)
+      : assertion.name
+    let bareHelperName = withoutBackticks(helperName)
+    allShadowing.insert(bareHelperName)
+    helperCounts[bareHelperName, default: 0] += 1
+    prepared.append(
+      PreparedAssertion(helperName: helperName, bareHelperName: bareHelperName, distinctTypes: distinct)
+    )
+  }
+  guard !prepared.isEmpty else {
     return nil
+  }
+
+  var reservedNames = allShadowing
+  var aliasIndex = 0
+  var bodies: [String] = []
+  for item in prepared {
+    var lines = ["func \(item.helperName)(\(opaqueMetatypeParameter(constraint: constraint))) {}"]
+    for type in item.distinctTypes {
+      let typeTokens = typeIdentifierTokens(in: [type])
+      if !typeTokens.isDisjoint(with: allShadowing) {
+        while reservedNames.contains("_Type\(aliasIndex)") {
+          aliasIndex += 1
+        }
+        let alias = "_Type\(aliasIndex)"
+        aliasIndex += 1
+        reservedNames.insert(alias)
+        lines.append("typealias \(alias) = \(type)")
+        lines.append("\(item.helperName)(\(alias).self)")
+      } else {
+        lines.append("\(item.helperName)(\(type).self)")
+      }
+    }
+    if helperCounts[item.bareHelperName, default: 0] > 1 {
+      bodies.append((["do {"] + lines.map { "  \($0)" } + ["}"]).joined(separator: "\n"))
+    } else {
+      bodies.append(lines.joined(separator: "\n"))
+    }
   }
   return """
     private func _assertTypesConformance() {
     \(raw: bodies.joined(separator: "\n"))
     }
     """
+}
+
+/// Bare identifier tokens referenced inside a list of type or constraint spellings, used to avoid
+/// member or local-function shadowing when referencing types in expression position.
+internal func typeIdentifierTokens(in types: [String]) -> Set<String> {
+  var names: Set<String> = []
+  for type in types {
+    for token in TypeSyntax(stringLiteral: type).tokens(viewMode: .sourceAccurate) {
+      if case .identifier(let text) = token.tokenKind {
+        names.insert(withoutBackticks(text))
+      }
+    }
+  }
+  return names
 }
 
 /// The type to assert against `constraint` for a boundary type as written, or `nil` when nothing needs
@@ -178,25 +264,6 @@ private func setsConform(to constraint: String) -> Bool {
   return !constraint.split(separator: "&").contains { protocolName in
     protocolName.filter { !$0.isWhitespace } == jsConvertibleProtocolName
   }
-}
-
-/// The assertion's body fragment: a nested helper named after the member, plus one call per distinct
-/// type that needs an assertion. Nesting the helper keeps the constraint entirely local — no shared
-/// symbol, nothing to collide, nothing left in the type's namespace — and naming it after the member
-/// puts the member's name in the compiler's conformance diagnostic. Returns `nil` when every type was
-/// known to conform or the list was empty.
-private func conformanceAssertionBody(
-  _ assertion: ConformanceAssertion,
-  constraint: String
-) -> String? {
-  let distinct = distinctAssertableTypes(assertion.types, constraint: constraint)
-  guard !distinct.isEmpty else {
-    return nil
-  }
-
-  var lines = ["func \(assertion.name)(\(opaqueMetatypeParameter(constraint: constraint))) {}"]
-  lines.append(contentsOf: distinct.map { "\(assertion.name)(\($0).self)" })
-  return lines.joined(separator: "\n")
 }
 
 /// An unlabeled parameter that takes the metatype of any type satisfying `constraint`, for an
@@ -258,30 +325,77 @@ private func unwrappedOptional(_ type: String) -> String {
 internal struct MemberConformanceAssertion {
   /// The helper's full name with its argument labels, such as `load(_:)`.
   let signature: String
+  /// The helper's bare name without backticks, used to detect member/function shadowing.
+  let bareHelperName: String
+  /// The helper's spelled name (keeping backticks when needed).
+  let helperName: String
+  /// The asserted parameters in declaration order.
+  let parameters: [AssertedType]
   /// The helper's declaration.
   let helper: String
-  /// The call of the helper with each asserted type's metatype.
-  let call: String
+
+  /// Renders the helper declaration, any local `typealias` needed to avoid shadowing by
+  /// `shadowingNames`, and the call.
+  func renderLines(
+    shadowingNames: Set<String>,
+    reservedNames: inout Set<String>,
+    aliasCounter: inout Int
+  ) -> [String] {
+    var lines = [helper]
+    var passed: [String] = []
+    for parameter in parameters {
+      let exprType: String
+      if !typeIdentifierTokens(in: [parameter.type]).isDisjoint(with: shadowingNames) {
+        while reservedNames.contains("_Type\(aliasCounter)") {
+          aliasCounter += 1
+        }
+        let alias = "_Type\(aliasCounter)"
+        aliasCounter += 1
+        reservedNames.insert(alias)
+        lines.append("typealias \(alias) = \(parameter.type)")
+        exprType = alias
+      } else {
+        exprType = parameter.type
+      }
+      passed.append(
+        parameter.label.map { "\(argumentLabel(for: $0)): \(exprType).self" } ?? "\(exprType).self"
+      )
+    }
+    lines.append("\(helperName)(\(passed.joined(separator: ", ")))")
+    return lines
+  }
 }
 
 /// One assertion member covering the `@JS` members of an `@ExpoModule` or `@SharedObject` class, which
 /// the class macro emits in place of the `@JS` peers: each member's helper and its call, in member order.
 /// The helpers are local functions, so two helpers with the same name and labels (members that differ
-/// only by argument types) would redeclare the same function: such a helper sits in its own `do` block.
-/// Returns `nil` when no member has a type to assert.
-internal func classConformanceAssertions(_ assertions: [MemberConformanceAssertion]) -> DeclSyntax? {
+/// only by argument types) sit in their own `do` block. Types referencing a member/helper name are bound
+/// through a local `typealias` so they resolve in type position. Returns `nil` when no member has a
+/// type to assert.
+internal func classConformanceAssertions(
+  _ assertions: [MemberConformanceAssertion],
+  shadowingNames: Set<String> = []
+) -> DeclSyntax? {
   guard !assertions.isEmpty else {
     return nil
   }
+  let allShadowing = shadowingNames.union(assertions.map(\.bareHelperName))
+  var reservedNames = allShadowing
   var signatureCounts: [String: Int] = [:]
   for assertion in assertions {
     signatureCounts[assertion.signature, default: 0] += 1
   }
-  let lines = assertions.flatMap { assertion in
+  var aliasCounter = 0
+  let lines = assertions.flatMap { assertion -> [String] in
+    let rendered = assertion.renderLines(
+      shadowingNames: allShadowing,
+      reservedNames: &reservedNames,
+      aliasCounter: &aliasCounter
+    )
     guard signatureCounts[assertion.signature, default: 0] > 1 else {
-      return [assertion.helper, assertion.call]
+      return rendered
     }
-    return ["do {", "  \(assertion.helper)", "  \(assertion.call)", "}"]
+    return ["do {"] + rendered.map { "  \($0)" } + ["}"]
   }
   return """
     private func _assertTypesConformance() {

@@ -5,13 +5,10 @@ import SwiftSyntaxMacros
 import SwiftSyntaxMacrosGenericTestSupport
 import Testing
 
-private let viewPropsMacroSpecs: [String: MacroSpec] = [
-  "ViewProps": MacroSpec(type: ViewPropsMacro.self, conformances: ["AnyViewProps"])
-]
-
 private func assertExpansion(
   _ original: String,
   expandedSource expected: String,
+  conformances: [TypeSyntax] = ["AnyViewProps"],
   diagnostics: [DiagnosticSpec] = [],
   applyFixIts: [String]? = nil,
   fixedSource: String? = nil,
@@ -24,7 +21,7 @@ private func assertExpansion(
     original,
     expandedSource: expected,
     diagnostics: diagnostics,
-    macroSpecs: viewPropsMacroSpecs,
+    macroSpecs: ["ViewProps": MacroSpec(type: ViewPropsMacro.self, conformances: conformances)],
     applyFixIts: applyFixIts,
     fixedSource: fixedSource,
     indentationWidth: .spaces(2),
@@ -5838,7 +5835,9 @@ struct ViewPropsMacroTests {
             case value
             case base(ExpoUIProps.PropName)
 
-            public static let allCases: [PropName] = [.label, .value] + ExpoUIProps.PropName.allCases.map(PropName.base)
+            public static let allCases: [PropName] = [.label, .value] + ExpoUIProps.PropName.allCases.map(PropName.base).filter {
+              !["label", "value"].contains($0.rawValue)
+            }
 
             public init?(rawValue: String) {
               switch rawValue {
@@ -5878,11 +5877,14 @@ struct ViewPropsMacroTests {
 
             @inlinable
             public static func base(_ props: ExpoUIProps.PropSet) -> PropSet {
+              precondition(props.rawValue.leadingZeroBitCount >= 2, "'ExpoUIProps' has base props that overflow the 64-bit changed-props mask when shifted by 2")
               return PropSet(rawValue: props.rawValue << 2)
             }
           }
 
-          nonisolated public static let _eventNames: [String] = ["onValueChange"] + ExpoUIProps._eventNames
+          nonisolated public static let _eventNames: [String] = ["onValueChange"] + ExpoUIProps._eventNames.filter {
+            !["onValueChange"].contains($0)
+          }
 
           public typealias Diff = PropsDiff<Self>
 
@@ -5910,7 +5912,9 @@ struct ViewPropsMacroTests {
               ExpoUIProps.allProps.rawValue.leadingZeroBitCount >= 2,
               "'StepperProps' and 'ExpoUIProps', the props that it extends, have more than 64 value props together, but the changed-props mask is a UInt64"
             )
-            return PropSet(rawValue: 0b11).union(.base(ExpoUIProps.allProps))
+            return PropName.allCases.reduce(into: PropSet()) {
+              $0.insert(propSet(for: $1))
+            }
           }()
 
           /// `@inlinable` so core's raw-key fold can inline the lookup across the module boundary:
@@ -6000,7 +6004,9 @@ struct ViewPropsMacroTests {
             }
           }
 
-          nonisolated public static let _eventNames: [String] = ["onSelect"] + Outer.CommonProps._eventNames
+          nonisolated public static let _eventNames: [String] = ["onSelect"] + Outer.CommonProps._eventNames.filter {
+            !["onSelect"].contains($0)
+          }
 
           public typealias Diff = PropsDiff<Self>
 
@@ -6239,6 +6245,240 @@ struct ViewPropsMacroTests {
         @ViewProps
         struct Props {
           var title: String?
+        }
+        """
+    )
+  }
+
+  @Test
+  func
+    `Separate-extension AnyViewProps conformance omits duplicate conformance clause and shared multi-binding annotations resolve`()
+  {
+    assertExpansion(
+      """
+      @ViewProps
+      struct BoxProps {
+        var width, height: Double?
+        var onOpen, onClose: () -> Void
+      }
+      """,
+      expandedSource: """
+        struct BoxProps {
+          var width, height: Double?
+          var onOpen, onClose: () -> Void
+
+          @frozen nonisolated public enum PropName: String, CaseIterable {
+            case width
+            case height
+          }
+
+          nonisolated public struct PropSet: OptionSet, Sendable {
+            public let rawValue: UInt64
+
+            public init(rawValue: UInt64) {
+              self.rawValue = rawValue
+            }
+
+            public static let width = PropSet(rawValue: 1 << 0)
+            public static let height = PropSet(rawValue: 1 << 1)
+          }
+
+          nonisolated public static let _eventNames: [String] = ["onOpen", "onClose"]
+
+          public typealias Diff = PropsDiff<Self>
+
+          nonisolated public init() {
+            self.onOpen = {
+            }
+            self.onClose = {
+            }
+          }
+
+          @JavaScriptActor
+          static func _resetViewProp(_ _name: PropName, in _props: inout Self) {
+            switch _name {
+            case .width:
+              _props.width = nil
+            case .height:
+              _props.height = nil
+            }
+          }
+        }
+
+        extension BoxProps {
+          nonisolated public static let allProps = PropSet(rawValue: 0b11)
+
+          /// `@inlinable` so core's raw-key fold can inline the lookup across the module boundary:
+          /// it runs once per changed key per props batch.
+          @inlinable
+          nonisolated public static func propSet(for name: PropName) -> PropSet {
+            switch name {
+            case .width:
+              return .width
+            case .height:
+              return .height
+            }
+          }
+
+          @JavaScriptActor
+          public mutating func _decode(_ name: PropName, from value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws {
+            if value.isNull() || value.isUndefined() {
+              Self._resetViewProp(name, in: &self)
+              return
+            }
+            switch name {
+            case .width:
+              self.width = try Self._decodeViewProp(value, in: runtime)
+            case .height:
+              self.height = try Self._decodeViewProp(value, in: runtime)
+            }
+          }
+
+          nonisolated public mutating func _bindEvents(to _events: ViewEventDispatcher) {
+            self.onOpen = {
+              _events.dispatch("onOpen")
+            }
+            self.onClose = {
+              _events.dispatch("onClose")
+            }
+          }
+        }
+        """,
+      conformances: []
+    )
+  }
+
+  @Test
+  func `Value prop named allCases and unset private(set) property are diagnosed cleanly`() {
+    assertExpansion(
+      """
+      @ViewProps
+      struct ReservedProps {
+        var allCases: Bool = false
+      }
+      """,
+      expandedSource: """
+        struct ReservedProps {
+          var allCases: Bool = false
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "'allCases' can't be used as a prop name: it collides with the synthesized PropName's CaseIterable conformance. Rename the property",
+          line: 1,
+          column: 1
+        )
+      ]
+    )
+
+    assertExpansion(
+      """
+      @ViewProps
+      struct PrivateSetProps {
+        private(set) var counter: Int
+      }
+      """,
+      expandedSource: """
+        struct PrivateSetProps {
+          private(set) var counter: Int
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@ViewProps leaves out the private(set) property 'counter', so 'init()' doesn't set it. Give it an initial value, or remove 'private(set)' to make it a prop",
+          line: 3,
+          column: 20
+        )
+      ]
+    )
+  }
+
+  @Test
+  func `Shared trailing type annotations emit type-rewriting fix-its only on the binding owning the annotation`() {
+    assertExpansion(
+      """
+      @ViewProps
+      struct SharedOptionalProps {
+        var a, b: Optional<Int>
+      }
+      """,
+      expandedSource: """
+        struct SharedOptionalProps {
+          var a, b: Optional<Int>
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "View prop 'a' needs an initial value, which is its default when React removes the prop. A type written as 'Optional<Int>' gets no implicit nil, so write it as 'Int?'",
+          line: 3,
+          column: 7
+        ),
+        DiagnosticSpec(
+          message:
+            "View prop 'b' needs an initial value, which is its default when React removes the prop. A type written as 'Optional<Int>' gets no implicit nil, so write it as 'Int?'",
+          line: 3,
+          column: 10,
+          fixIts: [FixItSpec(message: "Write the type as 'Int?'")]
+        ),
+      ],
+      fixedSource: """
+        @ViewProps
+        struct SharedOptionalProps {
+          var a, b: Int?
+        }
+        """
+    )
+
+    assertExpansion(
+      """
+      @ViewProps
+      struct SharedEventProps {
+        var onA, onB: (() -> Void)?
+        var onC, onD: (Void) -> Void = { _ in }
+      }
+      """,
+      expandedSource: """
+        struct SharedEventProps {
+          var onA, onB: (() -> Void)?
+          var onC, onD: (Void) -> Void = { _ in }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "Event props cannot be optional: 'onA' is registered once at view creation, so its presence can't vary. Drop the '?'",
+          line: 3,
+          column: 17
+        ),
+        DiagnosticSpec(
+          message:
+            "Event props cannot be optional: 'onB' is registered once at view creation, so its presence can't vary. Drop the '?'",
+          line: 3,
+          column: 17,
+          fixIts: [FixItSpec(message: "Make 'onB' non-optional")]
+        ),
+        DiagnosticSpec(
+          message:
+            "Event prop 'onC' takes a 'Void' parameter, but an event without a payload takes no parameter. Remove the parameter",
+          line: 4,
+          column: 18
+        ),
+        DiagnosticSpec(
+          message:
+            "Event prop 'onD' takes a 'Void' parameter, but an event without a payload takes no parameter. Remove the parameter",
+          line: 4,
+          column: 18,
+          fixIts: [FixItSpec(message: "Remove the parameter")]
+        ),
+      ],
+      fixedSource: """
+        @ViewProps
+        struct SharedEventProps {
+          var onA, onB: () -> Void
+          var onC, onD: () -> Void = {}
         }
         """
     )

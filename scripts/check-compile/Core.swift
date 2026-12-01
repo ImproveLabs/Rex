@@ -46,6 +46,8 @@ public final class JSObjectStorage: @unchecked Sendable {
 
 public final class JavaScriptRuntime: @unchecked Sendable {
   private var cacheStorage: [ObjectIdentifier: AnyObject] = [:]
+  /// The labels of the scripts that `eval` evaluated, so `main.swift` can check the members written in JavaScript.
+  public private(set) var evaluatedLabels: [String] = []
 
   public init() {}
 
@@ -71,6 +73,15 @@ public final class JavaScriptRuntime: @unchecked Sendable {
     return JavaScriptObject(storage: JSObjectStorage())
   }
 
+  /// Evaluates nothing: it records the label and returns the source as a string, which stands in for the function
+  /// that the script evaluates to.
+  @discardableResult
+  @JavaScriptActor
+  public func eval(label: String? = nil, _ source: String) throws -> JavaScriptValue {
+    evaluatedLabels.append(label ?? "<<evaluated>>")
+    return JavaScriptValue(storage: .string(source))
+  }
+
   public func execute<Result>(
     _ body: sending @JavaScriptActor () throws -> sending Result
   ) async throws -> sending Result {
@@ -90,6 +101,10 @@ public struct JavaScriptPropNameID: ~Copyable {
 
   public init(_ runtime: borrowing JavaScriptRuntime, string: String) {
     self.name = string
+  }
+
+  public init(_ runtime: borrowing JavaScriptRuntime, symbol: borrowing JavaScriptSymbol) {
+    self.name = symbol.description
   }
 }
 
@@ -1835,6 +1850,13 @@ public macro JS(symbol: JavaScriptSymbol.WellKnown, _ options: JSOptions...) =
 @attached(peer, names: arbitrary)
 public macro JS(symbol: String, _ options: JSOptions...) =
   #externalMacro(module: "ExpoModulesMacros", type: "JSMacro")
+
+/// The body of a `@JS` function, or of the getter or setter of a `@JS` property, that is written in JavaScript. The
+/// string is the body of a JavaScript function with the parameters of the member, which gets the object as `this` when
+/// JavaScript calls the member.
+@freestanding(expression)
+public macro script(_ body: String) -> Never =
+  #externalMacro(module: "ExpoModulesMacros", type: "ScriptMacro")
 
 @attached(
   member,

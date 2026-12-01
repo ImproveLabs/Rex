@@ -149,9 +149,12 @@ public struct ExpansionNote: Codable, Equatable, Sendable {
 
 /// Expands the macros in one source file. Tests replace it with stubs; the CLI uses `.default`.
 public struct MacroExpander {
-  /// The attribute names of the macros, such as `ExpoModule`. A file found in a directory is expanded
-  /// only when it contains one of them after an `@`.
+  /// The attribute names of the attached macros, such as `ExpoModule`. A file found in a directory is
+  /// expanded only when it contains one of them after an `@`, or one of `freestandingNames` after a `#`.
   let attributeNames: Set<String>
+
+  /// The names of the freestanding macros, such as `script`.
+  let freestandingNames: Set<String>
 
   /// - Parameters:
   ///   - source: The contents of the file.
@@ -165,7 +168,8 @@ public struct MacroExpander {
   /// The expander backed by the plugin's macros, reusing pre-parsed syntax trees.
   public static var `default`: MacroExpander {
     MacroExpander(
-      attributeNames: Set(ProvidedMacro.all.map(\.name)),
+      attributeNames: Set(ProvidedMacro.all.filter { !$0.isFreestanding }.map(\.name)),
+      freestandingNames: Set(ProvidedMacro.all.filter(\.isFreestanding).map(\.name)),
       expand: expandMacros(source:file:symbols:),
       expandTree: expandMacros(tree:file:symbols:)
     )
@@ -173,19 +177,23 @@ public struct MacroExpander {
 
   public init(
     attributeNames: Set<String>,
+    freestandingNames: Set<String> = [],
     expand: @escaping (_ source: String, _ file: String, _ symbols: [String]) -> ExpandedFile
   ) {
     self.attributeNames = attributeNames
+    self.freestandingNames = freestandingNames
     self.expand = expand
     self.expandTree = nil
   }
 
   init(
     attributeNames: Set<String>,
+    freestandingNames: Set<String> = [],
     expand: @escaping (_ source: String, _ file: String, _ symbols: [String]) -> ExpandedFile,
     expandTree: @escaping (_ tree: SourceFileSyntax, _ file: String, _ symbols: [String]) -> ExpandedFile
   ) {
     self.attributeNames = attributeNames
+    self.freestandingNames = freestandingNames
     self.expand = expand
     self.expandTree = expandTree
   }

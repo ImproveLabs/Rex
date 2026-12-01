@@ -347,6 +347,15 @@ struct MacroPrefilterTests {
   }
 
   @Test
+  func `Matches a freestanding macro only after a #`() {
+    let prefilter = MacroPrefilter(attributeNames: ["JS"], freestandingNames: ["script"])
+    #expect(mightContainMacro(in: "func f() -> String {\n  #script(\"return 1;\")\n}", prefilter: prefilter))
+    #expect(!mightContainMacro(in: "@script\nfunc f() {}", prefilter: prefilter))
+    #expect(!mightContainMacro(in: "let script = \"\"", prefilter: prefilter))
+    #expect(!mightContainMacro(in: "#JS\nfunc f() {}", prefilter: prefilter))
+  }
+
+  @Test
   func `Matches only the attributes when no conformance is given`() {
     let prefilter = MacroPrefilter(macros: Set(DetectedMacro.allCases))
     // `scan-packages` passes no conformances, so an Enumerable enum doesn't force a parse there.

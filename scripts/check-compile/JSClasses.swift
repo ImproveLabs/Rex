@@ -99,3 +99,20 @@ public final class MainActorStepCounter: ClassRoot, @unchecked Sendable {
     return "main"
   }
 }
+
+// A JavaScript class with members written in JavaScript, next to a native constructor.
+@JSClass
+public final class ScriptClass {
+  @JS
+  public init() {}
+
+  @JS("describe")
+  public func summary(prefix: String) -> String {
+    #script("return prefix + this.constructor.name;")
+  }
+
+  @JS
+  public static var version: String {
+    #script("return '1.0';")
+  }
+}

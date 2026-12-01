@@ -87,7 +87,12 @@ public struct ExpoModuleMacro: MemberMacro {
       {
         continue
       }
-      if memberHasJSAttribute(decl) {
+      // A member that uses `#script` in a way that is reported is left out (see `isLeftOutForScript`).
+      if memberHasJSAttribute(decl) && isLeftOutForScript(decl) {
+        continue
+      }
+      // A member written in JavaScript has no native conversion to assert.
+      if memberHasJSAttribute(decl) && !isScriptMember(decl) {
         assertions.append(contentsOf: jsConformanceAssertionBodies(for: decl))
       }
 
@@ -123,6 +128,7 @@ public struct ExpoModuleMacro: MemberMacro {
     }
 
     diagnoseJSInIfConfig(in: classDecl.memberBlock, in: context)
+    diagnoseScriptMembers(in: classDecl.memberBlock, in: context)
     diagnoseJSNameCollisions(functions: functions, properties: properties, in: context)
     diagnoseReservedJSNames(functions: functions, properties: properties, on: .module, in: context)
     diagnoseEventNameCollisions(in: classDecl.memberBlock, in: context)
@@ -193,7 +199,9 @@ public struct ExpoModuleMacro: MemberMacro {
     // closure) and each `@JS var` (a `defineProperty` get/set accessor) into the module's JS object.
     // Only emitted when there's at least one member to bind.
     if !functions.isEmpty || !properties.isEmpty {
-      emitted.append(buildDecorateJavaScriptObject(functions: functions, properties: properties))
+      emitted.append(
+        buildDecorateJavaScriptObject(functions: functions, properties: properties, moduleName: moduleName)
+      )
     }
 
     // The conformance assertions of the `@JS` members, which `@JS` leaves to this macro (see
@@ -221,6 +229,12 @@ extension ExpoModuleMacro: MemberAttributeMacro {
     // independent — a given member matches at most one in practice, but they're written
     // so neither precludes the other.
     var attributes: [AttributeSyntax] = []
+
+    // A member written in JavaScript gets only `@available(*, unavailable)`, so that a use in Swift is
+    // a compile error and never reaches the `fatalError` that `#script` expands to.
+    if memberHasJSAttribute(member), isScriptMember(member) {
+      return [scriptMemberUnavailableAttribute(for: member)]
+    }
 
     // `@JS` sync members run on the JS thread; stamp `@JavaScriptActor` so isolation is
     // checked at compile time. Skipped when the member already chose an isolation

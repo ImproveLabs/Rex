@@ -321,4 +321,56 @@ struct MacroScannerParityTests {
       #expect(object.initializer == nil)
     }
   }
+
+  @Test
+  func `Members written in JavaScript stay in parity`() throws {
+    let sources: [String: String] = [
+      "Script.swift": """
+      import ExpoModulesCore
+
+      @SharedObject
+      open class Playlist: SharedObject {
+        @JS
+        func format(separator: String) -> String {
+          #script("return separator;")
+        }
+
+        @JS(symbol: .iterator)
+        func makeIterator() -> JavaScriptObject {
+          #script("return this.titles[Symbol.iterator]();")
+        }
+
+        @JS
+        var volume: Double {
+          get { #script("return 1;") }
+          set { #script("this._volume = newValue;") }
+        }
+
+        @JS
+        var tag: String { #script("return 'Playlist';") }
+      }
+      """
+    ]
+
+    try withFiles(sources) { root in
+      let expandedFiles = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: .default).get().files
+      let expandedFile = try #require(expandedFiles.first)
+      #expect(expandedFile.diagnostics.isEmpty)
+      let expandedSource = try #require(expandedFile.expansions.first?.source)
+
+      let playlist = try #require(scanExports(paths: [root.path]).exports.sharedObjects.first)
+      #expect(playlist.functions.map(\.jsName) == ["format", nil])
+      #expect(playlist.functions[0].parameters.map(\.name) == ["separator"])
+      #expect(expandedSource.contains("prototype.setProperty(\"format\", value: runtime.eval("))
+      #expect(
+        expandedSource.contains("JavaScriptPropNameID(runtime, symbol: JavaScriptSymbol.wellKnown(runtime, .iterator))")
+      )
+
+      // A setter written in JavaScript makes the property settable, as in the binding.
+      #expect(playlist.properties.map(\.jsName) == ["volume", "tag"])
+      #expect(playlist.properties.map(\.isSettable) == [true, false])
+      #expect(expandedSource.contains("volumeDescriptor.setProperty(\"set\", value: runtime.eval("))
+      #expect(!expandedSource.contains("tagDescriptor.setProperty(\"set\""))
+    }
+  }
 }

@@ -104,7 +104,10 @@ func expandSources(
   options: ExpandOptions,
   expander: MacroExpander
 ) -> Result<ExpandedSources, ExpandInputError> {
-  let prefilter = MacroPrefilter(attributeNames: expander.attributeNames)
+  let prefilter = MacroPrefilter(
+    attributeNames: expander.attributeNames,
+    freestandingNames: expander.freestandingNames
+  )
   var sources: [(file: String, source: String, contents: Data)] = []
   var classFiles: [String: [String]] = [:]
   var seen: Set<String> = []

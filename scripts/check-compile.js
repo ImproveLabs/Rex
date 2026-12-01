@@ -11,8 +11,8 @@
 // - builds the same files and `main.swift` as an executable and runs it, which checks the decoded and reset
 //   values, the views, the JavaScript class chain, records, unions, modules and events.
 //
-// It also type-checks `JSClassErrors.swift` once and expects an error on each line after an `expect-error`
-// comment.
+// It also type-checks each file of `ERROR_FILES` once and expects an error on each line after an
+// `expect-error` comment.
 //
 // It runs on macOS. The macOS workflow runs it with the debug tool that `swift test` builds, during
 // the release build.
@@ -73,6 +73,10 @@ const FIXTURE_FILES = [
   'Unions.swift',
   'Modules.swift',
 ];
+
+// The files that must fail to type-check, each on its own (see `checkExpectedErrors`): `JSClassErrors.swift` has the
+// `@JSClass` classes below shared objects, and `ScriptErrors.swift` the uses of `#script` that the macros report.
+const ERROR_FILES = ['JSClassErrors.swift', 'ScriptErrors.swift'];
 
 function fixture(file) {
   return path.join(fixturesDirectory, file);
@@ -194,12 +198,12 @@ function check(configuration, coreDirectory, directory) {
   console.log(`  ran main.swift: ${result.stdout.trim()}`);
 }
 
-// Type-checks `JSClassErrors.swift`, which must fail with an error on each line after an `// expect-error` line
+// Type-checks a file of `ERROR_FILES`, which must fail with an error on each line after an `// expect-error` line
 // and on no other line. An error in another file, such as the code that a macro generates, fails the check too.
-// The macro reports these errors from the conformances that the compiler passes, so only the compiler can show
-// them.
-function checkExpectedErrors(coreDirectory) {
-  const file = fixture('JSClassErrors.swift');
+// Some of these errors come from what only the compiler passes to the macros, such as the conformances of a class
+// or the lexical context of `#script`, so only the compiler can show them.
+function checkExpectedErrors(coreDirectory, name) {
+  const file = fixture(name);
   const expected = fs
     .readFileSync(file, 'utf8')
     .split('\n')
@@ -225,15 +229,18 @@ function checkExpectedErrors(coreDirectory) {
   const output = `${result.stdout}${result.stderr}`;
   // The location of each error, as `<file>:<line>:<column>: error:` at the start of a line.
   const errors = [...output.matchAll(/^(.+?):(\d+):\d+: error:/gm)];
-  const reported = [...new Set(errors.filter((match) => match[1] === file).map((match) => Number(match[2])))];
+  // The compiler reports the errors of the macros before the other errors, so the lines are sorted.
+  const reported = [...new Set(errors.filter((match) => match[1] === file).map((match) => Number(match[2])))].sort(
+    (a, b) => a - b
+  );
   const elsewhere = errors.filter((match) => match[1] !== file).map((match) => `${match[1]}:${match[2]}`);
   if (result.status === 0 || elsewhere.length > 0 || reported.join(',') !== expected.join(',')) {
     throw new Error(
-      `JSClassErrors.swift reported errors on lines [${reported}], not [${expected}], and in other files ` +
+      `${name} reported errors on lines [${reported}], not [${expected}], and in other files ` +
         `[${elsewhere}]:\n${output}`
     );
   }
-  console.log(`type-checked JSClassErrors.swift: errors on lines ${expected.join(', ')}, as expected`);
+  console.log(`type-checked ${name}: errors on lines ${expected.join(', ')}, as expected`);
 }
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'check-compile-'));
@@ -243,11 +250,13 @@ try {
   buildCore(coreDirectory);
   // Each check runs, also after one fails, so that the output shows every failing one.
   const failed = [];
-  try {
-    checkExpectedErrors(coreDirectory);
-  } catch (error) {
-    console.error(error.message);
-    failed.push('JSClassErrors.swift');
+  for (const name of ERROR_FILES) {
+    try {
+      checkExpectedErrors(coreDirectory, name);
+    } catch (error) {
+      console.error(error.message);
+      failed.push(name);
+    }
   }
   for (const configuration of CONFIGURATIONS) {
     console.log(`${configuration.name}:`);

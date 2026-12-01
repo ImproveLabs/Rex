@@ -89,16 +89,20 @@ func detect(
 // MARK: - Pre-filter
 
 /// The spelled forms whose presence makes a file worth parsing: each macro's attribute right after an
-/// `@` (`@ExpoModule`, `@JS`, …), plus bare names for the types recognized by a conformance rather than
-/// an attribute (`Enumerable` for `scan-exports`). A bare name matches more loosely than an
-/// `@`-prefixed one, which costs a wasted parse and never a miss.
+/// `@` (`@ExpoModule`, `@JS`, …), each freestanding macro right after a `#` (`#script`, for `expand`),
+/// plus bare names for the types recognized by a conformance rather than an attribute (`Enumerable` for
+/// `scan-exports`). A bare name matches more loosely than an `@`-prefixed one, which costs a wasted
+/// parse and never a miss.
 ///
-/// Matching is a single pass over the UTF-8 bytes, checking the names only where an `@` or a bare
-/// name's first byte occurs, rather than one search per name. It runs on every file a whole-tree scan
+/// Matching is a single pass over the UTF-8 bytes, checking the names only where an `@`, a `#` or a
+/// bare name's first byte occurs, rather than one search per name. It runs on every file a whole-tree scan
 /// reads, far more than it parses, so it has to stay cheap. Built once per run and reused per file.
 struct MacroPrefilter {
   /// The attribute names matched right after an `@`, as UTF-8.
   private let attributes: [[UInt8]]
+
+  /// The freestanding macro names matched right after a `#`, as UTF-8.
+  private let freestandingNames: [[UInt8]]
 
   /// The names matched anywhere, as UTF-8.
   private let bareNames: [[UInt8]]
@@ -107,15 +111,17 @@ struct MacroPrefilter {
     self.init(attributeNames: Set(macros.map(\.rawValue)), conformances: conformances)
   }
 
-  /// A pre-filter for attributes that `DetectedMacro` doesn't list, such as every macro that `expand`
-  /// runs. Each name also matches qualified with the module that declares the macros
+  /// A pre-filter for macros that `DetectedMacro` doesn't list, such as every macro that `expand` runs.
+  /// Each attribute name also matches qualified with the module that declares the macros
   /// (`@ExpoModulesCore.ExpoView`), since the scanners read that spelling as the bare one.
-  init(attributeNames: Set<String>, conformances: Set<String> = []) {
+  init(attributeNames: Set<String>, freestandingNames: Set<String> = [], conformances: Set<String> = []) {
     attributes = attributeNames.flatMap { [Array($0.utf8), Array("\(macrosModuleName).\($0)".utf8)] }
+    self.freestandingNames = freestandingNames.map { Array($0.utf8) }
     bareNames = conformances.map { Array($0.utf8) }
   }
 
-  /// True if `source` contains one of the attributes after an `@`, or one of the bare names.
+  /// True if `source` contains one of the attributes after an `@`, one of the freestanding macros after
+  /// a `#`, or one of the bare names.
   func matches(_ source: String) -> Bool {
     var source = source
     return source.withUTF8 { bytes in
@@ -123,6 +129,11 @@ struct MacroPrefilter {
         let byte = bytes[index]
         if byte == UInt8(ascii: "@") {
           for name in attributes where bytes.hasBytes(name, at: index + 1) {
+            return true
+          }
+        }
+        if byte == UInt8(ascii: "#") {
+          for name in freestandingNames where bytes.hasBytes(name, at: index + 1) {
             return true
           }
         }
@@ -148,11 +159,12 @@ extension UnsafeBufferPointer<UInt8> {
   }
 }
 
-/// True if the source text contains one of the pre-filter's spelled macro attributes, so it's worth
-/// parsing. A deliberate over-approximation: the pattern can still match inside a comment or string,
-/// in which case the file is parsed and correctly yields no detections — a wasted parse, never a
-/// missed module. It assumes the attribute is written with no space after `@` (`@ExpoModule`, not
-/// `@ ExpoModule`), which is universal in practice; the rare spaced form would be skipped.
+/// True if the source text contains one of the pre-filter's spelled macros, so it's worth parsing. A
+/// deliberate over-approximation: the pattern can still match inside a comment or string, in which case
+/// the file is parsed and correctly yields no detections — a wasted parse, never a missed module. It
+/// assumes the attribute is written with no space after `@` (`@ExpoModule`, not `@ ExpoModule`), and a
+/// freestanding macro with none after `#`, which is universal in practice; the rare spaced form would be
+/// skipped.
 func mightContainMacro(in source: String, prefilter: MacroPrefilter) -> Bool {
   return prefilter.matches(source)
 }

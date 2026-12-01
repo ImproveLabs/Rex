@@ -626,6 +626,45 @@ struct SharedObjectSurfaceTests {
 
     #expect(visitor.sharedObjects.map(\.sharedRef) == [nil, nil])
   }
+  @Test
+  func `Reports @JS members written in JavaScript from their signatures`() throws {
+    let shared = try #require(
+      surface(
+        """
+        @SharedObject
+        final class Playlist: SharedObject {
+          @JS
+          func format(separator: String) -> String {
+            #script("return this.titles.join(separator);")
+          }
+
+          @JS
+          var tag: String { #script("return 'Playlist';") }
+
+          @JS
+          var volume: Double {
+            get { #script("return this._volume ?? 1;") }
+            set { #script("this._volume = newValue;") }
+          }
+
+          @JS
+          static func make() -> Playlist {
+            #script("return new this();")
+          }
+        }
+        """
+      ).sharedObjects.first
+    )
+    #expect(shared.functions.map(\.name) == ["format", "make"])
+    #expect(shared.functions.map(\.isStatic) == [false, true])
+    let format = try #require(shared.functions.first)
+    #expect(format.parameters.map(\.name) == ["separator"])
+    #expect(format.returns == .primitive(name: "String", jsType: .string))
+    // A getter written in JavaScript is read-only, and a property with a setter written in JavaScript is
+    // settable, as the class macro binds them.
+    #expect(shared.properties.map(\.name) == ["tag", "volume"])
+    #expect(shared.properties.map(\.isSettable) == [false, true])
+  }
 }
 
 @Suite("Exports surface: JavaScript classes")

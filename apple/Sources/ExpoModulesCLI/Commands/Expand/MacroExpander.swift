@@ -246,7 +246,7 @@ private func typeMatchesAny(_ type: TypeSyntax, names: Set<String>) -> Bool {
 
 private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols: [String]) -> ExpandedFile {
   let converter = SourceLocationConverter(fileName: file, tree: tree)
-  let (expanded, context, rewrittenTree, sourceMap) = expand(tree, file: file)
+  let (expanded, context, rewrittenTree, sourceMap, rebuiltMacroNodes) = expand(tree, file: file)
 
   var diagnostics = ParseDiagnosticsGenerator.diagnostics(for: tree).map { diagnostic in
     var result = expansionDiagnostic(diagnostic) { position, _ in converter.location(for: position) }
@@ -254,6 +254,10 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
     return result
   }
   let originalDeclarations = OriginalDeclarations(rewrittenTree)
+  let rebuiltMacroExpansions = RebuiltMacroExpansions(
+    nodes: rebuiltMacroNodes,
+    originalDeclarations: originalDeclarations
+  )
   diagnostics += context.diagnostics.map { diagnostic in
     let rewrittenOffset = { (position: AbsolutePosition, node: Syntax) -> Int in
       let original = originalDeclarations.position(of: position, in: node) {
@@ -262,7 +266,13 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
       if let original {
         return original.utf8Offset
       }
-      return context.location(for: position, anchoredAt: node, fileName: file).offset
+      let mappedOffset = context.location(for: position, anchoredAt: node, fileName: file).offset
+      if context.location(of: node, at: .afterLeadingTrivia, filePathMode: .filePath) == nil,
+        let original = rebuiltMacroExpansions.position(of: position, in: node, mappedOffset: mappedOffset)
+      {
+        return original.utf8Offset
+      }
+      return mappedOffset
     }
     let originalOffset = { (position: AbsolutePosition, node: Syntax) -> Int in
       sourceMap.originalOffsetBefore(rewrittenOffset(position, node))
@@ -330,7 +340,7 @@ private func expandMacrosWithHints(tree: SourceFileSyntax, file: String, symbols
       let includesTypeDeclaration = originalParents.contains {
         $0.kind == .type && matchedParentIDs.contains($0.node.id)
       }
-      let (prunedExpansion, _, _, _) = expand(prunedTree, file: file)
+      let (prunedExpansion, _, _, _, _) = expand(prunedTree, file: file)
       let source = render(
         typePath: parentPath,
         in: prunedExpansion,
@@ -372,7 +382,8 @@ private func expand(
   expanded: Syntax,
   context: BasicMacroExpansionContext,
   rewrittenTree: SourceFileSyntax,
-  sourceMap: RewrittenSourceMap
+  sourceMap: RewrittenSourceMap,
+  rebuiltMacroNodes: [Syntax]
 ) {
   let specs = Dictionary(
     uniqueKeysWithValues: ProvidedMacro.all.map {
@@ -383,15 +394,28 @@ private func expand(
   let context = BasicMacroExpansionContext(
     sourceFiles: [rewrittenTree: .init(moduleName: "ExpandedModule", fullFilePath: file)]
   )
+  // The freestanding macros that the macro system expands in a member that it rebuilt, which isn't in
+  // the tree of the file (see `RebuiltMacroExpansions`). The context generator gets the node before the
+  // macro system detaches it.
+  let rebuiltMacroNodes = SyntaxNodes()
+  let fileRoot = Syntax(rewrittenTree)
   let expanded = rewrittenTree.expand(
     macroSpecs: specs,
     contextGenerator: { node in
-      BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+      if node.asProtocol(FreestandingMacroExpansionSyntax.self) != nil, node.root != fileRoot {
+        rebuiltMacroNodes.nodes.append(node)
+      }
+      return BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
     },
     // The generated code follows the indentation of the file.
     indentationWidth: BasicFormat.inferIndentation(of: rewrittenTree) ?? .spaces(2)
   )
-  return (expanded, context, rewrittenTree, sourceMap)
+  return (expanded, context, rewrittenTree, sourceMap, rebuiltMacroNodes.nodes)
+}
+
+/// Syntax nodes that the context generator of the macro system collects.
+private final class SyntaxNodes {
+  var nodes: [Syntax] = []
 }
 
 /// Rewrites `@ExpoModulesCore.<Macro>` attributes (including generic ones like
@@ -853,6 +877,81 @@ private final class OriginalDeclarations {
       return nil
     }
     return AbsolutePosition(utf8Offset: found.original.utf8Offset + position.utf8Offset - found.keyword.utf8Offset)
+  }
+
+  /// The position in the original file of `position` in `declaration`, a declaration in a member that the
+  /// macro system rebuilt, or `nil` when `position` is before its keyword, or its original declaration
+  /// isn't found.
+  ///
+  /// The macro system rebuilds the member in the tree of the file, and the text before the member stays
+  /// the same, so the start of the declaration is the start of its original declaration. That tells apart
+  /// declarations with the same text, such as the same member in two classes. When no declaration starts
+  /// there with the same text, the declaration is found by its text when no other declaration in the file
+  /// has it.
+  func position(of position: AbsolutePosition, inDeclaration declaration: DeclSyntax) -> AbsolutePosition? {
+    guard let keyword = keywordToken(of: declaration) else {
+      return nil
+    }
+    let keywordPosition = keyword.positionAfterSkippingLeadingTrivia
+    guard position >= keywordPosition else {
+      return nil
+    }
+    let text = textFromKeyword(keyword, of: declaration)
+    let byStart = declarationsByStart[declaration.position.utf8Offset]?.first { $0.text == text }?.keyword
+    let byText = keywordsByText[text].flatMap { $0.count == 1 ? $0.first : nil }
+    guard let original = byStart ?? byText else {
+      return nil
+    }
+    return AbsolutePosition(utf8Offset: original.utf8Offset + position.utf8Offset - keywordPosition.utf8Offset)
+  }
+}
+
+/// Maps a position in a freestanding macro expansion, such as `#script(...)`, in a member that the macro
+/// system rebuilt to the same position in the original file.
+///
+/// When a member attribute macro adds an attribute to a member, the macro system rebuilds the member and
+/// expands the freestanding macros in its body in the rebuilt member, which isn't in the original file.
+/// It maps a position in the detached macro node only to the rebuilt member, so
+/// `BasicMacroExpansionContext.location(of:at:filePathMode:)` returns `nil` for it. `expand` records the
+/// node of each freestanding macro that the macro system expands in a rebuilt member. This finds the
+/// recorded node that the detached node came from, by its text and by the offset in the rebuilt tree
+/// that the macro system maps the position to. Then it maps the position through the innermost
+/// declaration around the node whose original declaration `OriginalDeclarations` finds.
+private struct RebuiltMacroExpansions {
+  /// The freestanding macro nodes in rebuilt members, before the macro system detached them.
+  let nodes: [Syntax]
+  let originalDeclarations: OriginalDeclarations
+
+  /// The position in the original file of `position` in `node`, or `nil` when the root of `node` isn't a
+  /// freestanding macro expansion from a rebuilt member, or the original declaration isn't found.
+  /// `mappedOffset` is the offset in the rebuilt member that the macro system maps the position to.
+  func position(of position: AbsolutePosition, in node: Syntax, mappedOffset: Int) -> AbsolutePosition? {
+    let detached = node.root
+    guard detached.asProtocol(FreestandingMacroExpansionSyntax.self) != nil else {
+      return nil
+    }
+    let offsetInExpansion = position.utf8Offset - detached.position.utf8Offset
+    let text = detached.description
+    let source = nodes.first { candidate in
+      candidate.description == text
+        && candidate.position.utf8Offset - candidate.root.position.utf8Offset + offsetInExpansion == mappedOffset
+    }
+    guard let source else {
+      return nil
+    }
+    // The rebuilt member differs from the original only in the attributes before its keyword, so each
+    // declaration in it has the same text from its keyword as in the original file.
+    let positionInRoot = AbsolutePosition(utf8Offset: source.position.utf8Offset + offsetInExpansion)
+    var ancestor = source.parent
+    while let current = ancestor {
+      if let declaration = current.as(DeclSyntax.self),
+        let original = originalDeclarations.position(of: positionInRoot, inDeclaration: declaration)
+      {
+        return original
+      }
+      ancestor = current.parent
+    }
+    return nil
   }
 }
 

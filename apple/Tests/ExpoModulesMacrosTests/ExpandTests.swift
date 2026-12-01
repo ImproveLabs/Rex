@@ -232,6 +232,61 @@ struct ExpandTests {
   }
 
   @Test
+  func `Reports #script diagnostics at their location, also in members that a class macro rebuilds`() {
+    // `@ExpoModule` marks `first` and `second` unavailable, so the macro system expands their `#script` in
+    // rebuilt members, which aren't in the file. The scripts have the same text, so only their members tell
+    // them apart. `third` has no `@JS`, so it isn't rebuilt.
+    let source = """
+      @ExpoModule
+      public final class Tools {
+        @JS
+        func first() -> String {
+          #script(source)
+        }
+
+        @JS
+        func second() -> String {
+          #script(source)
+        }
+
+        func third() -> String {
+          #script(source)
+        }
+      }
+      """
+    let result = expandMacros(source: source, file: "Tools.swift", symbols: [])
+    let literalErrors = result.diagnostics.filter { $0.message.hasPrefix("#script takes") }
+    #expect(literalErrors.map(\.line) == [5, 10, 14])
+    #expect(literalErrors.map(\.column) == [5, 5, 5])
+  }
+
+  @Test
+  func `Reports #script diagnostics at their location in the same member of two classes`() {
+    // The members have the same text, so only their positions in the file tell them apart.
+    let source = """
+      @ExpoModule
+      public final class First {
+        @JS
+        func run() -> String {
+          #script(source)
+        }
+      }
+
+      @ExpoModule
+      public final class Second {
+        @JS
+        func run() -> String {
+          #script(source)
+        }
+      }
+      """
+    let result = expandMacros(source: source, file: "Tools.swift", symbols: [])
+    let literalErrors = result.diagnostics.filter { $0.message.hasPrefix("#script takes") }
+    #expect(literalErrors.map(\.line) == [5, 13])
+    #expect(literalErrors.map(\.column) == [5, 5])
+  }
+
+  @Test
   func `With symbols, reports only the diagnostics inside their declarations`() {
     let source = """
       @ExpoModule
@@ -544,6 +599,28 @@ struct ExpandTests {
     )
     #expect(member.source.contains("extension `MyModule` {"))
     #expect(member.source.contains("func greet() {}"))
+  }
+
+  @Test
+  func `Expands a file in a directory that uses only #script`() throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appendingPathComponent(
+      "macros-expand-script-\(ProcessInfo.processInfo.globallyUniqueString)"
+    )
+    defer { try? fileManager.removeItem(at: root) }
+    try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+
+    try "struct Helper {\n  func run() -> String {\n    #script(\"return 'x';\")\n  }\n}\n".write(
+      to: root.appendingPathComponent("Helper.swift"),
+      atomically: true,
+      encoding: .utf8
+    )
+    try "struct Plain {}\n".write(to: root.appendingPathComponent("Plain.swift"), atomically: true, encoding: .utf8)
+
+    let files = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: .default).get().files
+    let helper = try #require(files.only)
+    #expect(helper.file.hasSuffix("Helper.swift"))
+    #expect(helper.diagnostics.map { [$0.line, $0.column] } == [[3, 5]])
   }
 
   @Test

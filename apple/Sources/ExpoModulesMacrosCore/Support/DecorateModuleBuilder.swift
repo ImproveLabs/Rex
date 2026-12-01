@@ -24,10 +24,16 @@ import SwiftSyntax
 ///
 /// A function marked `@JS(symbol: ...)` binds under a symbol instead of a string name (see
 /// `JSMemberKey`).
+///
+/// A function written in JavaScript, whose body is only `#script("...")`, binds a JavaScript function
+/// with that body instead of a host function (see `ScriptMembers.swift`).
 internal struct JSFunction {
   let swiftName: String
   /// The key that the function binds under.
   private(set) var key: JSMemberKey
+  /// The source that the binding evaluates for a function written in JavaScript, as the content of a
+  /// Swift string literal, or `nil` for a function written in Swift.
+  let script: String?
   /// The parameters that take JavaScript arguments, without the runtime parameter.
   let parameters: [FunctionParameterSyntax]
   /// The label of the parameter that takes the JavaScript runtime, or `nil` when the function has none.
@@ -57,6 +63,7 @@ internal struct JSFunction {
   ) {
     self.swiftName = funcDecl.name.text
     self.key = JSMemberKey(attribute: attribute, defaultName: withoutBackticks(funcDecl.name.text))
+    self.script = evaluatedFunctionScript(of: funcDecl, name: key.functionName)
     self.nameToken = (originalFuncDecl ?? funcDecl).name
     let declaredParameters = funcDecl.signature.parameterClause.parameters
     self.parameters = declaredParameters.filter { !isRuntimeParameter($0) }
@@ -75,10 +82,10 @@ internal struct JSFunction {
   }
 
   /// The promise-returning binding that `.withAsync("name")` adds next to a synchronous function, or
-  /// `nil` when the attribute doesn't list it. An `async` function gets none: `@JS` reports the option
-  /// there.
+  /// `nil` when the attribute doesn't list it. An `async` function and a function written in JavaScript
+  /// get none: `@JS` reports the option there.
   var asyncVariant: JSFunction? {
-    guard let asyncVariantName, !isAsync else {
+    guard let asyncVariantName, !isAsync, script == nil else {
       return nil
     }
     var variant = self
@@ -317,7 +324,13 @@ internal struct JSFunction {
   ///
   /// A function bound under a symbol gets the symbol from the runtime first, so the statement is
   /// marked `try`.
-  func decorateStatements(object: String, receiver: Receiver) -> String {
+  ///
+  /// A function written in JavaScript sets the function that its script evaluates to instead (see
+  /// `scriptStatement(object:owner:script:)`). `owner` names the object in the label of the script.
+  func decorateStatements(object: String, receiver: Receiver, owner: String) -> String {
+    if let script {
+      return scriptStatement(object: object, owner: owner, script: script)
+    }
     // Every `@JS` binding hands `this` in as a borrowed `JavaScriptBorrowedValue` instead of
     // allocating an owning `JavaScriptValue` and forming its `weak`-runtime reference on every call,
     // and consumes the arguments buffer. A module ignores `this`; a shared object unwraps it (still
@@ -340,6 +353,17 @@ internal struct JSFunction {
       \(bodyStatements(receiver: receiver, indent: "    "))
         }
       """
+  }
+
+  /// The statement that binds a function written in JavaScript: it evaluates the script once, when core
+  /// decorates the object in a runtime, and sets the resulting function under the key. A call from
+  /// JavaScript runs the script and doesn't go into native code. The label of the script names the
+  /// object and the key, such as `Playlist.prototype.format`, so that a syntax error or a stack trace
+  /// points to the member. `eval` throws on a syntax error, so the statement is marked `try`.
+  private func scriptStatement(object: String, owner: String, script: String) -> String {
+    let label = "\(owner)\(key.scriptLabelSuffix)"
+    return
+      "  try \(object).setProperty(\(key.valueKeyExpression), value: runtime.eval(label: \"\(label)\", \"\(script)\"))"
   }
 }
 
@@ -367,6 +391,10 @@ internal struct JSFunction {
 ///
 /// A property marked `@JS(symbol: ...)` binds under a symbol instead of a string name (see
 /// `JSMemberKey`).
+///
+/// A property written in JavaScript, whose getter, and setter when it has one, are only
+/// `#script("...")`, defines the functions that its scripts evaluate to as the accessors (see
+/// `ScriptMembers.swift`).
 internal struct JSProperty {
   let swiftName: String
   /// The key that the property binds under.
@@ -388,6 +416,12 @@ internal struct JSProperty {
   let getterThrows: Bool
   /// The property's name in the source, where a JavaScript name collision is reported.
   let nameToken: TokenSyntax
+  /// The source that the binding evaluates for the getter of a property written in JavaScript, as the
+  /// content of a Swift string literal, or `nil` for a property written in Swift.
+  let getterScript: String?
+  /// The source that the binding evaluates for the setter of a property written in JavaScript, or `nil`
+  /// when the property is written in Swift or has no setter.
+  let setterScript: String?
 
   /// The statements that install this property's accessor on the JS object, indented for the
   /// decorator body. Builds a descriptor object (`enumerable` + `get`, and `set` when settable) via
@@ -395,8 +429,12 @@ internal struct JSProperty {
   /// closure — and installs it with `object.defineProperty(name, descriptor:)`. Capture matches the
   /// function bindings: a module captures `self` strong, a shared object captures nothing of the
   /// instance. Getter and setter are gated independently. A property whose getter caches the value binds
-  /// through `lazyPropertyStatements`.
-  func decorateStatements(object: String, receiver: Receiver) -> String {
+  /// through `lazyPropertyStatements`, and a property written in JavaScript through
+  /// `scriptPropertyStatements`. `owner` names the object in the labels of the scripts.
+  func decorateStatements(object: String, receiver: Receiver, owner: String) -> String {
+    if let getterScript {
+      return scriptPropertyStatements(object: object, owner: owner, getterScript: getterScript)
+    }
     if cachesValue {
       return lazyPropertyStatements(object: object, receiver: receiver)
     }
@@ -489,6 +527,27 @@ internal struct JSProperty {
       """
   }
 
+  /// The statements that define a property written in JavaScript: the same descriptor as a property
+  /// written in Swift, with the functions that the scripts evaluate to as its `get` and `set`. The
+  /// scripts are evaluated once, when core decorates the object in a runtime. Their labels name the
+  /// accessor, the object and the key, such as `get Playlist.prototype.title`.
+  private func scriptPropertyStatements(object: String, owner: String, getterScript: String) -> String {
+    let descriptorName = derivedIdentifier(from: swiftName, suffix: "Descriptor")
+    let label = "\(owner)\(key.scriptLabelSuffix)"
+    var lines = [
+      "let \(descriptorName) = runtime.createObject()",
+      "\(descriptorName).setProperty(\"enumerable\", value: true)",
+      "try \(descriptorName).setProperty(\"get\", value: runtime.eval(label: \"get \(label)\", \"\(getterScript)\"))",
+    ]
+    if let setterScript {
+      lines.append(
+        "try \(descriptorName).setProperty(\"set\", value: runtime.eval(label: \"set \(label)\", \"\(setterScript)\"))"
+      )
+    }
+    lines.append("\(key.tryPrefix)\(object).defineProperty(\(key.expression), descriptor: \(descriptorName))")
+    return lines.map { "  " + $0 }.joined(separator: "\n")
+  }
+
   /// One `descriptor.setProperty("get"/"set") { … }` accessor entry. The capture list follows the
   /// receiver: a module captures `self` strong; a shared object captures nothing of the instance.
   private func accessorClosure(
@@ -558,16 +617,20 @@ private func encodeIntoSlotStatement(_ type: String, freeForm: FreeFormConversio
 /// object up the prototype chain holds as a read-only property or as an accessor without a setter is
 /// defined first too, since an assignment can't shadow such a property (see
 /// `JSMemberKey.isInheritedReadOnly`).
+///
+/// `owner` names the object in the labels of the scripts of the members written in JavaScript, such as
+/// `Playlist.prototype`.
 private func decorateBody(
   functions: [JSFunction],
   properties: [JSProperty],
   object: String,
   receiver: Receiver,
+  owner: String,
   replacesInherited: Bool = false,
   isConstructor: Bool = false
 ) -> String {
   let functionBody = functions.map { function in
-    let binding = function.decorateStatements(object: object, receiver: receiver)
+    let binding = function.decorateStatements(object: object, receiver: receiver, owner: owner)
     guard
       replacesInherited || function.key.isInheritedReadOnly
         || (isConstructor && function.key.isConstructorReadOnly)
@@ -579,7 +642,7 @@ private func decorateBody(
     return redefine + "\n" + binding
   }
   let propertyBody = properties.map {
-    $0.decorateStatements(object: object, receiver: receiver)
+    $0.decorateStatements(object: object, receiver: receiver, owner: owner)
   }
   return (functionBody + propertyBody).joined(separator: "\n")
 }
@@ -591,13 +654,20 @@ private func decorateBody(
 /// `borrowing` object parameter (it mutates through the reference without reassigning or taking
 /// ownership). Only emitted when there's at least
 /// one member to bind. Uses the shared body generation with the module `object:` phase and `self`
-/// receiver; the JavaScript class counterpart is `buildDecorateJSClassPhase`.
-internal func buildDecorateJavaScriptObject(functions: [JSFunction], properties: [JSProperty]) -> DeclSyntax {
+/// receiver; the JavaScript class counterpart is `buildDecorateJSClassPhase`. `moduleName` is the
+/// JavaScript name of the module, in the form of `literalContent(of:)`, which names the module object
+/// in the labels of the scripts.
+internal func buildDecorateJavaScriptObject(
+  functions: [JSFunction],
+  properties: [JSProperty],
+  moduleName: String
+) -> DeclSyntax {
   let body = decorateBody(
     functions: functions,
     properties: properties,
     object: Phase.object.rawValue,
-    receiver: .module
+    receiver: .module,
+    owner: moduleName
   )
   return """
     @JavaScriptActor
@@ -627,12 +697,14 @@ internal func buildDecorateJavaScriptObject(functions: [JSFunction], properties:
 /// phases for every class, also when one binds nothing, so a class never runs the phase of its
 /// superclass. With `replacesInherited`, which the macro passes when the superclass may be another
 /// class with the macro, each function first defines its name as a data property (see
-/// `decorateBody`).
+/// `decorateBody`). `jsName` is the JavaScript name of the class, in the form of `literalContent(of:)`,
+/// which names the constructor, or with `.prototype` the prototype, in the labels of the scripts.
 internal func buildDecorateJSClassPhase(
   phase: Phase,
   functions: [JSFunction],
   properties: [JSProperty],
   typeName: String,
+  jsName: String,
   instanceReceiver: Receiver,
   access: String,
   isOverride: Bool,
@@ -644,6 +716,7 @@ internal func buildDecorateJSClassPhase(
     properties: properties,
     object: phase.rawValue,
     receiver: receiver,
+    owner: phase == .constructor ? jsName : "\(jsName).prototype",
     replacesInherited: replacesInherited,
     isConstructor: phase == .constructor
   )

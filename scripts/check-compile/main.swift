@@ -642,9 +642,95 @@ func checkModules() throws -> [String] {
   return failures
 }
 
+// Checks the members written in JavaScript of `ScriptObject`, `ScriptClass` and `ScriptModule`: each one binds the value
+// that its script evaluates to, which the stand-in `eval` returns as the source, under a label that names the member,
+// and no host function.
+@JavaScriptActor
+func checkScriptMembers() throws -> [String] {
+  var failures: [String] = []
+  func expect<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+    if actual != expected {
+      failures.append("\(label): \(actual) isn't \(expected)")
+    }
+  }
+  func source(_ object: borrowing JavaScriptObject, _ key: String) -> String? {
+    guard case .string(let source) = object.storage.properties[key] else {
+      return nil
+    }
+    return source
+  }
+
+  let runtime = JavaScriptRuntime()
+  let prototype = runtime.createObject()
+  let constructor = runtime.createObject()
+  try ScriptObject._decorateClass(prototype: prototype, in: runtime)
+  try ScriptObject._decorateClass(constructor: constructor, in: runtime)
+  expect(
+    runtime.evaluatedLabels,
+    [
+      "ScriptObject.prototype.format", "ScriptObject.prototype[Symbol.iterator]", "ScriptObject.prototype.first",
+      "get ScriptObject.prototype[Symbol.toStringTag]", "get ScriptObject.prototype.volume",
+      "set ScriptObject.prototype.volume", "ScriptObject.make",
+    ],
+    "ScriptObject evaluated scripts"
+  )
+  expect(
+    source(prototype, "format"),
+    "({ \"format\": function (separator) { const titles = this.titles;\nreturn titles.join(separator); // A comment at the end of the script.\n} })[\"format\"]",
+    "ScriptObject.format script"
+  )
+  expect(
+    source(prototype, "Symbol.iterator"),
+    "({ \"[Symbol.iterator]\": function () { return this.titles[Symbol.iterator]();\n} })[\"[Symbol.iterator]\"]",
+    "ScriptObject[Symbol.iterator] script"
+  )
+  expect(
+    source(constructor, "make"),
+    "({ \"make\": function () { return new this();\n} })[\"make\"]",
+    "ScriptObject.make script"
+  )
+  expect(
+    source(prototype, "first"),
+    "({ \"first\": async function () { return this.titles[0];\n} })[\"first\"]",
+    "ScriptObject.first script"
+  )
+  expect(prototype.storage.boundFunctions, [], "ScriptObject prototype host functions")
+  expect(prototype.storage.definedProperties, ["titles", "volume"], "ScriptObject definedProperties")
+  expect(prototype.storage.boundSymbols, ["Symbol.toStringTag"], "ScriptObject boundSymbols")
+
+  let classRuntime = JavaScriptRuntime()
+  try ScriptClass._decorateClass(prototype: classRuntime.createObject(), in: classRuntime)
+  try ScriptClass._decorateClass(constructor: classRuntime.createObject(), in: classRuntime)
+  expect(
+    classRuntime.evaluatedLabels,
+    ["ScriptClass.prototype.describe", "get ScriptClass.version"],
+    "ScriptClass evaluated scripts"
+  )
+
+  let moduleRuntime = JavaScriptRuntime()
+  let moduleObject = moduleRuntime.createObject()
+  try ScriptModule(appContext: AppContext(runtime: moduleRuntime))._decorateModule(
+    object: moduleObject,
+    in: moduleRuntime
+  )
+  expect(
+    moduleRuntime.evaluatedLabels,
+    ["ScriptModule.clamp", "get ScriptModule[app.describe]"],
+    "ScriptModule evaluated scripts"
+  )
+  expect(
+    source(moduleObject, "clamp"),
+    "({ \"clamp\": function (value, low, high) { return Math.min(Math.max(value, low), high);\n} })[\"clamp\"]",
+    "ScriptModule.clamp script"
+  )
+  expect(moduleObject.storage.boundFunctions, [], "ScriptModule host functions")
+  expect(moduleObject.storage.boundSymbols, ["Symbol.for(app.describe)"], "ScriptModule boundSymbols")
+  return failures
+}
+
 let failures =
   try await check() + checkViews() + checkSharedObjects() + checkJSClasses() + checkRecords() + checkUnions()
-  + checkModuleRegistration() + checkModules()
+  + checkModuleRegistration() + checkModules() + checkScriptMembers()
 for failure in failures {
   print("error: \(failure)")
 }

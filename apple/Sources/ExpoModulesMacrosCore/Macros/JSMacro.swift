@@ -13,7 +13,8 @@ import SwiftSyntaxMacros
 /// **peer** of the marked member, a non-conforming type produces a compile error located on the
 /// user's own `@JS` declaration rather than on the enclosing `@ExpoModule`. The assertion mechanism
 /// itself is shared (see `directionalConformanceAssertion`); `@JS` only supplies the boundary types,
-/// split by direction, that it reads off the declaration.
+/// split by direction, that it reads off the declaration. A member written in JavaScript, whose body is
+/// only `#script("...")`, gets no assertion, since nothing converts its values (see `ScriptMacro`).
 ///
 /// Usage:
 ///
@@ -85,6 +86,14 @@ public struct JSMacro: PeerMacro {
     }
     diagnoseNameArgument(of: node, on: declaration, in: context)
     diagnoseParameterSpecifiers(in: declaration, in: context)
+    // A member written in JavaScript has no native binding: nothing converts its values, and the script
+    // runs on the JavaScript thread. So the rules of native bindings don't apply, and it needs no
+    // conformance assertion. Its types only feed `scan-exports`.
+    if isScriptMember(declaration) {
+      diagnoseScriptMemberOptions(of: node, on: declaration, in: context)
+      diagnoseSymbolArgument(of: node, on: declaration, in: context)
+      return []
+    }
     diagnoseFreeFormTypes(in: declaration, in: context)
     diagnoseClosureTypes(in: declaration, in: context)
     diagnoseConcurrentOption(of: node, on: declaration, in: context)
@@ -123,12 +132,7 @@ internal func jsConformanceAssertionBodies(for declaration: some DeclSyntaxProto
 /// True when the member is declared directly in an `@ExpoModule`, `@SharedObject` or `@JSClass` class,
 /// whose macro binds it.
 private func isInBindingClass(_ context: some MacroExpansionContext) -> Bool {
-  guard let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self) else {
-    return false
-  }
-  return classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
-    || classDecl.attributes.firstAttribute(named: "SharedObject") != nil
-    || classDecl.attributes.firstAttribute(named: "JSClass") != nil
+  return isBindingClass(context.lexicalContext.first)
 }
 
 /// Reports a `@JS` attribute that no macro binds, so the member would be missing in JavaScript without
@@ -633,6 +637,151 @@ private func diagnoseCachedOption(
     id = "js-cached-requires-property"
   }
   context.diagnose(Diagnostic(node: node, message: JSDiagnosticMessage(message, id: id, severity: .error)))
+}
+
+/// Reports the options and the parameter of a native binding on a member written in JavaScript (see
+/// `isScriptMember`), where they don't apply:
+/// - `.concurrent`, since the script runs on the JavaScript thread;
+/// - `.withAsync`, since the script can return a promise itself;
+/// - `.cached`, since the binding defines the script as the getter;
+/// - a runtime parameter, since JavaScript calls the script directly and no binding passes the runtime;
+/// - a default value, since no binding applies it, and the script gets `undefined` for an argument that
+///   JavaScript leaves out;
+/// - a parameter without a name, with a name that isn't a JavaScript identifier, or with a name that
+///   JavaScript reserves, since the script reads each argument by the name of its parameter.
+private func diagnoseScriptMemberOptions(
+  of node: AttributeSyntax,
+  on declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) {
+  if hasOption(node, named: "concurrent", optionType: "JSOptions") {
+    context.diagnose(
+      Diagnostic(
+        node: node,
+        message: JSDiagnosticMessage(
+          "'.concurrent' doesn't apply to a @JS member written in JavaScript: the script runs on the JavaScript thread. Remove '.concurrent'",
+          id: "script-member-concurrent",
+          severity: .error
+        )
+      )
+    )
+  }
+  if let option = asyncVariantOption(of: node) {
+    context.diagnose(
+      Diagnostic(
+        node: option,
+        message: JSDiagnosticMessage(
+          "'.withAsync' doesn't apply to a @JS function written in JavaScript: the script can return a promise itself, and the script of an 'async' function is the body of an 'async function'. Remove '.withAsync'",
+          id: "script-member-with-async",
+          severity: .error
+        )
+      )
+    )
+  }
+  if hasCachedOption(node) {
+    context.diagnose(
+      Diagnostic(
+        node: node,
+        message: JSDiagnosticMessage(
+          "'.cached' applies only to a getter written in Swift, not to one written in JavaScript. Remove '.cached'",
+          id: "script-member-cached",
+          severity: .error
+        )
+      )
+    )
+  }
+  if let varDecl = declaration.as(VariableDeclSyntax.self) {
+    for binding in varDecl.bindings {
+      guard case .accessors(let accessors) = binding.accessorBlock?.accessors else {
+        continue
+      }
+      for accessor in accessors {
+        if let parameter = accessor.parameters {
+          diagnoseScriptParameterName(scriptParameterName(of: accessor), at: parameter.name, in: context)
+        }
+      }
+    }
+    return
+  }
+  guard let funcDecl = declaration.as(FunctionDeclSyntax.self) else {
+    return
+  }
+  for parameter in funcDecl.signature.parameterClause.parameters {
+    guard !isRuntimeParameter(parameter) else {
+      context.diagnose(
+        Diagnostic(
+          node: parameter,
+          message: JSDiagnosticMessage(
+            "A @JS function written in JavaScript can't take the JavaScript runtime: JavaScript calls the script directly, so no binding passes the runtime. Remove the parameter",
+            id: "script-member-runtime-parameter",
+            severity: .error
+          )
+        )
+      )
+      continue
+    }
+    if let defaultValue = parameter.defaultValue {
+      context.diagnose(
+        Diagnostic(
+          node: defaultValue,
+          message: JSDiagnosticMessage(
+            "A parameter of a @JS function written in JavaScript can't have a default value: JavaScript calls the script directly, so Swift never applies the default. Make the type optional, such as 'String?', and apply the default in the script",
+            id: "script-member-default-value",
+            severity: .error
+          )
+        )
+      )
+    }
+    diagnoseScriptParameterName(
+      scriptParameterName(of: parameter),
+      at: parameter.secondName ?? parameter.firstName,
+      in: context
+    )
+  }
+}
+
+/// Reports a parameter of a member written in JavaScript that the script can't read: one without a name,
+/// one whose name isn't a JavaScript identifier, such as `` `my value` ``, and one whose name JavaScript
+/// reserves, such as `delete`.
+private func diagnoseScriptParameterName(
+  _ name: String,
+  at token: TokenSyntax,
+  in context: some MacroExpansionContext
+) {
+  if name == "_" {
+    context.diagnose(
+      Diagnostic(
+        node: token,
+        message: JSDiagnosticMessage(
+          "A parameter of a @JS function written in JavaScript needs a name: the script reads the argument by the name of its parameter. Name the parameter, such as '_ value: Int'",
+          id: "script-member-unnamed-parameter",
+          severity: .error
+        )
+      )
+    )
+  } else if !isJavaScriptIdentifier(name) {
+    context.diagnose(
+      Diagnostic(
+        node: token,
+        message: JSDiagnosticMessage(
+          "'\(name)' can't name a parameter of a @JS member written in JavaScript, since it isn't a JavaScript identifier. Rename the parameter",
+          id: "script-member-invalid-parameter",
+          severity: .error
+        )
+      )
+    )
+  } else if javaScriptReservedWords.contains(name) {
+    context.diagnose(
+      Diagnostic(
+        node: token,
+        message: JSDiagnosticMessage(
+          "'\(name)' can't name a parameter of a @JS member written in JavaScript, since JavaScript reserves the word. Rename the parameter",
+          id: "script-member-reserved-parameter",
+          severity: .error
+        )
+      )
+    )
+  }
 }
 
 /// The fix-it that removes the `.withAsync` option of an `async` function. It is offered only for one

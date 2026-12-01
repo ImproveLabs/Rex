@@ -194,3 +194,17 @@ public final class EmitterObject: SharedObject, @unchecked Sendable {
     return "EmitterObject"
   }
 }
+
+// A module with members written in JavaScript.
+@ExpoModule
+public final class ScriptModule {
+  @JS
+  public func clamp(_ value: Double, _ low: Double, _ high: Double) -> Double {
+    #script("return Math.min(Math.max(value, low), high);")
+  }
+
+  @JS(symbol: "app.describe")
+  public var label: String {
+    #script("return 'ScriptModule';")
+  }
+}

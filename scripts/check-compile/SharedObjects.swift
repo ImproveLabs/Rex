@@ -73,3 +73,50 @@ public final class ConstructorPropsObject: SharedObject {
     return "none"
   }
 }
+
+// Members written in JavaScript: a function with an argument label, a function under a symbol, an `async` function,
+// a getter under a symbol, a property with a getter and a named setter parameter, and a static function, next to a
+// native getter. The macro binds the scripts and marks the Swift members unavailable, so nothing reaches the
+// `fatalError` of `#script`.
+@SharedObject
+public final class ScriptObject: SharedObject {
+  @JS
+  public var titles: [String] { ["a", "b"] }
+
+  /// Joins the titles with the separator.
+  @JS
+  public func format(with separator: String) -> String {
+    #script(
+      """
+      const titles = this.titles;
+      return titles.join(separator); // A comment at the end of the script.
+      """
+    )
+  }
+
+  @JS(symbol: .iterator)
+  public func makeIterator() -> JavaScriptObject {
+    #script("return this.titles[Symbol.iterator]();")
+  }
+
+  @JS
+  public func first() async throws -> String {
+    #script("return this.titles[0];")
+  }
+
+  @JS(symbol: .toStringTag)
+  public var tag: String {
+    #script(#"return "Script" + this.constructor.name;"#)
+  }
+
+  @JS
+  public var volume: Double {
+    get { #script("return this._volume ?? 1;") }
+    set(level) { #script("this._volume = level;") }
+  }
+
+  @JS
+  public static func make() -> ScriptObject {
+    #script("return new this();")
+  }
+}

@@ -88,7 +88,12 @@ internal struct JSClassExpansion {
       {
         continue
       }
-      if memberHasJSAttribute(decl) {
+      // A member that uses `#script` in a way that is reported is left out (see `isLeftOutForScript`).
+      if memberHasJSAttribute(decl) && isLeftOutForScript(decl) {
+        continue
+      }
+      // A member written in JavaScript has no native conversion to assert.
+      if memberHasJSAttribute(decl) && !isScriptMember(decl) {
         assertions.append(contentsOf: jsConformanceAssertionBodies(for: decl))
       }
 
@@ -153,6 +158,7 @@ internal struct JSClassExpansion {
     }
 
     diagnoseJSInIfConfig(in: classDecl.memberBlock, in: context)
+    diagnoseScriptMembers(in: classDecl.memberBlock, in: context)
     diagnoseJSNameCollisions(functions: instanceFunctions, properties: instanceProperties, in: context)
     diagnoseJSNameCollisions(functions: staticFunctions, properties: staticProperties, in: context)
     diagnoseReservedJSNames(
@@ -218,6 +224,7 @@ internal struct JSClassExpansion {
         functions: instanceFunctions,
         properties: instanceProperties,
         typeName: typeName,
+        jsName: jsName,
         instanceReceiver: instanceReceiver,
         access: access,
         isOverride: !isRoot,
@@ -230,6 +237,7 @@ internal struct JSClassExpansion {
         functions: staticFunctions,
         properties: staticProperties,
         typeName: typeName,
+        jsName: jsName,
         instanceReceiver: instanceReceiver,
         access: access,
         isOverride: !isRoot,
@@ -264,13 +272,17 @@ internal struct JSClassExpansion {
 
   /// The attributes that the macro adds to a member of the class: `@concurrent` on a `@JS(.concurrent)`
   /// member, which opts it out of the JS-thread stamp and onto the concurrent pool, and
-  /// `@JavaScriptActor` on the other `@JS` members that need it.
+  /// `@JavaScriptActor` on the other `@JS` members that need it. A member written in JavaScript gets
+  /// only `@available(*, unavailable)`, so that a use in Swift is a compile error.
   static func memberAttributes(
     for member: some DeclSyntaxProtocol,
     enclosedBy declaration: some DeclGroupSyntax
   ) -> [AttributeSyntax] {
     guard memberHasJSAttribute(member) else {
       return []
+    }
+    if isScriptMember(member) {
+      return [scriptMemberUnavailableAttribute(for: member)]
     }
     if shouldStampConcurrent(on: member) {
       return ["@concurrent"]

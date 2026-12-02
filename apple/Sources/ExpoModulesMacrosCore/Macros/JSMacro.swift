@@ -309,9 +309,10 @@ private func diagnosePlacement(
   }
 }
 
-/// Reports a `@JS` member of an `@ExpoView` class that isn't an instance function. `@ExpoView` binds only those:
-/// JavaScript calls a view function on the host instance of one mounted view, and gets a promise, since the
-/// view is available only on the main thread.
+/// Reports a `@JS` member of an `@ExpoView` class that `@ExpoView` doesn't bind. It binds the instance functions,
+/// which JavaScript calls on the host instance of one mounted view and which return a promise, since the view is
+/// on the main actor, and the instance properties, which JavaScript reads and writes synchronously on the
+/// JavaScript thread (see `viewMembers(of:in:)`).
 private func diagnoseViewMemberPlacement(
   of node: AttributeSyntax,
   on declaration: some DeclSyntaxProtocol,
@@ -319,6 +320,8 @@ private func diagnoseViewMemberPlacement(
 ) {
   let message: String
   let id: String
+  var diagnosticNode = Syntax(node)
+  var fixIts: [FixIt] = []
   if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
     message =
       "A @JS member of a view can't be 'static' or 'class': JavaScript uses the members of a view on one mounted view. Make it an instance member, or move it to the module"
@@ -327,14 +330,40 @@ private func diagnoseViewMemberPlacement(
     message =
       "@JS on an initializer of a view isn't bound to JavaScript: React creates the view when it mounts the component, so JavaScript doesn't construct it. Remove @JS"
     id = "js-view-initializer"
-  } else if declaration.is(VariableDeclSyntax.self) {
-    message =
-      "A @JS property of a view isn't bound to JavaScript: JavaScript reads a property synchronously, and the view is available only on the main thread. Use a @JS function, which returns a promise"
-    id = "js-view-property"
+  } else if let varDecl = declaration.as(VariableDeclSyntax.self) {
+    if isLazy(varDecl.modifiers) {
+      message =
+        "A @JS property of a view can't be 'lazy': JavaScript reads the value from the mounted view each time, so it can't keep the first value. Use a computed property or a stored property"
+      id = "js-view-lazy-property"
+    } else if hasCachedOption(node) {
+      message =
+        "'.cached' doesn't apply to a property of a view: the value comes from the mounted view, so JavaScript reads it each time. Remove '.cached'"
+      id = "js-view-cached-property"
+    } else if let attribute = nonJavaScriptActorGlobalActorAttribute(of: varDecl) {
+      let name = attribute.attributeName.trimmedDescription
+      message =
+        "A @JS property of a view can't be isolated to '@\(name)': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@\(name)', or use a @JS function, which returns a promise"
+      id = "js-view-property-global-actor"
+      diagnosticNode = Syntax(attribute)
+      fixIts = [
+        FixIt(
+          message: JSFixItMessage("Remove '@\(name)'", id: "js-view-remove-global-actor"),
+          changes: removalChanges(of: attribute)
+        )
+      ]
+    } else {
+      return
+    }
   } else {
     return
   }
-  context.diagnose(Diagnostic(node: node, message: JSDiagnosticMessage(message, id: id, severity: .error)))
+  context.diagnose(
+    Diagnostic(
+      node: diagnosticNode,
+      message: JSDiagnosticMessage(message, id: id, severity: .error),
+      fixIts: fixIts
+    )
+  )
 }
 
 /// Reports what a `@JS` function of an `@ExpoView` class can't have. `@ExpoView` binds it as an async function

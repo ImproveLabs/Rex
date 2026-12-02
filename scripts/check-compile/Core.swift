@@ -1942,6 +1942,9 @@ extension AnyNativeView {
 @MainActor
 public enum MountedViews {
   public static var views: [Int: AnyObject] = [:]
+
+  /// The views that the synchronous properties find on the JavaScript thread. Core keeps them behind a lock.
+  public nonisolated(unsafe) static var viewsForJavaScriptThread: [Int: AnyObject] = [:]
 }
 
 /// A mounted view. It decodes from the host instance of the view, reading the tag from `__nativeTag`, and finds the
@@ -1969,6 +1972,15 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable, JavaScrip
       throw DecodingError()
     }
     return try await body(view)
+  }
+
+  /// Finds the mounted view and calls `body` with it on the current thread, for a synchronous property. Like core's,
+  /// it isn't isolated, so the binding calls the property in the isolation of the closure.
+  public func withMountedView<Result>(_ body: (View) throws -> Result) throws -> Result {
+    guard let view = MountedViews.viewsForJavaScriptThread[tag] as? View else {
+      throw DecodingError()
+    }
+    return try body(view)
   }
 }
 
@@ -2025,6 +2037,7 @@ public protocol AnyNativeSwiftUIView: AnyNativeView, SwiftUI.View {
   named(_decorateView),
   named(_assertTypesConformance)
 )
+@attached(memberAttribute)
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")

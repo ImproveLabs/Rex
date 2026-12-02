@@ -232,7 +232,7 @@ struct ExpoViewMemberTests {
       """
       @ExpoView<PlayerProps>
       final class PlayerView: ExpoNativeView {
-        @JS var isPlaying: Bool { false }
+        @JS @MainActor var isPlaying: Bool { false }
         @JS static func create() {}
         @JS(.concurrent) func load() async {}
         @JS(.withAsync("stopAsync")) func stop() {}
@@ -243,7 +243,7 @@ struct ExpoViewMemberTests {
       """,
       expandedSource: """
         final class PlayerView: ExpoNativeView {
-          var isPlaying: Bool { false }
+          @MainActor var isPlaying: Bool { false }
           static func create() {}
           func load() async {}
           func stop() {}
@@ -260,9 +260,10 @@ struct ExpoViewMemberTests {
       diagnostics: [
         DiagnosticSpec(
           message:
-            "A @JS property of a view isn't bound to JavaScript: JavaScript reads a property synchronously, and the view is available only on the main thread. Use a @JS function, which returns a promise",
+            "A @JS property of a view can't be isolated to '@MainActor': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@MainActor', or use a @JS function, which returns a promise",
           line: 3,
-          column: 3
+          column: 7,
+          fixIts: [FixItSpec(message: "Remove '@MainActor'")]
         ),
         DiagnosticSpec(
           message:
@@ -366,12 +367,210 @@ struct ExpoViewMemberTests {
   }
 
   @Test
-  func `A use of #script in a view is reported, and its function is left out`() {
+  func `A property of a view binds a synchronous accessor on the JavaScript actor`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS var position: Double {
+          positionStore.withLock { $0 }
+        }
+
+        @JS("volume") var volumeLevel: Double {
+          get { volumeStore.withLock { $0 } }
+          set { volumeStore.withLock { $0 = newValue } }
+        }
+
+        @JS nonisolated let kind = "player"
+
+        var title = "Player"
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          @JavaScriptActor var position: Double {
+            positionStore.withLock { $0 }
+          }
+          @JavaScriptActor var volumeLevel: Double {
+            get { volumeStore.withLock { $0 } }
+            set { volumeStore.withLock { $0 = newValue } }
+          }
+
+          nonisolated let kind = "player"
+
+          var title = "Player"
+
+          public typealias Props = PlayerProps
+
+          public nonisolated static var _hasJSMembers: Bool {
+            true
+          }
+
+          @JavaScriptActor
+          public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let positionDescriptor = runtime.createObject()
+            positionDescriptor.setProperty("enumerable", value: true)
+            positionDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.position
+              }
+              try Double.encode(value, into: result, in: runtime)
+            }
+            prototype.defineProperty("position", descriptor: positionDescriptor)
+            let volumeLevelDescriptor = runtime.createObject()
+            volumeLevelDescriptor.setProperty("enumerable", value: true)
+            volumeLevelDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.volumeLevel
+              }
+              try Double.encode(value, into: result, in: runtime)
+            }
+            volumeLevelDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "volume", received: arguments.count, required: 1, maximum: 1))
+              }
+              let value = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
+              try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.volumeLevel = value
+              }
+            }
+            prototype.defineProperty("volume", descriptor: volumeLevelDescriptor)
+            let kindDescriptor = runtime.createObject()
+            kindDescriptor.setProperty("enumerable", value: true)
+            kindDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.kind
+              }
+              try String.encode(value, into: result, in: runtime)
+            }
+            prototype.defineProperty("kind", descriptor: kindDescriptor)
+          }
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `A property of a view isolated to another global actor gets a fix-it that removes the attribute`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS @MainActor var title: String { "" }
+        @JS @MainActor public var subtitle: String { "" }
+        @JS
+        @UIActor
+        var label: String { "" }
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          @MainActor var title: String { "" }
+          @MainActor public var subtitle: String { "" }
+          @UIActor
+          var label: String { "" }
+
+          public typealias Props = PlayerProps
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS property of a view can't be isolated to '@MainActor': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@MainActor', or use a @JS function, which returns a promise",
+          line: 3,
+          column: 7,
+          fixIts: [FixItSpec(message: "Remove '@MainActor'")]
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS property of a view can't be isolated to '@MainActor': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@MainActor', or use a @JS function, which returns a promise",
+          line: 4,
+          column: 7,
+          fixIts: [FixItSpec(message: "Remove '@MainActor'")]
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS property of a view can't be isolated to '@UIActor': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@UIActor', or use a @JS function, which returns a promise",
+          line: 6,
+          column: 3,
+          fixIts: [FixItSpec(message: "Remove '@UIActor'")]
+        ),
+      ],
+      fixedSource: """
+        @ExpoView<PlayerProps>
+        final class PlayerView: ExpoNativeView {
+          @JS var title: String { "" }
+          @JS public var subtitle: String { "" }
+          @JS
+          var label: String { "" }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `A lazy, cached or static property of a view is reported and left out`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS lazy var title = ""
+        @JS(.cached) var subtitle: String { "" }
+        @JS static var count: Int { 0 }
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          @JavaScriptActor lazy var title = ""
+          @JavaScriptActor var subtitle: String { "" }
+          static var count: Int { 0 }
+
+          public typealias Props = PlayerProps
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS property of a view can't be 'lazy': JavaScript reads the value from the mounted view each time, so it can't keep the first value. Use a computed property or a stored property",
+          line: 3,
+          column: 3
+        ),
+        DiagnosticSpec(
+          message:
+            "'.cached' doesn't apply to a property of a view: the value comes from the mounted view, so JavaScript reads it each time. Remove '.cached'",
+          line: 4,
+          column: 3
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member of a view can't be 'static' or 'class': JavaScript uses the members of a view on one mounted view. Make it an instance member, or move it to the module",
+          line: 5,
+          column: 3
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `A use of #script in a view is reported, and its member is left out`() {
     assertExpansion(
       """
       @ExpoView<PlayerProps>
       final class PlayerView: ExpoNativeView {
         @JS func title() -> String {
+          #script("return 'Player';")
+        }
+
+        @JS var subtitle: String {
           #script("return 'Player';")
         }
 
@@ -385,6 +584,9 @@ struct ExpoViewMemberTests {
           func title() -> String {
             #script("return 'Player';")
           }
+          @JavaScriptActor var subtitle: String {
+            #script("return 'Player';")
+          }
 
           func describe() -> String {
             #script("return this.title();")
@@ -396,7 +598,7 @@ struct ExpoViewMemberTests {
         extension PlayerView: AnyNativeUIKitView {
         }
         """,
-      diagnostics: [(4, 5), (8, 5)].map { position in
+      diagnostics: [(4, 5), (8, 5), (12, 5)].map { position in
         DiagnosticSpec(
           message:
             "#script works only in a @JS member of an @ExpoModule, @SharedObject or @JSClass class: @ExpoView doesn't bind members written in JavaScript. Write the member in Swift",

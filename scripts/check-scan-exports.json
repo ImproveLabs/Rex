@@ -1482,6 +1482,65 @@
             "name": "visionOS"
           }
         ],
+        "properties": [
+          {
+            "jsName": "position",
+            "name": "position",
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "readonly": true,
+            "static": false,
+            "type": {
+              "kind": "primitive",
+              "name": "Double",
+              "typeof": "number"
+            }
+          },
+          {
+            "jsName": "status",
+            "name": "status",
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "readonly": true,
+            "static": false,
+            "type": {
+              "kind": "ref",
+              "name": "Status",
+              "refKind": "enum",
+              "typeof": "string"
+            }
+          }
+        ],
         "props": [
           {
             "defaultValue": ".high",

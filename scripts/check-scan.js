@@ -150,12 +150,20 @@ public struct PlayerViewProps {
 
 @ExpoView<PlayerViewProps>
 public final class PlayerView: ExpoNativeView {
+  @JS var position: Double {
+    return 0
+  }
+
   @JS("seekTo")
   public func seek(to time: Double, animated: Bool = false) -> Bool {
     return animated
   }
 
   @JS public func currentStatus() -> Status {
+    return .idle
+  }
+
+  @JS nonisolated var status: Status {
     return .idle
   }
 }

@@ -3,6 +3,7 @@
 
 import Core
 import SwiftUI
+import Synchronization
 
 // A UIKit view. Its `didUpdateProps(_:)` names the diff through the props type, and it must still match the
 // `AnyNativeUIKitView` requirement, so core calls it in place of the default that does nothing.
@@ -75,6 +76,29 @@ public struct ComposedSliderView: View & Sendable {
 @ExpoView<PublicProps>
 public final class PlayerView: ExpoNativeView {
   public private(set) var seeks: [Double] = []
+  private let positionStore = Mutex(0.0)
+  private let volumeStore = Mutex(1.0)
+
+  // A property, which JavaScript reads and writes synchronously on the JavaScript thread. `@ExpoView` isolates it to
+  // `@JavaScriptActor`. The view updates its value on the main actor.
+  @JS public var position: Double {
+    positionStore.withLock { $0 }
+  }
+
+  @JS("volume") public var volumeLevel: Double {
+    get { volumeStore.withLock { $0 } }
+    set { volumeStore.withLock { $0 = newValue } }
+  }
+
+  // A stored property isolated to `@JavaScriptActor`: only JavaScript uses it, so it needs no lock.
+  @JS public var title = "Player"
+
+  // A `nonisolated` property, which native code can also read on any thread.
+  @JS public nonisolated let kind = "player"
+
+  public func didSeek(to time: Double) {
+    positionStore.withLock { $0 = time }
+  }
 
   @JS public func play() {}
 

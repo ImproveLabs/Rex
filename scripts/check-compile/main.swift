@@ -278,6 +278,13 @@ func checkViewFunctions() async throws -> [String] {
     return object.storage.boundFunctions
   }
   expect(boundFunctions, ["play", "seekTo", "load", "observe", "abort"], "PlayerView boundFunctions")
+  let definedProperties = try await JavaScriptRuntime().execute {
+    let runtime = JavaScriptRuntime()
+    let object = runtime.createObject()
+    try PlayerView._decorateView(prototype: object, in: runtime)
+    return object.storage.definedProperties
+  }
+  expect(definedProperties, ["position", "volume", "title", "kind"], "PlayerView definedProperties")
   return failures
 }
 

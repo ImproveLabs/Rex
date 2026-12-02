@@ -543,6 +543,58 @@ internal struct JSProperty {
       .joined(separator: "\n")
   }
 
+  /// The statements that install the accessor of a synchronous property of a view, a property of an `@ExpoView`
+  /// class, on the object of the view's members. Like `decorateStatements(object:receiver:)`, but each accessor
+  /// decodes the JS `this` as a `NativeViewReference` and reaches the view through its `withMountedView(_:)`, which
+  /// finds the mounted view on the JavaScript thread and passes it to the closure. The property is isolated to
+  /// `@JavaScriptActor`, which `@ExpoView` adds, or `nonisolated`, so the closure reads or writes it there. A lazy or
+  /// cached property isn't bound on a view.
+  func viewDecorateStatements(object: String, typeName: String) -> String {
+    let descriptorName = derivedIdentifier(from: swiftName, suffix: "Descriptor")
+    let access = "NativeViewReference<\(typeName)>.decode(this, in: runtime).withMountedView"
+    let read = getterThrows ? "try _self.\(swiftName)" : "_self.\(swiftName)"
+    var lines: [String] = []
+
+    lines.append("let \(descriptorName) = runtime.createObject()")
+    lines.append("\(descriptorName).setProperty(\"enumerable\", value: true)")
+
+    let encode: String
+    if let valueType {
+      encode = encodeIntoSlotStatement(valueType, freeForm: freeForm, of: "value")
+    } else {
+      encode = "result.emplace(value.toJavaScriptValue(in: runtime))"
+    }
+    let getBody = """
+      let value = try \(access) { _self in
+        \(read)
+      }
+      \(encode)
+      """
+    lines.append(accessorClosure(descriptorName, "get", receiver: .view(typeName: typeName), body: getBody))
+
+    if isSettable, let valueType {
+      let decode = decodeCall(valueType, freeForm: freeForm, from: "arguments.borrowedValue(at: 0)")
+      let setBody = """
+        guard arguments.count >= 1 else {
+          throw Exceptions.ArgumentsRangeMismatch((functionName: \(key.functionNameLiteral), received: arguments.count, required: 1, maximum: 1))
+        }
+        let value = try \(decode)
+        try \(access) { _self in
+          _self.\(swiftName) = value
+        }
+        """
+      lines.append(accessorClosure(descriptorName, "set", receiver: .view(typeName: typeName), body: setBody))
+    }
+
+    lines.append("\(key.tryPrefix)\(object).defineProperty(\(key.expression), descriptor: \(descriptorName))")
+
+    return
+      lines
+      .flatMap { $0.split(separator: "\n", omittingEmptySubsequences: false) }
+      .map { "  " + $0 }
+      .joined(separator: "\n")
+  }
+
   /// The `defineLazyProperty` statement of a property whose getter caches the value. The factory returns
   /// the value for `defineLazyProperty` to encode. A type that has no `encode` of its own (one that
   /// mentions `Any` or holds a tuple, or a type that couldn't be inferred) is encoded in the factory,

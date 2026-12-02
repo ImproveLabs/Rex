@@ -280,11 +280,12 @@ extension ExportedSurface {
       },
       // The props and events are written in a `@ViewProps` struct, so their refs are looked up from it.
       // `joiningViewProps(_:)` runs first and sets the `scope` of each one to the qualified name of its
-      // struct, which is the view's `propsType` or a struct that it extends. The functions are written in the
-      // view, so their refs are looked up from it, as for a module.
+      // struct, which is the view's `propsType` or a struct that it extends. The functions and properties are
+      // written in the view, so their refs are looked up from it, as for a module.
       views: views.map { view in
         var resolved = view
         resolved.functions = view.functions.map { $0.resolvingRefs(using: index, in: view.name) }
+        resolved.properties = view.properties.map { $0.resolvingRefs(using: index, in: view.name) }
         resolved.props = view.props?.map { prop in
           var resolvedProp = prop
           resolvedProp.type = prop.type.resolvingRefs(using: index, in: prop.scope ?? view.propsType)

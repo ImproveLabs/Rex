@@ -74,12 +74,14 @@ import SwiftSyntaxMacros
 /// is the props update hook. A UIKit view that has `@JS` members also gets `_hasJSMembers` and
 /// `_decorateView(prototype:in:)`, which binds them, like `_decorateModule` and `_decorateClass` do, into the
 /// object that the React component of the view adds to the prototype chain of each host instance (see
-/// `viewMembers(of:in:)`).
+/// `viewMembers(of:in:)`). As a member attribute macro, it adds `@JavaScriptActor` to the `@JS` properties of a UIKit
+/// view, because JavaScript reads and writes them synchronously on the JavaScript thread (see
+/// `shouldStampJavaScriptActor(onViewMember:)`).
 ///
 /// `didUpdateProps` is an `AnyNativeUIKitView` requirement with a default in core, not synthesized here.
 /// It isn't an `override`: `ExpoNativeView` has no such method, because its parameter type depends on
 /// the props type.
-public struct ExpoViewMacro: MemberMacro, ExtensionMacro {
+public struct ExpoViewMacro: MemberMacro, ExtensionMacro, MemberAttributeMacro {
   public static func expansion(
     of node: AttributeSyntax,
     providingMembersOf declaration: some DeclGroupSyntax,
@@ -185,6 +187,20 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro {
       return []
     }
     return [extDecl]
+  }
+}
+
+extension ExpoViewMacro {
+  public static func expansion(
+    of node: AttributeSyntax,
+    attachedTo declaration: some DeclGroupSyntax,
+    providingAttributesFor member: some DeclSyntaxProtocol,
+    in context: some MacroExpansionContext
+  ) throws -> [AttributeSyntax] {
+    guard declaration.is(ClassDeclSyntax.self), shouldStampJavaScriptActor(onViewMember: member) else {
+      return []
+    }
+    return ["@JavaScriptActor"]
   }
 }
 

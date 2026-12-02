@@ -277,6 +277,7 @@ final class SurfaceVisitor: SyntaxVisitor {
           propsType: String(propsType.trimmedDescription.filter { $0 != "`" }),
           propsTypeLookupName: spellingWithoutGenericArguments(of: propsType),
           functions: node.is(ClassDeclSyntax.self) ? collectViewFunctions(members) : [],
+          properties: node.is(ClassDeclSyntax.self) ? collectViewProperties(members) : [],
           accessLevel: accessLevel,
           platforms: platforms,
           file: file
@@ -426,6 +427,31 @@ final class SurfaceVisitor: SyntaxVisitor {
       )
     }
     return functions
+  }
+
+  /// The `@JS` properties of an `@ExpoView` class that the macro binds as synchronous properties: the instance
+  /// properties written directly in the body, which aren't isolated to another global actor than `@JavaScriptActor`,
+  /// aren't `lazy` or `.cached` and have no `async` getter.
+  private func collectViewProperties(_ members: MemberBlockItemListSyntax) -> [ExportedProperty] {
+    var properties: [ExportedProperty] = []
+    for member in members {
+      guard let varDecl = member.decl.as(VariableDeclSyntax.self),
+        let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue),
+        !hasNonJavaScriptActorGlobalActor(varDecl.attributes),
+        !isTypeLevel(varDecl.modifiers),
+        !varDecl.modifiers.contains(where: { $0.name.tokenKind == .keyword(.lazy) }),
+        !hasOption(attribute, named: "cached", optionType: "JSOptions"),
+        !hasAsyncGetter(varDecl)
+      else {
+        continue
+      }
+      let platforms = platformResolver.platforms(of: varDecl)
+      guard !platforms.isEmpty else {
+        continue
+      }
+      properties.append(contentsOf: makeProperties(varDecl: varDecl, attribute: attribute, platforms: platforms))
+    }
+    return properties
   }
 
   /// Builds the `ExportedEvent` for an `@Event var`, applying the same checks
@@ -1178,6 +1204,17 @@ private func declaredNativeRefType(in members: MemberBlockItemListSyntax) -> Str
     return .some(nil)
   }
   return .some(value)
+}
+
+/// Whether a global actor attribute other than `@JavaScriptActor` isolates the declaration, as the macros read it:
+/// an attribute whose name ends in `Actor`. A property of a view with one isn't bound.
+private func hasNonJavaScriptActorGlobalActor(_ attributes: AttributeListSyntax) -> Bool {
+  return attributes.contains { element in
+    guard let name = element.as(AttributeSyntax.self)?.attributeName.trimmedDescription, name.hasSuffix("Actor") else {
+      return false
+    }
+    return name != "JavaScriptActor" && !name.hasSuffix(".JavaScriptActor")
+  }
 }
 
 private func isTypeLevel(_ modifiers: DeclModifierListSyntax) -> Bool {

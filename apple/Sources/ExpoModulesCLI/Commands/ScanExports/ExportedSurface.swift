@@ -566,6 +566,10 @@ struct ExportedView: Encodable, Equatable {
   /// promise, so `async` is `true` for each. A SwiftUI view has none.
   var functions: [ExportedFunction] = []
 
+  /// The `nonisolated` `@JS` properties of a UIKit view, which JavaScript reads and writes synchronously on the
+  /// ref of the view. A SwiftUI view has none.
+  var properties: [ExportedProperty] = []
+
   /// The spelled access modifier, or `nil` when none is written.
   let accessLevel: String?
 
@@ -574,7 +578,7 @@ struct ExportedView: Encodable, Equatable {
   let file: String
 
   private enum CodingKeys: String, CodingKey {
-    case name, jsName, propsType, props, events, functions, accessLevel, platforms, file
+    case name, jsName, propsType, props, events, functions, properties, accessLevel, platforms, file
   }
 }
 

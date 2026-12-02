@@ -513,6 +513,11 @@ export interface ExportedView extends ExportedAccess, ExportedAvailability {
    * promise, so `async` is `true` for each. A SwiftUI view has none.
    */
   functions: ExportedFunction[];
+  /**
+   * The `nonisolated` `@JS` properties of a UIKit view, which JavaScript reads and writes synchronously on the ref
+   * of the view. A SwiftUI view has none.
+   */
+  properties: ExportedProperty[];
   file: string;
 }
 

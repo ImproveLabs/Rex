@@ -4,45 +4,61 @@ import SwiftSyntaxMacros
 
 /// Accessor macro applied to a function-typed `var` on a module or shared object, turning it into a
 /// typed JavaScript event. A function-typed `var` can't be a stored property without an initializer,
-/// so the macro expands it into a computed getter returning a closure that dispatches by name into
-/// the `EventEmitter` `emit` overloads (core conforms both `BaseModule` and `SharedObject` to that
-/// protocol, so `self.emit` resolves on each):
+/// so the macro expands it into a computed getter returning a closure that sends the event by name
+/// through the event dispatcher of the module or the shared object:
 ///
 ///   @Event
 ///   var onProgress: (ProgressEvent) -> Void
 ///   // expands to:
 ///   var onProgress: (ProgressEvent) -> Void {
 ///     get {
-///       { [weak self] payload in self?.emit(event: "progress", payload: payload) }
+///       return { [dispatcher = self._eventDispatcher] payload in dispatcher._dispatch("progress", payload) }
 ///     }
 ///   }
 ///
-/// A no-payload event (`() -> Void`) dispatches through the dedicated `emit(event:)` overload.
-/// The JS event name defaults to the property name with the conventional `on` prefix stripped
-/// (see `defaultEventName(for:)`); `@Event("customName")` overrides it verbatim.
+/// Core gives `BaseModule` and `SharedObject` the `_eventDispatcher`, so `@Event` works in their
+/// subclasses. A class without it, such as an `@ExpoModule` class that doesn't inherit `Module`, fails
+/// with "no member '_eventDispatcher'". The closure captures only the dispatcher, which doesn't keep
+/// its emitter alive after core parts the emitter from its JavaScript object, so an author can store
+/// the closure or hand it to a delegate without extending the emitter's lifetime. A call after that
+/// is dropped: silently for a module, and with a warning that the JavaScript object is no longer
+/// associated for a shared object. The closure has one strong reference as its context, so in an
+/// optimized build creating it allocates nothing.
 ///
-/// The closure captures `self` **weakly**: it's usually invoked inline (`self.onProgress(…)`), but an
-/// author may store it or hand it to a delegate, and a strong capture would then extend the module's
-/// lifetime. After the emitter deallocates the closure silently no-ops, which matches what `emit`
-/// already does once the runtime is gone.
+/// A no-payload event (`() -> Void`) dispatches through the dedicated `_dispatch(_:)` overload. The JS
+/// event name defaults to the property name with the conventional `on` prefix stripped (see
+/// `defaultEventName(for:)`); `@Event("customName")` overrides it verbatim.
+///
+/// The payload must be `JavaScriptEncodable`. A payload that can't conform, a tuple (see
+/// `TupleConversion`) or a free-form type that holds `Any` (see `FreeFormConversion`), is passed with a
+/// closure that encodes it, as `@JS` encodes such a value. A type that holds `Any` in another shape,
+/// such as `[Int: Any]` or a tuple with a free-form element, is an error. The macro sees the type as
+/// written, so a typealias of a free-form type is checked as `JavaScriptEncodable` and fails. The
+/// dispatcher takes the payload as `sending`, so in the Swift 6 language mode a payload that isn't
+/// `Sendable` needs `sending` in the function type: `(sending [String: Any]) -> Void`. The macro warns
+/// about a free-form payload without it, which is never `Sendable`, with a Fix-It that adds it. The dispatcher encodes the
+/// payload on the JS thread, so the compiler reports a payload whose conformance is isolated to the
+/// main actor (for example, a hand-written conformance with `-default-isolation MainActor`) when the
+/// getter isn't isolated to the main actor. The conformances that `@Record` and `@Union` add are
+/// `nonisolated`.
 ///
 /// The synthesized property is deliberately **not** isolated to `@JavaScriptActor`, unlike `@JS`
-/// members: `emit` is itself non-isolated and schedules the dispatch onto the JS thread internally,
+/// members: the dispatcher is non-isolated and schedules the dispatch onto the JS thread internally,
 /// so the event is callable from any thread or isolation with no actor hop at the call site. It is
 /// also self-contained: `@ExpoModule`/`@SharedObject` don't register `@Event` members anywhere. They
 /// read the event names only to warn when two events share one (see `diagnoseEventNameCollisions`).
 ///
-/// Two options change how the event is dispatched, and each one calls its own `EventEmitter` method,
+/// Two options change how the event is dispatched, and each one calls its own dispatcher method,
 /// which is callable from any thread as well:
-/// - `@Event(.inline)` calls `emitInline`: on the JS thread the listeners run before the call
-///   returns; on any other thread the event is scheduled, the same as `emit`. It never blocks.
-/// - `@Event(.blocking)` calls `emitBlocking`: the listeners run before the call returns on any
+/// - `@Event(.inline)` calls `_dispatchInline`: on the JS thread the listeners run before the call
+///   returns; on any other thread the event is scheduled, the same as `_dispatch`. It never blocks.
+/// - `@Event(.blocking)` calls `_dispatchBlocking`: the listeners run before the call returns on any
 ///   thread, so a call from another thread blocks until the JS thread runs them.
 ///
-/// As a **peer**, the macro emits a never-called conformance assertion (see
-/// `TypeConformanceAssertion.swift`) checking that the payload type is JS-convertible and that the
-/// enclosing type conforms to `EventEmitter`, so both failure modes surface as clear conformance
-/// errors on the user's own declaration.
+/// As a **peer**, when the payload type needs a check, the macro emits a never-called conformance
+/// assertion (see `TypeConformanceAssertion.swift`) checking that it is `JavaScriptEncodable`, so a
+/// payload that can't be sent fails with a clear conformance error on the user's own declaration. An
+/// event without a payload, or with a known-conforming primitive or a free-form payload, gets no peer.
 public struct EventMacro: AccessorMacro {
   public static func expansion(
     of node: AttributeSyntax,
@@ -50,29 +66,82 @@ public struct EventMacro: AccessorMacro {
     in context: some MacroExpansionContext
   ) throws -> [AccessorDeclSyntax] {
     let event = try validatedEvent(of: node, on: declaration)
+    if let warning = notSendingFreeFormPayloadWarning(for: event) {
+      context.diagnose(warning)
+    }
     // The closure's parameter and return types are inferred from the property's declared type
     // through the getter, so the body never has to spell the payload type. The dispatch option
-    // picks the `EventEmitter` method. A payload that holds a tuple can't conform to the payload
-    // protocols, so it's passed with a closure that encodes it.
-    let emitMethod = event.dispatch.emitMethod
+    // picks the dispatcher method. A payload that can't conform to `JavaScriptEncodable` is passed
+    // with a closure that encodes it into the slot.
+    let method = event.dispatch.dispatchMethod
+    let jsName = "\"\(event.jsName)\""
+    let capture = "[dispatcher = self._eventDispatcher]"
     let closure: String
-    if let tuple = event.payloadType.flatMap({ tupleConversion(of: $0) }) {
-      let encode = encoderClosure(encoding: tuple.encodeCall(of: "value", into: "slot"))
-      closure =
-        "{ [weak self] payload in self?.\(emitMethod)(event: \"\(event.jsName)\", payload: payload, encode: \(encode)) }"
+    if let encode = event.payloadType.flatMap(encoderClosure(forPayload:)) {
+      closure = "{ \(capture) payload in dispatcher.\(method)(\(jsName), payload, encode: \(encode)) }"
     } else if event.hasPayload {
-      closure = "{ [weak self] payload in self?.\(emitMethod)(event: \"\(event.jsName)\", payload: payload) }"
+      closure = "{ \(capture) payload in dispatcher.\(method)(\(jsName), payload) }"
     } else {
-      closure = "{ [weak self] in self?.\(emitMethod)(event: \"\(event.jsName)\") }"
+      closure = "{ \(capture) in dispatcher.\(method)(\(jsName)) }"
     }
     return [
       """
       get {
-        \(raw: closure)
+        return \(raw: closure)
       }
       """
     ]
   }
+}
+
+/// The warning for a free-form payload that isn't `sending`. A type that holds `Any` isn't `Sendable`,
+/// and the dispatcher takes the payload as `sending`, so in the Swift 6 language mode the closure
+/// parameter can't be sent unless the function type marks it `sending`. The Fix-It adds `sending` when
+/// the type has no other specifier, which `sending` might not combine with. The accessor expansion
+/// reports it, so it's reported once.
+private func notSendingFreeFormPayloadWarning(for event: EventMember) -> Diagnostic? {
+  guard let parameterType = event.payloadParameterType, let payloadType = event.payloadType,
+    !event.payloadSpecifiers.contains("sending"),
+    freeFormConversion(of: TypeSyntax(stringLiteral: payloadType)) != nil
+  else {
+    return nil
+  }
+  let message = EventDiagnosticMessage(
+    "@Event payload '\(payloadType)' isn't Sendable, so in the Swift 6 language mode the event can send it to JavaScript only as 'sending'. Write the type as 'sending \(payloadType)'",
+    id: "event-free-form-not-sending",
+    severity: .warning
+  )
+  guard event.payloadSpecifiers.isEmpty else {
+    return Diagnostic(node: parameterType, message: message)
+  }
+  let sendingType = TypeSyntax(
+    AttributedTypeSyntax(
+      specifiers: [
+        .simpleTypeSpecifier(SimpleTypeSpecifierSyntax(specifier: .keyword(.sending, trailingTrivia: .space)))
+      ],
+      baseType: parameterType.trimmed
+    )
+  )
+  .with(\.leadingTrivia, parameterType.leadingTrivia)
+  .with(\.trailingTrivia, parameterType.trailingTrivia)
+  let fixIt = FixIt(
+    message: EventFixItMessage("Add 'sending'", id: "event-add-sending"),
+    changes: [.replace(oldNode: Syntax(parameterType), newNode: Syntax(sendingType))]
+  )
+  return Diagnostic(node: parameterType, message: message, fixIts: [fixIt])
+}
+
+/// The closure that encodes a payload of `type` into a slot, for a payload that can't conform to
+/// `JavaScriptEncodable`: a tuple, through the tuple methods, or a free-form type that holds `Any`,
+/// through the free-form methods. `nil` for any other type, which the dispatcher encodes itself.
+private func encoderClosure(forPayload type: String) -> String? {
+  if let tuple = tupleConversion(of: type) {
+    return encoderClosure(encoding: tuple.encodeCall(of: "value", into: "slot"))
+  }
+  if let freeForm = freeFormConversion(of: TypeSyntax(stringLiteral: type)) {
+    return "{ value, slot, runtime in slot.emplace(try \(freeForm.encodeExpression(of: "value"))) }"
+  }
+  return nil
 }
 
 extension EventMacro: PeerMacro {
@@ -83,38 +152,35 @@ extension EventMacro: PeerMacro {
   ) throws -> [DeclSyntax] {
     // Diagnostics are owned by the accessor expansion; an invalid declaration silently emits no
     // peer here so each error is reported once.
-    guard let event = try? validatedEvent(of: node, on: declaration) else {
+    guard let event = try? validatedEvent(of: node, on: declaration), let payloadType = event.payloadType else {
       return []
     }
-    // One nested helper asserts everything in a single call: the payload type is JS-convertible
-    // (the first parameter, dropped for no-payload events and known-conforming primitives) and the
-    // enclosing type can emit (the last parameter, always present since any `@Event` dispatches
-    // through `self.emit`). Named after the member so the member shows up in either diagnostic,
-    // and asserting the enclosing type by its spelled name so the conformance error names the
-    // user's type rather than 'Self'.
-    //
-    // A payload that holds a tuple is encoded element by element (see `TupleConversion`), so the types
-    // in it are asserted `JavaScriptEncodable`, which the encode closure needs, in its place.
-    // `emitInline` and `emitBlocking` take only `JavaScriptEncodable` payloads, so with those options
-    // the payload is asserted `JavaScriptEncodable` too.
+    // One nested helper asserts that the payload type is `JavaScriptEncodable`, named after the
+    // member so the member shows up in the diagnostic. A free-form payload is encoded by its closure,
+    // and a known-conforming primitive needs no assertion. A payload that holds a tuple is encoded
+    // element by element (see `TupleConversion`), so the types in it are asserted in its place.
+    // `_dispatchInline` and `_dispatchBlocking` also take a payload that isn't `Copyable`, so with
+    // those options, and for the element types of a tuple, the assertion allows one. The scheduled
+    // `_dispatch(_:_:)` takes only a `Copyable` payload.
     let name = event.swiftName
-    let tupleElementTypes = event.payloadType.flatMap { tupleConversion(of: $0)?.conformingTypes }
-    let usesEncodable = tupleElementTypes != nil || event.dispatch != .scheduled
-    let payloadConstraint = usesEncodable ? javaScriptEncodableProtocolName : jsConvertibleProtocolName
-    let payloadMetatypeConstraint =
-      usesEncodable ? "\(javaScriptEncodableProtocolName) & ~Copyable" : jsConvertibleProtocolName
-    let payloads =
-      tupleElementTypes.map {
-        distinctAssertableTypes($0, constraint: payloadConstraint, skipFreeForm: !usesEncodable)
-      }
-      ?? event.payloadType.flatMap {
-        assertableBoundaryType($0, constraint: payloadConstraint, skipFreeForm: !usesEncodable)
-      }.map { [$0] } ?? []
-    let owner = enclosingTypeName(in: context) ?? "Self"
-    let emitterParameter = opaqueMetatypeParameter(constraint: eventEmitterProtocolName)
-    let payloadParameters = payloads.map { _ in opaqueMetatypeParameter(constraint: payloadMetatypeConstraint) }
-    let helper = "func \(name)(\((payloadParameters + [emitterParameter]).joined(separator: ", "))) {}"
-    let call = "\(name)(\((payloads + [owner]).map { "\($0).self" }.joined(separator: ", ")))"
+    let tupleElementTypes = tupleConversion(of: payloadType)?.conformingTypes
+    let payloads: [String]
+    if let tupleElementTypes {
+      payloads = distinctAssertableTypes(tupleElementTypes, constraint: javaScriptEncodableProtocolName)
+    } else if freeFormConversion(of: TypeSyntax(stringLiteral: payloadType)) != nil {
+      payloads = []
+    } else {
+      payloads = assertableBoundaryType(payloadType, constraint: javaScriptEncodableProtocolName).map { [$0] } ?? []
+    }
+    guard !payloads.isEmpty else {
+      return []
+    }
+    let allowsNonCopyable = tupleElementTypes != nil || event.dispatch != .scheduled
+    let constraint =
+      allowsNonCopyable ? "\(javaScriptEncodableProtocolName) & ~Copyable" : javaScriptEncodableProtocolName
+    let parameters = payloads.map { _ in opaqueMetatypeParameter(constraint: constraint) }
+    let helper = "func \(name)(\(parameters.joined(separator: ", "))) {}"
+    let call = "\(name)(\(payloads.map { "\($0).self" }.joined(separator: ", ")))"
     let peerName = derivedIdentifier(from: name, prefix: "_assertTypesConformance_")
     return [
       """
@@ -133,8 +199,12 @@ extension EventMacro: PeerMacro {
 private struct EventMember {
   let swiftName: String
   let jsName: String
-  /// The payload type as written, or `nil` for a no-payload `() -> Void` event.
+  /// The payload type as written, without its specifiers, or `nil` for a no-payload `() -> Void` event.
   let payloadType: String?
+  /// The payload parameter's type in the declaration, with its specifiers.
+  let payloadParameterType: TypeSyntax?
+  /// The specifiers written before the payload type, such as `sending`.
+  let payloadSpecifiers: [String]
   /// How the event is dispatched, from the `.inline` or `.blocking` option.
   let dispatch: EventDispatch
 
@@ -206,6 +276,8 @@ private func validatedEvent(
     )
   }
   let payloadType: String?
+  var payloadParameterType: TypeSyntax? = nil
+  var payloadSpecifiers: [String] = []
   if let parameter = functionType.parameters.first {
     if parameter.ellipsis != nil {
       throw DiagnosticsError(diagnostics: [
@@ -242,7 +314,21 @@ private func validatedEvent(
         )
       ])
     }
+    // A type that holds `Any` converts only in the shapes of the free-form methods, as for `@JS`.
+    if isUnconvertibleFreeFormType(specified.type) {
+      throw DiagnosticsError(diagnostics: [
+        Diagnostic(
+          node: parameter.type,
+          message: EventDiagnosticMessage(
+            "@Event payload can't be '\(specified.type.trimmedDescription)': a type holding 'Any' converts to JavaScript only when it's built from 'Any', arrays, String-keyed dictionaries and optionals. Use one of those shapes, such as '[String: Any]', or a @Record",
+            id: "event-free-form-unsupported"
+          )
+        )
+      ])
+    }
     payloadType = specified.type.trimmedDescription
+    payloadParameterType = parameter.type
+    payloadSpecifiers = specified.specifiers
   } else {
     payloadType = nil
   }
@@ -254,6 +340,8 @@ private func validatedEvent(
     swiftName: swiftName,
     jsName: jsNameArgument(of: node) ?? swiftStringLiteralContent(defaultEventName(for: withoutBackticks(swiftName))),
     payloadType: payloadType,
+    payloadParameterType: payloadParameterType,
+    payloadSpecifiers: payloadSpecifiers,
     dispatch: dispatch
   )
 }
@@ -309,14 +397,15 @@ private enum EventDispatch {
   case inline
   case blocking
 
-  var emitMethod: String {
+  /// The method of the event dispatcher that sends the event.
+  var dispatchMethod: String {
     switch self {
     case .scheduled:
-      return "emit"
+      return "_dispatch"
     case .inline:
-      return "emitInline"
+      return "_dispatchInline"
     case .blocking:
-      return "emitBlocking"
+      return "_dispatchBlocking"
     }
   }
 }
@@ -528,11 +617,12 @@ private func returnTypeDiagnostic(for returnType: TypeSyntax) -> DiagnosticsErro
 private struct EventDiagnosticMessage: ExpoDiagnosticMessage {
   let message: String
   let id: String
-  let severity: DiagnosticSeverity = .error
+  let severity: DiagnosticSeverity
 
-  init(_ message: String, id: String) {
+  init(_ message: String, id: String, severity: DiagnosticSeverity = .error) {
     self.message = message
     self.id = id
+    self.severity = severity
   }
 }
 
@@ -547,37 +637,6 @@ private struct EventFixItMessage: FixItMessage {
 }
 
 // MARK: - Declaration shape helpers
-
-/// The spelled name of the innermost type declaration enclosing the macro, read from the lexical
-/// context, so the emitter assertion can name the user's type in the conformance diagnostic
-/// ("requires that 'MyModule' conform to 'EventEmitter'" instead of "'Self'"). Returns `nil` (the
-/// caller falls back to `Self`) when there's no enclosing type, or when it's a generic type
-/// declaration: `Foo.self` isn't valid for an unbound generic, while `Self` works anywhere. An
-/// extension can't be detected as generic syntactically (see the extension case below).
-private func enclosingTypeName(in context: some MacroExpansionContext) -> String? {
-  for scope in context.lexicalContext {
-    if let classDecl = scope.as(ClassDeclSyntax.self) {
-      return classDecl.genericParameterClause == nil ? classDecl.name.text : nil
-    }
-    if let structDecl = scope.as(StructDeclSyntax.self) {
-      return structDecl.genericParameterClause == nil ? structDecl.name.text : nil
-    }
-    if let actorDecl = scope.as(ActorDeclSyntax.self) {
-      return actorDecl.genericParameterClause == nil ? actorDecl.name.text : nil
-    }
-    if let extensionDecl = scope.as(ExtensionDeclSyntax.self) {
-      // An extension carries no generic-parameter clause of its own, so a bare extended type
-      // (`extension Box`) is indistinguishable from a non-generic one (`extension Foo`); both read
-      // as a plain identifier here. A written bound form (`extension Box<Int>`) is valid as `.self`,
-      // and the common non-generic case keeps its spelled name in the diagnostic. The unguarded gap
-      // is `extension <Generic>` with the parameters omitted, where the spelled name is an unbound
-      // generic invalid as `.self`; events on generic types in an extension are rare enough that the
-      // resulting compile error is an acceptable price for naming the user's type everywhere else.
-      return extensionDecl.extendedType.trimmedDescription
-    }
-  }
-  return nil
-}
 
 private func isTypeLevelModifier(_ modifier: DeclModifierSyntax) -> Bool {
   return modifier.name.tokenKind == .keyword(.static) || modifier.name.tokenKind == .keyword(.class)

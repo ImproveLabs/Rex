@@ -671,25 +671,42 @@ func checkModules() throws -> [String] {
   subclassModule.onCustom(.text("ok"))
   subclassModule.onRange((start: 1, end: 2))
   subclassModule.onNonCopyable(NonCopyablePayload())
+  subclassModule.onInfo(["count": 3])
+  subclassModule.onItems(nil)
   expect(
     appContext.emittedEvents,
     [
-      "emit:ping",
-      "emit:progress:42",
-      "emit:options:OptionalDefaultsRecord(limit: Optional(5), note: nil, tag: nil, retries: 1, observerCount: 0)",
-      "inline:customEvent",
-      "blocking:range",
-      "inline:nonCopyable",
+      "dispatch:ping",
+      "dispatch:progress:42",
+      "dispatch:options:OptionalDefaultsRecord(limit: Optional(5), note: nil, tag: nil, retries: 1, observerCount: 0)",
+      "dispatchInline:customEvent",
+      "dispatchBlocking:range",
+      "dispatchInline:nonCopyable",
+      "dispatch:info:[\"count\": 3]",
+      "dispatchBlocking:items",
     ],
     "SubclassModule emittedEvents"
   )
+
+  // The closure of an event captures the event dispatcher, not the module, so storing it doesn't keep the module alive.
+  appContext.emittedEvents.removeAll()
+  weak var releasedModule: SubclassModule?
+  let storedPing: () -> Void
+  do {
+    let module = SubclassModule(appContext: appContext)
+    releasedModule = module
+    storedPing = module.onPing
+  }
+  storedPing()
+  expect(releasedModule == nil, true, "SubclassModule released while its event closure is stored")
+  expect(appContext.emittedEvents, [], "Events of a released SubclassModule")
 
   appContext.emittedEvents.removeAll()
   let emitter = EmitterObject()
   emitter.appContext = appContext
   emitter.onChange(7)
   emitter.onDone()
-  expect(appContext.emittedEvents, ["emit:change:7", "inline:done"], "EmitterObject emittedEvents")
+  expect(appContext.emittedEvents, ["dispatch:change:7", "dispatchInline:done"], "EmitterObject emittedEvents")
   return failures
 }
 

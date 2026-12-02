@@ -55,16 +55,10 @@ struct JSNameLiteralTests {
           func read() -> Int { 0 }
           var onChange: () -> Void {
             get {
-              { [weak self] in
-                self?.emit(event: "on\"Change")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatch("on\"Change")
               }
             }
-          }
-
-          private func _assertTypesConformance_onChange() {
-            func onChange(_: (some EventEmitter).Type) {
-            }
-            onChange(Files.self)
           }
 
           nonisolated public static let _jsName = "My\"Module"

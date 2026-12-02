@@ -3,9 +3,11 @@
 
 import Core
 
-// A `~Copyable` payload for `@Event(.inline)` compile checks.
-public struct NonCopyablePayload: ~Copyable, Sendable, JavaScriptEncodable {
-  nonisolated public init() {}
+// A `~Copyable` payload for `@Event(.inline)` compile checks. It's `nonisolated`, so its conformance to
+// `JavaScriptEncodable` isn't isolated to the main actor with `-default-isolation MainActor`: the event dispatcher
+// encodes the payload on the JavaScript thread.
+nonisolated public struct NonCopyablePayload: ~Copyable, Sendable, JavaScriptEncodable {
+  public init() {}
 
   @JavaScriptActor
   public static func encode(
@@ -162,6 +164,13 @@ public final class SubclassModule: Module, @unchecked Sendable {
 
   @Event(.inline)
   public var onNonCopyable: (consuming NonCopyablePayload) -> Void
+
+  // Free-form payloads, which aren't `Sendable`, so the Swift 6 language mode needs them `sending`.
+  @Event
+  public var onInfo: (sending [String: Any]) -> Void
+
+  @Event(.blocking)
+  public var onItems: (sending [Any]?) -> Void
 
   @JS
   public func echo(_ value: PayloadUnion) -> PayloadUnion {

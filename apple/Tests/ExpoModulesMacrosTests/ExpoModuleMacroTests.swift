@@ -2785,29 +2785,17 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           var onTick: () -> Void {
             get {
-              { [weak self] in
-                self?.emitBlocking(event: "tick")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatchBlocking("tick")
               }
             }
-          }
-
-          private func _assertTypesConformance_onTick() {
-            func onTick(_: (some EventEmitter).Type) {
-            }
-            onTick(MyModule.self)
           }
           var onReady: () -> Void {
             get {
-              { [weak self] in
-                self?.emit(event: "ready")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatch("ready")
               }
             }
-          }
-
-          private func _assertTypesConformance_onReady() {
-            func onReady(_: (some EventEmitter).Type) {
-            }
-            onReady(MyModule.self)
           }
 
           nonisolated public static let _jsName = "MyModule"
@@ -4189,16 +4177,10 @@ struct ExpoModuleMacroTests {
           var `class`: Int = 1
           var `onClass`: () -> Void {
             get {
-              { [weak self] in
-                self?.emit(event: "class")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatch("class")
               }
             }
-          }
-
-          private func `_assertTypesConformance_onClass`() {
-            func `onClass`(_: (some EventEmitter).Type) {
-            }
-            `onClass`(MyModule.self)
           }
 
           nonisolated public static let _jsName = "MyModule"
@@ -4476,29 +4458,17 @@ struct ExpoModuleMacroTests {
         public final class MyModule: Module {
           var onProgress: () -> Void {
             get {
-              { [weak self] in
-                self?.emit(event: "progress")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatch("progress")
               }
             }
-          }
-
-          private func _assertTypesConformance_onProgress() {
-            func onProgress(_: (some EventEmitter).Type) {
-            }
-            onProgress(MyModule.self)
           }
           var progress: () -> Void {
             get {
-              { [weak self] in
-                self?.emit(event: "progress")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatch("progress")
               }
             }
-          }
-
-          private func _assertTypesConformance_progress() {
-            func progress(_: (some EventEmitter).Type) {
-            }
-            progress(MyModule.self)
           }
 
           nonisolated public static let _jsName = "MyModule"

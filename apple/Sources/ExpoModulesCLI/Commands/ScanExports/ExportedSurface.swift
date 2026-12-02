@@ -253,8 +253,8 @@ struct ExportedEvent: Encodable, Equatable {
 
   var platforms: [ExportedPlatform]
 
-  /// The `name` of the `@SharedObject` or `@JSClass` superclass that declares the event, or `nil` for an
-  /// event of the type itself. Set on the events that a class inherits (see
+  /// The `name` of the `@SharedObject` superclass that declares the event, or `nil` for an event of the
+  /// type itself. Set on the events that a class inherits (see
   /// `ExportedSurface.mergingInheritedMembers(through:)`).
   var inheritedFrom: String? = nil
 

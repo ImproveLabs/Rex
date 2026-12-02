@@ -1,3 +1,4 @@
+import ExpoModulesMacrosCore
 import SwiftParser
 import SwiftSyntax
 
@@ -496,6 +497,7 @@ final class SurfaceVisitor: SyntaxVisitor {
     }
     if let parameter = functionType.parameters.first,
       parameter.ellipsis != nil || containsFunctionType(parameter.type)
+        || isUnconvertibleFreeFormType(withoutSpecifiers(parameter.type))
     {
       return nil
     }
@@ -990,6 +992,15 @@ private func underlyingFunctionType(of type: TypeSyntax?) -> FunctionTypeSyntax?
     return underlyingFunctionType(of: element.type)
   }
   return type.as(FunctionTypeSyntax.self)
+}
+
+/// The type without the specifiers written before it (`sending`, `consuming`), as `SpecifiedType` in the
+/// macros gives it.
+private func withoutSpecifiers(_ type: TypeSyntax) -> TypeSyntax {
+  guard let attributed = type.as(AttributedTypeSyntax.self), !attributed.specifiers.isEmpty else {
+    return type
+  }
+  return attributed.attributes.isEmpty ? attributed.baseType : TypeSyntax(attributed.with(\.specifiers, []))
 }
 
 /// True when a parameter takes the JavaScript runtime: its type, without specifiers such as `borrowing`,

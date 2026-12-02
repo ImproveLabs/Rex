@@ -1005,9 +1005,9 @@ struct JSClassMacroTests {
   }
 
   @Test
-  func `An @Event member asserts that the class is an EventEmitter, which a plain class isn't`() {
-    // The assertion fails to compile in a `@JSClass` class, so the build reports the event on its own
-    // declaration.
+  func `An @Event member reads the event dispatcher, which a plain class doesn't have`() {
+    // `self._eventDispatcher` fails to compile in a `@JSClass` class, so the build reports the event on
+    // its own declaration.
     assertExpansion(
       """
       @JSClass
@@ -1025,16 +1025,10 @@ struct JSClassMacroTests {
           init() {}
           var onTick: () -> Void {
             get {
-              { [weak self] in
-                self?.emit(event: "tick")
+              return { [dispatcher = self._eventDispatcher] in
+                dispatcher._dispatch("tick")
               }
             }
-          }
-
-          private func _assertTypesConformance_onTick() {
-            func onTick(_: (some EventEmitter).Type) {
-            }
-            onTick(Clock.self)
           }
 
           nonisolated public class var _jsName: String {

@@ -1,10 +1,6 @@
 import SwiftSyntax
 import SwiftSyntaxBuilder
 
-/// The protocol of the 1.0 dynamic-type API (`getDynamicType()`). `@Event` asserts payload types
-/// against it.
-internal let jsConvertibleProtocolName = "AnyArgument"
-
 /// The constraint a `@JS` boundary type must satisfy, by direction: an argument (and a settable
 /// property's incoming value) is decoded, so it must be `JavaScriptDecodable`; a return value (and a
 /// property's outgoing value) is encoded, so it must be `JavaScriptEncodable`. Asserting each
@@ -18,11 +14,6 @@ internal let javaScriptEncodableProtocolName = "JavaScriptEncodable"
 /// decodes and encodes each property, and a union decodes by trying each payload's `decode` and
 /// encodes through the matching payload's `encode`, so both convert in both directions.
 internal let javaScriptCodableProtocolName = "JavaScriptDecodable & JavaScriptEncodable"
-
-/// The protocol a type must conform to for `self.emit(event:…)` to resolve; core conforms
-/// `BaseModule` and `SharedObject` to it. Asserted by `@Event` so attaching it to a type that can't
-/// emit fails with a conformance diagnostic instead of an opaque "no member 'emit'" error.
-internal let eventEmitterProtocolName = "EventEmitter"
 
 /// Types we never assert because they're statically known to conform: the JS primitives. Asserting
 /// them would only add noise to the expansion. `isKnownConforming` extends this to the containers built
@@ -223,18 +214,13 @@ internal func typeIdentifierTokens(in types: [String]) -> Set<String> {
 /// The type to assert against `constraint` for a boundary type as written, or `nil` when nothing needs
 /// asserting: an exactly-free-form type (converted through the `JavaScriptValue` free-form methods) and
 /// a type known to conform (see `isKnownConforming`) both return `nil`; everything else is unwrapped of
-/// trailing optionals and asserted. Shared with `@Event`, where an *optional* free-form type
-/// (`[String: Any]?`) is kept and asserted for a clean diagnostic. `@JS` leaves out every type that
-/// mentions `Any` before it gets here.
-internal func assertableBoundaryType(
-  _ type: String,
-  constraint: String,
-  skipFreeForm: Bool = true
-) -> String? {
-  if skipFreeForm, isFreeFormBoundaryType(type) {
+/// trailing optionals and asserted. `@JS` and `@Event` leave out every free-form type that the
+/// free-form methods convert before it gets here.
+internal func assertableBoundaryType(_ type: String, constraint: String) -> String? {
+  if isFreeFormBoundaryType(type) {
     return nil
   }
-  guard !isKnownConforming(TypeSyntax(stringLiteral: type), setsConform: setsConform(to: constraint)) else {
+  guard !isKnownConforming(TypeSyntax(stringLiteral: type)) else {
     return nil
   }
   return unwrappedOptional(type)
@@ -242,28 +228,19 @@ internal func assertableBoundaryType(
 
 /// True when `type` is known to conform without an assertion: a JS primitive, or an optional, array,
 /// `String`-keyed dictionary or set of such a type, at any depth (`[[Int]]`, `[String: [Double]]?`,
-/// `Set<String>`). Each of these containers conforms whenever its element does. A set counts only when
-/// `setsConform` is true. Anything else, such as a dictionary with another key type, returns `false`.
-private func isKnownConforming(_ type: TypeSyntax, setsConform: Bool) -> Bool {
+/// `Set<String>`). Each of these containers conforms whenever its element does. Anything else, such as
+/// a dictionary with another key type, returns `false`.
+private func isKnownConforming(_ type: TypeSyntax) -> Bool {
   let type = withoutParentheses(type)
   if let identifier = type.as(IdentifierTypeSyntax.self), identifier.genericArgumentClause == nil {
     return knownConformingPrimitives.contains(identifier.name.text)
   }
-  if let element = optionalWrappedType(type) ?? arrayElementType(type) ?? stringKeyedDictionaryValueType(type) {
-    return isKnownConforming(element, setsConform: setsConform)
-  }
-  if setsConform, let element = setElementType(type) {
-    return isKnownConforming(element, setsConform: setsConform)
+  if let element = optionalWrappedType(type) ?? arrayElementType(type) ?? stringKeyedDictionaryValueType(type)
+    ?? setElementType(type)
+  {
+    return isKnownConforming(element)
   }
   return false
-}
-
-/// True when `Set` conforms to `constraint`. Core conforms it to the JS codable protocols but not to
-/// `AnyArgument`.
-private func setsConform(to constraint: String) -> Bool {
-  return !constraint.split(separator: "&").contains { protocolName in
-    protocolName.filter { !$0.isWhitespace } == jsConvertibleProtocolName
-  }
 }
 
 /// An unlabeled parameter that takes the metatype of any type satisfying `constraint`, for an
@@ -278,16 +255,12 @@ internal func opaqueMetatypeParameter(constraint: String) -> String {
 /// `assertableBoundaryType` (which drops what needs no assertion) and deduping in first-seen order. A
 /// type that holds a tuple converts element by element (see `TupleConversion`), so the types in it that
 /// convert through their own `decode` / `encode` are asserted in its place.
-internal func distinctAssertableTypes(
-  _ types: [String],
-  constraint: String,
-  skipFreeForm: Bool = true
-) -> [String] {
+internal func distinctAssertableTypes(_ types: [String], constraint: String) -> [String] {
   var seen: Set<String> = []
   var distinct: [String] = []
   let assertable = types.flatMap { type in
     let elementTypes = tupleConversion(of: type)?.conformingTypes ?? [type]
-    return elementTypes.compactMap { assertableBoundaryType($0, constraint: constraint, skipFreeForm: skipFreeForm) }
+    return elementTypes.compactMap { assertableBoundaryType($0, constraint: constraint) }
   }
   for type in assertable where seen.insert(type).inserted {
     distinct.append(type)
@@ -297,8 +270,8 @@ internal func distinctAssertableTypes(
 
 /// Strips every trailing optional marker (`?`/`!`), including through surrounding parentheses such as
 /// `(T!)` or `(T?)?`, so the assertion targets the core wrapped type and formats it for metatype
-/// position (`any P` -> `(any P)`). `Optional<W>: AnyArgument` holds exactly when `W: AnyArgument`
-/// (and `T!` is just `T?`), so each layer is conformance-equivalent to its wrapped type. Only sugar
+/// position (`any P` -> `(any P)`). `Optional<W>` conforms to each JS codable protocol exactly when
+/// `W` does (and `T!` is just `T?`), so each layer is conformance-equivalent to its wrapped type. Only sugar
 /// markers are stripped, so `[Int?]` keeps its inner `?`; a longhand `Optional<W>` isn't peeled but is
 /// still asserted whole, which remains correct.
 private func unwrappedOptional(_ type: String) -> String {

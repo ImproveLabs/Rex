@@ -118,6 +118,14 @@ internal func mentionsFreeFormAny(_ type: TypeSyntax) -> Bool {
   return finder.found
 }
 
+/// True when a type holds `Any` in a shape the free-form methods can't convert (`[Int: Any]`,
+/// `Set<[String: Any]>`, a tuple with a free-form element). `@Event` rejects such a payload, and
+/// `scan-exports` leaves out such an event, so it's public for the scanner. Pass the type without
+/// specifiers such as `sending`.
+public func isUnconvertibleFreeFormType(_ type: TypeSyntax) -> Bool {
+  return mentionsFreeFormAny(type) && !isConvertibleFreeFormType(type)
+}
+
 /// True when a type mentioning `Any` is built only from `Any`, arrays, `String`-keyed dictionaries and
 /// optionals, in any nesting (`[String: [Any]]?`, `[[String: Any]]`, …). Those are the only shapes the
 /// free-form conversions produce and accept, so any other type holding `Any` (`[Int: Any]`,

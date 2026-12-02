@@ -159,9 +159,9 @@ struct MacroScannerParityTests {
         #expect(definesNormal || definesLazy)
       }
       #expect(module.events.map(\.jsName) == ["statusChange", "tick", "flush"])
-      #expect(expandedSource.contains("self?.emit(event: \"statusChange\""))
-      #expect(expandedSource.contains("self?.emitInline(event: \"tick\""))
-      #expect(expandedSource.contains("self?.emitBlocking(event: \"flush\""))
+      #expect(expandedSource.contains("dispatcher._dispatch(\"statusChange\""))
+      #expect(expandedSource.contains("dispatcher._dispatchInline(\"tick\""))
+      #expect(expandedSource.contains("dispatcher._dispatchBlocking(\"flush\""))
       #expect(module.classes.map(\.jsName) == ["JSCache", "JSShape"])
 
       // `@SharedObject` and `@JSClass`: JS name and members match expanded hooks.
@@ -274,6 +274,9 @@ struct MacroScannerParityTests {
 
         @Event
         var variadicEvent: (Int...) -> Void
+
+        @Event
+        var intKeyedEvent: (sending [Int: Any]) -> Void
       }
 
       @SharedObject
@@ -296,7 +299,7 @@ struct MacroScannerParityTests {
       let errors = expandedFile.diagnostics.filter { $0.severity == .error }
       let errorIDs = errors.compactMap(\.id)
       // Every invalid construct above triggers a macro error diagnostic.
-      #expect(errors.count == 19)
+      #expect(errors.count == 20)
       #expect(errors.contains { $0.message.contains("@ExpoModule can only be applied to a class") })
       #expect(errors.contains { $0.message.contains("@SharedObject can only be applied to a class") })
       #expect(errors.contains { $0.message.contains("@ExpoView requires its props type") })
@@ -315,6 +318,7 @@ struct MacroScannerParityTests {
           "event-closure-payload",
           "event-async-closure",
           "event-variadic-payload",
+          "event-free-form-unsupported",
           "js-failable-initializer",
           "js-async-initializer",
           "js-generic-member",

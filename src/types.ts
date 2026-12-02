@@ -296,8 +296,8 @@ export interface ExportedEvent extends ExportedAccess, ExportedAvailability {
   /** How the event is dispatched: the default `scheduled`, or the `.inline` or `.blocking` option. */
   dispatch: 'scheduled' | 'inline' | 'blocking';
   /**
-   * The `name` of the `@SharedObject` or `@JSClass` superclass that declares the event. Present only on
-   * the events that a class inherits.
+   * The `name` of the `@SharedObject` superclass that declares the event. Present only on the events
+   * that a class inherits.
    */
   inheritedFrom?: string;
 }

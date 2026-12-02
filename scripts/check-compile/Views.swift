@@ -120,4 +120,27 @@ public final class PlayerView: ExpoNativeView {
   @JS public func abort() -> Never {
     fatalError("unreachable")
   }
+
+  // A `nonisolated` function, which JavaScript calls synchronously on the JavaScript thread. It can use the state of
+  // the view that is safe there, such as the mutex of `position`.
+  @JS public nonisolated func currentPosition() -> Double {
+    return position
+  }
+
+  // A function isolated to `@JavaScriptActor`, which JavaScript calls synchronously on the JavaScript thread too. It
+  // can use the state that only JavaScript uses, take a JavaScript value and the runtime, and take a closure that isn't
+  // `@Sendable`.
+  @JS @JavaScriptActor
+  public func describe(_ value: JavaScriptValue, _ onDone: (String) -> Void, in runtime: borrowing JavaScriptRuntime)
+    -> String
+  {
+    onDone(title)
+    return title
+  }
+
+  // A `nonisolated async` function, which returns a promise. The binding calls it from the JavaScript thread, without a
+  // hop to the main actor.
+  @JS public nonisolated func waitForPosition() async -> Double {
+    return position
+  }
 }

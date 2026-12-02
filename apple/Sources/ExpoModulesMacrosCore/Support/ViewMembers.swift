@@ -16,10 +16,13 @@ import SwiftSyntaxMacros
 /// its module, and the React component of the view adds the object to the prototype chain of each host
 /// instance. So `ref.current.play()` calls the function on the view of that instance.
 ///
-/// Each function binds as an async function, which returns a promise: the arguments decode on the JavaScript
-/// thread, the function runs on the main actor, where the view is, and the result encodes on the JavaScript
-/// thread (see `Receiver.view`). So the arguments and the result must be `Sendable`, which
-/// `_assertTypesConformance()` asserts next to the conversions, to report a type on the view.
+/// A function runs on the main actor, where the view is, and binds as an async function, which returns a promise: the
+/// arguments decode on the JavaScript thread, the function runs on the main actor, and the result encodes on the
+/// JavaScript thread (see `Receiver.view`). So the arguments and the result must be `Sendable`, which
+/// `_assertTypesConformance()` asserts next to the conversions, to report a type on the view. The binding calls a
+/// `nonisolated` or `@JavaScriptActor` function from the JavaScript thread instead (see `runsOnJavaScriptThread(_:)`),
+/// as for a function of a module: as a synchronous function, or as an async function when it's `async`. Its binding
+/// finds the view with `withMountedView(_:)` before the call, and keeps it until the call returns.
 ///
 /// A property binds as an accessor that JavaScript reads and writes synchronously, on the JavaScript thread (see
 /// `JSProperty.viewDecorateStatements(object:typeName:)`). The member attribute role of `@ExpoView` isolates a
@@ -31,11 +34,13 @@ import SwiftSyntaxMacros
 /// Only instance functions and instance properties bind. `@JS` reports the other members that it can't bind on a
 /// view (a property isolated to another global actor than `@JavaScriptActor`, a stored `var` that is neither
 /// `nonisolated` nor `@JavaScriptActor` or that the mutex can't keep, a `lazy` or `.cached` property, an initializer,
-/// a static member, `.concurrent`, `.withAsync`, a function isolated to another global actor than `@MainActor`, the
-/// runtime parameter, a closure that isn't `@Sendable` and JavaScript values), and they're left out here, so the
-/// build reports only those errors. A property whose mutex would take the name of another member is reported here,
-/// and left out too (see `mutexStorageNameCollision(of:in:viewAttribute:)`). A view binds no member written in
-/// JavaScript: this reports each use of `#script` (see `diagnoseScriptCallsInView`) and leaves out its member.
+/// a static member, `.concurrent`, `.withAsync`, a function isolated to another global actor than `@MainActor` and
+/// `@JavaScriptActor`, the runtime parameter, a closure that isn't `@Sendable` and JavaScript values in a function on
+/// the main actor, and the runtime parameter and a returned JavaScript value in an `async` function on the JavaScript
+/// thread), and they're left out here, so the build reports only those errors. A property whose mutex would take the
+/// name of another member is reported here, and left out too (see `mutexStorageNameCollision(of:in:viewAttribute:)`).
+/// A view binds no member written in JavaScript: this reports each use of `#script` (see
+/// `diagnoseScriptCallsInView`) and leaves out its member.
 internal func viewMembers(
   of classDecl: ClassDeclSyntax,
   viewAttribute: AttributeSyntax,
@@ -43,7 +48,7 @@ internal func viewMembers(
 ) -> [DeclSyntax] {
   let typeName = classDecl.name.text
   let aliases = TupleTypeAliases(in: classDecl.memberBlock)
-  var functions: [JSFunction] = []
+  var functions: [(function: JSFunction, receiver: Receiver)] = []
   var properties: [JSProperty] = []
   var assertions: [MemberConformanceAssertion] = []
 
@@ -75,21 +80,25 @@ internal func viewMembers(
     else {
       continue
     }
-    functions.append(
-      JSFunction(
-        funcDecl: funcDecl,
-        attribute: attribute,
-        originalFuncDecl: originalFuncDecl,
-        originalAttribute: originalAttribute
-      ).viewFunction
+    let function = JSFunction(
+      funcDecl: funcDecl,
+      attribute: attribute,
+      originalFuncDecl: originalFuncDecl,
+      originalAttribute: originalAttribute
     )
-    assertions.append(contentsOf: viewFunctionConformanceAssertionBodies(for: funcDecl))
+    if runsOnJavaScriptThread(funcDecl) {
+      functions.append((function, .instance(unwrapStatement: mountedViewStatement(typeName: typeName))))
+      assertions.append(contentsOf: jsConformanceAssertionBodies(for: funcDecl))
+    } else {
+      functions.append((function.viewFunction, .view(typeName: typeName)))
+      assertions.append(contentsOf: viewFunctionConformanceAssertionBodies(for: funcDecl))
+    }
   }
 
   diagnoseJSInIfConfig(in: classDecl.memberBlock, in: context)
   diagnoseScriptCallsInView(in: classDecl.memberBlock, in: context)
-  diagnoseJSNameCollisions(functions: functions, properties: properties, in: context)
-  diagnoseReservedJSNames(functions: functions, properties: properties, on: .view, in: context)
+  diagnoseJSNameCollisions(functions: functions.map(\.function), properties: properties, in: context)
+  diagnoseReservedJSNames(functions: functions.map(\.function), properties: properties, on: .view, in: context)
 
   guard !functions.isEmpty || !properties.isEmpty else {
     return []
@@ -97,7 +106,7 @@ internal func viewMembers(
   let object = Phase.prototype.rawValue
   let bindings =
     functions.map {
-      $0.decorateStatements(object: object, receiver: .view(typeName: typeName), owner: "\(typeName).prototype")
+      $0.function.decorateStatements(object: object, receiver: $0.receiver, owner: "\(typeName).prototype")
     }
     + properties.map { $0.viewDecorateStatements(object: object, typeName: typeName) }
   var members: [DeclSyntax] = [
@@ -118,18 +127,39 @@ internal func viewMembers(
   return members
 }
 
+/// The statement that finds the view of a function on the JavaScript thread and binds it to `_self`: it decodes the
+/// JavaScript `this` as a `NativeViewReference` and gets the mounted view from its `withMountedView(_:)`, which
+/// throws when the view isn't mounted. The view stays alive while `_self` holds it, also when the main thread unmounts
+/// it meanwhile, since `ExpoNativeView` deinitializes on the main thread. An async binding runs the statement in its
+/// synchronous phase, so the async body starts with the view.
+private func mountedViewStatement(typeName: String) -> String {
+  return "let _self = try NativeViewReference<\(typeName)>.decode(this, in: runtime).withMountedView { $0 }"
+}
+
 /// Whether `@ExpoView` binds the `@JS` function to JavaScript: an instance function with a signature that `@JS`
-/// accepts, without an option that runs it off the main actor and without the runtime parameter. `@JS` reports
-/// each of the others.
+/// accepts, without `.concurrent` or `.withAsync`, and not isolated to another global actor than `@MainActor` and
+/// `@JavaScriptActor`. A function on the main actor can't take the runtime parameter, a JavaScript value or a closure
+/// that isn't `@Sendable`, and an `async` function on the JavaScript thread can't take the runtime parameter or
+/// return a JavaScript value. `@JS` reports each of the others.
 private func isBindableViewFunction(_ funcDecl: FunctionDeclSyntax, attribute: AttributeSyntax) -> Bool {
-  return !hasUnsupportedJSSignature(funcDecl)
-    && !isTypeLevel(funcDecl.modifiers)
-    && !hasOption(attribute, named: "concurrent", optionType: "JSOptions")
-    && asyncVariantOption(of: attribute) == nil
-    && !funcDecl.signature.parameterClause.parameters.contains(where: isRuntimeParameter)
-    && !usesJavaScriptThreadBoundType(funcDecl)
-    && nonMainGlobalActorAttribute(of: funcDecl) == nil
-    && !funcDecl.signature.parameterClause.parameters.contains(where: isNonSendableClosureParameter)
+  guard !hasUnsupportedJSSignature(funcDecl),
+    !isTypeLevel(funcDecl.modifiers),
+    !hasOption(attribute, named: "concurrent", optionType: "JSOptions"),
+    asyncVariantOption(of: attribute) == nil,
+    viewFunctionGlobalActorAttribute(of: funcDecl) == nil
+  else {
+    return false
+  }
+  let parameters = funcDecl.signature.parameterClause.parameters
+  guard runsOnJavaScriptThread(funcDecl) else {
+    return !parameters.contains(where: isRuntimeParameter)
+      && !usesJavaScriptThreadBoundType(funcDecl)
+      && !parameters.contains(where: isNonSendableClosureParameter)
+  }
+  guard funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil else {
+    return true
+  }
+  return !parameters.contains(where: isRuntimeParameter) && !returnsJavaScriptThreadBoundType(funcDecl)
 }
 
 /// Whether `@ExpoView` binds the `@JS` property to JavaScript: an instance property that isn't isolated to another
@@ -173,7 +203,8 @@ private func isStoredVariable(_ varDecl: VariableDeclSyntax) -> Bool {
 ///
 /// A stored `var` that doesn't choose its isolation gets nothing, and `@JS` reports it with a Fix-It for each choice:
 /// `@JS` gets the declaration with the attributes that this role adds, so it couldn't tell an added `@JavaScriptActor`
-/// from a written one. A function keeps the isolation of the view, the main actor, and returns a promise.
+/// from a written one. A function keeps its isolation: the main actor of the view, where it returns a promise, or
+/// `nonisolated` or `@JavaScriptActor` when it's written.
 internal func viewMemberAttribute(
   for member: some DeclSyntaxProtocol,
   in classDecl: ClassDeclSyntax,

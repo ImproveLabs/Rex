@@ -403,8 +403,10 @@ final class SurfaceVisitor: SyntaxVisitor {
   }
 
   /// The `@JS` functions of an `@ExpoView` class that the macro binds as view functions: the instance functions
-  /// written directly in the body, without `.concurrent`, `.withAsync` or the runtime parameter. Each one returns a
-  /// promise in JavaScript, since it runs on the main actor.
+  /// written directly in the body, without `.concurrent` or `.withAsync`. A function on the main actor returns a
+  /// promise in JavaScript and can't take the runtime parameter. The binding calls a `nonisolated` or
+  /// `@JavaScriptActor` function from the JavaScript thread, as for a function of a module: it returns a promise only
+  /// when it's `async`, and only a synchronous one can take the runtime parameter.
   private func collectViewFunctions(_ members: MemberBlockItemListSyntax) -> [ExportedFunction] {
     var functions: [ExportedFunction] = []
     for member in members {
@@ -413,9 +415,15 @@ final class SurfaceVisitor: SyntaxVisitor {
         funcDecl.genericParameterClause == nil,
         !isTypeLevel(funcDecl.modifiers),
         !hasOption(attribute, named: "concurrent", optionType: "JSOptions"),
-        asyncVariantName(of: attribute) == nil,
-        !funcDecl.signature.parameterClause.parameters.contains(where: takesRuntime)
+        asyncVariantName(of: attribute) == nil
       else {
+        continue
+      }
+      let runsOnJavaScriptThread = runsOnJavaScriptThread(funcDecl)
+      let isAsync = funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil
+      if funcDecl.signature.parameterClause.parameters.contains(where: takesRuntime),
+        !runsOnJavaScriptThread || isAsync
+      {
         continue
       }
       let platforms = platformResolver.platforms(of: funcDecl)
@@ -423,7 +431,12 @@ final class SurfaceVisitor: SyntaxVisitor {
         continue
       }
       functions.append(
-        contentsOf: makeFunctions(funcDecl: funcDecl, attribute: attribute, platforms: platforms, isAlwaysAsync: true)
+        contentsOf: makeFunctions(
+          funcDecl: funcDecl,
+          attribute: attribute,
+          platforms: platforms,
+          isAlwaysAsync: !runsOnJavaScriptThread
+        )
       )
     }
     return functions
@@ -1215,6 +1228,20 @@ private func hasNonJavaScriptActorGlobalActor(_ attributes: AttributeListSyntax)
       return false
     }
     return name != "JavaScriptActor" && !name.hasSuffix(".JavaScriptActor")
+  }
+}
+
+/// True when the binding calls a `@JS` function of a view from the JavaScript thread instead of the main actor: it's
+/// `nonisolated`, or it's isolated to `@JavaScriptActor`. Mirrors `runsOnJavaScriptThread(_:)` in the macros.
+private func runsOnJavaScriptThread(_ funcDecl: FunctionDeclSyntax) -> Bool {
+  if funcDecl.modifiers.contains(where: { $0.name.tokenKind == .keyword(.nonisolated) }) {
+    return true
+  }
+  return funcDecl.attributes.contains { element in
+    guard let name = element.as(AttributeSyntax.self)?.attributeName.trimmedDescription else {
+      return false
+    }
+    return name == "JavaScriptActor" || name.hasSuffix(".JavaScriptActor")
   }
 }
 

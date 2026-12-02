@@ -28,9 +28,10 @@ import SwiftSyntax
 /// A function written in JavaScript, whose body is only `#script("...")`, binds a JavaScript function
 /// with that body instead of a host function (see `ScriptMembers.swift`).
 ///
-/// A function of a view binds through `viewFunction` (see `Receiver.view`): it returns a promise also
-/// when it's synchronous, since the view is available only on the main actor. It decodes and encodes
-/// like an `async` function, and calls the function on the main actor.
+/// A function of a view on the main actor binds through `viewFunction` (see `Receiver.view`): it returns
+/// a promise also when it's synchronous, since the view is available only on the main actor. It decodes
+/// and encodes like an `async` function, and calls the function on the main actor. A `nonisolated` or
+/// `@JavaScriptActor` function of a view binds like an instance member (see `Receiver.instance`).
 internal struct JSFunction {
   let swiftName: String
   /// The key that the function binds under.

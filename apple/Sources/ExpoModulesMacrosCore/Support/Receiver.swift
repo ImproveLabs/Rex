@@ -10,13 +10,16 @@ import SwiftSyntax
 ///   recovers the typed receiver from `this`.
 /// - A `static`/`class` member has no instance at all; it calls the Swift member on the metatype
 ///   (`Cache.open(…)`) and ignores `this` (which, on the static side, is the constructor).
-/// - A function of a view finds the view by the tag of the JS `this` and calls it on the main actor.
+/// - A function of a view finds the view by the tag of the JS `this` and calls it on the main actor. A function of a
+///   view that runs on the JavaScript thread finds the view there and calls it like an instance member.
 internal enum Receiver {
   /// The module singleton; the closure captures `self` strong.
   case module
   /// An instance of a JavaScript class; the closure captures nothing and recovers the receiver from
   /// `this` per call with the given statement, which binds `_self`. The class macro builds the
-  /// statement, since the way to recover the instance depends on the kind of class.
+  /// statement, since the way to recover the instance depends on the kind of class. `@ExpoView` also
+  /// uses it for a function of a view that runs on the JavaScript thread, with a statement that finds the
+  /// mounted view.
   case instance(unwrapStatement: String)
   /// A `static`/`class` member of the given concrete type; the closure captures nothing and calls the
   /// Swift member on the type itself, ignoring `this`.

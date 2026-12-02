@@ -122,6 +122,7 @@ struct MacroScannerParityTests {
       @ExpoView<CardProps>("FancyCard")
       public final class CardView: ExpoNativeView {
         @JS("flipOver") func flip(animated: Bool) {}
+        @JS nonisolated func isFlipped() -> Bool { false }
         @JS var side: String { "front" }
       }
 
@@ -202,11 +203,17 @@ struct MacroScannerParityTests {
       #expect(expandedSource.contains("case enabled"))
       #expect(expandedSource.contains("\"onTap\""))
       #expect(expandedSource.contains("\"onError\""))
-      // A UIKit view binds its `@JS` functions, and each one returns a promise.
-      #expect(cardView.functions.map(\.jsName) == ["flipOver"])
-      #expect(cardView.functions.map(\.isAsync) == [true])
+      // A UIKit view binds its `@JS` functions. A function on the main actor returns a promise, and a `nonisolated`
+      // one returns its result synchronously.
+      #expect(cardView.functions.map(\.jsName) == ["flipOver", "isFlipped"])
+      #expect(cardView.functions.map(\.isAsync) == [true, false])
       #expect(expandedSource.contains("prototype.setProperty(\"flipOver\")"))
       #expect(expandedSource.contains("NativeViewReference<CardView>"))
+      #expect(
+        expandedSource.contains(
+          "prototype.setProperty(\"isFlipped\") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot"
+        )
+      )
       // A property of a UIKit view binds a synchronous accessor, and the macro isolates it to `@JavaScriptActor`.
       #expect(cardView.properties.map(\.jsName) == ["side"])
       #expect(expandedSource.contains("@JavaScriptActor var side"))

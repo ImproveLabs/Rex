@@ -1339,6 +1339,29 @@ struct ViewSurfaceTests {
   }
 
   @Test
+  func `Extracts the functions of an @ExpoView class that run on the JavaScript thread`() throws {
+    let view = try #require(
+      surface(
+        """
+        @ExpoView<PlayerProps>
+        public final class PlayerView: ExpoNativeView {
+          @JS nonisolated func currentTime() -> Double { 0 }
+          @JS @JavaScriptActor func describe(_ style: String, in runtime: borrowing JavaScriptRuntime) -> String { "" }
+          @JS nonisolated func load(_ url: String) async throws -> Bool { true }
+          @JS nonisolated func attach(in runtime: borrowing JavaScriptRuntime) async {}
+        }
+        """
+      ).views.first
+    )
+
+    // A `nonisolated` or `@JavaScriptActor` function runs on the JavaScript thread, so JavaScript gets a promise only
+    // from an `async` one. The macro reports the runtime parameter of an `async` one, and doesn't bind it.
+    #expect(view.functions.map(\.name) == ["currentTime", "describe", "load"])
+    #expect(view.functions.map(\.isAsync) == [false, false, true])
+    #expect(view.functions[1].parameters.map(\.name) == ["style"])
+  }
+
+  @Test
   func `Extracts the properties of an @ExpoView class`() throws {
     let view = try #require(
       surface(

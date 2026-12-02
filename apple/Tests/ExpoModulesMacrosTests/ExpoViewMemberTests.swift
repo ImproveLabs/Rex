@@ -242,6 +242,8 @@ struct ExpoViewMemberTests {
         @JS func attach(in runtime: borrowing JavaScriptRuntime) {}
         @JS func snapshot() -> JavaScriptObject {}
         @JS func observe(_ onChange: @escaping (Int) -> Void) {}
+        @JS func prepare(in runtime: borrowing JavaScriptRuntime) async {}
+        @JS func capture() async -> JavaScriptObject {}
       }
       """,
       expandedSource: """
@@ -253,6 +255,8 @@ struct ExpoViewMemberTests {
           func attach(in runtime: borrowing JavaScriptRuntime) {}
           func snapshot() -> JavaScriptObject {}
           func observe(_ onChange: @escaping (Int) -> Void) {}
+          func prepare(in runtime: borrowing JavaScriptRuntime) async {}
+          func capture() async -> JavaScriptObject {}
 
           public typealias Props = PlayerProps
         }
@@ -276,52 +280,64 @@ struct ExpoViewMemberTests {
         ),
         DiagnosticSpec(
           message:
-            "'.concurrent' doesn't apply to a function of a view: the function runs on the main actor, where the view is. Remove '.concurrent'",
+            "'.concurrent' doesn't apply to a function of a view: the function runs on the main actor, or on the JavaScript thread when it's 'nonisolated' or '@JavaScriptActor'. Remove '.concurrent'",
           line: 5,
           column: 3
         ),
         DiagnosticSpec(
           message:
-            "'.withAsync' doesn't apply to a function of a view: every function of a view returns a promise to JavaScript. Remove '.withAsync'",
+            "'.withAsync' doesn't apply to a function of a view: a function of a view returns a promise when it runs on the main actor or is 'async'. Remove '.withAsync'",
           line: 6,
           column: 3,
           fixIts: [FixItSpec(message: "Remove '.withAsync'")]
         ),
         DiagnosticSpec(
           message:
-            "A function of a view can't take the JavaScript runtime: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter",
+            "A function of a view can't take the JavaScript runtime: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter, or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
           line: 7,
           column: 31
         ),
         DiagnosticSpec(
           message:
-            "A function of a view can't return a 'JavaScriptObject': the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record",
+            "A function of a view can't return a 'JavaScriptObject': the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record, or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
           line: 8,
           column: 26
         ),
         DiagnosticSpec(
           message:
-            "The closure 'onChange' of a function of a view must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable'",
+            "The closure 'onChange' of a function of a view must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable', or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
           line: 9,
           column: 32
+        ),
+        DiagnosticSpec(
+          message:
+            "A function of a view can't take the JavaScript runtime: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter",
+          line: 10,
+          column: 32
+        ),
+        DiagnosticSpec(
+          message:
+            "A function of a view can't return a 'JavaScriptObject': the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record",
+          line: 11,
+          column: 31
         ),
       ]
     )
   }
 
   @Test
-  func `A function isolated to another global actor than the main actor is reported and left out`() {
+  func `A function of a view isolated to another global actor is reported and left out`() {
     assertExpansion(
       """
       @ExpoView<PlayerProps>
       final class PlayerView: ExpoNativeView {
-        @JS @JavaScriptActor func onJSThread() {}
+        @JS @DatabaseActor func save() {}
         @JS @MainActor func onMain() {}
       }
       """,
       expandedSource: """
         final class PlayerView: ExpoNativeView {
-          @JavaScriptActor func onJSThread() {}
+          @DatabaseActor func save() {}
           @MainActor func onMain() {}
 
           public typealias Props = PlayerProps
@@ -353,19 +369,187 @@ struct ExpoViewMemberTests {
       diagnostics: [
         DiagnosticSpec(
           message:
-            "A function of a view runs on the main actor, where the view is, so it can't be isolated to '@JavaScriptActor'. Remove '@JavaScriptActor', or move the function to the module",
+            "A function of a view runs on the main actor, or on the JavaScript thread when it's 'nonisolated' or '@JavaScriptActor', so it can't be isolated to '@DatabaseActor'. Remove '@DatabaseActor', or move the function to the module",
           line: 3,
           column: 7,
-          fixIts: [FixItSpec(message: "Remove '@JavaScriptActor'")]
+          fixIts: [FixItSpec(message: "Remove '@DatabaseActor'")]
         )
       ],
       fixedSource: """
         @ExpoView<PlayerProps>
         final class PlayerView: ExpoNativeView {
-          @JS func onJSThread() {}
+          @JS func save() {}
           @JS @MainActor func onMain() {}
         }
         """
+    )
+  }
+
+  @Test
+  func `A nonisolated or @JavaScriptActor function of a view returns its result on the JavaScript thread`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS nonisolated func currentTime() -> Double { 0 }
+
+        @JS @JavaScriptActor
+        func describe(_ value: JavaScriptValue, in runtime: borrowing JavaScriptRuntime) -> String { "" }
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated func currentTime() -> Double { 0 }
+
+          @JavaScriptActor
+          func describe(_ value: JavaScriptValue, in runtime: borrowing JavaScriptRuntime) -> String { "" }
+
+          public typealias Props = PlayerProps
+
+          public nonisolated static var _hasJSMembers: Bool {
+            true
+          }
+
+          @JavaScriptActor
+          public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            prototype.setProperty("currentTime") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView {
+                $0
+              }
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "currentTime", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.currentTime()
+              try Double.encode(value, into: result, in: runtime)
+            }
+            prototype.setProperty("describe") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView {
+                $0
+              }
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "describe", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try JavaScriptValue.decode(arguments.borrowedValue(at: 0), in: runtime)
+              let value = _self.describe(arg0, in: runtime)
+              try String.encode(value, into: result, in: runtime)
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func describe(_: (some JavaScriptDecodable & ~Copyable).Type) {
+            }
+            describe(JavaScriptValue.self)
+          }
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `An async nonisolated or @JavaScriptActor function of a view returns a promise`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS nonisolated func load(_ url: String) async throws -> Bool { true }
+        @JS @JavaScriptActor func prepare() async {}
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated func load(_ url: String) async throws -> Bool { true }
+          @JavaScriptActor func prepare() async {}
+
+          public typealias Props = PlayerProps
+
+          public nonisolated static var _hasJSMembers: Bool {
+            true
+          }
+
+          @JavaScriptActor
+          public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            prototype.setProperty("load") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _self = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView {
+                $0
+              }
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
+              return { runtime in
+                let result = try await _self.load(arg0)
+                return try await runtime.execute {
+                  return try Bool.encode(result, in: runtime)
+                }
+              }
+            }
+            prototype.setProperty("prepare") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _self = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView {
+                $0
+              }
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "prepare", received: arguments.count, required: 0, maximum: 0))
+              }
+              return { _ in
+                await _self.prepare()
+                return .undefined()
+              }
+            }
+          }
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Functions on the JavaScript thread that a view can't bind are reported and left out`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS nonisolated func attach(in runtime: borrowing JavaScriptRuntime) async {}
+        @JS @JavaScriptActor func snapshot() async -> JavaScriptObject {}
+        @JS(.concurrent) nonisolated func load(in runtime: borrowing JavaScriptRuntime) {}
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated func attach(in runtime: borrowing JavaScriptRuntime) async {}
+          @JavaScriptActor func snapshot() async -> JavaScriptObject {}
+          nonisolated func load(in runtime: borrowing JavaScriptRuntime) {}
+
+          public typealias Props = PlayerProps
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS function can take the JavaScript runtime only when it's synchronous: an 'async' function can resume on another thread after an 'await', and the runtime can be used only on the JavaScript thread. Remove the parameter, or make the function synchronous",
+          line: 3,
+          column: 43
+        ),
+        DiagnosticSpec(
+          message:
+            "An 'async' @JS function can't return a 'JavaScriptObject': an 'async' function can resume on another thread after an 'await', and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any], or make the function synchronous",
+          line: 4,
+          column: 49
+        ),
+        DiagnosticSpec(
+          message:
+            "'.concurrent' doesn't apply to a function of a view: the function runs on the main actor, or on the JavaScript thread when it's 'nonisolated' or '@JavaScriptActor'. Remove '.concurrent'",
+          line: 5,
+          column: 3
+        ),
+      ]
     )
   }
 

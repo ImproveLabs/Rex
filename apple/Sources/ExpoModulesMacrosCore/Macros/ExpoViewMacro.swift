@@ -70,9 +70,11 @@ import SwiftSyntaxMacros
 /// event names from the props type's own `_eventNames` (synthesized by `@ViewProps`). Both are
 /// static, so no builder has to be evaluated.
 ///
-/// Views also get no `_decorateView` hook: `_decorateModule` and `_decorateClass` exist to bind
-/// members into a JS object, and a view has no such object. Props reach a view through Fabric's
-/// mounting layer, not a JS call, so a view's runtime entry point is the props update hook.
+/// Props reach a view through Fabric's mounting layer, not a JS call, so a view's runtime entry point for props
+/// is the props update hook. A UIKit view that has `@JS` members also gets `_hasJSMembers` and
+/// `_decorateView(prototype:in:)`, which binds them, like `_decorateModule` and `_decorateClass` do, into the
+/// object that the React component of the view adds to the prototype chain of each host instance (see
+/// `viewMembers(of:in:)`).
 ///
 /// `didUpdateProps` is an `AnyNativeUIKitView` requirement with a default in core, not synthesized here.
 /// It isn't an `override`: `ExpoNativeView` has no such method, because its parameter type depends on
@@ -141,6 +143,7 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro {
     if let jsName = jsNameArgument(of: node) {
       emitted.append("public nonisolated static let _jsName = \"\(raw: jsName)\"")
     }
+    emitted.append(contentsOf: viewMembers(of: classDecl, in: context))
     return emitted
   }
 

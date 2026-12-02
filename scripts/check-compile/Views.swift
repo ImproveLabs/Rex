@@ -69,3 +69,30 @@ public struct ComposedSliderView: View & Sendable {
     Text(props.title)
   }
 }
+
+// A UIKit view with `@JS` functions. Each one binds as an async function that calls it on the main actor, so the
+// types of its arguments and result are `Sendable`.
+@ExpoView<PublicProps>
+public final class PlayerView: ExpoNativeView {
+  public private(set) var seeks: [Double] = []
+
+  @JS public func play() {}
+
+  @JS("seekTo")
+  public func seek(to time: Double, animated: Bool = false) async throws -> Bool {
+    seeks.append(time)
+    return animated
+  }
+
+  @JS public func load(_ options: OptionalDefaultsRecord?) -> OptionalDefaultsRecord {
+    return options ?? OptionalDefaultsRecord()
+  }
+
+  @JS public func observe(_ onChange: @escaping @Sendable (Int) -> Void) {
+    onChange(seeks.count)
+  }
+
+  @JS public func abort() -> Never {
+    fatalError("unreachable")
+  }
+}

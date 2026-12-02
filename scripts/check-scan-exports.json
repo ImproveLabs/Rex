@@ -1376,6 +1376,93 @@
           }
         ],
         "file": "PlayerModule.swift",
+        "functions": [
+          {
+            "accessLevel": "public",
+            "async": true,
+            "jsName": "seekTo",
+            "name": "seek",
+            "parameters": [
+              {
+                "label": "to",
+                "name": "time",
+                "optional": false,
+                "type": {
+                  "kind": "primitive",
+                  "name": "Double",
+                  "typeof": "number"
+                }
+              },
+              {
+                "defaultValue": "false",
+                "label": "animated",
+                "name": "animated",
+                "optional": true,
+                "type": {
+                  "kind": "primitive",
+                  "name": "Bool",
+                  "typeof": "boolean"
+                }
+              }
+            ],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Bool",
+              "typeof": "boolean"
+            },
+            "static": false,
+            "throws": false
+          },
+          {
+            "accessLevel": "public",
+            "async": true,
+            "jsName": "currentStatus",
+            "name": "currentStatus",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Status",
+              "refKind": "enum",
+              "typeof": "string"
+            },
+            "static": false,
+            "throws": false
+          }
+        ],
         "jsName": "PlayerView",
         "name": "PlayerView",
         "platforms": [

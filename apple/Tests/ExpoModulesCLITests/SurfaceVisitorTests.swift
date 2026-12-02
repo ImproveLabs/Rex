@@ -1312,6 +1312,33 @@ struct ViewSurfaceTests {
   }
 
   @Test
+  func `Extracts the functions of an @ExpoView class, which return promises`() throws {
+    let view = try #require(
+      surface(
+        """
+        @ExpoView<PlayerProps>
+        public final class PlayerView: ExpoNativeView {
+          @JS public func play() {}
+          @JS("seekTo") func seek(to time: Double) async throws -> Bool { true }
+          @JS static func create() {}
+          @JS(.withAsync("stopAsync")) func stop() {}
+          @JS func attach(in runtime: borrowing JavaScriptRuntime) {}
+          func reset() {}
+        }
+        """
+      ).views.first
+    )
+
+    // The macro reports the static function, `.withAsync` and the runtime parameter on a view, and binds none of them.
+    #expect(view.functions.map(\.name) == ["play", "seek"])
+    #expect(view.functions.map(\.jsName) == ["play", "seekTo"])
+    // A view function runs on the main actor, so JavaScript gets a promise also from a synchronous one.
+    #expect(view.functions.map(\.isAsync) == [true, true])
+    #expect(view.functions.map(\.isThrowing) == [false, true])
+    #expect(view.functions[1].parameters.map(\.name) == ["time"])
+  }
+
+  @Test
   func `Extracts an @ExpoView struct with its props type`() throws {
     let view = try #require(
       surface(
@@ -2233,6 +2260,36 @@ struct RefResolutionTests {
     // A name the scan never declared stays unresolved: a platform convertible the consumer resolves
     // against its own catalog, not an error.
     #expect(types["x"] == .ref(name: "CGPoint"))
+  }
+
+  @Test
+  func `Reports the functions of a view like those of a module`() throws {
+    let surface = try resolvedSurface(
+      """
+      enum Status: String, Enumerable { case playing }
+      @Record struct Options { var name: String = "" }
+      @SharedObject final class Player: SharedObject {}
+
+      @ViewProps
+      struct CardProps {}
+
+      @ExpoModule
+      final class CardModule {
+        @JS func load(_ options: Options, player: Player?) async throws -> Status { .playing }
+      }
+
+      @ExpoView<CardProps>
+      final class CardView: ExpoNativeView {
+        @JS func load(_ options: Options, player: Player?) async throws -> Status { .playing }
+      }
+      """
+    )
+    let module = try #require(surface.modules.first)
+    let view = try #require(surface.views.first)
+
+    // The refs resolve the same way, and only the `file` and the declaring type differ.
+    #expect(view.functions == module.functions)
+    #expect(view.functions.first?.returns == .ref(name: "Status", refKind: .enum, jsTypeOverride: .string))
   }
 
   @Test

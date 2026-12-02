@@ -524,6 +524,12 @@ internal func isBindingClass(_ node: Syntax?) -> Bool {
     || classDecl.attributes.firstAttribute(named: "JSClass") != nil
 }
 
+/// True when `node` is an `@ExpoView` class, a UIKit view, whose macro binds its `@JS` functions as view
+/// functions (see `viewMembers(of:in:)`).
+internal func isUIKitViewClass(_ node: Syntax?) -> Bool {
+  return node?.as(ClassDeclSyntax.self)?.attributes.firstAttribute(named: "ExpoView") != nil
+}
+
 /// The generic parameter clause of a `@JS` function or initializer, or `nil` when it has none. The
 /// binding decodes each argument by its static type, so a generic member can't be bound: `@JS` reports
 /// it, and `@ExpoModule` and `@SharedObject` leave it out.

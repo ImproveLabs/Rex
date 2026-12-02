@@ -400,6 +400,16 @@ internal func diagnoseScriptMembers(in memberBlock: MemberBlockSyntax, in contex
   }
 }
 
+/// Reports each use of `#script` in the body of an `@ExpoView` class. A view binds only members written in
+/// Swift. The lexical context of `#script` can leave out the class (see `ScriptMacro`), so the class macro,
+/// which reads the whole body, reports the uses instead, and leaves out the members that have them (see
+/// `viewMembers(of:in:)`).
+internal func diagnoseScriptCallsInView(in memberBlock: MemberBlockSyntax, in context: some MacroExpansionContext) {
+  for member in flattenedMembers(memberBlock.members) where !member.decl.isProtocol(DeclGroupSyntax.self) {
+    diagnose(scriptCalls(in: member.decl).map(\.node), .inView, in: context)
+  }
+}
+
 private func diagnose(_ calls: [Syntax], _ message: ScriptMemberMessage, in context: some MacroExpansionContext) {
   for call in calls {
     context.diagnose(Diagnostic(node: call, message: message))
@@ -446,6 +456,7 @@ private enum ScriptMemberMessage: String, ExpoDiagnosticMessage {
   case observer
   case mixedAccessors
   case multipleBindings
+  case inView
 
   var message: String {
     switch self {
@@ -475,6 +486,9 @@ private enum ScriptMemberMessage: String, ExpoDiagnosticMessage {
         "A @JS property written in JavaScript needs #script in both its getter and its setter: JavaScript calls the scripts, so it can't call a Swift accessor of the same property"
     case .multipleBindings:
       return "Declare a @JS property written in JavaScript on its own, with one name in the declaration"
+    case .inView:
+      return
+        "#script works only in a @JS member of an @ExpoModule, @SharedObject or @JSClass class: @ExpoView doesn't bind members written in JavaScript. Write the member in Swift"
     }
   }
 
@@ -498,6 +512,8 @@ private enum ScriptMemberMessage: String, ExpoDiagnosticMessage {
       return "script-mixed-accessors"
     case .multipleBindings:
       return "script-multiple-bindings"
+    case .inView:
+      return "script-in-view"
     }
   }
 

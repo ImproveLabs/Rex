@@ -96,15 +96,19 @@ public struct JSMacro: PeerMacro {
     }
     diagnoseFreeFormTypes(in: declaration, in: context)
     diagnoseClosureTypes(in: declaration, in: context)
-    diagnoseConcurrentOption(of: node, on: declaration, in: context)
-    diagnoseAsyncVariantOption(of: node, on: declaration, in: context)
-    diagnoseCachedOption(of: node, on: declaration, in: context)
-    diagnoseJavaScriptValuesOffThread(of: node, on: declaration, in: context)
-    diagnoseRuntimeParameter(of: node, on: declaration, in: context)
+    if isInUIKitViewClass(context) {
+      diagnoseViewFunction(of: node, on: declaration, in: context)
+    } else {
+      diagnoseConcurrentOption(of: node, on: declaration, in: context)
+      diagnoseAsyncVariantOption(of: node, on: declaration, in: context)
+      diagnoseCachedOption(of: node, on: declaration, in: context)
+      diagnoseJavaScriptValuesOffThread(of: node, on: declaration, in: context)
+      diagnoseRuntimeParameter(of: node, on: declaration, in: context)
+    }
     diagnoseSymbolArgument(of: node, on: declaration, in: context)
 
-    // In an `@ExpoModule`, `@SharedObject` or `@JSClass` class, the class macro emits the assertion
-    // instead: it sees the type aliases declared in the class body, which this macro can't (see
+    // In an `@ExpoModule`, `@SharedObject`, `@JSClass` or `@ExpoView` class, the class macro emits the
+    // assertion instead: it sees the type aliases declared in the class body, which this macro can't (see
     // `TupleTypeAliases`).
     guard !isInBindingClass(context) else {
       return []
@@ -129,10 +133,54 @@ internal func jsConformanceAssertionBodies(for declaration: some DeclSyntaxProto
   }
 }
 
-/// True when the member is declared directly in an `@ExpoModule`, `@SharedObject` or `@JSClass` class,
-/// whose macro binds it.
+/// The conformance assertions of a `@JS` function of a view, for `@ExpoView` to fold into its
+/// `_assertTypesConformance()`. Each type is also asserted `Sendable`, since the arguments go to the main
+/// actor and the result comes back to the JavaScript thread (see `viewMembers(of:in:)`).
+internal func viewFunctionConformanceAssertionBodies(
+  for declaration: some DeclSyntaxProtocol
+) -> [MemberConformanceAssertion] {
+  return boundaryMembers(of: declaration).compactMap { member in
+    let types = member.types.map {
+      AssertedType(label: $0.label, type: $0.type, constraint: "\($0.constraint) & Sendable")
+    }
+    return memberConformanceAssertion(name: member.name, types: types)
+  }
+}
+
+/// The global actor attribute of a function of a view, other than `@MainActor`, or `nil` when it has none. The
+/// binding calls the function on the main actor without `await`, so a function isolated to another actor, such as
+/// `@JavaScriptActor`, can't be called there.
+internal func nonMainGlobalActorAttribute(of funcDecl: FunctionDeclSyntax) -> AttributeSyntax? {
+  for element in funcDecl.attributes where hasGlobalActorShape(element) {
+    guard let attribute = element.as(AttributeSyntax.self) else {
+      continue
+    }
+    let name = attribute.attributeName.trimmedDescription
+    if name != "MainActor" && name != "Swift.MainActor" {
+      return attribute
+    }
+  }
+  return nil
+}
+
+/// True when the function takes or returns a JSI value that is valid only on the JavaScript thread (see
+/// `firstJavaScriptThreadBoundType(in:)`), which a function of a view can't, since it runs on the main actor.
+internal func usesJavaScriptThreadBoundType(_ funcDecl: FunctionDeclSyntax) -> Bool {
+  let parameterTypes = funcDecl.signature.parameterClause.parameters.map { SpecifiedType($0.type).type }
+  let types = parameterTypes + (funcDecl.signature.returnClause.map { [$0.type] } ?? [])
+  return types.contains { firstJavaScriptThreadBoundType(in: $0) != nil }
+}
+
+/// True when the member is declared directly in an `@ExpoModule`, `@SharedObject`, `@JSClass` or
+/// `@ExpoView` class, whose macro binds it.
 private func isInBindingClass(_ context: some MacroExpansionContext) -> Bool {
-  return isBindingClass(context.lexicalContext.first)
+  return isBindingClass(context.lexicalContext.first) || isInUIKitViewClass(context)
+}
+
+/// True when the member is declared directly in an `@ExpoView` class, a UIKit view, whose macro binds its
+/// `@JS` functions as view functions.
+private func isInUIKitViewClass(_ context: some MacroExpansionContext) -> Bool {
+  return isUIKitViewClass(context.lexicalContext.first)
 }
 
 /// Reports a `@JS` attribute that no macro binds, so the member would be missing in JavaScript without
@@ -142,7 +190,10 @@ private func isInBindingClass(_ context: some MacroExpansionContext) -> Bool {
 ///   class body;
 /// - on a member of a type that isn't an `@ExpoModule`, `@SharedObject` or `@JSClass` class;
 /// - on a `static` or `class` member of an `@ExpoModule` class, since JavaScript gets only the instance;
-/// - on an initializer of an `@ExpoModule` class, since JavaScript doesn't construct a module.
+/// - on an initializer of an `@ExpoModule` class, since JavaScript doesn't construct a module;
+/// - on a member of an `@ExpoView` SwiftUI view struct, since only a UIKit view binds its functions;
+/// - on a property, an initializer or a `static` or `class` member of an `@ExpoView` class, since it binds
+///   only the functions of the instance (see `viewMembers(of:in:)`).
 private func diagnosePlacement(
   of node: AttributeSyntax,
   on declaration: some DeclSyntaxProtocol,
@@ -177,6 +228,25 @@ private func diagnosePlacement(
         )
       )
     )
+    return
+  }
+  if let structDecl = context.lexicalContext.first?.as(StructDeclSyntax.self),
+    structDecl.attributes.firstAttribute(named: "ExpoView") != nil
+  {
+    context.diagnose(
+      Diagnostic(
+        node: node,
+        message: JSDiagnosticMessage(
+          "A @JS member of the SwiftUI view '\(structDecl.name.text)' isn't bound to JavaScript: only a UIKit view, an @ExpoView class that inherits from ExpoNativeView, binds its @JS functions. Remove @JS, or use a UIKit view",
+          id: "js-swiftui-view-member",
+          severity: .error
+        )
+      )
+    )
+    return
+  }
+  if isInUIKitViewClass(context) {
+    diagnoseViewMemberPlacement(of: node, on: declaration, in: context)
     return
   }
   if let enclosingType = context.lexicalContext.first, enclosingType.isProtocol(DeclGroupSyntax.self),
@@ -234,6 +304,152 @@ private func diagnosePlacement(
           severity: .error
         ),
         fixIts: fixIts
+      )
+    )
+  }
+}
+
+/// Reports a `@JS` member of an `@ExpoView` class that isn't an instance function. `@ExpoView` binds only those:
+/// JavaScript calls a view function on the host instance of one mounted view, and gets a promise, since the
+/// view is available only on the main thread.
+private func diagnoseViewMemberPlacement(
+  of node: AttributeSyntax,
+  on declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) {
+  let message: String
+  let id: String
+  if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
+    message =
+      "A @JS member of a view can't be 'static' or 'class': JavaScript uses the members of a view on one mounted view. Make it an instance member, or move it to the module"
+    id = "js-view-static-member"
+  } else if declaration.is(InitializerDeclSyntax.self) {
+    message =
+      "@JS on an initializer of a view isn't bound to JavaScript: React creates the view when it mounts the component, so JavaScript doesn't construct it. Remove @JS"
+    id = "js-view-initializer"
+  } else if declaration.is(VariableDeclSyntax.self) {
+    message =
+      "A @JS property of a view isn't bound to JavaScript: JavaScript reads a property synchronously, and the view is available only on the main thread. Use a @JS function, which returns a promise"
+    id = "js-view-property"
+  } else {
+    return
+  }
+  context.diagnose(Diagnostic(node: node, message: JSDiagnosticMessage(message, id: id, severity: .error)))
+}
+
+/// Reports what a `@JS` function of an `@ExpoView` class can't have. `@ExpoView` binds it as an async function
+/// that calls it on the main actor, where the view is (see `viewMembers(of:in:)`). So it can't take
+/// `.concurrent` or `.withAsync`, another global actor than `@MainActor`, the JavaScript runtime, a closure that
+/// isn't `@Sendable`, or a JSI value that is valid only on the JavaScript thread. `_assertTypesConformance()` checks that the other types are `Sendable`,
+/// but a closure type has no conformance to assert.
+private func diagnoseViewFunction(
+  of node: AttributeSyntax,
+  on declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) {
+  guard let funcDecl = declaration.as(FunctionDeclSyntax.self) else {
+    return
+  }
+  if let attribute = nonMainGlobalActorAttribute(of: funcDecl) {
+    let name = attribute.attributeName.trimmedDescription
+    context.diagnose(
+      Diagnostic(
+        node: attribute,
+        message: JSDiagnosticMessage(
+          "A function of a view runs on the main actor, where the view is, so it can't be isolated to '@\(name)'. Remove '@\(name)', or move the function to the module",
+          id: "js-view-global-actor",
+          severity: .error
+        ),
+        fixIts: [
+          FixIt(
+            message: JSFixItMessage("Remove '@\(name)'", id: "js-view-remove-global-actor"),
+            changes: removalChanges(of: attribute)
+          )
+        ]
+      )
+    )
+  }
+  if hasOption(node, named: "concurrent", optionType: "JSOptions") {
+    context.diagnose(
+      Diagnostic(
+        node: node,
+        message: JSDiagnosticMessage(
+          "'.concurrent' doesn't apply to a function of a view: the function runs on the main actor, where the view is. Remove '.concurrent'",
+          id: "js-view-concurrent",
+          severity: .error
+        )
+      )
+    )
+  }
+  if asyncVariantOption(of: node) != nil {
+    context.diagnose(
+      Diagnostic(
+        node: node,
+        message: JSDiagnosticMessage(
+          "'.withAsync' doesn't apply to a function of a view: every function of a view returns a promise to JavaScript. Remove '.withAsync'",
+          id: "js-view-async-variant",
+          severity: .error
+        ),
+        fixIts: removeAsyncVariantFixIt(from: node).map { [$0] } ?? []
+      )
+    )
+  }
+  for parameter in funcDecl.signature.parameterClause.parameters {
+    if isRuntimeParameter(parameter) {
+      context.diagnose(
+        Diagnostic(
+          node: parameter.type,
+          message: JSDiagnosticMessage(
+            "A function of a view can't take the JavaScript runtime: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter",
+            id: "js-view-runtime-parameter",
+            severity: .error
+          )
+        )
+      )
+      continue
+    }
+    let parameterName = (parameter.secondName ?? parameter.firstName).text
+    if let closure = JSClosureType(SpecifiedType(parameter.type).type),
+      !closure.attributes.contains(where: { expoAttributeName(of: $0) == "Sendable" })
+    {
+      context.diagnose(
+        Diagnostic(
+          node: parameter.type,
+          message: JSDiagnosticMessage(
+            "The closure '\(parameterName)' of a function of a view must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable'",
+            id: "js-view-closure-sendable",
+            severity: .error
+          )
+        )
+      )
+    }
+    guard let found = firstJavaScriptThreadBoundType(in: SpecifiedType(parameter.type).type) else {
+      continue
+    }
+    let relation = found.nested ? "contain" : "be"
+    context.diagnose(
+      Diagnostic(
+        node: parameter.type,
+        message: JSDiagnosticMessage(
+          "'\(parameterName)' can't \(relation) a '\(found.name)' in a function of a view: the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record",
+          id: "js-view-javascript-value",
+          severity: .error
+        )
+      )
+    )
+  }
+  if let returnType = funcDecl.signature.returnClause?.type,
+    let found = firstJavaScriptThreadBoundType(in: returnType)
+  {
+    let returned = found.nested ? "a type containing '\(found.name)'" : "a '\(found.name)'"
+    context.diagnose(
+      Diagnostic(
+        node: returnType,
+        message: JSDiagnosticMessage(
+          "A function of a view can't return \(returned): the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record",
+          id: "js-view-javascript-value",
+          severity: .error
+        )
       )
     )
   }

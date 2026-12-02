@@ -120,7 +120,9 @@ struct MacroScannerParityTests {
       }
 
       @ExpoView<CardProps>("FancyCard")
-      public final class CardView: ExpoNativeView {}
+      public final class CardView: ExpoNativeView {
+        @JS("flipOver") func flip(animated: Bool) {}
+      }
 
       @ExpoView<CardProps>
       public struct SwiftUICardView: View {}
@@ -199,6 +201,11 @@ struct MacroScannerParityTests {
       #expect(expandedSource.contains("case enabled"))
       #expect(expandedSource.contains("\"onTap\""))
       #expect(expandedSource.contains("\"onError\""))
+      // A UIKit view binds its `@JS` functions, and each one returns a promise.
+      #expect(cardView.functions.map(\.jsName) == ["flipOver"])
+      #expect(cardView.functions.map(\.isAsync) == [true])
+      #expect(expandedSource.contains("prototype.setProperty(\"flipOver\")"))
+      #expect(expandedSource.contains("NativeViewReference<CardView>"))
     }
   }
 

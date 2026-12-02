@@ -149,7 +149,16 @@ public struct PlayerViewProps {
 }
 
 @ExpoView<PlayerViewProps>
-public final class PlayerView: ExpoNativeView {}
+public final class PlayerView: ExpoNativeView {
+  @JS("seekTo")
+  public func seek(to time: Double, animated: Bool = false) -> Bool {
+    return animated
+  }
+
+  @JS public func currentStatus() -> Status {
+    return .idle
+  }
+}
 `,
   },
   'Types/LocalPlayable.swift': {

@@ -497,6 +497,31 @@ struct ScriptMacroTests {
   }
 
   @Test
+  func `#script leaves a use in an @ExpoView class to the class macro`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS
+        func title() -> String {
+          #script("return 'Player';")
+        }
+      }
+      """,
+      expandedSource: """
+        @ExpoView<PlayerProps>
+        final class PlayerView: ExpoNativeView {
+          @JS
+          func title() -> String {
+            fatalError("'title()' is implemented in JavaScript")
+          }
+        }
+        """,
+      macroSpecs: scriptOnlySpecs
+    )
+  }
+
+  @Test
   func `#script doesn't report a use whose lexical context leaves out the member or the class`() throws {
     // The compiler of Xcode 26.4 passes a different lexical context for a getter or setter than Swift 6.4,
     // which passes the property. `#script` reports nothing that it can't see in every context, and the

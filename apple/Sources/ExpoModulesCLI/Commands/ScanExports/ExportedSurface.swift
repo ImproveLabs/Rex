@@ -562,6 +562,10 @@ struct ExportedView: Encodable, Equatable {
   /// `props` is `nil`.
   var events: [ExportedViewEvent]? = nil
 
+  /// The `@JS` functions of a UIKit view, which JavaScript calls on the ref of the view. Each one returns a
+  /// promise, so `async` is `true` for each. A SwiftUI view has none.
+  var functions: [ExportedFunction] = []
+
   /// The spelled access modifier, or `nil` when none is written.
   let accessLevel: String?
 
@@ -570,7 +574,7 @@ struct ExportedView: Encodable, Equatable {
   let file: String
 
   private enum CodingKeys: String, CodingKey {
-    case name, jsName, propsType, props, events, accessLevel, platforms, file
+    case name, jsName, propsType, props, events, functions, accessLevel, platforms, file
   }
 }
 

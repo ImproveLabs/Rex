@@ -276,6 +276,7 @@ final class SurfaceVisitor: SyntaxVisitor {
           jsName: stringArgument(of: attribute) ?? name,
           propsType: String(propsType.trimmedDescription.filter { $0 != "`" }),
           propsTypeLookupName: spellingWithoutGenericArguments(of: propsType),
+          functions: node.is(ClassDeclSyntax.self) ? collectViewFunctions(members) : [],
           accessLevel: accessLevel,
           platforms: platforms,
           file: file
@@ -400,6 +401,33 @@ final class SurfaceVisitor: SyntaxVisitor {
     return (functions, properties, events, initializer)
   }
 
+  /// The `@JS` functions of an `@ExpoView` class that the macro binds as view functions: the instance functions
+  /// written directly in the body, without `.concurrent`, `.withAsync` or the runtime parameter. Each one returns a
+  /// promise in JavaScript, since it runs on the main actor.
+  private func collectViewFunctions(_ members: MemberBlockItemListSyntax) -> [ExportedFunction] {
+    var functions: [ExportedFunction] = []
+    for member in members {
+      guard let funcDecl = member.decl.as(FunctionDeclSyntax.self),
+        let attribute = funcDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue),
+        funcDecl.genericParameterClause == nil,
+        !isTypeLevel(funcDecl.modifiers),
+        !hasOption(attribute, named: "concurrent", optionType: "JSOptions"),
+        asyncVariantName(of: attribute) == nil,
+        !funcDecl.signature.parameterClause.parameters.contains(where: takesRuntime)
+      else {
+        continue
+      }
+      let platforms = platformResolver.platforms(of: funcDecl)
+      guard !platforms.isEmpty else {
+        continue
+      }
+      functions.append(
+        contentsOf: makeFunctions(funcDecl: funcDecl, attribute: attribute, platforms: platforms, isAlwaysAsync: true)
+      )
+    }
+    return functions
+  }
+
   /// Builds the `ExportedEvent` for an `@Event var`, applying the same checks
   /// `EventMacro.validatedEvent(of:on:)` does. A rejected declaration expands to no event, so
   /// reporting one would describe a surface that does not exist. `@JS` on the same property is
@@ -447,14 +475,16 @@ final class SurfaceVisitor: SyntaxVisitor {
   /// Builds the `ExportedFunction` entries for a `@JS func`: JS-name fallback, parameters, a `Void`
   /// return as `nil`, and the effect/static flags. A synchronous function with `.withAsync("name")`
   /// gets a second, `async` entry under that name, for the promise-returning variant the macro binds.
+  /// `isAlwaysAsync` marks a function that returns a promise also when it's synchronous, as a view function does.
   private func makeFunctions(
     funcDecl: FunctionDeclSyntax,
     attribute: AttributeSyntax,
-    platforms: [ExportedPlatform]
+    platforms: [ExportedPlatform],
+    isAlwaysAsync: Bool = false
   ) -> [ExportedFunction] {
     let effects = funcDecl.signature.effectSpecifiers
     let returnType = funcDecl.signature.returnClause?.type
-    let isAsync = effects?.asyncSpecifier != nil
+    let isAsync = isAlwaysAsync || effects?.asyncSpecifier != nil
     let exportedParameters = parameters(of: funcDecl.signature.parameterClause)
     let returns = isVoidType(returnType) ? nil : returnType.map { typeNode(from: $0) }
     let makeFunction = { (jsName: String?, symbol: ExportedSymbol?, isAsync: Bool) in

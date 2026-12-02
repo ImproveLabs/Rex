@@ -508,6 +508,11 @@ export interface ExportedView extends ExportedAccess, ExportedAvailability {
    * extends. Absent when `props` is absent.
    */
   events?: ExportedViewEvent[];
+  /**
+   * The `@JS` functions of a UIKit view, which JavaScript calls on the ref of the view. Each one returns a
+   * promise, so `async` is `true` for each. A SwiftUI view has none.
+   */
+  functions: ExportedFunction[];
   file: string;
 }
 

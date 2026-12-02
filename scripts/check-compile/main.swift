@@ -260,6 +260,27 @@ func checkViews() -> [String] {
   return failures
 }
 
+// Checks the functions that `@ExpoView` binds for the views of `Views.swift`.
+func checkViewFunctions() async throws -> [String] {
+  var failures: [String] = []
+  func expect<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+    if actual != expected {
+      failures.append("\(label): \(actual) isn't \(expected)")
+    }
+  }
+
+  expect(PlayerView._hasJSMembers, true, "PlayerView._hasJSMembers")
+  expect(CardView._hasJSMembers, false, "CardView._hasJSMembers")
+  let boundFunctions = try await JavaScriptRuntime().execute {
+    let runtime = JavaScriptRuntime()
+    let object = runtime.createObject()
+    try PlayerView._decorateView(prototype: object, in: runtime)
+    return object.storage.boundFunctions
+  }
+  expect(boundFunctions, ["play", "seekTo", "load", "observe", "abort"], "PlayerView boundFunctions")
+  return failures
+}
+
 // Checks the places of the shared objects of `SharedObjects.swift` in the JavaScript class chain.
 func checkSharedObjects() -> [String] {
   var failures: [String] = []
@@ -729,7 +750,8 @@ func checkScriptMembers() throws -> [String] {
 }
 
 let failures =
-  try await check() + checkViews() + checkSharedObjects() + checkJSClasses() + checkRecords() + checkUnions()
+  try await check() + checkViews() + checkViewFunctions() + checkSharedObjects() + checkJSClasses() + checkRecords()
+  + checkUnions()
   + checkModuleRegistration() + checkModules() + checkScriptMembers()
 for failure in failures {
   print("error: \(failure)")

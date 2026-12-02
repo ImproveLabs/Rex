@@ -48,6 +48,9 @@ internal enum JSBindingTarget {
   case prototype
   /// The constructor of a shared object class, which holds the static members.
   case constructor
+  /// The object with the `@JS` members of a view, which the React component of the view adds to the prototype
+  /// chain of each host instance.
+  case view
 
   /// The names that JavaScript already gives a meaning on this object, with what binding a member
   /// under one would break.
@@ -56,7 +59,7 @@ internal enum JSBindingTarget {
     switch self {
     case .module:
       return ["__proto__": proto]
-    case .prototype:
+    case .prototype, .view:
       return [
         "__proto__": proto,
         "constructor": "a member named 'constructor' replaces the prototype's reference to the class",

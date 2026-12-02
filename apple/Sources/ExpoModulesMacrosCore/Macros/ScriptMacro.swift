@@ -47,7 +47,8 @@ public struct ScriptMacro: ExpressionMacro {
 /// outside any type. An empty
 /// context, or one with only an accessor, isn't reported. The class macros read the whole class body, so
 /// they report the misuses in a binding class, such as a member without `@JS` (see
-/// `diagnoseScriptMembers`).
+/// `diagnoseScriptMembers`). `@ExpoView` reports each use in a UIKit view, also in an accessor (see
+/// `diagnoseScriptCallsInView`), so this doesn't report a use there.
 private func diagnoseLexicalContext(
   of node: some FreestandingMacroExpansionSyntax,
   in context: some MacroExpansionContext
@@ -57,7 +58,7 @@ private func diagnoseLexicalContext(
     $0.is(FunctionDeclSyntax.self) || $0.is(VariableDeclSyntax.self) || $0.is(InitializerDeclSyntax.self)
   }
   if let enclosingType = contexts.first(where: { $0.isProtocol(DeclGroupSyntax.self) }) {
-    if !isBindingClass(enclosingType) {
+    if !isBindingClass(enclosingType) && !isUIKitViewClass(enclosingType) {
       context.diagnose(Diagnostic(node: node, message: ScriptMessage.outsideBindingClass))
     }
   } else if member != nil {

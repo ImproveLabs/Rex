@@ -27,6 +27,10 @@ import SwiftSyntax
 ///
 /// A function written in JavaScript, whose body is only `#script("...")`, binds a JavaScript function
 /// with that body instead of a host function (see `ScriptMembers.swift`).
+///
+/// A function of a view binds through `viewFunction` (see `Receiver.view`): it returns a promise also
+/// when it's synchronous, since the view is available only on the main actor. It decodes and encodes
+/// like an `async` function, and calls the function on the main actor.
 internal struct JSFunction {
   let swiftName: String
   /// The key that the function binds under.
@@ -46,7 +50,11 @@ internal struct JSFunction {
   /// How the return value encodes when its type mentions `Any`, or `nil` for any other type.
   let returnFreeForm: FreeFormConversion?
   private let throwingKind: ThrowingKind
+  /// True when the binding is an async function, which returns a promise.
   private(set) var isAsync: Bool
+  /// True when the Swift function is `async`, so its call needs `await`. It differs from `isAsync` for
+  /// the bindings that `asyncVariant` and `viewFunction` return.
+  private let isDeclaredAsync: Bool
   /// The function's name in the source, where a JavaScript name collision is reported.
   private(set) var nameToken: TokenSyntax
   /// The name from `.withAsync("name")` and its token, or `nil` when the attribute doesn't list it.
@@ -78,6 +86,7 @@ internal struct JSFunction {
     let effectSpecifiers = funcDecl.signature.effectSpecifiers
     self.throwingKind = ThrowingKind(effectSpecifiers?.throwsClause)
     self.isAsync = effectSpecifiers?.asyncSpecifier != nil
+    self.isDeclaredAsync = self.isAsync
     self.asyncVariantName = asyncVariantOption(of: originalAttribute ?? attribute).flatMap(asyncVariantName(of:))
   }
 
@@ -95,6 +104,14 @@ internal struct JSFunction {
     variant.isAsyncVariant = true
     variant.asyncVariantName = nil
     return variant
+  }
+
+  /// The binding of the function on a view (see `Receiver.view`). It's an async function, which finds
+  /// the view and calls the function on the main actor.
+  var viewFunction: JSFunction {
+    var function = self
+    function.isAsync = true
+    return function
   }
 
   /// The number of leading parameters that must always be supplied.
@@ -115,7 +132,9 @@ internal struct JSFunction {
     let maximum = parameters.count
     var lines: [String] = []
 
-    if let unwrap = receiver.unwrapStatement {
+    if case .view(let typeName) = receiver {
+      lines.append(viewReferenceStatement(typeName: typeName))
+    } else if let unwrap = receiver.unwrapStatement {
       lines.append(unwrap)
     }
 
@@ -196,10 +215,14 @@ internal struct JSFunction {
   private func asyncBodyLines(receiver: Receiver, arity: Int) -> [String] {
     let bodyUsesRuntime = returnType != nil || runtimeLabel != nil
     var lines: [String] = [bodyUsesRuntime ? "return { runtime in" : "return { _ in"]
-    let call =
-      isAsyncVariant
-      ? concurrentCallExpression(receiver: receiver, arity: arity)
-      : callExpression(receiver: receiver, arity: arity)
+    let call: String
+    if isAsyncVariant {
+      call = concurrentCallExpression(receiver: receiver, arity: arity)
+    } else if case .view = receiver {
+      call = viewCallExpression(receiver: receiver, arity: arity)
+    } else {
+      call = callExpression(receiver: receiver, arity: arity)
+    }
     // The concurrent call spans several lines, so each of its lines is indented into the body.
     let indented = { (statement: String) in
       statement.split(separator: "\n", omittingEmptySubsequences: false).map { "  " + $0 }
@@ -207,7 +230,7 @@ internal struct JSFunction {
     if returnType != nil {
       lines.append(contentsOf: indented("let result = \(call)"))
       lines.append(contentsOf: encodeResultLines().map { "  " + $0 })
-    } else if returnsNever {
+    } else if returnsNever, !isViewCall(receiver) {
       lines.append(contentsOf: indented(call))
     } else {
       lines.append(contentsOf: indented(call))
@@ -236,8 +259,38 @@ internal struct JSFunction {
     // closure argument). A non-throwing or `throws(Never)` call must not get one, or the expansion
     // warns that no throwing call occurs within the `try` expression.
     let tryKeyword = throwingKind.throwsAtCall(parameters: parameters, arity: arity) ? "try " : ""
-    let awaitKeyword = isAsync ? "await " : ""
+    let awaitKeyword = isDeclaredAsync ? "await " : ""
     return "\(tryKeyword)\(awaitKeyword)\(receiver.callee).\(swiftName)(\(callArguments(arity: arity)))"
+  }
+
+  /// The statement that decodes the view from the JS `this` of a view function into `_view`, in the
+  /// synchronous decode phase. It throws when `this` isn't a view.
+  private func viewReferenceStatement(typeName: String) -> String {
+    return "let _view = try NativeViewReference<\(typeName)>.decode(this, in: runtime)"
+  }
+
+  /// Whether the binding calls the function on a view (see `viewCallExpression(receiver:arity:)`).
+  private func isViewCall(_ receiver: Receiver) -> Bool {
+    if case .view = receiver {
+      return !isAsyncVariant
+    }
+    return false
+  }
+
+  /// The call of a view function for the given arity: `_view.call` finds the view on the main actor and
+  /// passes it to the closure, which calls the function there. It throws when the view isn't mounted.
+  /// The closure captures the decoded arguments, and its result comes back to the JavaScript thread, so
+  /// Swift 6 requires them to be `Sendable`, as it does for a `.withAsync` call.
+  private func viewCallExpression(receiver: Receiver, arity: Int) -> String {
+    // A function that returns `Never` is called in a closure that returns `Void`, and the body returns
+    // `undefined` after it, like for a function that returns nothing. With `Never` as the generic result of
+    // `call`, Swift 6.3 fails to type-check the binding, or reports the code after the call as never executed.
+    let signature = returnsNever ? "(_self) -> Void" : "_self"
+    return """
+      try await _view.call { \(signature) in
+        \(callExpression(receiver: receiver, arity: arity))
+      }
+      """
   }
 
   /// The call of the `asyncVariant` binding for the given arity: the synchronous function runs in a

@@ -1,10 +1,10 @@
 package io.github.expo.modules.v2.converters
 
+import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeCodesWriter
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
-import io.github.expo.kolibri.binary.BinaryBuffer
 
 class ListConverter(
   typeDescriptor: TypeDescriptor.Parametrized,
@@ -49,10 +49,42 @@ class ListConverter(
       if (fastPath) {
         val elementKind = elementConverter.kind
         when (elementKind) {
-          CppType.DOUBLE -> return@writePresent iterateOver<Double>(list) { putDouble(it) }
-          CppType.INT -> return@writePresent iterateOver<Int>(list) { putInt(it) }
-          CppType.LONG -> return@writePresent iterateOver<Long>(list) { putLong(it) }
-          CppType.FLOAT -> return@writePresent iterateOver<Float>(list) { putFloat(it) }
+          CppType.DOUBLE -> {
+            if (list is DoubleArrayList) {
+              putDoubles(list.primitiveValues())
+            } else {
+              iterateOver<Double>(list) { putDouble(it) }
+            }
+            return@writePresent
+          }
+
+          CppType.INT -> {
+            if (list is IntArrayList) {
+              putInts(list.primitiveValues())
+            } else {
+              iterateOver<Int>(list) { putInt(it) }
+            }
+            return@writePresent
+          }
+
+          CppType.LONG -> {
+            if (list is LongArrayList) {
+              putLongs(list.primitiveValues())
+            } else {
+              iterateOver<Long>(list) { putLong(it) }
+            }
+            return@writePresent
+          }
+
+          CppType.FLOAT -> {
+            if (list is FloatArrayList) {
+              putFloats(list.primitiveValues())
+            } else {
+              iterateOver<Float>(list) { putFloat(it) }
+            }
+            return@writePresent
+          }
+
           CppType.BOOLEAN -> return@writePresent iterateOver<Boolean>(list) { putBoolean(it) }
           // Any other element writes itself, one at a time, below.
           else -> Unit
@@ -70,14 +102,11 @@ class ListConverter(
     val fastPath = !elementConverter.isNullable && elementConverter is PassthroughConverter<*>
     if (fastPath) {
       val elementKind = elementConverter.kind
-      // `toMutableList`, not `toList`: the latter returns the shared read-only `emptyList()` or
-      // `listOf(x)` for 0 or 1 elements, and a `MutableList`/`MutableCollection` parameter must
-      // always get a fresh list it can grow.
       val converted = when (elementKind) {
-        CppType.DOUBLE -> getDoubles(count).toMutableList()
-        CppType.INT -> getInts(count).toMutableList()
-        CppType.LONG -> getLongs(count).toMutableList()
-        CppType.FLOAT -> getFloats(count).toMutableList()
+        CppType.DOUBLE -> DoubleArrayList(getDoubles(count))
+        CppType.INT -> IntArrayList(getInts(count))
+        CppType.LONG -> LongArrayList(getLongs(count))
+        CppType.FLOAT -> FloatArrayList(getFloats(count))
         CppType.BOOLEAN -> {
           val result = ArrayList<Any?>(count)
           repeat(count) {

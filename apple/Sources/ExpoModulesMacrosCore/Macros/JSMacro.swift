@@ -135,7 +135,7 @@ internal func jsConformanceAssertionBodies(for declaration: some DeclSyntaxProto
 
 /// The conformance assertions of a `@JS` function of a view, for `@ExpoView` to fold into its
 /// `_assertTypesConformance()`. Each type is also asserted `Sendable`, since the arguments go to the main
-/// actor and the result comes back to the JavaScript thread (see `viewMembers(of:in:)`).
+/// actor and the result comes back to the JavaScript thread (see `viewMembers(of:viewAttribute:in:)`).
 internal func viewFunctionConformanceAssertionBodies(
   for declaration: some DeclSyntaxProtocol
 ) -> [MemberConformanceAssertion] {
@@ -193,7 +193,7 @@ private func isInUIKitViewClass(_ context: some MacroExpansionContext) -> Bool {
 /// - on an initializer of an `@ExpoModule` class, since JavaScript doesn't construct a module;
 /// - on a member of an `@ExpoView` SwiftUI view struct, since only a UIKit view binds its functions;
 /// - on a property, an initializer or a `static` or `class` member of an `@ExpoView` class, since it binds
-///   only the functions of the instance (see `viewMembers(of:in:)`).
+///   only the functions of the instance (see `viewMembers(of:viewAttribute:in:)`).
 private func diagnosePlacement(
   of node: AttributeSyntax,
   on declaration: some DeclSyntaxProtocol,
@@ -312,7 +312,8 @@ private func diagnosePlacement(
 /// Reports a `@JS` member of an `@ExpoView` class that `@ExpoView` doesn't bind. It binds the instance functions,
 /// which JavaScript calls on the host instance of one mounted view and which return a promise, since the view is
 /// on the main actor, and the instance properties, which JavaScript reads and writes synchronously on the
-/// JavaScript thread (see `viewMembers(of:in:)`).
+/// JavaScript thread (see `viewMembers(of:viewAttribute:in:)`). It also warns about a `nonisolated(unsafe)` stored
+/// property, which the view and JavaScript use without a lock.
 private func diagnoseViewMemberPlacement(
   of node: AttributeSyntax,
   on declaration: some DeclSyntaxProtocol,
@@ -320,6 +321,7 @@ private func diagnoseViewMemberPlacement(
 ) {
   let message: String
   let id: String
+  var severity = DiagnosticSeverity.error
   var diagnosticNode = Syntax(node)
   var fixIts: [FixIt] = []
   if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
@@ -353,6 +355,19 @@ private func diagnoseViewMemberPlacement(
       ]
     } else if let problem = storedViewPropertyProblem(of: varDecl) {
       (message, id, fixIts) = storedViewPropertyDiagnostic(for: problem, of: varDecl)
+    } else if let modifier = unsafeNonisolatedModifier(of: varDecl), let detail = modifier.detail {
+      message =
+        "A stored @JS property of a view with 'nonisolated(unsafe)' has no lock: JavaScript reads and writes it on the JavaScript thread, and the view uses it on the main thread, so a data race can occur. Remove '(unsafe)', and @ExpoView keeps the value in a mutex"
+      id = "js-view-unsafe-property"
+      severity = .warning
+      diagnosticNode = Syntax(modifier)
+      let range = detail.positionAfterSkippingLeadingTrivia..<detail.endPositionBeforeTrailingTrivia
+      fixIts = [
+        FixIt(
+          message: JSFixItMessage("Remove '(unsafe)'", id: "js-view-remove-unsafe"),
+          changes: [.replaceText(range: range, with: "", in: Syntax(modifier))]
+        )
+      ]
     } else {
       return
     }
@@ -362,7 +377,7 @@ private func diagnoseViewMemberPlacement(
   context.diagnose(
     Diagnostic(
       node: diagnosticNode,
-      message: JSDiagnosticMessage(message, id: id, severity: .error),
+      message: JSDiagnosticMessage(message, id: id, severity: severity),
       fixIts: fixIts
     )
   )
@@ -435,7 +450,7 @@ private func insertJavaScriptActorFixIt(for varDecl: VariableDeclSyntax) -> FixI
 }
 
 /// Reports what a `@JS` function of an `@ExpoView` class can't have. `@ExpoView` binds it as an async function
-/// that calls it on the main actor, where the view is (see `viewMembers(of:in:)`). So it can't take
+/// that calls it on the main actor, where the view is (see `viewMembers(of:viewAttribute:in:)`). So it can't take
 /// `.concurrent` or `.withAsync`, another global actor than `@MainActor`, the JavaScript runtime, a closure that
 /// isn't `@Sendable`, or a JSI value that is valid only on the JavaScript thread. `_assertTypesConformance()` checks that the other types are `Sendable`,
 /// but a closure type has no conformance to assert.

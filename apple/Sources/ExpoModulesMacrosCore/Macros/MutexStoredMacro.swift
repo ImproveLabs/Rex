@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxMacros
 
 /// Peer and accessor macro that `@ExpoView` adds to a `nonisolated` stored `@JS` property of a UIKit view, as
-/// `@Observable` adds `@ObservationTracked` (see `viewMemberAttribute(for:)`). Authors don't write it. JavaScript
+/// `@Observable` adds `@ObservationTracked` (see `viewMemberAttribute(for:in:viewAttribute:)`). Authors don't write it. JavaScript
 /// reads and writes the property on the JavaScript thread, and the view on the main thread, so the macro keeps the
 /// value in a mutex that both threads can use:
 ///
@@ -78,12 +78,12 @@ private struct StoredProperty {
       varDecl.bindingSpecifier.tokenKind == .keyword(.var),
       mutexStorageProblem(of: varDecl) == nil,
       let binding = varDecl.bindings.first,
-      let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+      let name = mutexStorageName(of: binding),
       let valueType = mutexStorageValueType(of: binding)
     else {
       return nil
     }
-    self.name = "_\(withoutBackticks(identifier.text))"
+    self.name = name
     self.valueType = valueType
   }
 }

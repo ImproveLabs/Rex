@@ -74,9 +74,10 @@ import SwiftSyntaxMacros
 /// is the props update hook. A UIKit view that has `@JS` members also gets `_hasJSMembers` and
 /// `_decorateView(prototype:in:)`, which binds them, like `_decorateModule` and `_decorateClass` do, into the
 /// object that the React component of the view adds to the prototype chain of each host instance (see
-/// `viewMembers(of:in:)`). As a member attribute macro, it adds `@JavaScriptActor` to the computed `@JS` properties
+/// `viewMembers(of:viewAttribute:in:)`). As a member attribute macro, it adds `@JavaScriptActor` to the computed `@JS` properties
 /// and `let`s of a UIKit view, and `@_MutexStored` to its `nonisolated` stored `@JS` properties, because
-/// JavaScript reads and writes them synchronously on the JavaScript thread (see `viewMemberAttribute(for:)`).
+/// JavaScript reads and writes them synchronously on the JavaScript thread (see
+/// `viewMemberAttribute(for:in:viewAttribute:)`).
 ///
 /// `didUpdateProps` is an `AnyNativeUIKitView` requirement with a default in core, not synthesized here.
 /// It isn't an `override`: `ExpoNativeView` has no such method, because its parameter type depends on
@@ -145,7 +146,7 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro, MemberAttributeMacro {
     if let jsName = jsNameArgument(of: node) {
       emitted.append("public nonisolated static let _jsName = \"\(raw: jsName)\"")
     }
-    emitted.append(contentsOf: viewMembers(of: classDecl, in: context))
+    emitted.append(contentsOf: viewMembers(of: classDecl, viewAttribute: node, in: context))
     return emitted
   }
 
@@ -197,7 +198,9 @@ extension ExpoViewMacro {
     providingAttributesFor member: some DeclSyntaxProtocol,
     in context: some MacroExpansionContext
   ) throws -> [AttributeSyntax] {
-    guard declaration.is(ClassDeclSyntax.self), let attribute = viewMemberAttribute(for: member) else {
+    guard let classDecl = declaration.as(ClassDeclSyntax.self),
+      let attribute = viewMemberAttribute(for: member, in: classDecl, viewAttribute: node)
+    else {
       return []
     }
     return [attribute]

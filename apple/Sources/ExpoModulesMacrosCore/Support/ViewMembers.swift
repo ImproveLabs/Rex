@@ -1,3 +1,4 @@
+import SwiftDiagnostics
 import SwiftSyntax
 import SwiftSyntaxMacros
 
@@ -23,7 +24,7 @@ import SwiftSyntaxMacros
 /// A property binds as an accessor that JavaScript reads and writes synchronously, on the JavaScript thread (see
 /// `JSProperty.viewDecorateStatements(object:typeName:)`). The member attribute role of `@ExpoView` isolates a
 /// computed property or a `let` to `@JavaScriptActor`, unless it's `nonisolated`, and keeps the value of a
-/// `nonisolated` stored `var` in a mutex (see `viewMemberAttribute(for:)`). Either way, the compiler doesn't let the
+/// `nonisolated` stored `var` in a mutex (see `viewMemberAttribute(for:in:viewAttribute:)`). Either way, the compiler doesn't let the
 /// property use the state of the view on the main actor, only state that is safe there, such as a mutex that the view
 /// updates on the main thread, or a stored property isolated to `@JavaScriptActor`.
 ///
@@ -32,10 +33,12 @@ import SwiftSyntaxMacros
 /// `nonisolated` nor `@JavaScriptActor` or that the mutex can't keep, a `lazy` or `.cached` property, an initializer,
 /// a static member, `.concurrent`, `.withAsync`, a function isolated to another global actor than `@MainActor`, the
 /// runtime parameter, a closure that isn't `@Sendable` and JavaScript values), and they're left out here, so the
-/// build reports only those errors. A view binds no member written in JavaScript: this reports each use of `#script`
-/// (see `diagnoseScriptCallsInView`) and leaves out its member.
+/// build reports only those errors. A property whose mutex would take the name of another member is reported here,
+/// and left out too (see `mutexStorageNameCollision(of:in:viewAttribute:)`). A view binds no member written in
+/// JavaScript: this reports each use of `#script` (see `diagnoseScriptCallsInView`) and leaves out its member.
 internal func viewMembers(
   of classDecl: ClassDeclSyntax,
+  viewAttribute: AttributeSyntax,
   in context: some MacroExpansionContext
 ) -> [DeclSyntax] {
   let typeName = classDecl.name.text
@@ -53,6 +56,10 @@ internal func viewMembers(
       isBindableViewProperty(varDecl, attribute: originalAttribute),
       !containsScriptCall(originalVarDecl)
     {
+      if let collision = mutexStorageNameCollision(of: originalVarDecl, in: classDecl, viewAttribute: viewAttribute) {
+        context.diagnose(mutexStorageNameCollisionDiagnostic(collision, of: originalVarDecl))
+        continue
+      }
       properties.append(
         contentsOf: collectProperties(varDecl: varDecl, attribute: attribute, originalVarDecl: originalVarDecl)
       )
@@ -159,14 +166,19 @@ private func isStoredVariable(_ varDecl: VariableDeclSyntax) -> Bool {
 /// while the view is isolated to the main actor:
 ///
 /// - A `nonisolated` stored `var` gets `@_MutexStored`, which keeps its value in a mutex, so that the view
-///   and JavaScript share it (see `MutexStoredMacro`).
+///   and JavaScript share it (see `MutexStoredMacro`). It gets nothing when the name of the mutex is taken (see
+///   `mutexStorageNameCollision(of:in:viewAttribute:)`).
 /// - A computed property or a `let` that doesn't choose its isolation, with `nonisolated` or a global actor, gets
 ///   `@JavaScriptActor`.
 ///
 /// A stored `var` that doesn't choose its isolation gets nothing, and `@JS` reports it with a Fix-It for each choice:
 /// `@JS` gets the declaration with the attributes that this role adds, so it couldn't tell an added `@JavaScriptActor`
 /// from a written one. A function keeps the isolation of the view, the main actor, and returns a promise.
-internal func viewMemberAttribute(for member: some DeclSyntaxProtocol) -> AttributeSyntax? {
+internal func viewMemberAttribute(
+  for member: some DeclSyntaxProtocol,
+  in classDecl: ClassDeclSyntax,
+  viewAttribute: AttributeSyntax
+) -> AttributeSyntax? {
   guard let varDecl = member.as(VariableDeclSyntax.self),
     varDecl.attributes.firstAttribute(named: "JS") != nil,
     !isTypeLevel(varDecl.modifiers),
@@ -177,14 +189,105 @@ internal func viewMemberAttribute(for member: some DeclSyntaxProtocol) -> Attrib
   guard isStoredVariable(varDecl) else {
     return isNonisolated(varDecl.modifiers) ? nil : "@JavaScriptActor"
   }
-  guard !isLazy(varDecl.modifiers),
-    isCheckedNonisolated(varDecl.modifiers),
-    mutexStorageProblem(of: varDecl) == nil,
-    varDecl.attributes.firstAttribute(named: "_MutexStored") == nil
+  guard needsMutexStorage(varDecl),
+    varDecl.attributes.firstAttribute(named: "_MutexStored") == nil,
+    mutexStorageNameCollision(of: varDecl, in: classDecl, viewAttribute: viewAttribute) == nil
   else {
     return nil
   }
   return "@_MutexStored"
+}
+
+/// Whether `@ExpoView` keeps the value of the `@JS` property of a view in a mutex: a `nonisolated` stored `var`,
+/// without `(unsafe)`, `lazy` or a global actor, that `@_MutexStored` can keep.
+private func needsMutexStorage(_ varDecl: VariableDeclSyntax) -> Bool {
+  return isStoredVariable(varDecl)
+    && !isLazy(varDecl.modifiers)
+    && !varDecl.attributes.contains(where: hasGlobalActorShape)
+    && isCheckedNonisolated(varDecl.modifiers)
+    && mutexStorageProblem(of: varDecl) == nil
+}
+
+/// The name of the mutex that `@_MutexStored` adds for a property: the name of the property with a `_` prefix.
+internal func mutexStorageName(of binding: PatternBindingSyntax) -> String? {
+  guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
+    return nil
+  }
+  return "_\(withoutBackticks(identifier.text))"
+}
+
+/// A name that the mutex of a property would take, which another member of the view already has.
+internal enum MutexStorageNameCollision {
+  /// The view declares a member with the name.
+  case declared(String)
+  /// `@ExpoView` generates a member with the name.
+  case generated(String)
+}
+
+/// The collision of the name of the mutex of a `@JS` property of a view with another member, or `nil` when the name
+/// is free or the property gets no mutex. The compiler reports several errors in the generated code for such a
+/// collision, so `@ExpoView` doesn't add `@_MutexStored`, reports the property, and leaves it out. It generates
+/// `_hasJSMembers` and `_decorateView` in a view with `@JS` members, and `_jsName` when the view has a name argument.
+internal func mutexStorageNameCollision(
+  of varDecl: VariableDeclSyntax,
+  in classDecl: ClassDeclSyntax,
+  viewAttribute: AttributeSyntax
+) -> MutexStorageNameCollision? {
+  guard needsMutexStorage(varDecl),
+    let binding = varDecl.bindings.first,
+    let name = mutexStorageName(of: binding)
+  else {
+    return nil
+  }
+  var generatedNames: Set<String> = ["_hasJSMembers", "_decorateView"]
+  if jsNameArgument(of: viewAttribute) != nil {
+    generatedNames.insert("_jsName")
+  }
+  if generatedNames.contains(name) {
+    return .generated(name)
+  }
+  if declaredValueAndFunctionMemberNames(in: classDecl).contains(name) {
+    return .declared(name)
+  }
+  return nil
+}
+
+/// The error for a property whose mutex would take the name of another member, on the name of the property.
+private func mutexStorageNameCollisionDiagnostic(
+  _ collision: MutexStorageNameCollision,
+  of varDecl: VariableDeclSyntax
+) -> Diagnostic {
+  let binding = varDecl.bindings.first
+  let propertyName = binding.map { withoutBackticks($0.pattern.trimmedDescription) } ?? ""
+  let message: String
+  switch collision {
+  case .declared(let name):
+    message =
+      "@ExpoView keeps the value of '\(propertyName)' in a mutex named '\(name)', but the view already has a member named '\(name)'. Rename the property or that member"
+  case .generated(let name):
+    message =
+      "@ExpoView keeps the value of '\(propertyName)' in a mutex named '\(name)', but @ExpoView also generates a member named '\(name)' in the view. Rename the property"
+  }
+  return Diagnostic(
+    node: binding.map { Syntax($0.pattern) } ?? Syntax(varDecl),
+    message: ViewMemberDiagnosticMessage(message, id: "expoview-mutex-name-collision")
+  )
+}
+
+/// The `nonisolated(unsafe)` modifier of a stored `@JS` property of a view that the mutex could keep, or `nil`. The
+/// binding reads and writes such a property on the JavaScript thread, and the view on the main thread, without a
+/// lock, so `@JS` warns about it, with a Fix-It that removes `(unsafe)`.
+internal func unsafeNonisolatedModifier(of varDecl: VariableDeclSyntax) -> DeclModifierSyntax? {
+  guard isStoredVariable(varDecl),
+    !isLazy(varDecl.modifiers),
+    !varDecl.attributes.contains(where: hasGlobalActorShape),
+    mutexStorageProblem(of: varDecl) == nil
+  else {
+    return nil
+  }
+  return varDecl.modifiers.first {
+    $0.name.tokenKind == .keyword(.nonisolated) && $0.detail?.detail.text == "unsafe"
+  }
 }
 
 /// Why `@ExpoView` can't bind a stored `@JS` property of a UIKit view. `@JS` reports it.
@@ -209,7 +312,7 @@ internal enum MutexStorageProblem {
 }
 
 /// Why `@ExpoView` can't bind the stored `@JS` property of a UIKit view, or `nil` when it can, or when the property
-/// isn't a stored `var` that the rules of `viewMemberAttribute(for:)` cover. A `lazy` property, a property with a
+/// isn't a stored `var` that the rules of `viewMemberAttribute(for:in:viewAttribute:)` cover. A `lazy` property, a property with a
 /// global actor and a `nonisolated(unsafe)` property have their own rules.
 internal func storedViewPropertyProblem(of varDecl: VariableDeclSyntax) -> StoredViewPropertyProblem? {
   guard isStoredVariable(varDecl),
@@ -279,4 +382,16 @@ private func isNonSendableClosureParameter(_ parameter: FunctionParameterSyntax)
     return false
   }
   return !closure.attributes.contains { expoAttributeName(of: $0) == "Sendable" }
+}
+
+private struct ViewMemberDiagnosticMessage: ExpoDiagnosticMessage {
+  let message: String
+  let id: String
+  let severity: DiagnosticSeverity
+
+  init(_ message: String, id: String, severity: DiagnosticSeverity = .error) {
+    self.message = message
+    self.id = id
+    self.severity = severity
+  }
 }

@@ -8,12 +8,14 @@ import Testing
 private let macroSpecs: [String: MacroSpec] = [
   "JS": MacroSpec(type: JSMacro.self),
   "ExpoView": MacroSpec(type: ExpoViewMacro.self, conformances: ["AnyNativeUIKitView", "AnyNativeSwiftUIView"]),
+  "_MutexStored": MacroSpec(type: MutexStoredMacro.self),
 ]
 
 private func assertExpansion(
   _ original: String,
   expandedSource expected: String,
   diagnostics: [DiagnosticSpec] = [],
+  applyFixIts: [String]? = nil,
   fixedSource: String? = nil,
   fileID: StaticString = #fileID,
   filePath: StaticString = #filePath,
@@ -25,6 +27,7 @@ private func assertExpansion(
     expandedSource: expected,
     diagnostics: diagnostics,
     macroSpecs: macroSpecs,
+    applyFixIts: applyFixIts,
     fixedSource: fixedSource,
     indentationWidth: .spaces(2),
     failureHandler: recordIssue,
@@ -515,6 +518,437 @@ struct ExpoViewMemberTests {
   }
 
   @Test
+  func `A nonisolated stored property of a view keeps its value in a mutex`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS nonisolated var position: Double = 0
+        @JS public nonisolated var volume = 1.0
+        @JS nonisolated(unsafe) var rate = 1.0
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated var position: Double {
+            @storageRestrictions(initializes: _position)
+            init(initialValue) {
+              _position = _Mutex(initialValue)
+            }
+            get {
+              _position.withLock {
+                $0
+              }
+            }
+            set {
+              _position.withLock {
+                $0 = newValue
+              }
+            }
+          }
+
+          private let _position: _Mutex<Double>
+          public nonisolated var volume {
+            @storageRestrictions(initializes: _volume)
+            init(initialValue) {
+              _volume = _Mutex(initialValue)
+            }
+            get {
+              _volume.withLock {
+                $0
+              }
+            }
+            set {
+              _volume.withLock {
+                $0 = newValue
+              }
+            }
+          }
+
+          private let _volume: _Mutex<Double>
+          nonisolated(unsafe) var rate = 1.0
+
+          public typealias Props = PlayerProps
+
+          public nonisolated static var _hasJSMembers: Bool {
+            true
+          }
+
+          @JavaScriptActor
+          public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let positionDescriptor = runtime.createObject()
+            positionDescriptor.setProperty("enumerable", value: true)
+            positionDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.position
+              }
+              try Double.encode(value, into: result, in: runtime)
+            }
+            positionDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "position", received: arguments.count, required: 1, maximum: 1))
+              }
+              let value = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
+              try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.position = value
+              }
+            }
+            prototype.defineProperty("position", descriptor: positionDescriptor)
+            let volumeDescriptor = runtime.createObject()
+            volumeDescriptor.setProperty("enumerable", value: true)
+            volumeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.volume
+              }
+              try Double.encode(value, into: result, in: runtime)
+            }
+            volumeDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "volume", received: arguments.count, required: 1, maximum: 1))
+              }
+              let value = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
+              try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.volume = value
+              }
+            }
+            prototype.defineProperty("volume", descriptor: volumeDescriptor)
+            let rateDescriptor = runtime.createObject()
+            rateDescriptor.setProperty("enumerable", value: true)
+            rateDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.rate
+              }
+              try Double.encode(value, into: result, in: runtime)
+            }
+            rateDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "rate", received: arguments.count, required: 1, maximum: 1))
+              }
+              let value = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
+              try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.rate = value
+              }
+            }
+            prototype.defineProperty("rate", descriptor: rateDescriptor)
+          }
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `An implicitly unwrapped property keeps an optional in the mutex`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS nonisolated var label: String! = "Player"
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated var label: String! {
+            @storageRestrictions(initializes: _label)
+            init(initialValue) {
+              _label = _Mutex(initialValue)
+            }
+            get {
+              _label.withLock {
+                $0
+              }
+            }
+            set {
+              _label.withLock {
+                $0 = newValue
+              }
+            }
+          }
+
+          private let _label: _Mutex<String?>
+
+          public typealias Props = PlayerProps
+
+          public nonisolated static var _hasJSMembers: Bool {
+            true
+          }
+
+          @JavaScriptActor
+          public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let labelDescriptor = runtime.createObject()
+            labelDescriptor.setProperty("enumerable", value: true)
+            labelDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.label
+              }
+              try String?.encode(value, into: result, in: runtime)
+            }
+            labelDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "label", received: arguments.count, required: 1, maximum: 1))
+              }
+              let value = try String?.decode(arguments.borrowedValue(at: 0), in: runtime)
+              try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.label = value
+              }
+            }
+            prototype.defineProperty("label", descriptor: labelDescriptor)
+          }
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `A hand-written storage attribute isn't added again`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS @_MutexStored nonisolated var position: Double = 0
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated var position: Double {
+            @storageRestrictions(initializes: _position)
+            init(initialValue) {
+              _position = _Mutex(initialValue)
+            }
+            get {
+              _position.withLock {
+                $0
+              }
+            }
+            set {
+              _position.withLock {
+                $0 = newValue
+              }
+            }
+          }
+
+          private let _position: _Mutex<Double>
+
+          public typealias Props = PlayerProps
+
+          public nonisolated static var _hasJSMembers: Bool {
+            true
+          }
+
+          @JavaScriptActor
+          public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            let positionDescriptor = runtime.createObject()
+            positionDescriptor.setProperty("enumerable", value: true)
+            positionDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.position
+              }
+              try Double.encode(value, into: result, in: runtime)
+            }
+            positionDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "position", received: arguments.count, required: 1, maximum: 1))
+              }
+              let value = try Double.decode(arguments.borrowedValue(at: 0), in: runtime)
+              try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+                _self.position = value
+              }
+            }
+            prototype.defineProperty("position", descriptor: positionDescriptor)
+          }
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `A stored property of a view without nonisolated or @JavaScriptActor gets a fix-it for each`() {
+    let source = """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS var position: Double = 0
+        @JS public private(set) var title = "Player"
+        @JS
+        var volume = 1.0 {
+          didSet {}
+        }
+        @JS @JavaScriptActor var count = 0
+      }
+      """
+    let message =
+      "A stored @JS property of a view must be 'nonisolated' or '@JavaScriptActor': JavaScript reads and writes it on the JavaScript thread, and the view uses it on the main thread. Mark it 'nonisolated' to share it with the view through a mutex, or isolate it to '@JavaScriptActor' when only JavaScript uses it"
+    let diagnostics = [
+      DiagnosticSpec(
+        message: message,
+        line: 3,
+        column: 3,
+        fixIts: [
+          FixItSpec(message: "Mark the property 'nonisolated'"),
+          FixItSpec(message: "Isolate the property to '@JavaScriptActor'"),
+        ]
+      ),
+      DiagnosticSpec(
+        message: message,
+        line: 4,
+        column: 3,
+        fixIts: [
+          FixItSpec(message: "Mark the property 'nonisolated'"),
+          FixItSpec(message: "Isolate the property to '@JavaScriptActor'"),
+        ]
+      ),
+      DiagnosticSpec(
+        message: message,
+        line: 5,
+        column: 3,
+        fixIts: [FixItSpec(message: "Isolate the property to '@JavaScriptActor'")]
+      ),
+    ]
+    let expandedSource = """
+      final class PlayerView: ExpoNativeView {
+        var position: Double = 0
+        public private(set) var title = "Player"
+        var volume = 1.0 {
+          didSet {}
+        }
+        @JavaScriptActor var count = 0
+
+        public typealias Props = PlayerProps
+
+        public nonisolated static var _hasJSMembers: Bool {
+          true
+        }
+
+        @JavaScriptActor
+        public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          let countDescriptor = runtime.createObject()
+          countDescriptor.setProperty("enumerable", value: true)
+          countDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            let value = try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+              _self.count
+            }
+            try Int.encode(value, into: result, in: runtime)
+          }
+          countDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+            guard arguments.count >= 1 else {
+              throw Exceptions.ArgumentsRangeMismatch((functionName: "count", received: arguments.count, required: 1, maximum: 1))
+            }
+            let value = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
+            try NativeViewReference<PlayerView>.decode(this, in: runtime).withMountedView { _self in
+              _self.count = value
+            }
+          }
+          prototype.defineProperty("count", descriptor: countDescriptor)
+        }
+      }
+
+      extension PlayerView: AnyNativeUIKitView {
+      }
+      """
+    assertExpansion(
+      source,
+      expandedSource: expandedSource,
+      diagnostics: diagnostics,
+      applyFixIts: ["Mark the property 'nonisolated'"],
+      fixedSource: """
+        @ExpoView<PlayerProps>
+        final class PlayerView: ExpoNativeView {
+          @JS nonisolated var position: Double = 0
+          @JS public private(set) nonisolated var title = "Player"
+          @JS
+          var volume = 1.0 {
+            didSet {}
+          }
+          @JS @JavaScriptActor var count = 0
+        }
+        """
+    )
+    assertExpansion(
+      source,
+      expandedSource: expandedSource,
+      diagnostics: diagnostics,
+      applyFixIts: ["Isolate the property to '@JavaScriptActor'"],
+      fixedSource: """
+        @ExpoView<PlayerProps>
+        final class PlayerView: ExpoNativeView {
+          @JS @JavaScriptActor var position: Double = 0
+          @JS @JavaScriptActor public private(set) var title = "Player"
+          @JS
+          @JavaScriptActor var volume = 1.0 {
+            didSet {}
+          }
+          @JS @JavaScriptActor var count = 0
+        }
+        """
+    )
+  }
+
+  @Test
+  func `A nonisolated stored property of a view that the mutex can't keep is reported and left out`() {
+    assertExpansion(
+      """
+      @ExpoView<PlayerProps>
+      final class PlayerView: ExpoNativeView {
+        @JS nonisolated var (x, y) = (0.0, 0.0)
+        @JS nonisolated var level: Double = 0 {
+          didSet {}
+        }
+        @JS nonisolated var date = Date()
+        @JS nonisolated weak var delegate: PlayerDelegate?
+      }
+      """,
+      expandedSource: """
+        final class PlayerView: ExpoNativeView {
+          nonisolated var (x, y) = (0.0, 0.0)
+          nonisolated var level: Double = 0 {
+            didSet {}
+          }
+          nonisolated var date = Date()
+          nonisolated weak var delegate: PlayerDelegate?
+
+          public typealias Props = PlayerProps
+        }
+
+        extension PlayerView: AnyNativeUIKitView {
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "Declare each 'nonisolated' stored @JS property of a view on its own: @ExpoView keeps the value of each one in its own mutex",
+          line: 3,
+          column: 3
+        ),
+        DiagnosticSpec(
+          message:
+            "A 'nonisolated' stored @JS property of a view can't have 'willSet' or 'didSet': @ExpoView keeps its value in a mutex, and the accessors of the mutex don't call observers. Remove them, or use a computed property that reads and writes a 'Mutex'",
+          line: 4,
+          column: 3
+        ),
+        DiagnosticSpec(
+          message:
+            "A 'nonisolated' stored @JS property of a view needs a type annotation, such as ': Double': @ExpoView keeps its value in a mutex of that type, and it can read the type only from an annotation or a literal initial value",
+          line: 7,
+          column: 3
+        ),
+        DiagnosticSpec(
+          message:
+            "A 'nonisolated' stored @JS property of a view can't be 'weak' or 'unowned': @ExpoView keeps its value in a mutex, which would keep a strong reference. Make the reference strong, or isolate the property to '@JavaScriptActor' instead of 'nonisolated'",
+          line: 8,
+          column: 3
+        ),
+      ]
+    )
+  }
+
+  @Test
   func `A lazy, cached or static property of a view is reported and left out`() {
     assertExpansion(
       """
@@ -527,7 +961,7 @@ struct ExpoViewMemberTests {
       """,
       expandedSource: """
         final class PlayerView: ExpoNativeView {
-          @JavaScriptActor lazy var title = ""
+          lazy var title = ""
           @JavaScriptActor var subtitle: String { "" }
           static var count: Int { 0 }
 

@@ -76,28 +76,29 @@ public struct ComposedSliderView: View & Sendable {
 @ExpoView<PublicProps>
 public final class PlayerView: ExpoNativeView {
   public private(set) var seeks: [Double] = []
-  private let positionStore = Mutex(0.0)
   private let volumeStore = Mutex(1.0)
 
-  // A property, which JavaScript reads and writes synchronously on the JavaScript thread. `@ExpoView` isolates it to
-  // `@JavaScriptActor`. The view updates its value on the main actor.
-  @JS public var position: Double {
-    positionStore.withLock { $0 }
-  }
+  // A stored property, which JavaScript reads and writes synchronously on the JavaScript thread, and the view on the
+  // main actor. `@ExpoView` keeps its value in a mutex.
+  @JS public nonisolated var position = 0.0
 
+  // An implicitly unwrapped optional, which the mutex keeps as an optional.
+  @JS public nonisolated var label: String! = "Player"
+
+  // A computed property. `@ExpoView` isolates it to `@JavaScriptActor`.
   @JS("volume") public var volumeLevel: Double {
     get { volumeStore.withLock { $0 } }
     set { volumeStore.withLock { $0 = newValue } }
   }
 
   // A stored property isolated to `@JavaScriptActor`: only JavaScript uses it, so it needs no lock.
-  @JS public var title = "Player"
+  @JS @JavaScriptActor public var title = "Player"
 
   // A `nonisolated` property, which native code can also read on any thread.
   @JS public nonisolated let kind = "player"
 
   public func didSeek(to time: Double) {
-    positionStore.withLock { $0 = time }
+    position = time
   }
 
   @JS public func play() {}

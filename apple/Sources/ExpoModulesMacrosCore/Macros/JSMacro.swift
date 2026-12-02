@@ -351,6 +351,8 @@ private func diagnoseViewMemberPlacement(
           changes: removalChanges(of: attribute)
         )
       ]
+    } else if let problem = storedViewPropertyProblem(of: varDecl) {
+      (message, id, fixIts) = storedViewPropertyDiagnostic(for: problem, of: varDecl)
     } else {
       return
     }
@@ -363,6 +365,72 @@ private func diagnoseViewMemberPlacement(
       message: JSDiagnosticMessage(message, id: id, severity: .error),
       fixIts: fixIts
     )
+  )
+}
+
+/// The message, the id and the Fix-Its of the error for a stored property of a view that `@ExpoView` can't bind (see
+/// `storedViewPropertyProblem(of:)`). A property that is neither `nonisolated` nor `@JavaScriptActor` gets a Fix-It
+/// for each one, but the one for `nonisolated` only when the mutex can keep the property.
+private func storedViewPropertyDiagnostic(
+  for problem: StoredViewPropertyProblem,
+  of varDecl: VariableDeclSyntax
+) -> (message: String, id: String, fixIts: [FixIt]) {
+  switch problem {
+  case .missingIsolation:
+    var fixIts: [FixIt] = []
+    if mutexStorageProblem(of: varDecl) == nil {
+      fixIts.append(insertNonisolatedFixIt(for: varDecl))
+    }
+    fixIts.append(insertJavaScriptActorFixIt(for: varDecl))
+    return (
+      "A stored @JS property of a view must be 'nonisolated' or '@JavaScriptActor': JavaScript reads and writes it on the JavaScript thread, and the view uses it on the main thread. Mark it 'nonisolated' to share it with the view through a mutex, or isolate it to '@JavaScriptActor' when only JavaScript uses it",
+      "js-view-stored-property-isolation",
+      fixIts
+    )
+  case .storage(.moreThanOneProperty):
+    return (
+      "Declare each 'nonisolated' stored @JS property of a view on its own: @ExpoView keeps the value of each one in its own mutex",
+      "js-view-nonisolated-property-count",
+      []
+    )
+  case .storage(.referenceOwnership):
+    return (
+      "A 'nonisolated' stored @JS property of a view can't be 'weak' or 'unowned': @ExpoView keeps its value in a mutex, which would keep a strong reference. Make the reference strong, or isolate the property to '@JavaScriptActor' instead of 'nonisolated'",
+      "js-view-nonisolated-property-ownership",
+      []
+    )
+  case .storage(.observers):
+    return (
+      "A 'nonisolated' stored @JS property of a view can't have 'willSet' or 'didSet': @ExpoView keeps its value in a mutex, and the accessors of the mutex don't call observers. Remove them, or use a computed property that reads and writes a 'Mutex'",
+      "js-view-nonisolated-property-observers",
+      []
+    )
+  case .storage(.missingType):
+    return (
+      "A 'nonisolated' stored @JS property of a view needs a type annotation, such as ': Double': @ExpoView keeps its value in a mutex of that type, and it can read the type only from an annotation or a literal initial value",
+      "js-view-nonisolated-property-type",
+      []
+    )
+  }
+}
+
+/// The Fix-It that marks a stored property of a view `nonisolated`, just before `var`, after the other modifiers.
+private func insertNonisolatedFixIt(for varDecl: VariableDeclSyntax) -> FixIt {
+  let position = varDecl.bindingSpecifier.positionAfterSkippingLeadingTrivia
+  return FixIt(
+    message: JSFixItMessage("Mark the property 'nonisolated'", id: "js-view-insert-nonisolated"),
+    changes: [.replaceText(range: position..<position, with: "nonisolated ", in: Syntax(varDecl))]
+  )
+}
+
+/// The Fix-It that isolates a stored property of a view to `@JavaScriptActor`, after the other attributes, just before
+/// the modifiers or `var`.
+private func insertJavaScriptActorFixIt(for varDecl: VariableDeclSyntax) -> FixIt {
+  let token = varDecl.modifiers.first?.name ?? varDecl.bindingSpecifier
+  let position = token.positionAfterSkippingLeadingTrivia
+  return FixIt(
+    message: JSFixItMessage("Isolate the property to '@JavaScriptActor'", id: "js-view-insert-javascript-actor"),
+    changes: [.replaceText(range: position..<position, with: "@JavaScriptActor ", in: Syntax(varDecl))]
   )
 }
 

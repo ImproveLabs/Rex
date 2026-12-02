@@ -6,9 +6,12 @@
 // the views of `Views.swift` use. `AnyJavaScriptClass` has the hooks that core requires,
 // `SharedObject` keeps the hooks of `ios/Core/SharedObjects/SharedObject.swift`, `Record` keeps
 // `ios/Core/Records/Record.swift`, and `AnyModule` / `EventEmitter` keep the module and event
-// hooks. `check-compile.js` builds this file as the `Core` module, with library evolution.
+// hooks. `_Mutex` is a typealias, as in `ios/Core/ExpoModulesMacros.swift`, of the `Mutex` of the
+// Synchronization framework in place of core's backport. `check-compile.js` builds this file as the `Core` module,
+// with library evolution.
 
 import SwiftUI
+import Synchronization
 
 // MARK: - ExpoModulesJSI
 
@@ -1947,6 +1950,9 @@ public enum MountedViews {
   public nonisolated(unsafe) static var viewsForJavaScriptThread: [Int: AnyObject] = [:]
 }
 
+/// The mutex of a `nonisolated` stored `@JS` property of a view, which `@_MutexStored` declares.
+public typealias _Mutex<Value: Sendable> = Mutex<Value>
+
 /// A mounted view. It decodes from the host instance of the view, reading the tag from `__nativeTag`, and finds the
 /// view on the main actor.
 public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable, JavaScriptDecodable {
@@ -2041,6 +2047,10 @@ public protocol AnyNativeSwiftUIView: AnyNativeView, SwiftUI.View {
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
+
+@attached(peer, names: prefixed(_))
+@attached(accessor, names: named(init), named(get), named(set))
+public macro _MutexStored() = #externalMacro(module: "ExpoModulesMacros", type: "MutexStoredMacro")
 
 // MARK: - Generic use, as in `ViewPropsDecoder`
 

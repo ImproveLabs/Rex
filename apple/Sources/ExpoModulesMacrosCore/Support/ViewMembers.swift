@@ -21,17 +21,19 @@ import SwiftSyntaxMacros
 /// `_assertTypesConformance()` asserts next to the conversions, to report a type on the view.
 ///
 /// A property binds as an accessor that JavaScript reads and writes synchronously, on the JavaScript thread (see
-/// `JSProperty.viewDecorateStatements(object:typeName:)`). The member attribute role of `@ExpoView` isolates it to
-/// `@JavaScriptActor`, unless it's `nonisolated` (see `shouldStampJavaScriptActor(onViewMember:)`). Either way, the
-/// compiler doesn't let it use the state of the view on the main actor, only state that is safe there, such as a
-/// `Mutex` that the view updates on the main thread, or a stored property isolated to `@JavaScriptActor`.
+/// `JSProperty.viewDecorateStatements(object:typeName:)`). The member attribute role of `@ExpoView` isolates a
+/// computed property or a `let` to `@JavaScriptActor`, unless it's `nonisolated`, and keeps the value of a
+/// `nonisolated` stored `var` in a mutex (see `viewMemberAttribute(for:)`). Either way, the compiler doesn't let the
+/// property use the state of the view on the main actor, only state that is safe there, such as a mutex that the view
+/// updates on the main thread, or a stored property isolated to `@JavaScriptActor`.
 ///
 /// Only instance functions and instance properties bind. `@JS` reports the other members that it can't bind on a
-/// view (a property isolated to another global actor than `@JavaScriptActor`, a `lazy` or `.cached` property, an
-/// initializer, a static member, `.concurrent`, `.withAsync`, a function isolated to another global actor than
-/// `@MainActor`, the runtime parameter, a closure that isn't `@Sendable` and JavaScript values), and they're left out
-/// here, so the build reports only those errors. A view binds no member written in JavaScript: this reports each use
-/// of `#script` (see `diagnoseScriptCallsInView`) and leaves out its member.
+/// view (a property isolated to another global actor than `@JavaScriptActor`, a stored `var` that is neither
+/// `nonisolated` nor `@JavaScriptActor` or that the mutex can't keep, a `lazy` or `.cached` property, an initializer,
+/// a static member, `.concurrent`, `.withAsync`, a function isolated to another global actor than `@MainActor`, the
+/// runtime parameter, a closure that isn't `@Sendable` and JavaScript values), and they're left out here, so the
+/// build reports only those errors. A view binds no member written in JavaScript: this reports each use of `#script`
+/// (see `diagnoseScriptCallsInView`) and leaves out its member.
 internal func viewMembers(
   of classDecl: ClassDeclSyntax,
   in context: some MacroExpansionContext
@@ -124,8 +126,8 @@ private func isBindableViewFunction(_ funcDecl: FunctionDeclSyntax, attribute: A
 }
 
 /// Whether `@ExpoView` binds the `@JS` property to JavaScript: an instance property that isn't isolated to another
-/// global actor than `@JavaScriptActor`, isn't `lazy` or `.cached`, and has no `async` getter. `@JS` reports each of
-/// the others.
+/// global actor than `@JavaScriptActor`, isn't `lazy` or `.cached`, has no `async` getter, and isn't a stored `var`
+/// that `storedViewPropertyProblem(of:)` reports. `@JS` reports each of the others.
 private func isBindableViewProperty(_ varDecl: VariableDeclSyntax, attribute: AttributeSyntax) -> Bool {
   return nonJavaScriptActorGlobalActorAttribute(of: varDecl) == nil
     && !isTypeLevel(varDecl.modifiers)
@@ -133,6 +135,7 @@ private func isBindableViewProperty(_ varDecl: VariableDeclSyntax, attribute: At
     && !hasCachedOption(attribute)
     && !hasUnsupportedJSSignature(varDecl)
     && !varDecl.bindings.contains { asyncGetterSpecifier($0) != nil }
+    && storedViewPropertyProblem(of: varDecl) == nil
 }
 
 /// Whether the modifiers make the member `nonisolated`, also as `nonisolated(unsafe)`.
@@ -140,19 +143,118 @@ private func isNonisolated(_ modifiers: DeclModifierListSyntax) -> Bool {
   return modifiers.contains { $0.name.tokenKind == .keyword(.nonisolated) }
 }
 
-/// Whether `@ExpoView` adds `@JavaScriptActor` to the member of a UIKit view: a `@JS` instance property that doesn't
-/// choose its isolation, with `nonisolated` or a global actor. JavaScript reads and writes a property of a view
-/// synchronously on the JavaScript thread, so the binding calls it there. A function keeps the isolation of the view,
-/// the main actor, and returns a promise.
-internal func shouldStampJavaScriptActor(onViewMember member: some DeclSyntaxProtocol) -> Bool {
+/// Whether the modifiers make the member `nonisolated` without `(unsafe)`, so that the compiler checks the state that
+/// it uses.
+private func isCheckedNonisolated(_ modifiers: DeclModifierListSyntax) -> Bool {
+  return modifiers.contains { $0.name.tokenKind == .keyword(.nonisolated) && $0.detail == nil }
+}
+
+/// Whether the property is a stored `var`, also a `lazy` one or one with `willSet` or `didSet`.
+private func isStoredVariable(_ varDecl: VariableDeclSyntax) -> Bool {
+  return varDecl.bindingSpecifier.tokenKind == .keyword(.var) && varDecl.bindings.allSatisfy(isStoredBinding)
+}
+
+/// The attribute that `@ExpoView` adds to a member of a UIKit view, or `nil` when it adds none. JavaScript reads and
+/// writes a `@JS` instance property of a view synchronously on the JavaScript thread, so the binding uses it there,
+/// while the view is isolated to the main actor:
+///
+/// - A `nonisolated` stored `var` gets `@_MutexStored`, which keeps its value in a mutex, so that the view
+///   and JavaScript share it (see `MutexStoredMacro`).
+/// - A computed property or a `let` that doesn't choose its isolation, with `nonisolated` or a global actor, gets
+///   `@JavaScriptActor`.
+///
+/// A stored `var` that doesn't choose its isolation gets nothing, and `@JS` reports it with a Fix-It for each choice:
+/// `@JS` gets the declaration with the attributes that this role adds, so it couldn't tell an added `@JavaScriptActor`
+/// from a written one. A function keeps the isolation of the view, the main actor, and returns a promise.
+internal func viewMemberAttribute(for member: some DeclSyntaxProtocol) -> AttributeSyntax? {
   guard let varDecl = member.as(VariableDeclSyntax.self),
     varDecl.attributes.firstAttribute(named: "JS") != nil,
     !isTypeLevel(varDecl.modifiers),
-    !isNonisolated(varDecl.modifiers)
+    !varDecl.attributes.contains(where: hasGlobalActorShape)
   else {
-    return false
+    return nil
   }
-  return !varDecl.attributes.contains(where: hasGlobalActorShape)
+  guard isStoredVariable(varDecl) else {
+    return isNonisolated(varDecl.modifiers) ? nil : "@JavaScriptActor"
+  }
+  guard !isLazy(varDecl.modifiers),
+    isCheckedNonisolated(varDecl.modifiers),
+    mutexStorageProblem(of: varDecl) == nil,
+    varDecl.attributes.firstAttribute(named: "_MutexStored") == nil
+  else {
+    return nil
+  }
+  return "@_MutexStored"
+}
+
+/// Why `@ExpoView` can't bind a stored `@JS` property of a UIKit view. `@JS` reports it.
+internal enum StoredViewPropertyProblem {
+  /// The property has neither `nonisolated` nor `@JavaScriptActor`, so the view would use it on the main actor, and
+  /// JavaScript on the JavaScript thread.
+  case missingIsolation
+  /// A `nonisolated` property that `@_MutexStored` can't keep in a mutex.
+  case storage(MutexStorageProblem)
+}
+
+/// Why `@_MutexStored` can't keep a `nonisolated` stored property in a mutex.
+internal enum MutexStorageProblem {
+  /// The declaration has more than one property, or a tuple pattern, and each property needs its own mutex.
+  case moreThanOneProperty
+  /// The property is `weak` or `unowned`, and the mutex would keep a strong reference.
+  case referenceOwnership
+  /// The property has `willSet` or `didSet`, which the accessors of the mutex don't call.
+  case observers
+  /// The macro can't name the type of the mutex: the property has no type annotation and no literal initial value.
+  case missingType
+}
+
+/// Why `@ExpoView` can't bind the stored `@JS` property of a UIKit view, or `nil` when it can, or when the property
+/// isn't a stored `var` that the rules of `viewMemberAttribute(for:)` cover. A `lazy` property, a property with a
+/// global actor and a `nonisolated(unsafe)` property have their own rules.
+internal func storedViewPropertyProblem(of varDecl: VariableDeclSyntax) -> StoredViewPropertyProblem? {
+  guard isStoredVariable(varDecl),
+    !isLazy(varDecl.modifiers),
+    !varDecl.attributes.contains(where: hasGlobalActorShape)
+  else {
+    return nil
+  }
+  guard isNonisolated(varDecl.modifiers) else {
+    return .missingIsolation
+  }
+  guard isCheckedNonisolated(varDecl.modifiers) else {
+    return nil
+  }
+  return mutexStorageProblem(of: varDecl).map { .storage($0) }
+}
+
+/// Why `@_MutexStored` can't keep the stored property in a mutex, or `nil` when it can.
+internal func mutexStorageProblem(of varDecl: VariableDeclSyntax) -> MutexStorageProblem? {
+  guard varDecl.bindings.count == 1,
+    let binding = varDecl.bindings.first,
+    binding.pattern.is(IdentifierPatternSyntax.self)
+  else {
+    return .moreThanOneProperty
+  }
+  if varDecl.modifiers.contains(where: {
+    $0.name.tokenKind == .keyword(.weak) || $0.name.tokenKind == .keyword(.unowned)
+  }) {
+    return .referenceOwnership
+  }
+  if binding.accessorBlock != nil {
+    return .observers
+  }
+  if mutexStorageValueType(of: binding) == nil {
+    return .missingType
+  }
+  return nil
+}
+
+/// The type of the value that `@_MutexStored` keeps in a mutex: the type annotation, or the type of a literal
+/// initial value, such as `Double` for `= 1.0`. `nil` when the property has neither. An implicitly unwrapped
+/// optional, `T!`, becomes `T?`, since `!` is valid only in the annotation of a declaration.
+internal func mutexStorageValueType(of binding: PatternBindingSyntax) -> String? {
+  return binding.typeAnnotation.map { expressionType($0.type.trimmedDescription) }
+    ?? binding.initializer.flatMap { inferredLiteralType(of: $0.value) }
 }
 
 /// The global actor attribute of a property of a view, other than `@JavaScriptActor`, or `nil` when it has none. The

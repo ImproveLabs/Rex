@@ -1352,6 +1352,11 @@ struct ViewSurfaceTests {
           }
           @JS @JavaScriptActor var title: String { "" }
           @JS nonisolated var kind: String { "" }
+          @JS var level = 1.0
+          @JS @JavaScriptActor var rate = 1.0
+          @JS nonisolated var progress = 0.0
+          @JS nonisolated var date = Date()
+          @JS nonisolated weak var owner: Owner?
           @JS @MainActor var isPlaying: Bool { false }
           @JS lazy var label = ""
           @JS(.cached) var subtitle: String { "" }
@@ -1361,10 +1366,11 @@ struct ViewSurfaceTests {
       ).views.first
     )
 
-    // The macro reports a property isolated to another global actor than `@JavaScriptActor`, and a `lazy`, `.cached`
-    // or static one on a view, and binds none of them.
-    #expect(view.properties.map(\.jsName) == ["position", "volume", "title", "kind"])
-    #expect(view.properties.map(\.isSettable) == [false, true, false, false])
+    // The macro reports a property isolated to another global actor than `@JavaScriptActor`, a stored `var` that is
+    // neither `nonisolated` nor `@JavaScriptActor` or that the mutex can't keep, and a `lazy`, `.cached` or static one
+    // on a view, and binds none of them.
+    #expect(view.properties.map(\.jsName) == ["position", "volume", "title", "kind", "rate", "progress"])
+    #expect(view.properties.map(\.isSettable) == [false, true, false, false, true, true])
   }
 
   @Test

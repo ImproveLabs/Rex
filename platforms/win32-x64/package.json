@@ -1,6 +1,6 @@
 {
   "name": "@expo/modules-macros-win32-x64",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "The Windows x64 binary of expo-modules-macros",
   "license": "MIT",
   "author": "650 Industries, Inc.",

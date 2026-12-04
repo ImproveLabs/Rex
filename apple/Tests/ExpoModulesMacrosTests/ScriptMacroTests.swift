@@ -153,7 +153,7 @@ struct ScriptMacroTests {
             let titlesDescriptor = runtime.createObject()
             titlesDescriptor.setProperty("enumerable", value: true)
             titlesDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Playlist.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Playlist.self)
               try [String].encode(_self.titles, into: result, in: runtime)
             }
             prototype.defineProperty("titles", descriptor: titlesDescriptor)

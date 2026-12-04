@@ -486,6 +486,35 @@ internal func typeMatchesAnyName(_ type: TypeSyntax, names: Set<String>) -> Bool
   return false
 }
 
+/// Returns true when the class's inheritance clause names `ViewState<...>` or `ExpoModulesCore.ViewState<...>`
+/// with a generic argument clause. Requiring the generic clause and rejecting other module qualifiers avoids
+/// false positives on an unrelated non-generic `protocol ViewState` or `Other.ViewState`.
+internal func inheritsFromViewState(_ classDecl: ClassDeclSyntax) -> Bool {
+  guard let inherited = classDecl.inheritanceClause?.inheritedTypes else {
+    return false
+  }
+  return inherited.contains { typeMatchesViewState($0.type) }
+}
+
+private func typeMatchesViewState(_ type: TypeSyntax) -> Bool {
+  let type = withoutParentheses(type)
+  if let attributed = type.as(AttributedTypeSyntax.self) {
+    return typeMatchesViewState(attributed.baseType)
+  }
+  if let composition = type.as(CompositionTypeSyntax.self) {
+    return composition.elements.contains { typeMatchesViewState($0.type) }
+  }
+  if let identifier = type.as(IdentifierTypeSyntax.self) {
+    return identifier.name.text == "ViewState" && identifier.genericArgumentClause != nil
+  }
+  if let member = type.as(MemberTypeSyntax.self),
+    member.baseType.as(IdentifierTypeSyntax.self)?.name.text == macrosModuleName
+  {
+    return member.name.text == "ViewState" && member.genericArgumentClause != nil
+  }
+  return false
+}
+
 /// Returns the rightmost identifier of a type, e.g. `Foo` for `Foo`, `Foo` for
 /// `Module.Foo`, and nil for composed or generic shapes the macro doesn't need to handle.
 internal func baseIdentifier(of type: TypeSyntax) -> String? {
@@ -690,6 +719,9 @@ internal func shouldStampConcurrent(on member: DeclSyntaxProtocol) -> Bool {
 /// - the `nonisolated` modifier is present on the member
 /// - any attribute whose name matches a known global actor (`@MainActor`, `@JavaScriptActor`)
 ///   or follows the `*Actor` naming convention is present on the member or its enclosing type
+/// On a `@SharedObject` class isolated to a global actor, `@JS`
+/// properties without `nonisolated` or an explicit global actor still get `@JavaScriptActor`,
+/// because JavaScript property accessors always run synchronously on the JavaScript thread.
 /// `async` members are stamped too: an `async` function starts its execution on the JS thread and
 /// stays there until the first suspension point, where it may hop to another executor.
 internal func shouldStampJavaScriptActor(
@@ -710,11 +742,92 @@ internal func shouldStampJavaScriptActor(
     return false
   }
 
+  if let classDecl = enclosing.as(ClassDeclSyntax.self),
+    classDecl.attributes.firstAttribute(named: "SharedObject") != nil
+  {
+    if classDecl.attributes.contains(where: hasGlobalActorShape) {
+      return member.is(VariableDeclSyntax.self)
+    }
+    // A `ViewState<...>` subclass that omits `@MainActor` is diagnosed by `@SharedObject`; leave its
+    // members unstamped so Swift doesn't emit secondary isolation conflicts before the Fix-It is applied.
+    if inheritsFromViewState(classDecl) {
+      return false
+    }
+  }
+
   if enclosing.attributes.contains(where: hasGlobalActorShape) {
     return false
   }
 
   return true
+}
+
+/// True when `element` is `@MainActor` (or `@Swift.MainActor`).
+internal func isMainActorAttribute(_ element: AttributeListSyntax.Element) -> Bool {
+  guard let attribute = element.as(AttributeSyntax.self) else {
+    return false
+  }
+  let name = attribute.attributeName.trimmedDescription
+  return name == "MainActor" || name == "Swift.MainActor"
+}
+
+/// True when `classDecl` is a `@SharedObject` class whose declaration carries `@MainActor`.
+internal func isMainActorSharedObjectClass(_ classDecl: ClassDeclSyntax) -> Bool {
+  guard classDecl.attributes.firstAttribute(named: "SharedObject") != nil else {
+    return false
+  }
+  return classDecl.attributes.contains(where: isMainActorAttribute)
+}
+
+/// True when a `@MainActor` `@JS` function (on an `@ExpoView` class or a `@SharedObject` class) has a
+/// signature that can cross between the JavaScript thread and the main actor: no runtime parameter, no
+/// JSI thread-bound types, and no non-`@Sendable` closure parameters. `@JS` reports each violation.
+internal func isBindableMainActorFunction(_ funcDecl: FunctionDeclSyntax) -> Bool {
+  let parameters = funcDecl.signature.parameterClause.parameters
+  return !parameters.contains(where: isRuntimeParameter)
+    && !usesJavaScriptThreadBoundType(funcDecl)
+    && !parameters.contains(where: isNonSendableClosureParameter)
+}
+
+/// True when `funcDecl` in a `@SharedObject` class runs on `@MainActor`, so its `@JS` binding
+/// returns a promise and awaits the call on `@MainActor`.
+internal func isMainActorSharedObjectFunction(
+  _ funcDecl: FunctionDeclSyntax,
+  in classDecl: ClassDeclSyntax
+) -> Bool {
+  guard classDecl.attributes.firstAttribute(named: "SharedObject") != nil else {
+    return false
+  }
+  if isScriptMember(funcDecl) || isConcurrentJSMember(funcDecl) || hasConcurrentAttribute(funcDecl) {
+    return false
+  }
+  if funcDecl.attributes.contains(where: isMainActorAttribute) {
+    return true
+  }
+  if runsOnJavaScriptThread(funcDecl) || funcDecl.attributes.contains(where: hasGlobalActorShape) {
+    return false
+  }
+  return isMainActorSharedObjectClass(classDecl)
+}
+
+/// True when `initDecl` in a `@SharedObject` class is isolated to `@MainActor` (explicitly or
+/// inherited from the class without `nonisolated` or another global actor).
+internal func isMainActorSharedObjectInitializer(
+  _ initDecl: InitializerDeclSyntax,
+  in classDecl: ClassDeclSyntax
+) -> Bool {
+  guard classDecl.attributes.firstAttribute(named: "SharedObject") != nil else {
+    return false
+  }
+  if initDecl.attributes.contains(where: isMainActorAttribute) {
+    return true
+  }
+  if initDecl.modifiers.contains(where: { $0.name.tokenKind == .keyword(.nonisolated) })
+    || initDecl.attributes.contains(where: hasGlobalActorShape)
+  {
+    return false
+  }
+  return isMainActorSharedObjectClass(classDecl)
 }
 
 private func memberModifiers(of decl: DeclSyntaxProtocol) -> DeclModifierListSyntax {

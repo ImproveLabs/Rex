@@ -4081,4 +4081,35 @@ struct ScannerParityTests {
       #expect(result.stats.filesScanned == 1)
     }
   }
+
+  @Test
+  func `Reports @MainActor @SharedObject and ViewState functions as async and skips invalid main-actor members`() throws
+  {
+    let visitor = surface(
+      """
+      @MainActor
+      @SharedObject
+      public final class TextFieldState: ViewState<TextFieldProps> {
+        @JS init() {}
+        @JS static func ignoredStatic() -> Int { 0 }
+        @JS static var ignoredStaticVar: Int { 0 }
+        @Event var onIgnoredEvent: (String) -> Void
+        @JS var note: String = ""
+        @JS @MainActor var badProp: Int { 0 }
+        @JS func focus() {}
+        @JS func withRuntime(in runtime: borrowing JavaScriptRuntime) {}
+        @JS nonisolated func ping() -> String { "pong" }
+        @JS @JavaScriptActor func info(in runtime: borrowing JavaScriptRuntime) -> String { note }
+        @JS func scriptSync() -> Int { #script("return 1;") }
+      }
+      """
+    )
+    let state = try #require(visitor.sharedObjects.first)
+    #expect(state.declaredSuperclass == nil)
+    #expect(state.initializer == nil)
+    #expect(state.events.isEmpty)
+    #expect(state.properties.map(\.name) == ["note"])
+    #expect(state.functions.map(\.name) == ["focus", "ping", "info", "scriptSync"])
+    #expect(state.functions.map(\.isAsync) == [true, false, false, false])
+  }
 }

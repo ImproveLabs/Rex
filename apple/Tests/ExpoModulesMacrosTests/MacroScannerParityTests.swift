@@ -397,4 +397,44 @@ struct MacroScannerParityTests {
       #expect(!expandedSource.contains("tagDescriptor.setProperty(\"set\""))
     }
   }
+
+  @Test
+  func `@MainActor @SharedObject members stay in parity`() throws {
+    let sources: [String: String] = [
+      "State.swift": """
+      import ExpoModulesCore
+
+      @ViewProps
+      public struct InputProps {
+        var text: String = ""
+      }
+
+      @MainActor
+      @SharedObject
+      public final class InputState: ViewState<InputProps> {
+        @JS var note: String = ""
+        @JS func focus() {}
+        @JS nonisolated func ping() -> String { "pong" }
+        @JS func scriptPing() -> String { #script("return 'js';") }
+      }
+      """
+    ]
+
+    try withFiles(sources) { root in
+      let expandedFiles = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: .default).get().files
+      let expandedFile = try #require(expandedFiles.first)
+      #expect(expandedFile.diagnostics.isEmpty)
+      let expandedSource = try #require(expandedFile.expansions.first?.source)
+
+      let state = try #require(scanExports(paths: [root.path]).exports.sharedObjects.first)
+      #expect(state.superclass == nil)
+      #expect(state.properties.map(\.jsName) == ["note"])
+      #expect(state.functions.map(\.jsName) == ["focus", "ping", "scriptPing"])
+      #expect(state.functions.map(\.isAsync) == [true, false, false])
+      #expect(expandedSource.contains("try await _receiver.call"))
+      #expect(expandedSource.contains("_self.focus()"))
+      #expect(expandedSource.contains("let value = _self.ping()"))
+      #expect(expandedSource.contains("prototype.setProperty(\"scriptPing\", value: runtime.eval("))
+    }
+  }
 }

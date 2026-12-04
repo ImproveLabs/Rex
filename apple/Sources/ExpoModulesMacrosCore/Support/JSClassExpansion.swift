@@ -36,6 +36,9 @@ internal struct JSClassExpansion {
   /// then gets a warning, since no JavaScript object can call those members. A non-`final` class can
   /// have a subclass with a `@JS init`, whose instances get the members through the prototype chain.
   let instancesComeFromConstructor: Bool
+  /// True when `@MainActor` `@JS` functions on this class (explicit or inherited from the class)
+  /// bind as async functions that await the call on `@MainActor`, as for `@SharedObject`.
+  let supportsMainActorFunctions: Bool
 
   /// The members that the macro adds to the class.
   func members(in context: some MacroExpansionContext) throws -> [DeclSyntax] {
@@ -60,6 +63,7 @@ internal struct JSClassExpansion {
     var hasJSInitializer = false
     var assertions: [MemberConformanceAssertion] = []
     let aliases = TupleTypeAliases(in: classDecl.memberBlock)
+    let isViewState = supportsMainActorFunctions && inheritsFromViewState(classDecl)
 
     for member in classDecl.memberBlock.members {
       // Keep the original source-attached declaration for diagnostic locations and collision sorting;
@@ -92,14 +96,14 @@ internal struct JSClassExpansion {
       if memberHasJSAttribute(decl) && isLeftOutForScript(decl) {
         continue
       }
-      // A member written in JavaScript has no native conversion to assert.
-      if memberHasJSAttribute(decl) && !isScriptMember(decl) {
-        assertions.append(contentsOf: jsConformanceAssertionBodies(for: decl))
-      }
 
       if let initDecl = decl.as(InitializerDeclSyntax.self),
         let attribute = initDecl.attributes.firstAttribute(named: "JS")
       {
+        if isViewState || (supportsMainActorFunctions && isMainActorSharedObjectInitializer(initDecl, in: classDecl)) {
+          continue
+        }
+        assertions.append(contentsOf: jsConformanceAssertionBodies(for: initDecl))
         // The first one is bound, so the rest of the expansion, such as the conformances, stays valid
         // and the build reports only this error.
         if constructor != nil {
@@ -124,16 +128,34 @@ internal struct JSClassExpansion {
       if let funcDecl = decl.as(FunctionDeclSyntax.self),
         let attribute = funcDecl.attributes.firstAttribute(named: "JS")
       {
+        if isViewState && isTypeLevel(funcDecl.modifiers) {
+          continue
+        }
         let originalFuncDecl = originalDecl.as(FunctionDeclSyntax.self)
         let originalAttribute = originalFuncDecl?.attributes.firstAttribute(named: "JS")
+        let isMainActor = supportsMainActorFunctions && isMainActorSharedObjectFunction(funcDecl, in: classDecl)
+        if isMainActor {
+          guard isBindableMainActorFunction(funcDecl) else {
+            continue
+          }
+          assertions.append(contentsOf: viewFunctionConformanceAssertionBodies(for: funcDecl))
+        } else if !isScriptMember(funcDecl) {
+          assertions.append(contentsOf: jsConformanceAssertionBodies(for: funcDecl))
+        }
         let function = JSFunction(
           funcDecl: funcDecl,
           attribute: attribute,
           originalFuncDecl: originalFuncDecl,
           originalAttribute: originalAttribute
         )
-        let bound = [function] + (function.asyncVariant.map { [$0] } ?? [])
-        if isTypeLevel(funcDecl.modifiers) {
+        let isStatic = isTypeLevel(funcDecl.modifiers)
+        let bound: [JSFunction]
+        if isMainActor {
+          bound = [isStatic ? function.mainActorStaticFunction : function.mainActorInstanceFunction]
+        } else {
+          bound = [function] + (function.asyncVariant.map { [$0] } ?? [])
+        }
+        if isStatic {
           staticFunctions.append(contentsOf: bound)
         } else {
           instanceFunctions.append(contentsOf: bound)
@@ -144,6 +166,15 @@ internal struct JSClassExpansion {
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: "JS")
       {
+        if isViewState && isTypeLevel(varDecl.modifiers) {
+          continue
+        }
+        if supportsMainActorFunctions && nonJavaScriptActorGlobalActorAttribute(of: varDecl) != nil {
+          continue
+        }
+        if !isScriptMember(varDecl) {
+          assertions.append(contentsOf: jsConformanceAssertionBodies(for: varDecl))
+        }
         let collected = collectProperties(
           varDecl: varDecl,
           attribute: attribute,
@@ -173,7 +204,9 @@ internal struct JSClassExpansion {
       on: .constructor,
       in: context
     )
-    diagnoseEventNameCollisions(in: classDecl.memberBlock, in: context)
+    if !isViewState {
+      diagnoseEventNameCollisions(in: classDecl.memberBlock, in: context)
+    }
     if instancesComeFromConstructor, isFinal, !hasJSInitializer,
       !instanceFunctions.isEmpty || !instanceProperties.isEmpty
     {

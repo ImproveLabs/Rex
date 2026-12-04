@@ -1233,4 +1233,77 @@ struct JSClassMacroTests {
     // Edit must not extend into `@JavaScriptActor`'s trivia.
     #expect(edit.range.upperBound <= jsAttribute.endPosition)
   }
+
+  @Test
+  func `@JSClass on a ViewState subclass suggests @SharedObject`() {
+    assertExpansion(
+      """
+      @MainActor
+      @JSClass
+      public final class TextFieldState: ViewState<TextFieldProps> {}
+      """,
+      expandedSource: """
+        @MainActor
+        public final class TextFieldState: ViewState<TextFieldProps> {}
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JSClass class can't be a shared object, and this class inherits from one. Use @SharedObject instead of @JSClass",
+          line: 2,
+          column: 1,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Use '@SharedObject'")]
+        )
+      ],
+      fixedSource: """
+        @MainActor
+        @SharedObject
+        public final class TextFieldState: ViewState<TextFieldProps> {}
+        """
+    )
+
+    // A non-generic protocol or type named `ViewState` is not core's generic `ViewState<Props>`.
+    assertExpansion(
+      """
+      @JSClass
+      public final class LocalState: ViewState {}
+      """,
+      expandedSource: """
+        public final class LocalState: ViewState {
+
+          nonisolated public class var _jsName: String {
+            "LocalState"
+          }
+
+          nonisolated public class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            LocalState.self
+          }
+
+          nonisolated public class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            nil
+          }
+
+          @JavaScriptActor
+          public class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
+            return nil
+          }
+        }
+
+        extension LocalState: nonisolated AnyJavaScriptClass, nonisolated JavaScriptDecodable {
+        }
+
+        extension LocalState: @unchecked Sendable {
+        }
+        """
+    )
+  }
 }

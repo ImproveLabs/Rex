@@ -2,6 +2,7 @@
 // class chain `main.swift` checks at run time. Each one conforms to `AnySharedObject` through `SharedObject`, so the
 // macro must not add the conformance again.
 
+import Combine
 import Core
 
 // The root of a chain, so its JavaScript parent is the base class. `Client.swift` subclasses it in another module.
@@ -39,13 +40,146 @@ public final class ThrowingObject: SharedObject {
   public init(value: Double, limit: Int = 10) throws {}
 }
 
-// An explicitly `@MainActor` `@SharedObject` subclass, exercising `nonisolated override` hooks.
+// An explicitly `@MainActor` `@SharedObject` subclass, exercising `nonisolated override` hooks,
+// synchronous and asynchronous `@MainActor` functions (binding through `SharedObjectReference.call`),
+// `Sendable` record arguments/results, omittable arguments, `throws`, `@Sendable` closures, `Never`,
+// `nonisolated` and `@JavaScriptActor` functions on the JS thread, `@JS` properties stamped with
+// `@JavaScriptActor`, and a `nonisolated` `@JS` initializer.
 @MainActor
 @SharedObject
 public final class MainActorSharedObject: ChainRoot, @unchecked Sendable {
   @JS
+  public var note: String = ""
+
+  @JS
+  public let kind: String = "main"
+
+  @JS
+  public var summary: String {
+    return "\(kind):\(note)"
+  }
+
+  @JS
+  public nonisolated init(note: String = "") {
+    self.note = note
+    super.init()
+  }
+
+  @JS
+  public func focus() {}
+
+  @JS
+  public func syncLabel() -> String {
+    return "sync-main"
+  }
+
+  @JS
   public func label() async -> String {
     return "main"
+  }
+
+  @JS
+  public func applyOptions(_ options: OptionalDefaultsRecord) -> OptionalDefaultsRecord {
+    return options
+  }
+
+  @JS
+  public func select(start: Int, end: Int? = nil) -> Int {
+    return end ?? start
+  }
+
+  public struct LoadError: Error {}
+
+  @JS
+  public func loadOrThrow(flag: Bool) throws -> String {
+    if !flag {
+      throw LoadError()
+    }
+    return "ok"
+  }
+
+  @JS
+  public func observe(_ callback: @escaping @Sendable (String) -> Void) {
+    callback("observed")
+  }
+
+  @JS
+  public func abort() -> Never {
+    fatalError("aborted")
+  }
+
+  @JS
+  public nonisolated func ping() -> String {
+    return "pong"
+  }
+
+  @JS
+  public nonisolated func asyncPing() async -> String {
+    return "async-pong"
+  }
+
+  @JS
+  @JavaScriptActor
+  public func runtimeTag(in runtime: borrowing JavaScriptRuntime) -> String {
+    return kind
+  }
+
+  @JS(.concurrent)
+  public func concurrentWork() async -> Int {
+    return 7
+  }
+
+  @JS
+  public static func sharedLabel() -> String {
+    return "static-main"
+  }
+}
+
+// A non-`@MainActor` `@SharedObject` with an individual `@MainActor` `@JS` function alongside
+// regular JS-thread methods.
+@SharedObject
+public final class MixedIsolationObject: SharedObject {
+  @JS
+  public func runOnJS() -> String {
+    return "js"
+  }
+
+  @MainActor
+  @JS
+  public func runOnMain(_ options: OptionalDefaultsRecord, fallback: Int = 0) throws -> OptionalDefaultsRecord {
+    var copy = options
+    if copy.limit == nil {
+      copy.limit = fallback
+    }
+    return copy
+  }
+}
+
+@ViewProps
+public struct SampleStateProps {
+  public var title = "Untitled"
+}
+
+// A `@MainActor` `@SharedObject` subclass of `ViewState<Props>` (no `@unchecked Sendable` needed on
+// `ViewState`, because `@SharedObject` adds it directly on the final subclass).
+@MainActor
+@SharedObject
+public final class SampleViewState: ViewState<SampleStateProps> {
+  @Published public var isFocused = false
+
+  @JS
+  public func focus() {
+    isFocused = true
+  }
+
+  @JS
+  public func currentTitle() -> String {
+    return props.title
+  }
+
+  @JS
+  public nonisolated func stateKind() -> String {
+    return "sample"
   }
 }
 

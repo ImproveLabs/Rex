@@ -133,6 +133,8 @@ func unresolvedSuperclassNames(in trees: [SourceFileSyntax]) -> Set<String> {
 }
 
 /// The base classes and the protocol of the shared objects, matching `JSClassMacro`.
+/// `ViewState<...>` is checked separately via `inheritsViewState(_:)` so a non-generic type named
+/// `ViewState` isn't treated as a shared object base.
 private let sharedObjectBaseNames: Set<String> = ["SharedObject", "SharedRef", "AnySharedObject"]
 
 /// The protocol whose direct conformance gives a class a JavaScript class without making it a
@@ -205,7 +207,7 @@ private final class ClassCollector: SyntaxVisitor {
       Class(
         name: ExpandHints.qualifiedName(of: node, in: sequence(first: Syntax(node), next: \.parent).dropFirst()),
         superclass: ExpandHints.superclassSpelling(of: node),
-        inheritsSharedObjectBase: inheritsAny(node, names: sharedObjectBaseNames),
+        inheritsSharedObjectBase: inheritsAny(node, names: sharedObjectBaseNames) || inheritsViewState(node),
         inheritsJSClassProtocol: inheritsAny(node, names: jsClassProtocolNames),
         macros: Set(node.attributes.compactMap { $0.as(AttributeSyntax.self).map(attributeName(of:)) })
       )
@@ -219,6 +221,39 @@ private func inheritsAny(_ classDecl: ClassDeclSyntax, names: Set<String>) -> Bo
     return false
   }
   return inherited.contains { typeMatchesAny($0.type, names: names) }
+}
+
+private func inheritsViewState(_ classDecl: ClassDeclSyntax) -> Bool {
+  guard let inherited = classDecl.inheritanceClause?.inheritedTypes else {
+    return false
+  }
+  return inherited.contains { typeIsViewState($0.type) }
+}
+
+private func typeIsViewState(_ type: TypeSyntax) -> Bool {
+  if let attributed = type.as(AttributedTypeSyntax.self) {
+    return typeIsViewState(attributed.baseType)
+  }
+  if let tuple = type.as(TupleTypeSyntax.self),
+    tuple.elements.count == 1,
+    let element = tuple.elements.first,
+    element.firstName == nil || element.firstName?.tokenKind == .wildcard
+  {
+    return typeIsViewState(element.type)
+  }
+  if let composition = type.as(CompositionTypeSyntax.self) {
+    return composition.elements.contains { typeIsViewState($0.type) }
+  }
+  if let identifier = type.as(IdentifierTypeSyntax.self) {
+    return withoutBackticks(identifier.name.text) == "ViewState" && identifier.genericArgumentClause != nil
+  }
+  if let member = type.as(MemberTypeSyntax.self),
+    let base = member.baseType.as(IdentifierTypeSyntax.self),
+    withoutBackticks(base.name.text) == "ExpoModulesCore"
+  {
+    return withoutBackticks(member.name.text) == "ViewState" && member.genericArgumentClause != nil
+  }
+  return false
 }
 
 private func typeMatchesAny(_ type: TypeSyntax, names: Set<String>) -> Bool {

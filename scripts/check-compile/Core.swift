@@ -10,6 +10,7 @@
 // Synchronization framework in place of core's backport. `check-compile.js` builds this file as the `Core` module,
 // with library evolution.
 
+import Combine
 import SwiftUI
 import Synchronization
 
@@ -1813,6 +1814,32 @@ open class SharedObject: AnySharedObject, EventEmitter {
   }
 
   @JavaScriptActor
+  public static func native<T: SharedObject>(
+    from object: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    as type: T.Type
+  ) throws -> T {
+    if case .number(let tag) = object.storage.properties["__nativeTag"],
+      let state = MountedViews.viewsForJavaScriptThread[Int(tag)] as? T
+    {
+      return state
+    }
+    throw DecodingError()
+  }
+
+  @JavaScriptActor
+  public static func reference<T: SharedObject>(
+    from object: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    as type: T.Type
+  ) throws -> SharedObjectReference<T> {
+    if case .number(let tag) = object.storage.properties["__nativeTag"] {
+      return SharedObjectReference(viewTag: Int(tag))
+    }
+    throw DecodingError()
+  }
+
+  @JavaScriptActor
   open class func _constructInstance(
     this: borrowing JavaScriptValue,
     arguments: borrowing JavaScriptValuesBuffer,
@@ -1822,12 +1849,65 @@ open class SharedObject: AnySharedObject, EventEmitter {
   }
 }
 
+public struct SharedObjectReference<Object: SharedObject>: @unchecked Sendable {
+  private let object: Object?
+  private let viewTag: Int
+
+  internal init(object: Object) {
+    self.object = object
+    self.viewTag = 0
+  }
+
+  internal init(viewTag: Int) {
+    self.object = nil
+    self.viewTag = viewTag
+  }
+
+  @MainActor
+  public func call<Result: ~Copyable>(
+    _ body: @MainActor (Object) async throws -> sending Result
+  ) async throws -> sending Result {
+    let target: Object
+    if let object {
+      target = object
+    } else if let state = MountedViews.views[viewTag] as? Object {
+      target = state
+    } else {
+      throw DecodingError()
+    }
+    return try await body(target)
+  }
+}
+
 open class SharedRef<RefType>: SharedObject {
   public let ref: RefType
 
   public init(_ ref: RefType) {
     self.ref = ref
   }
+}
+
+@MainActor
+open class ViewState<Props: AnyViewProps>: SharedObject, ObservableObject {
+  @usableFromInline
+  internal final var decodedProps: DecodedViewProps<Props>?
+
+  public required override init() {
+    super.init()
+  }
+
+  @inlinable
+  public var props: Props {
+    _read {
+      if let decodedProps {
+        yield decodedProps.props
+      } else {
+        yield Props()
+      }
+    }
+  }
+
+  open func didUpdateProps(_ diff: PropsDiff<Props>) {}
 }
 
 @attached(

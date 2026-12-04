@@ -218,8 +218,18 @@ final class SurfaceVisitor: SyntaxVisitor {
     let jsClassAttribute =
       node.is(ClassDeclSyntax.self) ? attributes.firstAttribute(named: DetectedMacro.jsClass.rawValue) : nil
     if let attribute = sharedObjectAttribute ?? jsClassAttribute {
+      let isSharedObject = sharedObjectAttribute != nil
+      let isViewState = isSharedObject && inheritsFromViewState(node)
+      let isMainActorClass = isSharedObject && isMainActorSharedObjectClass(node)
       let aliases = TupleTypeAliases(in: members, scope: qualified)
-      var (functions, properties, events, initializer) = collectJSMembers(members, allowsTypeLevel: true)
+      var (functions, properties, events, initializer) = collectJSMembers(
+        members,
+        allowsTypeLevel: !isViewState,
+        allowsInitializer: !isViewState,
+        allowsEvents: !isViewState,
+        isSharedObject: isSharedObject,
+        isMainActorClass: isMainActorClass
+      )
       functions = functions.map(aliases.resolving)
       properties = properties.map(aliases.resolving)
       if let parameters = initializer?.parameters {
@@ -322,7 +332,11 @@ final class SurfaceVisitor: SyntaxVisitor {
   /// `@ExpoModule` (which binds only instance members) and `true` for `@SharedObject` / `@JSClass`.
   private func collectJSMembers(
     _ members: MemberBlockItemListSyntax,
-    allowsTypeLevel: Bool
+    allowsTypeLevel: Bool,
+    allowsInitializer: Bool = true,
+    allowsEvents: Bool = true,
+    isSharedObject: Bool = false,
+    isMainActorClass: Bool = false
   ) -> (
     functions: [ExportedFunction], properties: [ExportedProperty], events: [ExportedEvent],
     initializer: ExportedInitializer?
@@ -342,7 +356,8 @@ final class SurfaceVisitor: SyntaxVisitor {
         continue
       }
 
-      if let varDecl = decl.as(VariableDeclSyntax.self),
+      if allowsEvents,
+        let varDecl = decl.as(VariableDeclSyntax.self),
         varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) == nil,
         let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.event.rawValue)
       {
@@ -356,13 +371,16 @@ final class SurfaceVisitor: SyntaxVisitor {
         continue
       }
 
-      if let initDecl = decl.as(InitializerDeclSyntax.self),
+      if allowsInitializer,
+        let initDecl = decl.as(InitializerDeclSyntax.self),
         initDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) != nil
       {
-        // Failable, async, and generic initializers are rejected by `@JS` and left unbound.
+        // Failable, async, generic, and `@MainActor` `@SharedObject` initializers are rejected by `@JS`
+        // and left unbound.
         guard initDecl.optionalMark == nil,
           initDecl.signature.effectSpecifiers?.asyncSpecifier == nil,
-          initDecl.genericParameterClause == nil
+          initDecl.genericParameterClause == nil,
+          !(isSharedObject && isMainActorSharedObjectInitializer(initDecl, isMainActorClass: isMainActorClass))
         else {
           continue
         }
@@ -386,14 +404,30 @@ final class SurfaceVisitor: SyntaxVisitor {
         else {
           continue
         }
-        functions.append(contentsOf: makeFunctions(funcDecl: funcDecl, attribute: attribute, platforms: platforms))
+        let isMainActor =
+          isSharedObject
+          && isMainActorSharedObjectFunction(funcDecl, attribute: attribute, isMainActorClass: isMainActorClass)
+        if isMainActor && funcDecl.signature.parameterClause.parameters.contains(where: takesRuntime) {
+          continue
+        }
+        functions.append(
+          contentsOf: makeFunctions(
+            funcDecl: funcDecl,
+            attribute: attribute,
+            platforms: platforms,
+            isAlwaysAsync: isMainActor
+          )
+        )
         continue
       }
 
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue)
       {
-        guard allowsTypeLevel || !isTypeLevel(varDecl.modifiers), !hasAsyncGetter(varDecl) else {
+        guard allowsTypeLevel || !isTypeLevel(varDecl.modifiers),
+          !hasAsyncGetter(varDecl),
+          !(isSharedObject && hasNonJavaScriptActorGlobalActor(varDecl.attributes))
+        else {
           continue
         }
         properties.append(contentsOf: makeProperties(varDecl: varDecl, attribute: attribute, platforms: platforms))
@@ -1168,9 +1202,13 @@ private func sharedRefSuperclass(of node: some DeclGroupSyntax) -> ExportedShare
 /// the inheritance clause is read, since Swift requires the superclass to come first. It may also be
 /// another protocol, which then names no scanned class.
 private func declaredSuperclass(of node: some DeclGroupSyntax) -> String? {
-  guard let type = node.inheritanceClause?.inheritedTypes.first?.type,
-    let spelling = spellingWithoutGenericArguments(of: type)
-  else {
+  guard let type = node.inheritanceClause?.inheritedTypes.first?.type else {
+    return nil
+  }
+  if isViewStateType(type) {
+    return nil
+  }
+  guard let spelling = spellingWithoutGenericArguments(of: type) else {
     return nil
   }
   let name = spelling.split(separator: ".").last.map(String.init) ?? spelling
@@ -1178,9 +1216,37 @@ private func declaredSuperclass(of node: some DeclGroupSyntax) -> String? {
 }
 
 /// The names that end the JavaScript class chain when a class names one of them first in its clause.
+/// `ViewState<...>` is checked separately via `isViewStateType(_:)` so a non-generic `ViewState` isn't
+/// treated as a shared object base.
 private let chainBaseNames: Set<String> = [
   "SharedObject", "SharedRef", "AnySharedObject", "AnyJavaScriptClass", "Sendable",
 ]
+
+/// True when `type` spells `ViewState<...>` or `ExpoModulesCore.ViewState<...>` with a generic
+/// argument clause. Mirrors `inheritsFromViewState(_:)` in the macros.
+private func isViewStateType(_ type: TypeSyntax) -> Bool {
+  let unwrapped = unwrappedInheritedType(type)
+  if let composition = unwrapped.as(CompositionTypeSyntax.self) {
+    return composition.elements.contains { isViewStateType($0.type) }
+  }
+  if let identifier = unwrapped.as(IdentifierTypeSyntax.self) {
+    return identifier.name.identifierName == "ViewState" && identifier.genericArgumentClause != nil
+  }
+  if let member = unwrapped.as(MemberTypeSyntax.self),
+    member.baseType.as(IdentifierTypeSyntax.self)?.name.identifierName == "ExpoModulesCore"
+  {
+    return member.name.identifierName == "ViewState" && member.genericArgumentClause != nil
+  }
+  return false
+}
+
+/// True when the class's inheritance clause names `ViewState<...>` or `ExpoModulesCore.ViewState<...>`.
+private func inheritsFromViewState(_ node: some DeclGroupSyntax) -> Bool {
+  guard let inherited = node.inheritanceClause?.inheritedTypes else {
+    return false
+  }
+  return inherited.contains { isViewStateType($0.type) }
+}
 
 /// A simple or qualified type name as written, without backticks or generic arguments, or `nil` for any
 /// other kind of type. Unwraps leading attributes and single-element parentheses.
@@ -1240,6 +1306,83 @@ private func hasNonJavaScriptActorGlobalActor(_ attributes: AttributeListSyntax)
     }
     return name != "JavaScriptActor" && !name.hasSuffix(".JavaScriptActor")
   }
+}
+
+/// True when `element` is `@MainActor` (or `@Swift.MainActor`).
+private func isMainActorAttribute(_ element: AttributeListSyntax.Element) -> Bool {
+  guard let name = element.as(AttributeSyntax.self)?.attributeName.trimmedDescription else {
+    return false
+  }
+  return name == "MainActor" || name == "Swift.MainActor"
+}
+
+/// True when a `@SharedObject` class carries an explicit `@MainActor` attribute.
+/// Mirrors `isMainActorSharedObjectClass(_:)` in the macros.
+private func isMainActorSharedObjectClass(_ node: some DeclGroupSyntax) -> Bool {
+  return node.attributes.contains(where: isMainActorAttribute)
+}
+
+/// True when a `@JS` function's body is only `#script(...)`, so it runs directly in JavaScript rather
+/// than on `@MainActor`.
+private func isScriptFunction(_ funcDecl: FunctionDeclSyntax) -> Bool {
+  guard let statements = funcDecl.body?.statements, statements.count == 1, let item = statements.first else {
+    return false
+  }
+  var node = Syntax(item.item)
+  if let statement = node.as(ExpressionStmtSyntax.self) {
+    node = Syntax(statement.expression)
+  }
+  return node.asProtocol(FreestandingMacroExpansionSyntax.self)?.macroName.text == "script"
+}
+
+/// True when a `@JS` function on a `@SharedObject` runs on `@MainActor` and therefore returns a promise.
+/// Mirrors `isMainActorSharedObjectFunction(_:in:)` in the macros.
+private func isMainActorSharedObjectFunction(
+  _ funcDecl: FunctionDeclSyntax,
+  attribute: AttributeSyntax,
+  isMainActorClass: Bool
+) -> Bool {
+  if isScriptFunction(funcDecl)
+    || hasOption(attribute, named: "concurrent", optionType: "JSOptions")
+    || funcDecl.attributes.contains(where: {
+      guard let name = $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription else {
+        return false
+      }
+      return name == "concurrent" || name == "Swift.concurrent"
+    })
+  {
+    return false
+  }
+  if funcDecl.attributes.contains(where: isMainActorAttribute) {
+    return true
+  }
+  if runsOnJavaScriptThread(funcDecl)
+    || funcDecl.attributes.contains(where: {
+      $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("Actor") == true
+    })
+  {
+    return false
+  }
+  return isMainActorClass
+}
+
+/// True when a `@JS` initializer on a `@SharedObject` is isolated to `@MainActor`.
+/// Mirrors `isMainActorSharedObjectInitializer(_:in:)` in the macros.
+private func isMainActorSharedObjectInitializer(
+  _ initDecl: InitializerDeclSyntax,
+  isMainActorClass: Bool
+) -> Bool {
+  if initDecl.attributes.contains(where: isMainActorAttribute) {
+    return true
+  }
+  if initDecl.modifiers.contains(where: { $0.name.tokenKind == .keyword(.nonisolated) })
+    || initDecl.attributes.contains(where: {
+      $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("Actor") == true
+    })
+  {
+    return false
+  }
+  return isMainActorClass
 }
 
 /// True when the binding calls a `@JS` function of a view from the JavaScript thread instead of the main actor: it's

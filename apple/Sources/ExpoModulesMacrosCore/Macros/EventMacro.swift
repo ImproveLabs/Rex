@@ -65,7 +65,7 @@ public struct EventMacro: AccessorMacro {
     providingAccessorsOf declaration: some DeclSyntaxProtocol,
     in context: some MacroExpansionContext
   ) throws -> [AccessorDeclSyntax] {
-    let event = try validatedEvent(of: node, on: declaration)
+    let event = try validatedEvent(of: node, on: declaration, in: context)
     if let warning = notSendingFreeFormPayloadWarning(for: event) {
       context.diagnose(warning)
     }
@@ -152,7 +152,8 @@ extension EventMacro: PeerMacro {
   ) throws -> [DeclSyntax] {
     // Diagnostics are owned by the accessor expansion; an invalid declaration silently emits no
     // peer here so each error is reported once.
-    guard let event = try? validatedEvent(of: node, on: declaration), let payloadType = event.payloadType else {
+    guard let event = try? validatedEvent(of: node, on: declaration, in: context), let payloadType = event.payloadType
+    else {
       return []
     }
     // One nested helper asserts that the payload type is `JavaScriptEncodable`, named after the
@@ -219,8 +220,22 @@ private struct EventMember {
 /// function type returning `Void` with at most one payload parameter, which holds no closure.
 private func validatedEvent(
   of node: AttributeSyntax,
-  on declaration: some DeclSyntaxProtocol
+  on declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
 ) throws -> EventMember {
+  if let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
+    inheritsFromViewState(classDecl)
+  {
+    throw DiagnosticsError(diagnostics: [
+      Diagnostic(
+        node: node,
+        message: EventDiagnosticMessage(
+          "@Event can't be used in a 'ViewState' subclass: a SwiftUI view ref doesn't inherit SharedObject's event methods. Declare view events as function-typed properties on the @ViewProps struct instead",
+          id: "event-in-view-state"
+        )
+      )
+    ])
+  }
   guard let varDecl = declaration.as(VariableDeclSyntax.self) else {
     throw MacroExpansionErrorMessage("@Event can only be applied to a property")
   }

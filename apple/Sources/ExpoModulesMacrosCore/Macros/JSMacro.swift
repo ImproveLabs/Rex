@@ -42,6 +42,9 @@ public struct JSMacro: PeerMacro {
     in context: some MacroExpansionContext
   ) throws -> [DeclSyntax] {
     diagnosePlacement(of: node, on: declaration, in: context)
+    if isDisallowedViewStateMember(declaration, in: context) {
+      return []
+    }
     if let genericParameterClause = jsGenericParameterClause(of: declaration) {
       context.diagnose(
         Diagnostic(
@@ -102,6 +105,7 @@ public struct JSMacro: PeerMacro {
       diagnoseConcurrentOption(of: node, on: declaration, in: context)
       diagnoseAsyncVariantOption(of: node, on: declaration, in: context)
       diagnoseCachedOption(of: node, on: declaration, in: context)
+      diagnoseMainActorSharedObjectMember(of: node, on: declaration, in: context)
       diagnoseJavaScriptValuesOffThread(of: node, on: declaration, in: context)
       diagnoseRuntimeParameter(of: node, on: declaration, in: context)
     }
@@ -212,6 +216,159 @@ private func isInBindingClass(_ context: some MacroExpansionContext) -> Bool {
 /// `@JS` functions as view functions.
 private func isInUIKitViewClass(_ context: some MacroExpansionContext) -> Bool {
   return isUIKitViewClass(context.lexicalContext.first)
+}
+
+/// The enclosing `@SharedObject` class when the member is declared directly inside one, or `nil`.
+private func enclosingSharedObjectClass(_ context: some MacroExpansionContext) -> ClassDeclSyntax? {
+  guard let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
+    classDecl.attributes.firstAttribute(named: "SharedObject") != nil
+  else {
+    return nil
+  }
+  return classDecl
+}
+
+/// True when `declaration` is a `static`/`class` member or initializer directly inside a `@SharedObject`
+/// subclass of `ViewState<...>`, which `diagnosePlacement` already rejects and `JSClassExpansion` omits.
+private func isDisallowedViewStateMember(
+  _ declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) -> Bool {
+  guard let classDecl = enclosingSharedObjectClass(context), inheritsFromViewState(classDecl) else {
+    return false
+  }
+  if declaration.is(InitializerDeclSyntax.self) {
+    return true
+  }
+  if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
+    return true
+  }
+  return false
+}
+
+/// True when `funcDecl` is directly inside a `@SharedObject` class and runs on `@MainActor`.
+private func isMainActorSharedObjectFunc(
+  _ funcDecl: FunctionDeclSyntax,
+  in context: some MacroExpansionContext
+) -> Bool {
+  guard let classDecl = enclosingSharedObjectClass(context),
+    !isDisallowedViewStateMember(funcDecl, in: context)
+  else {
+    return false
+  }
+  return isMainActorSharedObjectFunction(funcDecl, in: classDecl)
+}
+
+/// Reports `@SharedObject` member diagnostics specific to global-actor isolation:
+/// - a `@JS` property explicitly isolated to a global actor other than `@JavaScriptActor` (with a Fix-It
+///   that removes the attribute), since JavaScript property accessors run synchronously on the JS thread;
+/// - a `@JS` initializer isolated to `@MainActor` (directly or inherited), since JavaScript `new` runs
+///   synchronously on the JS thread;
+/// - a non-`@Sendable` closure parameter on a `@MainActor` `@JS` function, since the binding creates the
+///   closure on the JS thread and passes it to `@MainActor`.
+private func diagnoseMainActorSharedObjectMember(
+  of node: AttributeSyntax,
+  on declaration: some DeclSyntaxProtocol,
+  in context: some MacroExpansionContext
+) {
+  guard let classDecl = enclosingSharedObjectClass(context),
+    !isDisallowedViewStateMember(declaration, in: context)
+  else {
+    return
+  }
+  if let varDecl = declaration.as(VariableDeclSyntax.self),
+    let attribute = nonJavaScriptActorGlobalActorAttribute(of: varDecl)
+  {
+    let name = attribute.attributeName.trimmedDescription
+    context.diagnose(
+      Diagnostic(
+        node: attribute,
+        message: JSDiagnosticMessage(
+          "A @JS property of a @SharedObject class can't be isolated to '@\(name)': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@\(name)', or use a @JS function, which returns a promise",
+          id: "js-sharedobject-property-global-actor",
+          severity: .error
+        ),
+        fixIts: [
+          FixIt(
+            message: JSFixItMessage("Remove '@\(name)'", id: "js-sharedobject-remove-global-actor"),
+            changes: removalChanges(of: attribute)
+          )
+        ]
+      )
+    )
+    return
+  }
+  if let initDecl = declaration.as(InitializerDeclSyntax.self),
+    isMainActorSharedObjectInitializer(initDecl, in: classDecl)
+  {
+    if let attribute = initDecl.attributes.first(where: isMainActorAttribute)?.as(AttributeSyntax.self) {
+      let name = attribute.attributeName.trimmedDescription
+      let isMainActorClass = isMainActorSharedObjectClass(classDecl)
+      let remedy =
+        isMainActorClass
+        ? "Mark the initializer 'nonisolated' or '@JavaScriptActor' instead, or expose a static @JS factory function"
+        : "Remove '@\(name)', or expose a static @JS factory function instead"
+      let fixIts =
+        isMainActorClass
+        ? []
+        : [
+          FixIt(
+            message: JSFixItMessage("Remove '@\(name)'", id: "js-sharedobject-init-remove-main-actor"),
+            changes: removalChanges(of: attribute)
+          )
+        ]
+      context.diagnose(
+        Diagnostic(
+          node: attribute,
+          message: JSDiagnosticMessage(
+            "A @JS initializer can't be isolated to '@\(name)': JavaScript constructs an instance synchronously on the JavaScript thread. \(remedy)",
+            id: "js-sharedobject-main-actor-initializer",
+            severity: .error
+          ),
+          fixIts: fixIts
+        )
+      )
+    } else {
+      context.diagnose(
+        Diagnostic(
+          node: node,
+          message: JSDiagnosticMessage(
+            "A @JS initializer can't inherit '@MainActor' from '\(classDecl.name.text)': JavaScript constructs an instance synchronously on the JavaScript thread. Mark the initializer 'nonisolated' or '@JavaScriptActor', or expose a static @JS factory function instead",
+            id: "js-sharedobject-main-actor-initializer",
+            severity: .error
+          )
+        )
+      )
+    }
+    return
+  }
+  if let funcDecl = declaration.as(FunctionDeclSyntax.self),
+    isMainActorSharedObjectFunction(funcDecl, in: classDecl)
+  {
+    let hint = javaScriptThreadHint(for: funcDecl)
+    for parameter in funcDecl.signature.parameterClause.parameters where isNonSendableClosureParameter(parameter) {
+      let parameterName = (parameter.secondName ?? parameter.firstName).text
+      context.diagnose(
+        Diagnostic(
+          node: parameter.type,
+          message: JSDiagnosticMessage(
+            "The closure '\(parameterName)' of a '@MainActor' @JS function must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable'\(hint)",
+            id: "js-main-actor-closure-sendable",
+            severity: .error
+          )
+        )
+      )
+    }
+  }
+}
+
+/// The remedy suffix for a synchronous `@MainActor` `@JS` function (on a view or `@SharedObject`) whose
+/// signature requires the JavaScript thread. Empty for an `async` function because an `async` function can
+/// still suspend and resume off the JavaScript thread even when marked `nonisolated` or `@JavaScriptActor`.
+private func javaScriptThreadHint(for funcDecl: FunctionDeclSyntax) -> String {
+  return funcDecl.signature.effectSpecifiers?.asyncSpecifier == nil
+    ? ", or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread"
+    : ""
 }
 
 /// Reports a `@JS` attribute that no macro binds, so the member would be missing in JavaScript without
@@ -337,6 +494,45 @@ private func diagnosePlacement(
         fixIts: fixIts
       )
     )
+    return
+  }
+  if let classDecl = enclosingSharedObjectClass(context), inheritsFromViewState(classDecl) {
+    if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
+      context.diagnose(
+        Diagnostic(
+          node: node,
+          message: JSDiagnosticMessage(
+            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
+            id: "js-viewstate-static-member",
+            severity: .error
+          )
+        )
+      )
+      return
+    }
+    if let initDecl = declaration.as(InitializerDeclSyntax.self) {
+      let jsAttribute = initDecl.attributes.firstAttribute(named: "JS") ?? node
+      let fixIts =
+        isSeparatedByNewlineFromNextOriginalToken(jsAttribute)
+        ? [
+          FixIt(
+            message: JSFixItMessage("Remove '@JS'", id: "js-remove-attribute"),
+            changes: removalChanges(of: jsAttribute)
+          )
+        ]
+        : []
+      context.diagnose(
+        Diagnostic(
+          node: node,
+          message: JSDiagnosticMessage(
+            "@JS on an initializer of a 'ViewState' subclass isn't bound to JavaScript: React creates the view's state with 'init()' when the view mounts, so JavaScript doesn't construct it. Remove @JS",
+            id: "js-viewstate-initializer",
+            severity: .error
+          ),
+          fixIts: fixIts
+        )
+      )
+    }
   }
 }
 
@@ -549,20 +745,14 @@ private func diagnoseViewFunction(
     }
     return
   }
-  // Only a synchronous function runs on the JavaScript thread when it's `nonisolated` or `@JavaScriptActor`. An `async`
-  // one can continue on another thread, so the hint would lead to another error, or to a JavaScript value used off the
-  // JavaScript thread.
-  let javaScriptThreadHint =
-    funcDecl.signature.effectSpecifiers?.asyncSpecifier == nil
-    ? ", or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread"
-    : ""
+  let hint = javaScriptThreadHint(for: funcDecl)
   for parameter in funcDecl.signature.parameterClause.parameters {
     if isRuntimeParameter(parameter) {
       context.diagnose(
         Diagnostic(
           node: parameter.type,
           message: JSDiagnosticMessage(
-            "A function of a view can't take the JavaScript runtime: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter\(javaScriptThreadHint)",
+            "A function of a view can't take the JavaScript runtime: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter\(hint)",
             id: "js-view-runtime-parameter",
             severity: .error
           )
@@ -578,7 +768,7 @@ private func diagnoseViewFunction(
         Diagnostic(
           node: parameter.type,
           message: JSDiagnosticMessage(
-            "The closure '\(parameterName)' of a function of a view must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable'\(javaScriptThreadHint)",
+            "The closure '\(parameterName)' of a function of a view must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable'\(hint)",
             id: "js-view-closure-sendable",
             severity: .error
           )
@@ -593,7 +783,7 @@ private func diagnoseViewFunction(
       Diagnostic(
         node: parameter.type,
         message: JSDiagnosticMessage(
-          "'\(parameterName)' can't \(relation) a '\(found.name)' in a function of a view: the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record\(javaScriptThreadHint)",
+          "'\(parameterName)' can't \(relation) a '\(found.name)' in a function of a view: the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record\(hint)",
           id: "js-view-javascript-value",
           severity: .error
         )
@@ -608,7 +798,7 @@ private func diagnoseViewFunction(
       Diagnostic(
         node: returnType,
         message: JSDiagnosticMessage(
-          "A function of a view can't return \(returned): the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record\(javaScriptThreadHint)",
+          "A function of a view can't return \(returned): the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record\(hint)",
           id: "js-view-javascript-value",
           severity: .error
         )
@@ -1190,12 +1380,13 @@ private func globalActorIsolation(
   if funcDecl.modifiers.contains(where: { $0.name.text == "nonisolated" }) {
     return nil
   }
-  guard let enclosing = context.lexicalContext.first,
-    let attribute = enclosing.asProtocol(WithAttributesSyntax.self)?.attributes.first(where: hasGlobalActorShape)
-  else {
+  guard let enclosing = context.lexicalContext.first else {
     return nil
   }
-  return (attribute.trimmedDescription, enclosing.asProtocol(NamedDeclSyntax.self)?.name.text)
+  if let attribute = enclosing.asProtocol(WithAttributesSyntax.self)?.attributes.first(where: hasGlobalActorShape) {
+    return (attribute.trimmedDescription, enclosing.asProtocol(NamedDeclSyntax.self)?.name.text)
+  }
+  return nil
 }
 
 /// The fix-it offered alongside the synchronous-function diagnostic: insert `async` into the
@@ -1287,18 +1478,33 @@ private func diagnoseJavaScriptValuesOffThread(
   guard let funcDecl = declaration.as(FunctionDeclSyntax.self) else {
     return
   }
-  let concurrentOption: (name: String, reason: String)?
+  let isMainActorFunc = isMainActorSharedObjectFunc(funcDecl, in: context)
+  let hint = javaScriptThreadHint(for: funcDecl)
+  let offThreadParams: (subject: String, reason: String, remedy: String)?
   if hasOption(node, named: "concurrent", optionType: "JSOptions") {
-    concurrentOption = (".concurrent", "'.concurrent' runs the body on the concurrent thread pool")
+    offThreadParams = (
+      "in a '.concurrent' function",
+      "'.concurrent' runs the body on the concurrent thread pool",
+      ", or remove '.concurrent'"
+    )
+  } else if isMainActorFunc {
+    offThreadParams = (
+      "in a '@MainActor' @JS function",
+      "the function runs on the main actor",
+      hint
+    )
   } else if asyncVariantOption(of: node) != nil {
-    concurrentOption = (
-      ".withAsync", "the variant that '.withAsync' adds runs the function on the concurrent thread pool"
+    offThreadParams = (
+      "in a '.withAsync' function",
+      "the variant that '.withAsync' adds runs the function on the concurrent thread pool",
+      ", or remove '.withAsync'"
     )
   } else {
-    concurrentOption = nil
+    offThreadParams = nil
   }
 
-  if let option = concurrentOption {
+  let nativeTypeExample = isMainActorFunc ? "a @Record" : "a @Record or [String: Any]"
+  if let offThreadParams {
     for parameter in funcDecl.signature.parameterClause.parameters {
       guard let found = firstJavaScriptThreadBoundType(in: SpecifiedType(parameter.type).type) else {
         continue
@@ -1309,7 +1515,7 @@ private func diagnoseJavaScriptValuesOffThread(
         Diagnostic(
           node: parameter.type,
           message: JSDiagnosticMessage(
-            "'\(parameterName)' can't \(relation) a '\(found.name)' in a '\(option.name)' function: \(option.reason), and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record or [String: Any], or remove '\(option.name)'",
+            "'\(parameterName)' can't \(relation) a '\(found.name)' \(offThreadParams.subject): \(offThreadParams.reason), and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as \(nativeTypeExample)\(offThreadParams.remedy)",
             id: "js-javascript-value-off-thread",
             severity: .error
           )
@@ -1332,6 +1538,10 @@ private func diagnoseJavaScriptValuesOffThread(
     reason = "'.concurrent' runs the body on the concurrent thread pool"
     // Removing `.concurrent` still leaves an `async` function that can't return a JSI value.
     remedy = ""
+  } else if isMainActorFunc {
+    returnSubject = "A '@MainActor' @JS function"
+    reason = "the function runs on the main actor"
+    remedy = hint
   } else if funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil {
     returnSubject = "An 'async' @JS function"
     reason = "an 'async' function can resume on another thread after an 'await'"
@@ -1349,7 +1559,7 @@ private func diagnoseJavaScriptValuesOffThread(
     Diagnostic(
       node: returnType,
       message: JSDiagnosticMessage(
-        "\(returnSubject) can't return \(returned): \(reason), and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record or [String: Any]\(remedy)",
+        "\(returnSubject) can't return \(returned): \(reason), and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as \(nativeTypeExample)\(remedy)",
         id: "js-javascript-value-off-thread",
         severity: .error
       )
@@ -1381,6 +1591,8 @@ private func diagnoseRuntimeParameter(
     let offThread: (reason: String, remedy: String)?
     if hasOption(node, named: "concurrent", optionType: "JSOptions") {
       offThread = ("'.concurrent' runs the body on the concurrent thread pool", "Remove the parameter")
+    } else if isMainActorSharedObjectFunc(funcDecl, in: context) {
+      offThread = ("the function runs on the main actor", "Remove the parameter\(javaScriptThreadHint(for: funcDecl))")
     } else if funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil {
       offThread = (
         "an 'async' function can resume on another thread after an 'await'",

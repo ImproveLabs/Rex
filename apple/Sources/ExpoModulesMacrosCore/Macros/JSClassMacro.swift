@@ -77,7 +77,8 @@ public struct JSClassMacro: MemberMacro {
       instanceUnwrapStatement: "let _self = try \(typeName)._native(from: this.asObject(in: runtime))",
       mayInheritJSMembers: mayInheritJSMembers,
       isRoot: isRoot,
-      instancesComeFromConstructor: true
+      instancesComeFromConstructor: true,
+      supportsMainActorFunctions: false
     )
     return try expansion.members(in: context)
   }
@@ -128,7 +129,8 @@ extension JSClassMacro: ExtensionMacro {
 }
 
 /// The base classes and the protocol of the shared objects. A class that inherits one of them is a
-/// shared object, whose macro is `@SharedObject`.
+/// shared object, whose macro is `@SharedObject`. `ViewState<...>` is checked separately via
+/// `inheritsFromViewState(_:)` so a non-generic protocol or class named `ViewState` isn't misclassified.
 private let sharedObjectBaseNames: Set<String> = ["SharedObject", "SharedRef", "AnySharedObject"]
 
 /// Whether the clause names a shared object base, or a superclass that `expand` found as a shared
@@ -138,6 +140,7 @@ private func namesSharedObjectSuperclass(
   in context: some MacroExpansionContext
 ) -> Bool {
   return inheritsFromAny(classDecl, names: sharedObjectBaseNames)
+    || inheritsFromViewState(classDecl)
     || ExpandHints.current?.superclassIsSharedObject(classDecl, in: context.lexicalContext) == true
 }
 

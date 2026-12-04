@@ -1221,6 +1221,118 @@
           "jsName": "Playable",
           "name": "Playable"
         }
+      },
+      {
+        "accessLevel": "public",
+        "events": [],
+        "file": "PlayerModule.swift",
+        "functions": [
+          {
+            "async": true,
+            "jsName": "refresh",
+            "name": "refresh",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "static": false,
+            "throws": false
+          },
+          {
+            "async": false,
+            "jsName": "version",
+            "name": "version",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            },
+            "static": false,
+            "throws": false
+          }
+        ],
+        "jsName": "MainActorController",
+        "name": "MainActorController",
+        "platforms": [
+          {
+            "name": "iOS"
+          },
+          {
+            "name": "macOS"
+          },
+          {
+            "name": "tvOS"
+          },
+          {
+            "name": "watchOS"
+          },
+          {
+            "name": "visionOS"
+          }
+        ],
+        "properties": [
+          {
+            "defaultValue": "\"\"",
+            "jsName": "tag",
+            "name": "tag",
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "readonly": false,
+            "static": false,
+            "type": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            }
+          }
+        ]
       }
     ],
     "unions": [

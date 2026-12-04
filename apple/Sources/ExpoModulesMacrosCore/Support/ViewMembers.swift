@@ -150,12 +150,10 @@ private func isBindableViewFunction(_ funcDecl: FunctionDeclSyntax, attribute: A
   else {
     return false
   }
-  let parameters = funcDecl.signature.parameterClause.parameters
   guard runsOnJavaScriptThread(funcDecl) else {
-    return !parameters.contains(where: isRuntimeParameter)
-      && !usesJavaScriptThreadBoundType(funcDecl)
-      && !parameters.contains(where: isNonSendableClosureParameter)
+    return isBindableMainActorFunction(funcDecl)
   }
+  let parameters = funcDecl.signature.parameterClause.parameters
   guard funcDecl.signature.effectSpecifiers?.asyncSpecifier != nil else {
     return true
   }
@@ -407,8 +405,9 @@ internal func nonJavaScriptActorGlobalActorAttribute(of varDecl: VariableDeclSyn
   return nil
 }
 
-/// Whether the parameter takes a closure whose type isn't `@Sendable`, which `@JS` reports on a view.
-private func isNonSendableClosureParameter(_ parameter: FunctionParameterSyntax) -> Bool {
+/// Whether the parameter takes a closure whose type isn't `@Sendable`, which `@JS` reports on a
+/// view function or a `@MainActor` `@SharedObject` function.
+internal func isNonSendableClosureParameter(_ parameter: FunctionParameterSyntax) -> Bool {
   guard let closure = JSClosureType(SpecifiedType(parameter.type).type) else {
     return false
   }

@@ -116,6 +116,19 @@ public final class Playlist: LocalPlayable {
   func next() {}
 }
 
+@MainActor
+@SharedObject
+public final class MainActorController: SharedObject {
+  @JS
+  var tag: String = ""
+
+  @JS
+  func refresh() {}
+
+  @JS
+  nonisolated func version() -> String { "1.0" }
+}
+
 @JSClass
 open class Shape {
   @JS

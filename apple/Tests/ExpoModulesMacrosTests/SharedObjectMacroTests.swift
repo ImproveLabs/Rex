@@ -10,6 +10,7 @@ private let sharedObjectMacroSpecs: [String: MacroSpec] = [
   "ExpoModule": MacroSpec(type: ExpoModuleMacro.self, conformances: ["AnyModule"]),
   "SharedObject": MacroSpec(type: SharedObjectMacro.self),
   "Event": MacroSpec(type: EventMacro.self),
+  "script": MacroSpec(type: ScriptMacro.self),
 ]
 
 private func assertExpansion(
@@ -286,7 +287,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("merge") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: ImageRef.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: ImageRef.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "merge", received: arguments.count, required: 1, maximum: 1))
               }
@@ -450,7 +451,7 @@ struct SharedObjectMacroTests {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
             sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: ImageRef.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: ImageRef.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
@@ -513,7 +514,7 @@ struct SharedObjectMacroTests {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
             sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Thumbnail.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Thumbnail.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
@@ -643,7 +644,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           open override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("area") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Shape.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Shape.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "area", received: arguments.count, required: 0, maximum: 0))
               }
@@ -703,7 +704,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
@@ -751,7 +752,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("loadAsync") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "loadAsync", received: arguments.count, required: 0, maximum: 0))
               }
@@ -802,11 +803,11 @@ struct SharedObjectMacroTests {
             let ownerDescriptor = runtime.createObject()
             ownerDescriptor.setProperty("enumerable", value: true)
             ownerDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               try SomeType?.encode(_self.owner, into: result, in: runtime)
             }
             ownerDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "owner", received: arguments.count, required: 1, maximum: 1))
               }
@@ -861,7 +862,7 @@ struct SharedObjectMacroTests {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
             sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
@@ -1119,7 +1120,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
@@ -1130,7 +1131,7 @@ struct SharedObjectMacroTests {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
             sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
@@ -1341,7 +1342,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "get", received: arguments.count, required: 1, maximum: 1))
               }
@@ -1409,14 +1410,14 @@ struct SharedObjectMacroTests {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
             sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               try Int.encode(_self.size, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: sizeDescriptor)
             let countDescriptor = runtime.createObject()
             countDescriptor.setProperty("enumerable", value: true)
             countDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               try Int.encode(_self.count, into: result, in: runtime)
             }
             prototype.defineProperty("size", descriptor: countDescriptor)
@@ -1476,7 +1477,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("resize") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count >= 1 && arguments.count <= 2 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "resize", received: arguments.count, required: 1, maximum: 2))
               }
@@ -1533,11 +1534,11 @@ struct SharedObjectMacroTests {
             let nameDescriptor = runtime.createObject()
             nameDescriptor.setProperty("enumerable", value: true)
             nameDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               try String.encode(_self.name, into: result, in: runtime)
             }
             nameDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "name", received: arguments.count, required: 1, maximum: 1))
               }
@@ -1584,7 +1585,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.defineLazyProperty("size", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               return _self.size
             }
           }
@@ -1632,7 +1633,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.defineLazyProperty("size", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               return _self.size
             }
           }
@@ -1678,7 +1679,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.defineLazyProperty("origin", options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Canvas.self)
               return try JavaScriptValue.encoding(in: runtime) { slot in
                 try JavaScriptValue.encodeTuple(_self.origin as (Int, Int), labels: ["x", "y"], into: slot, in: runtime)
               }
@@ -1723,7 +1724,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("clear") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "clear", received: arguments.count, required: 0, maximum: 0))
               }
@@ -1929,7 +1930,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("resolve") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count >= 0 && arguments.count <= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "resolve", received: arguments.count, required: 0, maximum: 1))
               }
@@ -1989,7 +1990,7 @@ struct SharedObjectMacroTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("default") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: `Type`.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: `Type`.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "default", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2040,11 +2041,11 @@ struct SharedObjectMacroTests {
             let sizeDescriptor = runtime.createObject()
             sizeDescriptor.setProperty("enumerable", value: true)
             sizeDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Canvas.self)
               try JavaScriptValue.encodeTuple(_self.size as (Double, Double), labels: ["width", "height"], into: result, in: runtime)
             }
             sizeDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Canvas.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Canvas.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "size", received: arguments.count, required: 1, maximum: 1))
               }
@@ -2115,7 +2116,7 @@ struct ExpoModuleClassesTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("fetch") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "fetch", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2169,7 +2170,7 @@ struct ExpoModuleClassesTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("readSync") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Document.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Document.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "readSync", received: arguments.count, required: 1, maximum: 1))
               }
@@ -2178,7 +2179,7 @@ struct ExpoModuleClassesTests {
               try String.encode(value, into: result, in: runtime)
             }
             prototype.setProperty("read") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Document.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Document.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "read", received: arguments.count, required: 1, maximum: 1))
               }
@@ -2479,7 +2480,7 @@ struct ExpoModuleClassesTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("constructor") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Player.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Player.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "constructor", received: arguments.count, required: 0, maximum: 0))
               }
@@ -2726,6 +2727,640 @@ struct ExpoModuleClassesTests {
           column: 3,
           severity: .error
         )
+      ]
+    )
+  }
+
+  @Test
+  func `@MainActor @SharedObject binds main-actor functions as promises and stamps @JavaScriptActor on properties`() {
+    assertExpansion(
+      """
+      @MainActor
+      @SharedObject
+      public final class MainController: SharedObject {
+        @JS var note: String = ""
+        @JS let kind = "field"
+        @JS func focus() {}
+        @JS func currentTitle() -> String { kind }
+        @JS func setSelection(_ range: Selection) -> Selection { range }
+        @JS nonisolated func ping() -> String { "pong" }
+        @JS @JavaScriptActor func info(in runtime: borrowing JavaScriptRuntime) -> String { kind }
+        @JS(.concurrent) func work() async -> Int { 1 }
+        @JS static func sharedTag() -> String { "tag" }
+      }
+      """,
+      expandedSource: """
+        @MainActor
+        public final class MainController: SharedObject {
+          @JavaScriptActor var note: String = ""
+          @JavaScriptActor let kind = "field"
+          func focus() {}
+          func currentTitle() -> String { kind }
+          func setSelection(_ range: Selection) -> Selection { range }
+          nonisolated func ping() -> String { "pong" }
+          @JavaScriptActor func info(in runtime: borrowing JavaScriptRuntime) -> String { kind }
+          @concurrent func work() async -> Int { 1 }
+          static func sharedTag() -> String { "tag" }
+
+          nonisolated public override class var _jsName: String {
+            "MainController"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            MainController.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            prototype.setProperty("focus") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _receiver = try SharedObject.reference(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "focus", received: arguments.count, required: 0, maximum: 0))
+              }
+              return { _ in
+                try await _receiver.call { _self in
+                  _self.focus()
+                }
+                return .undefined()
+              }
+            }
+            prototype.setProperty("currentTitle") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _receiver = try SharedObject.reference(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "currentTitle", received: arguments.count, required: 0, maximum: 0))
+              }
+              return { runtime in
+                let result = try await _receiver.call { _self in
+                  _self.currentTitle()
+                }
+                return try await runtime.execute {
+                  return try String.encode(result, in: runtime)
+                }
+              }
+            }
+            prototype.setProperty("setSelection") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _receiver = try SharedObject.reference(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count == 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "setSelection", received: arguments.count, required: 1, maximum: 1))
+              }
+              let arg0 = try Selection.decode(arguments.borrowedValue(at: 0), in: runtime)
+              return { runtime in
+                let result = try await _receiver.call { _self in
+                  _self.setSelection(arg0)
+                }
+                return try await runtime.execute {
+                  return try Selection.encode(result, in: runtime)
+                }
+              }
+            }
+            prototype.setProperty("ping") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "ping", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.ping()
+              try String.encode(value, into: result, in: runtime)
+            }
+            prototype.setProperty("info") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "info", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.info(in: runtime)
+              try String.encode(value, into: result, in: runtime)
+            }
+            prototype.setProperty("work") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "work", received: arguments.count, required: 0, maximum: 0))
+              }
+              return { runtime in
+                let result = await _self.work()
+                return try await runtime.execute {
+                  return try Int.encode(result, in: runtime)
+                }
+              }
+            }
+            let noteDescriptor = runtime.createObject()
+            noteDescriptor.setProperty("enumerable", value: true)
+            noteDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              try String.encode(_self.note, into: result, in: runtime)
+            }
+            noteDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              guard arguments.count >= 1 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "note", received: arguments.count, required: 1, maximum: 1))
+              }
+              _self.note = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
+            }
+            prototype.defineProperty("note", descriptor: noteDescriptor)
+            let kindDescriptor = runtime.createObject()
+            kindDescriptor.setProperty("enumerable", value: true)
+            kindDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: MainController.self)
+              try String.encode(_self.kind, into: result, in: runtime)
+            }
+            prototype.defineProperty("kind", descriptor: kindDescriptor)
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            constructor.setProperty("sharedTag") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "sharedTag", received: arguments.count, required: 0, maximum: 0))
+              }
+              return { runtime in
+                let result = await MainController.sharedTag()
+                return try await runtime.execute {
+                  return try String.encode(result, in: runtime)
+                }
+              }
+            }
+          }
+
+          private func _assertTypesConformance() {
+            func setSelection(_: (some JavaScriptDecodable & Sendable & ~Copyable).Type, returning _: (some JavaScriptEncodable & Sendable & ~Copyable).Type) {
+            }
+            setSelection(Selection.self, returning: Selection.self)
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `@SharedObject subclass of ViewState without @MainActor gets an error with a fix-it`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class TextFieldState: ViewState<TextFieldProps> {
+        @JS func focus() {}
+      }
+      """,
+      expandedSource: """
+        public final class TextFieldState: ViewState<TextFieldProps> {
+          func focus() {}
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@SharedObject class 'TextFieldState' inherits from 'ViewState', which is isolated to '@MainActor'. Add '@MainActor' to the class declaration so the macro binds its @JS functions on the main actor",
+          line: 2,
+          column: 20,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Add '@MainActor'")]
+        )
+      ],
+      fixedSource: """
+        @MainActor
+        @SharedObject
+        public final class TextFieldState: ViewState<TextFieldProps> {
+          @JS func focus() {}
+        }
+        """
+    )
+
+    // An unrelated non-generic protocol or type named `ViewState` does not trigger the ViewState rule.
+    assertExpansion(
+      """
+      @SharedObject
+      public final class CustomObject: SharedObject, ViewState {
+        @JS func ping() -> String { "pong" }
+      }
+      """,
+      expandedSource: """
+        public final class CustomObject: SharedObject, ViewState {
+          @JavaScriptActor func ping() -> String { "pong" }
+
+          nonisolated public override class var _jsName: String {
+            "CustomObject"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            CustomObject.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            prototype.setProperty("ping") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: CustomObject.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "ping", received: arguments.count, required: 0, maximum: 0))
+              }
+              let value = _self.ping()
+              try String.encode(value, into: result, in: runtime)
+            }
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `ViewState subclass diagnoses @JS init, static @JS members, and @Event`() {
+    assertExpansion(
+      """
+      @MainActor
+      @SharedObject
+      public final class TextFieldState: ViewState<TextFieldProps> {
+        @JS
+        nonisolated init(note: String) {}
+        @JS static func sharedTag() -> String { "tag" }
+        @JS static var count: Int { 0 }
+        @Event var onChange: (String) -> Void
+      }
+      """,
+      expandedSource: """
+        @MainActor
+        public final class TextFieldState: ViewState<TextFieldProps> {
+          nonisolated init(note: String) {}
+          static func sharedTag() -> String { "tag" }
+          @JavaScriptActor static var count: Int { 0 }
+          var onChange: (String) -> Void
+
+          nonisolated public override class var _jsName: String {
+            "TextFieldState"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            TextFieldState.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@JS on an initializer of a 'ViewState' subclass isn't bound to JavaScript: React creates the view's state with 'init()' when the view mounts, so JavaScript doesn't construct it. Remove @JS",
+          line: 4,
+          column: 3,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@JS'")]
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
+          line: 6,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
+          line: 7,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "@Event can't be used in a 'ViewState' subclass: a SwiftUI view ref doesn't inherit SharedObject's event methods. Declare view events as function-typed properties on the @ViewProps struct instead",
+          line: 8,
+          column: 3,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `ViewState subclass rejects static #script, async init, and static JSI members without secondary diagnostics`() {
+    assertExpansion(
+      """
+      @MainActor
+      @SharedObject
+      public final class TextFieldState: ViewState<TextFieldProps> {
+        @JS static func helper() -> Int { #script("return 1;") }
+        @JS init() async {}
+        @JS static func bad(_ o: JavaScriptObject) {}
+        @JS static func badRuntime(in runtime: borrowing JavaScriptRuntime) {}
+      }
+      """,
+      expandedSource: """
+        @MainActor
+        public final class TextFieldState: ViewState<TextFieldProps> {
+          @available(*, unavailable, message: "'helper()' is implemented in JavaScript") static func helper() -> Int { fatalError("'helper()' is implemented in JavaScript") }
+          init() async {}
+          static func bad(_ o: JavaScriptObject) {}
+          static func badRuntime(in runtime: borrowing JavaScriptRuntime) {}
+
+          nonisolated public override class var _jsName: String {
+            "TextFieldState"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            TextFieldState.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
+          line: 4,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "@JS on an initializer of a 'ViewState' subclass isn't bound to JavaScript: React creates the view's state with 'init()' when the view mounts, so JavaScript doesn't construct it. Remove @JS",
+          line: 5,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
+          line: 6,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
+          line: 7,
+          column: 3,
+          severity: .error
+        ),
+      ]
+    )
+  }
+
+  @Test
+  func `@MainActor @JS function on a non-MainActor @SharedObject binds as a promise`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Player: SharedObject {
+        @JS @MainActor func updateUI() -> Int { 1 }
+      }
+      """,
+      expandedSource: """
+        public final class Player: SharedObject {
+          @MainActor func updateUI() -> Int { 1 }
+
+          nonisolated public override class var _jsName: String {
+            "Player"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Player.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+            prototype.setProperty("updateUI") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
+              let _receiver = try SharedObject.reference(from: this.asObject(in: runtime), in: runtime, as: Player.self)
+              guard arguments.count == 0 else {
+                throw Exceptions.ArgumentsRangeMismatch((functionName: "updateUI", received: arguments.count, required: 0, maximum: 0))
+              }
+              return { runtime in
+                let result = try await _receiver.call { _self in
+                  _self.updateUI()
+                }
+                return try await runtime.execute {
+                  return try Int.encode(result, in: runtime)
+                }
+              }
+            }
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """
+    )
+  }
+
+  @Test
+  func `Explicit @MainActor on a @JS init offers removal fix-it only on a non-MainActor class`() {
+    assertExpansion(
+      """
+      @SharedObject
+      public final class Player: SharedObject {
+        @JS @MainActor init() {}
+      }
+      """,
+      expandedSource: """
+        public final class Player: SharedObject {
+          @MainActor init() {}
+
+          nonisolated public override class var _jsName: String {
+            "Player"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            Player.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS initializer can't be isolated to '@MainActor': JavaScript constructs an instance synchronously on the JavaScript thread. Remove '@MainActor', or expose a static @JS factory function instead",
+          line: 3,
+          column: 7,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@MainActor'")]
+        )
+      ],
+      fixedSource: """
+        @SharedObject
+        public final class Player: SharedObject {
+          @JS init() {}
+        }
+        """
+    )
+
+    assertExpansion(
+      """
+      @MainActor
+      @SharedObject
+      public final class MainPlayer: SharedObject {
+        @JS @MainActor init() {}
+      }
+      """,
+      expandedSource: """
+        @MainActor
+        public final class MainPlayer: SharedObject {
+          @MainActor init() {}
+
+          nonisolated public override class var _jsName: String {
+            "MainPlayer"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            MainPlayer.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS initializer can't be isolated to '@MainActor': JavaScript constructs an instance synchronously on the JavaScript thread. Mark the initializer 'nonisolated' or '@JavaScriptActor' instead, or expose a static @JS factory function",
+          line: 4,
+          column: 7,
+          severity: .error
+        )
+      ]
+    )
+  }
+
+  @Test
+  func
+    `@MainActor @SharedObject diagnoses invalid property, initializer, runtime, JSI value, and non-Sendable closure`()
+  {
+    assertExpansion(
+      """
+      @MainActor
+      @SharedObject
+      public final class BadState: SharedObject {
+        @JS @MainActor var count: Int { 0 }
+        @JS init() {}
+        @JS func withRuntime(in runtime: borrowing JavaScriptRuntime) {}
+        @JS func withJSValue(_ obj: JavaScriptObject) -> JavaScriptValue { .undefined() }
+        @JS func withClosure(_ cb: (Int) -> Void) {}
+      }
+      """,
+      expandedSource: """
+        @MainActor
+        public final class BadState: SharedObject {
+          @MainActor var count: Int { 0 }
+          init() {}
+          func withRuntime(in runtime: borrowing JavaScriptRuntime) {}
+          func withJSValue(_ obj: JavaScriptObject) -> JavaScriptValue { .undefined() }
+          func withClosure(_ cb: (Int) -> Void) {}
+
+          nonisolated public override class var _jsName: String {
+            "BadState"
+          }
+
+          nonisolated public override class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+            BadState.self
+          }
+
+          nonisolated public override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+            super._jsClassType
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+
+          @JavaScriptActor
+          public override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "A @JS property of a @SharedObject class can't be isolated to '@MainActor': JavaScript reads and writes it synchronously on the JavaScript thread. Remove '@MainActor', or use a @JS function, which returns a promise",
+          line: 4,
+          column: 7,
+          severity: .error,
+          fixIts: [FixItSpec(message: "Remove '@MainActor'")]
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS initializer can't inherit '@MainActor' from 'BadState': JavaScript constructs an instance synchronously on the JavaScript thread. Mark the initializer 'nonisolated' or '@JavaScriptActor', or expose a static @JS factory function instead",
+          line: 5,
+          column: 3,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A @JS function can take the JavaScript runtime only when it's synchronous: the function runs on the main actor, and the runtime can be used only on the JavaScript thread. Remove the parameter, or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
+          line: 6,
+          column: 36,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "'obj' can't be a 'JavaScriptObject' in a '@MainActor' @JS function: the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Take a native type that the value decodes to, such as a @Record, or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
+          line: 7,
+          column: 31,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "A '@MainActor' @JS function can't return a 'JavaScriptValue': the function runs on the main actor, and a JavaScript value is valid only on the JavaScript thread. Return a native type that encodes to JavaScript, such as a @Record, or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
+          line: 7,
+          column: 52,
+          severity: .error
+        ),
+        DiagnosticSpec(
+          message:
+            "The closure 'cb' of a '@MainActor' @JS function must be '@Sendable': the binding creates it on the JavaScript thread, and the function runs on the main actor. Mark its type '@Sendable', or make the function 'nonisolated' or '@JavaScriptActor' to run it on the JavaScript thread",
+          line: 8,
+          column: 30,
+          severity: .error
+        ),
       ]
     )
   }

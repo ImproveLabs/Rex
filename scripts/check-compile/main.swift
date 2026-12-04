@@ -333,6 +333,10 @@ func checkSharedObjects() -> [String] {
   expect(Namespace.Nested._jsClassType, Namespace.Nested.self, "Namespace.Nested._jsClassType")
   expect(MainActorSharedObject._jsClassType, MainActorSharedObject.self, "MainActorSharedObject._jsClassType")
   expect(MainActorSharedObject._jsSuperclassType, ChainRoot.self, "MainActorSharedObject._jsSuperclassType")
+  expect(MixedIsolationObject._jsClassType, MixedIsolationObject.self, "MixedIsolationObject._jsClassType")
+  expect(MixedIsolationObject._jsSuperclassType, nil, "MixedIsolationObject._jsSuperclassType")
+  expect(SampleViewState._jsClassType, SampleViewState.self, "SampleViewState._jsClassType")
+  expect(SampleViewState._jsSuperclassType, nil, "SampleViewState._jsSuperclassType")
   expect(ConstructorPropsObject._jsClassType, ConstructorPropsObject.self, "ConstructorPropsObject._jsClassType")
   return failures
 }

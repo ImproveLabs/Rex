@@ -11,8 +11,10 @@ import io.github.expo.modules.v2.logging.platformLogger
  * method's shape, and `ViewPropsCodec.h` for the layout.
  *
  * A prop crosses by its wire kind, which its type decides:
- * - **Raw.** A non-null `Double`, `Float`, `Int`, `Long` or `Boolean` is in the bridge buffer in its
- *   natural width, so it is never boxed. Read it with [double], [float], [int], [long] or [boolean].
+ * - **Raw.** A `Double`, `Float`, `Int`, `Long` or `Boolean` is in the bridge buffer in its natural
+ *   width, with no JNI box. Read a non-null one with [double], [float], [int], [long] or [boolean],
+ *   and a nullable one with [slot], which boxes it in Kotlin. A nullable scalar is never null on the
+ *   wire: `null` crosses as a reset.
  * - **Buffered.** A type with [io.github.expo.modules.v2.types.AnyType.useBuffer] set is in the
  *   bridge buffer in the format of its converter, after its `i32` length. Read it with [buffered] or
  *   [bufferedString].
@@ -204,7 +206,8 @@ class ViewPropsInput internal constructor() {
 
   /**
    * A prop that crosses as a JNI object, such as a `String`, an enum or a `URL` that doesn't use the
-   * buffer, or a nullable scalar. Its converter turns the JNI value into the prop's type.
+   * buffer, whose converter turns the JNI value into the prop's type; or a nullable scalar, read raw
+   * from the buffer and boxed here.
    */
   @Suppress("UNCHECKED_CAST")
   fun <T> slot(index: Int, current: T, default: T): T {
@@ -213,9 +216,25 @@ class ViewPropsInput internal constructor() {
     }
 
     seek(index)
-    check(wires[index] == ViewPropsDecoder.WIRE_OBJECT) { "Prop $index doesn't cross as an object" }
+    val wire = wires[index]
+    if (slow || wire == ViewPropsDecoder.WIRE_OBJECT) {
+      return fromObject(index, current)
+    }
 
-    return fromObject(index, current)
+    // A nullable scalar, raw in the buffer: boxed here, in Kotlin, with no JNI.
+    val value: Any = when (wire) {
+      ViewPropsDecoder.WIRE_DOUBLE -> buf.getDouble()
+      ViewPropsDecoder.WIRE_FLOAT -> buf.getFloat()
+      ViewPropsDecoder.WIRE_INT -> buf.getInt()
+      ViewPropsDecoder.WIRE_LONG -> buf.getLong()
+      ViewPropsDecoder.WIRE_BOOLEAN -> buf.getBoolean()
+      else -> throw IllegalStateException("Prop $index doesn't cross as an object or a scalar")
+    }
+
+    if (value != current) {
+      markChanged(index)
+    }
+    return value as T
   }
 
   /** A prop that rides the bridge buffer, read with its converter. */

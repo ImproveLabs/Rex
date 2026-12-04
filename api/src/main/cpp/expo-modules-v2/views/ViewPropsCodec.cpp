@@ -38,22 +38,21 @@ namespace expo::modules::v2::views {
       return (mask[index / 64] >> (index % 64)) & 1;
     }
 
-    /** How a prop of [type] crosses: a non-null scalar raw, a type that uses the buffer buffered. */
+    /** How a prop of [type] crosses: a scalar raw, nullable or not; a type that uses the buffer buffered. */
     Wire wireOf(const ExpectedType& type) {
       if (type.usesBuffer()) {
         return Wire::BUFFERED;
       }
-      if (type.isPrimitive()) {
-        switch (type.kind()) {
-          case CppType::BOOLEAN: return Wire::BOOLEAN;
-          case CppType::INT: return Wire::INT;
-          case CppType::LONG: return Wire::LONG;
-          case CppType::FLOAT: return Wire::FLOAT;
-          case CppType::DOUBLE: return Wire::DOUBLE;
-          default: break;
-        }
+      // Nullable scalars too: `stage` sends null and undefined as a reset, so a value that crosses is
+      // never null and needs no box.
+      switch (type.kind()) {
+        case CppType::BOOLEAN: return Wire::BOOLEAN;
+        case CppType::INT: return Wire::INT;
+        case CppType::LONG: return Wire::LONG;
+        case CppType::FLOAT: return Wire::FLOAT;
+        case CppType::DOUBLE: return Wire::DOUBLE;
+        default: return Wire::OBJECT;
       }
-      return Wire::OBJECT;
     }
 
     void logNotApplied(const std::string& name, const char* reason) {

@@ -88,7 +88,7 @@ abstract class ViewPropsDecoder<P : Any>(val props: List<ViewPropSpec>) {
 
   /**
    * How each prop crosses, by prop index: one of the `WIRE_` constants. MUST agree with `wireOf` in
-   * `ViewPropsCodec.cpp`: a buffered type is buffered, a non-null scalar is raw, the rest are objects.
+   * `ViewPropsCodec.cpp`: a buffered type is buffered, a scalar is raw (nullable or not), the rest are objects.
    */
   internal val wires: ByteArray =
     ByteArray(props.size) { index ->
@@ -99,9 +99,7 @@ abstract class ViewPropsDecoder<P : Any>(val props: List<ViewPropSpec>) {
       val codes = TypeCodesWriter()
       type.writeTypeCodes(codes)
       val head = codes[0]
-      if (head and CppType.NULLABLE != 0) {
-        return@ByteArray WIRE_OBJECT
-      }
+      // A nullable scalar is raw too: null crosses as a reset, never as a value.
       when (head and 0xFF) {
         CppType.BOOLEAN.code -> WIRE_BOOLEAN
         CppType.INT.code -> WIRE_INT

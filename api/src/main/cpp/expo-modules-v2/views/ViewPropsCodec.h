@@ -36,7 +36,8 @@ namespace expo::modules::v2::views {
    *   releasedCount x handle: i64
    *   setProps: words x u64, resetProps: words x u64
    *   for each prop in setProps, in index order, by the prop's wire kind:
-   *     raw       a non-null scalar, in its natural width (bool u8, int/float 4, long/double 8)
+   *     raw       a scalar, nullable or not, in its natural width (bool u8, int/float 4,
+   *               long/double 8); null never crosses, it is a reset
    *     buffered  { length: i32, value }, in the binary format of the prop's Kotlin converter
    *     object    nothing: the value is the next element of the thread's object array
    *

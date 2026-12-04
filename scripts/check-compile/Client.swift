@@ -42,7 +42,8 @@ public func changedBaseProps(_ changed: ExtendingProps.PropSet) -> Bool {
 @MainActor
 public func previewHasAppContext() -> Bool {
   let view = SliderView(props: PublicProps(), children: ExpoSwiftUI.Children())
-  return view.appContext != nil
+  let stateful = StatefulFieldView(props: PublicProps(), state: TextFieldState(), children: ExpoSwiftUI.Children())
+  return view.appContext != nil || stateful.appContext != nil
 }
 
 // Subclasses an `open` shared object of the `Fixtures` module, so its expansion overrides the hooks of that class

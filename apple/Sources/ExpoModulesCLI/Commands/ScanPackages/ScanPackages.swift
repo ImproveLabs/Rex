@@ -206,8 +206,13 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
 /// Whether the macro on the declaration accepts its kind and shape, so the declaration is registered.
 private func isRegistrable(_ detection: Detection) -> Bool {
   if detection.macro == .expoView {
-    return (detection.declarationKind == "class" || detection.declarationKind == "struct")
-      && detection.genericArgument != nil
+    if detection.declarationKind == "class" {
+      return detection.genericArgumentCount == 1
+    }
+    if detection.declarationKind == "struct" {
+      return detection.genericArgumentCount == 1 || detection.genericArgumentCount == 2
+    }
+    return false
   }
   return detection.declarationKind == "class"
 }

@@ -551,6 +551,11 @@ struct ExportedView: Encodable, Equatable {
   /// isn't a plain or qualified type name. Not encoded.
   var propsTypeLookupName: String? = nil
 
+  /// The name of the `ViewState` subclass in `@ExpoView<Props, State>` on a SwiftUI view, without
+  /// generic arguments, or `nil` for a UIKit view or a stateless SwiftUI view. Not encoded:
+  /// `joiningViewStates(through:)` copies the state class's instance functions and properties into the view.
+  var stateTypeLookupName: String? = nil
+
   /// The value props of the `@ViewProps` struct, or `nil` when the scan declares no struct named
   /// `propsType` on a platform of the view. A struct shared by several views is copied into each of
   /// them, and a struct declared in several `#if` branches contributes the props of each declaration
@@ -562,12 +567,12 @@ struct ExportedView: Encodable, Equatable {
   /// `props` is `nil`.
   var events: [ExportedViewEvent]? = nil
 
-  /// The `@JS` functions of a UIKit view, which JavaScript calls on the ref of the view. Each one returns a
-  /// promise, so `async` is `true` for each. A SwiftUI view has none.
+  /// The `@JS` functions of a UIKit view or of a SwiftUI view's `ViewState` subclass, which JavaScript
+  /// calls on the ref of the view. A stateless SwiftUI view has none.
   var functions: [ExportedFunction] = []
 
-  /// The `nonisolated` `@JS` properties of a UIKit view, which JavaScript reads and writes synchronously on the
-  /// ref of the view. A SwiftUI view has none.
+  /// The `@JS` properties of a UIKit view or of a SwiftUI view's `ViewState` subclass, which JavaScript
+  /// reads and writes synchronously on the ref of the view. A stateless SwiftUI view has none.
   var properties: [ExportedProperty] = []
 
   /// The spelled access modifier, or `nil` when none is written.

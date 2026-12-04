@@ -171,6 +171,7 @@ final class DetectionVisitor: SyntaxVisitor {
         continue
       }
       let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
+      let genericArgs = genericArgumentTypes(of: attribute)
       detections.append(
         Detection(
           macro: macro,
@@ -178,7 +179,8 @@ final class DetectionVisitor: SyntaxVisitor {
           declarationKind: kind,
           accessLevel: accessLevel(of: modifiers),
           jsName: stringArgument(of: attribute),
-          genericArgument: genericArgument(of: attribute),
+          genericArgument: genericArgs.first?.trimmedDescription,
+          genericArgumentCount: genericArgs.count,
           arguments: arguments(of: attribute),
           file: file,
           line: location.line,
@@ -221,23 +223,28 @@ func attributeName(of attribute: AttributeSyntax) -> String {
 /// `@ExpoModulesCore.ExpoView<CardProps>`.
 let macrosModuleName = "ExpoModulesCore"
 
-/// The first generic argument of the attribute as written, e.g. `@ExpoView<CardProps>` -> "CardProps".
-/// Returns `nil` when the attribute has no generic argument clause.
-private func genericArgument(of attribute: AttributeSyntax) -> String? {
-  return genericArgumentType(of: attribute)?.trimmedDescription
+/// The generic arguments of the attribute in source order, e.g. `[CardProps, CardState]` in
+/// `@ExpoView<CardProps, CardState>` and `@ExpoModulesCore.ExpoView<CardProps, CardState>`.
+func genericArgumentTypes(of attribute: AttributeSyntax) -> [TypeSyntax] {
+  let clause =
+    attribute.attributeName.as(IdentifierTypeSyntax.self)?.genericArgumentClause
+    ?? attribute.attributeName.as(MemberTypeSyntax.self)?.genericArgumentClause
+  guard let arguments = clause?.arguments else {
+    return []
+  }
+  return arguments.compactMap { argument in
+    if case .type(let type) = argument.argument {
+      return type
+    }
+    return nil
+  }
 }
 
 /// The first generic argument of the attribute, `CardProps` in `@ExpoView<CardProps>` and in
 /// `@ExpoModulesCore.ExpoView<CardProps>`, or `nil` when the attribute has no generic argument clause.
-/// Like `genericArgument(of:)` in `ExpoViewMacro`.
+/// Like `genericArguments(of:)` in `ExpoViewMacro`.
 func genericArgumentType(of attribute: AttributeSyntax) -> TypeSyntax? {
-  let clause =
-    attribute.attributeName.as(IdentifierTypeSyntax.self)?.genericArgumentClause
-    ?? attribute.attributeName.as(MemberTypeSyntax.self)?.genericArgumentClause
-  guard let first = clause?.arguments.first, case .type(let type) = first.argument else {
-    return nil
-  }
-  return type
+  return genericArgumentTypes(of: attribute).first
 }
 
 /// Every argument passed to the attribute, in source order, each as a label (or `nil` when

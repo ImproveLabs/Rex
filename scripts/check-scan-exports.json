@@ -1333,6 +1333,120 @@
             }
           }
         ]
+      },
+      {
+        "accessLevel": "public",
+        "events": [],
+        "file": "PlayerModule.swift",
+        "functions": [
+          {
+            "accessLevel": "public",
+            "async": true,
+            "jsName": "focus",
+            "name": "focus",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "static": false,
+            "throws": false
+          },
+          {
+            "accessLevel": "public",
+            "async": false,
+            "jsName": "kind",
+            "name": "kind",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            },
+            "static": false,
+            "throws": false
+          }
+        ],
+        "jsName": "FieldState",
+        "name": "FieldState",
+        "platforms": [
+          {
+            "name": "iOS"
+          },
+          {
+            "name": "macOS"
+          },
+          {
+            "name": "tvOS"
+          },
+          {
+            "name": "watchOS"
+          },
+          {
+            "name": "visionOS"
+          }
+        ],
+        "properties": [
+          {
+            "defaultValue": "\"\"",
+            "jsName": "draft",
+            "name": "draft",
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "readonly": false,
+            "static": false,
+            "type": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            }
+          }
+        ]
       }
     ],
     "unions": [
@@ -1741,6 +1855,176 @@
           }
         ],
         "propsType": "PlayerViewProps"
+      },
+      {
+        "accessLevel": "public",
+        "events": [
+          {
+            "name": "onError",
+            "payload": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            },
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ]
+          }
+        ],
+        "file": "PlayerModule.swift",
+        "functions": [
+          {
+            "accessLevel": "public",
+            "async": true,
+            "jsName": "focus",
+            "name": "focus",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "static": false,
+            "throws": false
+          },
+          {
+            "accessLevel": "public",
+            "async": false,
+            "jsName": "kind",
+            "name": "kind",
+            "parameters": [],
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            },
+            "static": false,
+            "throws": false
+          }
+        ],
+        "jsName": "FieldView",
+        "name": "FieldView",
+        "platforms": [
+          {
+            "name": "iOS"
+          },
+          {
+            "name": "macOS"
+          },
+          {
+            "name": "tvOS"
+          },
+          {
+            "name": "watchOS"
+          },
+          {
+            "name": "visionOS"
+          }
+        ],
+        "properties": [
+          {
+            "defaultValue": "\"\"",
+            "jsName": "draft",
+            "name": "draft",
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "readonly": false,
+            "static": false,
+            "type": {
+              "kind": "primitive",
+              "name": "String",
+              "typeof": "string"
+            }
+          }
+        ],
+        "props": [
+          {
+            "defaultValue": "false",
+            "name": "muted",
+            "optional": false,
+            "platforms": [
+              {
+                "name": "iOS"
+              },
+              {
+                "name": "macOS"
+              },
+              {
+                "name": "tvOS"
+              },
+              {
+                "name": "watchOS"
+              },
+              {
+                "name": "visionOS"
+              }
+            ],
+            "type": {
+              "kind": "primitive",
+              "name": "Bool",
+              "typeof": "boolean"
+            }
+          }
+        ],
+        "propsType": "MediaViewProps"
       }
     ]
   },

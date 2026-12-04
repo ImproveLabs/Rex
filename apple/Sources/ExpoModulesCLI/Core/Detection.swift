@@ -47,9 +47,13 @@ struct Detection: Codable, Equatable {
   /// expansion time).
   let jsName: String?
 
-  /// The generic argument of the attribute as written, which is the props type of `@ExpoView<CardProps>`,
-  /// otherwise `nil`.
+  /// The first generic argument of the attribute as written, which is the props type of
+  /// `@ExpoView<CardProps>` or `@ExpoView<CardProps, CardState>`, otherwise `nil`.
   var genericArgument: String? = nil
+
+  /// The number of generic type arguments on the attribute (`1` for `@ExpoView<CardProps>`, `2` for
+  /// `@ExpoView<CardProps, CardState>`, `0` when absent).
+  var genericArgumentCount: Int = 0
 
   /// Every argument passed to the macro, in source order, e.g. `@ExpoModule("Foo", classes: [Bar.self])`
   /// yields a positional `"Foo"` and a `classes:` argument. Empty when the macro is written bare.

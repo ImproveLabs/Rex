@@ -425,7 +425,7 @@ private func diagnosePlacement(
       Diagnostic(
         node: node,
         message: JSDiagnosticMessage(
-          "A @JS member of the SwiftUI view '\(structDecl.name.text)' isn't bound to JavaScript: only a UIKit view, an @ExpoView class that inherits from ExpoNativeView, binds its @JS functions. Remove @JS, or use a UIKit view",
+          "A @JS member of the SwiftUI view '\(structDecl.name.text)' isn't bound to JavaScript: a SwiftUI view struct is recreated on each update, so put @JS members on a @MainActor @SharedObject subclass of 'ViewState' and bind it with '@ExpoView<Props, State>'",
           id: "js-swiftui-view-member",
           severity: .error
         )

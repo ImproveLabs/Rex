@@ -1,6 +1,7 @@
 // `@ExpoView` views that `check-compile.js` compiles in each configuration, with the props of `Props.swift`, and
 // that `main.swift` checks at run time.
 
+import Combine
 import Core
 import SwiftUI
 import Synchronization
@@ -142,5 +143,38 @@ public final class PlayerView: ExpoNativeView {
   // hop to the main actor.
   @JS public nonisolated func waitForPosition() async -> Double {
     return position
+  }
+}
+
+// A stateful SwiftUI view using `@ExpoView<Props, State>` with a `@MainActor @SharedObject` `ViewState` subclass.
+@MainActor
+@SharedObject
+public final class TextFieldState: ViewState<PublicProps> {
+  @Published public var isFocused = false
+
+  @JS public var note = ""
+
+  @JS public func focus() {
+    isFocused = true
+  }
+
+  @JS public func currentTitle() -> String {
+    return props.title
+  }
+
+  @JS public nonisolated func stateKind() -> String {
+    return "text-field"
+  }
+}
+
+@ExpoView<PublicProps, TextFieldState>
+public struct StatefulFieldView: View {
+  @State private var localDraft = ""
+
+  public var body: some View {
+    VStack {
+      Text(state.isFocused ? "Focused: \(props.title)\(localDraft)" : props.title)
+      children
+    }
   }
 }

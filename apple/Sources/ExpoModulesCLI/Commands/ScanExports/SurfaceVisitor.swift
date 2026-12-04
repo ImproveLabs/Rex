@@ -272,21 +272,34 @@ final class SurfaceVisitor: SyntaxVisitor {
 
     // `@ExpoView` applies to a class or a SwiftUI view struct, and needs the props type as its generic argument.
     if node.is(ClassDeclSyntax.self) || node.is(StructDeclSyntax.self),
-      let attribute = attributes.firstAttribute(named: DetectedMacro.expoView.rawValue),
-      let propsType = genericArgumentType(of: attribute)
+      let attribute = attributes.firstAttribute(named: DetectedMacro.expoView.rawValue)
     {
+      let genericArgs = genericArgumentTypes(of: attribute)
+      guard let propsType = genericArgs.first else {
+        return
+      }
       // Only a file-scope view is reported, as `scan-packages` reports only those.
       guard scope.isEmpty else {
         return
       }
+      // A UIKit view class takes one generic argument (`@ExpoView<Props>`); a SwiftUI struct takes one or two (`@ExpoView<Props, State>`).
+      if node.is(ClassDeclSyntax.self), genericArgs.count > 1 {
+        return
+      }
+      if node.is(StructDeclSyntax.self), genericArgs.count > 2 {
+        return
+      }
+      let stateType = node.is(StructDeclSyntax.self) && genericArgs.count == 2 ? genericArgs[1] : nil
       // `props` and `events` are filled in by `ExportedSurface.joiningViewProps(_:)`, since the
-      // `@ViewProps` struct can be declared in another file.
+      // `@ViewProps` struct can be declared in another file. For a SwiftUI view with a `ViewState`
+      // subclass, `functions` and `properties` are filled in by `ExportedSurface.joiningViewStates(through:)`.
       views.append(
         ExportedView(
           name: qualified,
           jsName: stringArgument(of: attribute) ?? name,
           propsType: String(propsType.trimmedDescription.filter { $0 != "`" }),
           propsTypeLookupName: spellingWithoutGenericArguments(of: propsType),
+          stateTypeLookupName: stateType.flatMap(spellingWithoutGenericArguments(of:)),
           functions: node.is(ClassDeclSyntax.self) ? collectViewFunctions(members) : [],
           properties: node.is(ClassDeclSyntax.self) ? collectViewProperties(members) : [],
           accessLevel: accessLevel,

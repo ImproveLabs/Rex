@@ -339,6 +339,75 @@ extension ExportedSurface {
       }
     )
   }
+
+  /// This surface with the instance `@JS` functions and properties of each stateful SwiftUI view's
+  /// `ViewState` `@SharedObject` class copied into the view. Runs after `resolvingRefs()` and
+  /// `mergingInheritedMembers(through:)`, so each state class already carries its inherited prototype
+  /// members with refs resolved in their declaring scope. Resolves through `plainClasses` too, so a
+  /// state subclass without `@SharedObject` inherits the members of its nearest `@SharedObject`
+  /// superclass, matching `StateType._jsClassType` at run time. Static members are left out because
+  /// core's `_decorateView` installs only the prototype chain on the view's members object.
+  func joiningViewStates(through plainClasses: [PlainClassDeclaration]) -> ExportedSurface {
+    let resolver = SuperclassResolver(surface: self, plainClasses: plainClasses)
+    let sharedObjectsByName = Dictionary(grouping: sharedObjects, by: \.name)
+    return ExportedSurface(
+      modules: modules,
+      sharedObjects: sharedObjects,
+      classes: classes,
+      records: records,
+      enums: enums,
+      unions: unions,
+      views: views.map { view in
+        guard view.stateTypeLookupName != nil else {
+          return view
+        }
+        let groups = resolver.stateClassResolutions(of: view)
+        let limitsPlatforms = groups.count > 1
+        var functions: [ExportedFunction] = []
+        var properties: [ExportedProperty] = []
+        for group in groups {
+          guard case .jsClass(let name, _) = group.target else {
+            continue
+          }
+          let groupPlatforms = Set(group.platforms)
+          let matching = (sharedObjectsByName[name] ?? []).filter { stateClass in
+            stateClass.platforms.contains { groupPlatforms.contains($0.name) }
+          }
+          for stateClass in matching {
+            for function in stateClass.functions where !function.isStatic {
+              var copy = function
+              copy.inheritedFrom = nil
+              if limitsPlatforms {
+                copy.platforms = copy.platforms.filter { groupPlatforms.contains($0.name) }
+                if copy.platforms.isEmpty {
+                  continue
+                }
+              }
+              functions.append(copy)
+            }
+            for property in stateClass.properties where !property.isStatic {
+              var copy = property
+              copy.inheritedFrom = nil
+              if limitsPlatforms {
+                copy.platforms = copy.platforms.filter { groupPlatforms.contains($0.name) }
+                if copy.platforms.isEmpty {
+                  continue
+                }
+              }
+              properties.append(copy)
+            }
+          }
+        }
+        guard !functions.isEmpty || !properties.isEmpty else {
+          return view
+        }
+        var joined = view
+        joined.functions = functions
+        joined.properties = properties
+        return joined
+      }
+    )
+  }
 }
 
 /// The declarations of the `@ViewProps` struct that `name` names from `scope`, which build on one of the

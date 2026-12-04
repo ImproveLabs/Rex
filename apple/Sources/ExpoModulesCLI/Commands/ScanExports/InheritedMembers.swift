@@ -197,6 +197,10 @@ struct SuperclassResolver {
   /// The classes with `@SharedObject` or `@JSClass`.
   private let jsClasses: [ExportedJSClass]
 
+  /// The `@ExpoView` views, for resolving a stateful SwiftUI view's `ViewState` subclass through plain
+  /// classes without `@SharedObject`.
+  private let views: [ExportedView]
+
   init(surface: ExportedSurface, plainClasses: [PlainClassDeclaration]) {
     for name in surface.records.map(\.name) + surface.enums.map(\.name) + surface.unions.map(\.name) {
       entries[name] = .other
@@ -205,6 +209,7 @@ struct SuperclassResolver {
       entries[name] = .plainClass(declarations)
     }
     jsClasses = surface.sharedObjects + surface.classes
+    views = surface.views
     for (name, declarations) in Dictionary(grouping: jsClasses, by: \.name) {
       entries[name] = .jsClass(declarations)
     }
@@ -215,7 +220,11 @@ struct SuperclassResolver {
   func resolutions(of jsClass: ExportedJSClass) -> [Group] {
     var groups: [Group] = []
     for platform in jsClass.platforms.map(\.name) {
-      let (target, nativeRefType, _) = resolve(jsClass, on: platform)
+      let (target, nativeRefType, _) = resolve(
+        spelling: jsClass.declaredSuperclass,
+        in: enclosingScope(of: jsClass.name),
+        on: platform
+      )
       if let index = groups.firstIndex(where: { $0.target == target }) {
         groups[index].platforms.append(platform)
       } else {
@@ -225,32 +234,63 @@ struct SuperclassResolver {
     return groups
   }
 
-  /// The names, without the types they are nested in, of the superclasses on the way that the scan
-  /// doesn't declare under the name as written. A qualified name that is found only without its
-  /// qualifiers counts too, since the class it names can be in a file that the scan hasn't parsed.
+  /// Where a stateful SwiftUI view's `ViewState` type leads (either directly to a `@SharedObject` class
+  /// or through plain subclasses without `@SharedObject`), with the view's platforms grouped by target.
+  func stateClassResolutions(of view: ExportedView) -> [Group] {
+    guard let lookupName = view.stateTypeLookupName else {
+      return []
+    }
+    var groups: [Group] = []
+    for platform in view.platforms.map(\.name) {
+      let (target, nativeRefType, _) = resolve(spelling: lookupName, in: view.name, on: platform)
+      if let index = groups.firstIndex(where: { $0.target == target }) {
+        groups[index].platforms.append(platform)
+      } else {
+        groups.append(Group(target: target, nativeRefType: nativeRefType, platforms: [platform]))
+      }
+    }
+    return groups
+  }
+
+  /// The names, without the types they are nested in, of the superclasses (and stateful SwiftUI view
+  /// state classes) on the way that the scan doesn't declare under the name as written. A qualified
+  /// name that is found only without its qualifiers counts too, since the class it names can be in a
+  /// file that the scan hasn't parsed.
   func unresolvedSuperclassNames() -> Set<String> {
     var names: Set<String> = []
     for jsClass in jsClasses {
       for platform in jsClass.platforms.map(\.name) {
-        names.formUnion(resolve(jsClass, on: platform).missingNames)
+        names.formUnion(
+          resolve(spelling: jsClass.declaredSuperclass, in: enclosingScope(of: jsClass.name), on: platform)
+            .missingNames
+        )
+      }
+    }
+    for view in views {
+      guard let lookupName = view.stateTypeLookupName else {
+        continue
+      }
+      for platform in view.platforms.map(\.name) {
+        names.formUnion(resolve(spelling: lookupName, in: view.name, on: platform).missingNames)
       }
     }
     return names
   }
 
-  /// Follows the superclass of `jsClass` on `platform` through the classes without a macro until
-  /// it reaches a class with a macro, the base class, or a name that the scan doesn't declare as a class.
+  /// Follows `initialSpelling` from `initialScope` on `platform` through classes without a macro until
+  /// it reaches a class with a macro, a base class, or a name that the scan doesn't declare as a class.
   /// It follows the declaration of a class without a macro that builds on `platform`.
   ///
   /// `missingNames` are the names, without their qualifiers, that the lookup didn't find as written. A
   /// qualified name is then looked up without its leading components, which can name a module the scan
   /// doesn't see.
   private func resolve(
-    _ jsClass: ExportedJSClass,
+    spelling initialSpelling: String?,
+    in initialScope: String,
     on platform: String
   ) -> (target: SuperclassTarget, nativeRefType: String??, missingNames: Set<String>) {
-    var spelling = jsClass.declaredSuperclass
-    var scope = enclosingScope(of: jsClass.name)
+    var spelling = initialSpelling
+    var scope = initialScope
     var nativeRefType: String?? = .none
     var missingNames: Set<String> = []
     var visited: Set<String> = []

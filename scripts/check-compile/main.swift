@@ -257,6 +257,17 @@ func checkViews() -> [String] {
   expect(labeled.isPreview, false, "LabeledView.isPreview")
   expect(labeled.appContext === labeledContext, true, "LabeledView.appContext")
   expect(jsName(of: LabeledView.self), "Labeled", "LabeledView name")
+
+  let fieldState = TextFieldState()
+  let stateful = makingStatefulView(
+    StatefulFieldView.self,
+    props: PublicProps(),
+    state: fieldState,
+    appContext: labeledContext
+  )
+  expect(stateful.state === fieldState, true, "StatefulFieldView.state")
+  expect(stateful.appContext === labeledContext, true, "StatefulFieldView.appContext")
+  expect(jsName(of: StatefulFieldView.self), "StatefulFieldView", "StatefulFieldView name")
   return failures
 }
 
@@ -289,6 +300,17 @@ func checkViewFunctions() async throws -> [String] {
     return object.storage.definedProperties
   }
   expect(definedProperties, ["position", "label", "volume", "title", "kind"], "PlayerView definedProperties")
+
+  expect(StatefulFieldView._hasJSMembers, true, "StatefulFieldView._hasJSMembers")
+  expect(SliderView._hasJSMembers, false, "SliderView._hasJSMembers")
+  let (statefulFunctions, statefulProperties) = try await JavaScriptRuntime().execute {
+    let runtime = JavaScriptRuntime()
+    let object = runtime.createObject()
+    try StatefulFieldView._decorateView(prototype: object, in: runtime)
+    return (object.storage.boundFunctions, object.storage.definedProperties)
+  }
+  expect(statefulFunctions, ["focus", "currentTitle", "stateKind"], "StatefulFieldView boundFunctions")
+  expect(statefulProperties, ["note"], "StatefulFieldView definedProperties")
   return failures
 }
 

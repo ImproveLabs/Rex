@@ -102,8 +102,13 @@ func scanExports(paths: [String]) -> ScanExportsResult {
     classFiles: classFiles
   )
   let elapsed = (clock.now - start).components
-  let surface = walked.joiningExtensionEvents(extensionEvents).joiningViewProps(viewProps).resolvingRefs()
+  let surface =
+    walked
+    .joiningExtensionEvents(extensionEvents)
+    .joiningViewProps(viewProps)
+    .resolvingRefs()
     .mergingInheritedMembers(through: superclasses.plainClasses)
+    .joiningViewStates(through: superclasses.plainClasses)
 
   return ScanExportsResult(
     schemaVersion: scanExportsSchemaVersion,

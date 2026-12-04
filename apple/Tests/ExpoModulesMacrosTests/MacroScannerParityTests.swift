@@ -417,6 +417,11 @@ struct MacroScannerParityTests {
         @JS nonisolated func ping() -> String { "pong" }
         @JS func scriptPing() -> String { #script("return 'js';") }
       }
+
+      @ExpoView<InputProps, InputState>
+      public struct InputView: View {
+        public var body: some View { EmptyView() }
+      }
       """
     ]
 
@@ -426,7 +431,8 @@ struct MacroScannerParityTests {
       #expect(expandedFile.diagnostics.isEmpty)
       let expandedSource = try #require(expandedFile.expansions.first?.source)
 
-      let state = try #require(scanExports(paths: [root.path]).exports.sharedObjects.first)
+      let exports = scanExports(paths: [root.path]).exports
+      let state = try #require(exports.sharedObjects.first)
       #expect(state.superclass == nil)
       #expect(state.properties.map(\.jsName) == ["note"])
       #expect(state.functions.map(\.jsName) == ["focus", "ping", "scriptPing"])
@@ -435,6 +441,13 @@ struct MacroScannerParityTests {
       #expect(expandedSource.contains("_self.focus()"))
       #expect(expandedSource.contains("let value = _self.ping()"))
       #expect(expandedSource.contains("prototype.setProperty(\"scriptPing\", value: runtime.eval("))
+
+      let view = try #require(exports.views.first { $0.name == "InputView" })
+      #expect(view.functions.map(\.jsName) == ["focus", "ping", "scriptPing"])
+      #expect(view.functions.map(\.isAsync) == [true, false, false])
+      #expect(view.properties.map(\.jsName) == ["note"])
+      #expect(expandedSource.contains("public typealias StateType = InputState"))
+      #expect(expandedSource.contains("@ObservedObject public var state: StateType"))
     }
   }
 }

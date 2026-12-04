@@ -113,7 +113,7 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro, MemberAttributeMacro {
     // The expansion is a `Props` typealias, so a member of that name already on the class collides.
     // Left alone, the compiler reports "invalid redeclaration of 'Props'" positioned inside the
     // macro expansion, which is code the author never wrote. Name it here instead.
-    if let existing = existingPropsMemberKind(in: classDecl.memberBlock) {
+    if let existing = existingTypeMemberKind(named: "Props", in: classDecl.memberBlock) {
       throw MacroExpansionErrorMessage(
         "@ExpoView synthesizes a `Props` typealias, but this class already declares a \(existing) named 'Props'. Rename it"
       )
@@ -123,11 +123,17 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro, MemberAttributeMacro {
     // `@ExpoView` never reaches expansion: it fails type-checking first with "generic parameter
     // 'Props' could not be inferred". This diagnostic covers the case where the macro is declared
     // differently than core declares it, so the author still gets a message naming the attribute.
-    guard let propsType = genericArgument(of: node) else {
+    guard let genericArgs = genericArguments(of: node) else {
       throw MacroExpansionErrorMessage(
         "@ExpoView requires its props type as a generic argument, as in `@ExpoView<MyViewProps>`"
       )
     }
+    if let stateType = genericArgs.state {
+      throw MacroExpansionErrorMessage(
+        "@ExpoView<Props, State> applies only to a SwiftUI view struct: a UIKit view class holds its own state and @JS members directly. Remove the second generic argument '\(stateType)'"
+      )
+    }
+    let propsType = genericArgs.props
 
     // Reported without throwing, so the class still gets its members and conformance.
     diagnoseNameArgument(of: node, in: context)
@@ -162,15 +168,18 @@ public struct ExpoViewMacro: MemberMacro, ExtensionMacro, MemberAttributeMacro {
     // error about the associated type.
     let conformance: String
     if let structDecl = declaration.as(StructDeclSyntax.self) {
-      guard isValidSwiftUIView(structDecl), genericArgument(of: node) != nil else {
+      guard let genericArgs = genericArguments(of: node),
+        isValidSwiftUIView(structDecl, hasState: genericArgs.state != nil)
+      else {
         return []
       }
       conformance = swiftUIViewProtocolName
     } else if let classDecl = declaration.as(ClassDeclSyntax.self),
       inheritsFromAny(classDecl, names: expoViewBaseClassNames),
       classDecl.genericParameterClause == nil,
-      existingPropsMemberKind(in: classDecl.memberBlock) == nil,
-      genericArgument(of: node) != nil
+      existingTypeMemberKind(named: "Props", in: classDecl.memberBlock) == nil,
+      let genericArgs = genericArguments(of: node),
+      genericArgs.state == nil
     {
       conformance = uiKitViewProtocolName
     } else {
@@ -350,8 +359,9 @@ private func diagnoseNameArgument(of node: AttributeSyntax, in context: some Mac
 
 // MARK: - SwiftUI views
 
-/// The members of a SwiftUI view struct: the `Props` typealias, the `props` and `children` constants, the weak
-/// `appContext` property, the initializer that core calls with them, and the `_jsName` override.
+/// The members of a SwiftUI view struct: the `Props` typealias (and `StateType` with `@ObservedObject var state`
+/// when a second generic argument is given), the `props` and `children` constants, the weak `appContext`
+/// property, the initializer that core calls with them, and the `_jsName` override.
 private func swiftUIViewMembers(
   of node: AttributeSyntax,
   structDecl: StructDeclSyntax,
@@ -366,37 +376,69 @@ private func swiftUIViewMembers(
       "@ExpoView does not support generic structs: a view registered with @ExpoModule(views:) must be concrete"
     )
   }
-  if let existing = existingPropsMemberKind(in: structDecl.memberBlock) {
+  guard let genericArgs = genericArguments(of: node) else {
+    throw MacroExpansionErrorMessage(
+      "@ExpoView requires its props type as a generic argument, as in `@ExpoView<MyViewProps>`"
+    )
+  }
+  let propsType = genericArgs.props
+  let stateType = genericArgs.state
+  if let existing = existingTypeMemberKind(named: "Props", in: structDecl.memberBlock) {
     throw MacroExpansionErrorMessage(
       "@ExpoView synthesizes a `Props` typealias, but this struct already declares a \(existing) named 'Props'. Rename it"
     )
   }
-  if let existing = existingSynthesizedSwiftUIMember(in: structDecl.memberBlock) {
+  if let existing = existingTypeMemberKind(named: "StateType", in: structDecl.memberBlock) {
+    if stateType != nil {
+      throw MacroExpansionErrorMessage(
+        "@ExpoView synthesizes a `StateType` typealias, but this struct already declares a \(existing) named 'StateType'. Rename it"
+      )
+    }
     throw MacroExpansionErrorMessage(
-      "@ExpoView synthesizes `\(existing)` for a SwiftUI view, but this struct already declares it. Remove or rename it"
+      "AnyNativeSwiftUIView reserves the `StateType` associated type, but this struct already declares a \(existing) named 'StateType'. Rename it"
     )
   }
-  guard let propsType = genericArgument(of: node) else {
+  if let existing = existingSynthesizedSwiftUIMember(in: structDecl.memberBlock, hasState: stateType != nil) {
     throw MacroExpansionErrorMessage(
-      "@ExpoView requires its props type as a generic argument, as in `@ExpoView<MyViewProps>`"
+      "@ExpoView synthesizes `\(existing)` for a SwiftUI view, but this struct already declares it. Remove or rename it"
     )
   }
 
   diagnoseNameArgument(of: node, in: context)
 
-  var members: [DeclSyntax] = [
-    "public typealias Props = \(raw: propsType)",
-    "public let props: Props",
-    "public let children: ExpoSwiftUI.Children",
-    "public weak let appContext: AppContext?",
-    """
-    public init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
-      self.props = props
-      self.children = children
-      self.appContext = appContext
-    }
-    """,
-  ]
+  var members: [DeclSyntax]
+  if let stateType {
+    members = [
+      "public typealias Props = \(raw: propsType)",
+      "public typealias StateType = \(raw: stateType)",
+      "public let props: Props",
+      "@ObservedObject public var state: StateType",
+      "public let children: ExpoSwiftUI.Children",
+      "public weak let appContext: AppContext?",
+      """
+      public init(props: Props, state: StateType, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
+        self.props = props
+        self.state = state
+        self.children = children
+        self.appContext = appContext
+      }
+      """,
+    ]
+  } else {
+    members = [
+      "public typealias Props = \(raw: propsType)",
+      "public let props: Props",
+      "public let children: ExpoSwiftUI.Children",
+      "public weak let appContext: AppContext?",
+      """
+      public init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
+        self.props = props
+        self.children = children
+        self.appContext = appContext
+      }
+      """,
+    ]
+  }
   if let jsName = jsNameArgument(of: node) {
     members.append("public nonisolated static let _jsName = \"\(raw: jsName)\"")
   }
@@ -404,11 +446,12 @@ private func swiftUIViewMembers(
 }
 
 /// Whether the struct is a SwiftUI view that the member macro accepts, so the extension macro conforms it.
-private func isValidSwiftUIView(_ structDecl: StructDeclSyntax) -> Bool {
+private func isValidSwiftUIView(_ structDecl: StructDeclSyntax, hasState: Bool) -> Bool {
   return conformsToSwiftUIView(structDecl)
     && structDecl.genericParameterClause == nil
-    && existingPropsMemberKind(in: structDecl.memberBlock) == nil
-    && existingSynthesizedSwiftUIMember(in: structDecl.memberBlock) == nil
+    && existingTypeMemberKind(named: "Props", in: structDecl.memberBlock) == nil
+    && existingTypeMemberKind(named: "StateType", in: structDecl.memberBlock) == nil
+    && existingSynthesizedSwiftUIMember(in: structDecl.memberBlock, hasState: hasState) == nil
 }
 
 /// Whether the struct names `View` or `SwiftUI.View` in its inheritance clause (including behind
@@ -419,15 +462,20 @@ private func conformsToSwiftUIView(_ structDecl: StructDeclSyntax) -> Bool {
 }
 
 /// The name of a member that the struct form synthesizes and the struct already declares: an instance
-/// `props`, `children` or `appContext` property, or an initializer with the labels
-/// `props:children:appContext:`. `nil` when there is none. `static` properties and initializers with
-/// other labels, such as `props:children:`, don't collide, so the struct can declare them.
-private func existingSynthesizedSwiftUIMember(in memberBlock: MemberBlockSyntax) -> String? {
+/// `props`, `children` or `appContext` property (and `state` when the attribute takes a state type),
+/// or an initializer with the synthesized labels (`props:children:appContext:` or
+/// `props:state:children:appContext:`). `nil` when there is none. `static` properties and initializers
+/// with other labels, such as `props:children:`, don't collide, so the struct can declare them.
+private func existingSynthesizedSwiftUIMember(in memberBlock: MemberBlockSyntax, hasState: Bool) -> String? {
+  let propertyNames: Set<String> =
+    hasState ? ["props", "state", "children", "appContext"] : ["props", "children", "appContext"]
+  let initLabels = hasState ? ["props", "state", "children", "appContext"] : ["props", "children", "appContext"]
+  let initName = hasState ? "init(props:state:children:appContext:)" : "init(props:children:appContext:)"
   for member in memberBlock.members {
     if let variable = member.decl.as(VariableDeclSyntax.self), !isTypeLevel(variable.modifiers) {
       for binding in variable.bindings {
         if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-          ["props", "children", "appContext"].contains(withoutBackticks(name))
+          propertyNames.contains(withoutBackticks(name))
         {
           return withoutBackticks(name)
         }
@@ -437,8 +485,8 @@ private func existingSynthesizedSwiftUIMember(in memberBlock: MemberBlockSyntax)
       let labels = initializer.signature.parameterClause.parameters.map { parameter -> String in
         parameter.firstName.tokenKind == .wildcard ? "_" : withoutBackticks(parameter.firstName.text)
       }
-      if labels == ["props", "children", "appContext"] {
-        return "init(props:children:appContext:)"
+      if labels == initLabels {
+        return initName
       }
     }
   }
@@ -589,25 +637,25 @@ private struct ExpoViewFixItMessage: FixItMessage {
   }
 }
 
-/// Describes an existing `Props` member on the type, for the collision diagnostic, or `nil` when the
-/// name is free. Covers the shapes that would clash with the synthesized typealias: another typealias,
-/// and a nested type of any kind.
-private func existingPropsMemberKind(in memberBlock: MemberBlockSyntax) -> String? {
+/// Describes an existing type member with `name` on the type, for the collision diagnostic, or `nil`
+/// when the name is free. Covers the shapes that would clash with a synthesized typealias (`Props` or
+/// `StateType`): another typealias, and a nested type of any kind.
+private func existingTypeMemberKind(named name: String, in memberBlock: MemberBlockSyntax) -> String? {
   for member in memberBlock.members {
     let decl = member.decl
-    if let typealiasDecl = decl.as(TypeAliasDeclSyntax.self), withoutBackticks(typealiasDecl.name.text) == "Props" {
+    if let typealiasDecl = decl.as(TypeAliasDeclSyntax.self), withoutBackticks(typealiasDecl.name.text) == name {
       return "typealias"
     }
-    if let structDecl = decl.as(StructDeclSyntax.self), withoutBackticks(structDecl.name.text) == "Props" {
+    if let structDecl = decl.as(StructDeclSyntax.self), withoutBackticks(structDecl.name.text) == name {
       return "struct"
     }
-    if let nestedClass = decl.as(ClassDeclSyntax.self), withoutBackticks(nestedClass.name.text) == "Props" {
+    if let nestedClass = decl.as(ClassDeclSyntax.self), withoutBackticks(nestedClass.name.text) == name {
       return "class"
     }
-    if let enumDecl = decl.as(EnumDeclSyntax.self), withoutBackticks(enumDecl.name.text) == "Props" {
+    if let enumDecl = decl.as(EnumDeclSyntax.self), withoutBackticks(enumDecl.name.text) == name {
       return "enum"
     }
-    if let actorDecl = decl.as(ActorDeclSyntax.self), withoutBackticks(actorDecl.name.text) == "Props" {
+    if let actorDecl = decl.as(ActorDeclSyntax.self), withoutBackticks(actorDecl.name.text) == name {
       return "actor"
     }
   }
@@ -624,18 +672,12 @@ private func existingPropsMemberKind(in memberBlock: MemberBlockSyntax) -> Strin
 /// workaround is to apply `@ExpoView` to the class that names `ExpoNativeView` directly.
 private let expoViewBaseClassNames: Set<String> = ["ExpoNativeView"]
 
-/// The attribute's single generic argument, verbatim (`@ExpoView<CardProps>` → `"CardProps"`), or
-/// `nil` when the attribute carries no generic argument clause.
+/// The attribute's generic arguments: `props` (`@ExpoView<CardProps>` -> `("CardProps", nil)`) and the
+/// optional `state` (`@ExpoView<CardProps, CardState>` -> `("CardProps", "CardState")`), or `nil` when
+/// the attribute carries no generic argument clause.
 ///
-/// The type is available syntactically, with no type resolution. Two spellings carry it, mirroring
-/// `baseIdentifier`'s handling of the inheritance clause: a bare `@ExpoView<CardProps>` parses as an
-/// `IdentifierTypeSyntax`, and a qualified `@ExpoModulesCore.ExpoView<CardProps>` as a
-/// `MemberTypeSyntax`. Both have a `genericArgumentClause`, and both are legal at the use site, so
-/// reading only the bare form would reject valid code while claiming the author omitted the argument.
-///
-/// Only the first argument is read: core's declaration has exactly one parameter, so a second is
-/// already a compile error at the use site ("specialized with too many type parameters").
-private func genericArgument(of attribute: AttributeSyntax) -> String? {
+/// Both bare (`@ExpoView<...>`) and module-qualified (`@ExpoModulesCore.ExpoView<...>`) forms are read.
+private func genericArguments(of attribute: AttributeSyntax) -> (props: String, state: String?)? {
   let arguments: GenericArgumentListSyntax?
   if let identifier = attribute.attributeName.as(IdentifierTypeSyntax.self) {
     arguments = identifier.genericArgumentClause?.arguments
@@ -644,10 +686,20 @@ private func genericArgument(of attribute: AttributeSyntax) -> String? {
   } else {
     arguments = nil
   }
-  guard let first = arguments?.first, case .type(let type) = first.argument else {
+  guard let arguments else {
     return nil
   }
-  return type.trimmedDescription
+  var iterator = arguments.makeIterator()
+  guard let first = iterator.next(), case .type(let propsType) = first.argument else {
+    return nil
+  }
+  let stateType: String?
+  if let second = iterator.next(), case .type(let type) = second.argument {
+    stateType = type.trimmedDescription
+  } else {
+    stateType = nil
+  }
+  return (props: propsType.trimmedDescription, state: stateType)
 }
 
 /// The core protocol that `@ExpoView` conforms a class to. Core registers the view, decodes its props and applies

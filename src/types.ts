@@ -509,13 +509,16 @@ export interface ExportedView extends ExportedAccess, ExportedAvailability {
    */
   events?: ExportedViewEvent[];
   /**
-   * The `@JS` functions of a UIKit view, which JavaScript calls on the ref of the view. Each one returns a
-   * promise, so `async` is `true` for each. A SwiftUI view has none.
+   * The `@JS` functions of a UIKit view or of a stateful SwiftUI view's `ViewState` subclass, which
+   * JavaScript calls on the ref of the view. Main-actor functions and `async` functions have `async`
+   * set to `true`; `nonisolated` and `@JavaScriptActor` synchronous functions have `async` set to
+   * `false`. A stateless SwiftUI view has none.
    */
   functions: ExportedFunction[];
   /**
-   * The `nonisolated` `@JS` properties of a UIKit view, which JavaScript reads and writes synchronously on the ref
-   * of the view. A SwiftUI view has none.
+   * The `@JS` properties of a UIKit view or of a stateful SwiftUI view's `ViewState` subclass, which
+   * JavaScript reads and writes synchronously on the ref of the view. A stateless SwiftUI view has
+   * none.
    */
   properties: ExportedProperty[];
   file: string;

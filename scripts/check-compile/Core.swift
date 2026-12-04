@@ -2123,7 +2123,62 @@ extension ExpoSwiftUI.Children: SwiftUI.View {
 
 @MainActor
 public protocol AnyNativeSwiftUIView: AnyNativeView, SwiftUI.View {
+  associatedtype StateType = Void
+
   init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext?)
+  init(props: Props, state: StateType, children: ExpoSwiftUI.Children, appContext: AppContext?)
+}
+
+extension AnyNativeSwiftUIView where StateType == Void {
+  public init(props: Props, state: Void, children: ExpoSwiftUI.Children, appContext: AppContext?) {
+    self.init(props: props, children: children, appContext: appContext)
+  }
+}
+
+extension AnyNativeSwiftUIView where StateType: ViewState<Props> {
+  public init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext?) {
+    self.init(props: props, state: StateType(), children: children, appContext: appContext)
+  }
+
+  public nonisolated static var _hasJSMembers: Bool {
+    return StateType._jsClassType != nil
+  }
+
+  @JavaScriptActor
+  public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    guard let classType = StateType._jsClassType else {
+      return
+    }
+    var chain: [any AnyJavaScriptClass.Type] = []
+    var current: (any AnyJavaScriptClass.Type)? = classType
+    while let type = current {
+      chain.append(type)
+      current = type._jsSuperclassType
+    }
+    try chain[0]._decorateClass(prototype: prototype, in: runtime)
+    guard chain.count > 1 else {
+      return
+    }
+    for type in chain.dropFirst() {
+      let ancestor = runtime.createObject()
+      try type._decorateClass(prototype: ancestor, in: runtime)
+      for (key, value) in ancestor.storage.properties where prototype.storage.properties[key] == nil {
+        prototype.storage.properties[key] = value
+      }
+      for name in ancestor.storage.boundFunctions where !prototype.storage.boundFunctions.contains(name) {
+        prototype.storage.boundFunctions.append(name)
+      }
+      for name in ancestor.storage.boundSymbols where !prototype.storage.boundSymbols.contains(name) {
+        prototype.storage.boundSymbols.append(name)
+      }
+      for name in ancestor.storage.definedProperties where !prototype.storage.definedProperties.contains(name) {
+        prototype.storage.definedProperties.append(name)
+      }
+      for name in ancestor.storage.lazyProperties where !prototype.storage.lazyProperties.contains(name) {
+        prototype.storage.lazyProperties.append(name)
+      }
+    }
+  }
 }
 
 @attached(
@@ -2141,6 +2196,21 @@ public protocol AnyNativeSwiftUIView: AnyNativeView, SwiftUI.View {
 @attached(memberAttribute)
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
+  #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
+
+@attached(
+  member,
+  names: named(Props),
+  named(StateType),
+  named(_jsName),
+  named(props),
+  named(state),
+  named(children),
+  named(appContext),
+  named(init)
+)
+@attached(extension, conformances: AnyNativeSwiftUIView)
+public macro ExpoView<Props: AnyViewProps, State: ViewState<Props>>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
 
 @attached(peer, names: prefixed(_))
@@ -2201,6 +2271,16 @@ public func makingView<Content: AnyNativeSwiftUIView>(
   appContext: AppContext?
 ) -> Content {
   return Content(props: props, children: ExpoSwiftUI.Children(), appContext: appContext)
+}
+
+@MainActor
+public func makingStatefulView<Content: AnyNativeSwiftUIView>(
+  _ type: Content.Type,
+  props: Content.Props,
+  state: Content.StateType,
+  appContext: AppContext?
+) -> Content {
+  return Content(props: props, state: state, children: ExpoSwiftUI.Children(), appContext: appContext)
 }
 
 /// The name that a view registers under, from generic code with no isolation.

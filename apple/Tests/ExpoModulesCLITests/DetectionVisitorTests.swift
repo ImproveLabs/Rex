@@ -874,6 +874,17 @@ struct ScanTests {
   }
 
   @Test
+  func `scanPackages accepts two generic arguments on SwiftUI structs and rejects them on UIKit classes`() throws {
+    try withTree([
+      ("StatefulView.swift", "@ExpoView<CardProps, CardState>\npublic struct StatefulView: View {}"),
+      ("BadUIKitView.swift", "@ExpoView<CardProps, CardState>\npublic final class BadUIKitView: ExpoNativeView {}"),
+      ("BadSwiftUIView.swift", "@ExpoView<CardProps, CardState, Extra>\npublic struct BadSwiftUIView: View {}"),
+    ]) { result in
+      #expect(result.views.map(\.name) == ["StatefulView"])
+    }
+  }
+
+  @Test
   func `Prunes .build, Pods, .git, and node_modules directories`() throws {
     try withTree([
       ("Real.swift", "@ExpoModule\nfinal class RealModule {}"),

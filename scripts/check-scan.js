@@ -180,6 +180,23 @@ public final class PlayerView: ExpoNativeView {
     return .idle
   }
 }
+
+@MainActor
+@SharedObject
+public final class FieldState: ViewState<MediaViewProps> {
+  @JS var draft: String = ""
+
+  @JS
+  public func focus() {}
+
+  @JS
+  public nonisolated func kind() -> String { "field" }
+}
+
+@ExpoView<MediaViewProps, FieldState>
+public struct FieldView: View {
+  public var body: some View { EmptyView() }
+}
 `,
   },
   'Types/LocalPlayable.swift': {

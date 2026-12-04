@@ -1195,4 +1195,174 @@ struct ExpoViewMacroTests {
         """
     )
   }
+
+  @Test
+  func `SwiftUI view with state generates StateType typealias, @ObservedObject var state, and state initializer`() {
+    assertExpansion(
+      """
+      @ExpoView<TextFieldProps, TextFieldState>("TextField")
+      public struct TextFieldView: View {
+        public var body: some View { EmptyView() }
+      }
+      """,
+      expandedSource: """
+        public struct TextFieldView: View {
+          public var body: some View { EmptyView() }
+
+          public typealias Props = TextFieldProps
+
+          public typealias StateType = TextFieldState
+
+          public let props: Props
+
+          @ObservedObject public var state: StateType
+
+          public let children: ExpoSwiftUI.Children
+
+          public weak let appContext: AppContext?
+
+          public init(props: Props, state: StateType, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
+            self.props = props
+            self.state = state
+            self.children = children
+            self.appContext = appContext
+          }
+
+          public nonisolated static let _jsName = "TextField"
+        }
+
+        extension TextFieldView: AnyNativeSwiftUIView {
+        }
+        """
+    )
+  }
+
+  @Test
+  func `@ExpoView<Props, State> rejects a UIKit class and detects StateType/state/init collisions on a SwiftUI struct`()
+  {
+    assertExpansion(
+      """
+      @ExpoView<CardProps, CardState>
+      final class CardView: ExpoNativeView {}
+      """,
+      expandedSource: """
+        final class CardView: ExpoNativeView {}
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@ExpoView<Props, State> applies only to a SwiftUI view struct: a UIKit view class holds its own state and @JS members directly. Remove the second generic argument 'CardState'",
+          line: 1,
+          column: 1
+        )
+      ]
+    )
+
+    assertExpansion(
+      """
+      @ExpoView<CardProps, CardState>
+      struct CollidingStateTypeView: View {
+        typealias StateType = Int
+        var body: some View { EmptyView() }
+      }
+      """,
+      expandedSource: """
+        struct CollidingStateTypeView: View {
+          typealias StateType = Int
+          var body: some View { EmptyView() }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@ExpoView synthesizes a `StateType` typealias, but this struct already declares a typealias named 'StateType'. Rename it",
+          line: 1,
+          column: 1
+        )
+      ]
+    )
+
+    assertExpansion(
+      """
+      @ExpoView<CardProps, CardState>
+      struct CollidingStatePropertyView: View {
+        var state = 0
+        var body: some View { EmptyView() }
+      }
+      """,
+      expandedSource: """
+        struct CollidingStatePropertyView: View {
+          var state = 0
+          var body: some View { EmptyView() }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "@ExpoView synthesizes `state` for a SwiftUI view, but this struct already declares it. Remove or rename it",
+          line: 1,
+          column: 1
+        )
+      ]
+    )
+
+    // A stateless SwiftUI view that declares `StateType` collides with `AnyNativeSwiftUIView.StateType`.
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      struct StatelessCollidingStateTypeView: View {
+        enum StateType {}
+        var body: some View { EmptyView() }
+      }
+      """,
+      expandedSource: """
+        struct StatelessCollidingStateTypeView: View {
+          enum StateType {}
+          var body: some View { EmptyView() }
+        }
+        """,
+      diagnostics: [
+        DiagnosticSpec(
+          message:
+            "AnyNativeSwiftUIView reserves the `StateType` associated type, but this struct already declares a enum named 'StateType'. Rename it",
+          line: 1,
+          column: 1
+        )
+      ]
+    )
+
+    // A stateless SwiftUI view can still declare its own `state` property without colliding.
+    assertExpansion(
+      """
+      @ExpoView<CardProps>
+      struct StatelessWithStateVar: View {
+        @State var state = 0
+        var body: some View { EmptyView() }
+      }
+      """,
+      expandedSource: """
+        struct StatelessWithStateVar: View {
+          @State var state = 0
+          var body: some View { EmptyView() }
+
+          public typealias Props = CardProps
+
+          public let props: Props
+
+          public let children: ExpoSwiftUI.Children
+
+          public weak let appContext: AppContext?
+
+          public init(props: Props, children: ExpoSwiftUI.Children, appContext: AppContext? = nil) {
+            self.props = props
+            self.children = children
+            self.appContext = appContext
+          }
+        }
+
+        extension StatelessWithStateVar: AnyNativeSwiftUIView {
+        }
+        """
+    )
+  }
 }

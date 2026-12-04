@@ -45,17 +45,36 @@ object Trampoline {
       _overflowResult.get().value = value
     }
 
-  private val _argumentsView = ThreadLocal.withInitial {
-    BufferTrampolineArguments(BinaryBuffer.newSharedView())
+  /** One thread's views of its bridge buffer: the arguments it reads and the result it writes. */
+  private class ThreadViews(val thread: Thread) {
+    val arguments = BufferTrampolineArguments(BinaryBuffer.newSharedView())
+    val result: BinaryBuffer = BinaryBuffer.newSharedView()
   }
 
-  private val argumentsView get() = _argumentsView.get()
+  private val threadViews = ThreadLocal<ThreadViews>()
 
-  private val _resultView = ThreadLocal.withInitial {
-    BinaryBuffer.newSharedView()
+  /**
+   * The views of the thread that called last. Every buffered call reads them, almost always on the
+   * JS thread, and this check is much cheaper than a `ThreadLocal` lookup on ART, where `get` goes
+   * through `WeakReference.get`.
+   */
+  @Volatile
+  private var lastViews: ThreadViews? = null
+
+  private fun views(): ThreadViews {
+    val thread = Thread.currentThread()
+    val cached = lastViews
+    if (cached != null && cached.thread === thread) {
+      return cached
+    }
+    val views = threadViews.get() ?: ThreadViews(thread).also { threadViews.set(it) }
+    lastViews = views
+    return views
   }
 
-  private val resultView get() = _resultView.get().also { it.rewind() }
+  private val argumentsView get() = views().arguments
+
+  private val resultView get() = views().result.also { it.rewind() }
 
   @JvmStatic
   fun arguments(payloadLength: Int): TrampolineArguments {

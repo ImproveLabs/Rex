@@ -42,12 +42,15 @@ private const val BOX_SHADOW = 1
 private const val BOX_OUTLINE = 2
 private const val BOX_WIDTH = 3
 
+private val SHADOW_TYPE = TypeDescriptor.Simple(BoxShadow::class.java, false)
+private val OUTLINE_TYPE = TypeDescriptor.Simple(BoxShadow::class.java, true)
+
 private val BOX_SPECS = listOf(
   ViewPropSpec("title", AnyType(CommonDescriptors.STRING).buffered()),
   // A record in the bridge buffer, in the record codec's binary format.
-  ViewPropSpec("shadow", AnyType(TypeDescriptor.Simple(BoxShadow::class.java, false)).buffered()),
+  ViewPropSpec("shadow", AnyType(SHADOW_TYPE).buffered()),
   // A nullable record that doesn't use the buffer: it crosses as a JNI object.
-  ViewPropSpec("outline", AnyType(TypeDescriptor.Simple(BoxShadow::class.java, true))),
+  ViewPropSpec("outline", AnyType(OUTLINE_TYPE)),
   ViewPropSpec("width", AnyType(CommonDescriptors.DOUBLE_BOXED)),
 )
 
@@ -62,8 +65,8 @@ private object BoxDecoder : ViewPropsDecoder<BoxProps>(BOX_SPECS) {
     stage(baseHandle, payloadLength, releasedCount, mode) { props, input ->
       BoxProps(
         title = input.bufferedString(BOX_TITLE, props.title, defaults.title),
-        shadow = input.buffered(BOX_SHADOW, props.shadow, defaults.shadow),
-        outline = input.slot(BOX_OUTLINE, props.outline, defaults.outline),
+        shadow = input.buffered(BOX_SHADOW, props.shadow, defaults.shadow, SHADOW_TYPE),
+        outline = input.slot(BOX_OUTLINE, props.outline, defaults.outline, OUTLINE_TYPE),
         width = input.double(BOX_WIDTH, props.width, defaults.width),
       )
     }

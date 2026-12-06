@@ -33,21 +33,20 @@ private data class CardProps(
   val corner: CardAlign = CardAlign.START,
 )
 
+// The descriptors, hoisted as a `@ViewProps` class hoists them into its `type$N` fields.
+private val STRING_LIST_TYPE = TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.STRING))
+private val CARD_ALIGN_TYPE = TypeDescriptor.Simple(CardAlign::class.java, false)
+private val DOUBLE_LIST_TYPE = TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.DOUBLE_BOXED))
+
 /** By hand, in the shape a `@ViewProps` class would generate. */
 private object CardPropsDecoder : ViewPropsDecoder<CardProps>(
   listOf(
     ViewPropSpec("title", AnyType(CommonDescriptors.STRING)),
     ViewPropSpec("radius", AnyType(CommonDescriptors.DOUBLE_BOXED)),
-    ViewPropSpec(
-      "tags",
-      AnyType(TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.STRING))).buffered(),
-    ),
-    ViewPropSpec("align", AnyType(TypeDescriptor.Simple(CardAlign::class.java, false))),
-    ViewPropSpec(
-      "points",
-      AnyType(TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.DOUBLE_BOXED))).buffered(),
-    ),
-    ViewPropSpec("corner", AnyType(TypeDescriptor.Simple(CardAlign::class.java, false)).buffered()),
+    ViewPropSpec("tags", AnyType(STRING_LIST_TYPE).buffered()),
+    ViewPropSpec("align", AnyType(CARD_ALIGN_TYPE)),
+    ViewPropSpec("points", AnyType(DOUBLE_LIST_TYPE).buffered()),
+    ViewPropSpec("corner", AnyType(CARD_ALIGN_TYPE).buffered()),
   ),
 ) {
   const val TITLE = 0
@@ -66,12 +65,12 @@ private object CardPropsDecoder : ViewPropsDecoder<CardProps>(
   private fun decode(baseHandle: Long, payloadLength: Int, releasedCount: Int, mode: Int): Long =
     stage(baseHandle, payloadLength, releasedCount, mode) { props, input ->
     CardProps(
-      title = input.slot(TITLE, props.title, defaults.title),
+      title = input.slot(TITLE, props.title, defaults.title, CommonDescriptors.STRING),
       radius = input.double(RADIUS, props.radius, defaults.radius),
-      tags = input.buffered(TAGS, props.tags, defaults.tags),
-      align = input.slot(ALIGN, props.align, defaults.align),
-      points = input.buffered(POINTS, props.points, defaults.points),
-      corner = input.buffered(CORNER, props.corner, defaults.corner),
+      tags = input.buffered(TAGS, props.tags, defaults.tags, STRING_LIST_TYPE),
+      align = input.slot(ALIGN, props.align, defaults.align, CARD_ALIGN_TYPE),
+      points = input.buffered(POINTS, props.points, defaults.points, DOUBLE_LIST_TYPE),
+      corner = input.buffered(CORNER, props.corner, defaults.corner, CARD_ALIGN_TYPE),
     )
   }
 

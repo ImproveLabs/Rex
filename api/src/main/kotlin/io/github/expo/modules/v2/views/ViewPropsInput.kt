@@ -3,8 +3,10 @@ package io.github.expo.modules.v2.views
 import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.binary.newSharedView
-import io.github.expo.modules.v2.converters.TypeConverter
 import io.github.expo.modules.v2.logging.platformLogger
+import io.github.expo.modules.v2.types.CommonDescriptors
+import io.github.expo.modules.v2.types.TypeDescriptor
+import io.github.expo.modules.v2.types.anyConverter
 
 /**
  * The props one commit sets, as a view's `decode` method reads them. See [ViewPropsDecoder] for that
@@ -209,9 +211,12 @@ class ViewPropsInput internal constructor() {
    * buffer, whose converter turns the JNI value into the prop's type; or a prop that crosses as a
    * scalar but can't be read as a non-null one, read raw from the buffer and boxed here: a nullable
    * scalar, or a type converted from a scalar, such as a `Duration` or an `Int`-backed enum.
+   *
+   * [type] is the prop's descriptor, as the generated code holds it in a `type$N` field: the same
+   * one its `ViewPropSpec` declares.
    */
   @Suppress("UNCHECKED_CAST")
-  fun <T> slot(index: Int, current: T, default: T): T {
+  fun <T> slot(index: Int, current: T, default: T, type: TypeDescriptor): T {
     if (!isSet(index)) {
       return unset(index, current, default)
     }
@@ -219,7 +224,7 @@ class ViewPropsInput internal constructor() {
     seek(index)
     val wire = wires[index]
     if (slow || wire == ViewPropsDecoder.WIRE_OBJECT) {
-      return fromObject(index, current)
+      return fromObject(index, current, type)
     }
 
     // A nullable scalar, raw in the buffer: boxed here, in Kotlin, with no JNI.
@@ -237,7 +242,7 @@ class ViewPropsInput internal constructor() {
     // `fromJni` only takes it because its JNI value has the same shape (a boxed `Double`, `Int`, ...).
     // Unless the prop opts into `buffered()`, it takes no length prefix, presence byte or
     // `readFromBuffer` call.
-    val converter = decoderOf().converterAt(index)
+    val converter = type.anyConverter
     val value = if (converter.isPassthrough) {
       raw as T
     } else {
@@ -255,26 +260,25 @@ class ViewPropsInput internal constructor() {
     return value
   }
 
-  /** A prop that rides the bridge buffer, read with its converter. */
+  /** A prop that rides the bridge buffer, read with the converter of its descriptor, [type]. */
   @Suppress("UNCHECKED_CAST")
-  fun <T> buffered(index: Int, current: T, default: T): T =
-    readBuffered(index, current, default) { converter -> converter.readFromBuffer(this) as T }
+  fun <T> buffered(index: Int, current: T, default: T, type: TypeDescriptor): T =
+    readBuffered(index, current, default, type) { type.anyConverter.readFromBuffer(this) as T }
 
-  /** A non-null `String` prop that rides the bridge buffer. Reads it without going through the converter. */
+  /**
+   * A non-null `String` prop that rides the bridge buffer, read without a converter, as
+   * `TrampolineArguments.nextString` reads an argument.
+   */
   fun bufferedString(index: Int, current: String, default: String): String =
-    readBuffered(index, current, default) { converter ->
-      if (converter.isNullable) {
-        converter.readFromBuffer(this) as String
-      } else {
-        getString()
-      }
-    }
+    readBuffered(index, current, default, CommonDescriptors.STRING) { getString() }
 
+  /** [type] converts the JNI value when every prop crosses as an object; [read] reads the buffer. */
   private inline fun <T> readBuffered(
     index: Int,
     current: T,
     default: T,
-    read: BinaryBuffer.(converter: TypeConverter<Any>) -> T,
+    type: TypeDescriptor,
+    read: BinaryBuffer.() -> T,
   ): T {
     if (!isSet(index)) {
       return unset(index, current, default)
@@ -283,14 +287,14 @@ class ViewPropsInput internal constructor() {
     seek(index)
     check(wires[index] == ViewPropsDecoder.WIRE_BUFFERED) { "Prop $index doesn't ride the buffer" }
     if (slow) {
-      return fromObject(index, current)
+      return fromObject(index, current, type)
     }
 
     // Each value comes after its length, so a value that fails to read leaves the next ones intact.
     val length = buf.getInt()
     val end = buf.position + length
     val value = try {
-      buf.read(decoderOf().converterAt(index))
+      buf.read()
     } catch (error: Exception) {
       reportUnconverted(index, error)
       current
@@ -305,9 +309,9 @@ class ViewPropsInput internal constructor() {
   }
 
   @Suppress("UNCHECKED_CAST")
-  private fun <T> fromObject(index: Int, current: T): T {
+  private fun <T> fromObject(index: Int, current: T, type: TypeDescriptor): T {
     val raw = takeObject()
-    val converter = decoderOf().converterAt(index)
+    val converter = type.anyConverter
     val value = try {
       if (raw != null && converter.isPassthrough) {
         raw as T

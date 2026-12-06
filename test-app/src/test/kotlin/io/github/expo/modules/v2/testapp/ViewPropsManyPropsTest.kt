@@ -31,16 +31,15 @@ private class WideProps(
   @JvmField val series: List<Double>,
 )
 
+private val SERIES_TYPE = TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.DOUBLE_BOXED))
+
 /** Visits only the props a commit touched, as a decoder for a view of many props should. */
 private object WidePropsDecoder : ViewPropsDecoder<WideProps>(
   List(WIDE_PROPS) { index ->
     when (index) {
       LABEL -> ViewPropSpec("p$index", AnyType(CommonDescriptors.STRING).buffered())
       VISIBLE -> ViewPropSpec("p$index", AnyType(CommonDescriptors.BOOLEAN_BOXED))
-      SERIES -> ViewPropSpec(
-        "p$index",
-        AnyType(TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.DOUBLE_BOXED))).buffered(),
-      )
+      SERIES -> ViewPropSpec("p$index", AnyType(SERIES_TYPE).buffered())
       else -> ViewPropSpec("p$index", AnyType(CommonDescriptors.DOUBLE_BOXED))
     }
   },
@@ -62,7 +61,7 @@ private object WidePropsDecoder : ViewPropsDecoder<WideProps>(
         when (index) {
           LABEL -> label = input.bufferedString(index, label, defaults.label)
           VISIBLE -> visible = input.boolean(index, visible, defaults.visible)
-          SERIES -> series = input.buffered(index, series, defaults.series)
+          SERIES -> series = input.buffered(index, series, defaults.series, SERIES_TYPE)
           else -> numbers[index] = input.double(index, numbers[index], defaults.numbers[index])
         }
         index = input.nextTouched(index + 1)

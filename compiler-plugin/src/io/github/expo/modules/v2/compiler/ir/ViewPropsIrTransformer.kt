@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.createDispatchReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
+import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
@@ -32,6 +33,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.util.OperatorNameConventions
 
 /**
  * Fills the decoder the FIR extension declared for a `@ViewProps` class, and adds the members that
@@ -39,16 +41,20 @@ import org.jetbrains.kotlin.name.Name
  * io.github.expo.modules.v2.compiler.fir.ViewPropsDecoderGenerator]):
  *
  * ```
- * // In CardProps, whose prop fields stop being final:
+ * // In CardProps, whose prop fields stop being final. A prop type with no shared descriptor gets a
+ * // static `type$N` field, as a module's function types do (see DescriptorFields):
+ * private val type$0: TypeDescriptor = Parametrized(List::class.java, false, arrayOf(STRING), ListConverterFactory)
+ *
  * fun applyTouched$ExpoModulesV2(input: ViewPropsInput, defaults: CardProps): CardProps {
  *   val next = super<Cloneable>.clone() as CardProps
  *   var touched = input.nextTouched(0)
  *   while (touched >= 0) {
  *     when (touched) {
- *       0 -> { next.title = input.bufferedString(0, this.title, defaults.title); touched = input.nextTouched(1) }
- *       1 -> { next.radius = input.double(1, this.radius, defaults.radius); touched = input.nextTouched(2) }
- *       else -> touched = -1
+ *       0 -> next.title = input.bufferedString(0, this.title, defaults.title)
+ *       1 -> next.radius = input.double(1, this.radius, defaults.radius)
+ *       2 -> next.tags = input.buffered(2, this.tags, defaults.tags, type$0)
  *     }
+ *     touched = input.nextTouched(touched + 1)
  *   }
  *   return next
  * }
@@ -64,7 +70,10 @@ class ViewPropsIrTransformer(
   private val symbols: SymbolFinder,
   private val poet: TypeDescriptorPoet,
 ) : IrVisitorVoid() {
-  /** How generated code reads a prop from `ViewPropsInput`: the name of the reader. */
+  /**
+   * How generated code reads a prop from `ViewPropsInput`: the name of the reader. A generic reader
+   * converts the value, so it also takes the prop's descriptor, as `TrampolineArguments.next` does.
+   */
   private enum class Reader(val functionName: String, val isGeneric: Boolean) {
     DOUBLE("double", false),
     FLOAT("float", false),
@@ -88,7 +97,18 @@ class ViewPropsIrTransformer(
   )
 
   private val irBuiltIns = context.irBuiltIns
+
+  /** `Int.plus(Int)` */
+  private val intPlus by lazy {
+    irBuiltIns.intClass.functions.single { function ->
+      function.owner.name == OperatorNameConventions.PLUS &&
+        function.owner.parameters.singleOrNull { it.kind == IrParameterKind.Regular }?.type == irBuiltIns.intType
+    }
+  }
   private val policy = TransportPolicy(context, symbols)
+
+  /** The props class's static `type$N` fields, read by its decoder and by `applyTouched`. */
+  private val descriptors = DescriptorFields(context, symbols, poet, ViewPropsKey, isStatic = true)
 
   override fun visitElement(element: IrElement) {
     element.acceptChildrenVoid(this)
@@ -209,31 +229,25 @@ class ViewPropsIrTransformer(
       type = irBuiltIns.intType,
       isVar = true,
     ).apply {
-      initializer = nextTouched(input, 0)
+      initializer = nextTouched(input, int(0))
     }
 
+    // `nextTouched` returns only the indices of props, so the `when` needs no `else`.
     val switch = IrSyntheticWhenImpl(irBuiltIns.unitType).apply {
       for (prop in props) {
-        val set = IrSyntheticSetFieldImpl(
-          symbol = prop.field.symbol,
-          receiver = next.get(),
-          value = read(prop, input, current = getField(prop, self), default = getField(prop, defaults)),
-          type = irBuiltIns.unitType,
-        )
         branches += IrSyntheticBranchImpl(
           condition = equals(touched.get(), int(prop.index)),
-          result = IrSyntheticBlockImpl(
+          result = IrSyntheticSetFieldImpl(
+            symbol = prop.field.symbol,
+            receiver = next.get(),
+            value = read(propsClass, prop, input, current = getField(prop, self), default = getField(prop, defaults)),
             type = irBuiltIns.unitType,
-            statements = listOf(set, assign(touched, nextTouched(input, prop.index + 1))),
           ),
         )
       }
-      // `nextTouched` returns only the indices of props, so this ends nothing that hasn't ended.
-      branches += IrSyntheticElseBranchImpl(
-        condition = IrSyntheticConstImpl.boolean(irBuiltIns.booleanType, true),
-        result = assign(touched, int(-1)),
-      )
     }
+    // One call after the `when`, not one in each branch.
+    val advance = assign(touched, nextTouched(input, plus(touched.get(), int(1))))
 
     val loop = IrSyntheticWhileLoopImpl(
       type = irBuiltIns.unitType,
@@ -244,7 +258,7 @@ class ViewPropsIrTransformer(
         arguments[0] = touched.get()
         arguments[1] = int(0)
       },
-      body = switch,
+      body = IrSyntheticBlockImpl(type = irBuiltIns.unitType, statements = listOf(switch, advance)),
     )
 
     function.body = context.irFactory.createSyntheticBlockBody().apply {
@@ -257,15 +271,24 @@ class ViewPropsIrTransformer(
     return function
   }
 
-  /** `input.<reader>(index, current, default)` */
-  private fun read(prop: Prop, input: IrValueParameter, current: IrExpression, default: IrExpression): IrExpression =
-    callOn(
+  /** `input.<reader>(index, current, default)`, and `type$N` last for a generic reader. */
+  private fun read(
+    propsClass: IrClass,
+    prop: Prop,
+    input: IrValueParameter,
+    current: IrExpression,
+    default: IrExpression,
+  ): IrExpression {
+    val generic = prop.reader.isGeneric
+    val arguments = listOf(int(prop.index), current, default)
+    return callOn(
       function = symbols.functions.viewPropsInput(Name.identifier(prop.reader.functionName)),
       receiver = input.get(),
-      arguments = listOf(int(prop.index), current, default),
+      arguments = if (generic) arguments + descriptors.read(propsClass, prop.type) else arguments,
       returnType = prop.type,
-      typeArguments = if (prop.reader.isGeneric) listOf(prop.type) else emptyList(),
+      typeArguments = if (generic) listOf(prop.type) else emptyList(),
     )
+  }
 
   /** `fun changedMask$ExpoModulesV2(new: CardProps, out: PropsMask)`, called on the old props. */
   private fun addChangedMask(propsClass: IrClass, props: List<Prop>): IrSimpleFunction {
@@ -318,7 +341,7 @@ class ViewPropsIrTransformer(
   }
 
   /**
-   * `<init>() { super(CardProps::class.java, ViewPropSpec("title", AnyType(...)), ...);
+   * `<init>() { super(CardProps::class.java, ViewPropSpec("title", AnyType(STRING, true)), ...);
    * <instance initializers>; ViewPropsDecoderRegistry.register(this) }`
    */
   private fun fillDecoderConstructor(propsClass: IrClass, decoderClass: IrClass, props: List<Prop>) {
@@ -333,7 +356,7 @@ class ViewPropsIrTransformer(
           poet.string(prop.name),
           newInstance(
             symbols.constructors.anyType,
-            listOf(poet.descriptorFor(prop.type), poet.boolean(prop.buffered)),
+            listOf(descriptors.read(propsClass, prop.type), poet.boolean(prop.buffered)),
             symbols.classes.anyType.owner.defaultType,
           ),
         ),
@@ -448,13 +471,17 @@ class ViewPropsIrTransformer(
   private fun getField(prop: Prop, receiver: IrValueParameter): IrExpression =
     IrSyntheticGetFieldImpl(prop.field.symbol, prop.type, receiver.get())
 
-  private fun nextTouched(input: IrValueParameter, from: Int): IrExpression =
+  private fun nextTouched(input: IrValueParameter, from: IrExpression): IrExpression =
     callOn(
       symbols.functions.viewPropsInput(Identifiers.Names.NEXT_TOUCHED),
       input.get(),
-      listOf(int(from)),
+      listOf(from),
       irBuiltIns.intType,
     )
+
+  /** `left + right`, on `Int`. */
+  private fun plus(left: IrExpression, right: IrExpression): IrExpression =
+    callOn(intPlus, left, listOf(right), irBuiltIns.intType)
 
   private fun assign(variable: IrVariable, value: IrExpression): IrExpression =
     IrSyntheticSetValueImpl(irBuiltIns.unitType, variable.symbol, value)

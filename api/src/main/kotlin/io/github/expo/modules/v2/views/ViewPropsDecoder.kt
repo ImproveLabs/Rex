@@ -3,7 +3,6 @@ package io.github.expo.modules.v2.views
 import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.binary.newSharedView
-import io.github.expo.modules.v2.converters.TypeConverter
 import io.github.expo.modules.v2.logging.platformLogger
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
@@ -46,7 +45,9 @@ class ViewPropSpec(
  * the plugin makes `CardProps` `Cloneable`, its prop fields not final, and generates the equivalent of:
  *
  * ```
- * // In CardProps:
+ * // In CardProps, one static field per prop type that has no shared descriptor, as for functions:
+ * private val type$0: TypeDescriptor = TypeDescriptor.Simple(Shadow::class.java, false, RecordConverterFactory)
+ *
  * fun applyTouched$ExpoModulesV2(input: ViewPropsInput, defaults: CardProps): CardProps {
  *   val next = super.clone() as CardProps
  *   var i = input.nextTouched(0)
@@ -54,7 +55,7 @@ class ViewPropSpec(
  *     when (i) {
  *       0 -> next.title = input.bufferedString(0, title, defaults.title)
  *       1 -> next.radius = input.double(1, radius, defaults.radius)
- *       2 -> next.shadow = input.buffered(2, shadow, defaults.shadow)
+ *       2 -> next.shadow = input.buffered(2, shadow, defaults.shadow, type$0)
  *     }
  *     i = input.nextTouched(i + 1)
  *   }
@@ -106,12 +107,6 @@ abstract class ViewPropsDecoder<P : Any>(val props: List<ViewPropSpec>) {
         else -> WIRE_OBJECT
       }
     }
-
-  /** The converter of each prop, resolved on first use: a record or an enum resolves lazily. */
-  private val converters = arrayOfNulls<TypeConverter<Any>>(props.size)
-
-  internal fun converterAt(index: Int): TypeConverter<Any> =
-    converters[index] ?: props[index].type.anyConverter.also { converters[index] = it }
 
   /** The props a view starts from. React sends only the props that are set. */
   abstract fun defaults(): P

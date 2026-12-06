@@ -25,6 +25,8 @@ private data class GaugeProps(
   val points: List<Double> = emptyList(),
 )
 
+private val GAUGE_POINTS_TYPE = TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.DOUBLE_BOXED))
+
 /** Nullable scalars between a buffered string and a buffered list, to exercise seek and skip. */
 private object GaugePropsDecoder : ViewPropsDecoder<GaugeProps>(
   listOf(
@@ -33,10 +35,7 @@ private object GaugePropsDecoder : ViewPropsDecoder<GaugeProps>(
     ViewPropSpec("count", AnyType(CommonDescriptors.INT_BOXED_NULL)),
     ViewPropSpec("on", AnyType(CommonDescriptors.BOOLEAN_BOXED_NULL)),
     ViewPropSpec("scale", AnyType(CommonDescriptors.FLOAT_BOXED_NULL)),
-    ViewPropSpec(
-      "points",
-      AnyType(TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.DOUBLE_BOXED))).buffered(),
-    ),
+    ViewPropSpec("points", AnyType(GAUGE_POINTS_TYPE).buffered()),
   ),
 ) {
   private val defaults = GaugeProps()
@@ -48,12 +47,12 @@ private object GaugePropsDecoder : ViewPropsDecoder<GaugeProps>(
   private fun decode(baseHandle: Long, payloadLength: Int, releasedCount: Int, mode: Int): Long =
     stage(baseHandle, payloadLength, releasedCount, mode) { props, input ->
       GaugeProps(
-        value = input.slot(0, props.value, defaults.value),
+        value = input.slot(0, props.value, defaults.value, CommonDescriptors.DOUBLE_BOXED_NULL),
         label = input.bufferedString(1, props.label, defaults.label),
-        count = input.slot(2, props.count, defaults.count),
-        on = input.slot(3, props.on, defaults.on),
-        scale = input.slot(4, props.scale, defaults.scale),
-        points = input.buffered(5, props.points, defaults.points),
+        count = input.slot(2, props.count, defaults.count, CommonDescriptors.INT_BOXED_NULL),
+        on = input.slot(3, props.on, defaults.on, CommonDescriptors.BOOLEAN_BOXED_NULL),
+        scale = input.slot(4, props.scale, defaults.scale, CommonDescriptors.FLOAT_BOXED_NULL),
+        points = input.buffered(5, props.points, defaults.points, GAUGE_POINTS_TYPE),
       )
     }
 

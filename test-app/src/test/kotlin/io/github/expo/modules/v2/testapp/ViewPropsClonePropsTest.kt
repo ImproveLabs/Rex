@@ -26,6 +26,10 @@ private const val PANEL_VISIBLE = 2
 private const val PANEL_SHADOW = 3
 private const val PANEL_TAGS = 4
 
+// The descriptors, hoisted as a `@ViewProps` class hoists them into its `type$N` fields.
+private val PANEL_SHADOW_TYPE = TypeDescriptor.Simple(BoxShadow::class.java, false)
+private val PANEL_TAGS_TYPE = TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.STRING))
+
 /**
  * Clone-based props, written by hand in the shape a `@ViewProps` class would generate: typed fields
  * that only the generated code sets, a shallow clone per commit, then only the touched fields.
@@ -52,8 +56,8 @@ private class PanelProps private constructor() : Cloneable {
         PANEL_TITLE -> next.title = input.bufferedString(i, title, DEFAULTS.title)
         PANEL_WIDTH -> next.width = input.double(i, width, DEFAULTS.width)
         PANEL_VISIBLE -> next.visible = input.boolean(i, visible, DEFAULTS.visible)
-        PANEL_SHADOW -> next.shadow = input.buffered(i, shadow, DEFAULTS.shadow)
-        PANEL_TAGS -> next.tags = input.buffered(i, tags, DEFAULTS.tags)
+        PANEL_SHADOW -> next.shadow = input.buffered(i, shadow, DEFAULTS.shadow, PANEL_SHADOW_TYPE)
+        PANEL_TAGS -> next.tags = input.buffered(i, tags, DEFAULTS.tags, PANEL_TAGS_TYPE)
       }
       i = input.nextTouched(i + 1)
     }
@@ -70,11 +74,8 @@ private object PanelDecoder : ViewPropsDecoder<PanelProps>(
     ViewPropSpec("title", AnyType(CommonDescriptors.STRING).buffered()),
     ViewPropSpec("width", AnyType(CommonDescriptors.DOUBLE_BOXED)),
     ViewPropSpec("visible", AnyType(CommonDescriptors.BOOLEAN_BOXED)),
-    ViewPropSpec("shadow", AnyType(TypeDescriptor.Simple(BoxShadow::class.java, false)).buffered()),
-    ViewPropSpec(
-      "tags",
-      AnyType(TypeDescriptor.Parametrized(List::class.java, false, arrayOf(CommonDescriptors.STRING))).buffered(),
-    ),
+    ViewPropSpec("shadow", AnyType(PANEL_SHADOW_TYPE).buffered()),
+    ViewPropSpec("tags", AnyType(PANEL_TAGS_TYPE).buffered()),
   ),
 ) {
   override fun defaults() = PanelProps.DEFAULTS

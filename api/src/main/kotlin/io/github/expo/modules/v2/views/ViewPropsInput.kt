@@ -206,8 +206,9 @@ class ViewPropsInput internal constructor() {
 
   /**
    * A prop that crosses as a JNI object, such as a `String`, an enum or a `URL` that doesn't use the
-   * buffer, whose converter turns the JNI value into the prop's type; or a nullable scalar, read raw
-   * from the buffer and boxed here.
+   * buffer, whose converter turns the JNI value into the prop's type; or a prop that crosses as a
+   * scalar but can't be read as a non-null one, read raw from the buffer and boxed here: a nullable
+   * scalar, or a type converted from a scalar, such as a `Duration` or an `Int`-backed enum.
    */
   @Suppress("UNCHECKED_CAST")
   fun <T> slot(index: Int, current: T, default: T): T {
@@ -222,7 +223,7 @@ class ViewPropsInput internal constructor() {
     }
 
     // A nullable scalar, raw in the buffer: boxed here, in Kotlin, with no JNI.
-    val value: Any = when (wire) {
+    val raw: Any = when (wire) {
       ViewPropsDecoder.WIRE_DOUBLE -> buf.getDouble()
       ViewPropsDecoder.WIRE_FLOAT -> buf.getFloat()
       ViewPropsDecoder.WIRE_INT -> buf.getInt()
@@ -231,10 +232,27 @@ class ViewPropsInput internal constructor() {
       else -> throw IllegalStateException("Prop $index doesn't cross as an object or a scalar")
     }
 
-    if (value != current) {
+    // A type that crosses as a scalar but isn't one, such as a `Duration` or an `Int`-backed enum,
+    // is converted from the raw scalar read above. That scalar came from the buffer, not over JNI:
+    // `fromJni` only takes it because its JNI value has the same shape (a boxed `Double`, `Int`, ...).
+    // Unless the prop opts into `buffered()`, it takes no length prefix, presence byte or
+    // `readFromBuffer` call.
+    val converter = decoderOf().converterAt(index)
+    val value = if (converter.isPassthrough) {
+      raw as T
+    } else {
+      try {
+        converter.fromJni(raw) as T
+      } catch (error: Exception) {
+        reportUnconverted(index, error)
+        current
+      }
+    }
+
+    if (refChanged(value, current)) {
       markChanged(index)
     }
-    return value as T
+    return value
   }
 
   /** A prop that rides the bridge buffer, read with its converter. */

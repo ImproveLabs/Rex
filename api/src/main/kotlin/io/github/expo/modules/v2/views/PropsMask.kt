@@ -55,7 +55,7 @@ class PropsMask(
 
   override fun hashCode(): Int = words.contentHashCode()
 
-  override fun toString(): String = buildList<Int> { forEach { add(it) } }.toString()
+  override fun toString(): String = buildList<Int> { this@PropsMask.forEach { add(it) } }.toString()
 
   companion object {
     /** Every prop of a view of [size] props. */

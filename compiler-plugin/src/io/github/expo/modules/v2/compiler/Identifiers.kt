@@ -23,6 +23,7 @@ object Identifiers {
     val SHARED_OBJECTS = FqName("io.github.expo.modules.v2.sharedobjects")
     val EVENTS = FqName("io.github.expo.modules.v2.events")
     val CONVERTERS = FqName("io.github.expo.modules.v2.converters")
+    val VIEWS = FqName("io.github.expo.modules.v2.views")
 
     /** Kolibri, the JNI layer under the bridge. */
     val KOLIBRI = FqName("io.github.expo.kolibri")
@@ -130,6 +131,8 @@ object Identifiers {
     val ConstantAnnotation = classId(Packages.API, "Constant")
     val UnionAnnotation = classId(Packages.API, "Union")
     val TagAnnotation = classId(Packages.API, "Tag")
+    val ViewPropsAnnotation = classId(Packages.API, "ViewProps")
+    val ExpoViewAnnotation = classId(Packages.API, "ExpoView")
 
     /** Kolibri's marker for what native code looks up by name; the consumer R8 rules keep it. */
     val CalledFromNativeAnnotation = classId(Packages.KOLIBRI, "CalledFromNative")
@@ -191,6 +194,18 @@ object Identifiers {
     val JavaScriptObject = classId(Packages.JSI, "JavaScriptObject")
     val JavaScriptFunction = classId(Packages.JSI, "JavaScriptFunction")
 
+    val ViewPropsDecoder = classId(Packages.VIEWS, "ViewPropsDecoder")
+    val GeneratedViewPropsDecoder = classId(Packages.VIEWS, "GeneratedViewPropsDecoder")
+    val ViewPropsDecoderRegistry = classId(Packages.VIEWS, "ViewPropsDecoderRegistry")
+    val ViewPropSpec = classId(Packages.VIEWS, "ViewPropSpec")
+    val ViewPropsInput = classId(Packages.VIEWS, "ViewPropsInput")
+    val PropsMask = classId(Packages.VIEWS, "PropsMask")
+    val NativeView = classId(Packages.VIEWS, "NativeView")
+    val ViewType = classId(Packages.VIEWS, "ViewType")
+
+    /** `kotlin.Cloneable`, which the plugin adds to every `@ViewProps` class. */
+    val Cloneable = classId(FqName("kotlin"), "Cloneable")
+
     /** One of the converter factory objects a descriptor names, such as `UrlConverterFactory`. */
     fun converterFactory(simpleName: String): ClassId = classId(Packages.CONVERTERS, simpleName)
 
@@ -210,6 +225,8 @@ object Identifiers {
     val EVENT_ANNOTATION: FqName = Classes.EventAnnotation.asSingleFqName()
     val CONSTANT_ANNOTATION: FqName = Classes.ConstantAnnotation.asSingleFqName()
     val UNION_ANNOTATION: FqName = Classes.UnionAnnotation.asSingleFqName()
+    val VIEW_PROPS_ANNOTATION: FqName = Classes.ViewPropsAnnotation.asSingleFqName()
+    val EXPO_VIEW_ANNOTATION: FqName = Classes.ExpoViewAnnotation.asSingleFqName()
     val TAG_ANNOTATION: FqName = Classes.TagAnnotation.asSingleFqName()
     val PROMISE: FqName = Classes.Promise.asSingleFqName()
   }
@@ -233,6 +250,25 @@ object Identifiers {
     val INDEX_OF = Name.identifier("indexOf")
     val UNWRAP = Name.identifier("unwrap")
     val WRAP = Name.identifier("wrap")
+
+    // View props members.
+    val VIEW_PROPS_DECODER_CLASS = Name.identifier("ViewPropsDecoder\$ExpoModulesV2")
+    val VIEW_PROPS_DECODER_PROPERTY = Name.identifier(Literals.VIEW_PROPS_DECODER_PROPERTY)
+    val DEFAULTS = Name.identifier("defaults")
+    val CHANGED_MASK = Name.identifier("changedMask")
+    val APPLY_TOUCHED = Name.identifier("applyTouched")
+    val APPLY_TOUCHED_HELPER = Name.identifier("applyTouched\$ExpoModulesV2")
+    val CHANGED_MASK_HELPER = Name.identifier("changedMask\$ExpoModulesV2")
+    val DEFAULTS_FIELD = Name.identifier("defaults\$ExpoModulesV2")
+    val NEXT_TOUCHED = Name.identifier("nextTouched")
+    val SET = Name.identifier("set")
+    val CLONE = Name.identifier("clone")
+
+    // View type members.
+    val VIEW_TYPE_CLASS = Name.identifier("ViewType\$ExpoModulesV2")
+    val VIEW_TYPE_PROPERTY = Name.identifier(Literals.VIEW_TYPE_PROPERTY)
+    val CREATE_VIEW = Name.identifier("createView")
+    val VIEWS_FUNCTION = Name.identifier(Literals.VIEWS_FUNCTION)
 
     // Module members.
     val DEFINE_FUNCTION = Name.identifier(Literals.DEFINE_FUNCTION)
@@ -262,11 +298,15 @@ object Identifiers {
     val ARG_VALUE = Name.identifier("value")
     val ARG_RETURNS = Name.identifier("returns")
     val ARG_CLASSES = Name.identifier("classes")
+    val ARG_VIEWS = Name.identifier("views")
   }
 
   object Literals {
     const val CODEC_PROPERTY = "recordCodec\$ExpoModulesV2"
     const val UNION_CODEC_PROPERTY = "unionCodec\$ExpoModulesV2"
+    const val VIEW_PROPS_DECODER_PROPERTY = "viewPropsDecoder\$ExpoModulesV2"
+    const val VIEW_TYPE_PROPERTY = "viewType\$ExpoModulesV2"
+    const val VIEWS_FUNCTION = "views\$ExpoModulesV2"
     const val DEFINE_FUNCTION = "define\$ExpoModulesV2"
     const val NAME_FUNCTION = "name\$ExpoModulesV2"
     const val DESCRIPTOR_FIELD_PREFIX = "type\$"

@@ -7,6 +7,8 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.binary.ModuleDescriptorEncoder
 import io.github.expo.modules.v2.binary.newSharedView
 import io.github.expo.modules.v2.core.ExpoModulesV2
+import io.github.expo.modules.v2.views.ModuleView
+import io.github.expo.modules.v2.views.ViewType
 import java.nio.BufferOverflowException
 
 @CalledFromNative(by = "expo-modules-v2/jni/JModuleRegistry.h")
@@ -27,6 +29,9 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     init {
       definition?.let(::adopt)
     }
+
+    /** The module's views, listed without defining the module. */
+    val views: List<ViewType> by lazy { module.`views$ExpoModulesV2`() }
 
     /** Defines the module, registered as [name], unless it already is. */
     fun define(name: String) {
@@ -80,6 +85,16 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     return name
   }
 
+  /**
+   * The views of every registered module, in the order the modules were registered, under the names
+   * React Native knows them by. The host registers each one with React Native before the first
+   * surface starts.
+   */
+  fun views(): List<ModuleView> {
+    val entries = synchronized(modules) { modules.entries.map { it.key to it.value } }
+    return entries.flatMap { (name, entry) -> moduleViews(name, entry.views) }
+  }
+
   /** Every registered module, in the order they were registered. */
   internal fun modules(): List<Module> = synchronized(modules) { modules.values.map { it.module } }
 
@@ -110,6 +125,7 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
         entry.properties,
         entry.sharedClasses,
         entry.events,
+        moduleViews(name, entry.views),
       )
     } catch (overflow: BufferOverflowException) {
       throw IllegalArgumentException(
@@ -140,6 +156,19 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
   companion object {
     init {
       ExpoModulesV2.load()
+    }
+
+    /** The views of the module [name]: each under its own name, and the first as the default view too. */
+    internal fun moduleViews(name: String, views: List<ViewType>): List<ModuleView> {
+      if (views.isEmpty()) {
+        return emptyList()
+      }
+      val names = views.map { it.jsName }
+      require(names.size == names.toSet().size) {
+        "Module '$name' has more than one view named ${names.groupBy { it }.filterValues { it.size > 1 }.keys}"
+      }
+      return listOf(ModuleView(name, views.first(), isDefault = true)) +
+        views.map { ModuleView(name, it, isDefault = false) }
     }
   }
 }

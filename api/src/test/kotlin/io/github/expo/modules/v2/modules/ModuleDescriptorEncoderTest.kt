@@ -85,6 +85,7 @@ class ModuleDescriptorEncoderTest {
     assertEquals(0, reader.getInt(), "no constructable shared classes declared")
 
     assertEquals(0, reader.getInt(), "no events declared")
+    assertEquals(0, reader.getInt(), "no views declared")
 
     assertEquals(size, reader.position, "trailing bytes in the payload")
   }
@@ -136,6 +137,7 @@ class ModuleDescriptorEncoderTest {
     )
     assertEquals(0, reader.getInt(), "no constructable shared classes declared")
     assertEquals(0, reader.getInt(), "no events declared")
+    assertEquals(0, reader.getInt(), "no views declared")
     assertEquals(size, reader.position)
   }
 
@@ -160,6 +162,7 @@ class ModuleDescriptorEncoderTest {
     assertEquals(false, reader.getBoolean(), "a constant has no setter")
     assertEquals(0, reader.getInt(), "no constructable shared classes declared")
     assertEquals(0, reader.getInt(), "no events declared")
+    assertEquals(0, reader.getInt(), "no views declared")
     assertEquals(size, reader.position)
   }
 
@@ -230,6 +233,7 @@ class ModuleDescriptorEncoderTest {
     assertEquals(0, reader.getInt(), "no properties")
     assertEquals(0, reader.getInt(), "no constructable shared classes")
     assertEquals(0, reader.getInt(), "no events declared")
+    assertEquals(0, reader.getInt(), "no views declared")
     assertEquals(size, reader.position, "trailing bytes in the payload")
   }
 
@@ -269,6 +273,7 @@ class ModuleDescriptorEncoderTest {
     assertEquals(1, reader.getInt(), "one constructor argument")
     assertEquals(listOf(CppType.STRING.code), reader.readIntArray())
     assertEquals(0, reader.getInt(), "no events declared")
+    assertEquals(0, reader.getInt(), "no views declared")
     assertEquals(size, reader.position, "trailing bytes in the payload")
   }
 
@@ -310,6 +315,7 @@ class ModuleDescriptorEncoderTest {
       reader.readIntArray(),
     )
     assertEquals(0, reader.getInt(), "no events declared")
+    assertEquals(0, reader.getInt(), "no views declared")
     assertEquals(size, reader.position, "trailing bytes in the payload")
   }
 
@@ -355,6 +361,7 @@ class ModuleDescriptorEncoderTest {
       reader.readIntArray(),
       "the payload's transport rides the head code, as a result's does",
     )
+    assertEquals(0, reader.getInt(), "no views declared")
     assertEquals(size, reader.position, "trailing bytes in the payload")
   }
 

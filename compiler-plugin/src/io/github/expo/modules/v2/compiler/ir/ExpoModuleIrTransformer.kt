@@ -32,6 +32,8 @@ internal class ExpoModuleIrTransformer(
   context: IrPluginContext,
   poet: TypeDescriptorPoet,
 ) : IrVisitorVoid() {
+  private val irFactory = context.irFactory
+  private val irBuiltIns = context.irBuiltIns
   private val policy = TransportPolicy(context, symbols)
   private val members = ExportedMembers(policy)
   private val sharedClasses = SharedClassExports(policy)
@@ -61,6 +63,16 @@ internal class ExpoModuleIrTransformer(
       exported = exported,
       sharedClasses = sharedClassesOf(declaration, annotation),
     )
+    // The views, which the registry lists without defining the module.
+    val views = viewsOf(declaration, annotation)
+    val moduleViews = symbols.functions.moduleViews
+    if (views.isNotEmpty() && moduleViews != null) {
+      val function = inheritedOverride(declaration, Identifiers.Names.VIEWS_FUNCTION, moduleViews)
+      function.body = irFactory.createSyntheticBlockBody().apply {
+        statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, function.symbol, symbols.viewTypeList(irBuiltIns, views))
+      }
+    }
+
     // Lets the registry register the module by name and define it only when JavaScript reads it.
     symbols
       .functions
@@ -97,6 +109,18 @@ internal class ExpoModuleIrTransformer(
       .distinct()
       .filter { it.hasAnnotation(Identifiers.FqNames.SHARED_OBJECT_ANNOTATION) }
       .mapNotNull(sharedClasses::describe)
+  }
+
+  /**
+   * The views of the module: those listed in `views = [...]`, then the `@ExpoView` classes nested in
+   * it, in declaration order. Listed first, so the module's default view is the first one listed.
+   */
+  private fun viewsOf(moduleClass: IrClass, annotation: IrConstructorCall): List<IrClass> {
+    val listed = annotation.classReferenceArgument(Identifiers.Names.ARG_VIEWS)
+    val nested = moduleClass.declarations
+      .filterIsInstance<IrClass>()
+      .filter { it.hasAnnotation(Identifiers.FqNames.EXPO_VIEW_ANNOTATION) }
+    return (listed + nested).distinct()
   }
 
   /**

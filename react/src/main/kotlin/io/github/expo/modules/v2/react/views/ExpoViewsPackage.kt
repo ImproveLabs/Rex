@@ -4,6 +4,7 @@ import com.facebook.react.ReactPackage
 import com.facebook.react.ViewManagerOnDemandReactPackage
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.uimanager.ViewManager
+import io.github.expo.modules.v2.modules.ModuleRegistry
 
 class ExpoViewsPackage(
   private val views: List<ExpoViewDefinition<*, *>>,
@@ -27,6 +28,16 @@ class ExpoViewsPackage(
     viewManagerName: String
   ): ViewManager<*, *>? {
     return byName[viewManagerName]?.let { ExpoViewManager(it) }
+  }
+
+  companion object {
+    /**
+     * The views of the modules registered in [registry], from their `@ExpoModule(views = [...])`.
+     * Register the modules first: the package registers their views with React Native when it is
+     * created, and React Native has to know them before the first surface starts.
+     */
+    fun of(registry: ModuleRegistry): ExpoViewsPackage =
+      ExpoViewsPackage(registry.views().map { ExpoViewDefinition.of(it) })
   }
 
   override fun createViewManagers(

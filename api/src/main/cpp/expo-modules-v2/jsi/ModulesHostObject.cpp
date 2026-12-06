@@ -21,6 +21,12 @@
 namespace expo::modules::v2::jsi {
   namespace {
     /**
+     * The property of a module object that holds its default view. MUST stay in sync with
+     * `ModuleDescriptorEncoder.DEFAULT_VIEW_PROPERTY`.
+     */
+    constexpr const char* kDefaultViewProperty = "__expo_default_view__";
+
+    /**
      * A host function calling [spec] on whatever [receiver] holds at call time. Both are captured by
      * pointer: the spec lives in the module object's node and the receiver ref in the state that
      * node owns, so neither dies before a function reachable from the module object. A module is
@@ -112,6 +118,86 @@ namespace expo::modules::v2::jsi {
       descriptor.setProperty(rt, "enumerable", true);
 
       defineProperty(rt, moduleObject, property.name, descriptor);
+    }
+
+    /**
+     * Defines a lazy getter on the module object for [view]. The first read creates the view's React
+     * component with `expo.__createNativeViewComponent`, which `expo-modules-core` installs, and replaces
+     * the getter with the component, so later reads don't call native. iOS does the same.
+     */
+    void defineViewGetter(
+      facebook::jsi::Runtime& rt,
+      const facebook::jsi::Object& moduleObject,
+      const descriptor::ViewSpec& view,
+      const std::string& moduleName
+    ) {
+      // The default view's property is the one JavaScript reads without a view name: not enumerated.
+      const bool isDefaultView = view.propertyName == kDefaultViewProperty;
+      if (!isDefaultView && moduleObject.hasProperty(rt, view.propertyName.c_str())) {
+        throwRuntimeError({
+          "The view '", view.displayName, "' of module '", moduleName,
+          "' has the name of another export of the module"
+        });
+      }
+
+      facebook::jsi::Function getter = facebook::jsi::Function::createFromHostFunction(
+        rt,
+        facebook::jsi::PropNameID::forUtf8(rt, view.propertyName),
+        0,
+        [view, isDefaultView](
+        facebook::jsi::Runtime& runtime,
+        const facebook::jsi::Value& thisValue,
+        const facebook::jsi::Value*,
+        size_t) -> facebook::jsi::Value {
+          const facebook::jsi::Value expo = runtime.global().getProperty(runtime, "expo");
+          facebook::jsi::Value factory = expo.isObject()
+            ? expo.getObject(runtime).getProperty(runtime, "__createNativeViewComponent")
+            : facebook::jsi::Value::undefined();
+          if (!factory.isObject() || !factory.getObject(runtime).isFunction(runtime)) {
+            throwJSError(runtime, {
+              "Cannot create the component of the native view '", view.displayName,
+              "', because 'expo.__createNativeViewComponent' isn't defined. Make sure that "
+              "expo-modules-core is imported before the view is used"
+            });
+          }
+
+          facebook::jsi::Object validAttributes(runtime);
+          for (const std::string& propName: view.propNames) {
+            validAttributes.setProperty(runtime, propName.c_str(), true);
+          }
+          // TODO(@lukmccall): implement view events
+          const facebook::jsi::Object directEventTypes(runtime);
+
+          facebook::jsi::Value component = factory.getObject(runtime).getFunction(runtime).call(
+            runtime,
+            facebook::jsi::String::createFromUtf8(runtime, view.componentName),
+            facebook::jsi::String::createFromUtf8(runtime, view.displayName),
+            validAttributes,
+            directEventTypes
+          );
+
+          if (thisValue.isObject()) {
+            const facebook::jsi::Object descriptor(runtime);
+            descriptor.setProperty(runtime, "value", facebook::jsi::Value(runtime, component));
+            descriptor.setProperty(runtime, "writable", false);
+            descriptor.setProperty(runtime, "enumerable", !isDefaultView);
+            descriptor.setProperty(runtime, "configurable", true);
+            try {
+              defineProperty(runtime, thisValue.getObject(runtime), view.propertyName, descriptor);
+            } catch (const facebook::jsi::JSError&) {
+              // An object that can't take the property: the component is still right, only the caching
+              // is lost. The factory caches components by name, so a later read gets the same one.
+            }
+          }
+          return component;
+        }
+      );
+
+      facebook::jsi::Object descriptor(rt);
+      descriptor.setProperty(rt, "get", getter);
+      descriptor.setProperty(rt, "enumerable", !isDefaultView);
+      descriptor.setProperty(rt, "configurable", true);
+      defineProperty(rt, moduleObject, view.propertyName, descriptor);
     }
   } // namespace
 
@@ -216,6 +302,10 @@ namespace expo::modules::v2::jsi {
           facebook::jsi::PropNameID::forUtf8(rt, sharedClass.jsName),
           sharedobjects::createClassConstructor(rt, sharedClass)
         );
+      }
+
+      for (const descriptor::ViewSpec& view: desc->views) {
+        defineViewGetter(rt, moduleObject, view, moduleName);
       }
 
       expo::jsi::ChainedNativeState::attach(rt, moduleObject, state);

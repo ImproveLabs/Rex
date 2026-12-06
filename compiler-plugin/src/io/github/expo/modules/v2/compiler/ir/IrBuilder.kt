@@ -26,6 +26,8 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrDelegatingConstructorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrElseBranchImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrFunctionExpressionImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetFieldImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrSetFieldImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrWhileLoopImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetObjectValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrInstanceInitializerCallImpl
@@ -61,6 +63,34 @@ fun IrSyntheticGetFieldImpl(
   origin = origin,
   superQualifierSymbol = superQualifierSymbol
 )
+
+fun IrSyntheticSetFieldImpl(
+  symbol: IrFieldSymbol,
+  receiver: IrExpression?,
+  value: IrExpression,
+  type: IrType,
+) = IrSetFieldImpl(
+  startOffset = SYNTHETIC_OFFSET,
+  endOffset = SYNTHETIC_OFFSET,
+  symbol = symbol,
+  receiver = receiver,
+  value = value,
+  type = type,
+)
+
+fun IrSyntheticWhileLoopImpl(
+  type: IrType,
+  condition: IrExpression,
+  body: IrExpression,
+) = IrWhileLoopImpl(
+  startOffset = SYNTHETIC_OFFSET,
+  endOffset = SYNTHETIC_OFFSET,
+  type = type,
+  origin = null,
+).apply {
+  this.condition = condition
+  this.body = body
+}
 
 fun IrSyntheticGetValueImpl(
   type: IrType,

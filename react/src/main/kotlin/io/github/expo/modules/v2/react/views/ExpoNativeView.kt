@@ -3,12 +3,25 @@ package io.github.expo.modules.v2.react.views
 import android.content.Context
 import android.widget.FrameLayout
 import io.github.expo.modules.v2.views.MountedViewProps
+import io.github.expo.modules.v2.views.NativeView
 import io.github.expo.modules.v2.views.PropsDiff
 import io.github.expo.modules.v2.views.ViewPropsDecoder
 
+/**
+ * The base of an Android view of Expo Modules v2. Mark a subclass with
+ * [@ExpoView][io.github.expo.modules.v2.ExpoView] and give it a constructor that takes only a
+ * [Context], and list it in `@ExpoModule(views = [...])`:
+ *
+ * ```kotlin
+ * @ExpoView
+ * class CardView(context: Context) : ExpoNativeView<CardProps>(context) {
+ *   override fun didUpdateProps(diff: PropsDiff<CardProps>) { ... }
+ * }
+ * ```
+ */
 abstract class ExpoNativeView<P : Any>(
   context: Context
-) : FrameLayout(context) {
+) : FrameLayout(context), NativeView<P> {
   var mountedProps: MountedViewProps<P>? = null
     private set
 

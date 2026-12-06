@@ -7,6 +7,10 @@ object RecordKey : GeneratedDeclarationKey()
 
 object UnionKey : GeneratedDeclarationKey()
 
+object ViewPropsKey : GeneratedDeclarationKey()
+
+object ExpoViewKey : GeneratedDeclarationKey()
+
 /** Marks everything this transformer adds, so a box-test dump can single it out. */
 object JSModuleKey : GeneratedDeclarationKey()
 

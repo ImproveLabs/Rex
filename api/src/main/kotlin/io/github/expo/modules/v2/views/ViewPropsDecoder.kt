@@ -18,9 +18,10 @@ class ViewPropSpec(
 /**
  * Describes the props of one view type, and builds its immutable props objects [P].
  *
- * Written by hand for now; the compiler plugin is meant to generate it from a `@ViewProps` class.
- * The native codec (`expo-modules-v2/views/ViewPropsCodec.h`) converts the props each commit sets,
- * with the types from [props], and calls the decoder's `decode` method on the committing thread.
+ * The compiler plugin generates one for each [@ViewProps][io.github.expo.modules.v2.ViewProps]
+ * class, on [GeneratedViewPropsDecoder]; [viewPropsDecoderFor] returns it. The native codec
+ * (`expo-modules-v2/views/ViewPropsCodec.h`) converts the props each commit sets, with the types
+ * from [props], and calls the decoder's `decode` method on the committing thread.
  * That builds the new props object on top of the previous one, finds which props changed and keeps
  * both in [ViewPropsStage]. The UI thread then only looks the object up ([mount]).
  *
@@ -28,45 +29,41 @@ class ViewPropSpec(
  * buffer, so a view of 1,000 props costs no more to call than one of 8. Native code looks it up by
  * name and JNI signature.
  *
- * The props class `@ViewProps` is meant to generate has a typed field for each prop, which only the
- * generated code sets. A commit clones the props it is built on and sets only the props it touched,
- * so its cost follows the props that change, not those the view declares, and a view of any size
- * fits (a constructor taking every prop would hit the JVM's 255 parameter slots at ~120 `Double`s):
+ * For a `@ViewProps` class, each prop is a field that only the generated code sets. A commit clones
+ * the props it is built on and sets only the props it touched, so its cost follows the props that
+ * change, not those the view declares, and a view of any size fits (a constructor taking every prop
+ * would hit the JVM's 255 parameter slots at ~120 `Double`s). For
  *
  * ```
- * class CardProps private constructor() : Cloneable {
- *   var title: String = "Untitled"
- *     private set
- *   var radius: Double = 4.0
- *     private set
- *   var shadow: Shadow = Shadow.NONE // a @Record
- *     private set
+ * @ViewProps
+ * class CardProps {
+ *   val title: String = "Untitled"
+ *   val radius: Double = 4.0
+ *   val shadow: Shadow = Shadow.NONE // a @Record
+ * }
+ * ```
  *
- *   public override fun clone(): CardProps = super.clone() as CardProps
+ * the plugin makes `CardProps` `Cloneable`, its prop fields not final, and generates the equivalent of:
  *
- *   fun applyTouched(input: ViewPropsInput): CardProps {
- *     val next = clone()
- *     var i = input.nextTouched(0)
- *     while (i >= 0) {
- *       when (i) {
- *         TITLE -> next.title = input.bufferedString(i, title, DEFAULTS.title)
- *         RADIUS -> next.radius = input.double(i, radius, DEFAULTS.radius)
- *         SHADOW -> next.shadow = input.buffered(i, shadow, DEFAULTS.shadow)
- *       }
- *       i = input.nextTouched(i + 1)
+ * ```
+ * // In CardProps:
+ * fun applyTouched$ExpoModulesV2(input: ViewPropsInput, defaults: CardProps): CardProps {
+ *   val next = super.clone() as CardProps
+ *   var i = input.nextTouched(0)
+ *   while (i >= 0) {
+ *     when (i) {
+ *       0 -> next.title = input.bufferedString(0, title, defaults.title)
+ *       1 -> next.radius = input.double(1, radius, defaults.radius)
+ *       2 -> next.shadow = input.buffered(2, shadow, defaults.shadow)
  *     }
- *     return next
+ *     i = input.nextTouched(i + 1)
  *   }
- *
- *   companion object {
- *     val DEFAULTS = CardProps()
- *   }
+ *   return next
  * }
  *
- * // In the decoder:
- * @CalledFromNative(by = "expo-modules-v2/views/ViewPropsCodec.h")
- * private fun decode(baseHandle: Long, payloadLength: Int, releasedCount: Int, mode: Int): Long =
- *   stage(baseHandle, payloadLength, releasedCount, mode) { props, input -> props.applyTouched(input) }
+ * // The decoder, on GeneratedViewPropsDecoder, whose `decode` calls `applyTouched` through [stage]:
+ * override fun applyTouched(base: CardProps, input: ViewPropsInput) =
+ *   base.applyTouched$ExpoModulesV2(input, defaults)
  * ```
  *
  * Any props class works, a data class included, as long as its props are read in increasing index

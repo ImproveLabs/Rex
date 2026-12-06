@@ -7,4 +7,5 @@ import kotlin.reflect.KClass
 annotation class ExpoModule(
   val name: String = "",
   val classes: Array<KClass<*>> = [],
+  val views: Array<KClass<*>> = [],
 )

@@ -14,10 +14,15 @@ class ExpoModulesV2FirRegistrar(
     +::SharedObjectPredicates
     +::EventPredicates
     +::ExpoModulePredicates
+    +::ViewPropsPredicates
+    +::ExpoViewPredicates
     +::RecordSupertypeGenerator
     +::RecordCodecGenerator
     +::UnionSupertypeGenerator
     +::UnionCodecGenerator
+    +::ViewPropsSupertypeGenerator
+    +::ViewPropsDecoderGenerator
+    +::ExpoViewTypeGenerator
     +FirDeclarationGenerationExtension.Factory { session -> ModuleHintGenerator(session, packageName) }
     +::RecordCheckers
     +::UnionCheckers
@@ -28,5 +33,7 @@ class ExpoModulesV2FirRegistrar(
     +::EventCheckers
     +::ConstantCheckers
     +::ModuleDiscoveryCheckers
+    +::ViewPropsCheckers
+    +::ExpoViewCheckers
   }
 }

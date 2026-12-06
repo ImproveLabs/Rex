@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.modules.ModulePropertyDefinition
 import io.github.expo.modules.v2.modules.ModuleSharedClassDefinition
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeCodesWriter
+import io.github.expo.modules.v2.views.ModuleView
 import io.github.expo.kolibri.binary.BinaryBuffer
 
 /**
@@ -44,6 +45,13 @@ import io.github.expo.kolibri.binary.BinaryBuffer
  *   jsName: string                    // the name JavaScript subscribes to
  *   payloadTypeCodes: intArray        // how an emitted payload crosses Kotlin -> JS
  * }
+ * viewCount: i32                      // always 0 for a shared class
+ * viewCount x {
+ *   propertyName: string              // the module object's property, `__expo_default_view__` for the default view
+ *   componentName: string             // the name React Native knows the view by
+ *   displayName: string               // the name React DevTools shows
+ *   propNames: stringList             // i32 count + count x string
+ * }
  * [reportsMemoryPressure: bool]       // shared classes only, see [encodeSharedClass]
  * ```
  */
@@ -54,12 +62,14 @@ internal object ModuleDescriptorEncoder {
     properties: List<ModulePropertyDefinition>,
     sharedClasses: List<ModuleSharedClassDefinition> = emptyList(),
     events: List<ModuleEventDefinition> = emptyList(),
+    views: List<ModuleView> = emptyList(),
   ): Int {
     return buf.writeDescriptor(
       functions,
       properties,
       sharedClasses,
       events,
+      views,
     )
   }
 
@@ -79,6 +89,7 @@ internal object ModuleDescriptorEncoder {
       properties,
       emptyList(),
       events,
+      emptyList(),
     ) {
       putBoolean(reportsMemoryPressure)
     }
@@ -91,6 +102,7 @@ internal object ModuleDescriptorEncoder {
     properties: List<ModulePropertyDefinition>,
     sharedClasses: List<ModuleSharedClassDefinition>,
     events: List<ModuleEventDefinition>,
+    views: List<ModuleView>,
     trailer: BinaryBuffer.() -> Unit = {},
   ): Int {
     val currentPosition = position
@@ -102,6 +114,7 @@ internal object ModuleDescriptorEncoder {
     writeProperties(properties, codes)
     writeSharedClasses(sharedClasses, codes)
     writeEvents(events, codes)
+    writeViews(views)
     trailer()
 
     val payloadEnd = position
@@ -158,6 +171,22 @@ internal object ModuleDescriptorEncoder {
       putTypeCodes(event.payloadType, codes)
     }
   }
+
+  private fun BinaryBuffer.writeViews(views: List<ModuleView>) {
+    putInt(views.size)
+    for (view in views) {
+      putString(if (view.isDefault) DEFAULT_VIEW_PROPERTY else view.type.jsName)
+      putString(view.componentName)
+      putString(view.type.jsName)
+      putStringCollection(view.type.decoder.props.map { it.name })
+    }
+  }
+
+  /**
+   * The non-enumerable property of a module object that holds its default view. MUST stay in sync with
+   * `DEFAULT_VIEW_PROPERTY` in `expo-modules-core`'s `NativeViewComponent.tsx`.
+   */
+  const val DEFAULT_VIEW_PROPERTY = "__expo_default_view__"
 
   private fun BinaryBuffer.writeProperties(
     properties: List<ModulePropertyDefinition>,

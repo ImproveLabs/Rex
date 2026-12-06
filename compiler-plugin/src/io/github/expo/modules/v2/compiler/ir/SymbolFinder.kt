@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.name.Name
 
 class SymbolFinder(private val context: IrPluginContext) {
   val classes = Classes()
@@ -145,6 +146,27 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `class PromiseHandle` */
     val promiseHandle: IrClassSymbol by lazy { clazz(Identifiers.Classes.PromiseHandle) }
 
+    /** `abstract class GeneratedViewPropsDecoder<P>(propsClass, vararg props)` */
+    val generatedViewPropsDecoder: IrClassSymbol by lazy { clazz(Identifiers.Classes.GeneratedViewPropsDecoder) }
+
+    /** `object ViewPropsDecoderRegistry` */
+    val viewPropsDecoderRegistry: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewPropsDecoderRegistry) }
+
+    /** `class ViewPropSpec(name, type)` */
+    val viewPropSpec: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewPropSpec) }
+
+    /** `class ViewPropsInput` - what a generated `applyTouched` reads the props of a commit from. */
+    val viewPropsInput: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewPropsInput) }
+
+    /** `class PropsMask` */
+    val propsMask: IrClassSymbol by lazy { clazz(Identifiers.Classes.PropsMask) }
+
+    /** `abstract class ViewType(jsName, decoder)` */
+    val viewType: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewType) }
+
+    /** `kotlin.Cloneable`, whose `clone` copies the props a commit is built on. */
+    val cloneable: IrClassSymbol by lazy { clazz(Identifiers.Classes.Cloneable) }
+
     /** `java.lang.Class` */
     val javaLangClass: IrClassSymbol by lazy { clazz(ClassId.topLevel(FqName("java.lang.Class"))) }
 
@@ -233,6 +255,17 @@ class SymbolFinder(private val context: IrPluginContext) {
     val expoPackage: IrConstructorSymbol by lazy {
       classes.expoPackage.constructors.single { it.owner.isPrimary }
     }
+
+    /** `GeneratedViewPropsDecoder(propsClass, vararg props)` */
+    val generatedViewPropsDecoder: IrConstructorSymbol by lazy {
+      classes.generatedViewPropsDecoder.constructors.single()
+    }
+
+    /** `ViewType(jsName, decoder)` */
+    val viewType: IrConstructorSymbol by lazy { classes.viewType.constructors.single() }
+
+    /** `ViewPropSpec(name, type)` */
+    val viewPropSpec: IrConstructorSymbol by lazy { classes.viewPropSpec.constructors.single() }
 
     /** `Pair(first, second)` */
     val pair: IrConstructorSymbol by lazy { classes.pair.constructors.single() }
@@ -389,6 +422,41 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `Bridge.toJni(value, type): Any?` */
     val toJni: IrSimpleFunctionSymbol by lazy {
       classes.bridge.functions.single { it.owner.name == Identifiers.Names.TO_JNI }
+    }
+
+    /**
+     * `Module.views$ExpoModulesV2(): List<ViewType>`, or `null` on an older runtime, which has no
+     * views.
+     */
+    val moduleViews: IrSimpleFunctionSymbol? by lazy {
+      classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.VIEWS_FUNCTION }
+    }
+
+    /** `kotlin.collections.listOf(vararg elements: T)` */
+    val listOf: IrSimpleFunctionSymbol by lazy {
+      context.referenceFunctions(Identifiers.Callables.listOf).single { candidate ->
+        val regular = candidate.owner.parameters.filter { it.kind == IrParameterKind.Regular }
+        regular.size == 1 && regular[0].varargElementType != null
+      }
+    }
+
+    /** `ViewPropsDecoderRegistry.register(decoder)` */
+    val registerViewPropsDecoder: IrSimpleFunctionSymbol by lazy {
+      classes.viewPropsDecoderRegistry.functions.single { it.owner.name == Identifiers.Names.REGISTER }
+    }
+
+    /** One of `ViewPropsInput`'s members, such as `nextTouched` or the reader `double`. */
+    fun viewPropsInput(name: Name): IrSimpleFunctionSymbol =
+      classes.viewPropsInput.functions.single { it.owner.name == name }
+
+    /** `PropsMask.set(index)` */
+    val propsMaskSet: IrSimpleFunctionSymbol by lazy {
+      classes.propsMask.functions.single { it.owner.name == Identifiers.Names.SET }
+    }
+
+    /** `Cloneable.clone(): Any` */
+    val clone: IrSimpleFunctionSymbol by lazy {
+      classes.cloneable.functions.single { it.owner.name == Identifiers.Names.CLONE }
     }
 
     /** `PromiseHandle.launch(type, buffered, block): Job` */

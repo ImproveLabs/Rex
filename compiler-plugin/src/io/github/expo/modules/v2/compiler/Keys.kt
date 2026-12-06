@@ -29,6 +29,16 @@ object ModuleDiscoveryOrigin : IrStatementOrigin {
 }
 
 /**
+ * Marks the `diff.changed(index)` the plugin puts where a `diff.changed(CardProps::title)` call was.
+ */
+object PropsDiffOrigin : IrStatementOrigin {
+  override val debugName: String
+    get() = "PROPS_DIFF"
+
+  override fun toString(): String = debugName
+}
+
+/**
  * Marks the `EventSupport.bind(...)` call the plugin wraps an `@Event` property's initializer in.
  * The property itself is the user's, so the call carries the mark that lets a box-test dump show
  * what the plugin changed.

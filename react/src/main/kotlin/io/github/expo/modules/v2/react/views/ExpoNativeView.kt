@@ -15,7 +15,12 @@ import io.github.expo.modules.v2.views.ViewPropsDecoder
  * ```kotlin
  * @ExpoView
  * class CardView(context: Context) : ExpoNativeView<CardProps>(context) {
- *   override fun didUpdateProps(diff: PropsDiff<CardProps>) { ... }
+ *   override fun didUpdateProps(diff: PropsDiff<CardProps>) {
+ *     // The compiler plugin turns a lambda that only reads a prop into the prop's index.
+ *     if (diff.changed { title }) {
+ *       titleView.text = diff.newProps.title
+ *     }
+ *   }
  * }
  * ```
  */

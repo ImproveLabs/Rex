@@ -8,6 +8,7 @@ import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeCodesWriter
 import java.nio.BufferOverflowException
+import kotlin.reflect.KProperty1
 
 class ViewPropSpec(
   val name: String,
@@ -274,6 +275,30 @@ class PropsDiff<P : Any>(
 
   fun changed(index: Int): Boolean = index in changedProps
 
+  /**
+   * Whether [prop] changed, for example `diff.changed(CardProps::title)`.
+   *
+   * The compiler plugin turns a call with a property reference into [changed] with the prop's index,
+   * so it costs one bit test. A call it can't resolve, such as one whose props class is in another
+   * module or whose reference is in a variable, finds the prop by name at run time.
+   */
+  fun changed(prop: KProperty1<P, *>): Boolean = changed(prop.name)
+
+  /**
+   * Whether the prop that [prop] reads changed, for example `diff.changed { title }`.
+   *
+   * The compiler plugin turns a lambda that only reads one prop into [changed] with the prop's index,
+   * so the lambda is never created or called. Any other lambda is called on the old and the new props,
+   * and the results are compared with `==`: one that does more, such as `{ title.length }`, one held
+   * in a variable, or one that reads a props class from another module. On a view's first update it
+   * is always true.
+   */
+  fun changed(prop: P.() -> Any?): Boolean {
+    val oldProps = old?.props ?: return true
+    return oldProps.prop() != newProps.prop()
+  }
+
+  /** Whether the prop named [name] changed. Prefer the property reference overload, which needs no lookup. */
   fun changed(name: String): Boolean {
     val index = new.decoder.indexOf(name)
     require(index >= 0) { "No prop named '$name'" }

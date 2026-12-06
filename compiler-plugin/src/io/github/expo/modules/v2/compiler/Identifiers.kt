@@ -200,6 +200,7 @@ object Identifiers {
     val ViewPropSpec = classId(Packages.VIEWS, "ViewPropSpec")
     val ViewPropsInput = classId(Packages.VIEWS, "ViewPropsInput")
     val PropsMask = classId(Packages.VIEWS, "PropsMask")
+    val PropsDiff = classId(Packages.VIEWS, "PropsDiff")
     val NativeView = classId(Packages.VIEWS, "NativeView")
     val ViewType = classId(Packages.VIEWS, "ViewType")
 
@@ -258,6 +259,7 @@ object Identifiers {
     val CHANGED_MASK = Name.identifier("changedMask")
     val APPLY_TOUCHED = Name.identifier("applyTouched")
     val APPLY_TOUCHED_HELPER = Name.identifier("applyTouched\$ExpoModulesV2")
+    val CHANGED = Name.identifier("changed")
     val CHANGED_MASK_HELPER = Name.identifier("changedMask\$ExpoModulesV2")
     val DEFAULTS_FIELD = Name.identifier("defaults\$ExpoModulesV2")
     val NEXT_TOUCHED = Name.identifier("nextTouched")

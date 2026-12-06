@@ -27,6 +27,7 @@ class ExpoModulesV2IrGenerationExtension(
     visitors.forEach(moduleFragment::acceptChildrenVoid)
 
     val transformers = listOf(
+      PropsDiffIrTransformer(pluginContext),
       ModuleDiscoveryIrTransformer(
         context = pluginContext,
         symbols = symbols,

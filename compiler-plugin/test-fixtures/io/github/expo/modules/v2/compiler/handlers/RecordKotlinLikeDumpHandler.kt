@@ -2,6 +2,7 @@ package io.github.expo.modules.v2.compiler.handlers
 
 import io.github.expo.modules.v2.compiler.EventBindingOrigin
 import io.github.expo.modules.v2.compiler.ModuleDiscoveryOrigin
+import io.github.expo.modules.v2.compiler.PropsDiffOrigin
 import io.github.expo.modules.v2.compiler.services.ExpoTestDirectives
 import io.github.expo.modules.v2.compiler.services.ExpoTestDirectives.DUMP_GENERATED
 import org.jetbrains.kotlin.ir.IrElement
@@ -152,7 +153,8 @@ private fun IrDeclaration.isEventBinding(): Boolean {
 
 /**
  * Whether this declaration's body holds the `listOf(...)` or `mapOf(...)` the plugin put where a
- * `discoveredExpoModules()` or `discoveredExpoPackages()` call was. The call is the user's, so the
+ * `discoveredExpoModules()` or `discoveredExpoPackages()` call was, or the `diff.changed(index)` it
+ * put where a `diff.changed(CardProps::title)` call was. The call is the user's, so the
  * marked replacement is the only trace of the plugin; the whole declaration prints so the dump shows
  * it in place.
  */
@@ -166,7 +168,7 @@ private fun IrDeclaration.callsDiscoveredModules(): Boolean {
       if (found) return
       // Nested classes are printed on their own; their bodies do not make this one print.
       if (element is IrClass) return
-      if (element is IrCall && element.origin == ModuleDiscoveryOrigin) {
+      if (element is IrCall && (element.origin == ModuleDiscoveryOrigin || element.origin == PropsDiffOrigin)) {
         found = true
         return
       }

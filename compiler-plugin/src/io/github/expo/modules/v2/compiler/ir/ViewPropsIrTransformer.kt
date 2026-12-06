@@ -145,13 +145,7 @@ class ViewPropsIrTransformer(
   }
 
   private fun propsOf(propsClass: IrClass): List<Prop> =
-    propsClass.declarations
-      .filterIsInstance<IrProperty>()
-      .filter { !it.isFakeOverride && !it.isDelegated }
-      .mapNotNull { property ->
-        property.backingField?.takeIf { !it.isStatic }?.let { property to it }
-      }
-      .mapIndexed { index, (property, field) -> planProp(index, property, field) }
+    propsClass.viewProps().mapIndexed { index, (property, field) -> planProp(index, property, field) }
 
   private fun planProp(index: Int, property: IrProperty, field: IrField): Prop {
     val type = field.type
@@ -519,3 +513,15 @@ class ViewPropsIrTransformer(
     )
   }
 }
+
+/**
+ * The props of a `@ViewProps` class, in index order: its own properties with a backing field. The
+ * decoder and `PropsDiffIrTransformer` both index the props by this list, so they agree.
+ */
+internal fun IrClass.viewProps(): List<Pair<IrProperty, IrField>> =
+  declarations
+    .filterIsInstance<IrProperty>()
+    .filter { !it.isFakeOverride && !it.isDelegated }
+    .mapNotNull { property ->
+      property.backingField?.takeIf { !it.isStatic }?.let { property to it }
+    }

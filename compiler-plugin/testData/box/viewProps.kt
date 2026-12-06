@@ -5,8 +5,10 @@ package io.github.expo.modules.v2.testdata
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.ViewProps
 import io.github.expo.modules.v2.views.PropsMask
+import io.github.expo.modules.v2.views.ViewPropsStage
 import io.github.expo.modules.v2.views.viewPropsDecoderFor
 import java.lang.reflect.Modifier
+import kotlin.reflect.KProperty1
 import kotlin.time.Duration
 
 @Record
@@ -40,6 +42,54 @@ data class WithCompanion(val size: Int = 1) {
     companion object {
         const val UNIT = "dp"
     }
+}
+
+/**
+ * `diff.changed(CardProps::title)` becomes `diff.changed(0)`. A reference held in a variable is not
+ * rewritten, and the call finds the prop by name.
+ */
+fun diffByProperty(): String {
+    val decoder = viewPropsDecoderFor<CardProps>()
+    val mounted = decoder.mount(ViewPropsStage.put(CardProps()), null)?.new ?: return "Fail: nothing mounted"
+    val diff = decoder.mount(ViewPropsStage.put(CardProps(title = "Other")), mounted)
+        ?: return "Fail: no diff for a changed title"
+
+    if (!diff.changed(CardProps::title)) return "Fail: title did not change"
+    if (diff.changed(CardProps::radius)) return "Fail: radius changed"
+    if (diff.changed(CardProps::delay)) return "Fail: delay changed"
+
+    val held: KProperty1<CardProps, *> = CardProps::title
+    if (!diff.changed(held)) return "Fail: title did not change by a held reference"
+
+    return "OK"
+}
+
+/**
+ * `diff.changed { title }` becomes `diff.changed(0)`. Any other lambda is called on the old and the
+ * new props, and the results are compared.
+ */
+fun diffByLambda(): String {
+    val decoder = viewPropsDecoderFor<CardProps>()
+    val initial = decoder.mount(ViewPropsStage.put(CardProps()), null) ?: return "Fail: nothing mounted"
+    if (!initial.changed { radius }) return "Fail: radius not changed on the first update"
+    if (!initial.changed { title.length }) return "Fail: a derived value not changed on the first update"
+
+    // As long as "Untitled", so a lambda that reads the length sees no change.
+    val diff = decoder.mount(ViewPropsStage.put(CardProps(title = "Renamed!")), initial.new)
+        ?: return "Fail: no diff for a changed title"
+
+    if (!diff.changed { title }) return "Fail: title did not change"
+    if (diff.changed { radius }) return "Fail: radius changed"
+    if (diff.changed { delay }) return "Fail: delay changed"
+    if (diff.changed { shadow }) return "Fail: shadow changed"
+
+    // Not rewritten: a derived value, a computed property and a held lambda are compared by value.
+    if (diff.changed { title.length }) return "Fail: the title length changed"
+    if (!diff.changed { label }) return "Fail: label did not change"
+    val held: CardProps.() -> Any? = { title }
+    if (!diff.changed(held)) return "Fail: title did not change by a held lambda"
+
+    return "OK"
 }
 
 fun box(): String {
@@ -84,6 +134,9 @@ fun box(): String {
     if (other.props.map { it.name } != listOf("size")) return "Fail: WithCompanion props are ${other.props}"
     if (other.defaults() != WithCompanion()) return "Fail: WithCompanion defaults are ${other.defaults()}"
     if (WithCompanion.UNIT != "dp") return "Fail: the user's companion lost its members"
+
+    diffByProperty().let { if (it != "OK") return it }
+    diffByLambda().let { if (it != "OK") return it }
 
     return "OK"
 }

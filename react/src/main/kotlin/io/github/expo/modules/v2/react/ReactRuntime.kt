@@ -71,21 +71,35 @@ class ReactRuntime private constructor(
       globalName: String = DEFAULT_GLOBAL_NAME,
       context: ReactExpoContext? = null,
     ): ReactRuntime {
-      require(context == null || context.reactContext === reactContext) {
-        "The ReactExpoContext wraps a different ReactApplicationContext than the one to attach to"
-      }
-
       val holder = requireNotNull(reactContext.javaScriptContextHolder) {
         "ReactContext.javaScriptContextHolder is null - there is no jsi::Runtime to attach to"
       }
       val pointer = holder.get()
       require(pointer != 0L) { "ReactContext.javaScriptContextHolder holds a null runtime" }
+      return attach(reactContext, pointer, globalName, context)
+    }
+
+    /**
+     * Like [attach], for the `jsi::Runtime` at [runtimePointer] - as an [ExpoBindingsInstaller] gets
+     * it, on the JS thread before the bundle runs, when `ReactContext.javaScriptContextHolder` may not
+     * be set yet.
+     */
+    fun attach(
+      reactContext: ReactApplicationContext,
+      runtimePointer: Long,
+      globalName: String = DEFAULT_GLOBAL_NAME,
+      context: ReactExpoContext? = null,
+    ): ReactRuntime {
+      require(context == null || context.reactContext === reactContext) {
+        "The ReactExpoContext wraps a different ReactApplicationContext than the one to attach to"
+      }
+      require(runtimePointer != 0L) { "A null jsi::Runtime cannot be attached to" }
 
       val scheduler = ReactJSScheduler(reactContext)
       val runtime = ReactRuntime(
         context = context ?: ReactExpoContext(reactContext),
         ownsContext = context == null,
-        jsRuntimePointer = pointer,
+        jsRuntimePointer = runtimePointer,
         asyncContext = AsyncContext(scheduler),
         globalName = globalName,
       )

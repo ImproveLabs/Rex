@@ -47,6 +47,7 @@ public struct ProvidedMacro {
         type: ExpoViewMacro.self,
         conformances: ["AnyNativeUIKitView", "AnyNativeSwiftUIView"]
       ),
+      ProvidedMacro(name: "ViewState", type: ViewStateMacro.self),
       ProvidedMacro(name: "_MutexStored", type: MutexStoredMacro.self),
     ]
   }

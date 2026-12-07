@@ -31,6 +31,9 @@ final class SurfaceVisitor: SyntaxVisitor {
   /// The `@ViewProps` structs, which `ExportedSurface.joiningViewProps(_:)` copies into the views once
   /// every file has been walked.
   private(set) var viewProps: [ViewPropsDeclaration] = []
+  /// The `@ViewState` classes, which `ExportedSurface.joiningViewStates(_:)` copies into the SwiftUI views
+  /// once every file has been walked.
+  private(set) var viewStates: [ViewStateDeclaration] = []
   /// The `@Event` members declared in `extension` blocks, which
   /// `ExportedSurface.joiningExtensionEvents(_:)` attaches to their target types once every file has
   /// been walked.
@@ -212,6 +215,22 @@ final class SurfaceVisitor: SyntaxVisitor {
       return
     }
 
+    // `@ViewState` comes before `@SharedObject`/`@JSClass`, matching how the macros treat a conflict.
+    if node.is(ClassDeclSyntax.self),
+      attributes.firstAttribute(named: DetectedMacro.viewState.rawValue) != nil
+    {
+      let aliases = TupleTypeAliases(in: members, scope: qualified)
+      viewStates.append(
+        ViewStateDeclaration(
+          name: qualified,
+          functions: collectViewFunctions(members).map(aliases.resolving),
+          properties: collectViewProperties(members).map(aliases.resolving),
+          platforms: platforms
+        )
+      )
+      return
+    }
+
     // `@SharedObject` comes first: it reports a class that has both macros, and `@JSClass` adds nothing to it.
     let sharedObjectAttribute =
       node.is(ClassDeclSyntax.self) ? attributes.firstAttribute(named: DetectedMacro.sharedObject.rawValue) : nil
@@ -219,14 +238,11 @@ final class SurfaceVisitor: SyntaxVisitor {
       node.is(ClassDeclSyntax.self) ? attributes.firstAttribute(named: DetectedMacro.jsClass.rawValue) : nil
     if let attribute = sharedObjectAttribute ?? jsClassAttribute {
       let isSharedObject = sharedObjectAttribute != nil
-      let isViewState = isSharedObject && inheritsFromViewState(node)
       let isMainActorClass = isSharedObject && isMainActorSharedObjectClass(node)
       let aliases = TupleTypeAliases(in: members, scope: qualified)
       var (functions, properties, events, initializer) = collectJSMembers(
         members,
-        allowsTypeLevel: !isViewState,
-        allowsInitializer: !isViewState,
-        allowsEvents: !isViewState,
+        allowsTypeLevel: true,
         isSharedObject: isSharedObject,
         isMainActorClass: isMainActorClass
       )
@@ -291,8 +307,8 @@ final class SurfaceVisitor: SyntaxVisitor {
       }
       let stateType = node.is(StructDeclSyntax.self) && genericArgs.count == 2 ? genericArgs[1] : nil
       // `props` and `events` are filled in by `ExportedSurface.joiningViewProps(_:)`, since the
-      // `@ViewProps` struct can be declared in another file. For a SwiftUI view with a `ViewState`
-      // subclass, `functions` and `properties` are filled in by `ExportedSurface.joiningViewStates(through:)`.
+      // `@ViewProps` struct can be declared in another file. For a SwiftUI view with a `@ViewState`
+      // class, `functions` and `properties` are filled in by `ExportedSurface.joiningViewStates(_:)`.
       views.append(
         ExportedView(
           name: qualified,
@@ -346,8 +362,6 @@ final class SurfaceVisitor: SyntaxVisitor {
   private func collectJSMembers(
     _ members: MemberBlockItemListSyntax,
     allowsTypeLevel: Bool,
-    allowsInitializer: Bool = true,
-    allowsEvents: Bool = true,
     isSharedObject: Bool = false,
     isMainActorClass: Bool = false
   ) -> (
@@ -369,8 +383,7 @@ final class SurfaceVisitor: SyntaxVisitor {
         continue
       }
 
-      if allowsEvents,
-        let varDecl = decl.as(VariableDeclSyntax.self),
+      if let varDecl = decl.as(VariableDeclSyntax.self),
         varDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) == nil,
         let attribute = varDecl.attributes.firstAttribute(named: DetectedMacro.event.rawValue)
       {
@@ -384,8 +397,7 @@ final class SurfaceVisitor: SyntaxVisitor {
         continue
       }
 
-      if allowsInitializer,
-        let initDecl = decl.as(InitializerDeclSyntax.self),
+      if let initDecl = decl.as(InitializerDeclSyntax.self),
         initDecl.attributes.firstAttribute(named: DetectedMacro.js.rawValue) != nil
       {
         // Failable, async, generic, and `@MainActor` `@SharedObject` initializers are rejected by `@JS`
@@ -1215,13 +1227,9 @@ private func sharedRefSuperclass(of node: some DeclGroupSyntax) -> ExportedShare
 /// the inheritance clause is read, since Swift requires the superclass to come first. It may also be
 /// another protocol, which then names no scanned class.
 private func declaredSuperclass(of node: some DeclGroupSyntax) -> String? {
-  guard let type = node.inheritanceClause?.inheritedTypes.first?.type else {
-    return nil
-  }
-  if isViewStateType(type) {
-    return nil
-  }
-  guard let spelling = spellingWithoutGenericArguments(of: type) else {
+  guard let type = node.inheritanceClause?.inheritedTypes.first?.type,
+    let spelling = spellingWithoutGenericArguments(of: type)
+  else {
     return nil
   }
   let name = spelling.split(separator: ".").last.map(String.init) ?? spelling
@@ -1229,37 +1237,9 @@ private func declaredSuperclass(of node: some DeclGroupSyntax) -> String? {
 }
 
 /// The names that end the JavaScript class chain when a class names one of them first in its clause.
-/// `ViewState<...>` is checked separately via `isViewStateType(_:)` so a non-generic `ViewState` isn't
-/// treated as a shared object base.
 private let chainBaseNames: Set<String> = [
   "SharedObject", "SharedRef", "AnySharedObject", "AnyJavaScriptClass", "Sendable",
 ]
-
-/// True when `type` spells `ViewState<...>` or `ExpoModulesCore.ViewState<...>` with a generic
-/// argument clause. Mirrors `inheritsFromViewState(_:)` in the macros.
-private func isViewStateType(_ type: TypeSyntax) -> Bool {
-  let unwrapped = unwrappedInheritedType(type)
-  if let composition = unwrapped.as(CompositionTypeSyntax.self) {
-    return composition.elements.contains { isViewStateType($0.type) }
-  }
-  if let identifier = unwrapped.as(IdentifierTypeSyntax.self) {
-    return identifier.name.identifierName == "ViewState" && identifier.genericArgumentClause != nil
-  }
-  if let member = unwrapped.as(MemberTypeSyntax.self),
-    member.baseType.as(IdentifierTypeSyntax.self)?.name.identifierName == "ExpoModulesCore"
-  {
-    return member.name.identifierName == "ViewState" && member.genericArgumentClause != nil
-  }
-  return false
-}
-
-/// True when the class's inheritance clause names `ViewState<...>` or `ExpoModulesCore.ViewState<...>`.
-private func inheritsFromViewState(_ node: some DeclGroupSyntax) -> Bool {
-  guard let inherited = node.inheritanceClause?.inheritedTypes else {
-    return false
-  }
-  return inherited.contains { isViewStateType($0.type) }
-}
 
 /// A simple or qualified type name as written, without backticks or generic arguments, or `nil` for any
 /// other kind of type. Unwraps leading attributes and single-element parentheses.

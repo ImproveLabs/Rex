@@ -280,12 +280,13 @@ extension ExportedSurface {
       },
       // The props and events are written in a `@ViewProps` struct, so their refs are looked up from it.
       // `joiningViewProps(_:)` runs first and sets the `scope` of each one to the qualified name of its
-      // struct, which is the view's `propsType` or a struct that it extends. The functions and properties are
-      // written in the view, so their refs are looked up from it, as for a module.
+      // struct, which is the view's `propsType` or a struct that it extends. Similarly, `joiningViewStates(_:)`
+      // sets the `scope` of functions and properties copied from a `@ViewState` class, while members declared
+      // directly on a UIKit view look up refs from `view.name`.
       views: views.map { view in
         var resolved = view
-        resolved.functions = view.functions.map { $0.resolvingRefs(using: index, in: view.name) }
-        resolved.properties = view.properties.map { $0.resolvingRefs(using: index, in: view.name) }
+        resolved.functions = view.functions.map { $0.resolvingRefs(using: index, in: $0.scope ?? view.name) }
+        resolved.properties = view.properties.map { $0.resolvingRefs(using: index, in: $0.scope ?? view.name) }
         resolved.props = view.props?.map { prop in
           var resolvedProp = prop
           resolvedProp.type = prop.type.resolvingRefs(using: index, in: prop.scope ?? view.propsType)
@@ -340,16 +341,17 @@ extension ExportedSurface {
     )
   }
 
-  /// This surface with the instance `@JS` functions and properties of each stateful SwiftUI view's
-  /// `ViewState` `@SharedObject` class copied into the view. Runs after `resolvingRefs()` and
-  /// `mergingInheritedMembers(through:)`, so each state class already carries its inherited prototype
-  /// members with refs resolved in their declaring scope. Resolves through `plainClasses` too, so a
-  /// state subclass without `@SharedObject` inherits the members of its nearest `@SharedObject`
-  /// superclass, matching `StateType._jsClassType` at run time. Static members are left out because
-  /// core's `_decorateView` installs only the prototype chain on the view's members object.
-  func joiningViewStates(through plainClasses: [PlainClassDeclaration]) -> ExportedSurface {
-    let resolver = SuperclassResolver(surface: self, plainClasses: plainClasses)
-    let sharedObjectsByName = Dictionary(grouping: sharedObjects, by: \.name)
+  /// This surface with the `@JS` functions and properties of each stateful SwiftUI view's `@ViewState`
+  /// class copied into the view. Runs before `resolvingRefs()`, setting each member's `scope` to the
+  /// qualified name of its state class so refs resolve in the state class's scope.
+  ///
+  /// A state class declared more than once, in `#if` branches, contributes the members of each
+  /// declaration whose platforms overlap the platforms of the view, as a `@ViewProps` struct does.
+  func joiningViewStates(_ declarations: [ViewStateDeclaration]) -> ExportedSurface {
+    guard !declarations.isEmpty else {
+      return self
+    }
+    let entries = Dictionary(grouping: declarations, by: \.name)
     return ExportedSurface(
       modules: modules,
       sharedObjects: sharedObjects,
@@ -358,45 +360,25 @@ extension ExportedSurface {
       enums: enums,
       unions: unions,
       views: views.map { view in
-        guard view.stateTypeLookupName != nil else {
+        let platforms = Set(view.platforms.map(\.name))
+        guard let name = view.stateTypeLookupName,
+          let variants = scopedLookup(name, in: view.name, entries: entries)?.filter({ declaration in
+            declaration.platforms.contains { platforms.contains($0.name) }
+          }),
+          !variants.isEmpty
+        else {
           return view
         }
-        let groups = resolver.stateClassResolutions(of: view)
-        let limitsPlatforms = groups.count > 1
-        var functions: [ExportedFunction] = []
-        var properties: [ExportedProperty] = []
-        for group in groups {
-          guard case .jsClass(let name, _) = group.target else {
-            continue
-          }
-          let groupPlatforms = Set(group.platforms)
-          let matching = (sharedObjectsByName[name] ?? []).filter { stateClass in
-            stateClass.platforms.contains { groupPlatforms.contains($0.name) }
-          }
-          for stateClass in matching {
-            for function in stateClass.functions where !function.isStatic {
-              var copy = function
-              copy.inheritedFrom = nil
-              if limitsPlatforms {
-                copy.platforms = copy.platforms.filter { groupPlatforms.contains($0.name) }
-                if copy.platforms.isEmpty {
-                  continue
-                }
-              }
-              functions.append(copy)
-            }
-            for property in stateClass.properties where !property.isStatic {
-              var copy = property
-              copy.inheritedFrom = nil
-              if limitsPlatforms {
-                copy.platforms = copy.platforms.filter { groupPlatforms.contains($0.name) }
-                if copy.platforms.isEmpty {
-                  continue
-                }
-              }
-              properties.append(copy)
-            }
-          }
+        let stateName = variants[0].name
+        let functions = variants.flatMap(\.functions).map { function in
+          var scoped = function
+          scoped.scope = stateName
+          return scoped
+        }
+        let properties = variants.flatMap(\.properties).map { property in
+          var scoped = property
+          scoped.scope = stateName
+          return scoped
         }
         guard !functions.isEmpty || !properties.isEmpty else {
           return view

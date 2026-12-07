@@ -1494,7 +1494,7 @@ struct ExpoViewMemberTests {
       diagnostics: [
         DiagnosticSpec(
           message:
-            "A @JS member of the SwiftUI view 'SliderView' isn't bound to JavaScript: a SwiftUI view struct is recreated on each update, so put @JS members on a @MainActor @SharedObject subclass of 'ViewState' and bind it with '@ExpoView<Props, State>'",
+            "A @JS member of the SwiftUI view 'SliderView' isn't bound to JavaScript: a SwiftUI view struct is recreated on each update, so put @JS members on a @ViewState subclass of 'ViewState' and bind it with '@ExpoView<Props, State>'",
           line: 3,
           column: 3
         )

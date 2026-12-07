@@ -42,9 +42,6 @@ public struct JSMacro: PeerMacro {
     in context: some MacroExpansionContext
   ) throws -> [DeclSyntax] {
     diagnosePlacement(of: node, on: declaration, in: context)
-    if isDisallowedViewStateMember(declaration, in: context) {
-      return []
-    }
     if let genericParameterClause = jsGenericParameterClause(of: declaration) {
       context.diagnose(
         Diagnostic(
@@ -99,7 +96,7 @@ public struct JSMacro: PeerMacro {
     }
     diagnoseFreeFormTypes(in: declaration, in: context)
     diagnoseClosureTypes(in: declaration, in: context)
-    if isInUIKitViewClass(context) {
+    if isInViewMemberClass(context) {
       diagnoseViewFunction(of: node, on: declaration, in: context)
     } else {
       diagnoseConcurrentOption(of: node, on: declaration, in: context)
@@ -206,16 +203,16 @@ internal func returnsJavaScriptThreadBoundType(_ funcDecl: FunctionDeclSyntax) -
   return firstJavaScriptThreadBoundType(in: returnType) != nil
 }
 
-/// True when the member is declared directly in an `@ExpoModule`, `@SharedObject`, `@JSClass` or
-/// `@ExpoView` class, whose macro binds it.
+/// True when the member is declared directly in an `@ExpoModule`, `@SharedObject`, `@JSClass`, `@ExpoView`,
+/// or `@ViewState` class, whose macro binds it.
 private func isInBindingClass(_ context: some MacroExpansionContext) -> Bool {
-  return isBindingClass(context.lexicalContext.first) || isInUIKitViewClass(context)
+  return isBindingClass(context.lexicalContext.first) || isInViewMemberClass(context)
 }
 
-/// True when the member is declared directly in an `@ExpoView` class, a UIKit view, whose macro binds its
-/// `@JS` functions as view functions.
-private func isInUIKitViewClass(_ context: some MacroExpansionContext) -> Bool {
-  return isUIKitViewClass(context.lexicalContext.first)
+/// True when the member is declared directly in an `@ExpoView` class or `@ViewState` class, whose macro
+/// binds its `@JS` members as view members.
+private func isInViewMemberClass(_ context: some MacroExpansionContext) -> Bool {
+  return isViewMemberClass(context.lexicalContext.first)
 }
 
 /// The enclosing `@SharedObject` class when the member is declared directly inside one, or `nil`.
@@ -228,32 +225,12 @@ private func enclosingSharedObjectClass(_ context: some MacroExpansionContext) -
   return classDecl
 }
 
-/// True when `declaration` is a `static`/`class` member or initializer directly inside a `@SharedObject`
-/// subclass of `ViewState<...>`, which `diagnosePlacement` already rejects and `JSClassExpansion` omits.
-private func isDisallowedViewStateMember(
-  _ declaration: some DeclSyntaxProtocol,
-  in context: some MacroExpansionContext
-) -> Bool {
-  guard let classDecl = enclosingSharedObjectClass(context), inheritsFromViewState(classDecl) else {
-    return false
-  }
-  if declaration.is(InitializerDeclSyntax.self) {
-    return true
-  }
-  if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
-    return true
-  }
-  return false
-}
-
 /// True when `funcDecl` is directly inside a `@SharedObject` class and runs on `@MainActor`.
 private func isMainActorSharedObjectFunc(
   _ funcDecl: FunctionDeclSyntax,
   in context: some MacroExpansionContext
 ) -> Bool {
-  guard let classDecl = enclosingSharedObjectClass(context),
-    !isDisallowedViewStateMember(funcDecl, in: context)
-  else {
+  guard let classDecl = enclosingSharedObjectClass(context) else {
     return false
   }
   return isMainActorSharedObjectFunction(funcDecl, in: classDecl)
@@ -271,9 +248,7 @@ private func diagnoseMainActorSharedObjectMember(
   on declaration: some DeclSyntaxProtocol,
   in context: some MacroExpansionContext
 ) {
-  guard let classDecl = enclosingSharedObjectClass(context),
-    !isDisallowedViewStateMember(declaration, in: context)
-  else {
+  guard let classDecl = enclosingSharedObjectClass(context) else {
     return
   }
   if let varDecl = declaration.as(VariableDeclSyntax.self),
@@ -425,7 +400,7 @@ private func diagnosePlacement(
       Diagnostic(
         node: node,
         message: JSDiagnosticMessage(
-          "A @JS member of the SwiftUI view '\(structDecl.name.text)' isn't bound to JavaScript: a SwiftUI view struct is recreated on each update, so put @JS members on a @MainActor @SharedObject subclass of 'ViewState' and bind it with '@ExpoView<Props, State>'",
+          "A @JS member of the SwiftUI view '\(structDecl.name.text)' isn't bound to JavaScript: a SwiftUI view struct is recreated on each update, so put @JS members on a @ViewState subclass of 'ViewState' and bind it with '@ExpoView<Props, State>'",
           id: "js-swiftui-view-member",
           severity: .error
         )
@@ -433,13 +408,26 @@ private func diagnosePlacement(
     )
     return
   }
-  if isInUIKitViewClass(context) {
+  if isInViewMemberClass(context) {
     diagnoseViewMemberPlacement(of: node, on: declaration, in: context)
     return
   }
   if let enclosingType = context.lexicalContext.first, enclosingType.isProtocol(DeclGroupSyntax.self),
     !isInBindingClass(context)
   {
+    if let classDecl = enclosingType.as(ClassDeclSyntax.self), inheritsFromViewState(classDecl) {
+      context.diagnose(
+        Diagnostic(
+          node: node,
+          message: JSDiagnosticMessage(
+            "A @JS member of '\(classDecl.name.text)' isn't bound to JavaScript: add @ViewState to '\(classDecl.name.text)' to bind its @JS members onto the SwiftUI view ref",
+            id: "js-outside-binding-class",
+            severity: .error
+          )
+        )
+      )
+      return
+    }
     let typeName = enclosingType.asProtocol(NamedDeclSyntax.self).map { "'\($0.name.text)'" } ?? "this type"
     context.diagnose(
       Diagnostic(
@@ -496,56 +484,19 @@ private func diagnosePlacement(
     )
     return
   }
-  if let classDecl = enclosingSharedObjectClass(context), inheritsFromViewState(classDecl) {
-    if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers) {
-      context.diagnose(
-        Diagnostic(
-          node: node,
-          message: JSDiagnosticMessage(
-            "A @JS member of a 'ViewState' subclass can't be 'static' or 'class': a SwiftUI view binds only the instance members of its state onto the view ref. Make it an instance member, or move it to the module",
-            id: "js-viewstate-static-member",
-            severity: .error
-          )
-        )
-      )
-      return
-    }
-    if let initDecl = declaration.as(InitializerDeclSyntax.self) {
-      let jsAttribute = initDecl.attributes.firstAttribute(named: "JS") ?? node
-      let fixIts =
-        isSeparatedByNewlineFromNextOriginalToken(jsAttribute)
-        ? [
-          FixIt(
-            message: JSFixItMessage("Remove '@JS'", id: "js-remove-attribute"),
-            changes: removalChanges(of: jsAttribute)
-          )
-        ]
-        : []
-      context.diagnose(
-        Diagnostic(
-          node: node,
-          message: JSDiagnosticMessage(
-            "@JS on an initializer of a 'ViewState' subclass isn't bound to JavaScript: React creates the view's state with 'init()' when the view mounts, so JavaScript doesn't construct it. Remove @JS",
-            id: "js-viewstate-initializer",
-            severity: .error
-          ),
-          fixIts: fixIts
-        )
-      )
-    }
-  }
 }
 
-/// Reports a `@JS` member of an `@ExpoView` class that `@ExpoView` doesn't bind. It binds the instance functions,
-/// which JavaScript calls on the host instance of one mounted view and which return a promise when they run on the
-/// main actor, and the instance properties, which JavaScript reads and writes synchronously on the JavaScript thread
-/// (see `viewMembers(of:viewAttribute:in:)`). It also warns about a `nonisolated(unsafe)` stored
-/// property, which the view and JavaScript use without a lock.
+/// Reports a `@JS` member of an `@ExpoView` or `@ViewState` class that the macro doesn't bind. It binds the
+/// instance functions, which JavaScript calls on the host instance of one mounted view and which return a
+/// promise when they run on the main actor, and the instance properties, which JavaScript reads and writes
+/// synchronously on the JavaScript thread (see `viewMembers(of:macroName:viewAttribute:overridesBase:in:)`).
+/// It also warns about a `nonisolated(unsafe)` stored property, which the view and JavaScript use without a lock.
 private func diagnoseViewMemberPlacement(
   of node: AttributeSyntax,
   on declaration: some DeclSyntaxProtocol,
   in context: some MacroExpansionContext
 ) {
+  let macroName = isViewStateClass(context.lexicalContext.first) ? "@ViewState" : "@ExpoView"
   let message: String
   let id: String
   var severity = DiagnosticSeverity.error
@@ -581,10 +532,10 @@ private func diagnoseViewMemberPlacement(
         )
       ]
     } else if let problem = storedViewPropertyProblem(of: varDecl) {
-      (message, id, fixIts) = storedViewPropertyDiagnostic(for: problem, of: varDecl)
+      (message, id, fixIts) = storedViewPropertyDiagnostic(for: problem, of: varDecl, macroName: macroName)
     } else if let modifier = unsafeNonisolatedModifier(of: varDecl), let detail = modifier.detail {
       message =
-        "A stored @JS property of a view with 'nonisolated(unsafe)' has no lock: JavaScript reads and writes it on the JavaScript thread, and the view uses it on the main thread, so a data race can occur. Remove '(unsafe)', and @ExpoView keeps the value in a mutex"
+        "A stored @JS property of a view with 'nonisolated(unsafe)' has no lock: JavaScript reads and writes it on the JavaScript thread, and the view uses it on the main thread, so a data race can occur. Remove '(unsafe)', and \(macroName) keeps the value in a mutex"
       id = "js-view-unsafe-property"
       severity = .warning
       diagnosticNode = Syntax(modifier)
@@ -610,12 +561,14 @@ private func diagnoseViewMemberPlacement(
   )
 }
 
-/// The message, the id and the Fix-Its of the error for a stored property of a view that `@ExpoView` can't bind (see
-/// `storedViewPropertyProblem(of:)`). A property that is neither `nonisolated` nor `@JavaScriptActor` gets a Fix-It
-/// for each one, but the one for `nonisolated` only when the mutex can keep the property.
+/// The message, the id and the Fix-Its of the error for a stored property of a view that `@ExpoView` or
+/// `@ViewState` can't bind (see `storedViewPropertyProblem(of:)`). A property that is neither `nonisolated`
+/// nor `@JavaScriptActor` gets a Fix-It for each one, but the one for `nonisolated` only when the mutex can
+/// keep the property.
 private func storedViewPropertyDiagnostic(
   for problem: StoredViewPropertyProblem,
-  of varDecl: VariableDeclSyntax
+  of varDecl: VariableDeclSyntax,
+  macroName: String
 ) -> (message: String, id: String, fixIts: [FixIt]) {
   switch problem {
   case .missingIsolation:
@@ -631,25 +584,25 @@ private func storedViewPropertyDiagnostic(
     )
   case .storage(.moreThanOneProperty):
     return (
-      "Declare each 'nonisolated' stored @JS property of a view on its own: @ExpoView keeps the value of each one in its own mutex",
+      "Declare each 'nonisolated' stored @JS property of a view on its own: \(macroName) keeps the value of each one in its own mutex",
       "js-view-nonisolated-property-count",
       []
     )
   case .storage(.referenceOwnership):
     return (
-      "A 'nonisolated' stored @JS property of a view can't be 'weak' or 'unowned': @ExpoView keeps its value in a mutex, which would keep a strong reference. Make the reference strong, or isolate the property to '@JavaScriptActor' instead of 'nonisolated'",
+      "A 'nonisolated' stored @JS property of a view can't be 'weak' or 'unowned': \(macroName) keeps its value in a mutex, which would keep a strong reference. Make the reference strong, or isolate the property to '@JavaScriptActor' instead of 'nonisolated'",
       "js-view-nonisolated-property-ownership",
       []
     )
   case .storage(.observers):
     return (
-      "A 'nonisolated' stored @JS property of a view can't have 'willSet' or 'didSet': @ExpoView keeps its value in a mutex, and the accessors of the mutex don't call observers. Remove them, or use a computed property that reads and writes a 'Mutex'",
+      "A 'nonisolated' stored @JS property of a view can't have 'willSet' or 'didSet': \(macroName) keeps its value in a mutex, and the accessors of the mutex don't call observers. Remove them, or use a computed property that reads and writes a 'Mutex'",
       "js-view-nonisolated-property-observers",
       []
     )
   case .storage(.missingType):
     return (
-      "A 'nonisolated' stored @JS property of a view needs a type annotation, such as ': Double': @ExpoView keeps its value in a mutex of that type, and it can read the type only from an annotation or a literal initial value",
+      "A 'nonisolated' stored @JS property of a view needs a type annotation, such as ': Double': \(macroName) keeps its value in a mutex of that type, and it can read the type only from an annotation or a literal initial value",
       "js-view-nonisolated-property-type",
       []
     )

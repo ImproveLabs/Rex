@@ -40,6 +40,13 @@ public struct SharedObjectMacro: MemberMacro {
     guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
       throw MacroExpansionErrorMessage("@SharedObject can only be applied to a class")
     }
+    // `@ViewState` reports the conflict when both macros are present, so this macro adds nothing.
+    if classDecl.attributes.firstAttribute(named: "ViewState") != nil {
+      return []
+    }
+    if inheritsFromViewState(classDecl) {
+      throw DiagnosticsError(diagnostics: [viewStateSuperclassDiagnostic(for: node)])
+    }
     // `@JSClass` adds nothing to a class with this macro, so this one reports the class.
     if let jsClassAttribute = classDecl.attributes.firstAttribute(named: "JSClass") {
       throw DiagnosticsError(diagnostics: [bothMacrosDiagnostic(for: jsClassAttribute)])
@@ -59,30 +66,20 @@ public struct SharedObjectMacro: MemberMacro {
     if classDecl.inheritanceClause == nil {
       throw DiagnosticsError(diagnostics: [missingBaseClassDiagnostic(for: classDecl)])
     }
-    if inheritsFromViewState(classDecl),
-      !classDecl.attributes.contains(where: isMainActorAttribute)
-    {
-      throw DiagnosticsError(diagnostics: [missingMainActorDiagnostic(for: classDecl)])
-    }
     let typeName = classDecl.name.text
 
-    // A superclass other than `SharedObject`, `SharedRef`, or `ViewState<...>` may be another
-    // `@SharedObject` class, whose JavaScript class is up the prototype chain of this class's prototype
-    // and constructor.
+    // A superclass other than `SharedObject` or `SharedRef` may be another `@SharedObject` class, whose
+    // JavaScript class is up the prototype chain of this class's prototype and constructor.
     //
-    // A synchronous instance binding recovers its receiver with `native(from:in:as:)`, which reads the
-    // native state that pairs a shared object with its JavaScript object, or resolves a mounted SwiftUI
-    // view's `ViewState` from `__nativeTag` when called on a React host instance. Instance `@MainActor`
-    // functions use `SharedObject.reference(from:in:as:)` instead so a view state is resolved after
-    // hopping to the main actor.
+    // An instance binding recovers its receiver with `native(from:as:)`, which reads the native state
+    // that pairs a shared object with its JavaScript object.
     let expansion = JSClassExpansion(
       classDecl: classDecl,
       macroAttribute: node,
       macroName: "@SharedObject",
       instanceUnwrapStatement:
-        "let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: \(typeName).self)",
-      mayInheritJSMembers:
-        !inheritsFromAny(classDecl, names: ["SharedObject", "SharedRef"]) && !inheritsFromViewState(classDecl),
+        "let _self = try SharedObject.native(from: this.asObject(in: runtime), as: \(typeName).self)",
+      mayInheritJSMembers: !inheritsFromAny(classDecl, names: ["SharedObject", "SharedRef"]),
       // A shared object always has a `SharedObject` superclass, which implements the hooks.
       isRoot: false,
       // Core creates the JavaScript object of a shared object that native code returns.
@@ -100,7 +97,12 @@ extension SharedObjectMacro: MemberAttributeMacro {
     providingAttributesFor member: some DeclSyntaxProtocol,
     in context: some MacroExpansionContext
   ) throws -> [AttributeSyntax] {
-    JSClassExpansion.memberAttributes(for: member, enclosedBy: declaration)
+    if let classDecl = declaration.as(ClassDeclSyntax.self),
+      classDecl.attributes.firstAttribute(named: "ViewState") != nil || inheritsFromViewState(classDecl)
+    {
+      return []
+    }
+    return JSClassExpansion.memberAttributes(for: member, enclosedBy: declaration)
   }
 }
 
@@ -112,6 +114,11 @@ extension SharedObjectMacro: ExtensionMacro {
     conformingTo protocols: [TypeSyntax],
     in context: some MacroExpansionContext
   ) throws -> [ExtensionDeclSyntax] {
+    if let classDecl = declaration.as(ClassDeclSyntax.self),
+      classDecl.attributes.firstAttribute(named: "ViewState") != nil || inheritsFromViewState(classDecl)
+    {
+      return []
+    }
     var extensions: [ExtensionDeclSyntax] = []
     if let conformance = anySharedObjectExtension(for: type, of: declaration, conformingTo: protocols) {
       extensions.append(conformance)
@@ -143,7 +150,6 @@ private func anySharedObjectExtension(
   guard protocols.contains(where: { $0.trimmedDescription == "AnySharedObject" }),
     let classDecl = declaration.as(ClassDeclSyntax.self),
     !inheritsFromAny(classDecl, names: ["SharedObject", "SharedRef"]),
-    !inheritsFromViewState(classDecl),
     !inheritsProtocol(named: "AnySharedObject", in: classDecl)
   else {
     return nil
@@ -182,50 +188,40 @@ private func missingBaseClassDiagnostic(for classDecl: ClassDeclSyntax) -> Diagn
   )
 }
 
-/// The error for a `@SharedObject` subclass of `ViewState` that doesn't spell out `@MainActor`, with a
-/// fix-it that adds `@MainActor` to the class declaration. Macros see only the syntax tree, so explicit
-/// `@MainActor` makes the class's isolation visible to tools and readers alike.
-private func missingMainActorDiagnostic(for classDecl: ClassDeclSyntax) -> Diagnostic {
-  let name = classDecl.name
-  let position = classDecl.positionAfterSkippingLeadingTrivia
-  let indentation = lastLineIndentation(of: classDecl.leadingTrivia)
-  let separatedByNewline =
-    classDecl.attributes.first.map(isSeparatedByNewlineFromNextOriginalToken) ?? false
-  let insertion = separatedByNewline ? "@MainActor\n\(indentation)" : "@MainActor "
+/// The error for `@SharedObject` on a `ViewState<...>` subclass, with a fix-it that replaces it with `@ViewState`.
+private func viewStateSuperclassDiagnostic(for node: AttributeSyntax) -> Diagnostic {
+  let trailingTrivia = node.rightParen?.trailingTrivia ?? node.attributeName.trailingTrivia
+  let newAttributeName: TypeSyntax
+  if let member = node.attributeName.as(MemberTypeSyntax.self) {
+    newAttributeName = TypeSyntax(
+      member.with(
+        \.name,
+        .identifier("ViewState", leadingTrivia: member.name.leadingTrivia, trailingTrivia: trailingTrivia)
+      )
+    )
+  } else {
+    newAttributeName = TypeSyntax(
+      IdentifierTypeSyntax(name: .identifier("ViewState")).with(\.trailingTrivia, trailingTrivia)
+    )
+  }
+  let replaced =
+    node
+    .with(\.attributeName, newAttributeName)
+    .with(\.leftParen, nil)
+    .with(\.arguments, nil)
+    .with(\.rightParen, nil)
   let fixIt = FixIt(
-    message: SharedObjectFixItMessage("Add '@MainActor'", id: "sharedobject-add-main-actor"),
-    changes: [.replaceText(range: position..<position, with: insertion, in: Syntax(classDecl))]
+    message: SharedObjectFixItMessage("Use '@ViewState'", id: "sharedobject-use-view-state"),
+    changes: [.replace(oldNode: Syntax(node), newNode: Syntax(replaced))]
   )
   return Diagnostic(
-    node: name,
+    node: node,
     message: SharedObjectDiagnosticMessage(
-      "@SharedObject class '\(name.text)' inherits from 'ViewState', which is isolated to '@MainActor'. Add '@MainActor' to the class declaration so the macro binds its @JS functions on the main actor",
-      id: "sharedobject-view-state-missing-main-actor"
+      "A 'ViewState' subclass isn't a shared object. Use @ViewState instead of @SharedObject",
+      id: "sharedobject-view-state"
     ),
     fixIts: [fixIt]
   )
-}
-
-private func lastLineIndentation(of trivia: Trivia) -> String {
-  let pieces = Array(trivia.pieces)
-  let tail: ArraySlice<TriviaPiece>
-  if let newlineIndex = pieces.lastIndex(where: \.isNewline) {
-    tail = pieces[(newlineIndex + 1)...]
-  } else {
-    tail = pieces[...]
-  }
-  var indent = ""
-  for piece in tail {
-    switch piece {
-    case .spaces(let count):
-      indent += String(repeating: " ", count: count)
-    case .tabs(let count):
-      indent += String(repeating: "\t", count: count)
-    default:
-      return ""
-    }
-  }
-  return indent
 }
 
 /// The error for a class with both `@SharedObject` and `@JSClass`, with a fix-it that removes `@JSClass`.

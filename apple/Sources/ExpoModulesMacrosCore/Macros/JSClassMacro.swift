@@ -46,9 +46,12 @@ public struct JSClassMacro: MemberMacro {
     guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
       throw MacroExpansionErrorMessage("@JSClass can only be applied to a class")
     }
-    // `@SharedObject` reports the class, so this macro adds nothing that would collide with its members.
-    if hasSharedObjectAttribute(classDecl) {
+    // `@ViewState` and `@SharedObject` report the class when combined with `@JSClass`, so this macro adds nothing.
+    if hasViewStateAttribute(classDecl) || hasSharedObjectAttribute(classDecl) {
       return []
+    }
+    if inheritsFromViewState(classDecl) {
+      throw DiagnosticsError(diagnostics: [viewStateSuperclassDiagnostic(for: node)])
     }
     diagnoseNonPublicClass(
       classDecl,
@@ -91,7 +94,9 @@ extension JSClassMacro: MemberAttributeMacro {
     providingAttributesFor member: some DeclSyntaxProtocol,
     in context: some MacroExpansionContext
   ) throws -> [AttributeSyntax] {
-    if let classDecl = declaration.as(ClassDeclSyntax.self), hasSharedObjectAttribute(classDecl) {
+    if let classDecl = declaration.as(ClassDeclSyntax.self),
+      hasViewStateAttribute(classDecl) || hasSharedObjectAttribute(classDecl) || inheritsFromViewState(classDecl)
+    {
       return []
     }
     return JSClassExpansion.memberAttributes(for: member, enclosedBy: declaration)
@@ -106,9 +111,12 @@ extension JSClassMacro: ExtensionMacro {
     conformingTo protocols: [TypeSyntax],
     in context: some MacroExpansionContext
   ) throws -> [ExtensionDeclSyntax] {
-    // The member role reports a shared object. This role gets only the conformances of its own
-    // declaration, so it finds one only by the name of its superclass.
-    guard let classDecl = declaration.as(ClassDeclSyntax.self), !hasSharedObjectAttribute(classDecl),
+    // The member role reports a shared object or `ViewState` subclass. This role gets only the conformances
+    // of its own declaration, so it finds one only by the name of its superclass.
+    guard let classDecl = declaration.as(ClassDeclSyntax.self),
+      !hasViewStateAttribute(classDecl),
+      !hasSharedObjectAttribute(classDecl),
+      !inheritsFromViewState(classDecl),
       !namesSharedObjectSuperclass(classDecl, in: context)
     else {
       return []
@@ -129,8 +137,7 @@ extension JSClassMacro: ExtensionMacro {
 }
 
 /// The base classes and the protocol of the shared objects. A class that inherits one of them is a
-/// shared object, whose macro is `@SharedObject`. `ViewState<...>` is checked separately via
-/// `inheritsFromViewState(_:)` so a non-generic protocol or class named `ViewState` isn't misclassified.
+/// shared object, whose macro is `@SharedObject`.
 private let sharedObjectBaseNames: Set<String> = ["SharedObject", "SharedRef", "AnySharedObject"]
 
 /// Whether the clause names a shared object base, or a superclass that `expand` found as a shared
@@ -140,7 +147,6 @@ private func namesSharedObjectSuperclass(
   in context: some MacroExpansionContext
 ) -> Bool {
   return inheritsFromAny(classDecl, names: sharedObjectBaseNames)
-    || inheritsFromViewState(classDecl)
     || ExpandHints.current?.superclassIsSharedObject(classDecl, in: context.lexicalContext) == true
 }
 
@@ -151,6 +157,10 @@ private let rootConformances = ["AnyJavaScriptClass", "JavaScriptDecodable"]
 
 private func hasSharedObjectAttribute(_ classDecl: ClassDeclSyntax) -> Bool {
   return classDecl.attributes.firstAttribute(named: "SharedObject") != nil
+}
+
+private func hasViewStateAttribute(_ classDecl: ClassDeclSyntax) -> Bool {
+  return classDecl.attributes.firstAttribute(named: "ViewState") != nil
 }
 
 /// Whether the class is the root of its JavaScript class chain. The compiler passes `AnyJavaScriptClass`
@@ -192,6 +202,43 @@ private func rootConformanceExtension(
   let list = missing.map { "nonisolated \($0)" }.joined(separator: ", ")
   let conformance: DeclSyntax = "extension \(type.trimmed): \(raw: list) {}"
   return conformance.cast(ExtensionDeclSyntax.self)
+}
+
+/// The error for `@JSClass` on a `ViewState<...>` subclass, with a fix-it that replaces it with `@ViewState`.
+private func viewStateSuperclassDiagnostic(for node: AttributeSyntax) -> Diagnostic {
+  let trailingTrivia = node.rightParen?.trailingTrivia ?? node.attributeName.trailingTrivia
+  let newAttributeName: TypeSyntax
+  if let member = node.attributeName.as(MemberTypeSyntax.self) {
+    newAttributeName = TypeSyntax(
+      member.with(
+        \.name,
+        .identifier("ViewState", leadingTrivia: member.name.leadingTrivia, trailingTrivia: trailingTrivia)
+      )
+    )
+  } else {
+    newAttributeName = TypeSyntax(
+      IdentifierTypeSyntax(name: .identifier("ViewState")).with(\.trailingTrivia, trailingTrivia)
+    )
+  }
+  let replaced =
+    node
+    .with(\.attributeName, newAttributeName)
+    .with(\.leftParen, nil)
+    .with(\.arguments, nil)
+    .with(\.rightParen, nil)
+  let fixIt = FixIt(
+    message: JSClassFixItMessage("Use '@ViewState'", id: "jsclass-use-view-state"),
+    changes: [.replace(oldNode: Syntax(node), newNode: Syntax(replaced))]
+  )
+  return Diagnostic(
+    node: node,
+    message: JSClassDiagnosticMessage(
+      "A 'ViewState' subclass uses @ViewState to bind its @JS members onto the SwiftUI view ref. Use @ViewState instead of @JSClass",
+      id: "jsclass-view-state",
+      severity: .error
+    ),
+    fixIts: [fixIt]
+  )
 }
 
 /// The error for `@JSClass` on a shared object. The fix-it replaces the name of the attribute and keeps

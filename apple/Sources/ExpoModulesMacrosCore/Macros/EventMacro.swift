@@ -224,13 +224,13 @@ private func validatedEvent(
   in context: some MacroExpansionContext
 ) throws -> EventMember {
   if let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
-    inheritsFromViewState(classDecl)
+    inheritsFromViewState(classDecl) || classDecl.attributes.firstAttribute(named: "ViewState") != nil
   {
     throw DiagnosticsError(diagnostics: [
       Diagnostic(
         node: node,
         message: EventDiagnosticMessage(
-          "@Event can't be used in a 'ViewState' subclass: a SwiftUI view ref doesn't inherit SharedObject's event methods. Declare view events as function-typed properties on the @ViewProps struct instead",
+          "@Event can't be used in a 'ViewState' subclass: declare view events as function-typed properties on the @ViewProps struct instead",
           id: "event-in-view-state"
         )
       )

@@ -553,10 +553,21 @@ internal func isBindingClass(_ node: Syntax?) -> Bool {
     || classDecl.attributes.firstAttribute(named: "JSClass") != nil
 }
 
-/// True when `node` is an `@ExpoView` class, a UIKit view, whose macro binds its `@JS` functions as view
-/// functions (see `viewMembers(of:in:)`).
+/// True when `node` is an `@ExpoView` class, a UIKit view, whose macro binds its `@JS` members as view
+/// members (see `viewMembers(of:macroName:viewAttribute:overridesBase:in:)`).
 internal func isUIKitViewClass(_ node: Syntax?) -> Bool {
   return node?.as(ClassDeclSyntax.self)?.attributes.firstAttribute(named: "ExpoView") != nil
+}
+
+/// True when `node` is a `@ViewState` class, whose macro binds its `@JS` members onto a SwiftUI view ref.
+internal func isViewStateClass(_ node: Syntax?) -> Bool {
+  return node?.as(ClassDeclSyntax.self)?.attributes.firstAttribute(named: "ViewState") != nil
+}
+
+/// True when `node` is an `@ExpoView` class or a `@ViewState` class, whose macro binds its `@JS` members
+/// through `viewMembers(of:macroName:viewAttribute:overridesBase:in:)`.
+internal func isViewMemberClass(_ node: Syntax?) -> Bool {
+  return isUIKitViewClass(node) || isViewStateClass(node)
 }
 
 /// The generic parameter clause of a `@JS` function or initializer, or `nil` when it has none. The
@@ -747,11 +758,6 @@ internal func shouldStampJavaScriptActor(
   {
     if classDecl.attributes.contains(where: hasGlobalActorShape) {
       return member.is(VariableDeclSyntax.self)
-    }
-    // A `ViewState<...>` subclass that omits `@MainActor` is diagnosed by `@SharedObject`; leave its
-    // members unstamped so Swift doesn't emit secondary isolation conflicts before the Fix-It is applied.
-    if inheritsFromViewState(classDecl) {
-      return false
     }
   }
 

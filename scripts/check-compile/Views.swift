@@ -146,13 +146,14 @@ public final class PlayerView: ExpoNativeView {
   }
 }
 
-// A stateful SwiftUI view using `@ExpoView<Props, State>` with a `@MainActor @SharedObject` `ViewState` subclass.
-@MainActor
-@SharedObject
+// A stateful SwiftUI view using `@ExpoView<Props, State>` with a `@ViewState` subclass of `ViewState<Props>`.
+@ViewState
 public final class TextFieldState: ViewState<PublicProps> {
   @Published public var isFocused = false
 
-  @JS public var note = ""
+  @JS public nonisolated var draft = ""
+
+  @JS @JavaScriptActor public var note = ""
 
   @JS public func focus() {
     isFocused = true
@@ -164,6 +165,10 @@ public final class TextFieldState: ViewState<PublicProps> {
 
   @JS public nonisolated func stateKind() -> String {
     return "text-field"
+  }
+
+  @JS public nonisolated func waitForDraft() async -> String {
+    return draft
   }
 }
 

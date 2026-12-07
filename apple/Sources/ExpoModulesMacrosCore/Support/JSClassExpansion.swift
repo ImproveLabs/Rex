@@ -63,7 +63,6 @@ internal struct JSClassExpansion {
     var hasJSInitializer = false
     var assertions: [MemberConformanceAssertion] = []
     let aliases = TupleTypeAliases(in: classDecl.memberBlock)
-    let isViewState = supportsMainActorFunctions && inheritsFromViewState(classDecl)
 
     for member in classDecl.memberBlock.members {
       // Keep the original source-attached declaration for diagnostic locations and collision sorting;
@@ -100,7 +99,7 @@ internal struct JSClassExpansion {
       if let initDecl = decl.as(InitializerDeclSyntax.self),
         let attribute = initDecl.attributes.firstAttribute(named: "JS")
       {
-        if isViewState || (supportsMainActorFunctions && isMainActorSharedObjectInitializer(initDecl, in: classDecl)) {
+        if supportsMainActorFunctions && isMainActorSharedObjectInitializer(initDecl, in: classDecl) {
           continue
         }
         assertions.append(contentsOf: jsConformanceAssertionBodies(for: initDecl))
@@ -128,9 +127,6 @@ internal struct JSClassExpansion {
       if let funcDecl = decl.as(FunctionDeclSyntax.self),
         let attribute = funcDecl.attributes.firstAttribute(named: "JS")
       {
-        if isViewState && isTypeLevel(funcDecl.modifiers) {
-          continue
-        }
         let originalFuncDecl = originalDecl.as(FunctionDeclSyntax.self)
         let originalAttribute = originalFuncDecl?.attributes.firstAttribute(named: "JS")
         let isMainActor = supportsMainActorFunctions && isMainActorSharedObjectFunction(funcDecl, in: classDecl)
@@ -151,7 +147,7 @@ internal struct JSClassExpansion {
         let isStatic = isTypeLevel(funcDecl.modifiers)
         let bound: [JSFunction]
         if isMainActor {
-          bound = [isStatic ? function.mainActorStaticFunction : function.mainActorInstanceFunction]
+          bound = [function.mainActorFunction]
         } else {
           bound = [function] + (function.asyncVariant.map { [$0] } ?? [])
         }
@@ -166,9 +162,6 @@ internal struct JSClassExpansion {
       if let varDecl = decl.as(VariableDeclSyntax.self),
         let attribute = varDecl.attributes.firstAttribute(named: "JS")
       {
-        if isViewState && isTypeLevel(varDecl.modifiers) {
-          continue
-        }
         if supportsMainActorFunctions && nonJavaScriptActorGlobalActorAttribute(of: varDecl) != nil {
           continue
         }
@@ -204,9 +197,7 @@ internal struct JSClassExpansion {
       on: .constructor,
       in: context
     )
-    if !isViewState {
-      diagnoseEventNameCollisions(in: classDecl.memberBlock, in: context)
-    }
+    diagnoseEventNameCollisions(in: classDecl.memberBlock, in: context)
     if instancesComeFromConstructor, isFinal, !hasJSInitializer,
       !instanceFunctions.isEmpty || !instanceProperties.isEmpty
     {

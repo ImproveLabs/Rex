@@ -400,13 +400,18 @@ internal func diagnoseScriptMembers(in memberBlock: MemberBlockSyntax, in contex
   }
 }
 
-/// Reports each use of `#script` in the body of an `@ExpoView` class. A view binds only members written in
-/// Swift. The lexical context of `#script` can leave out the class (see `ScriptMacro`), so the class macro,
-/// which reads the whole body, reports the uses instead, and leaves out the members that have them (see
-/// `viewMembers(of:in:)`).
-internal func diagnoseScriptCallsInView(in memberBlock: MemberBlockSyntax, in context: some MacroExpansionContext) {
+/// Reports each use of `#script` in the body of an `@ExpoView` or `@ViewState` class. A view binds only
+/// members written in Swift. The lexical context of `#script` can leave out the class (see `ScriptMacro`), so
+/// the class macro, which reads the whole body, reports the uses instead, and leaves out the members that have
+/// them (see `viewMembers(of:macroName:viewAttribute:overridesBase:in:)`).
+internal func diagnoseScriptCallsInView(
+  in memberBlock: MemberBlockSyntax,
+  macroName: String = "@ExpoView",
+  in context: some MacroExpansionContext
+) {
+  let message: ScriptMemberMessage = macroName == "@ViewState" ? .inViewState : .inView
   for member in flattenedMembers(memberBlock.members) where !member.decl.isProtocol(DeclGroupSyntax.self) {
-    diagnose(scriptCalls(in: member.decl).map(\.node), .inView, in: context)
+    diagnose(scriptCalls(in: member.decl).map(\.node), message, in: context)
   }
 }
 
@@ -457,6 +462,7 @@ private enum ScriptMemberMessage: String, ExpoDiagnosticMessage {
   case mixedAccessors
   case multipleBindings
   case inView
+  case inViewState
 
   var message: String {
     switch self {
@@ -489,6 +495,9 @@ private enum ScriptMemberMessage: String, ExpoDiagnosticMessage {
     case .inView:
       return
         "#script works only in a @JS member of an @ExpoModule, @SharedObject or @JSClass class: @ExpoView doesn't bind members written in JavaScript. Write the member in Swift"
+    case .inViewState:
+      return
+        "#script works only in a @JS member of an @ExpoModule, @SharedObject or @JSClass class: @ViewState doesn't bind members written in JavaScript. Write the member in Swift"
     }
   }
 
@@ -512,7 +521,7 @@ private enum ScriptMemberMessage: String, ExpoDiagnosticMessage {
       return "script-mixed-accessors"
     case .multipleBindings:
       return "script-multiple-bindings"
-    case .inView:
+    case .inView, .inViewState:
       return "script-in-view"
     }
   }

@@ -309,13 +309,13 @@ func checkViewFunctions() async throws -> [String] {
     try StatefulFieldView._decorateView(prototype: object, in: runtime)
     return (object.storage.boundFunctions, object.storage.definedProperties)
   }
-  expect(statefulFunctions, ["focus", "currentTitle", "stateKind"], "StatefulFieldView boundFunctions")
-  expect(statefulProperties, ["note"], "StatefulFieldView definedProperties")
+  expect(statefulFunctions, ["focus", "currentTitle", "stateKind", "waitForDraft"], "StatefulFieldView boundFunctions")
+  expect(statefulProperties, ["draft", "note"], "StatefulFieldView definedProperties")
   return failures
 }
 
-// Checks a `nonisolated` stored property of `Views.swift`, which `@ExpoView` keeps in a mutex: its initial value, and
-// the value that the view sets on the main actor.
+// Checks a `nonisolated` stored property of `Views.swift`, which `@ExpoView` and `@ViewState` keep in a mutex:
+// its initial value, and the value that the view or view state sets on the main actor.
 @MainActor
 func checkMutexStoredProperty() -> [String] {
   var failures: [String] = []
@@ -330,6 +330,11 @@ func checkMutexStoredProperty() -> [String] {
   player.didSeek(to: 42)
   expect(player.position, 42, "PlayerView.position after didSeek(to:)")
   expect(player.label, "Player", "PlayerView.label")
+
+  let fieldState = TextFieldState()
+  expect(fieldState.draft, "", "TextFieldState.draft")
+  fieldState.draft = "hello"
+  expect(fieldState.draft, "hello", "TextFieldState.draft after mutation")
   return failures
 }
 
@@ -357,8 +362,6 @@ func checkSharedObjects() -> [String] {
   expect(MainActorSharedObject._jsSuperclassType, ChainRoot.self, "MainActorSharedObject._jsSuperclassType")
   expect(MixedIsolationObject._jsClassType, MixedIsolationObject.self, "MixedIsolationObject._jsClassType")
   expect(MixedIsolationObject._jsSuperclassType, nil, "MixedIsolationObject._jsSuperclassType")
-  expect(SampleViewState._jsClassType, SampleViewState.self, "SampleViewState._jsClassType")
-  expect(SampleViewState._jsSuperclassType, nil, "SampleViewState._jsSuperclassType")
   expect(ConstructorPropsObject._jsClassType, ConstructorPropsObject.self, "ConstructorPropsObject._jsClassType")
   return failures
 }

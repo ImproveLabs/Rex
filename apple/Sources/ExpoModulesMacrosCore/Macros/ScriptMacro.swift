@@ -58,7 +58,7 @@ private func diagnoseLexicalContext(
     $0.is(FunctionDeclSyntax.self) || $0.is(VariableDeclSyntax.self) || $0.is(InitializerDeclSyntax.self)
   }
   if let enclosingType = contexts.first(where: { $0.isProtocol(DeclGroupSyntax.self) }) {
-    if !isBindingClass(enclosingType) && !isUIKitViewClass(enclosingType) {
+    if !isBindingClass(enclosingType) && !isViewMemberClass(enclosingType) {
       context.diagnose(Diagnostic(node: node, message: ScriptMessage.outsideBindingClass))
     }
   } else if member != nil {

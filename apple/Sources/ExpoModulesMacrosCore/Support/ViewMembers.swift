@@ -43,7 +43,9 @@ import SwiftSyntaxMacros
 /// `diagnoseScriptCallsInView`) and leaves out its member.
 internal func viewMembers(
   of classDecl: ClassDeclSyntax,
+  macroName: String = "@ExpoView",
   viewAttribute: AttributeSyntax,
+  overridesBase: Bool = false,
   in context: some MacroExpansionContext
 ) -> [DeclSyntax] {
   let typeName = classDecl.name.text
@@ -62,7 +64,7 @@ internal func viewMembers(
       !containsScriptCall(originalVarDecl)
     {
       if let collision = mutexStorageNameCollision(of: originalVarDecl, in: classDecl, viewAttribute: viewAttribute) {
-        context.diagnose(mutexStorageNameCollisionDiagnostic(collision, of: originalVarDecl))
+        context.diagnose(mutexStorageNameCollisionDiagnostic(collision, of: originalVarDecl, macroName: macroName))
         continue
       }
       properties.append(
@@ -96,7 +98,7 @@ internal func viewMembers(
   }
 
   diagnoseJSInIfConfig(in: classDecl.memberBlock, in: context)
-  diagnoseScriptCallsInView(in: classDecl.memberBlock, in: context)
+  diagnoseScriptCallsInView(in: classDecl.memberBlock, macroName: macroName, in: context)
   diagnoseJSNameCollisions(functions: functions.map(\.function), properties: properties, in: context)
   diagnoseReservedJSNames(functions: functions.map(\.function), properties: properties, on: .view, in: context)
 
@@ -109,11 +111,15 @@ internal func viewMembers(
       $0.function.decorateStatements(object: object, receiver: $0.receiver, owner: "\(typeName).prototype")
     }
     + properties.map { $0.viewDecorateStatements(object: object, typeName: typeName) }
+  let access =
+    overridesBase && classDecl.modifiers.contains { $0.name.tokenKind == .keyword(.open) } ? "open" : "public"
+  let hasJSMembersModifiers = overridesBase ? "\(access) nonisolated override class" : "public nonisolated static"
+  let decorateModifiers = overridesBase ? "\(access) override class" : "public static"
   var members: [DeclSyntax] = [
-    "public nonisolated static var _hasJSMembers: Bool { true }",
+    "\(raw: hasJSMembersModifiers) var _hasJSMembers: Bool { true }",
     """
     @JavaScriptActor
-    public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    \(raw: decorateModifiers) func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
     \(raw: bindings.joined(separator: "\n"))
     }
     """,
@@ -284,22 +290,25 @@ internal func mutexStorageNameCollision(
 /// The error for a property whose mutex would take the name of another member, on the name of the property.
 private func mutexStorageNameCollisionDiagnostic(
   _ collision: MutexStorageNameCollision,
-  of varDecl: VariableDeclSyntax
+  of varDecl: VariableDeclSyntax,
+  macroName: String
 ) -> Diagnostic {
   let binding = varDecl.bindings.first
   let propertyName = binding.map { withoutBackticks($0.pattern.trimmedDescription) } ?? ""
+  let subject = macroName == "@ViewState" ? "view state" : "view"
+  let id = macroName == "@ViewState" ? "viewstate-mutex-name-collision" : "expoview-mutex-name-collision"
   let message: String
   switch collision {
   case .declared(let name):
     message =
-      "@ExpoView keeps the value of '\(propertyName)' in a mutex named '\(name)', but the view already has a member named '\(name)'. Rename the property or that member"
+      "\(macroName) keeps the value of '\(propertyName)' in a mutex named '\(name)', but the \(subject) already has a member named '\(name)'. Rename the property or that member"
   case .generated(let name):
     message =
-      "@ExpoView keeps the value of '\(propertyName)' in a mutex named '\(name)', but @ExpoView also generates a member named '\(name)' in the view. Rename the property"
+      "\(macroName) keeps the value of '\(propertyName)' in a mutex named '\(name)', but \(macroName) also generates a member named '\(name)' in the \(subject). Rename the property"
   }
   return Diagnostic(
     node: binding.map { Syntax($0.pattern) } ?? Syntax(varDecl),
-    message: ViewMemberDiagnosticMessage(message, id: "expoview-mutex-name-collision")
+    message: ViewMemberDiagnosticMessage(message, id: id)
   )
 }
 

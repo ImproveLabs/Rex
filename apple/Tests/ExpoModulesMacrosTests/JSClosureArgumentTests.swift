@@ -422,7 +422,7 @@ struct JSClosureArgumentTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("download") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Downloader.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Downloader.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "download", received: arguments.count, required: 1, maximum: 1))
               }

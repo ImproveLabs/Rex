@@ -243,7 +243,7 @@ struct JSNameLiteralTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("load") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Store.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Store.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "load", received: arguments.count, required: 0, maximum: 0))
               }
@@ -251,7 +251,7 @@ struct JSNameLiteralTests {
               try Int.encode(value, into: result, in: runtime)
             }
             prototype.setProperty("save") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Store.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Store.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "save", received: arguments.count, required: 0, maximum: 0))
               }
@@ -259,7 +259,7 @@ struct JSNameLiteralTests {
               try Int.encode(value, into: result, in: runtime)
             }
             prototype.setProperty("clear") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Store.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Store.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "clear", received: arguments.count, required: 0, maximum: 0))
               }

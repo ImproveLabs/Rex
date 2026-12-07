@@ -181,10 +181,9 @@ public final class PlayerView: ExpoNativeView {
   }
 }
 
-@MainActor
-@SharedObject
+@ViewState
 public final class FieldState: ViewState<MediaViewProps> {
-  @JS var draft: String = ""
+  @JS nonisolated var draft: String = ""
 
   @JS
   public func focus() {}

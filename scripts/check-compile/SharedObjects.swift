@@ -41,10 +41,10 @@ public final class ThrowingObject: SharedObject {
 }
 
 // An explicitly `@MainActor` `@SharedObject` subclass, exercising `nonisolated override` hooks,
-// synchronous and asynchronous `@MainActor` functions (binding through `SharedObjectReference.call`),
-// `Sendable` record arguments/results, omittable arguments, `throws`, `@Sendable` closures, `Never`,
-// `nonisolated` and `@JavaScriptActor` functions on the JS thread, `@JS` properties stamped with
-// `@JavaScriptActor`, and a `nonisolated` `@JS` initializer.
+// synchronous and asynchronous `@MainActor` functions, `Sendable` record arguments/results,
+// omittable arguments, `throws`, `@Sendable` closures, `Never`, `nonisolated` and `@JavaScriptActor`
+// functions on the JS thread, `@JS` properties stamped with `@JavaScriptActor`, and a `nonisolated`
+// `@JS` initializer.
 @MainActor
 @SharedObject
 public final class MainActorSharedObject: ChainRoot, @unchecked Sendable {
@@ -152,34 +152,6 @@ public final class MixedIsolationObject: SharedObject {
       copy.limit = fallback
     }
     return copy
-  }
-}
-
-@ViewProps
-public struct SampleStateProps {
-  public var title = "Untitled"
-}
-
-// A `@MainActor` `@SharedObject` subclass of `ViewState<Props>` (no `@unchecked Sendable` needed on
-// `ViewState`, because `@SharedObject` adds it directly on the final subclass).
-@MainActor
-@SharedObject
-public final class SampleViewState: ViewState<SampleStateProps> {
-  @Published public var isFocused = false
-
-  @JS
-  public func focus() {
-    isFocused = true
-  }
-
-  @JS
-  public func currentTitle() -> String {
-    return props.title
-  }
-
-  @JS
-  public nonisolated func stateKind() -> String {
-    return "sample"
   }
 }
 

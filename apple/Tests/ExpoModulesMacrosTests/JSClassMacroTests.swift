@@ -1235,30 +1235,27 @@ struct JSClassMacroTests {
   }
 
   @Test
-  func `@JSClass on a ViewState subclass suggests @SharedObject`() {
+  func `@JSClass on a ViewState subclass suggests @ViewState`() {
     assertExpansion(
       """
-      @MainActor
-      @JSClass
+      @JSClass("Custom")
       public final class TextFieldState: ViewState<TextFieldProps> {}
       """,
       expandedSource: """
-        @MainActor
         public final class TextFieldState: ViewState<TextFieldProps> {}
         """,
       diagnostics: [
         DiagnosticSpec(
           message:
-            "A @JSClass class can't be a shared object, and this class inherits from one. Use @SharedObject instead of @JSClass",
-          line: 2,
+            "A 'ViewState' subclass uses @ViewState to bind its @JS members onto the SwiftUI view ref. Use @ViewState instead of @JSClass",
+          line: 1,
           column: 1,
           severity: .error,
-          fixIts: [FixItSpec(message: "Use '@SharedObject'")]
+          fixIts: [FixItSpec(message: "Use '@ViewState'")]
         )
       ],
       fixedSource: """
-        @MainActor
-        @SharedObject
+        @ViewState
         public final class TextFieldState: ViewState<TextFieldProps> {}
         """
     )

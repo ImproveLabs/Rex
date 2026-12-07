@@ -49,6 +49,7 @@ func scanExports(paths: [String]) -> ScanExportsResult {
   var unions: [ExportedUnion] = []
   var views: [ExportedView] = []
   var viewProps: [ViewPropsDeclaration] = []
+  var viewStates: [ViewStateDeclaration] = []
   var extensionEvents: [ExtensionEventsDeclaration] = []
   var plainClasses: [PlainClassDeclaration] = []
   // A class name -> the skipped files that may declare it.
@@ -56,7 +57,7 @@ func scanExports(paths: [String]) -> ScanExportsResult {
 
   let fileStats = scanFiles(
     paths: paths,
-    macros: [.expoModule, .sharedObject, .jsClass, .record, .union, .expoView, .viewProps, .event],
+    macros: [.expoModule, .sharedObject, .jsClass, .record, .union, .expoView, .viewProps, .viewState, .event],
     conformances: [enumerableConformanceName],
     skipped: { source, file in
       for name in declaredClassNames(in: source) {
@@ -75,6 +76,7 @@ func scanExports(paths: [String]) -> ScanExportsResult {
       unions.append(contentsOf: visitor.unions)
       views.append(contentsOf: visitor.views)
       viewProps.append(contentsOf: visitor.viewProps)
+      viewStates.append(contentsOf: visitor.viewStates)
       extensionEvents.append(contentsOf: visitor.extensionEvents)
       plainClasses.append(contentsOf: visitor.plainClasses)
     }
@@ -82,9 +84,10 @@ func scanExports(paths: [String]) -> ScanExportsResult {
 
   // Refs resolve only once every file has been walked: a type parsed in one file may name a type
   // declared in another, so the full set of declarations has to exist before any lookup is valid. The
-  // same holds for extension `@Event` declarations and a view's `@ViewProps` struct, which are joined
-  // before the refs resolve so that their payload/prop refs resolve from the target type, and for a
-  // superclass, so the inherited members (including extension events) are merged last.
+  // same holds for extension `@Event` declarations, a view's `@ViewProps` struct, and a SwiftUI view's
+  // `@ViewState` class, which are joined before the refs resolve so that their refs resolve from their
+  // declaring scope, and for a superclass, so the inherited members (including extension events) are
+  // merged last.
   let walked = ExportedSurface(
     modules: modules,
     sharedObjects: sharedObjects,
@@ -106,9 +109,9 @@ func scanExports(paths: [String]) -> ScanExportsResult {
     walked
     .joiningExtensionEvents(extensionEvents)
     .joiningViewProps(viewProps)
+    .joiningViewStates(viewStates)
     .resolvingRefs()
     .mergingInheritedMembers(through: superclasses.plainClasses)
-    .joiningViewStates(through: superclasses.plainClasses)
 
   return ScanExportsResult(
     schemaVersion: scanExportsSchemaVersion,

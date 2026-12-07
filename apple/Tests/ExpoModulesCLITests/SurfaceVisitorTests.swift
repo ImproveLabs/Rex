@@ -4083,17 +4083,13 @@ struct ScannerParityTests {
   }
 
   @Test
-  func `Reports @MainActor @SharedObject and ViewState functions as async and skips invalid main-actor members`() throws
-  {
+  func `Reports @MainActor @SharedObject functions as async and skips invalid main-actor members`() throws {
     let visitor = surface(
       """
       @MainActor
       @SharedObject
-      public final class TextFieldState: ViewState<TextFieldProps> {
+      public final class MainController: SharedObject {
         @JS init() {}
-        @JS static func ignoredStatic() -> Int { 0 }
-        @JS static var ignoredStaticVar: Int { 0 }
-        @Event var onIgnoredEvent: (String) -> Void
         @JS var note: String = ""
         @JS @MainActor var badProp: Int { 0 }
         @JS func focus() {}
@@ -4104,49 +4100,44 @@ struct ScannerParityTests {
       }
       """
     )
-    let state = try #require(visitor.sharedObjects.first)
-    #expect(state.declaredSuperclass == nil)
-    #expect(state.initializer == nil)
-    #expect(state.events.isEmpty)
-    #expect(state.properties.map(\.name) == ["note"])
-    #expect(state.functions.map(\.name) == ["focus", "ping", "info", "scriptSync"])
-    #expect(state.functions.map(\.isAsync) == [true, false, false, false])
+    let controller = try #require(visitor.sharedObjects.first)
+    #expect(controller.declaredSuperclass == nil)
+    #expect(controller.initializer == nil)
+    #expect(controller.properties.map(\.name) == ["note"])
+    #expect(controller.functions.map(\.name) == ["focus", "ping", "info", "scriptSync"])
+    #expect(controller.functions.map(\.isAsync) == [true, false, false, false])
   }
 
   @Test
-  func `Copies instance functions and properties of a SwiftUI view's ViewState subclass (including inherited members)`()
-    throws
-  {
+  func `Copies @ViewState functions and properties into a SwiftUI view and resolves scoped refs`() throws {
     try withTree([
-      "Field.swift": """
-      @Record
-      public struct Selection {
-        var start: Int
-        var end: Int
-      }
+      "FieldState.swift": """
+      public enum FieldNamespace {
+        @Record
+        public struct Selection {
+          var start: Int
+          var end: Int
+        }
 
+        @ViewState
+        public final class FieldState: ViewState<FieldProps> {
+          @JS nonisolated var draft: String = ""
+          @JS @JavaScriptActor var note: String = ""
+          @JS var unisolatedIgnored: String = ""
+          @JS func setSelection(_ range: Selection) -> Selection { range }
+          @JS nonisolated func currentKind() -> String { "field" }
+          @JS static func helper() {}
+          @JS static var version: Int { 1 }
+        }
+      }
+      """,
+      "FieldView.swift": """
       @ViewProps
       public struct FieldProps {
         var text: String = ""
       }
 
-      @MainActor
-      @SharedObject
-      open class BaseFieldState: ViewState<FieldProps> {
-        @JS func focus() {}
-        @JS var sharedNote: String = ""
-      }
-
-      @MainActor
-      @SharedObject
-      public final class FieldState: BaseFieldState {
-        @JS func setSelection(_ range: Selection) -> Selection { range }
-        @JS nonisolated func currentKind() -> String { "field" }
-        @JS static func helper() {}
-        @JS static var version: Int { 1 }
-      }
-
-      @ExpoView<FieldProps, FieldState>
+      @ExpoView<FieldProps, FieldNamespace.FieldState>
       public struct FieldView: View {
         public var body: some View { EmptyView() }
       }
@@ -4155,59 +4146,26 @@ struct ScannerParityTests {
       public struct PlainView: View {
         public var body: some View { EmptyView() }
       }
-      """
+      """,
     ]) { root in
+      let packages = scanPackages(paths: [root.path])
+      #expect(packages.sharedObjects.isEmpty)
+      #expect(packages.views.map(\.name) == ["FieldView", "PlainView"])
+
       let exports = scanExports(paths: [root.path]).exports
+      #expect(exports.sharedObjects.isEmpty)
+
       let fieldView = try #require(exports.views.first { $0.name == "FieldView" })
-      #expect(fieldView.functions.map(\.name) == ["focus", "setSelection", "currentKind"])
-      #expect(fieldView.functions.map(\.isAsync) == [true, true, false])
+      #expect(fieldView.functions.map(\.name) == ["setSelection", "currentKind"])
+      #expect(fieldView.functions.map(\.isAsync) == [true, false])
       #expect(fieldView.functions.allSatisfy { $0.inheritedFrom == nil && !$0.isStatic })
-      #expect(fieldView.functions[1].returns == .ref(name: "Selection", refKind: .record))
-      #expect(fieldView.properties.map(\.name) == ["sharedNote"])
+      #expect(fieldView.functions[0].returns == .ref(name: "FieldNamespace.Selection", refKind: .record))
+      #expect(fieldView.properties.map(\.name) == ["draft", "note"])
       #expect(fieldView.properties.allSatisfy { $0.inheritedFrom == nil && !$0.isStatic })
 
       let plainView = try #require(exports.views.first { $0.name == "PlainView" })
       #expect(plainView.functions.isEmpty)
       #expect(plainView.properties.isEmpty)
-    }
-  }
-
-  @Test
-  func `Resolves a SwiftUI view's plain ViewState subclass without @SharedObject across files`() throws {
-    try withTree([
-      "BaseState.swift": """
-      @ViewProps
-      public struct NoteProps {
-        var text: String = ""
-      }
-
-      @MainActor
-      @SharedObject
-      open class BaseNoteState: ViewState<NoteProps> {
-        @JS var label: String = ""
-        @JS func focus() {}
-        @JS nonisolated func kind() -> String { "note" }
-      }
-      """,
-      // No macro attribute here, so the pre-filter skips this file until `plainClassesDeclaringSuperclasses`
-      // discovers it through `NoteView`'s `stateTypeLookupName`.
-      "PlainNoteState.swift": """
-      public final class NoteFieldState: BaseNoteState {}
-      """,
-      "NoteView.swift": """
-      @ExpoView<NoteProps, NoteFieldState>
-      public struct NoteFieldView: View {
-        public var body: some View { EmptyView() }
-      }
-      """,
-    ]) { root in
-      let exports = scanExports(paths: [root.path]).exports
-      let view = try #require(exports.views.first { $0.name == "NoteFieldView" })
-      #expect(view.functions.map(\.name) == ["focus", "kind"])
-      #expect(view.functions.map(\.isAsync) == [true, false])
-      #expect(view.functions.allSatisfy { $0.inheritedFrom == nil })
-      #expect(view.properties.map(\.name) == ["label"])
-      #expect(view.properties.allSatisfy { $0.inheritedFrom == nil })
     }
   }
 }

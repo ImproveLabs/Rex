@@ -1814,68 +1814,12 @@ open class SharedObject: AnySharedObject, EventEmitter {
   }
 
   @JavaScriptActor
-  public static func native<T: SharedObject>(
-    from object: borrowing JavaScriptObject,
-    in runtime: borrowing JavaScriptRuntime,
-    as type: T.Type
-  ) throws -> T {
-    if case .number(let tag) = object.storage.properties["__nativeTag"],
-      let state = MountedViews.viewsForJavaScriptThread[Int(tag)] as? T
-    {
-      return state
-    }
-    throw DecodingError()
-  }
-
-  @JavaScriptActor
-  public static func reference<T: SharedObject>(
-    from object: borrowing JavaScriptObject,
-    in runtime: borrowing JavaScriptRuntime,
-    as type: T.Type
-  ) throws -> SharedObjectReference<T> {
-    if case .number(let tag) = object.storage.properties["__nativeTag"] {
-      return SharedObjectReference(viewTag: Int(tag))
-    }
-    throw DecodingError()
-  }
-
-  @JavaScriptActor
   open class func _constructInstance(
     this: borrowing JavaScriptValue,
     arguments: borrowing JavaScriptValuesBuffer,
     in runtime: JavaScriptRuntime
   ) throws -> (any AnyJavaScriptClass)? {
     return nil
-  }
-}
-
-public struct SharedObjectReference<Object: SharedObject>: @unchecked Sendable {
-  private let object: Object?
-  private let viewTag: Int
-
-  internal init(object: Object) {
-    self.object = object
-    self.viewTag = 0
-  }
-
-  internal init(viewTag: Int) {
-    self.object = nil
-    self.viewTag = viewTag
-  }
-
-  @MainActor
-  public func call<Result: ~Copyable>(
-    _ body: @MainActor (Object) async throws -> sending Result
-  ) async throws -> sending Result {
-    let target: Object
-    if let object {
-      target = object
-    } else if let state = MountedViews.views[viewTag] as? Object {
-      target = state
-    } else {
-      throw DecodingError()
-    }
-    return try await body(target)
   }
 }
 
@@ -1888,13 +1832,18 @@ open class SharedRef<RefType>: SharedObject {
 }
 
 @MainActor
-open class ViewState<Props: AnyViewProps>: SharedObject, ObservableObject {
+public protocol AnyNativeViewTarget: AnyObject {
+  nonisolated static var _jsName: String { get }
+}
+
+@MainActor
+open class ViewState<Props: AnyViewProps>: ObservableObject, AnyNativeViewTarget {
+  public weak var appContext: AppContext?
+
   @usableFromInline
   internal final var decodedProps: DecodedViewProps<Props>?
 
-  public required override init() {
-    super.init()
-  }
+  public required init() {}
 
   @inlinable
   public var props: Props {
@@ -1908,7 +1857,28 @@ open class ViewState<Props: AnyViewProps>: SharedObject, ObservableObject {
   }
 
   open func didUpdateProps(_ diff: PropsDiff<Props>) {}
+
+  open nonisolated class var _jsName: String {
+    return String(describing: self)
+  }
+
+  open nonisolated class var _hasJSMembers: Bool {
+    return false
+  }
+
+  @JavaScriptActor
+  open class func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 }
+
+@attached(
+  member,
+  names: named(_hasJSMembers),
+  named(_decorateView),
+  named(_assertTypesConformance)
+)
+@attached(memberAttribute)
+public macro ViewState() =
+  #externalMacro(module: "ExpoModulesMacros", type: "ViewStateMacro")
 
 @attached(
   member,
@@ -2048,9 +2018,9 @@ public enum MountedViews {
 /// The mutex of a `nonisolated` stored `@JS` property of a view, which `@_MutexStored` declares.
 public typealias _Mutex<Value: Sendable> = Mutex<Value>
 
-/// A mounted view. It decodes from the host instance of the view, reading the tag from `__nativeTag`, and finds the
-/// view on the main actor.
-public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable, JavaScriptDecodable {
+/// A mounted view or SwiftUI view state. It decodes from the host instance of the view, reading the tag from
+/// `__nativeTag`, and finds the mounted target on the main actor.
+public struct NativeViewReference<View: AnyNativeViewTarget>: Sendable, JavaScriptDecodable {
   public let tag: Int
 
   public static var decodableKinds: JavaScriptValueKinds {
@@ -2086,7 +2056,7 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable, JavaScrip
 }
 
 @MainActor
-public protocol AnyNativeUIKitView: AnyNativeView, AnyObject {
+public protocol AnyNativeUIKitView: AnyNativeView, AnyNativeViewTarget {
   func didUpdateProps(_ diff: PropsDiff<Props>)
 }
 
@@ -2141,43 +2111,12 @@ extension AnyNativeSwiftUIView where StateType: ViewState<Props> {
   }
 
   public nonisolated static var _hasJSMembers: Bool {
-    return StateType._jsClassType != nil
+    return StateType._hasJSMembers
   }
 
   @JavaScriptActor
   public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-    guard let classType = StateType._jsClassType else {
-      return
-    }
-    var chain: [any AnyJavaScriptClass.Type] = []
-    var current: (any AnyJavaScriptClass.Type)? = classType
-    while let type = current {
-      chain.append(type)
-      current = type._jsSuperclassType
-    }
-    try chain[0]._decorateClass(prototype: prototype, in: runtime)
-    guard chain.count > 1 else {
-      return
-    }
-    for type in chain.dropFirst() {
-      let ancestor = runtime.createObject()
-      try type._decorateClass(prototype: ancestor, in: runtime)
-      for (key, value) in ancestor.storage.properties where prototype.storage.properties[key] == nil {
-        prototype.storage.properties[key] = value
-      }
-      for name in ancestor.storage.boundFunctions where !prototype.storage.boundFunctions.contains(name) {
-        prototype.storage.boundFunctions.append(name)
-      }
-      for name in ancestor.storage.boundSymbols where !prototype.storage.boundSymbols.contains(name) {
-        prototype.storage.boundSymbols.append(name)
-      }
-      for name in ancestor.storage.definedProperties where !prototype.storage.definedProperties.contains(name) {
-        prototype.storage.definedProperties.append(name)
-      }
-      for name in ancestor.storage.lazyProperties where !prototype.storage.lazyProperties.contains(name) {
-        prototype.storage.lazyProperties.append(name)
-      }
-    }
+    try StateType._decorateView(prototype: prototype, in: runtime)
   }
 }
 

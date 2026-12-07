@@ -10,6 +10,7 @@ enum DetectedMacro: String, Codable, CaseIterable {
   case union = "Union"
   case expoView = "ExpoView"
   case viewProps = "ViewProps"
+  case viewState = "ViewState"
 }
 
 /// A single argument passed to a macro, e.g. `"Foo"` or `classes: [Bar.self]`. The label is `nil`

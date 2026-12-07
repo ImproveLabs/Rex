@@ -401,6 +401,41 @@ struct MacroScannerParityTests {
   @Test
   func `@MainActor @SharedObject members stay in parity`() throws {
     let sources: [String: String] = [
+      "Controller.swift": """
+      import ExpoModulesCore
+
+      @MainActor
+      @SharedObject
+      public final class Controller: SharedObject {
+        @JS var note: String = ""
+        @JS func focus() {}
+        @JS nonisolated func ping() -> String { "pong" }
+        @JS func scriptPing() -> String { #script("return 'js';") }
+      }
+      """
+    ]
+
+    try withFiles(sources) { root in
+      let expandedFiles = try expandFiles(options: ExpandOptions(paths: [root.path]), expander: .default).get().files
+      let expandedFile = try #require(expandedFiles.first)
+      #expect(expandedFile.diagnostics.isEmpty)
+      let expandedSource = try #require(expandedFile.expansions.first?.source)
+
+      let exports = scanExports(paths: [root.path]).exports
+      let controller = try #require(exports.sharedObjects.first)
+      #expect(controller.superclass == nil)
+      #expect(controller.properties.map(\.jsName) == ["note"])
+      #expect(controller.functions.map(\.jsName) == ["focus", "ping", "scriptPing"])
+      #expect(controller.functions.map(\.isAsync) == [true, false, false])
+      #expect(expandedSource.contains("await _self.focus()"))
+      #expect(expandedSource.contains("let value = _self.ping()"))
+      #expect(expandedSource.contains("prototype.setProperty(\"scriptPing\", value: runtime.eval("))
+    }
+  }
+
+  @Test
+  func `@ViewState and @ExpoView<Props, State> stay in parity`() throws {
+    let sources: [String: String] = [
       "State.swift": """
       import ExpoModulesCore
 
@@ -409,13 +444,12 @@ struct MacroScannerParityTests {
         var text: String = ""
       }
 
-      @MainActor
-      @SharedObject
+      @ViewState
       public final class InputState: ViewState<InputProps> {
-        @JS var note: String = ""
+        @JS nonisolated var draft: String = ""
+        @JS @JavaScriptActor var note: String = ""
         @JS func focus() {}
         @JS nonisolated func ping() -> String { "pong" }
-        @JS func scriptPing() -> String { #script("return 'js';") }
       }
 
       @ExpoView<InputProps, InputState>
@@ -431,21 +465,19 @@ struct MacroScannerParityTests {
       #expect(expandedFile.diagnostics.isEmpty)
       let expandedSource = try #require(expandedFile.expansions.first?.source)
 
-      let exports = scanExports(paths: [root.path]).exports
-      let state = try #require(exports.sharedObjects.first)
-      #expect(state.superclass == nil)
-      #expect(state.properties.map(\.jsName) == ["note"])
-      #expect(state.functions.map(\.jsName) == ["focus", "ping", "scriptPing"])
-      #expect(state.functions.map(\.isAsync) == [true, false, false])
-      #expect(expandedSource.contains("try await _receiver.call"))
-      #expect(expandedSource.contains("_self.focus()"))
-      #expect(expandedSource.contains("let value = _self.ping()"))
-      #expect(expandedSource.contains("prototype.setProperty(\"scriptPing\", value: runtime.eval("))
+      let packages = scanPackages(paths: [root.path])
+      #expect(packages.sharedObjects.isEmpty)
+      #expect(packages.views.map(\.name) == ["InputView"])
 
+      let exports = scanExports(paths: [root.path]).exports
+      #expect(exports.sharedObjects.isEmpty)
       let view = try #require(exports.views.first { $0.name == "InputView" })
-      #expect(view.functions.map(\.jsName) == ["focus", "ping", "scriptPing"])
-      #expect(view.functions.map(\.isAsync) == [true, false, false])
-      #expect(view.properties.map(\.jsName) == ["note"])
+      #expect(view.functions.map(\.jsName) == ["focus", "ping"])
+      #expect(view.functions.map(\.isAsync) == [true, false])
+      #expect(view.properties.map(\.jsName) == ["draft", "note"])
+      #expect(expandedSource.contains("public nonisolated override class var _hasJSMembers: Bool"))
+      #expect(expandedSource.contains("NativeViewReference<InputState>.decode(this, in: runtime)"))
+      #expect(expandedSource.contains("try await _view.call"))
       #expect(expandedSource.contains("public typealias StateType = InputState"))
       #expect(expandedSource.contains("@ObservedObject public var state: StateType"))
     }

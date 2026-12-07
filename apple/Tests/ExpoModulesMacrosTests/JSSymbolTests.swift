@@ -85,7 +85,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.setProperty(JavaScriptSymbol.wellKnown(runtime, .iterator)) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[Symbol.iterator]", received: arguments.count, required: 0, maximum: 0))
               }
@@ -95,18 +95,18 @@ struct JSSymbolTests {
             let tagDescriptor = runtime.createObject()
             tagDescriptor.setProperty("enumerable", value: true)
             tagDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try String.encode(_self.tag, into: result, in: runtime)
             }
             try prototype.defineProperty(JavaScriptSymbol.wellKnown(runtime, .toStringTag), descriptor: tagDescriptor)
             let idDescriptor = runtime.createObject()
             idDescriptor.setProperty("enumerable", value: true)
             idDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               try String.encode(_self.id, into: result, in: runtime)
             }
             idDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 1, maximum: 1))
               }
@@ -236,7 +236,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.defineLazyProperty(symbol: .for("app.id"), options: [.enumerable]) { (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> String in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Cache.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Cache.self)
               return _self.id
             }
           }
@@ -283,7 +283,7 @@ struct JSSymbolTests {
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.defineProperty(JavaScriptSymbol.wellKnown(runtime, .toPrimitive), descriptor: .init(configurable: true, enumerable: true, writable: true))
             try prototype.setProperty(JavaScriptSymbol.wellKnown(runtime, .toPrimitive)) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: Image.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: Image.self)
               guard arguments.count == 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[Symbol.toPrimitive]", received: arguments.count, required: 1, maximum: 1))
               }
@@ -336,7 +336,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.setProperty(JavaScriptSymbol.wellKnown(runtime, .iterator)) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[Symbol.iterator]", received: arguments.count, required: 0, maximum: 0))
               }
@@ -344,7 +344,7 @@ struct JSSymbolTests {
               try Int.encode(value, into: result, in: runtime)
             }
             prototype.setProperty("iterator") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "iterator", received: arguments.count, required: 0, maximum: 0))
               }
@@ -396,7 +396,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.setProperty(JavaScriptSymbol.for(runtime, "app.id")) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 0, maximum: 0))
               }
@@ -406,11 +406,11 @@ struct JSSymbolTests {
             let idDescriptor = runtime.createObject()
             idDescriptor.setProperty("enumerable", value: true)
             idDescriptor.setProperty("get") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               try String.encode(_self.id, into: result, in: runtime)
             }
             idDescriptor.setProperty("set") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count >= 1 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 1, maximum: 1))
               }
@@ -592,7 +592,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             prototype.setProperty("id") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "id", received: arguments.count, required: 0, maximum: 0))
               }
@@ -600,7 +600,7 @@ struct JSSymbolTests {
               try Int.encode(value, into: result, in: runtime)
             }
             prototype.setProperty("other") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "other", received: arguments.count, required: 0, maximum: 0))
               }
@@ -608,7 +608,7 @@ struct JSSymbolTests {
               try Int.encode(value, into: result, in: runtime)
             }
             prototype.setProperty("constant") { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "constant", received: arguments.count, required: 0, maximum: 0))
               }
@@ -678,7 +678,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.setProperty(JavaScriptSymbol.for(runtime, "app.\"id\"")) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.\"id\"]", received: arguments.count, required: 0, maximum: 0))
               }
@@ -730,7 +730,7 @@ struct JSSymbolTests {
           @JavaScriptActor
           public override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
             try prototype.setProperty(JavaScriptSymbol.for(runtime, "app.id")) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 0, maximum: 0))
               }
@@ -738,7 +738,7 @@ struct JSSymbolTests {
               try Int.encode(value, into: result, in: runtime)
             }
             try prototype.setProperty(JavaScriptSymbol.for(runtime, "app.id")) { (this: borrowing JavaScriptBorrowedValue, arguments: consuming JavaScriptValuesBuffer, result: borrowing JavaScriptValue.Slot, runtime: borrowing JavaScriptRuntime) in
-              let _self = try SharedObject.native(from: this.asObject(in: runtime), in: runtime, as: List.self)
+              let _self = try SharedObject.native(from: this.asObject(in: runtime), as: List.self)
               guard arguments.count == 0 else {
                 throw Exceptions.ArgumentsRangeMismatch((functionName: "[app.id]", received: arguments.count, required: 0, maximum: 0))
               }

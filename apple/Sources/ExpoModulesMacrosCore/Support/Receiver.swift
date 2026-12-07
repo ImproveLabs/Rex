@@ -24,15 +24,10 @@ internal enum Receiver {
   /// A `static`/`class` member of the given concrete type; the closure captures nothing and calls the
   /// Swift member on the type itself, ignoring `this`.
   case staticMember(typeName: String)
-  /// A view of the given concrete type; the closure captures nothing. It decodes `this` into `_view` (a
-  /// `NativeViewReference`), and calls the function on the main actor, where `_view` passes the view to
-  /// the call as `_self`.
+  /// A view (or SwiftUI view state) of the given concrete type; the closure captures nothing. It decodes `this`
+  /// into `_view` (a `NativeViewReference`), and calls the function on the main actor, where `_view` passes the
+  /// view target to the call as `_self`.
   case view(typeName: String)
-  /// A `@SharedObject` whose `@JS` function runs on `@MainActor`; the closure captures nothing. It decodes
-  /// `this` into `_receiver` (a `SharedObjectReference`), and calls the function on the main actor via
-  /// `_receiver.call`, where `_receiver` resolves the paired instance or mounted SwiftUI `ViewState` and
-  /// passes it to the call as `_self`.
-  case mainActorSharedObject(typeName: String)
 
   /// The expression the body calls members on: `self` for a module, `_self` (bound by `unwrapStatement`)
   /// for a class instance, the type name for a static member. The leading underscore on `_self`
@@ -41,7 +36,7 @@ internal enum Receiver {
     switch self {
     case .module:
       return "self"
-    case .instance, .view, .mainActorSharedObject:
+    case .instance, .view:
       return "_self"
     case .staticMember(let typeName):
       return typeName
@@ -50,15 +45,14 @@ internal enum Receiver {
 
   /// The leading body line binding the receiver, or `nil` when nothing needs to be unwrapped (a module
   /// reads `self` directly; a static member calls the type directly). For a class instance, it is the
-  /// statement of the case. A view function and a main-actor shared object function decode their
-  /// reference in `JSFunction`.
+  /// statement of the case. A view function decodes its `NativeViewReference` in `JSFunction`.
   ///
   /// The statement reads the `this` object from the borrowed `JavaScriptBorrowedValue` (`asObject(in:)`):
   /// an async binding unwraps in its synchronous decode phase, before the borrowed value's lifetime ends,
   /// and only the recovered native instance crosses into the async body.
   var unwrapStatement: String? {
     switch self {
-    case .module, .staticMember, .view, .mainActorSharedObject:
+    case .module, .staticMember, .view:
       return nil
     case .instance(let unwrapStatement):
       return unwrapStatement
@@ -66,13 +60,12 @@ internal enum Receiver {
   }
 
   /// The capture-clause fragment (with a trailing space, or empty when nothing is captured). A module
-  /// captures `self` strong; a class instance, a static member, a view, and a main-actor shared object
-  /// capture nothing.
+  /// captures `self` strong; a class instance, a static member, and a view capture nothing.
   var captureClause: String {
     switch self {
     case .module:
       return "[self] "
-    case .instance, .staticMember, .view, .mainActorSharedObject:
+    case .instance, .staticMember, .view:
       return ""
     }
   }

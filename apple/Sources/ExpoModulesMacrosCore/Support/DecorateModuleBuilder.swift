@@ -63,10 +63,6 @@ internal struct JSFunction {
   /// True for the binding `asyncVariant` returns: it calls the synchronous function on the concurrent
   /// pool instead of on the JavaScript thread.
   private(set) var isAsyncVariant = false
-  /// True when an instance `@MainActor` `@JS` function on a `@SharedObject` uses
-  /// `Receiver.mainActorSharedObject` so `SharedObjectReference.call(_:)` resolves a mounted `ViewState`
-  /// on the main actor.
-  private(set) var usesMainActorReference = false
 
   init(
     funcDecl: FunctionDeclSyntax,
@@ -119,19 +115,9 @@ internal struct JSFunction {
     return function
   }
 
-  /// The binding of an instance `@MainActor` function on a `@SharedObject`. It returns a promise and
-  /// calls the function inside `SharedObjectReference.call(_:)` on the main actor (so `needsAwait` stays
-  /// true only when the Swift function itself is `async`).
-  var mainActorInstanceFunction: JSFunction {
-    var function = self
-    function.isAsync = true
-    function.usesMainActorReference = true
-    return function
-  }
-
-  /// The binding of a `static` `@MainActor` function on a `@SharedObject`. There is no receiver instance,
-  /// so the async body awaits `TypeName.method(...)` directly on `@MainActor`.
-  var mainActorStaticFunction: JSFunction {
+  /// The binding of a `@MainActor` function on a `@SharedObject`. It returns a promise and awaits the
+  /// Swift call on `@MainActor`.
+  var mainActorFunction: JSFunction {
     var function = self
     function.isAsync = true
     function.needsAwait = true
@@ -158,8 +144,6 @@ internal struct JSFunction {
 
     if case .view(let typeName) = receiver {
       lines.append(viewReferenceStatement(typeName: typeName))
-    } else if case .mainActorSharedObject(let typeName) = receiver {
-      lines.append(sharedObjectReferenceStatement(typeName: typeName))
     } else if let unwrap = receiver.unwrapStatement {
       lines.append(unwrap)
     }
@@ -244,8 +228,8 @@ internal struct JSFunction {
     let call: String
     if isAsyncVariant {
       call = concurrentCallExpression(receiver: receiver, arity: arity)
-    } else if isMainActorReferenceCall(receiver) {
-      call = mainActorReferenceCallExpression(receiver: receiver, arity: arity)
+    } else if isViewCall(receiver) {
+      call = viewCallExpression(receiver: receiver, arity: arity)
     } else {
       call = callExpression(receiver: receiver, arity: arity)
     }
@@ -256,7 +240,7 @@ internal struct JSFunction {
     if returnType != nil {
       lines.append(contentsOf: indented("let result = \(call)"))
       lines.append(contentsOf: encodeResultLines().map { "  " + $0 })
-    } else if returnsNever, !isMainActorReferenceCall(receiver) {
+    } else if returnsNever, !isViewCall(receiver) {
       lines.append(contentsOf: indented(call))
     } else {
       lines.append(contentsOf: indented(call))
@@ -295,40 +279,23 @@ internal struct JSFunction {
     return "let _view = try NativeViewReference<\(typeName)>.decode(this, in: runtime)"
   }
 
-  /// The statement that decodes a `@SharedObject` receiver reference from JS `this` into `_receiver`,
-  /// in the synchronous decode phase, so `call(_:)` resolves a mounted `ViewState` on the main actor.
-  private func sharedObjectReferenceStatement(typeName: String) -> String {
-    return
-      "let _receiver = try SharedObject.reference(from: this.asObject(in: runtime), in: runtime, as: \(typeName).self)"
-  }
-
-  /// Whether the binding invokes its Swift method inside a main-actor `call { _self in ... }` closure
-  /// (`_view.call` for `@ExpoView`, `_receiver.call` for `@MainActor` `@SharedObject`).
-  private func isMainActorReferenceCall(_ receiver: Receiver) -> Bool {
-    switch receiver {
-    case .view, .mainActorSharedObject:
+  /// Whether the binding invokes its Swift method inside `_view.call { _self in ... }` on the main actor.
+  private func isViewCall(_ receiver: Receiver) -> Bool {
+    if case .view = receiver {
       return !isAsyncVariant
-    case .module, .instance, .staticMember:
-      return false
     }
+    return false
   }
 
-  /// The main-actor `call` invocation for a view or `@MainActor` shared object binding: `_view.call` or
-  /// `_receiver.call` resolves the mounted view/state (or paired shared object) on the main actor and
-  /// passes it to the closure as `_self`.
-  private func mainActorReferenceCallExpression(receiver: Receiver, arity: Int) -> String {
+  /// The main-actor `_view.call` invocation for a view or view-state binding: `_view.call` resolves the
+  /// mounted target on the main actor and passes it to the closure as `_self`.
+  private func viewCallExpression(receiver: Receiver, arity: Int) -> String {
     // A function that returns `Never` is called in a closure that returns `Void`, and the body returns
     // `undefined` after it, like for a function that returns nothing. With `Never` as the generic result of
     // `call`, Swift 6.3 fails to type-check the binding, or reports the code after the call as never executed.
     let signature = returnsNever ? "(_self) -> Void" : "_self"
-    let target: String
-    if case .mainActorSharedObject = receiver {
-      target = "_receiver"
-    } else {
-      target = "_view"
-    }
     return """
-      try await \(target).call { \(signature) in
+      try await _view.call { \(signature) in
         \(callExpression(receiver: receiver, arity: arity))
       }
       """
@@ -771,14 +738,12 @@ private func decorateBody(
   properties: [JSProperty],
   object: String,
   receiver: Receiver,
-  mainActorReceiver: Receiver? = nil,
   owner: String,
   replacesInherited: Bool = false,
   isConstructor: Bool = false
 ) -> String {
   let functionBody = functions.map { function in
-    let functionReceiver = (function.usesMainActorReference ? mainActorReceiver : nil) ?? receiver
-    let binding = function.decorateStatements(object: object, receiver: functionReceiver, owner: owner)
+    let binding = function.decorateStatements(object: object, receiver: receiver, owner: owner)
     guard
       replacesInherited || function.key.isInheritedReadOnly
         || (isConstructor && function.key.isConstructorReadOnly)
@@ -859,13 +824,11 @@ internal func buildDecorateJSClassPhase(
   replacesInherited: Bool
 ) -> DeclSyntax {
   let receiver: Receiver = phase == .constructor ? .staticMember(typeName: typeName) : instanceReceiver
-  let mainActorReceiver: Receiver? = phase == .prototype ? .mainActorSharedObject(typeName: typeName) : nil
   let body = decorateBody(
     functions: functions,
     properties: properties,
     object: phase.rawValue,
     receiver: receiver,
-    mainActorReceiver: mainActorReceiver,
     owner: phase == .constructor ? jsName : "\(jsName).prototype",
     replacesInherited: replacesInherited,
     isConstructor: phase == .constructor

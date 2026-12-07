@@ -103,6 +103,10 @@ struct ExportedFunction: Encodable, Equatable {
   /// `ExportedSurface.mergingInheritedMembers(through:)`).
   var inheritedFrom: String? = nil
 
+  /// The qualified name of the `@ViewState` class that declares the function when copied onto a view,
+  /// so its refs resolve in the state class's scope. Not encoded.
+  var scope: String? = nil
+
   /// The flags are encoded under their TS-keyword spellings.
   private enum CodingKeys: String, CodingKey {
     case name, jsName, symbol, parameters, returns, accessLevel, platforms, inheritedFrom
@@ -165,6 +169,10 @@ struct ExportedProperty: Encodable, Equatable {
   /// member of the type itself. Set on the members that a class inherits (see
   /// `ExportedSurface.mergingInheritedMembers(through:)`).
   var inheritedFrom: String? = nil
+
+  /// The qualified name of the `@ViewState` class that declares the property when copied onto a view,
+  /// so its refs resolve in the state class's scope. Not encoded.
+  var scope: String? = nil
 
   private enum CodingKeys: String, CodingKey {
     case name, jsName, symbol, type, defaultValue, accessLevel, platforms, inheritedFrom
@@ -551,9 +559,9 @@ struct ExportedView: Encodable, Equatable {
   /// isn't a plain or qualified type name. Not encoded.
   var propsTypeLookupName: String? = nil
 
-  /// The name of the `ViewState` subclass in `@ExpoView<Props, State>` on a SwiftUI view, without
+  /// The name of the `@ViewState` class in `@ExpoView<Props, State>` on a SwiftUI view, without
   /// generic arguments, or `nil` for a UIKit view or a stateless SwiftUI view. Not encoded:
-  /// `joiningViewStates(through:)` copies the state class's instance functions and properties into the view.
+  /// `joiningViewStates(_:)` copies the state class's functions and properties into the view.
   var stateTypeLookupName: String? = nil
 
   /// The value props of the `@ViewProps` struct, or `nil` when the scan declares no struct named
@@ -678,6 +686,23 @@ struct ViewPropsDeclaration: Equatable {
   /// The props type of `@ViewProps(extending: BaseProps.self)` as written, without backticks, which the
   /// struct is looked up under from this one. `nil` when the struct extends no props.
   var baseLookupName: String? = nil
+}
+
+/// A `@ViewState` class the scan found. Not encoded: `ExportedSurface.joiningViewStates(_:)` copies its
+/// functions and properties into each SwiftUI view that names it, and a state class that no view names is
+/// not reported.
+struct ViewStateDeclaration: Equatable {
+  /// The Swift class name, qualified with the types it is nested in (`CardView.State`).
+  let name: String
+
+  /// The `@JS` functions, in declaration order.
+  let functions: [ExportedFunction]
+
+  /// The `@JS` properties, in declaration order.
+  let properties: [ExportedProperty]
+
+  /// The platforms that build the class, to match it with the views that build on them.
+  let platforms: [ExportedPlatform]
 }
 
 /// The `@Event` properties declared in an `extension` of a type. Not encoded:

@@ -4,6 +4,8 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.benchmark.registerDiscoveredTypes
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 
 /**
@@ -161,7 +163,8 @@ private val DATA_TYPE_CASES: Map<String, DataTypeCase> = linkedMapOf(
 )
 
 fun registerDataTypeBenchModule(runtime: HermesRuntime) {
-  runtime.moduleRegistry.register(DataTypeBenchModule())
+  registerDiscoveredTypes()
+  runtime.moduleRegistry.register(moduleDefinitionOf<DataTypeBenchModule>())
   runtime.evaluate("globalThis.DataTypes = expo.modules.DataTypeBench")
 }
 

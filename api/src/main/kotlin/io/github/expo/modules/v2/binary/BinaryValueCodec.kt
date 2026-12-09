@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.binary
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.records.Record
@@ -145,8 +146,8 @@ object BinaryValueCodec {
     val type = RecordRegistry.typeFor(value.javaClass)
       ?: throw IllegalArgumentException(
         "No external schema registered for ${value.javaClass.name}; annotate the class with " +
-          "@io.github.expo.modules.v2.Record, or call RecordRegistry.register before the " +
-          "payload encode begins",
+          "@io.github.expo.modules.v2.Record and ${ExpoTypes.REGISTER_HINT}, or call " +
+          "RecordRegistry.register before the payload encode begins",
       )
     buf.putExternalSchemaHeader(type.schemaId.value)
     val writer = BufferRecordWriter(buf)

@@ -11,14 +11,14 @@ class ExpoViewDefinition<V : ExpoNativeView<P>, P : Any>(
   val createView: (ThemedReactContext) -> V,
 ) {
   companion object {
-    /** The definition of a view of a registered module, which the view's generated view type creates. */
+    /** The definition of a view of a registered module, created through the view's generated definition. */
     @Suppress("UNCHECKED_CAST")
     fun of(view: ModuleView): ExpoViewDefinition<*, *> {
-      val type = view.type
+      val definition = view.definition
       return ExpoViewDefinition(
         name = view.componentName,
-        decoder = type.decoder as ViewPropsDecoder<Any>,
-        createView = { context -> type.createView(context) as ExpoNativeView<Any> },
+        decoder = definition.decoder as ViewPropsDecoder<Any>,
+        createView = { context -> definition.createView(context) as ExpoNativeView<Any> },
       )
     }
   }

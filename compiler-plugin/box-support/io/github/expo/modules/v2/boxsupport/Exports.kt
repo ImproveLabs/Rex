@@ -1,8 +1,9 @@
 package io.github.expo.modules.v2.boxsupport
 
-import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.modules.ModuleBuilder
+import io.github.expo.modules.v2.modules.ModuleDefinition
+import io.github.expo.modules.v2.sharedobjects.SharedObjectDefinition
 import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeDescriptor
@@ -13,10 +14,10 @@ import kotlin.reflect.typeOf
 /*
  * Assertions for the compiler plugin's box tests, on their compile and run classpath beside :api.
  *
- * A box test cannot reach JavaScript, so what a generated `define$ExpoModulesV2` declares is checked by
+ * A box test cannot reach JavaScript, so what a generated definition's `define` declares is checked by
  * running it into a fresh [ModuleBuilder] and comparing what it recorded with what the test declares:
  *
- *     assertExports(Enums) {
+ *     assertExports(moduleDefinitionOf<Enums>()) {
  *         function("echoStyle") {
  *             args(buffered<Style>())
  *             returns(buffered<Style>())
@@ -29,20 +30,33 @@ import kotlin.reflect.typeOf
  * definitions directly.
  */
 
-/** Asserts that [module]'s generated `define$ExpoModulesV2` declares exactly what [expected] does. */
-fun assertExports(module: Module, expected: ExportsSpec.() -> Unit) {
-  val builder = ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }
-  check(module.javaClass.simpleName, builder, ExportsSpec().apply(expected))
+/**
+ * Asserts that the module [definition] declares exactly what [expected] does. A module whose exports
+ * name a shared class, record or union needs the test's `discoveredExpoTypes()` registered first, as a host
+ * registers it.
+ */
+fun assertExports(definition: ModuleDefinition<*>, expected: ExportsSpec.() -> Unit) {
+  val builder = ModuleBuilder().also(definition::define)
+  check(definition.moduleClass.simpleName, builder, ExportsSpec().apply(expected))
 }
 
-/** The same for a shared-object class, whose `define$ExpoModulesV2` is static. */
+/** The same for a shared-object class, through its nested `SharedObjectDefinition$ExpoModulesV2`. */
 fun assertExports(sharedObject: KClass<out SharedObject>, expected: ExportsSpec.() -> Unit) {
-  val builder = ModuleBuilder()
-  sharedObject.java.getDeclaredMethod(DEFINE, ModuleBuilder::class.java)
-    .apply { isAccessible = true }
-    .invoke(null, builder)
+  val definition = sharedObjectDefinitionOf(sharedObject)
+  SharedObjectRegistry.register(definition)
+  val builder = ModuleBuilder().also(definition::define)
   check(sharedObject.java.simpleName, builder, ExportsSpec().apply(expected))
 }
+
+/** Whether [sharedObject] is registered with the [SharedObjectRegistry]. */
+fun isRegistered(sharedObject: KClass<out SharedObject>): Boolean =
+  SharedObjectRegistry.entryOrNull(sharedObject.java) != null
+
+/** The definition the plugin generated for [sharedObject]. A box test has no intrinsic for it. */
+fun sharedObjectDefinitionOf(sharedObject: KClass<out SharedObject>): SharedObjectDefinition =
+  Class.forName(sharedObject.java.name + "$" + SHARED_OBJECT_DEFINITION, true, sharedObject.java.classLoader)
+    .getField("INSTANCE")
+    .get(null) as SharedObjectDefinition
 
 /** A type crossing in its own JNI slot. */
 inline fun <reified T> slot(): ExpectedType = ExpectedType(typeOf<T>(), buffered = false)
@@ -298,6 +312,6 @@ private val PRIMITIVE_ARRAYS: Map<KClass<*>, Class<out TypeDescriptor.PrimitiveA
 )
 
 private const val GENERATED_SUFFIX = "\$ExpoModulesV2"
-private const val DEFINE = "define$GENERATED_SUFFIX"
+private const val SHARED_OBJECT_DEFINITION = "SharedObjectDefinition$GENERATED_SUFFIX"
 private const val TRAMPOLINE = "__trampoline$GENERATED_SUFFIX"
 private const val CONSTRUCTOR = "__construct$GENERATED_SUFFIX"

@@ -11,6 +11,7 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
+import io.github.expo.modules.v2.moduleDefinitionOf
 
 enum class Style(val value: String) : Enumerable {
     LIGHT("light"),
@@ -65,7 +66,7 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    assertExports(Enums) {
+    assertExports(moduleDefinitionOf<Enums>()) {
         function("echoStyle") {
             args(buffered<Style>())
             returns(buffered<Style>())

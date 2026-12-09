@@ -2,6 +2,8 @@ package io.github.expo.modules.v2.compiler.fir
 
 import io.github.expo.modules.v2.compiler.Identifiers
 import io.github.expo.modules.v2.compiler.fir.diagnostics.ExpoModuleDiagnostics
+import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
@@ -10,7 +12,9 @@ import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirRegularClassChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.FirRegularClass
+import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 
 /**
  * Frontend validation for `@ExpoModule`.
@@ -67,9 +71,25 @@ class ExpoModuleCheckers(session: FirSession) : FirAdditionalCheckersExtension(s
         return
       }
 
+      // The generated definition creates the module, for discovery and `register(definition)`.
+      if (declaration.classKind == ClassKind.CLASS && !declaration.symbol.hasNoArgumentConstructor()) {
+        reporter.reportOn(
+          declaration.source,
+          ExpoModuleDiagnostics.EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR,
+          context,
+        )
+      }
+
       reportDuplicateExportNames(declaration, session, context, reporter)
       reportUnexposableClasses(declaration, session, context, reporter)
     }
+
+    /** A public constructor whose every parameter has a default - one Kotlin calls with no arguments. */
+    private fun FirRegularClassSymbol.hasNoArgumentConstructor(): Boolean =
+      declarationSymbols.filterIsInstance<FirConstructorSymbol>().any { constructor ->
+        constructor.visibility == Visibilities.Public &&
+          constructor.valueParameterSymbols.all { it.hasDefaultValue }
+      }
 
     /**
      * Every entry of `@ExpoModule(classes = [...])` has to be something a class object can be built

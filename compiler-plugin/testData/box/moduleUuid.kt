@@ -6,6 +6,7 @@ import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.Buffer
 import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
@@ -13,6 +14,8 @@ import io.github.expo.modules.v2.Union
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
+import io.github.expo.modules.v2.discoveredExpoTypes
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -63,7 +66,10 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    assertExports(Uuids) {
+    // What a host does at startup: records and unions are looked up here when first needed.
+    ExpoTypes.register(discoveredExpoTypes())
+
+    assertExports(moduleDefinitionOf<Uuids>()) {
         function("echo") {
             args(buffered<UUID>())
             returns(buffered<UUID>())

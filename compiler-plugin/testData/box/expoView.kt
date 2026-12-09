@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.ExpoView
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.ViewProps
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.views.NativeView
 import io.github.expo.modules.v2.views.viewPropsDecoderFor
 
@@ -58,11 +59,11 @@ class OnlyNestedModule : Module() {
 }
 
 fun box(): String {
-    val views = CardsModule().`views$ExpoModulesV2`()
+    val views = moduleDefinitionOf<CardsModule>().views()
     if (views.map { it.jsName } != listOf("CardView", "Fancy")) return "Fail: views are $views"
 
     val decoder = viewPropsDecoderFor<CardProps>()
-    if (views.any { it.decoder !== decoder }) return "Fail: a view type has another decoder"
+    if (views.any { it.decoder !== decoder }) return "Fail: a view definition has another decoder"
 
     val card = views[0].createView("ctx")
     if (card !is CardView || card.context != "ctx") return "Fail: created $card"
@@ -70,18 +71,19 @@ fun box(): String {
     if (fancy !is FancyView || fancy.context != "other") return "Fail: created $fancy"
     if (FancyView.KIND != "fancy") return "Fail: the user's companion lost its members"
 
-    // The view type is made once, with its class.
-    if (CardsModule().`views$ExpoModulesV2`()[0] !== views[0]) return "Fail: the view type is made again"
+    // A view definition is an object: the same one every time, and the class's own.
+    if (moduleDefinitionOf<CardsModule>().views()[0] !== views[0]) return "Fail: the view definition is made again"
+    if (views[0] !== CardView.`ViewDefinition$ExpoModulesV2`) return "Fail: CardView's definition is not its nested object"
 
-    if (PlainModule().`views$ExpoModulesV2`().isNotEmpty()) return "Fail: a module without views lists some"
+    if (moduleDefinitionOf<PlainModule>().views().isNotEmpty()) return "Fail: a module without views lists some"
 
     // The listed views first, then the nested ones in declaration order, each once.
-    val nested = NestedModule().`views$ExpoModulesV2`().map { it.jsName }
+    val nested = moduleDefinitionOf<NestedModule>().views().map { it.jsName }
     if (nested != listOf("CardView", "Second", "Inner")) return "Fail: NestedModule views are $nested"
-    val inner = NestedModule().`views$ExpoModulesV2`()[2].createView("ctx")
+    val inner = moduleDefinitionOf<NestedModule>().views()[2].createView("ctx")
     if (inner !is NestedModule.InnerView || inner.context != "ctx") return "Fail: created $inner"
 
-    val solo = OnlyNestedModule().`views$ExpoModulesV2`().map { it.jsName }
+    val solo = moduleDefinitionOf<OnlyNestedModule>().views().map { it.jsName }
     if (solo != listOf("Solo")) return "Fail: OnlyNestedModule views are $solo"
 
     return "OK"

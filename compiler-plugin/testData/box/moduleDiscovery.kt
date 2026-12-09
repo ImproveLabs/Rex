@@ -5,8 +5,18 @@
 package io.github.expo.modules.v2.testdata.producer
 
 import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.SharedObject
+
+/** A shared object class no module names: only the producer's type index makes it known. */
+@ExpoSharedObject
+class Track : SharedObject()
+
+/** Private: only the producer's own code can name it, so its index reaches it from this file. */
+@ExpoSharedObject
+private class Secret : SharedObject()
 
 /**
  * Compiling an `@ExpoModule` also emits a hint interface into `io.github.expo.modules.v2.hints`,
@@ -33,34 +43,48 @@ object Outer {
 package io.github.expo.modules.v2.testdata.consumer
 
 import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.slot
 import io.github.expo.modules.v2.discoveredExpoModules
 import io.github.expo.modules.v2.discoveredExpoPackages
+import io.github.expo.modules.v2.discoveredExpoTypes
+import io.github.expo.modules.v2.moduleDefinitionOf
+import io.github.expo.modules.v2.modules.ModuleDefinition
 import io.github.expo.modules.v2.testdata.producer.First
 import io.github.expo.modules.v2.testdata.producer.Outer
 import io.github.expo.modules.v2.testdata.producer.Second
+import io.github.expo.modules.v2.testdata.producer.Track
 
 /** A module declared in the discovering compilation itself is part of the list as well. */
 @ExpoModule
 object Local : Module()
 
+/** And so is a shared object class declared here. */
+@ExpoSharedObject
+class LocalItem : SharedObject()
+
 /**
- * The plugin rewrites this call into the list itself: the hints on the classpath plus every
- * @ExpoModule of this module. Without the rewrite the :api body throws.
+ * The plugin rewrites this call into the list itself: the definitions of the modules the hints on the
+ * classpath name, plus every @ExpoModule of this module. Without the rewrite the :api body throws.
  */
-private fun discovered(): List<Class<out Module>> = discoveredExpoModules()
+private fun discovered(): List<ModuleDefinition<*>> = discoveredExpoModules()
 
 fun box(): String {
-    assertExports(First) {
+    assertExports(moduleDefinitionOf<First>()) {
         function("one") { returns(slot<Int>()) }
     }
-    assertExports(Second()) {}
-    assertExports(Outer.Nested) {}
-    assertExports(Local) {}
+    assertExports(moduleDefinitionOf<Second>()) {}
+    assertExports(moduleDefinitionOf<Outer.Nested>()) {}
+    assertExports(moduleDefinitionOf<Local>()) {}
 
-    val modules = discovered()
+    val definitions = discovered()
+    // Each is the module's generated definition object, read back from the classpath or made here.
+    if (First.`ModuleDefinition$ExpoModulesV2` !in definitions) return "First's definition is not its nested object"
+    if (Local.`ModuleDefinition$ExpoModulesV2` !in definitions) return "Local's definition is not its nested object"
+    val modules = definitions.map { it.moduleClass }
 
     val expected = listOf<Class<out Module>>(
         First::class.java,
@@ -75,6 +99,24 @@ fun box(): String {
     if (unexpected.isNotEmpty()) return "unexpected: ${unexpected.map { it.name }}"
 
     if (modules.size != modules.distinct().size) return "duplicates in ${modules.map { it.name }}"
+
+    // Shared object classes come from each compilation's type index, found the same way as hints, and
+    // are looked up by the name `Class.getName` gives them - here and from the classpath.
+    val sharedObjects = discoveredExpoTypes()
+    if (sharedObjects.sharedObjectDefinitionOf(Track::class.java.name) !== Track.`SharedObjectDefinition$ExpoModulesV2`) {
+        return "Track: ${sharedObjects.sharedObjectDefinitionOf(Track::class.java.name)}"
+    }
+    if (sharedObjects.sharedObjectDefinitionOf(LocalItem::class.java.name) !== LocalItem.`SharedObjectDefinition$ExpoModulesV2`) {
+        return "LocalItem: ${sharedObjects.sharedObjectDefinitionOf(LocalItem::class.java.name)}"
+    }
+    if (sharedObjects.sharedObjectDefinitionOf(First::class.java.name) != null) return "a module is not a shared object class"
+    // A private class of the producer, which this file cannot name, is found through its index.
+    val secret = sharedObjects.sharedObjectDefinitionOf("io.github.expo.modules.v2.testdata.producer.Secret")
+    if (secret?.sharedClass?.name != "io.github.expo.modules.v2.testdata.producer.Secret") return "Secret: $secret"
+    // Classes get no hint of their own any more: one index per compilation names them all.
+    if (runCatching { Class.forName("io.github.expo.modules.v2.hints." + hintNameOf(Track::class.java)) }.isSuccess) {
+        return "Track still has a hint of its own"
+    }
 
     // No compilation here was given a package name, so no hint records one and no module has one.
     val packages = discoveredExpoPackages()

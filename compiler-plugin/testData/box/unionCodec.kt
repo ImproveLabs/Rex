@@ -2,9 +2,11 @@
 
 package io.github.expo.modules.v2.testdata
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Tag
 import io.github.expo.modules.v2.Union
+import io.github.expo.modules.v2.discoveredExpoTypes
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
 import io.github.expo.modules.v2.unions.UnionValue
@@ -49,6 +51,9 @@ data class Count(val value: Int) : Id
 private fun converterOf(type: Class<*>) = TypeDescriptor.Simple(type, false).anyConverter
 
 fun box(): String {
+    // What a host does at startup: records and unions are looked up here when first needed.
+    ExpoTypes.register(discoveredExpoTypes())
+
     if (Dimension.Auto !is UnionMarker) return "Fail: Dimension lost the marker"
 
     val dimension = converterOf(Dimension::class.java)

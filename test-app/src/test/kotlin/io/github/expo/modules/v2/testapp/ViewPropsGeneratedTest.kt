@@ -45,6 +45,7 @@ class ViewPropsGeneratedTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 

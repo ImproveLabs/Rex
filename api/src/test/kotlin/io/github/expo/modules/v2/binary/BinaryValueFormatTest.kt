@@ -1,6 +1,7 @@
 package io.github.expo.modules.v2.binary
 
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.codes
 import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
@@ -43,6 +44,10 @@ private val typedPointType = RecordRegistry.typeFor(codecFor<TypedPoint>())
  * same [AnyType] schema; payloads carry only data. Payload-size assertions pin the grammar.
  */
 class BinaryValueFormatTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private val buffer = BinaryBuffer.allocate(64 * 1024)
 
   /** Encodes into a fresh view, so the shared buffer's own cursor stays at offset 0. */

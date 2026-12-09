@@ -1,6 +1,7 @@
 package io.github.expo.modules.v2.records
 
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -68,6 +69,10 @@ private data class Mixed(
  * HermesRuntimeTest - a handle cannot be constructed on a bare JVM.
  */
 class RecordMapCodecTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   @Test
   fun `round-trips scalar and nullable fields through the codec's map functions`() {
     val map = codecFor<MapPoint>().toMap(MapPoint(1.5, -2.5, "origin"))

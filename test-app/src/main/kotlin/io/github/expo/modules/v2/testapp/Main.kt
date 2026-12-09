@@ -4,9 +4,12 @@ import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.modules.v2.Buffer
 import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.discoveredExpoTypes
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
@@ -19,6 +22,10 @@ import kotlin.system.exitProcess
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+
+// What a host does at startup: nothing registers itself, so the registries look this program's
+// records, unions and shared objects up here. Declared first, so it is registered before the next line.
+private val types = discoveredExpoTypes().also(ExpoTypes::register)
 
 // Interning a record is eager and native-free: this initializer runs before main() loads the
 // native library, and the schema is pushed to native when ensureLoaded() flushes the queue.
@@ -174,7 +181,7 @@ private fun run() {
     // a plain JS object whose native state owns all export metadata and the Kotlin instance's
     // single global reference. Each exported method resolves separately on its first call.
     val mathUtils = MathUtils()
-    runtime.moduleRegistry.register(mathUtils)
+    runtime.moduleRegistry.register(moduleDefinitionOf<MathUtils>(), mathUtils)
 
     val added = runtime.evaluate("expo.modules.MathUtils.add(40, 2)").getInt()
     check(added == 42) { "expo.modules.MathUtils.add(40, 2): expected 42, got $added" }
@@ -268,7 +275,7 @@ private fun run() {
     // generate - which reads the record from the shared binary buffer, calls the user method,
     // and writes the record result back. One JNI transition per JS call, both directions.
     check(eagerRecordSchemaId > 0) { "eager interning: schema id $eagerRecordSchemaId" }
-    runtime.moduleRegistry.register(MyModule())
+    runtime.moduleRegistry.register(moduleDefinitionOf<MyModule>())
 
     val echoed = runtime.evaluate(
       "JSON.stringify(expo.modules.MyModule.record({x: 7, b: 'seven'}))",
@@ -305,14 +312,14 @@ private fun run() {
     // 12. Converted types (TypeConverter): the user methods take/return URL and Duration, but
     // JS and the JNI signature only ever see the bridge types (STRING, DOUBLE). The trampoline
     // receives the bridge values and converts on the Kotlin side - no C++ involvement per type.
-    runtime.moduleRegistry.register(LinkUtils())
+    runtime.moduleRegistry.register(moduleDefinitionOf<LinkUtils>())
 
     val host = runtime.evaluate("expo.modules.LinkUtils.host('https://expo.dev/path')").getString()
     check(host == "expo.dev") { "LinkUtils.host: got $host" }
     println("expo.modules.LinkUtils.host('https://expo.dev/path') = $host")
 
     // 13. Element-wise conversion inside containers.
-    runtime.moduleRegistry.register(ConvertedContainers())
+    runtime.moduleRegistry.register(moduleDefinitionOf<ConvertedContainers>())
     val fileNames = runtime.evaluate(
       "expo.modules.Containers.echoFiles(['/tmp/a.txt', '/tmp/b.txt'])",
     ).getString()
@@ -365,7 +372,7 @@ private fun run() {
     // registered - the registry resolves them from the descriptor, exactly as it does a List. An
     // array class already names its element (`URL[]` says URL), so `Array<URL>` needs only its class
     // token; a parameter states what a class cannot, which is what `Array<String?>` needs.
-    runtime.moduleRegistry.register(ArrayUtils())
+    runtime.moduleRegistry.register(moduleDefinitionOf<ArrayUtils>())
 
     // The array crosses as its bridge list, so each element is converted in place: URL elements
     // arrive as strings and the trampoline hands the module a real Array<URL>.
@@ -408,7 +415,7 @@ private fun run() {
     println("expo.modules.ArrayUtils.makeUrls(30000).length = $overflowMade (result overflowed)")
 
     // A Set rides the same bridge list as a List, so it buffers.
-    runtime.moduleRegistry.register(SetUtils())
+    runtime.moduleRegistry.register(moduleDefinitionOf<SetUtils>())
 
     val setHosts = runtime.evaluate(
       "expo.modules.SetUtils.hostsOf(" +
@@ -422,7 +429,7 @@ private fun run() {
     // `undefined` JS property apart from an explicit null. Absent means the codec applies the
     // Kotlin default; null stays null. Nothing is written the other way round, because Kotlin
     // always has a value for every field.
-    runtime.moduleRegistry.register(DefaultsUtils())
+    runtime.moduleRegistry.register(moduleDefinitionOf<DefaultsUtils>())
 
     for (name in listOf("describe", "describeMap")) {
       val present = runtime.evaluate(
@@ -474,7 +481,7 @@ private fun run() {
     // 17. Async exports. `@JS` on a `suspend` function generates the whole thing: the bridge hands
     // the trampoline a `PromiseHandle`, the trampoline starts a coroutine, and JavaScript gets a real
     // Promise back straight away.
-    runtime.moduleRegistry.register(AsyncModule())
+    runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>())
 
     // A Promise arrives immediately, before any Kotlin result exists. `instanceof`, not
     // `Object.prototype.toString`: the Hermes React Native ships has no Promise @@toStringTag.

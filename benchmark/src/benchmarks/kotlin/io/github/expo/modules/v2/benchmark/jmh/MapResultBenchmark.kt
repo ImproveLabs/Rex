@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.jsi.JavaScriptValue
+import io.github.expo.modules.v2.moduleDefinitionOf
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -111,7 +112,8 @@ class MapResultBenchmark {
   fun setUp() {
     val call = requireNotNull(MAP_RESULT_CASES[case]) { "unknown case: $case" }
     val runtime = js.open()
-    runtime.moduleRegistry.register(MapResultOps())
+    registerDiscoveredTypes()
+    runtime.moduleRegistry.register(moduleDefinitionOf<MapResultOps>())
     val fill = if (case.endsWith("/full")) "; M.wide()" else ""
     js.install("__mapResult", "const M = expo.modules.MapResultBench$fill", call)
   }

@@ -1,6 +1,8 @@
 package io.github.expo.modules.v2.modules
 
 import io.github.expo.modules.v2.Buffer
+import io.github.expo.modules.v2.moduleDefinitionOf
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.codes
 import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.Event
@@ -33,6 +35,10 @@ private data class Tainted(val value: Any?) : io.github.expo.modules.v2.records.
  * the declarations they were derived from, which is what `ExpectedTypeDecoder` reads.
  */
 class GeneratedModuleTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private val buffered = CppType.USES_BUFFER
   private val nullable = CppType.NULLABLE
 
@@ -63,7 +69,7 @@ class GeneratedModuleTest {
   }
 
   private val shapes = Shapes()
-  private val definition = ModuleBuilder().also { shapes.`define$ExpoModulesV2`(it) }
+  private val definition = ModuleBuilder().also(moduleDefinitionOf<Shapes>()::define)
 
   private fun args(jsName: String): List<IntArray> =
     definition.functions.single { it.jsName == jsName }.argTypes.map { it.codes }
@@ -241,7 +247,7 @@ class GeneratedModuleTest {
 
   @Test
   fun `a property exports its accessors, and a var exports both`() {
-    val props = ModuleBuilder().also { Props().`define$ExpoModulesV2`(it) }.properties
+    val props = ModuleBuilder().also(moduleDefinitionOf<Props>()::define).properties
       .associateBy { it.jsName }
 
     // A String is read out of a JNI slot, which needs no trampoline at all.

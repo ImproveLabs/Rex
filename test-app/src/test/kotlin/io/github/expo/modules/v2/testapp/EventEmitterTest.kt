@@ -10,6 +10,7 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.async.AsyncContext
 import io.github.expo.modules.v2.events.EventSupport
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import io.github.expo.modules.v2.testsupport.TestSupport
@@ -109,11 +110,12 @@ class EventEmitterTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
   private fun HermesRuntime.watch(module: Watcher = Watcher()): Watcher {
-    moduleRegistry.register(module)
+    moduleRegistry.register(moduleDefinitionOf<Watcher>(), module)
     recordSeen()
     return module
   }
@@ -304,7 +306,7 @@ class EventEmitterTest {
   fun `an unknown event name is rejected by every member`() {
     HermesRuntime().use { runtime ->
       runtime.watch()
-      runtime.moduleRegistry.register(Silent())
+      runtime.moduleRegistry.register(moduleDefinitionOf<Silent>())
 
       for (call in listOf(
         "addListener('nope', () => {})",
@@ -332,7 +334,7 @@ class EventEmitterTest {
   fun `one emitter prototype serves every module and shared object of a runtime`() {
     HermesRuntime().use { runtime ->
       runtime.watch()
-      runtime.moduleRegistry.register(Silent())
+      runtime.moduleRegistry.register(moduleDefinitionOf<Silent>())
 
       // A module object's prototype is the emitter; a facade's class prototype inherits from it.
       assertEquals(

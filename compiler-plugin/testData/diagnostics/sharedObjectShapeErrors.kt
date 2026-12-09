@@ -62,7 +62,7 @@ open class SomeoneElsesBase
 
 // `new` reaches one constructor, and only on a shared object.
 @ExpoModule
-class NotConstructable : Module {
+<!EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR!>class NotConstructable<!> : Module {
     <!SHARED_OBJECT_CONSTRUCTOR_OUTSIDE_SHARED_OBJECT!>@JS
     constructor(n: Int) : super()<!>
 }

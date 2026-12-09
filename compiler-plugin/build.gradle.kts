@@ -109,7 +109,7 @@ dependencies {
   testArtifacts(libs.kotlin.annotations.jvm)
 }
 
-// `assertExports` reads what a generated `define$ExpoModulesV2` recorded on the `ModuleBuilder`, which
+// `assertExports` reads what a generated definition's `define` recorded on the `ModuleBuilder`, which
 // keeps it in `internal` definitions: compile the helpers as a friend of :api rather than widen its API.
 tasks.named<KotlinCompile>("compileBoxSupportKotlin") {
   friendPaths.from(

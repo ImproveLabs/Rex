@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Union
 import io.github.expo.modules.v2.args.BufferTrampolineArguments
 import io.github.expo.modules.v2.args.Trampoline
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -39,6 +40,10 @@ private sealed interface Tags {
 
 /** `Collection<T>` crosses as a JavaScript array, the same bridge value as a `List<T>`. */
 class CollectionConverterTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private val buffer = BinaryBuffer.allocate(4 * 1024)
 
   @Suppress("UNCHECKED_CAST")

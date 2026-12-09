@@ -2,7 +2,7 @@ package io.github.expo.modules.v2.records
 
 import io.github.expo.modules.v2.cache.Cache
 import io.github.expo.kolibri.CalledFromNative
-import io.github.expo.modules.v2.loader.ExpoClassLoader
+import io.github.expo.modules.v2.ExpoTypes
 
 @CalledFromNative(by = "expo-modules-v2/jni/JRecordRegistry.h")
 object RecordRegistry {
@@ -25,11 +25,9 @@ object RecordRegistry {
     registerCodec(codec)
   }
 
+  /** The type of [codec], registered now if this is its first use - a generated codec registers so. */
   internal fun <T : Record> typeFor(codec: RecordCodec<T>): RecordType<T> =
-    existingTypeFor(codec) ?: throw IllegalStateException(
-      "RecordCodec ${codec.javaClass.name} is not registered - add " +
-        "`init { RecordRegistry.register(this) }` to the codec, declared after `recordClass`",
-    )
+    existingTypeFor(codec) ?: registerIfAbsent(codec)
 
   internal fun typeFor(schemaId: SchemaId): RecordType<*> =
     byId.get(schemaId) ?: throw IllegalStateException(
@@ -39,10 +37,8 @@ object RecordRegistry {
   /**
    * The registered [RecordType] for [clazz], or `null` when the class is not a record.
    *
-   * A codec registers itself from its owner's `<clinit>`, so a miss can simply mean the class has
-   * not been initialized yet. Generated code refers to another record with a bare `Other::class.java`,
-   * which resolves the class but - per JVMS 5.5 - does not initialize it. So on a miss we force
-   * initialization once and look again.
+   * Nothing registers itself: on a miss, the codec is looked up by class name in the indexes
+   * registered with [ExpoTypes] - `discoveredExpoTypes()` - and registered now.
    *
    * The [Record] guard is what keeps the name lookup off the hot path.
    * [io.github.expo.modules.v2.types.DynamicTypes.kindOf] classifies every object crossing an `ANY` slot and
@@ -51,19 +47,21 @@ object RecordRegistry {
    * only after `kindOf` already answered `RECORD`, so `byClass` has the class by then.)
    */
   internal fun typeFor(clazz: Class<*>): RecordType<*>? =
-    byClass.get(clazz) ?: forceInitAndRetry(clazz)
+    byClass.get(clazz) ?: lookUp(clazz)
 
-  private fun forceInitAndRetry(clazz: Class<*>): RecordType<*>? {
+  private fun lookUp(clazz: Class<*>): RecordType<*>? {
     if (!Record::class.java.isAssignableFrom(clazz)) {
       return null
     }
-
-    ExpoClassLoader.loadAndInitializeClass(clazz)
-
-    return byClass.get(clazz)
+    return ExpoTypes.recordCodecOf(clazz)?.let { registerIfAbsent(it) }
   }
 
-  /** The schema id of the record class [clazz], whose codec registers itself first if it must. */
+  /** Registers [codec] unless it already is - a lookup or a first use that races another one. */
+  @Synchronized
+  private fun <T : Record> registerIfAbsent(codec: RecordCodec<T>): RecordType<T> =
+    existingTypeFor(codec) ?: registerCodec(codec)
+
+  /** The schema id of the record class [clazz], whose codec is looked up in the index first if it must be. */
   fun schemaIdOf(clazz: Class<*>): Int =
     requireNotNull(typeFor(clazz)) { "${clazz.name} is not a record" }.schemaId.value
 

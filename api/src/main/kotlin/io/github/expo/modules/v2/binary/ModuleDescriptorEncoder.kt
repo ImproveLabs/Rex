@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.binary
 
+import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.modules.ModuleEventDefinition
 import io.github.expo.modules.v2.modules.ModuleFunctionDefinition
 import io.github.expo.modules.v2.modules.ModulePropertyDefinition
@@ -7,7 +8,6 @@ import io.github.expo.modules.v2.modules.ModuleSharedClassDefinition
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeCodesWriter
 import io.github.expo.modules.v2.views.ModuleView
-import io.github.expo.kolibri.binary.BinaryBuffer
 
 /**
  * Encodes a module descriptor into the bridge buffer:
@@ -175,10 +175,16 @@ internal object ModuleDescriptorEncoder {
   private fun BinaryBuffer.writeViews(views: List<ModuleView>) {
     putInt(views.size)
     for (view in views) {
-      putString(if (view.isDefault) DEFAULT_VIEW_PROPERTY else view.type.jsName)
+      val viewName = if (view.isDefault) {
+        DEFAULT_VIEW_PROPERTY
+      } else {
+        view.definition.jsName
+      }
+
+      putString(viewName)
       putString(view.componentName)
-      putString(view.type.jsName)
-      putStringCollection(view.type.decoder.props.map { it.name })
+      putString(view.definition.jsName)
+      putStringCollection(view.definition.decoder.props.map { it.name })
     }
   }
 

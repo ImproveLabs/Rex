@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 
@@ -13,8 +14,14 @@ class RecordPredicates(session: FirSession) : FirExtensionSessionComponent(sessi
     annotated(Identifiers.FqNames.RECORD_ANNOTATION)
   }
 
+  /** The same, for enumerating every such class, as [ModuleHintGenerator] does. */
+  val lookupPredicate: LookupPredicate = LookupPredicate.create {
+    annotated(Identifiers.FqNames.RECORD_ANNOTATION)
+  }
+
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(predicate)
+    register(lookupPredicate)
   }
 }
 

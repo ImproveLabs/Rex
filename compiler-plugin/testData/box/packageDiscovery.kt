@@ -6,7 +6,13 @@
 package io.github.expo.modules.v2.testdata.font
 
 import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.SharedObject
+
+/** A package's shared object classes are grouped under it too. */
+@ExpoSharedObject
+class Font : SharedObject()
 
 /**
  * This compilation gets the package `expo-font` in a `packageName` option and records it on the hints
@@ -50,6 +56,7 @@ import io.github.expo.modules.v2.ExpoPackage
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.discoveredExpoModules
 import io.github.expo.modules.v2.discoveredExpoPackages
+import io.github.expo.modules.v2.testdata.font.Font
 import io.github.expo.modules.v2.testdata.font.FontLoader
 import io.github.expo.modules.v2.testdata.font.FontUtils
 import io.github.expo.modules.v2.testdata.ui.Ui
@@ -61,7 +68,7 @@ object Local : Module()
 
 private fun packages(): Map<String, ExpoPackage> = discoveredExpoPackages()
 
-private fun modules(): List<Class<out Module>> = discoveredExpoModules()
+private fun modules(): List<Class<out Module>> = discoveredExpoModules().map { it.moduleClass }
 
 fun box(): String {
     val packages = packages()
@@ -71,10 +78,17 @@ fun box(): String {
         "@expo/ui" to listOf(Ui::class.java),
         "expo-font" to listOf(FontLoader::class.java, FontUtils::class.java),
     )
-    val actual = packages.map { (name, expoPackage) -> name to expoPackage.modules }
+    val actual = packages.map { (name, expoPackage) -> name to expoPackage.modules.map { it.moduleClass } }
     if (actual != expected) {
         return "packages: ${actual.map { (name, modules) -> name to modules.map { it.simpleName } }}"
     }
+
+    // Each package carries its shared object classes as well; a package without any lists none.
+    val font = Font::class.java.name
+    if (packages.getValue("expo-font").types.sharedObjectDefinitionOf(font) !== Font.`SharedObjectDefinition$ExpoModulesV2`) {
+        return "expo-font does not index Font"
+    }
+    if (packages.getValue("@expo/ui").types.sharedObjectDefinitionOf(font) != null) return "@expo/ui indexes Font"
 
     // A module without a package is still discovered, only not in any package.
     val modules = modules()

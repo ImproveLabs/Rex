@@ -22,7 +22,7 @@ class ExpoModulesV2FirRegistrar(
     +::UnionCodecGenerator
     +::ViewPropsSupertypeGenerator
     +::ViewPropsDecoderGenerator
-    +::ExpoViewTypeGenerator
+    +::ExpoDefinitionGenerator
     +FirDeclarationGenerationExtension.Factory { session -> ModuleHintGenerator(session, packageName) }
     +::RecordCheckers
     +::UnionCheckers

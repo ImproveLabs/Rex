@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.moduleDefinitionOf
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -188,7 +189,8 @@ class SharedObjectBenchmark {
   fun setUp() {
     val sharedCase = requireNotNull(SHARED_OBJECT_CASES[case]) { "unknown case: $case" }
     val runtime = js.open()
-    runtime.moduleRegistry.register(SharedObjectOps())
+    registerDiscoveredTypes()
+    runtime.moduleRegistry.register(moduleDefinitionOf<SharedObjectOps>())
     runtime.evaluate("globalThis.SharedObjectBench = expo.modules.SharedObjectBench")
     js.install("__sharedObject", sharedCase.prelude, sharedCase.call)
   }

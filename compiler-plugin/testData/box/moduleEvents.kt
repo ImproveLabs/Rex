@@ -7,6 +7,7 @@ import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.ExpoSharedObject
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
@@ -14,12 +15,14 @@ import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
+import io.github.expo.modules.v2.discoveredExpoTypes
+import io.github.expo.modules.v2.moduleDefinitionOf
 
 @Record
 data class Change(val value: Int) : io.github.expo.modules.v2.records.Record
 
 /**
- * An `@Event` property is exported twice over: `define$ExpoModulesV2` records it on the builder,
+ * An `@Event` property is exported twice over: the definition's `define` records it on the builder,
  * and its initializer is wrapped in `EventSupport.bind`, which gives the `Event` its JavaScript
  * name and payload type at construction. The descriptor is hoisted into a static `type$N` field,
  * shared with any trampoline of the same class.
@@ -79,7 +82,10 @@ class Player : SharedObject() {
 }
 
 fun box(): String {
-    assertExports(Watcher()) {
+    // What a host does at startup: records and unions are looked up here when first needed.
+    ExpoTypes.register(discoveredExpoTypes())
+
+    assertExports(moduleDefinitionOf<Watcher>()) {
         function("describe") {
             args(buffered<Change>())
             returns(slot<String>())
@@ -92,7 +98,7 @@ fun box(): String {
         event("batch", buffered<List<Int>>())
         event("slot", slot<List<Int>>())
     }
-    assertExports(Singleton) {
+    assertExports(moduleDefinitionOf<Singleton>()) {
         event("tick", slot<Int>())
     }
     assertExports(Player::class) {

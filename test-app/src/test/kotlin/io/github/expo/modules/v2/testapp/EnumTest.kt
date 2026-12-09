@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import java.io.ByteArrayOutputStream
@@ -123,12 +124,13 @@ class EnumTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
   private fun withEnums(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(Enums())
+      runtime.moduleRegistry.register(moduleDefinitionOf<Enums>())
       block(runtime)
     }
   }
@@ -242,7 +244,7 @@ class EnumTest {
   @Test
   fun `a module with an enum that does not implement Enumerable warns, and still crosses`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(UnmarkedEnums())
+      runtime.moduleRegistry.register(moduleDefinitionOf<UnmarkedEnums>())
       // The module is defined, and its enum converter built, when JavaScript first reads it.
       var echoed: String? = null
       val log = capturingStdErr {

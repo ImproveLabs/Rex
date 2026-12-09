@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.records.writers.BufferRecordWriter
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -38,6 +39,10 @@ private val itemType = RecordRegistry.typeFor(codecFor<Item>())
  * the `*To`/`argumentsOf` seams, so no natives are involved.
  */
 class TrampolineTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private val buffer = BinaryBuffer.allocate(4 * 1024)
 
   @Test

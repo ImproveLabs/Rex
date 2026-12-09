@@ -2,14 +2,17 @@ package io.github.expo.modules.v2.compiler.ir
 
 import io.github.expo.modules.v2.compiler.Identifiers
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -23,6 +26,15 @@ class SymbolFinder(private val context: IrPluginContext) {
     context.referenceClass(classId)
       ?: error("$classId not found - is io.github.expo.modules.v2:api on the compile classpath?")
 
+  /**
+   * The definition object [name] the frontend declared in [owner] - this compilation's own class, or
+   * one from the classpath, whose object is read back from its metadata.
+   */
+  fun definitionObject(owner: IrClass, name: Name): IrClassSymbol =
+    owner.definitionObject(name)?.symbol
+      ?: owner.classId?.createNestedClassId(name)?.let(context::referenceClass)
+      ?: error("${owner.kotlinFqName} has no generated $name - was it compiled with the Expo Modules v2 plugin?")
+
   inner class Classes internal constructor() {
     /** `interface RecordCodec<T : Record>` */
     val recordCodec: IrClassSymbol by lazy { clazz(Identifiers.Classes.RecordCodec) }
@@ -33,8 +45,6 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `data class RecordField(name, type, isOptional)` */
     val recordField: IrClassSymbol by lazy { clazz(Identifiers.Classes.RecordField) }
 
-    /** `object RecordRegistry` */
-    val recordRegistry: IrClassSymbol by lazy { clazz(Identifiers.Classes.RecordRegistry) }
 
     /** `class UnionSchema(name, bufferSafe, vararg variants)` */
     val unionSchema: IrClassSymbol by lazy { clazz(Identifiers.Classes.UnionSchema) }
@@ -42,8 +52,6 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `class UnionVariant(name, tag, type)` */
     val unionVariant: IrClassSymbol by lazy { clazz(Identifiers.Classes.UnionVariant) }
 
-    /** `object UnionRegistry` */
-    val unionRegistry: IrClassSymbol by lazy { clazz(Identifiers.Classes.UnionRegistry) }
 
     /** `class UnionValue(index, payload)` - the JNI slot a union crosses in. */
     val unionValue: IrClassSymbol by lazy { clazz(Identifiers.Classes.UnionValue) }
@@ -95,7 +103,7 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `class ModuleBuilder` */
     val moduleBuilder: IrClassSymbol by lazy { clazz(Identifiers.Classes.ModuleBuilder) }
 
-    /** `class ExpoPackage(modules: List<Class<out Module>>)` */
+    /** `class ExpoPackage(modules: List<ModuleDefinition<*>>)` */
     val expoPackage: IrClassSymbol by lazy { clazz(Identifiers.Classes.ExpoPackage) }
 
     /** `class Pair<out A, out B>(first: A, second: B)` */
@@ -149,8 +157,6 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `abstract class GeneratedViewPropsDecoder<P>(propsClass, vararg props)` */
     val generatedViewPropsDecoder: IrClassSymbol by lazy { clazz(Identifiers.Classes.GeneratedViewPropsDecoder) }
 
-    /** `object ViewPropsDecoderRegistry` */
-    val viewPropsDecoderRegistry: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewPropsDecoderRegistry) }
 
     /** `class ViewPropSpec(name, type)` */
     val viewPropSpec: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewPropSpec) }
@@ -161,8 +167,20 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `class PropsMask` */
     val propsMask: IrClassSymbol by lazy { clazz(Identifiers.Classes.PropsMask) }
 
-    /** `abstract class ViewType(jsName, decoder)` */
-    val viewType: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewType) }
+    /** `abstract class ViewDefinition(jsName, decoder)` */
+    val viewDefinition: IrClassSymbol by lazy { clazz(Identifiers.Classes.ViewDefinition) }
+
+    /** `abstract class ModuleDefinition<M : Module>(moduleClass, name)` */
+    val moduleDefinition: IrClassSymbol by lazy { clazz(Identifiers.Classes.ModuleDefinition) }
+
+    /** `abstract class SharedObjectDefinition(sharedClass, jsName, reportsMemoryPressure)` */
+    val sharedObjectDefinition: IrClassSymbol by lazy { clazz(Identifiers.Classes.SharedObjectDefinition) }
+
+    /** `abstract class ExpoTypeIndex` */
+    val expoTypeIndex: IrClassSymbol by lazy { clazz(Identifiers.Classes.ExpoTypeIndex) }
+
+    /** `class CombinedExpoTypeIndex(indexes: List<ExpoTypeIndex>)` */
+    val combinedExpoTypeIndex: IrClassSymbol by lazy { clazz(Identifiers.Classes.CombinedExpoTypeIndex) }
 
     /** `kotlin.Cloneable`, whose `clone` copies the props a commit is built on. */
     val cloneable: IrClassSymbol by lazy { clazz(Identifiers.Classes.Cloneable) }
@@ -261,8 +279,22 @@ class SymbolFinder(private val context: IrPluginContext) {
       classes.generatedViewPropsDecoder.constructors.single()
     }
 
-    /** `ViewType(jsName, decoder)` */
-    val viewType: IrConstructorSymbol by lazy { classes.viewType.constructors.single() }
+    /** `ViewDefinition(jsName, decoder)` */
+    val viewDefinition: IrConstructorSymbol by lazy { classes.viewDefinition.constructors.single() }
+
+    /** `ModuleDefinition(moduleClass, name)` */
+    val moduleDefinition: IrConstructorSymbol by lazy { classes.moduleDefinition.constructors.single() }
+
+    /** `ExpoTypeIndex()` */
+    val expoTypeIndex: IrConstructorSymbol by lazy { classes.expoTypeIndex.constructors.single() }
+
+    /** `CombinedExpoTypeIndex(indexes)` */
+    val combinedExpoTypeIndex: IrConstructorSymbol by lazy { classes.combinedExpoTypeIndex.constructors.single() }
+
+    /** `SharedObjectDefinition(sharedClass, jsName, reportsMemoryPressure)` */
+    val sharedObjectDefinition: IrConstructorSymbol by lazy {
+      classes.sharedObjectDefinition.constructors.single()
+    }
 
     /** `ViewPropSpec(name, type)` */
     val viewPropSpec: IrConstructorSymbol by lazy { classes.viewPropSpec.constructors.single() }
@@ -288,29 +320,6 @@ class SymbolFinder(private val context: IrPluginContext) {
         context.referenceFunctions(Identifiers.Callables.leafConverter(name)).singleOrNull()
       }
 
-    /** `SharedObjectRegistry.reserve(sharedClass): Int` */
-    val reserveSharedClass: IrSimpleFunctionSymbol by lazy {
-      classes.sharedObjectRegistry.functions.single {
-        it.owner.name == Identifiers.Names.RESERVE_SHARED_CLASS
-      }
-    }
-
-    /** `SharedObjectRegistry.register(jsName, sharedClass, definition, reportsMemoryPressure): Int` */
-    val registerSharedClass: IrSimpleFunctionSymbol by lazy {
-      classes.sharedObjectRegistry.functions.single {
-        it.owner.name == Identifiers.Names.REGISTER_SHARED_CLASS &&
-            it.owner.parameters.any { parameter -> parameter.type.classOrNull == classes.moduleBuilder }
-      }
-    }
-
-    val register: IrSimpleFunctionSymbol by lazy {
-      classes.recordRegistry.functions.single { it.owner.name == Identifiers.Names.REGISTER }
-    }
-
-    /** `UnionRegistry.register(codec)` */
-    val registerUnion: IrSimpleFunctionSymbol by lazy {
-      classes.unionRegistry.functions.single { it.owner.name == Identifiers.Names.REGISTER }
-    }
 
     /** `noSuchVariant(union, index): Nothing` */
     val noSuchVariant: IrSimpleFunctionSymbol by lazy {
@@ -350,20 +359,7 @@ class SymbolFinder(private val context: IrPluginContext) {
       }
     }
 
-    /**
-     * `Module.define$ExpoModulesV2(builder): String?`
-     */
-    val define: IrSimpleFunctionSymbol by lazy {
-      classes.module.functions.single { it.owner.name == Identifiers.Names.DEFINE_FUNCTION }
-    }
 
-    /**
-     * `Module.name$ExpoModulesV2(): String?`, or `null` on an older runtime, whose registry defines
-     * every module as it registers it.
-     */
-    val moduleName: IrSimpleFunctionSymbol? by lazy {
-      classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.NAME_FUNCTION }
-    }
 
     /** `ModuleBuilder.function(jsName, vararg argTypes, returns, methodName, isAsync)` */
     val builderFunction: IrSimpleFunctionSymbol by lazy {
@@ -424,13 +420,6 @@ class SymbolFinder(private val context: IrPluginContext) {
       classes.bridge.functions.single { it.owner.name == Identifiers.Names.TO_JNI }
     }
 
-    /**
-     * `Module.views$ExpoModulesV2(): List<ViewType>`, or `null` on an older runtime, which has no
-     * views.
-     */
-    val moduleViews: IrSimpleFunctionSymbol? by lazy {
-      classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.VIEWS_FUNCTION }
-    }
 
     /** `kotlin.collections.listOf(vararg elements: T)` */
     val listOf: IrSimpleFunctionSymbol by lazy {
@@ -440,10 +429,6 @@ class SymbolFinder(private val context: IrPluginContext) {
       }
     }
 
-    /** `ViewPropsDecoderRegistry.register(decoder)` */
-    val registerViewPropsDecoder: IrSimpleFunctionSymbol by lazy {
-      classes.viewPropsDecoderRegistry.functions.single { it.owner.name == Identifiers.Names.REGISTER }
-    }
 
     /** One of `ViewPropsInput`'s members, such as `nextTouched` or the reader `double`. */
     fun viewPropsInput(name: Name): IrSimpleFunctionSymbol =

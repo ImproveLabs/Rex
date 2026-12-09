@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlinx.coroutines.Dispatchers
@@ -57,12 +58,13 @@ class SharedObjectAsyncTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
   private fun withAccumulators(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(Accumulators())
+      runtime.moduleRegistry.register(moduleDefinitionOf<Accumulators>())
       block(runtime)
     }
   }

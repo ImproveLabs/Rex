@@ -1,79 +1,30 @@
 package io.github.expo.modules.v2.modules
 
-import io.github.expo.modules.v2.binary.toBinaryFlag
-import io.github.expo.modules.v2.types.AnyType
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.views.ViewDefinition
 
-internal class ModuleFunctionDefinition(
-  val jsName: String,
-  val methodName: String,
-  val argTypes: Array<out AnyType>,
-  val returnType: AnyType,
-  val isAsync: Boolean = false,
+/**
+ * One [@ExpoModule][io.github.expo.modules.v2.ExpoModule] class: its name, how to create it, its views
+ * and its exports - everything the registry needs before, or without, an instance of the module.
+ *
+ * The compiler plugin generates one for each such class, as the nested object
+ * `ModuleDefinition$ExpoModulesV2`. `discoveredExpoModules()` lists them, and
+ * [moduleDefinitionOf][io.github.expo.modules.v2.moduleDefinitionOf] names one.
+ */
+abstract class ModuleDefinition<M : Module>(
+  /** The module's class. */
+  val moduleClass: Class<M>,
+  /** The name JavaScript reaches the module under in `expo.modules`. */
+  val name: String,
 ) {
-  val flags: Int
-    get() = isAsync.toBinaryFlag(FLAG_ASYNC)
+  /** Creates the module: its no-argument constructor, or the object itself. */
+  abstract fun createModule(): M
 
-  internal companion object {
-    const val FLAG_ASYNC = 1
-  }
+  /** The module's views, the default one first. */
+  open fun views(): List<ViewDefinition> = emptyList()
+
+  /** Declares the module's exports on [builder]. The registry calls it when JavaScript first reads the module. */
+  abstract fun define(builder: ModuleBuilder)
+
+  override fun toString(): String = "ModuleDefinition($name)"
 }
-
-internal class ModulePropertyDefinition(
-  val jsName: String,
-  private val propertyName: String,
-  val getterType: AnyType,
-  val setterType: AnyType?,
-  val isConstant: Boolean = false,
-) {
-  val getterName: String
-    get() = if (hasIsPrefix(propertyName)) {
-      propertyName
-    } else {
-      accessorName("get", propertyName)
-    }
-
-  val setterName: String?
-    get() = when {
-      setterType == null -> null
-      hasIsPrefix(propertyName) -> accessorName("set", propertyName, from = 2)
-      else -> accessorName("set", propertyName)
-    }
-
-  val flags: Int
-    get() = isConstant.toBinaryFlag(FLAG_CONSTANT)
-
-  internal companion object {
-    const val FLAG_CONSTANT = 1
-
-    private fun hasIsPrefix(name: String): Boolean =
-      name.length > 2 && name.startsWith("is") && !isAsciiLowerCase(name[2])
-
-    private fun accessorName(prefix: String, name: String, from: Int = 0): String {
-      val builder = StringBuilder(
-        prefix.length + name.length - from
-      ).append(prefix)
-
-      if (from < name.length && isAsciiLowerCase(name[from])) {
-        builder.append(name[from] - ('a' - 'A')).append(name, from + 1, name.length)
-      } else {
-        builder.append(name, from, name.length)
-      }
-
-      return builder.toString()
-    }
-
-    private fun isAsciiLowerCase(char: Char): Boolean = char in 'a'..'z'
-  }
-}
-
-internal class ModuleSharedClassDefinition(
-  val jsName: String,
-  val classId: Int,
-  val argTypes: Array<out AnyType>,
-  val trampolineName: String,
-)
-
-internal class ModuleEventDefinition(
-  val jsName: String,
-  val payloadType: AnyType,
-)

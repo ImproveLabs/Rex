@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.converters.typeCodes
 import io.github.expo.modules.v2.Tag
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -84,6 +85,10 @@ private fun simple(type: Class<*>) = TypeDescriptor.Simple(type, false)
 
 /** Pure-JVM union tests: what the converter writes, and what the runtime refuses. */
 class UnionTypeTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private val dimension = TypeDescriptor.Simple(Dimension::class.java, false).anyConverter
 
   private val buffer = BinaryBuffer.allocate(4 * 1024)

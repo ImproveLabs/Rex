@@ -1,6 +1,7 @@
 package io.github.expo.modules.v2.modules
 
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.codes
 import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
@@ -30,6 +31,10 @@ private class FlaggedRec(val h: JavaScriptObject) : io.github.expo.modules.v2.re
  * and does not second-guess which types need one.
  */
 class ModuleBuilderTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private val int = AnyType(TypeDescriptor.Int)
   private val string = AnyType(TypeDescriptor.Simple(String::class.java, false))
   private val any = AnyType(TypeDescriptor.Simple(Any::class.java, false))

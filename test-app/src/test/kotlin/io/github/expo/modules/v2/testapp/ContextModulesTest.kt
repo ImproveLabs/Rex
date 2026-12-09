@@ -7,6 +7,7 @@ import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.module
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import java.io.ByteArrayOutputStream
@@ -63,6 +64,7 @@ class ContextModulesTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
@@ -70,7 +72,7 @@ class ContextModulesTest {
   fun `a context owns its modules, and binds each one when it is registered`() {
     ExpoContext().use { context ->
       val owner = ContextOwner()
-      context.moduleRegistry.register(owner)
+      context.moduleRegistry.register(moduleDefinitionOf<ContextOwner>(), owner)
       assertSame(context, owner.context)
       assertSame(owner, context.module<ContextOwner>())
     }
@@ -79,7 +81,7 @@ class ContextModulesTest {
   @Test
   fun `registering a module returns the name JavaScript reaches it by`() {
     HermesRuntime().use { runtime ->
-      val name = runtime.moduleRegistry.register(UnrelatedModule())
+      val name = runtime.moduleRegistry.register(moduleDefinitionOf<UnrelatedModule>())
       assertEquals("UnrelatedModule", name)
       assertEquals("object", runtime.evaluateAsString("typeof expo.modules.$name"))
     }
@@ -89,7 +91,7 @@ class ContextModulesTest {
   fun `runtimes that share a context serve its modules, and closing them does not destroy the modules`() {
     val context = ExpoContext()
     val owner = ContextOwner()
-    context.moduleRegistry.register(owner)
+    context.moduleRegistry.register(moduleDefinitionOf<ContextOwner>(), owner)
     val probe = "new expo.modules.ContextOwner.ContextProbe().ownerHits()"
 
     HermesRuntime(context = context).use { runtime ->
@@ -109,7 +111,7 @@ class ContextModulesTest {
   fun `a shared object reaches a module of its own context`() {
     val owner = ContextOwner()
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(owner)
+      runtime.moduleRegistry.register(moduleDefinitionOf<ContextOwner>(), owner)
       assertEquals(
         "1,2",
         runtime.evaluateAsString(
@@ -125,7 +127,7 @@ class ContextModulesTest {
   fun `a module is destroyed once when its context closes, while the context still reads open`() {
     val owner = ContextOwner()
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(owner)
+      runtime.moduleRegistry.register(moduleDefinitionOf<ContextOwner>(), owner)
       assertEquals(0, owner.destroyed)
     }
     assertEquals(1, owner.destroyed)
@@ -136,7 +138,7 @@ class ContextModulesTest {
   fun `closing a context twice destroys its modules once`() {
     val context = ExpoContext()
     val owner = ContextOwner()
-    HermesRuntime(context = context).use { runtime -> runtime.moduleRegistry.register(owner) }
+    HermesRuntime(context = context).use { runtime -> runtime.moduleRegistry.register(moduleDefinitionOf<ContextOwner>(), owner) }
     context.close()
     context.close()
     assertEquals(1, owner.destroyed)
@@ -148,8 +150,8 @@ class ContextModulesTest {
     val context = ExpoContext()
     val owner = ContextOwner()
     HermesRuntime(context = context).use { runtime ->
-      runtime.moduleRegistry.register(FailingToLetGo())
-      runtime.moduleRegistry.register(owner)
+      runtime.moduleRegistry.register(moduleDefinitionOf<FailingToLetGo>())
+      runtime.moduleRegistry.register(moduleDefinitionOf<ContextOwner>(), owner)
     }
     val log = capturingStdErr { context.close() }
     assertTrue(FailingToLetGo::class.java.name in log, "unexpected log: $log")

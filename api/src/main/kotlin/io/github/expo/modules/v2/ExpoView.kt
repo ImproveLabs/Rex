@@ -27,7 +27,7 @@ package io.github.expo.modules.v2
  * ```
  *
  * The compiler plugin generates the view's
- * [ViewType][io.github.expo.modules.v2.views.ViewType], which creates the view and decodes its props.
+ * [ViewDefinition][io.github.expo.modules.v2.views.ViewDefinition], which creates the view and decodes its props.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)

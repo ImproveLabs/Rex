@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.JavaScriptThrowable
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -81,12 +82,13 @@ class ErrorTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
   private fun withFailing(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(Failing())
+      runtime.moduleRegistry.register(moduleDefinitionOf<Failing>())
       block(runtime)
     }
   }

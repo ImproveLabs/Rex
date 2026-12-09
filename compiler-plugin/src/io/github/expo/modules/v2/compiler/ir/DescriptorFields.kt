@@ -54,7 +54,11 @@ internal class DescriptorFields(
       .buildSyntheticField {
         name = Name.identifier(Identifiers.Literals.DESCRIPTOR_FIELD_PREFIX + perClass.size)
         this.type = symbols.classes.typeDescriptor.owner.defaultType
-        visibility = DescriptorVisibilities.PRIVATE
+        // A static field is also read by the nested objects generated beside its class - a module's or
+        // shared object's definition, a props class's decoder. Private, it would need a synthetic
+        // accessor in the class for each; internal compiles to a plain public field they read
+        // directly. It is generated after the frontend, so Kotlin source never sees it either way.
+        visibility = if (this@DescriptorFields.isStatic) DescriptorVisibilities.INTERNAL else DescriptorVisibilities.PRIVATE
         isFinal = true
         isStatic = this@DescriptorFields.isStatic
         origin = IrDeclarationOrigin.GeneratedByPlugin(this@DescriptorFields.key)

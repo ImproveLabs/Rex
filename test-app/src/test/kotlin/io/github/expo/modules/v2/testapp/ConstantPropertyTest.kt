@@ -6,6 +6,7 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -82,13 +83,14 @@ class ConstantPropertyTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
   private fun withSettings(block: (HermesRuntime, Settings) -> Unit) {
     HermesRuntime().use { runtime ->
       val settings = Settings()
-      runtime.moduleRegistry.register(settings)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Settings>(), settings)
       block(runtime, settings)
     }
   }

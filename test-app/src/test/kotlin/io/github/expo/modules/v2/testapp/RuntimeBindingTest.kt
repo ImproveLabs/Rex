@@ -8,6 +8,7 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.jsi.JavaScriptRuntime
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -63,6 +64,7 @@ private class Probes : Module() {
 class RuntimeBindingTest {
   init {
     ExpoHermes.ensureLoaded()
+    registerDiscoveredTypes()
   }
 
   /** Runs [body] on a thread of its own, the way a second runtime's JS thread would. */
@@ -79,7 +81,7 @@ class RuntimeBindingTest {
   fun `a module is bound to the context of the runtime it is registered with`() {
     HermesRuntime().use { runtime ->
       val module = Probes()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
       assertSame(runtime.context, module.context)
     }
   }
@@ -88,7 +90,7 @@ class RuntimeBindingTest {
   fun `a module registered before the runtime exists is bound to the context that owns it`() {
     ExpoContext().use { context ->
       val module = Probes()
-      context.moduleRegistry.register(module)
+      context.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
       assertSame(context, module.context)
 
       HermesRuntime(context = context).use { runtime ->
@@ -101,11 +103,11 @@ class RuntimeBindingTest {
   fun `a module that outlives its context is re-bound to the next one`() {
     val module = Probes()
     HermesRuntime().use { first ->
-      first.moduleRegistry.register(module)
+      first.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
       assertSame(first.context, module.context)
     }
     HermesRuntime().use { second ->
-      second.moduleRegistry.register(module)
+      second.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
       assertSame(second.context, module.context)
     }
   }
@@ -114,7 +116,7 @@ class RuntimeBindingTest {
   fun `a shared object built by JavaScript new has its context in its constructor`() {
     HermesRuntime().use { runtime ->
       val module = Probes()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
 
       assertEquals(
         "a",
@@ -130,7 +132,7 @@ class RuntimeBindingTest {
   fun `a shared object built by a synchronous export has its context in its constructor`() {
     HermesRuntime().use { runtime ->
       val module = Probes()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
 
       assertEquals("b", runtime.evaluateAsString("expo.modules.Probes.create('b').label()"))
       assertSame(runtime.context, requireNotNull(module.last).contextInConstructor)
@@ -141,7 +143,7 @@ class RuntimeBindingTest {
   fun `a shared object built off the JS thread is bound once it is handed to JavaScript`() {
     HermesRuntime().use { runtime ->
       val module = Probes()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
 
       val probe = onOtherThread { Probe("c") }
       module.offThread = probe
@@ -166,7 +168,7 @@ class RuntimeBindingTest {
     ExpoContext().use { context ->
       val module = Probes()
       HermesRuntime(context = context).use { first ->
-        first.moduleRegistry.register(module)
+        first.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
         first.evaluate("expo.modules.Probes.create('shared')")
         val probe = requireNotNull(module.last)
 
@@ -194,11 +196,11 @@ class RuntimeBindingTest {
   fun `an object of a live context cannot join a different one`() {
     val module = Probes()
     HermesRuntime().use { first ->
-      first.moduleRegistry.register(module)
+      first.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
       onOtherThread {
         HermesRuntime().use { second ->
           val error = assertFailsWith<IllegalStateException> {
-            second.moduleRegistry.register(module)
+            second.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
           }
           assertTrue("another ExpoContext" in error.message.orEmpty(), "unexpected: ${error.message}")
         }
@@ -231,7 +233,7 @@ class RuntimeBindingTest {
   fun `an object of a closed context reports that context as gone`() {
     val module = Probes()
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Probes>(), module)
     }
     assertNull(module.contextOrNull)
     val error = assertFailsWith<IllegalStateException> { module.context }

@@ -5,6 +5,7 @@ package io.github.expo.modules.v2.records
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.records.Record as RecordMarker
 import io.github.expo.modules.v2.converters.RecordConverter
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.TypeDescriptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,31 +14,35 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Registration happens in the record's `<clinit>`, and generated code names another record with a
- * bare `Other::class.java` - an `ldc` that resolves the class without initializing it (JVMS 5.5).
- * These tests pin the registry's answer to that: a lookup by class forces initialization once.
+ * Nothing registers a record by itself: generated code names one with a bare `Other::class.java`, and
+ * the registry looks the class up by name in the index `discoveredExpoTypes()` builds, the first time
+ * it is needed.
  *
  * Nothing here may touch [Unvisited] by any route other than a class literal, or the test proves
  * nothing.
  */
-class RecordForceInitTest {
+class RecordLookupTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   @Test
-  fun `a class-literal lookup initializes the record and finds its codec`() {
+  fun `a class-literal lookup finds the codec in the index`() {
     val type = RecordRegistry.typeFor(Unvisited::class.java)
-    assertNotNull(type, "Unvisited::class.java did not force <clinit>")
+    assertNotNull(type, "Unvisited was not found in the index")
     assertEquals("Unvisited", type.schema.name)
   }
 
   @Test
-  fun `a descriptor naming an uninitialized record resolves its converter`() {
+  fun `a descriptor naming a record no code has touched resolves its converter`() {
     val converter = TypeDescriptor.Simple(AlsoUnvisited::class.java, false).converter
     assertTrue(converter is RecordConverter, converter.toString())
   }
 
   @Test
   fun `a Record with no codec is answered with null, repeatably`() {
-    // The forced init cannot conjure a codec, and the miss must stay a miss: no cached verdict to
-    // get stale, and nothing that turns the second answer into a different one.
+    // No index has a codec for it, and the miss must stay a miss: no cached verdict to get stale, and
+    // nothing that turns the second answer into a different one.
     assertNull(RecordRegistry.typeFor(NeverRegistered::class.java))
     assertNull(RecordRegistry.typeFor(NeverRegistered::class.java))
   }
@@ -54,5 +59,5 @@ private data class Unvisited(val x: Int) : io.github.expo.modules.v2.records.Rec
 @Record
 private data class AlsoUnvisited(val y: Int) : io.github.expo.modules.v2.records.Record
 
-/** A record with no codec at all: the registry must answer null, not force a lookup every time. */
+/** A record with no codec at all: the registry must answer null, every time. */
 private class NeverRegistered : RecordMarker

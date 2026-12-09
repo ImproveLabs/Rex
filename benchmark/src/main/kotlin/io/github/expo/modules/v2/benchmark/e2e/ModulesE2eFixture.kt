@@ -4,6 +4,8 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.benchmark.registerDiscoveredTypes
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 
 const val E2E_FIRST_WORKFLOW_RESULT = 688.52
@@ -103,8 +105,10 @@ val E2E_WORKFLOW_PRELUDE =
   """.trimIndent()
 
 fun registerE2eModules(runtime: HermesRuntime) {
-  runtime.moduleRegistry.register(E2eProcessorModule())
-  runtime.moduleRegistry.register(E2eMetricsModule())
+  registerDiscoveredTypes()
+  runtime.moduleRegistry.register(moduleDefinitionOf<E2eProcessorModule>())
+  registerDiscoveredTypes()
+  runtime.moduleRegistry.register(moduleDefinitionOf<E2eMetricsModule>())
 }
 
 /** Runs the fresh-runtime path: both modules materialize and every used export resolves once. */

@@ -13,6 +13,7 @@ import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptRuntime
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.modules.ModuleRegistry
 import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
@@ -868,9 +869,6 @@ private fun ModuleRegistry.registerRecordFixture(
   }
 }
 
-/** Not annotated, so `register(module)` has no definition to read. */
-private class UnannotatedModule : Module()
-
 /** Hands JavaScript a String made in Kotlin, which crosses in its result slot. */
 @ExpoModule(name = "GenText")
 private class GeneratedTextModule : Module() {
@@ -1155,6 +1153,7 @@ class HermesRuntimeTest {
     init {
       // Wire kolibri's native bindings to the .dylib before the first native-backed class loads.
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
@@ -1215,7 +1214,7 @@ class HermesRuntimeTest {
   @Test
   fun `Unit accepts any present non-null input and returns JavaScript undefined`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(UnitModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<UnitModule>())
 
       val script = """
         (() => {
@@ -1245,7 +1244,7 @@ class HermesRuntimeTest {
   @Test
   fun `nullable primitive JNI slots use boxed values`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(NullableScalarModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<NullableScalarModule>())
 
       assertEquals(
         "true",
@@ -1614,7 +1613,7 @@ class HermesRuntimeTest {
   @Test
   fun `primitive array signatures cross as bulk copies`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(PrimitiveArrayModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<PrimitiveArrayModule>())
 
       fun runAll(): List<String> = listOf(
         runtime.evaluateAsString("JSON.stringify(expo.modules.Arr.echoDoubles([0.5, 1.5, 2.5]))"),
@@ -1730,7 +1729,7 @@ class HermesRuntimeTest {
     )
 
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(PulledModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<PulledModule>())
 
       // Field order, types and nullability all come from the schema native parsed out of the
       // String[]/int[] pair - a marshalling error here shows up as a wrong or missing field.
@@ -1762,7 +1761,7 @@ class HermesRuntimeTest {
     )
 
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(WideModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<WideModule>())
 
       val input = (0 until WIDE_FIELDS).joinToString(", ") { "field$it: $it" }
       val expected = (0 until WIDE_FIELDS).joinToString(",") { "\"field$it\":${it + 1}" }
@@ -1776,7 +1775,7 @@ class HermesRuntimeTest {
   @Test
   fun `a record returned through an ANY slot self-registers via its generated codec`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(DynamicRecordModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<DynamicRecordModule>())
       // Sticker's codec is never named in any declaration: constructing the record (inside the
       // user method) runs the class init that registers it, and the dynamic conversion
       // decomposes it through the RecordRegistry.dynamicRecordToMap up-call.
@@ -1790,7 +1789,7 @@ class HermesRuntimeTest {
   @Test
   fun `records inside an ANY result decompose without native schemas`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(LateRegistrationModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<LateRegistrationModule>())
       // Rogue's class init runs mid-conversion, when the lazy list element is first read - the
       // object-slot path decomposes records with a Kotlin up-call and needs no native schema, so
       // even this late registration works on the first call.
@@ -2058,7 +2057,7 @@ class HermesRuntimeTest {
   @Test
   fun `Any values carry live handles and structures without a trampoline`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(DynamicHandleModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<DynamicHandleModule>())
 
       // A handle nested inside a returned Kotlin Map unwraps to the identical JS object.
       assertEquals(
@@ -2095,7 +2094,7 @@ class HermesRuntimeTest {
   @Test
   fun `Buffer YES carries Any arguments on the payload`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(BufferedDynamicModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<BufferedDynamicModule>())
 
       // Scalars, null and nested structures round-trip.
       assertEquals(
@@ -2149,7 +2148,7 @@ class HermesRuntimeTest {
   @Test
   fun `Buffer YES carries Any results on the payload`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(BufferedDynamicModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<BufferedDynamicModule>())
 
       // JS sees the same value from the payload as from the JNI slot.
       val produced = runtime.evaluateAsString("JSON.stringify(expo.modules.DynBuf.produce())")
@@ -2195,7 +2194,7 @@ class HermesRuntimeTest {
   @Test
   fun `JS_VALUE and JS_OBJECT slots pass live JSI handles`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(JsHandleModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<JsHandleModule>())
 
       // A JS_VALUE handle wraps whatever arrives, null included. A missing argument is not a
       // value: the declared arity is checked before any slot is encoded, so the call throws.
@@ -2247,7 +2246,7 @@ class HermesRuntimeTest {
   fun `Kotlin strings reach JavaScript intact at every length and in every encoding`() {
     HermesRuntime().use { runtime ->
       val module = GeneratedTextModule()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedTextModule>(), module)
       val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
       fun ascii(length: Int) = alphabet.repeat(length / alphabet.length + 1).take(length)
       fun digest(text: String) = "${text.length}:${text.fold(0) { hash, unit -> 31 * hash + unit.code }}"
@@ -2528,7 +2527,7 @@ class HermesRuntimeTest {
   @Test
   fun `optional record fields take their Kotlin defaults on both crossing shapes`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(DefaultsModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<DefaultsModule>())
 
       for (name in listOf("describe", "describeMap")) {
         val call = { arg: String -> runtime.evaluateAsString("expo.modules.Defaults.$name($arg)") }
@@ -2647,7 +2646,7 @@ class HermesRuntimeTest {
   @Test
   fun `converted types cross via trampolines`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(ConvertedModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<ConvertedModule>())
 
       fun runAll(): List<String> = listOf(
         // JNI-slot String bridge: JS string -> trampoline String -> URL.
@@ -2782,7 +2781,7 @@ class HermesRuntimeTest {
   fun `generated property accessors are live JavaScript accessors`() {
     HermesRuntime().use { runtime ->
       val props = GeneratedPropertyModule()
-      runtime.moduleRegistry.register(props)
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedPropertyModule>(), props)
 
       // A `val` is read-only from JS; a `var` is writable and stays live in both directions.
       assertEquals(
@@ -2836,7 +2835,7 @@ class HermesRuntimeTest {
   fun `a generated buffered property falls back to slots when its payload overflows`() {
     HermesRuntime().use { runtime ->
       val props = GeneratedPropertyModule()
-      runtime.moduleRegistry.register(props)
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedPropertyModule>(), props)
 
       // 70k Ints exceed the 256 KiB fixed buffer, so the setter reads the fixed object slot and the
       // getter's writeResult stashes its result out of band.
@@ -2853,18 +2852,13 @@ class HermesRuntimeTest {
   }
 
   @Test
-  fun `register(module) rejects a class that declares no exports`() {
+  fun `register(definition) enforces the same one-name-once rule as the DSL`() {
     HermesRuntime().use { runtime ->
-      // Without @JS there is no generated definition, so there is nothing to register.
-      val error = assertFailsWith<IllegalArgumentException> {
-        runtime.moduleRegistry.register(UnannotatedModule())
-      }
-      assertTrue(error.message!!.contains("@JS"), "unhelpful message: ${error.message}")
-
-      // The generated path enforces the same one-name-once rule as the DSL.
-      runtime.moduleRegistry.register(GeneratedPropertyModule())
+      // A class without @ExpoModule has no definition at all - moduleDefinitionOf rejects it at
+      // compile time - so the generated path's only failure left is a name taken twice.
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedPropertyModule>())
       assertFailsWith<IllegalArgumentException> {
-        runtime.moduleRegistry.register(GeneratedPropertyModule())
+        runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedPropertyModule>())
       }
     }
   }
@@ -2872,7 +2866,7 @@ class HermesRuntimeTest {
   @Test
   fun `generated trampolines read every buffered leaf back off the payload`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(GeneratedLeafModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedLeafModule>())
 
       // A boxed scalar carries its value and its null through the presence byte.
       assertEquals(
@@ -2919,7 +2913,7 @@ class HermesRuntimeTest {
   @Test
   fun `a throwing generated trampoline leaves the shared buffer usable`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(GeneratedLeafModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedLeafModule>())
 
       // The payload is read, then the user method throws. `args.finish()` still has to run, and the
       // next call has to find the buffer in a clean state.
@@ -2938,7 +2932,7 @@ class HermesRuntimeTest {
   @Test
   fun `a nullable record crosses through a generated trampoline`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(GeneratedNullableRecordModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<GeneratedNullableRecordModule>())
 
       assertEquals(
         """{"id":3,"label":"three"}|null""",
@@ -3069,7 +3063,7 @@ class HermesRuntimeTest {
     HermesRuntime().use { runtime ->
       // A fresh (non-singleton) receiver: the JS module object's native state holds the global
       // reference to exactly this instance, so its mutable state persists across JS calls.
-      runtime.moduleRegistry.register(CounterFixture())
+      runtime.moduleRegistry.register(moduleDefinitionOf<CounterFixture>())
       assertEquals("1", runtime.evaluateAsString("expo.modules.Counter.increment()"))
       assertEquals("2", runtime.evaluateAsString("expo.modules.Counter.increment()"))
       assertEquals("3", runtime.evaluateAsString("expo.modules.Counter.increment()"))
@@ -3080,7 +3074,7 @@ class HermesRuntimeTest {
   fun `a module maps to its JavaScript object and back once materialized`() {
     HermesRuntime().use { runtime ->
       val module = CounterFixture()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<CounterFixture>(), module)
 
       // Nothing exists in this runtime until JavaScript reads the module.
       assertNull(runtime.jsObjectOf(module))
@@ -3104,7 +3098,7 @@ class HermesRuntimeTest {
     HermesRuntime(context = context).use { first ->
       HermesRuntime(context = context).use { second ->
         // The shared context registers the module once, and both runtimes serve it.
-        first.moduleRegistry.register(module)
+        first.moduleRegistry.register(moduleDefinitionOf<CounterFixture>(), module)
 
         first.evaluate("expo.modules.Counter.increment();")
         assertNotNull(first.jsObjectOf(module))
@@ -3209,7 +3203,7 @@ class HermesRuntimeTest {
   @Test
   fun `a suspend export returns a promise and settles only when the JS thread runs`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(sharedAsync)
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>(), sharedAsync)
 
       // `instanceof`, not `Object.prototype.toString`: the Hermes React Native ships has no
       // Promise @@toStringTag.
@@ -3236,7 +3230,7 @@ class HermesRuntimeTest {
   @Test
   fun `a suspend export that really suspends still settles on the JS thread`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(sharedAsync)
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>(), sharedAsync)
 
       runtime.evaluate(
         "globalThis.out = null;" +
@@ -3249,7 +3243,7 @@ class HermesRuntimeTest {
   @Test
   fun `promises across many batches of handles settle their own values`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(sharedAsync)
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>(), sharedAsync)
 
       // Native code takes Kotlin promise handles in batches. A call that fails on its argument
       // never takes the handle of its id, and the calls after it must still get their own.
@@ -3274,7 +3268,7 @@ class HermesRuntimeTest {
   @Test
   fun `an exception from a suspend export rejects the promise`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(sharedAsync)
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>(), sharedAsync)
 
       runtime.evaluate(
         "globalThis.out = null;" +
@@ -3293,7 +3287,7 @@ class HermesRuntimeTest {
   @Test
   fun `async results cross on every transport`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(sharedAsync)
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>(), sharedAsync)
 
       // A buffered argument, decoded before the coroutine starts, and a buffered Int result.
       runtime.evaluate(
@@ -3326,7 +3320,7 @@ class HermesRuntimeTest {
   @Test
   fun `closing a runtime with a pending promise does not crash`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(AsyncModule())
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>())
 
       runtime.evaluate("globalThis.stuck = expo.modules.Async.forever();")
       // The coroutine is parked forever, so its resolve/reject pair is still in the promise table
@@ -3338,7 +3332,7 @@ class HermesRuntimeTest {
   @Test
   fun `an async export whose body never suspends settles inside the call`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(sharedAsync)
+      runtime.moduleRegistry.register(moduleDefinitionOf<AsyncModule>(), sharedAsync)
 
       // Dispatchers.Unconfined starts the body on the calling thread, so a body that never really
       // suspends has already produced its value by the time the trampoline returns - and the invoker

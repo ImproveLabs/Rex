@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.converters
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.TypedArray
 import io.github.expo.modules.v2.cache.ClassCache
@@ -59,7 +60,7 @@ object TypedArrayConverterFactory : ClassConverterFactory() {
 object UnionConverterFactory : ClassConverterFactory() {
   override fun newConverter(type: Class<*>, isNullable: Boolean): TypeConverter<*> {
     val unionType = requireNotNull(UnionRegistry.typeFor(type)) {
-      "${type.name} is a Union with no registered UnionCodec - is the compiler plugin applied?"
+      "${type.name} is a Union with no registered UnionCodec. ${ExpoTypes.REGISTER_HINT}"
     }
     return UnionConverter(unionType, isNullable)
   }
@@ -68,7 +69,7 @@ object UnionConverterFactory : ClassConverterFactory() {
 object RecordConverterFactory : ClassConverterFactory() {
   override fun newConverter(type: Class<*>, isNullable: Boolean): TypeConverter<*> {
     val recordType = requireNotNull(RecordRegistry.typeFor(type)) {
-      "${type.name} is a Record with no registered RecordCodec - is the compiler plugin applied?"
+      "${type.name} is a Record with no registered RecordCodec. ${ExpoTypes.REGISTER_HINT}"
     }
     return RecordConverter(recordType, isNullable)
   }

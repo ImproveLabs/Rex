@@ -27,7 +27,7 @@ import io.github.expo.modules.v2.Module
 /**
  * `android.net.Uri` crosses as its `String`, like `java.net.URI`: buffered unless told otherwise.
  *
- * Only the generated trampolines are checked. `assertExports` runs `define$ExpoModulesV2`, which
+ * Only the generated trampolines are checked. `assertExports` runs the definition's `define`, which
  * resolves each converter, and the one for `Uri` is registered by `:react` - this runs against
  * `:api`'s desktop table, which has none.
  */

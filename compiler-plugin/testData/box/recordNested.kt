@@ -2,7 +2,9 @@
 
 package io.github.expo.modules.v2.testdata
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.discoveredExpoTypes
 import io.github.expo.modules.v2.records.codecFor
 
 @Record
@@ -20,6 +22,9 @@ data class LoopA(val n: Int, val b: LoopB?)
 data class LoopB(val n: Int, val a: LoopA?)
 
 fun box(): String {
+    // What a host does at startup: records and unions are looked up here when first needed.
+    ExpoTypes.register(discoveredExpoTypes())
+
     val codec = codecFor<Outer>()
     val outer = Outer(Inner(1), listOf(Inner(2), Inner(3)), null)
 

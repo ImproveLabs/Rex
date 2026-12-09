@@ -76,6 +76,22 @@ class InternalMembers : Module() {
     internal val <!JS_MEMBER_IS_INTERNAL!>hiddenProperty<!>: Int = 1
 }
 
+// The generated definition creates the module, so it needs a constructor that takes no arguments.
+@ExpoModule
+<!EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR!>class NeedsAnArgument<!>(val value: Int) : Module()
+
+@ExpoModule
+<!EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR!>class PrivateConstructor<!> private constructor() : Module()
+
+// Defaults for every parameter make a no-argument call; a secondary constructor counts as well.
+@ExpoModule
+class AllDefaults(val value: Int = 1) : Module()
+
+@ExpoModule
+class SecondaryConstructor(val value: Int) : Module() {
+    constructor() : this(1)
+}
+
 // ModuleBuilder rejects a repeated export name; both declarations are named here instead.
 @ExpoModule
 class DuplicateNames : Module() {

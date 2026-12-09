@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.binary.ModuleDescriptorEncoder
 import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
@@ -29,6 +30,10 @@ private class EncoderTestSharedObject(
  * The C++ counterpart (`ModulesHostObject::get` in JavaScriptRuntime.cpp) reads exactly this layout.
  */
 class ModuleDescriptorEncoderTest {
+  init {
+    registerDiscoveredTypes()
+  }
+
   private fun definitions(build: ModuleBuilder.() -> Unit) = ModuleBuilder().apply(build).functions
 
   private fun BinaryBuffer.readString(): String = getString()

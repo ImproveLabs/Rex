@@ -99,6 +99,7 @@ class ViewPropsClonePropsTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 

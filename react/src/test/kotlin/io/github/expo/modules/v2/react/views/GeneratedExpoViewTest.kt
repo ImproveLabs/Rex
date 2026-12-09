@@ -14,6 +14,7 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.ExpoView
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.ViewProps
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.views.ModuleView
 import io.github.expo.modules.v2.views.PropsDiff
 import io.github.expo.modules.v2.views.ViewPropsStage
@@ -68,8 +69,8 @@ class GeneratedExpoViewTest {
     }
     themedContext = ThemedReactContext(reactContext, reactContext, null, surfaceId)
 
-    val type = TagsModule().`views$ExpoModulesV2`().single()
-    definition = ExpoViewDefinition.of(ModuleView("Tags", type, isDefault = false))
+    val view = moduleDefinitionOf<TagsModule>().views().single()
+    definition = ExpoViewDefinition.of(ModuleView("Tags", view, isDefault = false))
     surface = MountingHarness.startSurface(ExpoViewManager(definition), themedContext, surfaceId)
   }
 

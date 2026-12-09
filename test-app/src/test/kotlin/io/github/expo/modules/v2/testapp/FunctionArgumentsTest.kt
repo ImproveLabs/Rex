@@ -7,6 +7,7 @@ import io.github.expo.modules.v2.JavaScriptException
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.async.Promise
+import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -180,13 +181,14 @@ class FunctionArgumentsTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
+      registerDiscoveredTypes()
     }
   }
 
   private fun withCallbacks(block: (HermesRuntime, Callbacks) -> Unit) {
     HermesRuntime().use { runtime ->
       val module = Callbacks()
-      runtime.moduleRegistry.register(module)
+      runtime.moduleRegistry.register(moduleDefinitionOf<Callbacks>(), module)
       block(runtime, module)
     }
   }
@@ -367,7 +369,7 @@ class FunctionArgumentsTest {
   fun `a suspend lambda waiting on a promise fails when the runtime closes`() {
     val runtime = HermesRuntime()
     val module = Callbacks()
-    runtime.moduleRegistry.register(module)
+    runtime.moduleRegistry.register(moduleDefinitionOf<Callbacks>(), module)
     runtime.evaluate(
       "expo.modules.Callbacks.storeSuspend(() => { globalThis.called = true; return new Promise(() => {}); })",
     )
@@ -386,7 +388,7 @@ class FunctionArgumentsTest {
   fun `a suspend lambda called after the runtime closed fails instead of waiting`() {
     val runtime = HermesRuntime()
     val module = Callbacks()
-    runtime.moduleRegistry.register(module)
+    runtime.moduleRegistry.register(moduleDefinitionOf<Callbacks>(), module)
     runtime.evaluate("expo.modules.Callbacks.storeSuspend(() => 1)")
     runtime.close()
 
@@ -484,7 +486,7 @@ class FunctionArgumentsTest {
   fun `a plain lambda called after the runtime closed fails instead of blocking`() {
     val runtime = HermesRuntime()
     val module = Callbacks()
-    runtime.moduleRegistry.register(module)
+    runtime.moduleRegistry.register(moduleDefinitionOf<Callbacks>(), module)
     runtime.evaluate("expo.modules.Callbacks.storePlain(() => 1)")
     runtime.close()
 

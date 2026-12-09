@@ -3,36 +3,42 @@ package io.github.expo.modules.v2.compiler.ir
 import io.github.expo.modules.v2.compiler.Identifiers
 import io.github.expo.modules.v2.compiler.JSModuleKey
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
-import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
-import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
-import org.jetbrains.kotlin.name.Name
 
 /**
- * Describes every `@ExpoModule` class into the `define$ExpoModulesV2` it inherits from `Module`.
+ * Fills the definition of every `@ExpoModule` class - the nested object `ModuleDefinition$ExpoModulesV2`
+ * that `ExpoDefinitionGenerator` declares:
  *
- * A module is registered as an instance, so it overrides that function rather than getting one of
- * its own. Alongside its members it names the shared classes it exposes: those nested inside it,
- * and those listed in `classes = [...]`.
+ * ```
+ * object ModuleDefinition$ExpoModulesV2 : ModuleDefinition<MathUtils>(MathUtils::class.java, "MathUtils") {
+ *   override fun createModule(): MathUtils = MathUtils()      // or the object itself
+ *   override fun views(): List<ViewDefinition> = listOf(CardView.ViewDefinition$ExpoModulesV2)
+ *   override fun define(builder: ModuleBuilder) { builder.function(...); ... }
+ * }
+ * ```
+ *
+ * The module class keeps what JNI calls on the instance: its trampolines, the descriptor fields they
+ * share with `define`, and its bound events. Alongside its members, `define` names the shared classes
+ * the module exposes: those nested inside it, and those listed in `classes = [...]`.
  */
 internal class ExpoModuleIrTransformer(
   private val symbols: SymbolFinder,
-  context: IrPluginContext,
-  poet: TypeDescriptorPoet,
+  private val context: IrPluginContext,
+  private val poet: TypeDescriptorPoet,
 ) : IrVisitorVoid() {
-  private val irFactory = context.irFactory
   private val irBuiltIns = context.irBuiltIns
   private val policy = TransportPolicy(context, symbols)
   private val members = ExportedMembers(policy)
@@ -51,43 +57,52 @@ internal class ExpoModuleIrTransformer(
 
     val annotation = declaration.getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
       ?: return
+    val definitionObject = declaration.definitionObject(Identifiers.Names.MODULE_DEFINITION_OBJECT)
+      ?: error(
+        "@ExpoModule ${declaration.kotlinFqName} has no generated module definition - the frontend " +
+          "should have rejected its shape"
+      )
 
     val exported = members.of(declaration)
     trampolines.generate(declaration, exported)
     events.bind(declaration, exported.filterIsInstance<ExportedEvent>())
-    val jsName = jsNameOf(declaration, annotation)
+
+    context.fillDefinitionConstructor(
+      definitionObject,
+      symbols.constructors.moduleDefinition,
+      arguments = listOf(poet.javaClass(declaration.defaultType), poet.string(jsNameOf(declaration, annotation))),
+      superTypeArguments = listOf(declaration.defaultType),
+    )
+    context.fillReturning(
+      definitionObject.definitionFunction(Identifiers.Names.CREATE_MODULE),
+      createModule(declaration),
+    )
+    context.fillReturning(
+      definitionObject.definitionFunction(Identifiers.Names.VIEWS),
+      symbols.definitionList(
+        irBuiltIns,
+        symbols.classes.viewDefinition.owner,
+        viewsOf(declaration, annotation),
+        Identifiers.Names.VIEW_DEFINITION_OBJECT,
+      ),
+    )
     definition.fill(
-      define = inheritedOverride(declaration, Identifiers.Names.DEFINE_FUNCTION, symbols.functions.define),
+      define = definitionObject.definitionFunction(Identifiers.Names.DEFINE),
       owner = declaration,
-      jsName = jsName,
       exported = exported,
       sharedClasses = sharedClassesOf(declaration, annotation),
     )
-    // The views, which the registry lists without defining the module.
-    val views = viewsOf(declaration, annotation)
-    val moduleViews = symbols.functions.moduleViews
-    if (views.isNotEmpty() && moduleViews != null) {
-      val function = inheritedOverride(declaration, Identifiers.Names.VIEWS_FUNCTION, moduleViews)
-      function.body = irFactory.createSyntheticBlockBody().apply {
-        statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, function.symbol, symbols.viewTypeList(irBuiltIns, views))
-      }
-    }
+  }
 
-    // Lets the registry register the module by name and define it only when JavaScript reads it.
-    symbols
-      .functions
-      .moduleName
-      ?.let { moduleName ->
-      definition.fillName(
-        function = inheritedOverride(
-          declaration,
-          Identifiers.Names.NAME_FUNCTION,
-          moduleName
-        ),
-        owner = declaration,
-        jsName = jsName,
-      )
+  /** The object itself, or a call to the no-argument constructor the frontend made sure of. */
+  private fun createModule(moduleClass: IrClass): IrExpression {
+    if (moduleClass.isObject) {
+      return objectValue(moduleClass.symbol)
     }
+    val constructor = moduleClass.constructors.firstOrNull { constructor ->
+      constructor.parameters.none { it.kind == IrParameterKind.Regular && it.defaultValue == null }
+    } ?: error("@ExpoModule ${moduleClass.kotlinFqName} has no no-argument constructor")
+    return newInstance(constructor.symbol, emptyList(), moduleClass.defaultType)
   }
 
   private fun jsNameOf(moduleClass: IrClass, annotation: IrConstructorCall): String =
@@ -98,7 +113,14 @@ internal class ExpoModuleIrTransformer(
   private fun sharedClassesOf(
     moduleClass: IrClass,
     annotation: IrConstructorCall,
-  ): List<ExportedSharedClass> {
+  ): List<ExportedSharedClass> =
+    exposedSharedObjectsOf(moduleClass, annotation).mapNotNull(sharedClasses::describe)
+
+  /**
+   * The shared classes nested in the module and those listed in `classes = [...]`. Those JavaScript
+   * can construct are exposed on the module object.
+   */
+  private fun exposedSharedObjectsOf(moduleClass: IrClass, annotation: IrConstructorCall): List<IrClass> {
     val nested = moduleClass.declarations
       .filterIsInstance<IrClass>()
       .filter { it.isSubclassOf(symbols.classes.sharedObject.owner) }
@@ -108,7 +130,6 @@ internal class ExpoModuleIrTransformer(
     return (nested + listed)
       .distinct()
       .filter { it.hasAnnotation(Identifiers.FqNames.SHARED_OBJECT_ANNOTATION) }
-      .mapNotNull(sharedClasses::describe)
   }
 
   /**
@@ -121,35 +142,5 @@ internal class ExpoModuleIrTransformer(
       .filterIsInstance<IrClass>()
       .filter { it.hasAnnotation(Identifiers.FqNames.EXPO_VIEW_ANNOTATION) }
     return (listed + nested).distinct()
-  }
-
-  /**
-   * Turns the fake override of the `Module` member [name] - `define$ExpoModulesV2` or
-   * `name$ExpoModulesV2` - into this module's own.
-   */
-  private fun inheritedOverride(
-    moduleClass: IrClass,
-    name: Name,
-    overridden: IrSimpleFunctionSymbol,
-  ): IrSimpleFunction {
-    val function = moduleClass
-      .declarations
-      .filterIsInstance<IrSimpleFunction>()
-      .firstOrNull { it.name == name }
-      ?: error(
-        "@ExpoModule: ${
-          "${moduleClass.kotlinFqName} has no inherited $name; " +
-            "the frontend should have rejected an @ExpoModule class that is not a Module"
-        }"
-      )
-
-    function.isFakeOverride = false
-    function.origin = IrDeclarationOrigin.GeneratedByPlugin(JSModuleKey)
-    function.modality = Modality.FINAL
-    function.overriddenSymbols = listOf(overridden)
-    function.parameters
-      .single { it.kind == IrParameterKind.DispatchReceiver }
-      .type = moduleClass.defaultType
-    return function
   }
 }

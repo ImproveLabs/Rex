@@ -1,11 +1,12 @@
 package io.github.expo.modules.v2.benchmark.jmh
 
+import io.github.expo.modules.v2.ExpoTypeIndex
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.core.ExpoModulesV2
 import io.github.expo.modules.v2.records.RecordCodec
 import io.github.expo.modules.v2.records.Record
 import io.github.expo.modules.v2.records.RecordField
 import io.github.expo.modules.v2.records.readers.RecordReader
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.RecordSchema
 import io.github.expo.modules.v2.records.writers.RecordWriter
 import kotlinx.benchmark.Benchmark
@@ -21,7 +22,7 @@ import org.openjdk.jmh.annotations.OperationsPerInvocation
 import io.github.expo.modules.v2.types.TypeDescriptor
 
 /**
- * The Kotlin half of record schema registration: what `RecordRegistry.fetchSchema` costs to build
+ * The Kotlin half of record schema registration: what `ExpoTypes.fetchSchema` costs to build
  * one [RecordSchemaData] - the field-name array, the flat type-code array, the field-optionality
  * array, and the holder.
  *
@@ -67,8 +68,6 @@ private class BenchCodec<T : Record>(
     *Array(fieldCount) { RecordField("field$it", FIELD_TYPES[it % FIELD_TYPES.size]) },
   )
 
-  init { RecordRegistry.register(this) }
-
   override fun encode(value: T, writer: RecordWriter): Unit = throw UnsupportedOperationException()
 
   override fun decode(reader: RecordReader): T = throw UnsupportedOperationException()
@@ -78,7 +77,10 @@ private val CODECS: Map<Int, RecordCodec<*>> = mapOf(
   2 to BenchCodec(BenchRecord2::class.java, 2),
   11 to BenchCodec(BenchRecord11::class.java, 11),
   42 to BenchCodec(BenchRecord42::class.java, 42),
-)
+).also { codecs ->
+  // Written by hand, so the registry finds them in an index of their own.
+  ExpoTypes.register(ExpoTypeIndex.of(*codecs.values.toTypedArray()))
+}
 
 private class RegistrationState(private val schemaCount: Int) {
   private var ids = IntArray(0)
@@ -88,13 +90,13 @@ private class RegistrationState(private val schemaCount: Int) {
     // Looking the id up interns the codec; the id is stable from then on. Repeating one id across
     // the batch keeps both arms doing identical work per schema - the only thing a distinct id
     // would change is a fresh map insert instead of a dedup hit, and that is equal on both sides.
-    val id = RecordRegistry.schemaIdOf(CODECS.getValue(fieldCount).recordClass)
+    val id = ExpoTypes.schemaIdOf(CODECS.getValue(fieldCount).recordClass)
     ids = IntArray(schemaCount) { id }
   }
 
   fun marshal() {
     for (id in ids) {
-      RecordRegistry.fetchSchema(id)
+      ExpoTypes.fetchSchema(id)
     }
   }
 }

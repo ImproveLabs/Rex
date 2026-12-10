@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.records
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -48,7 +49,7 @@ private class TaintedY(val x: TaintedX?, val handle: JavaScriptValue) : io.githu
  * compiler. `RecordCheckers` reports a record that holds an unsafe field and forgot to say so.
  */
 class BufferSafetyTest {
-  private fun schemaOf(codec: RecordCodec<*>) = RecordRegistry.typeFor(codec)
+  private fun schemaOf(codec: RecordCodec<*>) = ExpoTypes.recordTypeOf(codec)
 
   @Test
   fun `a plain record is buffer-safe`() {
@@ -59,7 +60,7 @@ class BufferSafetyTest {
   fun `a record with a JSI handle field is not buffer-safe`() {
     val type = schemaOf(codecFor<HandleHolder>())
     assertFalse(type.schema.bufferSafe)
-    assertFalse(RecordRegistry.fetchSchema(type.schemaId.value).bufferSafe)
+    assertFalse(ExpoTypes.fetchSchema(type.schemaId.value).bufferSafe)
   }
 
   @Test
@@ -82,8 +83,8 @@ class BufferSafetyTest {
   fun `optionality stays out of buffer safety and the type-code stream`() {
     // A field's optionality lives on the field, not on its type: it travels to native in its own
     // boolean array, so it cannot reach the routing predicate or the type codes.
-    val plain = RecordRegistry.fetchSchema(schemaOf(codecFor<SafePlain>()).schemaId.value)
-    val optional = RecordRegistry.fetchSchema(schemaOf(codecFor<OptionalFields>()).schemaId.value)
+    val plain = ExpoTypes.fetchSchema(schemaOf(codecFor<SafePlain>()).schemaId.value)
+    val optional = ExpoTypes.fetchSchema(schemaOf(codecFor<OptionalFields>()).schemaId.value)
 
     assertTrue(optional.bufferSafe)
     assertContentEquals(plain.fieldTypes, optional.fieldTypes)

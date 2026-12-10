@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.unions
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.SharedRef
@@ -168,7 +169,7 @@ class UnionTypeTest {
 
   @Test
   fun `a value that is no variant cannot cross`() {
-    val type = UnionRegistry.typeFor(Dimension::class.java)!!
+    val type = ExpoTypes.unionTypeOf(Dimension::class.java)!!
     val error = assertFailsWith<IllegalArgumentException> { type.indexOf("not a dimension") }
     assertEquals("java.lang.String is not a variant of Dimension", error.message)
   }
@@ -217,7 +218,7 @@ class UnionTypeTest {
 
   @Test
   fun `refs that carry different types fall back to each other`() {
-    val refs = UnionRegistry.typeFor(Refs::class.java)!!
+    val refs = ExpoTypes.unionTypeOf(Refs::class.java)!!
     assertEquals(1, refs.fallbackOf(0), "a ref the first variant refuses goes to the second")
     assertEquals(-1, refs.fallbackOf(1))
   }

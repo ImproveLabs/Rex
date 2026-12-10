@@ -1,10 +1,11 @@
 package io.github.expo.modules.v2.boxsupport
 
+import io.github.expo.modules.v2.ExpoTypeIndex
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.modules.ModuleBuilder
 import io.github.expo.modules.v2.modules.ModuleDefinition
 import io.github.expo.modules.v2.sharedobjects.SharedObjectDefinition
-import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import kotlin.reflect.KClass
@@ -43,14 +44,15 @@ fun assertExports(definition: ModuleDefinition<*>, expected: ExportsSpec.() -> U
 /** The same for a shared-object class, through its nested `SharedObjectDefinition$ExpoModulesV2`. */
 fun assertExports(sharedObject: KClass<out SharedObject>, expected: ExportsSpec.() -> Unit) {
   val definition = sharedObjectDefinitionOf(sharedObject)
-  SharedObjectRegistry.register(definition)
+  // Describing it may ask for its own id. The test's `discoveredExpoTypes()` has the same object, if registered.
+  ExpoTypes.register(ExpoTypeIndex.of(definition))
   val builder = ModuleBuilder().also(definition::define)
   check(sharedObject.java.simpleName, builder, ExportsSpec().apply(expected))
 }
 
-/** Whether [sharedObject] is registered with the [SharedObjectRegistry]. */
+/** Whether [ExpoTypes] has given [sharedObject] an id yet. */
 fun isRegistered(sharedObject: KClass<out SharedObject>): Boolean =
-  SharedObjectRegistry.entryOrNull(sharedObject.java) != null
+  ExpoTypes.sharedClassOrNull(sharedObject.java) != null
 
 /** The definition the plugin generated for [sharedObject]. A box test has no intrinsic for it. */
 fun sharedObjectDefinitionOf(sharedObject: KClass<out SharedObject>): SharedObjectDefinition =
@@ -174,7 +176,7 @@ private fun check(owner: String, actual: ModuleBuilder, expected: ExportsSpec) {
   }
 
   compare("shared class", actual.sharedClasses.associateBy { it.jsName }, expected.sharedClasses, problems) { cls, spec ->
-    val expectedId = SharedObjectRegistry.classIdFor(spec.type.java).value
+    val expectedId = ExpoTypes.sharedClassIdOf(spec.type.java).value
     listOfNotNull(
       if (cls.classId == expectedId) null else "registers another class than ${spec.type.java.simpleName}",
       typesDiffer("constructor arguments", cls.argTypes.toList(), spec.args),

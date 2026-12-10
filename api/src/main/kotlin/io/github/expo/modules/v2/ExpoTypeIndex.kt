@@ -2,19 +2,20 @@ package io.github.expo.modules.v2
 
 import io.github.expo.modules.v2.records.RecordCodec
 import io.github.expo.modules.v2.sharedobjects.SharedObjectDefinition
+import io.github.expo.modules.v2.sharedobjects.sharedObjectDefinition
 import io.github.expo.modules.v2.unions.UnionCodec
 import io.github.expo.modules.v2.views.GeneratedViewPropsDecoder
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * The generated descriptions of `@ExpoSharedObject`, `@Record`, `@Union` and `@ViewProps` classes - a
+ * The descriptions of `@ExpoSharedObject`, `@Record`, `@Union` and `@ViewProps` classes - a
  * [SharedObjectDefinition], a [RecordCodec], a [UnionCodec] or a [GeneratedViewPropsDecoder] - looked up by JVM class name only when
- * a registry first needs one. Creating or registering an index loads none of the classes it names.
+ * [ExpoTypes] first needs one. Creating or registering an index loads none of the classes it names.
  *
- * The compiler plugin generates one per compilation, an object in `io.github.expo.modules.v2.hints`
- * whose [find] asks a lookup function in each source file - a `when` over that file's classes, so it
- * reaches private ones too. `discoveredExpoTypes()` combines the compilations on the classpath with
- * the one calling it.
+ * An index is the only way a class reaches [ExpoTypes]. The compiler plugin generates one per
+ * compilation, an object in `io.github.expo.modules.v2.hints` whose [find] asks a lookup function in
+ * each source file - a `when` over that file's classes, so it reaches private ones too.
+ * `discoveredExpoTypes()` combines the compilations on the classpath with the one calling it. A class
+ * described by hand goes in an index built with [of].
  */
 abstract class ExpoTypeIndex {
   abstract fun find(className: String): Any?
@@ -35,48 +36,41 @@ abstract class ExpoTypeIndex {
   companion object {
     /** An index of no classes. */
     val EMPTY: ExpoTypeIndex = CombinedExpoTypeIndex(emptyList())
+
+    /**
+     * An index of [entries] written by hand: each a [SharedObjectDefinition] - see
+     * [sharedObjectDefinition] - a [RecordCodec], a [UnionCodec] or a [GeneratedViewPropsDecoder].
+     * Register it with [ExpoTypes.register] like a generated one.
+     */
+    fun of(vararg entries: Any): ExpoTypeIndex {
+      val byName = HashMap<String, Any>(entries.size)
+      for (entry in entries) {
+        val name = describedClass(entry).name
+        require(byName.put(name, entry) == null) { "$name is in the index more than once" }
+      }
+      return EntriesExpoTypeIndex(byName)
+    }
+
+    /** The class [entry] describes. Only an index's kinds of entry describe one. */
+    internal fun describedClass(entry: Any): Class<*> = when (entry) {
+      is SharedObjectDefinition -> entry.sharedClass
+      is RecordCodec<*> -> entry.recordClass
+      is UnionCodec<*> -> entry.unionClass
+      is GeneratedViewPropsDecoder<*> -> entry.propsClass
+      else -> throw IllegalArgumentException(
+        "${entry.javaClass.name} is not a SharedObjectDefinition, RecordCodec, UnionCodec or " +
+          "GeneratedViewPropsDecoder, so no index can hold it",
+      )
+    }
   }
 }
 
 /** The classes of every one of [indexes], asked in order. What `discoveredExpoTypes()` builds. */
-class CombinedExpoTypeIndex(private val indexes: List<ExpoTypeIndex>) : ExpoTypeIndex() {
+class CombinedExpoTypeIndex(internal val indexes: List<ExpoTypeIndex>) : ExpoTypeIndex() {
   override fun find(className: String): Any? = indexes.firstNotNullOfOrNull { it.find(className) }
 }
 
-/**
- * Where the registries look for a shared object, record, union or view props class they do not know yet. A host
- * registers `discoveredExpoTypes()` here at startup; nothing in it is loaded until a class is needed.
- */
-object ExpoTypes {
-  private val indexes = CopyOnWriteArrayList<ExpoTypeIndex>()
-
-  /** Adds [index] to where the registries look. Registering the same index again does nothing. */
-  fun register(index: ExpoTypeIndex) {
-    indexes.addIfAbsent(index)
-  }
-
-  internal fun sharedObjectDefinitionOf(sharedClass: Class<*>): SharedObjectDefinition? =
-    indexes.firstNotNullOfOrNull { index ->
-      index.sharedObjectDefinitionOf(sharedClass.name)?.takeIf { it.sharedClass == sharedClass }
-    }
-
-  internal fun recordCodecOf(recordClass: Class<*>): RecordCodec<*>? =
-    indexes.firstNotNullOfOrNull { index ->
-      index.recordCodecOf(recordClass.name)?.takeIf { it.recordClass == recordClass }
-    }
-
-  internal fun unionCodecOf(unionClass: Class<*>): UnionCodec<*>? =
-    indexes.firstNotNullOfOrNull { index ->
-      index.unionCodecOf(unionClass.name)?.takeIf { it.unionClass == unionClass }
-    }
-
-  internal fun viewPropsDecoderOf(propsClass: Class<*>): GeneratedViewPropsDecoder<*>? =
-    indexes.firstNotNullOfOrNull { index ->
-      index.viewPropsDecoderOf(propsClass.name)?.takeIf { it.propsClass == propsClass }
-    }
-
-  /** The hint every "not registered" message ends with. */
-  internal const val REGISTER_HINT =
-    "Register discoveredExpoTypes() at startup - ExpoTypes.register(index) - from the compilation " +
-      "that sees every annotated class"
+/** What [ExpoTypeIndex.of] builds. */
+private class EntriesExpoTypeIndex(private val byName: Map<String, Any>) : ExpoTypeIndex() {
+  override fun find(className: String): Any? = byName[className]
 }

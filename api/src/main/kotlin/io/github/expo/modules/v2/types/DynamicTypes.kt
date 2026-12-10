@@ -1,8 +1,8 @@
 package io.github.expo.modules.v2.types
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.kolibri.CalledFromNative
 
 @CalledFromNative(by = "expo-modules-v2/jni/JDynamicTypes.h")
@@ -29,7 +29,7 @@ object DynamicTypes {
     is JavaScriptValue -> CppType.JS_VALUE.code
     is JavaScriptObject -> CppType.JS_OBJECT.code
     is Unit -> CppType.UNIT.code
-    else -> if (RecordRegistry.typeFor(value.javaClass) != null) {
+    else -> if (ExpoTypes.recordTypeOf(value.javaClass) != null) {
       CppType.RECORD.code
     } else {
       UNKNOWN

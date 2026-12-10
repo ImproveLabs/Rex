@@ -9,7 +9,9 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.moduleDefinitionOf
-import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
+import io.github.expo.modules.v2.ExpoTypeIndex
+import io.github.expo.modules.v2.ExpoTypes
+import io.github.expo.modules.v2.sharedobjects.sharedObjectDefinition
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
@@ -291,14 +293,19 @@ class SharedObjectTest {
       registerDiscoveredTypes()
 
       // The registry is process-wide by design, so a class is described once per JVM rather than
-      // once per runtime - which is what lets one instance serve every runtime.
-      SharedObjectRegistry.register("Counter", Counter::class.java) {
-        function("increment", returns = intType)
-        property("value", intType, mutable = true)
-      }
-      SharedObjectRegistry.register("Tag", Tag::class.java) {
-        function("label", returns = stringType)
-      }
+      // once per runtime - which is what lets one instance serve every runtime. These two are
+      // described by hand, so they go in an index of their own.
+      ExpoTypes.register(
+        ExpoTypeIndex.of(
+          sharedObjectDefinition("Counter", Counter::class.java) {
+            function("increment", returns = intType)
+            property("value", intType, mutable = true)
+          },
+          sharedObjectDefinition("Tag", Tag::class.java) {
+            function("label", returns = stringType)
+          },
+        ),
+      )
     }
   }
 

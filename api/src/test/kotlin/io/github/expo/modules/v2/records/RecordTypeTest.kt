@@ -2,6 +2,7 @@ package io.github.expo.modules.v2.records
 
 // An explicit import beats a same-package declaration, so inside this package the annotation's
 // simple name shadows the marker interface. The two hand-written codecs below need the marker.
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.codes
@@ -58,13 +59,13 @@ private data class Ping(val n: Int, val pong: Pong?) : io.github.expo.modules.v2
 private data class Pong(val n: Int, val ping: Ping?) : io.github.expo.modules.v2.records.Record
 
 /** Pure-JVM record codec tests: the native push stays queued, so no native code is touched. */
-class RecordRegistryTest {
+class RecordTypeTest {
   init {
     registerDiscoveredTypes()
   }
 
   private val pointCodec = codecFor<Point>()
-  private val pointType = RecordRegistry.typeFor(pointCodec)
+  private val pointType = ExpoTypes.recordTypeOf(pointCodec)
   private val buffer = BinaryBuffer.allocate(64 * 1024)
 
   // Records reach the buffer by runtime class through the tagged (ANY) format.
@@ -146,7 +147,6 @@ class RecordRegistryTest {
       dynamic.descriptor.anyConverter.readFromBuffer(view)
     }
     assertTrue("999999" in error.message!!, error.message)
-    assertTrue("RecordRegistry.register" in error.message!!, error.message)
   }
 
   @Test
@@ -155,7 +155,7 @@ class RecordRegistryTest {
     val error = assertFailsWith<IllegalArgumentException> {
       encodeDynamic(Stranger(1))
     }
-    assertTrue("RecordRegistry.register" in error.message!!, error.message)
+    assertTrue("ExpoTypes.register" in error.message!!, error.message)
   }
 
   @Test
@@ -168,14 +168,14 @@ class RecordRegistryTest {
 
   @Test
   fun `registration is idempotent and rejects conflicting codecs`() {
-    assertSame(pointType, RecordRegistry.typeFor(pointCodec))
+    assertSame(pointType, ExpoTypes.recordTypeOf(pointCodec))
     val conflicting = object : RecordCodec<Point> {
       override val recordClass = Point::class.java
       override val schema = pointCodec.schema
       override fun encode(value: Point, writer: RecordWriter) = pointCodec.encode(value, writer)
       override fun decode(reader: RecordReader) = pointCodec.decode(reader)
     }
-    assertFailsWith<IllegalArgumentException> { RecordRegistry.register(conflicting) }
+    assertFailsWith<IllegalArgumentException> { ExpoTypes.recordTypeOf(conflicting) }
   }
 
   @Test
@@ -211,30 +211,9 @@ class RecordRegistryTest {
       override fun decode(reader: RecordReader) = Unregistered(reader.readInt())
     }
 
-    val type = RecordRegistry.typeFor(orphan)
+    val type = ExpoTypes.recordTypeOf(orphan)
     assertSame(orphan, type.codec)
-    assertSame(type, RecordRegistry.typeFor(orphan))
-    assertSame(type, RecordRegistry.typeFor(Unregistered::class.java))
-  }
-
-  @Test
-  fun `registering before recordClass is initialized names the ordering rule`() {
-    // The interface form cannot enforce declaration order, so an `init` block placed above
-    // `recordClass` sees null. Report that rather than a bare NullPointerException.
-    data class TooEarly(val x: Int) : RecordMarker
-
-    val error = assertFailsWith<IllegalArgumentException> {
-      object : RecordCodec<TooEarly> {
-        init {
-          RecordRegistry.register(this)
-        }
-
-        override val recordClass = TooEarly::class.java
-        override val schema = RecordSchema("TooEarly", true, RecordField("x", TypeDescriptor.Int))
-        override fun encode(value: TooEarly, writer: RecordWriter) = writer.write(value.x)
-        override fun decode(reader: RecordReader) = TooEarly(reader.readInt())
-      }
-    }
-    assertTrue("recordClass" in error.message!!, error.message)
+    assertSame(type, ExpoTypes.recordTypeOf(orphan))
+    assertSame(type, ExpoTypes.recordTypeOf(Unregistered::class.java))
   }
 }

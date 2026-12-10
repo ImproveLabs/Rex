@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.testapp
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.modules.v2.ExpoContext
 import io.github.expo.modules.v2.Buffer
@@ -15,7 +16,6 @@ import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.modules.ModuleRegistry
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
@@ -307,7 +307,7 @@ private class WideModule : Module() {
 @Record
 private data class Pulled(val n: Int, val tag: String, val note: String?) : io.github.expo.modules.v2.records.Record
 
-/** Fixture for the pull path: this codec's schema reaches native through [RecordRegistry.fetchSchema]. */
+/** Fixture for the pull path: this codec's schema reaches native through [ExpoTypes.fetchSchema]. */
 @ExpoModule(name = "Pull")
 private class PulledModule : Module() {
   @JS
@@ -317,7 +317,7 @@ private class PulledModule : Module() {
 /**
  * Dynamic-return fixture: an `ANY` result crosses as a plain JNI object (no trampoline, no
  * buffer). A record instance found inside it is decomposed by runtime class - native up-calls
- * `RecordRegistry.dynamicRecordToMap`, which needs the codec registered. The generated codec
+ * `ExpoTypes.dynamicRecordToMap`, which needs the codec registered. The generated codec
  * registers from the class's static init, so constructing the record - inside the user method,
  * before the result converts - guarantees registration.
  */
@@ -1710,8 +1710,8 @@ class HermesRuntimeTest {
   fun `a schema pulled from native drives the round trip`() {
     // Nothing hands this schema to native. The first call that needs it makes native ask for it,
     // so the whole round trip below runs off the pulled copy.
-    val schemaId = RecordRegistry.schemaIdOf(Pulled::class.java)
-    val data = RecordRegistry.fetchSchema(schemaId)
+    val schemaId = ExpoTypes.schemaIdOf(Pulled::class.java)
+    val data = ExpoTypes.fetchSchema(schemaId)
     assertEquals("Pulled", data.name)
     assertEquals("Lio/github/expo/modules/v2/testapp/Pulled;", data.jniDescriptor)
     assertTrue(data.bufferSafe)
@@ -1757,7 +1757,7 @@ class HermesRuntimeTest {
     // 42 field names cross as a String[], each one a local ref and a toStdString on the C++ side.
     assertEquals(
       WIDE_FIELDS,
-      RecordRegistry.fetchSchema(RecordRegistry.schemaIdOf(Wide::class.java)).fieldNames.size,
+      ExpoTypes.fetchSchema(ExpoTypes.schemaIdOf(Wide::class.java)).fieldNames.size,
     )
 
     HermesRuntime().use { runtime ->
@@ -1778,7 +1778,7 @@ class HermesRuntimeTest {
       runtime.moduleRegistry.register(moduleDefinitionOf<DynamicRecordModule>())
       // Sticker's codec is never named in any declaration: constructing the record (inside the
       // user method) runs the class init that registers it, and the dynamic conversion
-      // decomposes it through the RecordRegistry.dynamicRecordToMap up-call.
+      // decomposes it through the ExpoTypes.dynamicRecordToMap up-call.
       assertEquals(
         """{"kind":"sticker","value":{"id":7,"label":"seven"}}""",
         runtime.evaluateAsString("JSON.stringify(expo.modules.Dyn.make())"),
@@ -1801,7 +1801,7 @@ class HermesRuntimeTest {
       val error = runtime.evaluateAsString(
         "try { expo.modules.Late.stranger(); 'no error'; } catch (e) { String(e); }",
       )
-      assertTrue("RecordRegistry.register" in error, "expected an unregistered-class error, got: $error")
+      assertTrue("no registered index has its codec" in error, "expected an unregistered-class error, got: $error")
     }
   }
 

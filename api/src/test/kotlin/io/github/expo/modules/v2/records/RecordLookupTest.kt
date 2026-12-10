@@ -2,6 +2,7 @@ package io.github.expo.modules.v2.records
 
 // An explicit import beats a same-package declaration, so inside this package the annotation's
 // simple name shadows the marker interface. [NeverRegistered] needs the marker.
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.records.Record as RecordMarker
 import io.github.expo.modules.v2.converters.RecordConverter
@@ -28,7 +29,7 @@ class RecordLookupTest {
 
   @Test
   fun `a class-literal lookup finds the codec in the index`() {
-    val type = RecordRegistry.typeFor(Unvisited::class.java)
+    val type = ExpoTypes.recordTypeOf(Unvisited::class.java)
     assertNotNull(type, "Unvisited was not found in the index")
     assertEquals("Unvisited", type.schema.name)
   }
@@ -43,13 +44,13 @@ class RecordLookupTest {
   fun `a Record with no codec is answered with null, repeatably`() {
     // No index has a codec for it, and the miss must stay a miss: no cached verdict to get stale, and
     // nothing that turns the second answer into a different one.
-    assertNull(RecordRegistry.typeFor(NeverRegistered::class.java))
-    assertNull(RecordRegistry.typeFor(NeverRegistered::class.java))
+    assertNull(ExpoTypes.recordTypeOf(NeverRegistered::class.java))
+    assertNull(ExpoTypes.recordTypeOf(NeverRegistered::class.java))
   }
 
   @Test
   fun `a class that is not a Record is answered without a name lookup`() {
-    assertNull(RecordRegistry.typeFor(String::class.java))
+    assertNull(ExpoTypes.recordTypeOf(String::class.java))
   }
 }
 

@@ -56,10 +56,6 @@ class SymbolFinder(private val context: IrPluginContext) {
     /** `class UnionValue(index, payload)` - the JNI slot a union crosses in. */
     val unionValue: IrClassSymbol by lazy { clazz(Identifiers.Classes.UnionValue) }
 
-    val sharedObjectRegistry: IrClassSymbol by lazy {
-      clazz(Identifiers.Classes.SharedObjectRegistry)
-    }
-
     /** `interface RecordReader` */
     val recordReader: IrClassSymbol by lazy { clazz(Identifiers.Classes.RecordReader) }
 

@@ -61,11 +61,11 @@ class GeneratedSharedObjectTest {
   }
 
   private fun describe(sharedClass: Class<out SharedObject>) =
-    requireNotNull(SharedObjectRegistry.entryOrNull(sharedClass.also(SharedObjectRegistry::classIdFor))) {
+    requireNotNull(ExpoTypes.sharedClassOrNull(sharedClass.also(ExpoTypes::sharedClassIdOf))) {
       "${sharedClass.name} is not registered"
     }
 
-  private val playerDefinition = describe(Player::class.java).definition
+  private val playerDefinition = describe(Player::class.java).exports
   private val moduleDefinition = ModuleBuilder().also(moduleDefinitionOf<Players>()::define)
 
   private fun args(jsName: String): List<IntArray> =
@@ -74,7 +74,7 @@ class GeneratedSharedObjectTest {
   private fun returns(jsName: String): IntArray =
     moduleDefinition.functions.single { it.jsName == jsName }.returnType.codes
 
-  private val playerClassId = SharedObjectRegistry.classIdFor(Player::class.java).value
+  private val playerClassId = ExpoTypes.sharedClassIdOf(Player::class.java).value
 
   @Test
   fun `a shared object class fills the same builder a module does`() {
@@ -101,7 +101,7 @@ class GeneratedSharedObjectTest {
   fun `a class that is not annotated declares nothing`() {
     // No annotation means nothing registered it, so a hand-described class is told to register
     // instead of silently exporting nothing.
-    assertNull(SharedObjectRegistry.entryOrNull(object : SharedObject() {}.javaClass))
+    assertNull(ExpoTypes.sharedClassOrNull(object : SharedObject() {}.javaClass))
   }
 
   @Test
@@ -136,13 +136,13 @@ class GeneratedSharedObjectTest {
   @Test
   fun `each class gets its own id`() {
     assertNotEquals(
-      SharedObjectRegistry.classIdFor(Player::class.java),
-      SharedObjectRegistry.classIdFor(Speaker::class.java),
+      ExpoTypes.sharedClassIdOf(Player::class.java),
+      ExpoTypes.sharedClassIdOf(Speaker::class.java),
     )
     // Stable across lookups: the id is what a declared type encodes, so it cannot drift.
     assertEquals(
-      SharedObjectRegistry.classIdFor(Player::class.java),
-      SharedObjectRegistry.classIdFor(Player::class.java),
+      ExpoTypes.sharedClassIdOf(Player::class.java),
+      ExpoTypes.sharedClassIdOf(Player::class.java),
     )
   }
 }

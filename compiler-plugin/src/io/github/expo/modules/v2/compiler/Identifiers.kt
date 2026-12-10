@@ -163,7 +163,6 @@ object Identifiers {
     val RecordCodec = classId(Packages.RECORDS, "RecordCodec")
     val RecordSchema = classId(Packages.RECORDS, "RecordSchema")
     val RecordField = classId(Packages.RECORDS, "RecordField")
-    val RecordRegistry = classId(Packages.RECORDS, "RecordRegistry")
     val RecordReader = classId(Packages.READERS, "RecordReader")
     val RecordWriter = classId(Packages.WRITERS, "RecordWriter")
 
@@ -171,7 +170,6 @@ object Identifiers {
     val UnionCodec = classId(Packages.UNIONS, "UnionCodec")
     val UnionSchema = classId(Packages.UNIONS, "UnionSchema")
     val UnionVariant = classId(Packages.UNIONS, "UnionVariant")
-    val UnionRegistry = classId(Packages.UNIONS, "UnionRegistry")
     val UnionValue = classId(Packages.UNIONS, "UnionValue")
 
     val TypeDescriptor = classId(Packages.TYPES, "TypeDescriptor")
@@ -201,7 +199,6 @@ object Identifiers {
     val SharedObject = classId(Packages.API, "SharedObject")
     val SharedRef = classId(Packages.API, "SharedRef")
     val TypedArray = classId(Packages.API, "TypedArray")
-    val SharedObjectRegistry = classId(Packages.SHARED_OBJECTS, "SharedObjectRegistry")
     val SharedObjectDefinition = classId(Packages.SHARED_OBJECTS, "SharedObjectDefinition")
 
     val ExpoObject = classId(Packages.API, "ExpoObject")

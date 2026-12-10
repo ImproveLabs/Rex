@@ -4,7 +4,7 @@
 
 #include <kolibri/env.h>
 
-#include <expo-modules-v2/jni/JSharedObjectRegistry.h>
+#include <expo-modules-v2/jni/JExpoTypes.h>
 
 namespace expo::modules::v2::sharedobjects {
   SharedObjectState::SharedObjectState(
@@ -58,10 +58,10 @@ namespace expo::modules::v2::sharedobjects {
     }
 
     if (auto* global = instance_.global(); global != nullptr) {
-      JSharedObjectRegistry::release(kolibri::getEnv(), global);
+      JExpoTypes::release(kolibri::getEnv(), global);
     } else {
       const objects::ScopedInstance instance(instance_);
-      JSharedObjectRegistry::release(kolibri::getEnv(), instance.get());
+      JExpoTypes::release(kolibri::getEnv(), instance.get());
     }
 
     instance_.reset();

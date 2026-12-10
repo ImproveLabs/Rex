@@ -1,12 +1,12 @@
 package io.github.expo.modules.v2.modules
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.binary.ModuleDescriptorEncoder
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.registerDiscoveredTypes
-import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeDescriptor
@@ -271,7 +271,7 @@ class ModuleDescriptorEncoderTest {
     assertEquals("Greeter", reader.readString())
     // The registry's id for the class, which the façade path keys on too.
     assertEquals(
-      SharedObjectRegistry.classIdFor(EncoderTestSharedObject::class.java).value,
+      ExpoTypes.sharedClassIdOf(EncoderTestSharedObject::class.java).value,
       reader.getInt(),
     )
     assertEquals(TRAMPOLINE, reader.readString(), "the constructor trampoline")
@@ -310,7 +310,7 @@ class ModuleDescriptorEncoderTest {
 
     assertEquals("Greeter", reader.readString())
     assertEquals(
-      SharedObjectRegistry.classIdFor(EncoderTestSharedObject::class.java).value,
+      ExpoTypes.sharedClassIdOf(EncoderTestSharedObject::class.java).value,
       reader.getInt(),
     )
     assertEquals(TRAMPOLINE, reader.readString(), "the constructor trampoline")

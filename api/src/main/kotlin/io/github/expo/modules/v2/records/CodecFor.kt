@@ -1,5 +1,7 @@
 package io.github.expo.modules.v2.records
 
+import io.github.expo.modules.v2.ExpoTypes
+
 /**
  * The [RecordCodec] the compiler plugin generated for the `@Record` class [T]. The plugin replaces the
  * call with the codec itself, so it needs no registry or index; the registry registers the codec the
@@ -17,7 +19,7 @@ fun <T : Record> codecFor(): RecordCodec<T> = throw IllegalStateException(
  */
 @Suppress("UNCHECKED_CAST")
 fun <T : Record> codecFor(clazz: Class<T>): RecordCodec<T> {
-  val type = RecordRegistry.typeFor(clazz)
+  val type = ExpoTypes.recordTypeOf(clazz)
     ?: throw IllegalArgumentException(
       "${clazz.name} has no registered RecordCodec. ${io.github.expo.modules.v2.ExpoTypes.REGISTER_HINT}",
     )

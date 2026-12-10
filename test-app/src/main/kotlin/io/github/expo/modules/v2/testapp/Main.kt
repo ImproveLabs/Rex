@@ -10,7 +10,6 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.discoveredExpoTypes
 import io.github.expo.modules.v2.moduleDefinitionOf
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import io.github.expo.modules.v2.testsupport.TestSupport
@@ -29,7 +28,7 @@ private val types = discoveredExpoTypes().also(ExpoTypes::register)
 
 // Interning a record is eager and native-free: this initializer runs before main() loads the
 // native library, and the schema is pushed to native when ensureLoaded() flushes the queue.
-private val eagerRecordSchemaId = RecordRegistry.schemaIdOf(MyRecord::class.java)
+private val eagerRecordSchemaId = ExpoTypes.schemaIdOf(MyRecord::class.java)
 
 fun main() {
   // Wire kolibri's native bindings to our .dylib before the first native-backed class is touched.

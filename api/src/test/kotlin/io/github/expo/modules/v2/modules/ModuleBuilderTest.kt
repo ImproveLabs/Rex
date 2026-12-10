@@ -1,9 +1,9 @@
 package io.github.expo.modules.v2.modules
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.codes
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
@@ -245,7 +245,7 @@ class ModuleBuilderTest {
   @Test
   fun `a record declares its schema id after the RECORD code`() {
     val record = AnyType(TypeDescriptor.Simple(FlaggedRec::class.java, false))
-    val schemaId = RecordRegistry.typeFor(codecFor<FlaggedRec>()).schemaId.value
+    val schemaId = ExpoTypes.recordTypeOf(codecFor<FlaggedRec>()).schemaId.value
 
     val builder = builder()
     builder.function("f", record, returns = int, methodName = "f__trampoline")

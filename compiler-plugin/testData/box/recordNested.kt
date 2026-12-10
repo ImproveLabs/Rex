@@ -14,7 +14,7 @@ data class Inner(val n: Int)
 data class Outer(val inner: Inner, val list: List<Inner>, val maybe: Inner?)
 
 // A cycle: each side names the other with a bare class literal, which resolves the class without
-// initializing it. RecordRegistry.typeFor forces that init on the miss.
+// initializing it. ExpoTypes.recordTypeOf forces that init on the miss.
 @Record
 data class LoopA(val n: Int, val b: LoopB?)
 

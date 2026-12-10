@@ -4,7 +4,6 @@ import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.records.Record
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.SchemaId
 import io.github.expo.modules.v2.records.readers.BufferRecordReader
 import io.github.expo.modules.v2.records.writers.BufferRecordWriter
@@ -57,7 +56,7 @@ object BinaryValueCodec {
       BinaryTag.BYTE_ARRAY -> buf.getByteArray()
       BinaryTag.EXTERNAL_SCHEMA -> {
         val schemaId = SchemaId(buf.getExternalSchemaId())
-        RecordRegistry.typeFor(schemaId).codec.decode(BufferRecordReader(buf))
+        ExpoTypes.recordTypeOf(schemaId).codec.decode(BufferRecordReader(buf))
       }
 
       else -> throw IllegalStateException("Unknown binary tag: $tag")
@@ -143,11 +142,10 @@ object BinaryValueCodec {
   }
 
   private fun writeDynamicExternalSchema(buf: BinaryBuffer, value: Any) {
-    val type = RecordRegistry.typeFor(value.javaClass)
+    val type = ExpoTypes.recordTypeOf(value.javaClass)
       ?: throw IllegalArgumentException(
         "No external schema registered for ${value.javaClass.name}; annotate the class with " +
-          "@io.github.expo.modules.v2.Record and ${ExpoTypes.REGISTER_HINT}, or call " +
-          "RecordRegistry.register before the payload encode begins",
+          "@io.github.expo.modules.v2.Record and ${ExpoTypes.REGISTER_HINT}",
       )
     buf.putExternalSchemaHeader(type.schemaId.value)
     val writer = BufferRecordWriter(buf)

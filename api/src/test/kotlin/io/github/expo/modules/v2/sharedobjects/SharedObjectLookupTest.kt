@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  * time a class is needed - nothing registers itself when its class loads. The definitions and index
  * here are written by hand in the shape the compiler plugin generates.
  */
-class SharedObjectRegistryTest {
+class SharedObjectLookupTest {
   private class Node : SharedObject()
 
   private class Leaf : SharedObject()
@@ -31,8 +31,8 @@ class SharedObjectRegistryTest {
 
     override fun define(builder: ModuleBuilder) {
       defines++
-      SharedObjectRegistry.classIdFor(Node::class.java)
-      SharedObjectRegistry.classIdFor(Leaf::class.java)
+      ExpoTypes.sharedClassIdOf(Node::class.java)
+      ExpoTypes.sharedClassIdOf(Leaf::class.java)
       builder.function("count", returns = AnyType(TypeDescriptor.Int), methodName = "count")
     }
   }
@@ -63,28 +63,28 @@ class SharedObjectRegistryTest {
     lookups.removeAll { it != Node::class.java.name && it != Leaf::class.java.name }
     assertEquals(emptyList(), lookups, "registering the index looks nothing up")
 
-    val id = SharedObjectRegistry.classIdFor(Node::class.java).value
+    val id = ExpoTypes.sharedClassIdOf(Node::class.java).value
     assertEquals(listOf(Node::class.java.name), lookups)
-    assertEquals(id, SharedObjectRegistry.classIdFor(Node::class.java).value)
+    assertEquals(id, ExpoTypes.sharedClassIdOf(Node::class.java).value)
     assertEquals(1, lookups.size, "a registered class is not looked up again")
-    assertNull(SharedObjectRegistry.entryOrNull(Leaf::class.java), "nothing else is registered")
+    assertNull(ExpoTypes.sharedClassOrNull(Leaf::class.java), "nothing else is registered")
     assertEquals(0, NodeDefinition.defines, "looking it up does not describe it")
 
     // Describing Node asks for Leaf's id, which is looked up then.
-    val entry = checkNotNull(SharedObjectRegistry.entryOrNull(Node::class.java))
-    assertEquals("count", entry.definition.functions.single().jsName)
-    entry.definition
+    val entry = checkNotNull(ExpoTypes.sharedClassOrNull(Node::class.java))
+    assertEquals("count", entry.exports.functions.single().jsName)
+    entry.exports
     assertEquals(1, NodeDefinition.defines, "described once, on first use")
-    assertNotNull(SharedObjectRegistry.entryOrNull(Leaf::class.java))
+    assertNotNull(ExpoTypes.sharedClassOrNull(Leaf::class.java))
   }
 
   @Test
   fun `a class no index has is not registered, and nothing loads it into the registry`() {
     ExpoTypes.register(index)
     val error = assertFailsWith<IllegalArgumentException> {
-      SharedObjectRegistry.classIdFor(NeverIndexed::class.java)
+      ExpoTypes.sharedClassIdOf(NeverIndexed::class.java)
     }
     assertTrue("no registered index has it" in error.message.orEmpty(), "unexpected message: ${error.message}")
-    assertNull(SharedObjectRegistry.entryOrNull(NeverIndexed::class.java))
+    assertNull(ExpoTypes.sharedClassOrNull(NeverIndexed::class.java))
   }
 }

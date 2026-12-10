@@ -11,7 +11,7 @@ namespace expo::modules::v2 {
       throwRuntimeError({
         "Cannot convert Java object to a JS value: unsupported class. If it is a record, no "
         "registered index has its codec - register discoveredExpoTypes() at startup with "
-        "ExpoTypes.register(index), or register a hand-written codec with RecordRegistry.register.",
+        "ExpoTypes.register(index), or put a hand-written codec in an ExpoTypeIndex.of(...).",
       });
     }
     return static_cast<CppType>(raw);

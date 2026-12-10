@@ -1,4 +1,4 @@
-#include <expo-modules-v2/jni/JSharedObjectRegistry.h>
+#include <expo-modules-v2/jni/JExpoTypes.h>
 
 #include <utility>
 
@@ -9,15 +9,15 @@
 #include <expo-modules-v2/utils/Throw.h>
 
 namespace expo::modules::v2 {
-  int JSharedObjectRegistry::classIdOf(JNIEnv* env, jobject instance) {
+  int JExpoTypes::classIdOf(JNIEnv* env, jobject instance) {
     return static_cast<int>(classIdOf_(env, instance));
   }
 
-  void JSharedObjectRegistry::release(JNIEnv* env, jobject instance) {
+  void JExpoTypes::release(JNIEnv* env, jobject instance) {
     release_(env, instance);
   }
 
-  std::optional<JSharedObjectRegistry::ClassExports> JSharedObjectRegistry::encodeClass(
+  std::optional<JExpoTypes::ClassExports> JExpoTypes::encodeClass(
     JNIEnv* env,
     const int classId,
     const jclass declaringClass
@@ -48,14 +48,14 @@ namespace expo::modules::v2 {
     };
   }
 
-  kolibri::Ref<kolibri::JClass> JSharedObjectRegistry::sharedClassOf(
+  kolibri::Ref<kolibri::JClass> JExpoTypes::sharedClassOf(
     JNIEnv* env,
     const int classId
   ) {
     return sharedClassOf_(env, classId);
   }
 
-  std::optional<std::string> JSharedObjectRegistry::classDescriptorOf(
+  std::optional<std::string> JExpoTypes::classDescriptorOf(
     JNIEnv* env,
     const int classId
   ) {
@@ -65,5 +65,17 @@ namespace expo::modules::v2 {
       return std::nullopt;
     }
     return descriptor->toStdString(env);
+  }
+
+  std::unique_ptr<RecordSchema> JExpoTypes::fetchSchema(JNIEnv* env, const jint schemaId) {
+    const auto data = fetchSchema_(env, schemaId);
+
+    auto schema = std::make_unique<RecordSchema>();
+    schema->id = schemaId;
+    schema->name = data->name(env);
+    schema->jniDescriptor = data->jniDescriptor(env);
+    schema->bufferSafe = data->isBufferSafe(env);
+    schema->fields = data->fields(env);
+    return schema;
   }
 } // namespace expo::modules::v2

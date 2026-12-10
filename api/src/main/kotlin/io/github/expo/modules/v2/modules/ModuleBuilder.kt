@@ -1,8 +1,8 @@
 package io.github.expo.modules.v2.modules
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.args.Trampoline
-import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 
 class ModuleBuilder {
@@ -75,7 +75,7 @@ class ModuleBuilder {
     sharedClasses.add(
       ModuleSharedClassDefinition(
         jsName = jsName,
-        classId = SharedObjectRegistry.classIdFor(sharedClass).value,
+        classId = ExpoTypes.sharedClassIdOf(sharedClass).value,
         argTypes = resolved(argTypes),
         trampolineName = trampolineName,
       ),

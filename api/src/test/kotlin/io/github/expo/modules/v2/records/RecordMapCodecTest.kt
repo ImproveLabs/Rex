@@ -1,5 +1,6 @@
 package io.github.expo.modules.v2.records
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.registerDiscoveredTypes
 import kotlin.test.Test
@@ -209,9 +210,9 @@ class RecordMapCodecTest {
   fun `dynamicRecordToMap delegates to the codec and misses unregistered classes`() {
     assertEquals(
       mapOf("x" to 1.0, "y" to 2.0, "label" to null),
-      RecordRegistry.dynamicRecordToMap(MapPoint(1.0, 2.0)),
+      ExpoTypes.dynamicRecordToMap(MapPoint(1.0, 2.0)),
     )
     class NotARecord
-    assertNull(RecordRegistry.dynamicRecordToMap(NotARecord()))
+    assertNull(ExpoTypes.dynamicRecordToMap(NotARecord()))
   }
 }

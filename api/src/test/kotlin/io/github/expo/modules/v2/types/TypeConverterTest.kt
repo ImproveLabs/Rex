@@ -1,12 +1,12 @@
 package io.github.expo.modules.v2.types
 
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.records.readers.BufferRecordReader
 import io.github.expo.modules.v2.converters.typeCodes
 import io.github.expo.modules.v2.records.writers.BufferRecordWriter
 import io.github.expo.modules.v2.args.BufferTrampolineArguments
 import io.github.expo.modules.v2.modules.ModuleBuilder
 import io.github.expo.modules.v2.Record
-import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.converters.ArrayConverter
 import io.github.expo.modules.v2.converters.BooleanArrayConverter
@@ -53,7 +53,7 @@ private val durationConverter = DurationConverter(isNullable = false)
 @Record
 private data class Link(val url: URL, val ttl: Duration?) : io.github.expo.modules.v2.records.Record
 
-private val linkType = RecordRegistry.typeFor(codecFor<Link>())
+private val linkType = ExpoTypes.recordTypeOf(codecFor<Link>())
 private val urlType = AnyType(TypeDescriptor.Simple(URL::class.java, false))
 private val durationType = AnyType(TypeDescriptor.Simple(Duration::class.java, false))
 

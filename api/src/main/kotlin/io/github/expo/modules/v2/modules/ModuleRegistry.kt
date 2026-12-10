@@ -3,6 +3,8 @@ package io.github.expo.modules.v2.modules
 import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.ExpoContext
+import io.github.expo.modules.v2.ExpoPackage
+import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.binary.ModuleDescriptorEncoder
 import io.github.expo.modules.v2.binary.newSharedView
@@ -74,6 +76,19 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
    * @return the name of the module, under which JavaScript reaches it in `expo.modules`.
    */
   fun register(definition: ModuleDefinition<*>): String = add(definition, definition.createModule())
+
+  /**
+   * Registers every module of [expoPackage], as [register] does each definition, and its shared
+   * object, record, union and view props classes with [ExpoTypes] - one call per package from
+   * `discoveredExpoPackages()`. The types are process-wide, so registering the package in another
+   * runtime adds nothing to them.
+   *
+   * @return the names of the modules, in the package's order.
+   */
+  fun register(expoPackage: ExpoPackage): List<String> {
+    ExpoTypes.register(expoPackage.types)
+    return expoPackage.modules.map(::register)
+  }
 
   /** Registers [module], an instance of the module [definition] describes. See [register]. */
   fun <M : Module> register(definition: ModuleDefinition<M>, module: M): String = add(definition, module)

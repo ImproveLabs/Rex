@@ -35,7 +35,7 @@ import io.github.expo.modules.v2.views.ModuleView
  * sharedClassCount: i32
  * sharedClassCount x {
  *   jsName: string                    // the constructable class's name on the module
- *   classId: i32                      // SharedObjectRegistry's id for it
+ *   classId: i32                      // ExpoTypes' id for it        
  *   trampolineName: string            // the static factory `new` lands on
  *   argCount: i32
  *   argCount x { typeCodes: intArray }   // the constructor's parameters

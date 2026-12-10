@@ -13,7 +13,7 @@ abstract class SharedRef<T : Any> : SharedObject {
     this.ref = ref
   }
 
-  // SharedObjectRegistry exports it on every shared ref class, by its accessor's name.
+  // ExpoTypes exports it on every shared ref class, by its accessor's name.
   @get:CalledFromNative(by = "expo-modules-v2/descriptor/HostFunctionSpec.cpp")
   open val nativeRefType: String
     get() = ref.javaClass.simpleName

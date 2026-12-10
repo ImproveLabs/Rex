@@ -9,9 +9,10 @@ open class ExpoModulesV2GradleExtension @Inject constructor(objectFactory: Objec
   /**
    * The package of the modules this project declares, such as the npm package `expo-font`. Passed to
    * the compiler plugin as its `packageName` option, which records it on the modules' hints, so
-   * `discoveredExpoPackages()` in an app that depends on this library.
+   * `discoveredExpoPackages()` in an app that depends on this library groups them under it.
    *
-   * Nothing sets it by default. Unset, the modules are only in `discoveredExpoModules()`.
+   * Nothing sets it by default, and a project that declares modules must: `discoveredExpoPackages()`
+   * fails to compile while any module it finds has no package - the calling project's own as well.
    */
   val packageName: Property<String> = objectFactory.property(String::class.java)
 }

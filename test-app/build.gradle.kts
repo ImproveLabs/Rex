@@ -89,4 +89,6 @@ configurations
 // file that only sees @Record never learns the codec changed.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
   incremental = false
+  // What `expoModulesV2.packageName` passes: `discoveredExpoPackages()` needs every module in a package.
+  compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:packageName=test-app")
 }

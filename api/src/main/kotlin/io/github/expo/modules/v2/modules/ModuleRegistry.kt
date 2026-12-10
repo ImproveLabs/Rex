@@ -78,17 +78,13 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
   fun register(definition: ModuleDefinition<*>): String = add(definition, definition.createModule())
 
   /**
-   * Registers every module of [expoPackage], as [register] does each definition, and its shared
-   * object, record, union and view props classes with [ExpoTypes] - one call per package from
-   * `discoveredExpoPackages()`. The types are process-wide, so registering the package in another
-   * runtime adds nothing to them.
+   * Registers every module of [expoPackage], as [register] does each definition - one call per
+   * package from `discoveredExpoPackages()`. The classes the modules use come from the indexes
+   * registered with [ExpoTypes], as `discoveredExpoTypes()`.
    *
    * @return the names of the modules, in the package's order.
    */
-  fun register(expoPackage: ExpoPackage): List<String> {
-    ExpoTypes.register(expoPackage.types)
-    return expoPackage.modules.map(::register)
-  }
+  fun register(expoPackage: ExpoPackage): List<String> = expoPackage.modules.map(::register)
 
   /** Registers [module], an instance of the module [definition] describes. See [register]. */
   fun <M : Module> register(definition: ModuleDefinition<M>, module: M): String = add(definition, module)

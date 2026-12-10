@@ -5,7 +5,7 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedRef
-import io.github.expo.modules.v2.discoveredExpoModules
+import io.github.expo.modules.v2.discoveredExpoPackages
 import io.github.expo.modules.v2.discoveredExpoTypes
 import io.github.expo.modules.v2.module
 import io.github.expo.modules.v2.moduleDefinitionOf
@@ -50,14 +50,22 @@ private object HidingModule : Module() {
   fun undescribed(): SharedRef<String> = UndescribedRef("undescribed")
 }
 
+/** Every module `discoveredExpoPackages()` found, across its packages. */
+private fun discoveredModules() = discoveredExpoPackages().values.flatMap { it.modules }
+
 /**
- * `discoveredExpoModules()` through the real Gradle compilation, not the compiler test framework:
+ * `discoveredExpoPackages()` through the real Gradle compilation, not the compiler test framework:
  * the plugin is on this source set's compiler classpath the way a consuming app has it.
  */
 class ModuleDiscoveryTest {
   @Test
+  fun `groups this compilation's modules under its package name`() {
+    assertEquals(setOf("test-app"), discoveredExpoPackages().keys)
+  }
+
+  @Test
   fun `lists the definition of every ExpoModule of this compilation`() {
-    val modules = discoveredExpoModules()
+    val modules = discoveredModules()
 
     assertContains(modules, moduleDefinitionOf<DiscoveredModule>())
     // Modules the other test files declare are part of the same compilation, so they show up too.
@@ -69,7 +77,7 @@ class ModuleDiscoveryTest {
   fun `a discovered module registers and answers from JavaScript`() {
     ExpoHermes.ensureLoaded()
 
-    val discovered = discoveredExpoModules().single { it.moduleClass == DiscoveredModule::class.java }
+    val discovered = discoveredModules().single { it.moduleClass == DiscoveredModule::class.java }
 
     HermesRuntime().use { runtime ->
       assertEquals("Discovered", runtime.moduleRegistry.register(discovered))
@@ -83,7 +91,7 @@ class ModuleDiscoveryTest {
     ExpoHermes.ensureLoaded()
 
     // The way a host creates it: no reflection, the definition calls the constructor.
-    val discovered = discoveredExpoModules().single { it.moduleClass == DiscoveredClassModule::class.java }
+    val discovered = discoveredModules().single { it.moduleClass == DiscoveredClassModule::class.java }
 
     HermesRuntime().use { runtime ->
       runtime.moduleRegistry.register(discovered)

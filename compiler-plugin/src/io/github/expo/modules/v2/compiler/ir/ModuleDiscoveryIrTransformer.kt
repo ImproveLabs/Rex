@@ -34,13 +34,8 @@ import java.io.File
 import org.jetbrains.kotlin.name.Name
 
 /**
- * Replaces every `discoveredExpoModules()` call with the definitions of the modules it stands for:
- *
- * ```
- * listOf<ModuleDefinition<*>>(First.ModuleDefinition$ExpoModulesV2, Second.ModuleDefinition$ExpoModulesV2, ...)
- * ```
- *
- * every `discoveredExpoPackages()` call with the same definitions grouped by package:
+ * Replaces every `discoveredExpoPackages()` call with the definitions of the modules the hints on the
+ * classpath name, and of this compilation's own, grouped by package:
  *
  * ```
  * mapOf<String, ExpoPackage>(Pair("expo-font", ExpoPackage(listOf(First.ModuleDefinition$ExpoModulesV2, ...))), ...)
@@ -48,7 +43,7 @@ import org.jetbrains.kotlin.name.Name
  *
  * every `discoveredExpoTypes()` call with an index of the shared object, record and union classes, found
  * the same way, and every `moduleDefinitionOf<T>()` call with `T.ModuleDefinition$ExpoModulesV2`.
- * A package's `ExpoPackage` carries both its modules and its shared object classes.
+ * Every module must have a package, so the map has them all; one without is a compile error.
  */
 internal class ModuleDiscoveryIrTransformer(
   private val context: IrPluginContext,
@@ -80,15 +75,10 @@ internal class ModuleDiscoveryIrTransformer(
   private class DiscoveredPackage(
     val name: String,
     val modules: List<IrClassSymbol>,
-    val typeIndexes: List<IrClassSymbol>,
   )
 
   private val discovered: List<Discovered> by lazy {
     classpathDeclarations() + localDeclarations()
-  }
-
-  private val modules: List<IrClassSymbol> by lazy {
-    discovered.filter { it.kind == Kind.MODULE }.map { it.declaration }.sortedDistinct()
   }
 
   /** The type indexes of the compilations on the classpath and of this one. */
@@ -99,12 +89,10 @@ internal class ModuleDiscoveryIrTransformer(
   private val packages: List<DiscoveredPackage> by lazy {
     reportPackageProblems()
     discovered
-      .filter { it.packageName != null }
+      .filter { it.kind == Kind.MODULE && it.packageName != null }
+      // A module without a package was reported as an error above; leave it out.
       .groupBy { it.packageName!! }
-      .map { (name, found) ->
-        val (modules, indexes) = found.partition { it.kind == Kind.MODULE }
-        DiscoveredPackage(name, modules.map { it.declaration }.sortedDistinct(), indexes.map { it.declaration }.sortedDistinct())
-      }
+      .map { (name, found) -> DiscoveredPackage(name, found.map { it.declaration }.sortedDistinct()) }
       .sortedBy { it.name }
   }
 
@@ -124,7 +112,6 @@ internal class ModuleDiscoveryIrTransformer(
     val call = super.visitCall(expression)
     val function = expression.symbol.owner
     return when {
-      function.isIntrinsic(Identifiers.Callables.discoveredExpoModules) -> moduleList(modules)
       function.isIntrinsic(Identifiers.Callables.discoveredExpoPackages) -> packageMap()
       function.isIntrinsic(Identifiers.Callables.discoveredExpoTypes) -> combinedTypeIndex(typeIndexes)
       // The no-argument overloads only: `codecFor(clazz)` and `viewPropsDecoderFor(clazz)` are lookups.
@@ -232,7 +219,6 @@ internal class ModuleDiscoveryIrTransformer(
           symbol = symbols.constructors.expoPackage,
         ).apply {
           arguments[0] = moduleList(found.modules)
-          arguments[1] = combinedTypeIndex(found.typeIndexes)
         }
       }
     }
@@ -253,23 +239,27 @@ internal class ModuleDiscoveryIrTransformer(
     }
   }
 
+  /**
+   * Reports every module without a package as an error: `discoveredExpoPackages()` is the only list of
+   * modules, so one left out of every package would never be registered.
+   */
   private fun reportPackageProblems() {
-    val fromClasspath = discovered.filter { it.root != null }
-    val unmapped = fromClasspath.filter { it.packageName == null }
-    // Every classpath module has a package, or none does - then nothing on this classpath was built
-    // with a package name, and an empty map is the answer.
-    if (unmapped.isEmpty() || unmapped.size == fromClasspath.size) {
+    val unmapped = discovered
+      .filter { it.kind == Kind.MODULE && it.packageName == null }
+      .sortedBy { it.declaration.owner.kotlinFqName.asString() }
+    if (unmapped.isEmpty()) {
       return
     }
-    val listed = unmapped
-      .sortedBy { it.declaration.owner.kotlinFqName.asString() }
-      .joinToString(separator = "\n") { "  ${it.declaration.owner.kotlinFqName} (from ${it.root})" }
+    val listed = unmapped.joinToString(separator = "\n") { found ->
+      val from = found.root?.let { "from $it" } ?: "declared by this compilation"
+      "  ${found.declaration.owner.kotlinFqName} ($from)"
+    }
     messages.report(
-      CompilerMessageSeverity.WARNING,
-      "Expo Modules v2: discoveredExpoPackages() leaves ${unmapped.size} classpath module(s) out of " +
-        "every package, because their hints record none: the library that declares each was compiled " +
-        "without a package name. Set `expoModulesV2.packageName` for that library's project, or pass " +
-        "the compiler plugin's `packageName` option to its compilation:\n$listed",
+      CompilerMessageSeverity.ERROR,
+      "Expo Modules v2: discoveredExpoPackages() cannot place ${unmapped.size} module(s) in a package, " +
+        "because the compilation that declares each was given no package name. Set " +
+        "`expoModulesV2.packageName` for that project - the library's, or this one for its own " +
+        "modules - or pass the compiler plugin's `packageName` option to its compilation:\n$listed",
     )
   }
 
@@ -292,10 +282,10 @@ internal class ModuleDiscoveryIrTransformer(
           "the classpath; make sure the dependency that compiled the module is declared as a " +
           "compile dependency (api/implementation), not runtimeOnly.",
       )
-    val packageName = hintClass.owner.functions.firstNotNullOfOrNull { Identifiers.Hints.packageNameOf(it.name) }
     if (hintClass.owner.isObject && hintClass.owner.isSubclassOf(symbols.classes.expoTypeIndex.owner)) {
-      return@map Discovered(hintClass, Kind.TYPE_INDEX, packageName, scanner.rootOf(hint))
+      return@map Discovered(hintClass, Kind.TYPE_INDEX, packageName = null, scanner.rootOf(hint))
     }
+    val packageName = hintClass.owner.functions.firstNotNullOfOrNull { Identifiers.Hints.packageNameOf(it.name) }
     val member = hintClass.owner.functions.firstOrNull { it.name == Identifiers.Hints.MEMBER }
     val declaration = member?.returnType?.classOrNull
       ?: error(
@@ -324,7 +314,7 @@ internal class ModuleDiscoveryIrTransformer(
     }
     moduleFragment.acceptChildrenVoid(localVisitor)
     ExpoTypeIndexIrTransformer.typeIndexOf(moduleFragment)?.let {
-      found += Discovered(it.symbol, Kind.TYPE_INDEX, packageName = ownPackage)
+      found += Discovered(it.symbol, Kind.TYPE_INDEX, packageName = null)
     }
     return found
   }

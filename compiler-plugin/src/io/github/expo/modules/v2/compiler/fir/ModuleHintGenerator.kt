@@ -42,7 +42,6 @@ import org.jetbrains.kotlin.name.SpecialNames
  *
  * object types_<hash> : ExpoTypeIndex() {               one per compilation that declares any
  *   override fun find(className: String): Any?            filled in IR: asks each package's lookup
- *   fun package_expo_2dfont()                             only with a [packageName]
  * }
  *
  * package expo.modules.v2demo                            and in each package that declares any:
@@ -141,11 +140,7 @@ class ModuleHintGenerator(
     context: MemberGenerationContext,
   ): Set<Name> = when {
     classSymbol.isHint() -> setOfNotNull(Identifiers.Hints.MEMBER, packageMember)
-    classSymbol.isTypeIndex() -> setOfNotNull(
-      SpecialNames.INIT,
-      Identifiers.Names.FIND,
-      packageMember.takeIf { classSymbol.classId == typeIndex },
-    )
+    classSymbol.isTypeIndex() -> setOf(SpecialNames.INIT, Identifiers.Names.FIND)
     else -> emptySet()
   }
 
@@ -157,21 +152,17 @@ class ModuleHintGenerator(
     val unit = session.builtinTypes.unitType.coneType
 
     if (owner.isTypeIndex()) {
-      val function = when (callableId.callableName) {
-        // Concrete: the backend gives it an empty body. Only its name matters.
-        packageMember -> createMemberFunction(owner, ExpoTypeIndexKey, packageMember, returnType = unit)
-
-        Identifiers.Names.FIND -> createMemberFunction(
-          owner,
-          ExpoTypeIndexKey,
-          Identifiers.Names.FIND,
-          returnType = session.builtinTypes.nullableAnyType.coneType,
-        ) {
-          status { isOverride = true }
-          valueParameter(Name.identifier(Identifiers.Literals.CLASS_NAME_PARAMETER), session.builtinTypes.stringType.coneType)
-        }
-
-        else -> return emptyList()
+      if (callableId.callableName != Identifiers.Names.FIND) {
+        return emptyList()
+      }
+      val function = createMemberFunction(
+        owner,
+        ExpoTypeIndexKey,
+        Identifiers.Names.FIND,
+        returnType = session.builtinTypes.nullableAnyType.coneType,
+      ) {
+        status { isOverride = true }
+        valueParameter(Name.identifier(Identifiers.Literals.CLASS_NAME_PARAMETER), session.builtinTypes.stringType.coneType)
       }
       return listOf(function.symbol)
     }

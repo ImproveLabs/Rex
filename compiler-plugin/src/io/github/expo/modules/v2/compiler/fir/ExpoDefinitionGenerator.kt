@@ -49,7 +49,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
  * ```
  *
  * Public, and declared here rather than in IR, so the objects are in the class's metadata and a later
- * compilation - the app's `discoveredExpoModules()`, or a module listing a view from a library - can
+ * compilation - the app's `discoveredExpoPackages()`, or a module listing a view from a library - can
  * name them. The backend fills the bodies. A declaration of a shape its checker rejects gets nothing,
  * so no generated member can trip over it.
  */

@@ -26,7 +26,7 @@ object ModuleDiscoveryDiagnosticMessages : BaseDiagnosticRendererFactory() {
   override val MAP by expoRendererMap("ExpoModulesV2") {
     put(
       ModuleDiscoveryDiagnostics.MODULE_DISCOVERY_REFERENCE,
-      "discoveredExpoModules(), discoveredExpoPackages(), discoveredExpoTypes(), moduleDefinitionOf(), " +
+      "discoveredExpoPackages(), discoveredExpoTypes(), moduleDefinitionOf(), " +
         "codecFor() and viewPropsDecoderFor() can only be called " +
         "directly: the compiler plugin replaces each call with what it found, and a reference would " +
         "still point at the function, which throws - call it, for example in a lambda " +

@@ -36,7 +36,7 @@ object Identifiers {
   }
 
   /**
-   * The cross-compilation hand-off that makes `discoveredExpoModules()` work.
+   * The cross-compilation hand-off that makes `discoveredExpoPackages()` work.
    *
    * Compiling `@ExpoModule object Foo` also emits `interface <hint> { fun module(): Foo }` into
    * [Packages.HINTS]. The hint's name only has to be unique; its `module()` member's return type is
@@ -111,10 +111,7 @@ object Identifiers {
   }
 
   object Callables {
-    /** `fun discoveredExpoModules(): List<ModuleDefinition<*>>` - the call the plugin expands. */
-    val discoveredExpoModules = CallableId(Packages.API, Name.identifier("discoveredExpoModules"))
-
-    /** `fun discoveredExpoPackages(): Map<String, ExpoPackage>` - expanded the same way. */
+    /** `fun discoveredExpoPackages(): Map<String, ExpoPackage>` - the call the plugin expands. */
     val discoveredExpoPackages = CallableId(Packages.API, Name.identifier("discoveredExpoPackages"))
 
     /** `fun discoveredExpoTypes(): ExpoTypeIndex` - expanded into a lookup by class name. */

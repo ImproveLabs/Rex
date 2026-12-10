@@ -24,7 +24,7 @@ import org.jetbrains.kotlin.fir.types.resolvedType
 import org.jetbrains.kotlin.fir.types.type
 
 /**
- * Frontend validation for `discoveredExpoModules()`, `discoveredExpoPackages()`,
+ * Frontend validation for `discoveredExpoPackages()`,
  * `discoveredExpoTypes()`, `moduleDefinitionOf<T>()`, `codecFor<T>()` and `viewPropsDecoderFor<P>()`. The
  * IR transformer replaces
  * calls to them; a callable reference such as
@@ -42,7 +42,6 @@ class ModuleDiscoveryCheckers(session: FirSession) : FirAdditionalCheckersExtens
 
   private object ModuleDiscoveryReferenceChecker : ExpoExpressionChecker<FirCallableReferenceAccess>() {
     private val intrinsics = setOf(
-      Identifiers.Callables.discoveredExpoModules,
       Identifiers.Callables.discoveredExpoPackages,
       Identifiers.Callables.discoveredExpoTypes,
       Identifiers.Callables.moduleDefinitionOf,

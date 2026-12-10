@@ -8,7 +8,7 @@ import io.github.expo.modules.v2.views.ViewDefinition
  * and its exports - everything the registry needs before, or without, an instance of the module.
  *
  * The compiler plugin generates one for each such class, as the nested object
- * `ModuleDefinition$ExpoModulesV2`. `discoveredExpoModules()` lists them, and
+ * `ModuleDefinition$ExpoModulesV2`. `discoveredExpoPackages()` lists them by package, and
  * [moduleDefinitionOf][io.github.expo.modules.v2.moduleDefinitionOf] names one.
  */
 abstract class ModuleDefinition<M : Module>(

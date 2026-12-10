@@ -22,8 +22,8 @@ object ModuleHintKey : GeneratedDeclarationKey()
 object ExpoTypeIndexKey : GeneratedDeclarationKey()
 
 /**
- * Marks the `listOf(...)` the plugin puts where a `discoveredExpoModules()` call was, and the
- * `mapOf(...)` it puts where a `discoveredExpoPackages()` call was.
+ * Marks the `mapOf(...)` the plugin puts where a `discoveredExpoPackages()` call was, and the
+ * `listOf(...)`s of modules and type indexes inside what it expands.
  */
 object ModuleDiscoveryOrigin : IrStatementOrigin {
   override val debugName: String

@@ -1,6 +1,7 @@
 // FIR_IDENTICAL
 
 // MODULE: producer
+// EXPO_PACKAGE_NAME: expo-producer
 // FILE: producer.kt
 package io.github.expo.modules.v2.testdata.producer
 
@@ -39,6 +40,7 @@ object Outer {
 }
 
 // MODULE: consumer(producer)
+// EXPO_PACKAGE_NAME: consumer
 // FILE: consumer.kt
 package io.github.expo.modules.v2.testdata.consumer
 
@@ -48,7 +50,6 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.discoveredExpoModules
 import io.github.expo.modules.v2.discoveredExpoPackages
 import io.github.expo.modules.v2.discoveredExpoTypes
 import io.github.expo.modules.v2.moduleDefinitionOf
@@ -67,10 +68,10 @@ object Local : Module()
 class LocalItem : SharedObject()
 
 /**
- * The plugin rewrites this call into the list itself: the definitions of the modules the hints on the
+ * The plugin rewrites this call into the map itself: the definitions of the modules the hints on the
  * classpath name, plus every @ExpoModule of this module. Without the rewrite the :api body throws.
  */
-private fun discovered(): List<ModuleDefinition<*>> = discoveredExpoModules()
+private fun discovered(): List<ModuleDefinition<*>> = discoveredExpoPackages().values.flatMap { it.modules }
 
 fun box(): String {
     assertExports(moduleDefinitionOf<First>()) {
@@ -118,18 +119,23 @@ fun box(): String {
         return "Track still has a hint of its own"
     }
 
-    // No compilation here was given a package name, so no hint records one and no module has one.
-    val packages = discoveredExpoPackages()
-    if (packages.isNotEmpty()) return "unexpected packages: ${packages.keys}"
+    // Each compilation's modules are under its own package name.
+    val packages = discoveredExpoPackages().mapValues { (_, expoPackage) -> expoPackage.modules.map { it.moduleClass } }
+    val expectedPackages = mapOf(
+        "consumer" to listOf(Local::class.java),
+        "expo-producer" to listOf(First::class.java, Outer.Nested::class.java, Second::class.java),
+    )
+    if (packages != expectedPackages) return "packages: $packages"
 
-    // Each module on the classpath came through one hint interface with one member naming it.
+    // Each module on the classpath came through one hint interface: one member naming it, and one
+    // whose name records its package.
     val hints = modules
         .filter { it != Local::class.java }
         .map { module -> Class.forName("io.github.expo.modules.v2.hints." + hintNameOf(module)) }
     for (hint in hints) {
         if (!hint.isInterface) return "${hint.name} is not an interface"
-        val members = hint.declaredMethods
-        if (members.size != 1 || members[0].name != "module") {
+        val members = hint.declaredMethods.sortedBy { it.name }
+        if (members.map { it.name } != listOf("module", "package_expo_2dproducer")) {
             return "${hint.name} declares ${members.map { it.name }}"
         }
         if (members[0].returnType !in modules) return "${hint.name} names ${members[0].returnType}"

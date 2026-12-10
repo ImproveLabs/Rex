@@ -72,11 +72,6 @@ internal class ExpoTypeIndexIrTransformer(
       firstFound(find, packageIndexes.map { packageIndex -> findIn(packageIndex, className) }),
     )
 
-    // The package marker only has to exist.
-    index.declarations
-      .filterIsInstance<IrSimpleFunction>()
-      .filter { Identifiers.Hints.packageNameOf(it.name) != null }
-      .forEach { it.body = context.irFactory.createSyntheticBlockBody() }
   }
 
   /** `override fun find(className: String): Any? = when (className) { ... else -> null }` */

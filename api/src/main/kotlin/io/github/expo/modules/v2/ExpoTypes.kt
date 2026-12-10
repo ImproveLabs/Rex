@@ -26,9 +26,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Every shared object, record, union and view props class the bridge knows, looked up in the
  * registered [ExpoTypeIndex]es - the only place they come from - the first time one is needed.
  *
- * A host registers `discoveredExpoTypes()` here at startup, or registers its packages with
- * [ModuleRegistry.register][io.github.expo.modules.v2.modules.ModuleRegistry.register], which registers
- * each package's types. Nothing in an index is loaded until a class is needed; then the class gets
+ * A host registers `discoveredExpoTypes()` here at startup. Nothing in an index is loaded until a
+ * class is needed; then the class gets
  * what the bridge keys it by - a shared class id or a record schema id - and keeps it for the life of
  * the process.
  */
@@ -46,8 +45,8 @@ object ExpoTypes {
 
   /**
    * Adds [index] to where classes are looked up. Registering the same index again does nothing, and
-   * neither does registering one whose compilations are all registered already - the app's
-   * `discoveredExpoTypes()` and a package's types overlap, and that is fine.
+   * neither does registering one whose compilations are all registered already - two
+   * `discoveredExpoTypes()` of compilations that share a classpath overlap, and that is fine.
    */
   fun register(index: ExpoTypeIndex) {
     if (index is CombinedExpoTypeIndex) {

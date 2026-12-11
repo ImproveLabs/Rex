@@ -274,7 +274,8 @@ namespace expo::modules::v2 {
         },
         [](const Tuple&) { return desc<kolibri::JList>(); },
         [](const Union&) { return desc<JUnionValue>(); },
-        [](const Function&) { return desc<jsi::JavaScriptFunction>(); },
+        // An Object: the trampoline takes a JavaScript function, or a ForeignFunction (Rex: a Rust closure).
+        [](const Function&) { return desc<jobject>(); },
       },
       shape_
     );

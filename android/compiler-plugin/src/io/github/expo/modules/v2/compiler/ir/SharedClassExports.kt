@@ -28,7 +28,7 @@ internal class ExportedSharedClass(
 internal class SharedClassExports(private val policy: TransportPolicy) {
   fun constructorOf(sharedClass: IrClass): ExportedConstructor? {
     val all = sharedClass.constructors.toList()
-    val marked = all.firstOrNull { it.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION) }
+    val marked = all.firstOrNull { it.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION) || it.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION) }
     if (marked != null) {
       return ExportedConstructor(marked, argumentsOf(sharedClass, marked))
     }

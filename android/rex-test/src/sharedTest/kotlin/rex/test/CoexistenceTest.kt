@@ -1,0 +1,75 @@
+package rex.test
+
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import dev.improve.rex.RexHost
+
+/**
+ * Rex beside other JNI users, and capabilities a consumer relies on that had no test of their own (the Rust side is
+ * rust/rex-android-testkit/src/coexistence.rs). Runs on the desktop JVM and on ART.
+ */
+class CoexistenceTest {
+  private lateinit var host: RexHost
+
+  @BeforeTest
+  fun start() {
+    host = RexHost.start(RexTestApp.modules)
+  }
+
+  @AfterTest
+  fun stop() {
+    host.close()
+  }
+
+  private fun report(): Map<String, String> {
+    val report = RustKit.coexistence(RexHost.apiPointer, host.nativePointer)
+    println(report)
+    return report.lines().filter { ": " in it }.associate { it.substringBefore(": ") to it.substringAfter(": ") }
+  }
+
+  @Test
+  fun rexCallsFromRustKeepWorkingOnThreadsOtherLibrariesAttachAndDetach() {
+    val lines = report()
+    // 200 rounds of attach, call, detach, call: every call answered, and Rex re-attached after the detach.
+    assertEquals("wrong=0 detached_after_call=0", lines["jna_cycle"])
+    assertEquals("\"Hello, attached elsewhere\"", lines["attached_elsewhere"])
+    assertEquals("attached_before=false add=5", lines["foreign_thread"])
+  }
+
+  @Test
+  fun closuresTakeAndReturnUnionsAndByteArraysAndNestTwoLevels() {
+    val lines = report()
+    assertEquals("Index(42)", lines["union_closure"])
+    assertEquals("[250, 3, 2, 1]", lines["bytes_closure"])
+    assertEquals("5", lines["reentrant_two_levels"])
+  }
+
+  @Test
+  fun twoBlockingCallsOnOneInstanceRunAtOnce() {
+    assertEquals("peaks=[\"2\", \"2\"] overlapped=true", report()["two_blocking"])
+  }
+
+  @Test
+  fun oneRustCallSiteCallsKotlinsAdder() {
+    assertEquals("3", RustKit.counterSum(RexHost.apiPointer, host.nativePointer))
+  }
+
+  @Test
+  fun rustFindsTheHostItselfWithNoPointersHandedOver() {
+    // Only the table pointer goes in, to compare with the one Rust finds in the loaded librex-core.
+    assertEquals("3 same_table=true", RustKit.counterSumUnaided(RexHost.apiPointer))
+  }
+
+  @Test
+  fun aClosedHostIsNotUsedAndTheNextHostIs() {
+    host.close()
+    val closed = RustKit.counterSumUnaided(RexHost.apiPointer)
+    host = RexHost.start(RexTestApp.modules)
+    assertTrue(closed.startsWith("Err(ERR_REX_NO_HOST"), closed)
+    // The module Rust bound to the closed host is bound again to this one.
+    assertEquals("3 same_table=true", RustKit.counterSumUnaided(RexHost.apiPointer))
+  }
+}

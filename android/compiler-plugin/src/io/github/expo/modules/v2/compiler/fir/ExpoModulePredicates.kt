@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
  */
 class ExpoModulePredicates(session: FirSession) : FirExtensionSessionComponent(session) {
   val predicate: LookupPredicate = LookupPredicate.create {
-    annotated(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
+    annotated(Identifiers.FqNames.EXPO_MODULE_ANNOTATION, Identifiers.FqNames.REX_MODULE_ANNOTATION)
   }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {

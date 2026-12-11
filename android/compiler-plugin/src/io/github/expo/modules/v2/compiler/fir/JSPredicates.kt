@@ -10,7 +10,7 @@ import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 
 class JSPredicates(session: FirSession): FirExtensionSessionComponent(session) {
   val predicate: DeclarationPredicate = DeclarationPredicate.create {
-    annotated(Identifiers.FqNames.JS_ANNOTATION)
+    annotated(Identifiers.FqNames.JS_ANNOTATION, Identifiers.FqNames.REX_ANNOTATION)
   }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {

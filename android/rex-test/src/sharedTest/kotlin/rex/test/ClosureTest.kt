@@ -1,0 +1,66 @@
+package rex.test
+
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import dev.improve.rex.RexHost
+
+/**
+ * Function-typed parameters from Rust: `@Rex fun onKey(handler: (KeyEvent) -> Boolean)` takes a Rust
+ * `Closure`, and the module gets the same plain lambda type JavaScript functions arrive as. Runs on
+ * the desktop JVM and on ART.
+ */
+class ClosureTest {
+  private lateinit var host: RexHost
+
+  @BeforeTest
+  fun start() {
+    host = RexHost.start(RexTestApp.modules)
+  }
+
+  @AfterTest
+  fun stop() {
+    host.close()
+  }
+
+  @Test
+  fun `Rust closures stand in for Kotlin lambdas and run inline on the invoking thread`() {
+    val report = RustKit.closures(host)
+    println(report)
+    val lines = report.lines()
+    fun line(prefix: String) = lines.single { it.startsWith(prefix) }.removePrefix(prefix).trim()
+
+    assertEquals("()", line("onKey:"))
+    assertEquals("true", line("pressKey(4):"))
+    assertEquals("false", line("pressKey(3):"))
+    assertEquals("true", line("inline on the caller's thread:"))
+    // Stored, then called later from another thread.
+    assertEquals("\"true\"", line("pressKeyOnThread(6):"))
+    assertEquals("true", line("ran on Kotlin's thread:"))
+    // Rust dropped the closure: an error, never a crash or a hang.
+    assertEquals("Err(ERR_REX_CLOSURE_DROPPED)", line("after drop pressKey(2):"))
+    assertEquals("\"ERR_REX_CLOSURE_DROPPED\"", line("after drop pressKeyOnThread(2):"))
+    // A panic in the closure: a coded Kotlin exception.
+    assertTrue(line("panic pressKey(1):").startsWith("Err(\"ERR_REX_PANIC: boom 1"), report)
+    assertEquals("\"ERR_REX_PANIC\"", line("panic pressKeyOnThread(1):"))
+    // The closure calls back into the module while Kotlin is inside the call that invoked it.
+    assertEquals("25", line("twice(add 10, 5):"))
+    // A buffered call inside a closure inside a buffered call: both buffers intact.
+    assertEquals("[Point { x: 10.0, y: 10.0 }, Point { x: 20.0, y: 30.0 }]", line("mapPoints:"))
+    assertEquals("2 [\"0:a\", \"1:b\"]", line("each:"))
+    assertEquals("true", line("detached pressKey(9):"))
+
+    // A detached closure lives until Kotlin lets go of the lambda; then Rust's box is dropped.
+    assertTrue(!RustKit.detachedDropped())
+    (host.instance("RexTest") as RexTestModule).forgetKeyHandler()
+    val deadline = System.nanoTime() + 10_000_000_000
+    while (!RustKit.detachedDropped() && System.nanoTime() < deadline) {
+      System.gc()
+      System.runFinalization()
+      Thread.sleep(20)
+    }
+    assertTrue(RustKit.detachedDropped(), "the detached closure was not dropped after Kotlin let go")
+  }
+}

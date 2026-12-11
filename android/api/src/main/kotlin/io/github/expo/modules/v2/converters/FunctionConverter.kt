@@ -39,6 +39,8 @@ internal class FunctionConverter(
 
   private val returnsUnit = returns.kind == CppType.UNIT
 
+  private val signature = FunctionSignature(params, returns, returnsUnit, returnsPromise, isSuspend)
+
   override val kind: CppType
     get() = CppType.FUNCTION
 
@@ -53,6 +55,9 @@ internal class FunctionConverter(
     get() = false
 
   override fun fromJni(value: Any?): Any? = handleNullable(value) { handle ->
+    if (handle is ForeignFunction) {
+      return@handleNullable handle.toLambda(signature)
+    }
     handle as JavaScriptFunction
 
     val asyncContext = handle.asyncContext

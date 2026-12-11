@@ -72,7 +72,7 @@ android {
           "-DEXPO_API_CPP_DIR=${apiCppDir.asFile.path}",
           "-DEXPO_MODULES_V2_WERROR=ON",
         )
-        targets += "expo-modules-v2"
+        targets += listOf("expo-modules-v2", "rex-core")
       }
     }
   }
@@ -111,6 +111,11 @@ android {
         "**/libreactnative.so",
         "**/libfbjni.so",
       )
+      // Rex: a published AAR leaves librex-core out like libexpo-modules-v2: the consumer's
+      // expo-modules-core builds both from the cpp zip, and two copies would collide in the APK.
+      if (providers.gradleProperty("rexMavenRepo").isPresent) {
+        excludes += "**/librex-core.so"
+      }
     }
   }
 }
@@ -146,7 +151,7 @@ val cppSourcesZip by tasks.registering(Zip::class) {
   archiveClassifier = "cpp"
 
   from(apiCppDir) {
-    include("expo-modules-v2/**", "expo-jsi/**")
+    include("expo-modules-v2/**", "expo-jsi/**", "rex/**", "kolibri-patches/**")
   }
   from(layout.projectDirectory.dir("src/main/cpp")) {
     include("expo-modules-v2-react/**", "CMakeLists.txt")

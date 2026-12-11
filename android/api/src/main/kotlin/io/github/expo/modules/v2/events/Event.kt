@@ -60,7 +60,7 @@ class Event<T> internal constructor(
 
     for (context in targets) {
       context.scheduler.postOrExecuteIfOnJsThread {
-        EventSupport.deliver(context, this, name, descriptor, useBuffer, payload)
+        context.deliverEvent(this, name, descriptor, useBuffer, payload)
       }
     }
   }

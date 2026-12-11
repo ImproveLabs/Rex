@@ -108,7 +108,11 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     synchronized(modules) {
       require(name !in modules) { "Module '$name' is already registered" }
 
-      module.bindContext(context)
+      // A module owned by a sharing context (Rex) keeps that context: this registry only serves it.
+      val owner = module.contextOrNull
+      if (owner == null || owner === context || !owner.sharesModules) {
+        module.bindContext(context)
+      }
       modules[name] = Entry(module, definition)
     }
   }

@@ -12,5 +12,11 @@ import io.github.expo.modules.v2.core.ExpoModulesV2
  * asks for.
  */
 object ExpoModulesV2React {
-  fun ensureLoaded() = ExpoModulesV2.load()
+  fun ensureLoaded() {
+    ExpoModulesV2.load()
+    // Rex: when Rex started first (Application.onCreate), kolibri already lives in librex-core and
+    // the call above was a no-op, so the JSI bridge would never load. A React host needs it: load it
+    // here, the first time one attaches. A no-op when the line above loaded it.
+    System.loadLibrary("expo-modules-v2")
+  }
 }

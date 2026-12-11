@@ -222,7 +222,7 @@ internal class ModuleDiscoveryIrTransformer(
       }
 
       override fun visitClass(declaration: IrClass) {
-        if (declaration.hasAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)) {
+        if (declaration.hasAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION) || declaration.hasAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)) {
           found += declaration.symbol
         }
         declaration.acceptChildrenVoid(this)

@@ -1,12 +1,12 @@
 [versions]
-expo-modules-v2 = "0.3.2"
+expo-modules-v2 = "0.3.2-rex.1"
 
 # expo-modules-v2-compiler-plugin keeps the version of the release that last changed it, so a
 # release that does not change it publishes none of its per-Kotlin builds (every file counts against
 # Maven Central's per-organization limit). Set it to the new release's version whenever the plugin's
 # output changes: the publish workflow fails a release whose plugin differs from what Central holds
 # under this version.
-compiler-plugin = "0.3.2"
+compiler-plugin = "0.3.2-rex.1"
 
 # https://github.com/expo/kolibri
 kolibri = "0.3.2"
@@ -29,6 +29,9 @@ kotlinx-coroutines = "1.10.2"
 
 # https://github.com/junit-team/junit4
 junit = "4.13.2"
+# https://developer.android.com/jetpack/androidx/releases/test
+androidx-test-runner = "1.6.2"
+androidx-test-junit = "1.2.1"
 
 # https://github.com/robolectric/robolectric
 robolectric = "4.18.1"
@@ -76,6 +79,9 @@ kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-p
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
+androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
+kotlin-test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit", version.ref = "kotlin" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockito-kotlin" }
 
@@ -89,6 +95,7 @@ kolibri = { id = "io.github.expo.kolibri", version.ref = "kolibri" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+android-application = { id = "com.android.application", version.ref = "agp" }
 buildconfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildconfig" }
 vanniktech-mavenPublish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-mavenPublish" }
 kotlin-allopen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }

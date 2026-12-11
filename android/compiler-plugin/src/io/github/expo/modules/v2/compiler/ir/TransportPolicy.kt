@@ -411,7 +411,8 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
       ValueKind.INT_ENUM ->
         if (type.isMarkedNullable()) irBuiltIns.intType.makeNullable() else irBuiltIns.intType
       ValueKind.TYPED_ARRAY -> symbols.classes.javaScriptObject.owner.defaultType.makeNullable()
-      ValueKind.FUNCTION -> symbols.classes.javaScriptFunction.owner.defaultType.makeNullable()
+      // An Object: a JavaScript function, or a ForeignFunction (Rex: a Rust closure).
+      ValueKind.FUNCTION -> irBuiltIns.anyType.makeNullable()
       ValueKind.LIST, ValueKind.SET, ValueKind.COLLECTION, ValueKind.ARRAY, ValueKind.TUPLE ->
         irBuiltIns.listClass.typeWith(irBuiltIns.anyType.makeNullable()).makeNullable()
 

@@ -53,12 +53,45 @@ file(GLOB_RECURSE EXPO_MODULES_V2_REACT_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/expo-modules-v2-react/*.cpp"
 )
 
+# --- Rex: librex-core, the JSI-free core (kolibri, the one copy in the process, plus the Rex C ABI) ---
+# kolibri-android is a static archive: every .so that linked it would carry its own copy, with its own
+# per-thread binary buffer and cached JavaVM. librex-core takes all of it (whole-archive, symbols kept
+# exported) and libexpo-modules-v2 links librex-core instead, so the two share one copy.
+#
+# All of it but env.cpp.o, which Rex replaces (kolibri-patches/kolibri/env.cpp; UPSTREAM.md): kolibri kept each
+# thread's JNIEnv forever, and a thread JNA or jni-rs detached and Rex then called on crashed. The archive is copied
+# without that member and the replacement compiled in.
+set(REX_KOLIBRI_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/libkolibri-rex.a")
+add_custom_command(
+        OUTPUT "${REX_KOLIBRI_ARCHIVE}"
+        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:kolibri-android::kolibri>" "${REX_KOLIBRI_ARCHIVE}"
+        COMMAND "${CMAKE_AR}" d "${REX_KOLIBRI_ARCHIVE}" env.cpp.o
+        DEPENDS "$<TARGET_FILE:kolibri-android::kolibri>"
+        VERBATIM
+)
+add_custom_target(rex-kolibri-archive DEPENDS "${REX_KOLIBRI_ARCHIVE}")
+file(GLOB REX_CORE_SOURCES CONFIGURE_DEPENDS "${EXPO_API_CPP_DIR}/rex/*.cpp")
+add_library(rex-core SHARED ${REX_CORE_SOURCES} "${EXPO_API_CPP_DIR}/kolibri-patches/kolibri/env.cpp")
+add_dependencies(rex-core rex-kolibri-archive)
+# Exported like the rest of kolibri (the archive is built with default visibility): the JSI bridge calls it here.
+set_source_files_properties("${EXPO_API_CPP_DIR}/kolibri-patches/kolibri/env.cpp" PROPERTIES COMPILE_OPTIONS "-fvisibility=default")
+target_include_directories(rex-core PRIVATE ${EXPO_API_CPP_DIR})
+target_compile_options(rex-core PRIVATE ${EXPO_MODULES_V2_WARNINGS})
+target_link_libraries(rex-core PRIVATE log)
+target_include_directories(rex-core PRIVATE $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_definitions(rex-core PRIVATE $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_COMPILE_DEFINITIONS>)
+target_link_options(rex-core PRIVATE
+        "LINKER:--whole-archive" "${REX_KOLIBRI_ARCHIVE}" "LINKER:--no-whole-archive"
+        -Wl,--pack-dyn-relocs=android
+)
+
 add_library(expo-modules-v2 SHARED
         ${EXPO_MODULES_V2_SOURCES}
         ${EXPO_MODULES_V2_REACT_SOURCES}
 )
 
 target_include_directories(expo-modules-v2 PRIVATE
+        $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_INCLUDE_DIRECTORIES>
         ${EXPO_API_CPP_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
@@ -87,7 +120,7 @@ target_link_options(expo-modules-v2 PRIVATE
 # `log` is for __android_log_print, the only place ExpoModulesCore.nativeLog can write on Android.
 # jsi is not listed: expo-jsi links it PUBLIC.
 target_link_libraries(expo-modules-v2 PRIVATE
-        kolibri-android::kolibri
+        rex-core
         expo-jsi
         ReactAndroid::reactnative
         fbjni::fbjni

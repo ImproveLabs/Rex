@@ -2,6 +2,7 @@ package io.github.expo.modules.v2.react
 
 import com.facebook.react.bridge.ReactApplicationContext
 import io.github.expo.kolibri.CalledFromNative
+import io.github.expo.modules.v2.ExpoContext
 import io.github.expo.kolibri.NativePointer
 import io.github.expo.modules.v2.async.AsyncContext
 import io.github.expo.modules.v2.jsi.AttachedRuntime
@@ -30,7 +31,10 @@ import io.github.expo.modules.v2.modules.ModuleRegistry
  */
 @CalledFromNative(by = "expo-modules-v2-react/ReactRuntime.h")
 class ReactRuntime private constructor(
-  context: ReactExpoContext,
+  // Any context: a ReactExpoContext of this app, or one a host shares across React hosts (Rex).
+  context: ExpoContext,
+  /** The React Native app this runtime belongs to. */
+  val reactContext: ReactApplicationContext,
   ownsContext: Boolean,
   jsRuntimePointer: Long,
   asyncContext: AsyncContext,
@@ -41,8 +45,6 @@ class ReactRuntime private constructor(
   context,
   ownsContext,
 ) {
-  val reactContext: ReactApplicationContext = context.reactContext
-
   companion object {
     const val DEFAULT_GLOBAL_NAME = AttachedRuntime.DEFAULT_GLOBAL_NAME
 
@@ -69,7 +71,7 @@ class ReactRuntime private constructor(
     fun attach(
       reactContext: ReactApplicationContext,
       globalName: String = DEFAULT_GLOBAL_NAME,
-      context: ReactExpoContext? = null,
+      context: ExpoContext? = null,
     ): ReactRuntime {
       val holder = requireNotNull(reactContext.javaScriptContextHolder) {
         "ReactContext.javaScriptContextHolder is null - there is no jsi::Runtime to attach to"
@@ -88,9 +90,9 @@ class ReactRuntime private constructor(
       reactContext: ReactApplicationContext,
       runtimePointer: Long,
       globalName: String = DEFAULT_GLOBAL_NAME,
-      context: ReactExpoContext? = null,
+      context: ExpoContext? = null,
     ): ReactRuntime {
-      require(context == null || context.reactContext === reactContext) {
+      require(context !is ReactExpoContext || context.reactContext === reactContext) {
         "The ReactExpoContext wraps a different ReactApplicationContext than the one to attach to"
       }
       require(runtimePointer != 0L) { "A null jsi::Runtime cannot be attached to" }
@@ -98,6 +100,7 @@ class ReactRuntime private constructor(
       val scheduler = ReactJSScheduler(reactContext)
       val runtime = ReactRuntime(
         context = context ?: ReactExpoContext(reactContext),
+        reactContext = reactContext,
         ownsContext = context == null,
         jsRuntimePointer = runtimePointer,
         asyncContext = AsyncContext(scheduler),

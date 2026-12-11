@@ -205,6 +205,7 @@ internal fun FirAnnotation.classListArgument(name: Name): List<FirRegularClassSy
 
 internal fun FirDeclaration.jsAnnotation(session: FirSession): FirAnnotation? =
   getAnnotationByClassId(Identifiers.Classes.JSAnnotation, session)
+    ?: getAnnotationByClassId(Identifiers.Classes.RexAnnotation, session)
 
 internal fun FirDeclaration.eventAnnotation(session: FirSession): FirAnnotation? =
   getAnnotationByClassId(Identifiers.Classes.EventAnnotation, session)
@@ -214,6 +215,7 @@ internal fun FirBasedSymbol<*>.sharedObjectAnnotation(session: FirSession): FirA
 
 internal fun FirBasedSymbol<*>.expoModuleAnnotation(session: FirSession): FirAnnotation? =
   getAnnotationByClassId(Identifiers.Classes.ExpoModuleAnnotation, session)
+    ?: getAnnotationByClassId(Identifiers.Classes.RexModuleAnnotation, session)
 
 /** The `name` argument, or null when it is absent or empty. */
 internal fun FirAnnotation.exportName(session: FirSession): Name? =

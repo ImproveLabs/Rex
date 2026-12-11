@@ -6,6 +6,13 @@ import io.github.expo.modules.v2.modules.ModuleRegistry
 open class ExpoContext : AutoCloseable {
   val moduleRegistry: ModuleRegistry = ModuleRegistry(this)
 
+  /**
+   * Whether this context owns modules other contexts also serve (Rex's process-wide context). Such a
+   * module stays bound here when another registry registers it, and only this context destroys it.
+   */
+  open val sharesModules: Boolean
+    get() = false
+
   /** Set by [close]. An object bound to a closed context is free to be bound to another one. */
   @Volatile
   var isClosed: Boolean = false
@@ -30,6 +37,8 @@ open class ExpoContext : AutoCloseable {
     }
 
     for (module in moduleRegistry.modules()) {
+      // A module this context only borrowed from a sharing context outlives it.
+      if (module.contextOrNull?.let { it !== this && it.sharesModules } == true) continue
       try {
         module.onDestroy()
       } catch (throwable: Throwable) {

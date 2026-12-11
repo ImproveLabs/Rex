@@ -1,0 +1,167 @@
+package dev.improve.rex
+
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import io.github.expo.modules.v2.JavaScriptThrowable
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
+import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * The id Rex gives an activity, from its creation until it is destroyed. Rust receives it as the typed
+ * handle `rex_android::ActivityId`, not a bare integer.
+ */
+@Record
+data class ActivityId(val value: Int)
+
+/** A call named an activity that has been destroyed. Rust sees `ErrorKind::ActivityGone`. */
+class ActivityGoneException(val activity: ActivityId) : JavaScriptThrowable("activity ${activity.value} is gone") {
+  override val code: String get() = "ERR_ACTIVITY_GONE"
+}
+
+/**
+ * State a module keeps for each live activity while it stays one app-wide instance, which Rust and
+ * every React host call. Made with [perActivity]:
+ *
+ * ```
+ * @RexModule(name = "Windows")
+ * class WindowsModule : Module() {
+ *   private val windows = perActivity { _, activity -> WindowState(activity) }
+ *
+ *   @Rex fun title(activity: ActivityId): String = windows[activity].title
+ * }
+ * ```
+ *
+ * [create] runs on the main thread when an activity is created, and for every activity already
+ * alive when the state is made (Rex tracks them from `Application.onCreate`). [get] throws
+ * [ActivityGoneException] once the activity is destroyed, so a call racing `onDestroy` sees either
+ * the live state or that error.
+ */
+class PerActivity<T : Any> internal constructor(
+  private val create: (ActivityId, Activity) -> T,
+  private val onDestroyed: (ActivityId, T) -> Unit,
+) : RexActivities.Listener {
+  private val states = ConcurrentHashMap<Int, T>()
+
+  operator fun get(activity: ActivityId): T = states[activity.value] ?: throw ActivityGoneException(activity)
+
+  /** The live activities, oldest first. */
+  val ids: List<ActivityId> get() = states.keys.sorted().map(::ActivityId)
+
+  override fun created(id: Int, activity: Activity) {
+    states[id] = create(ActivityId(id), activity)
+  }
+
+  override fun destroyed(id: Int) {
+    states.remove(id)?.let { onDestroyed(ActivityId(id), it) }
+  }
+}
+
+/** Per-activity state for this module; see [PerActivity]. [onDestroyed] runs after the state is dropped. */
+@Suppress("UnusedReceiverParameter")
+fun <T : Any> Module.perActivity(
+  onDestroyed: (ActivityId, T) -> Unit = { _, _ -> },
+  create: (ActivityId, Activity) -> T,
+): PerActivity<T> = PerActivity(create, onDestroyed).also(RexActivities::listen)
+
+/**
+ * The process's activities as Rex sees them: lifecycle callbacks registered once, at Application start
+ * ([install], which `RexAndroidContext` calls), ids handed out in creation order, the activity in front,
+ * and [PerActivity] listeners, each first replayed the activities already alive.
+ */
+object RexActivities : Application.ActivityLifecycleCallbacks {
+  interface Listener {
+    fun created(id: Int, activity: Activity)
+
+    fun destroyed(id: Int)
+  }
+
+  private var nextId = 1
+  private val live = LinkedHashMap<Int, WeakReference<Activity>>()
+  private val listeners = CopyOnWriteArrayList<WeakReference<Listener>>()
+
+  @Volatile
+  private var application: Application? = null
+
+  @Volatile
+  private var front: WeakReference<Activity>? = null
+
+  /** Registers the callbacks, once per process. */
+  @Synchronized
+  fun install(application: Application) {
+    if (this.application != null) return
+    this.application = application
+    application.registerActivityLifecycleCallbacks(this)
+  }
+
+  /**
+   * An activity created before [install] (Rex started from inside an activity): tracked from now on,
+   * as if Rex had seen it created.
+   */
+  fun adopt(activity: Activity) {
+    if (id(activity) == null) onActivityCreated(activity, null)
+  }
+
+  val currentActivity: Activity? get() = front?.get()
+
+  /** The ids of the live activities, oldest first. */
+  val ids: List<Int> get() = synchronized(live) { live.keys.toList() }
+
+  fun activity(id: Int): Activity? = synchronized(live) { live[id]?.get() }
+
+  fun id(activity: Activity): Int? = synchronized(live) { live.entries.firstOrNull { it.value.get() === activity }?.key }
+
+  /** Adds [listener] (held weakly: it goes with its module) after replaying the live activities to it. */
+  internal fun listen(listener: Listener) {
+    synchronized(live) {
+      for ((id, activity) in live) activity.get()?.let { listener.created(id, it) }
+      listeners.add(WeakReference(listener))
+    }
+  }
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+    synchronized(live) {
+      val id = nextId++
+      live[id] = WeakReference(activity)
+      each { it.created(id, activity) }
+      RexNatives.nativeActivity(id, true)
+    }
+  }
+
+  override fun onActivityResumed(activity: Activity) {
+    front = WeakReference(activity)
+  }
+
+  override fun onActivityDestroyed(activity: Activity) {
+    synchronized(live) {
+      val id = live.entries.firstOrNull { it.value.get() === activity }?.key ?: return
+      live.remove(id)
+      if (front?.get() === activity) front = null
+      each { it.destroyed(id) }
+      RexNatives.nativeActivity(id, false)
+    }
+  }
+
+  override fun onActivityStarted(activity: Activity) = Unit
+
+  override fun onActivityPaused(activity: Activity) = Unit
+
+  override fun onActivityStopped(activity: Activity) = Unit
+
+  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+  private fun each(block: (Listener) -> Unit) {
+    listeners.removeAll { it.get() == null }
+    for (reference in listeners) {
+      val listener = reference.get() ?: continue
+      try {
+        block(listener)
+      } catch (throwable: Throwable) {
+        android.util.Log.e("Rex", "per-activity state of ${listener.javaClass.name} failed", throwable)
+      }
+    }
+  }
+}

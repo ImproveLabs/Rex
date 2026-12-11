@@ -1,0 +1,85 @@
+package dev.improve.rex
+
+import io.github.expo.kolibri.CalledFromNative
+import io.github.expo.kolibri.binary.BinaryBuffer
+import io.github.expo.modules.v2.args.Trampoline
+import io.github.expo.modules.v2.async.AsyncContext
+import io.github.expo.modules.v2.async.JSScheduler
+import io.github.expo.modules.v2.async.PromiseHandle
+import io.github.expo.modules.v2.binary.newSharedView
+import io.github.expo.modules.v2.errors.ThrowableHelper
+import io.github.expo.modules.v2.types.TypeDescriptor
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Runs every job on the thread that hands it over. Rust has no JavaScript thread to hop to, so a
+ * settle or an emit for Rust is delivered where it happens; Rust code moves it on if it wants to.
+ */
+internal object InlineScheduler : JSScheduler {
+  override val isOnJSThread: Boolean get() = true
+
+  override fun post(job: Runnable) = job.run()
+}
+
+/**
+ * The [AsyncContext] of one Rust calling thread. Expo's `PromiseHandle` settles through it, and it
+ * hands the outcome to the Rust future waiting on it instead of to a `jsi::Runtime`.
+ *
+ * One per thread, because `AsyncContext`'s inline-settle window is per call stack: two threads must
+ * never share one.
+ */
+internal class RexAsyncContext : AsyncContext(InlineScheduler) {
+  override fun resolveOnJSThread(id: Long, value: Any?, type: TypeDescriptor, buffered: Boolean) {
+    RexCalls.resolve(id, value, type)
+  }
+
+  override fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
+    RexCalls.reject(id, code, message)
+  }
+}
+
+/** The async half of Rust calls: handles out, outcomes back, cancellation. */
+@CalledFromNative(by = "rex/RexCore.cpp")
+object RexCalls {
+  private val contexts = ThreadLocal.withInitial { RexAsyncContext() }
+  private val pending = ConcurrentHashMap<Long, PromiseHandle>()
+
+  /** The handle an async trampoline settles, for the Rust call [id]. */
+  @JvmStatic
+  @CalledFromNative(by = "rex/RexCore.cpp")
+  fun handle(id: Long): PromiseHandle = contexts.get().createPromise(id).also { pending[id] = it }
+
+  /** Rust dropped the call [id]: cancel its coroutine. Its rejection then finds nobody waiting. */
+  @JvmStatic
+  @CalledFromNative(by = "rex/RexCore.cpp")
+  fun cancel(id: Long) {
+    pending.remove(id)?.job?.cancel()
+  }
+
+  /** The trampoline itself threw before any coroutine started. */
+  @JvmStatic
+  @CalledFromNative(by = "rex/RexCore.cpp")
+  fun forget(id: Long) {
+    pending.remove(id)
+  }
+
+  internal fun resolve(id: Long, value: Any?, type: TypeDescriptor) {
+    pending.remove(id)
+    val length = try {
+      Trampoline.writeResultTo(BinaryBuffer.newSharedView(), value, type)
+    } catch (throwable: Throwable) {
+      reject(id, ThrowableHelper.codeOf(throwable), ThrowableHelper.messageOf(throwable))
+      return
+    }
+    if (length < 0) {
+      reject(id, "ERR_REX_RESULT_TOO_LARGE", "The result does not fit the binary buffer")
+      return
+    }
+    RexNatives.nativeComplete(id, true, length, null, null)
+  }
+
+  internal fun reject(id: Long, code: String, message: String) {
+    pending.remove(id)
+    RexNatives.nativeComplete(id, false, 0, code, message)
+  }
+}

@@ -9,6 +9,7 @@ plugins {
   // classloader with the Kotlin Gradle plugin (its built-in Kotlin drives KGP's compile task) and
   // with the publish plugin, which detects the AGP version.
   alias(libs.plugins.android.library) apply false
+  alias(libs.plugins.android.application) apply false
   alias(libs.plugins.vanniktech.mavenPublish) apply false
   base
 }
@@ -16,7 +17,10 @@ plugins {
 val expoModulesV2Version: String = libs.versions.expo.modules.v2.get()
 
 allprojects {
-  group = "io.github.expo"
+  // Rex publishes its fork of expo-modules-v2 under its own group, with upstream's artifact ids and a
+  // `<upstream>-rex.<n>` version (UPSTREAM.md). Upstream's Kotlin packages keep their names; Rex's own code is
+  // in `dev.improve.rex`.
+  group = "dev.improve.rex"
   version = expoModulesV2Version
 }
 
@@ -54,6 +58,12 @@ fun Project.configureJavaCompatibility() {
 
 fun Project.configureCentralPublishing() {
   plugins.withId("com.vanniktech.maven.publish") {
+    // Rex: a file repository a consuming app resolves the fork from (`-PrexMavenRepo=<dir>`).
+    providers.gradleProperty("rexMavenRepo").orNull?.let { dir ->
+      extensions.configure<org.gradle.api.publish.PublishingExtension> {
+        repositories { maven { name = "rexLocal"; url = uri(dir) } }
+      }
+    }
     extensions.configure<MavenPublishBaseExtension> {
       publishToMavenCentral(automaticRelease = true)
 

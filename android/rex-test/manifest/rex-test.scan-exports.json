@@ -1,0 +1,2166 @@
+{
+  "schemaVersion": 13,
+  "producer": "rex (expo-modules-v2 compiler plugin), merged",
+  "platform": "android",
+  "exports": {
+    "modules": [
+      {
+        "name": "ClipboardModule",
+        "jsName": "Clipboard",
+        "file": "rex.extra.ClipboardModule",
+        "functions": [
+          {
+            "name": "write",
+            "jsName": "write",
+            "async": false,
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(b)V",
+              "signature": "(String)->Unit",
+              "fingerprint": "9e64626da4582e49"
+            }
+          },
+          {
+            "name": "read",
+            "jsName": "read",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      },
+      {
+        "name": "AdderModule",
+        "jsName": "Adder",
+        "file": "rex.test.AdderModule",
+        "functions": [
+          {
+            "name": "add",
+            "jsName": "add",
+            "async": false,
+            "parameters": [
+              {
+                "name": "a",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "b",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(II)I",
+              "signature": "(Int,Int)->Int",
+              "fingerprint": "52b26b5978e441b0"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      },
+      {
+        "name": "BufferModule",
+        "jsName": "RexBuffers",
+        "file": "rex.test.BufferModule",
+        "functions": [
+          {
+            "name": "frame",
+            "jsName": "frame",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "()X",
+              "signature": "()->RexBuffer",
+              "fingerprint": "6868b10082375f77"
+            }
+          },
+          {
+            "name": "exchange",
+            "jsName": "exchange",
+            "async": false,
+            "parameters": [
+              {
+                "name": "tick",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(I)V",
+              "signature": "(Int)->Unit",
+              "fingerprint": "a2cf72fd08dcde78"
+            }
+          },
+          {
+            "name": "allocatedBytes",
+            "jsName": "allocatedBytes",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "()J",
+              "signature": "()->Long",
+              "fingerprint": "f6d0ea7c36c2ddce"
+            }
+          },
+          {
+            "name": "resetChecks",
+            "jsName": "resetChecks",
+            "async": false,
+            "parameters": [],
+            "rex": {
+              "shape": "()V",
+              "signature": "()->Unit",
+              "fingerprint": "c107dd62c1a8612a"
+            }
+          },
+          {
+            "name": "checked",
+            "jsName": "checked",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "()I",
+              "signature": "()->Int",
+              "fingerprint": "b6b685a084509a00"
+            }
+          },
+          {
+            "name": "errors",
+            "jsName": "errors",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "()I",
+              "signature": "()->Int",
+              "fingerprint": "b6b685a084509a00"
+            }
+          },
+          {
+            "name": "firstError",
+            "jsName": "firstError",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
+          },
+          {
+            "name": "touch",
+            "jsName": "touch",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "value",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "(XII)X",
+              "signature": "(RexBuffer,Int,Int)->RexBuffer",
+              "fingerprint": "19a6bca9a01087a6"
+            }
+          },
+          {
+            "name": "sum",
+            "jsName": "sum",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              },
+              {
+                "name": "stride",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "(XI)J",
+              "signature": "(RexBuffer,Int)->Long",
+              "fingerprint": "98ce5e99fbcfd249"
+            }
+          },
+          {
+            "name": "lastAddress",
+            "jsName": "lastAddress",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "()J",
+              "signature": "()->Long",
+              "fingerprint": "f6d0ea7c36c2ddce"
+            }
+          },
+          {
+            "name": "echo",
+            "jsName": "echo",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "(X)X",
+              "signature": "(RexBuffer)->RexBuffer",
+              "fingerprint": "24ab102cfcacafc8"
+            }
+          },
+          {
+            "name": "echoBytes",
+            "jsName": "echoBytes",
+            "async": false,
+            "parameters": [
+              {
+                "name": "data",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Byte"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "native": true,
+              "element": {
+                "kind": "primitive",
+                "name": "Byte"
+              }
+            },
+            "rex": {
+              "shape": "(B)B",
+              "signature": "(ByteArray)->ByteArray",
+              "fingerprint": "c46af9f088492440"
+            }
+          },
+          {
+            "name": "take",
+            "jsName": "take",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(X)V",
+              "signature": "(RexBuffer)->Unit",
+              "fingerprint": "f8f9709f33899b27"
+            }
+          },
+          {
+            "name": "sumLater",
+            "jsName": "sumLater",
+            "async": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a(X)b",
+              "signature": "async (RexBuffer)->Int",
+              "fingerprint": "48df034224200e1d"
+            }
+          },
+          {
+            "name": "nop",
+            "jsName": "nop",
+            "async": false,
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(I)V",
+              "signature": "(Int)->Unit",
+              "fingerprint": "a2cf72fd08dcde78"
+            }
+          },
+          {
+            "name": "exchangeBytes",
+            "jsName": "exchangeBytes",
+            "async": false,
+            "parameters": [
+              {
+                "name": "commands",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Byte"
+                  }
+                }
+              },
+              {
+                "name": "tick",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "native": true,
+              "element": {
+                "kind": "primitive",
+                "name": "Byte"
+              }
+            },
+            "rex": {
+              "shape": "(BI)B",
+              "signature": "(ByteArray,Int)->ByteArray",
+              "fingerprint": "d25d07699670069a"
+            }
+          },
+          {
+            "name": "closeFrame",
+            "jsName": "closeFrame",
+            "async": false,
+            "parameters": [],
+            "rex": {
+              "shape": "()V",
+              "signature": "()->Unit",
+              "fingerprint": "c107dd62c1a8612a"
+            }
+          },
+          {
+            "name": "freshFrame",
+            "jsName": "freshFrame",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "()X",
+              "signature": "()->RexBuffer",
+              "fingerprint": "6868b10082375f77"
+            }
+          },
+          {
+            "name": "forgetFrame",
+            "jsName": "forgetFrame",
+            "async": false,
+            "parameters": [],
+            "rex": {
+              "shape": "()V",
+              "signature": "()->Unit",
+              "fingerprint": "c107dd62c1a8612a"
+            }
+          },
+          {
+            "name": "frameCollected",
+            "jsName": "frameCollected",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Boolean"
+            },
+            "rex": {
+              "shape": "()Z",
+              "signature": "()->Boolean",
+              "fingerprint": "52a533aeba98addc"
+            }
+          },
+          {
+            "name": "viewStatus",
+            "jsName": "viewStatus",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(X)S",
+              "signature": "(RexBuffer)->String",
+              "fingerprint": "745bf24eda2c0ecb"
+            }
+          },
+          {
+            "name": "staleView",
+            "jsName": "staleView",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(X)S",
+              "signature": "(RexBuffer)->String",
+              "fingerprint": "745bf24eda2c0ecb"
+            }
+          },
+          {
+            "name": "wristView",
+            "jsName": "wristView",
+            "async": false,
+            "parameters": [
+              {
+                "name": "buffer",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(X)S",
+              "signature": "(RexBuffer)->String",
+              "fingerprint": "745bf24eda2c0ecb"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      },
+      {
+        "name": "RexTestModule",
+        "jsName": "RexTest",
+        "file": "rex.test.RexTestModule",
+        "functions": [
+          {
+            "name": "add",
+            "jsName": "add",
+            "async": false,
+            "parameters": [
+              {
+                "name": "a",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "b",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(II)I",
+              "signature": "(Int,Int)->Int",
+              "fingerprint": "52b26b5978e441b0"
+            }
+          },
+          {
+            "name": "scale",
+            "jsName": "scale",
+            "async": false,
+            "parameters": [
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Double"
+                }
+              },
+              {
+                "name": "by",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Double"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "rex": {
+              "shape": "(DD)D",
+              "signature": "(Double,Double)->Double",
+              "fingerprint": "4b037871b43a8789"
+            }
+          },
+          {
+            "name": "isEven",
+            "jsName": "isEven",
+            "async": false,
+            "parameters": [
+              {
+                "name": "n",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Long"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Boolean"
+            },
+            "rex": {
+              "shape": "(J)Z",
+              "signature": "(Long)->Boolean",
+              "fingerprint": "bc32822ea79e4da6"
+            }
+          },
+          {
+            "name": "greet",
+            "jsName": "greet",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(b)S",
+              "signature": "(String)->String",
+              "fingerprint": "a3ccacfd4996e9c7"
+            }
+          },
+          {
+            "name": "maybeGreet",
+            "jsName": "maybeGreet",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "primitive",
+                "name": "String"
+              }
+            },
+            "rex": {
+              "shape": "(b)S",
+              "signature": "(String?)->String?",
+              "fingerprint": "8de2ab711aea3a91"
+            }
+          },
+          {
+            "name": "centroid",
+            "jsName": "centroid",
+            "async": false,
+            "parameters": [
+              {
+                "name": "points",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "ref",
+                    "name": "Point",
+                    "refKind": "record"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Point",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(List<Point{x:Double,y:Double}>)->Point{x:Double,y:Double}",
+              "fingerprint": "863c7cb4b20d2d56"
+            }
+          },
+          {
+            "name": "describe",
+            "jsName": "describe",
+            "async": false,
+            "parameters": [
+              {
+                "name": "mode",
+                "type": {
+                  "kind": "ref",
+                  "name": "Mode",
+                  "refKind": "enum"
+                }
+              },
+              {
+                "name": "target",
+                "type": {
+                  "kind": "ref",
+                  "name": "Target",
+                  "refKind": "union"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(bb)S",
+              "signature": "(Mode{fast|slow},Target(Index:Int|At:At{x:Double,y:Double}|none:tag))->String",
+              "fingerprint": "b24db9e46b34ed5a"
+            }
+          },
+          {
+            "name": "pick",
+            "jsName": "pick",
+            "async": false,
+            "parameters": [
+              {
+                "name": "index",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Target",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "(I)b",
+              "signature": "(Int)->Target(Index:Int|At:At{x:Double,y:Double}|none:tag)",
+              "fingerprint": "9e323179a0c03ef0"
+            }
+          },
+          {
+            "name": "doubleLater",
+            "jsName": "doubleLater",
+            "async": true,
+            "parameters": [
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "delayMs",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Long"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a(IJ)b",
+              "signature": "async (Int,Long)->Int",
+              "fingerprint": "d76d826379d80c2c"
+            }
+          },
+          {
+            "name": "fail",
+            "jsName": "fail",
+            "async": true,
+            "parameters": [
+              {
+                "name": "code",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a(b)b",
+              "signature": "async (String)->Int",
+              "fingerprint": "857b94a483db6e11"
+            }
+          },
+          {
+            "name": "hang",
+            "jsName": "hang",
+            "async": true,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a()b",
+              "signature": "async ()->Int",
+              "fingerprint": "7f98a274462576e6"
+            }
+          },
+          {
+            "name": "tripleLater",
+            "jsName": "tripleLater",
+            "async": true,
+            "parameters": [
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "delayMs",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Long"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a(IJ)b",
+              "signature": "async (Int,Long)->Int",
+              "fingerprint": "d76d826379d80c2c"
+            }
+          },
+          {
+            "name": "awaitClosure",
+            "jsName": "awaitClosure",
+            "async": true,
+            "parameters": [
+              {
+                "name": "f",
+                "type": {
+                  "kind": "function",
+                  "suspend": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              },
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "timeoutMs",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Long"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "a(fIJ)b",
+              "signature": "async (suspend fn(Int)->Int,Int,Long)->String",
+              "fingerprint": "d804e365e360ea60"
+            }
+          },
+          {
+            "name": "relay",
+            "jsName": "relay",
+            "async": true,
+            "parameters": [
+              {
+                "name": "f",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "promise",
+                    "wrapped": {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a(fI)b",
+              "signature": "async (fn(Int)->Promise<Int>,Int)->Int",
+              "fingerprint": "0d743c7dd87216db"
+            }
+          },
+          {
+            "name": "onAsync",
+            "jsName": "onAsync",
+            "async": false,
+            "parameters": [
+              {
+                "name": "handler",
+                "type": {
+                  "kind": "function",
+                  "suspend": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(f)V",
+              "signature": "(suspend fn(Int)->Int)->Unit",
+              "fingerprint": "d34a829130970432"
+            }
+          },
+          {
+            "name": "callAsyncHandler",
+            "jsName": "callAsyncHandler",
+            "async": true,
+            "parameters": [
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "a(I)b",
+              "signature": "async (Int)->String",
+              "fingerprint": "7fb46a9b12c041e6"
+            }
+          },
+          {
+            "name": "awaitText",
+            "jsName": "awaitText",
+            "async": true,
+            "parameters": [
+              {
+                "name": "f",
+                "type": {
+                  "kind": "function",
+                  "suspend": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              },
+              {
+                "name": "text",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "a(fb)b",
+              "signature": "async (suspend fn(String)->String,String)->Int",
+              "fingerprint": "4b308a8a1269520f"
+            }
+          },
+          {
+            "name": "textLength",
+            "jsName": "textLength",
+            "async": false,
+            "parameters": [
+              {
+                "name": "f",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              },
+              {
+                "name": "text",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(fb)I",
+              "signature": "(fn(String)->Int,String)->Int",
+              "fingerprint": "46e61b7bda226e4d"
+            }
+          },
+          {
+            "name": "sumInts",
+            "jsName": "sumInts",
+            "async": false,
+            "parameters": [
+              {
+                "name": "values",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "(N)J",
+              "signature": "(IntArray)->Long",
+              "fingerprint": "76420a18229d3b70"
+            }
+          },
+          {
+            "name": "sumLongs",
+            "jsName": "sumLongs",
+            "async": false,
+            "parameters": [
+              {
+                "name": "values",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Long"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "(G)J",
+              "signature": "(LongArray)->Long",
+              "fingerprint": "831485a7f107aba8"
+            }
+          },
+          {
+            "name": "sumFloats",
+            "jsName": "sumFloats",
+            "async": false,
+            "parameters": [
+              {
+                "name": "values",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Float"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "rex": {
+              "shape": "(R)D",
+              "signature": "(FloatArray)->Double",
+              "fingerprint": "922da48be52e278e"
+            }
+          },
+          {
+            "name": "sumDoubles",
+            "jsName": "sumDoubles",
+            "async": false,
+            "parameters": [
+              {
+                "name": "values",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Double"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "rex": {
+              "shape": "(U)D",
+              "signature": "(DoubleArray)->Double",
+              "fingerprint": "ce9894e6c42c1c80"
+            }
+          },
+          {
+            "name": "countTrue",
+            "jsName": "countTrue",
+            "async": false,
+            "parameters": [
+              {
+                "name": "values",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Boolean"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(O)I",
+              "signature": "(BooleanArray)->Int",
+              "fingerprint": "dc0681bd769dbd6e"
+            }
+          },
+          {
+            "name": "scaleAll",
+            "jsName": "scaleAll",
+            "async": false,
+            "parameters": [
+              {
+                "name": "label",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              },
+              {
+                "name": "values",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Double"
+                  }
+                }
+              },
+              {
+                "name": "factor",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(bUI)S",
+              "signature": "(String,DoubleArray,Int)->String",
+              "fingerprint": "a23c74a60be88b54"
+            }
+          },
+          {
+            "name": "emitTick",
+            "jsName": "emitTick",
+            "async": false,
+            "parameters": [
+              {
+                "name": "count",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(I)V",
+              "signature": "(Int)->Unit",
+              "fingerprint": "a2cf72fd08dcde78"
+            }
+          },
+          {
+            "name": "echoTick",
+            "jsName": "echoTick",
+            "async": false,
+            "parameters": [
+              {
+                "name": "tick",
+                "type": {
+                  "kind": "ref",
+                  "name": "Tick",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Tick",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Tick{count:Int,label:String,at:Point{x:Double,y:Double}?})->Tick{count:Int,label:String,at:Point{x:Double,y:Double}?}",
+              "fingerprint": "4bf5430d09d97004"
+            }
+          },
+          {
+            "name": "threadName",
+            "jsName": "threadName",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
+          },
+          {
+            "name": "clipboardText",
+            "jsName": "clipboardText",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "primitive",
+                "name": "String"
+              }
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String?",
+              "fingerprint": "4bf5bfd10e1dc119"
+            }
+          },
+          {
+            "name": "checksum",
+            "jsName": "checksum",
+            "async": false,
+            "parameters": [
+              {
+                "name": "bytes",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Byte"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "(B)J",
+              "signature": "(ByteArray)->Long",
+              "fingerprint": "6ba5b8d00207b1f7"
+            }
+          },
+          {
+            "name": "reversedBytes",
+            "jsName": "reversedBytes",
+            "async": false,
+            "parameters": [
+              {
+                "name": "bytes",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Byte"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "native": true,
+              "element": {
+                "kind": "primitive",
+                "name": "Byte"
+              }
+            },
+            "rex": {
+              "shape": "(B)B",
+              "signature": "(ByteArray)->ByteArray",
+              "fingerprint": "c46af9f088492440"
+            }
+          },
+          {
+            "name": "blobSize",
+            "jsName": "blobSize",
+            "async": false,
+            "parameters": [
+              {
+                "name": "blob",
+                "type": {
+                  "kind": "ref",
+                  "name": "Blob",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(b)I",
+              "signature": "(Blob{name:String,data:ByteArray})->Int",
+              "fingerprint": "8de3cc85cdd9ccea"
+            }
+          },
+          {
+            "name": "makeBlob",
+            "jsName": "makeBlob",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              },
+              {
+                "name": "size",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Blob",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(bI)b",
+              "signature": "(String,Int)->Blob{name:String,data:ByteArray}",
+              "fingerprint": "3ad26e15b3eaae89"
+            }
+          },
+          {
+            "name": "totals",
+            "jsName": "totals",
+            "async": false,
+            "parameters": [
+              {
+                "name": "scores",
+                "type": {
+                  "kind": "dictionary",
+                  "key": {
+                    "kind": "primitive",
+                    "name": "String"
+                  },
+                  "value": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "dictionary",
+              "key": {
+                "kind": "primitive",
+                "name": "String"
+              },
+              "value": {
+                "kind": "primitive",
+                "name": "Int"
+              }
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Map<String,List<Int>>)->Map<String,Int>",
+              "fingerprint": "a3d33c7d2d247aac"
+            }
+          },
+          {
+            "name": "pointCount",
+            "jsName": "pointCount",
+            "async": false,
+            "parameters": [
+              {
+                "name": "points",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "ref",
+                    "name": "Point",
+                    "refKind": "record"
+                  }
+                }
+              },
+              {
+                "name": "label",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(bb)S",
+              "signature": "(List<Point{x:Double,y:Double}>,String)->String",
+              "fingerprint": "9048c08916abcb28"
+            }
+          },
+          {
+            "name": "manyPoints",
+            "jsName": "manyPoints",
+            "async": false,
+            "parameters": [
+              {
+                "name": "count",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "Point",
+                "refKind": "record"
+              }
+            },
+            "rex": {
+              "shape": "(I)b",
+              "signature": "(Int)->List<Point{x:Double,y:Double}>",
+              "fingerprint": "baa5e91c0c2649f3"
+            }
+          },
+          {
+            "name": "onKey",
+            "jsName": "onKey",
+            "async": false,
+            "parameters": [
+              {
+                "name": "handler",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "ref",
+                      "name": "KeyEvent",
+                      "refKind": "record"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Boolean"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(f)V",
+              "signature": "(fn(KeyEvent{code:Int,name:String})->Boolean)->Unit",
+              "fingerprint": "51ecae147ecb09dd"
+            }
+          },
+          {
+            "name": "pressKey",
+            "jsName": "pressKey",
+            "async": false,
+            "parameters": [
+              {
+                "name": "code",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Boolean"
+            },
+            "rex": {
+              "shape": "(I)Z",
+              "signature": "(Int)->Boolean",
+              "fingerprint": "0d17ad5fb194371a"
+            }
+          },
+          {
+            "name": "pressKeyOnThread",
+            "jsName": "pressKeyOnThread",
+            "async": false,
+            "parameters": [
+              {
+                "name": "code",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(I)S",
+              "signature": "(Int)->String",
+              "fingerprint": "851c578872df8448"
+            }
+          },
+          {
+            "name": "forgetKeyHandler",
+            "jsName": "forgetKeyHandler",
+            "async": false,
+            "parameters": [],
+            "rex": {
+              "shape": "()V",
+              "signature": "()->Unit",
+              "fingerprint": "c107dd62c1a8612a"
+            }
+          },
+          {
+            "name": "onInt",
+            "jsName": "onInt",
+            "async": false,
+            "parameters": [
+              {
+                "name": "handler",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(f)V",
+              "signature": "(fn(Int)->Int)->Unit",
+              "fingerprint": "d69c0c7bcbe9d33e"
+            }
+          },
+          {
+            "name": "twice",
+            "jsName": "twice",
+            "async": false,
+            "parameters": [
+              {
+                "name": "f",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              },
+              {
+                "name": "x",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(fI)I",
+              "signature": "(fn(Int)->Int,Int)->Int",
+              "fingerprint": "96d599fe4f282570"
+            }
+          },
+          {
+            "name": "mapPoints",
+            "jsName": "mapPoints",
+            "async": false,
+            "parameters": [
+              {
+                "name": "points",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "ref",
+                    "name": "Point",
+                    "refKind": "record"
+                  }
+                }
+              },
+              {
+                "name": "transform",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "ref",
+                      "name": "Point",
+                      "refKind": "record"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "ref",
+                    "name": "Point",
+                    "refKind": "record"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "Point",
+                "refKind": "record"
+              }
+            },
+            "rex": {
+              "shape": "(bf)b",
+              "signature": "(List<Point{x:Double,y:Double}>,fn(Point{x:Double,y:Double})->Point{x:Double,y:Double})->List<Point{x:Double,y:Double}>",
+              "fingerprint": "7e076367210fae06"
+            }
+          },
+          {
+            "name": "each",
+            "jsName": "each",
+            "async": false,
+            "parameters": [
+              {
+                "name": "labels",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              },
+              {
+                "name": "visit",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Unit"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(bf)I",
+              "signature": "(List<String>,fn(Int,String)->Unit)->Int",
+              "fingerprint": "600c6f67d99d5c8d"
+            }
+          },
+          {
+            "name": "mapTarget",
+            "jsName": "mapTarget",
+            "async": false,
+            "parameters": [
+              {
+                "name": "target",
+                "type": {
+                  "kind": "ref",
+                  "name": "Target",
+                  "refKind": "union"
+                }
+              },
+              {
+                "name": "transform",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "ref",
+                      "name": "Target",
+                      "refKind": "union"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "ref",
+                    "name": "Target",
+                    "refKind": "union"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Target",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "(bf)b",
+              "signature": "(Target(Index:Int|At:At{x:Double,y:Double}|none:tag),fn(Target(Index:Int|At:At{x:Double,y:Double}|none:tag))->Target(Index:Int|At:At{x:Double,y:Double}|none:tag))->Target(Index:Int|At:At{x:Double,y:Double}|none:tag)",
+              "fingerprint": "bfc129ddc98f4110"
+            }
+          },
+          {
+            "name": "mapBytes",
+            "jsName": "mapBytes",
+            "async": false,
+            "parameters": [
+              {
+                "name": "bytes",
+                "type": {
+                  "kind": "array",
+                  "native": true,
+                  "element": {
+                    "kind": "primitive",
+                    "name": "Byte"
+                  }
+                }
+              },
+              {
+                "name": "transform",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "array",
+                      "native": true,
+                      "element": {
+                        "kind": "primitive",
+                        "name": "Byte"
+                      }
+                    }
+                  ],
+                  "returns": {
+                    "kind": "array",
+                    "native": true,
+                    "element": {
+                      "kind": "primitive",
+                      "name": "Byte"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "native": true,
+              "element": {
+                "kind": "primitive",
+                "name": "Byte"
+              }
+            },
+            "rex": {
+              "shape": "(Bf)B",
+              "signature": "(ByteArray,fn(ByteArray)->ByteArray)->ByteArray",
+              "fingerprint": "4859ef981519d32e"
+            }
+          },
+          {
+            "name": "blockFor",
+            "jsName": "blockFor",
+            "async": false,
+            "parameters": [
+              {
+                "name": "ms",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(I)I",
+              "signature": "(Int)->Int",
+              "fingerprint": "82ba1d112ad22fb8"
+            }
+          }
+        ],
+        "properties": [
+          {
+            "name": "counter",
+            "jsName": "counter",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "getter": {
+                "shape": "()I",
+                "signature": "()->Int",
+                "fingerprint": "b6b685a084509a00"
+              },
+              "setter": {
+                "shape": "(I)V",
+                "signature": "(Int)->Unit",
+                "fingerprint": "a2cf72fd08dcde78"
+              }
+            }
+          },
+          {
+            "name": "title",
+            "jsName": "title",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "getter": {
+                "shape": "()S",
+                "signature": "()->String",
+                "fingerprint": "1e5c2dbfbeb5543c"
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "name": "onTick",
+            "jsName": "tick",
+            "payload": {
+              "kind": "ref",
+              "name": "Tick",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "",
+              "signature": "Tick{count:Int,label:String,at:Point{x:Double,y:Double}?}",
+              "fingerprint": "209b22071e999b1c"
+            }
+          }
+        ]
+      }
+    ],
+    "records": [
+      {
+        "name": "Blob",
+        "file": "rex.test.Blob",
+        "properties": [
+          {
+            "name": "name",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          },
+          {
+            "name": "data",
+            "type": {
+              "kind": "array",
+              "native": true,
+              "element": {
+                "kind": "primitive",
+                "name": "Byte"
+              }
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "KeyEvent",
+        "file": "rex.test.KeyEvent",
+        "properties": [
+          {
+            "name": "code",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Point",
+        "file": "rex.test.Point",
+        "properties": [
+          {
+            "name": "x",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          },
+          {
+            "name": "y",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "At",
+        "file": "rex.test.Target.At",
+        "properties": [
+          {
+            "name": "x",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          },
+          {
+            "name": "y",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Tick",
+        "file": "rex.test.Tick",
+        "properties": [
+          {
+            "name": "count",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "label",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "ref",
+                "name": "Point",
+                "refKind": "record"
+              }
+            },
+            "required": true
+          }
+        ]
+      }
+    ],
+    "enums": [
+      {
+        "name": "Mode",
+        "file": "rex.test.Mode",
+        "rawType": {
+          "kind": "primitive",
+          "name": "String"
+        },
+        "cases": [
+          {
+            "name": "FAST",
+            "rawValue": "fast"
+          },
+          {
+            "name": "SLOW",
+            "rawValue": "slow"
+          }
+        ]
+      }
+    ],
+    "unions": [
+      {
+        "name": "Target",
+        "file": "rex.test.Target",
+        "sameBridge": false,
+        "members": [
+          {
+            "name": "Index",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            }
+          },
+          {
+            "name": "At",
+            "type": {
+              "kind": "ref",
+              "name": "At",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "none"
+          }
+        ]
+      }
+    ]
+  }
+}

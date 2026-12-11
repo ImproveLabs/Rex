@@ -11,6 +11,8 @@ object Identifiers {
   private object Packages {
     /** The public surface: the annotations, and the two base classes a user extends. */
     val API = FqName("io.github.expo.modules.v2")
+    /** Rex: `@RexModule` and `@Rex`, read as `@ExpoModule` and `@JS` plus a Rust surface. */
+    val REX = FqName("dev.improve.rex")
     val RECORDS = FqName("io.github.expo.modules.v2.records")
     val UNIONS = FqName("io.github.expo.modules.v2.unions")
     val READERS = FqName("io.github.expo.modules.v2.records.readers")
@@ -125,6 +127,8 @@ object Identifiers {
     val RecordAnnotation = classId(Packages.API, "Record")
     val JSAnnotation = classId(Packages.API, "JS")
     val ExpoModuleAnnotation = classId(Packages.API, "ExpoModule")
+    val RexModuleAnnotation = classId(Packages.REX, "RexModule")
+    val RexAnnotation = classId(Packages.REX, "Rex")
     val BufferModeAnnotation = classId(Packages.API, "BufferMode")
     val ExpoSharedObjectAnnotation = classId(Packages.API, "ExpoSharedObject")
     val EventAnnotation = classId(Packages.API, "Event")
@@ -133,6 +137,9 @@ object Identifiers {
     val TagAnnotation = classId(Packages.API, "Tag")
     val ViewPropsAnnotation = classId(Packages.API, "ViewProps")
     val ExpoViewAnnotation = classId(Packages.API, "ExpoView")
+
+    /** The marker of an enum that crosses to JavaScript. */
+    val EnumerableInterface = classId(Packages.API, "Enumerable")
 
     /** Kolibri's marker for what native code looks up by name; the consumer R8 rules keep it. */
     val CalledFromNativeAnnotation = classId(Packages.KOLIBRI, "CalledFromNative")
@@ -221,6 +228,8 @@ object Identifiers {
     val RECORD_ANNOTATION: FqName = Classes.RecordAnnotation.asSingleFqName()
     val JS_ANNOTATION: FqName = Classes.JSAnnotation.asSingleFqName()
     val EXPO_MODULE_ANNOTATION: FqName = Classes.ExpoModuleAnnotation.asSingleFqName()
+    val REX_MODULE_ANNOTATION: FqName = Classes.RexModuleAnnotation.asSingleFqName()
+    val REX_ANNOTATION: FqName = Classes.RexAnnotation.asSingleFqName()
     val BUFFER_MODE_ANNOTATION: FqName = Classes.BufferModeAnnotation.asSingleFqName()
     val SHARED_OBJECT_ANNOTATION: FqName = Classes.ExpoSharedObjectAnnotation.asSingleFqName()
     val EVENT_ANNOTATION: FqName = Classes.EventAnnotation.asSingleFqName()
@@ -229,6 +238,7 @@ object Identifiers {
     val VIEW_PROPS_ANNOTATION: FqName = Classes.ViewPropsAnnotation.asSingleFqName()
     val EXPO_VIEW_ANNOTATION: FqName = Classes.ExpoViewAnnotation.asSingleFqName()
     val TAG_ANNOTATION: FqName = Classes.TagAnnotation.asSingleFqName()
+    val ENUMERABLE: FqName = Classes.EnumerableInterface.asSingleFqName()
     val PROMISE: FqName = Classes.Promise.asSingleFqName()
   }
 
@@ -275,6 +285,7 @@ object Identifiers {
     // Module members.
     val DEFINE_FUNCTION = Name.identifier(Literals.DEFINE_FUNCTION)
     val NAME_FUNCTION = Name.identifier(Literals.NAME_FUNCTION)
+    val REX_FUNCTION = Name.identifier(Literals.REX_FUNCTION)
     val REGISTER_SHARED_CLASS = Name.identifier("register")
     val RESERVE_SHARED_CLASS = Name.identifier("reserve")
     val GET_ADDITIONAL_MEMORY_PRESSURE = Name.identifier("getAdditionalMemoryPressure")
@@ -311,6 +322,7 @@ object Identifiers {
     const val VIEWS_FUNCTION = "views\$ExpoModulesV2"
     const val DEFINE_FUNCTION = "define\$ExpoModulesV2"
     const val NAME_FUNCTION = "name\$ExpoModulesV2"
+    const val REX_FUNCTION = "rex\$ExpoModulesV2"
     const val DESCRIPTOR_FIELD_PREFIX = "type\$"
     const val TRAMPOLINE_SUFFIX = "__trampoline\$ExpoModulesV2"
 

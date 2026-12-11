@@ -68,10 +68,10 @@ private const val CONSTRUCTOR = "__construct\$ExpoModulesV2"
 
 fun box(): String {
     val clazz = Lambdas::class.java
-    // Not initialized: JavaScriptFunction is a native object, and the native library is not loaded here.
     val loader = clazz.classLoader
     val handle = Class.forName("io.github.expo.modules.v2.async.PromiseHandle", false, loader)
-    val function = Class.forName("io.github.expo.modules.v2.jsi.JavaScriptFunction", false, loader)
+    // An Object slot: a JavaScript function, or a ForeignFunction (Rex: a Rust closure).
+    val function = Any::class.java
     val int = Int::class.javaPrimitiveType
 
     fun trampoline(name: String) = clazz.declaredMethods.single { it.name == "$name$TRAMPOLINE" }

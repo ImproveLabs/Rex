@@ -91,10 +91,16 @@ include("api")
 // which CI jobs that never build :react would otherwise download on every run.
 if (!providers.gradleProperty("skipReact").isPresent) {
   include("react")
+  // Rex on Android: a library with an android.* module, and the instrumentation test app.
+  include("rex-android-extra")
+  include("rex-device")
 }
 include("compiler-plugin")
 include("gradle-plugin")
 
 include("test-app")
 include("test-support")
+// Rex: the spike's tests, and a module in a project of its own for the auto-registration test.
+include("rex-test")
+include("rex-test-extra")
 include("benchmark")

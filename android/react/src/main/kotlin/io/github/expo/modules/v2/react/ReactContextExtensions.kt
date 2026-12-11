@@ -26,15 +26,21 @@ val ExpoObject.reactContextOrNull: ReactApplicationContext?
   get() = (contextOrNull as? ReactExpoContext)?.reactContext
 
 /**
- * The Android [Context] of the app this module or shared object belongs to: its
- * [reactContext], typed as a plain [Context].
+ * The Android [Context] of the app this module or shared object belongs to, from its
+ * [AndroidExpoContext]: the React context, or the Application when a host such as Rex owns the
+ * module with or without React Native.
  */
 val ExpoObject.androidContext: Context
-  get() = reactContext
+  get() {
+    val context = context
+    return (context as? AndroidExpoContext)?.androidContext ?: error(
+      "${javaClass.name} belongs to a ${context.javaClass.name}, which has no Android Context",
+    )
+  }
 
 val ExpoObject.androidContextOrNull: Context?
-  get() = reactContextOrNull
+  get() = (contextOrNull as? AndroidExpoContext)?.androidContext
 
-/** The activity React Native currently runs in, or null when there is none. */
+/** The activity in front, or null when there is none. */
 val ExpoObject.currentActivity: Activity?
-  get() = reactContextOrNull?.currentActivity
+  get() = (contextOrNull as? AndroidExpoContext)?.currentActivity

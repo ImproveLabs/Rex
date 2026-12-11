@@ -94,7 +94,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
             if (declaration.correspondingPropertySymbol != null) {
               null
             } else {
-              declaration.getAnnotation(Identifiers.FqNames.JS_ANNOTATION)?.let { annotation ->
+              (declaration.getAnnotation(Identifiers.FqNames.JS_ANNOTATION) ?: declaration.getAnnotation(Identifiers.FqNames.REX_ANNOTATION))?.let { annotation ->
                 function(declaration, annotation, classChoice)
               }
             }
@@ -102,7 +102,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
           is IrProperty ->
             declaration.getAnnotation(Identifiers.FqNames.EVENT_ANNOTATION)?.let { annotation ->
               event(declaration, annotation, classChoice)
-            } ?: declaration.getAnnotation(Identifiers.FqNames.JS_ANNOTATION)?.let { annotation ->
+            } ?: (declaration.getAnnotation(Identifiers.FqNames.JS_ANNOTATION) ?: declaration.getAnnotation(Identifiers.FqNames.REX_ANNOTATION))?.let { annotation ->
               property(declaration, annotation, classChoice)
             }
 

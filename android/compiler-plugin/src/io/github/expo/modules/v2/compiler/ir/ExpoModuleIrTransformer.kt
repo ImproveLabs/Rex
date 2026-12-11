@@ -31,6 +31,7 @@ internal class ExpoModuleIrTransformer(
   private val symbols: SymbolFinder,
   context: IrPluginContext,
   poet: TypeDescriptorPoet,
+  private val rex: RexSurface,
 ) : IrVisitorVoid() {
   private val irFactory = context.irFactory
   private val irBuiltIns = context.irBuiltIns
@@ -50,6 +51,7 @@ internal class ExpoModuleIrTransformer(
     declaration.acceptChildrenVoid(this)
 
     val annotation = declaration.getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
+      ?: declaration.getAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)
       ?: return
 
     val exported = members.of(declaration)
@@ -70,6 +72,18 @@ internal class ExpoModuleIrTransformer(
       val function = inheritedOverride(declaration, Identifiers.Names.VIEWS_FUNCTION, moduleViews)
       function.body = irFactory.createSyntheticBlockBody().apply {
         statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, function.symbol, symbols.viewTypeList(irBuiltIns, views))
+      }
+    }
+
+    // Rex: the @Rex member table, read by the runtime in place of annotations and reflection.
+    if (declaration.hasAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)) {
+      val entries = rex.describe(declaration, jsName, exported)
+      symbols.functions.rexMembers?.let { rexMembers ->
+        definition.fillName(
+          function = inheritedOverride(declaration, Identifiers.Names.REX_FUNCTION, rexMembers),
+          owner = declaration,
+          jsName = entries.joinToString("\n") { it.line() },
+        )
       }
     }
 

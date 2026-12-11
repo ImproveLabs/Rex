@@ -1,0 +1,64 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.rexspike'
+version = '0.0.1'
+
+expoModule {
+  v2 true
+}
+
+// Rex: this compilation writes its compile-time manifest, which the crate in ../rust turns into its Rust bindings
+// with rex-codegen (its build.rs). Nothing is hand-listed.
+pluginManager.withPlugin('io.github.expo.modules.v2') {
+  extensions.getByName('expoModulesV2').rexManifest.set(true)
+}
+
+android {
+  namespace "dev.rexspike.module"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.1"
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+}
+
+// The module's Rust crate, built per variant against that variant's generated bindings, and packed
+// into the module's jniLibs (arm64-v8a: the emulator and the Quest).
+def ndkClang = { ->
+  def sdk = System.getenv('ANDROID_HOME') ?: "${System.getProperty('user.home')}/Library/Android/sdk"
+  def ndk = android.ndkVersion ?: '28.2.13676358'
+  "${sdk}/ndk/${ndk}/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang"
+}
+def rustDir = file('../rust')
+['debug', 'release'].each { variant ->
+  def V = variant.capitalize()
+  def jniOut = layout.buildDirectory.dir("rex-rust/${variant}/jniLibs").get().asFile
+  def manifest = layout.buildDirectory.file("generated/expo-modules-v2/rex/compile${V}Kotlin/rex.json").get().asFile
+  def target = layout.buildDirectory.dir('rex-rust/target').get().asFile
+  def cargo = tasks.register("cargoBuild${V}", Exec) {
+    dependsOn "compile${V}Kotlin"
+    workingDir rustDir
+    inputs.dir(new File(rustDir, 'src'))
+    inputs.file(manifest)
+    outputs.dir(jniOut)
+    environment 'REX_MANIFEST', manifest.path
+    environment 'CARGO_TARGET_DIR', target.path
+    environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', ndkClang()
+    commandLine 'cargo', 'build', '--release', '--offline', '--target', 'aarch64-linux-android'
+    doLast {
+      copy {
+        from new File(target, 'aarch64-linux-android/release/librex_spike.so')
+        into new File(jniOut, 'arm64-v8a')
+      }
+    }
+  }
+  android.sourceSets[variant].jniLibs.srcDirs += jniOut
+  tasks.matching { it.name == "merge${V}JniLibFolders" }.configureEach { dependsOn cargo }
+}

@@ -365,6 +365,11 @@ class SymbolFinder(private val context: IrPluginContext) {
       classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.NAME_FUNCTION }
     }
 
+    /** Rex: `Module.rex$ExpoModulesV2(): String?`, the `@Rex` member table of a `@RexModule`. */
+    val rexMembers: IrSimpleFunctionSymbol? by lazy {
+      classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.REX_FUNCTION }
+    }
+
     /** `ModuleBuilder.function(jsName, vararg argTypes, returns, methodName, isAsync)` */
     val builderFunction: IrSimpleFunctionSymbol by lazy {
       classes.moduleBuilder.functions.single { it.owner.name == Identifiers.Names.FUNCTION }

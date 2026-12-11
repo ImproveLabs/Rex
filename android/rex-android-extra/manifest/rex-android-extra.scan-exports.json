@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 13,
+  "producer": "rex (expo-modules-v2 compiler plugin), merged",
+  "platform": "android",
+  "exports": {
+    "modules": [
+      {
+        "name": "ActivityServicesModule",
+        "jsName": "ActivityServices",
+        "file": "dev.improve.rex.extra.ActivityServicesModule",
+        "functions": [
+          {
+            "name": "activities",
+            "jsName": "activities",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "ActivityId",
+                "refKind": "record"
+              }
+            },
+            "rex": {
+              "shape": "()b",
+              "signature": "()->List<ActivityId{value:Int}>",
+              "fingerprint": "7532dd20ea550a9e"
+            }
+          },
+          {
+            "name": "describe",
+            "jsName": "describe",
+            "async": false,
+            "parameters": [
+              {
+                "name": "activity",
+                "type": {
+                  "kind": "ref",
+                  "name": "ActivityId",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(b)S",
+              "signature": "(ActivityId{value:Int})->String",
+              "fingerprint": "8160df788d4199ba"
+            }
+          },
+          {
+            "name": "environment",
+            "jsName": "environment",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
+          }
+        ],
+        "properties": [],
+        "events": [
+          {
+            "name": "onActivityChange",
+            "jsName": "activityChange",
+            "payload": {
+              "kind": "ref",
+              "name": "ActivityChange",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "",
+              "signature": "ActivityChange{activity:ActivityId{value:Int},state:String}",
+              "fingerprint": "2f5e04b81f64694d"
+            }
+          }
+        ]
+      },
+      {
+        "name": "UptimeModule",
+        "jsName": "Uptime",
+        "file": "dev.improve.rex.extra.UptimeModule",
+        "functions": [
+          {
+            "name": "uptimeMillis",
+            "jsName": "uptimeMillis",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "rex": {
+              "shape": "()J",
+              "signature": "()->Long",
+              "fingerprint": "f6d0ea7c36c2ddce"
+            }
+          },
+          {
+            "name": "length",
+            "jsName": "length",
+            "async": false,
+            "parameters": [
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "ref",
+                  "name": "Offset",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "rex": {
+              "shape": "(b)D",
+              "signature": "(Offset{dx:Double,dy:Double})->Double",
+              "fingerprint": "4ff3a46f522e6057"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      },
+      {
+        "name": "ClipboardModule",
+        "jsName": "Clipboard",
+        "file": "rex.extra.ClipboardModule",
+        "functions": [
+          {
+            "name": "write",
+            "jsName": "write",
+            "async": false,
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(b)V",
+              "signature": "(String)->Unit",
+              "fingerprint": "9e64626da4582e49"
+            }
+          },
+          {
+            "name": "read",
+            "jsName": "read",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      }
+    ],
+    "records": [
+      {
+        "name": "ActivityId",
+        "file": "dev.improve.rex.ActivityId",
+        "properties": [
+          {
+            "name": "value",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "ActivityChange",
+        "file": "dev.improve.rex.extra.ActivityChange",
+        "properties": [
+          {
+            "name": "activity",
+            "type": {
+              "kind": "ref",
+              "name": "ActivityId",
+              "refKind": "record"
+            },
+            "required": true
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Offset",
+        "file": "dev.improve.rex.extra.Offset",
+        "properties": [
+          {
+            "name": "dx",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          },
+          {
+            "name": "dy",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          }
+        ]
+      }
+    ],
+    "enums": [],
+    "unions": []
+  }
+}

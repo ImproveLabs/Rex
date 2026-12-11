@@ -1,0 +1,409 @@
+package dev.improve.rex
+
+import io.github.expo.kolibri.CalledFromNative
+import io.github.expo.kolibri.NativeObject
+import io.github.expo.kolibri.NativePointer
+import io.github.expo.kolibri.binary.BinaryBuffer
+import io.github.expo.modules.v2.JavaScriptThrowable
+import io.github.expo.modules.v2.binary.newSharedView
+import io.github.expo.modules.v2.converters.ForeignFunction
+import io.github.expo.modules.v2.converters.FunctionSignature
+import io.github.expo.modules.v2.async.Promise
+import java.nio.BufferOverflowException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.startCoroutineUninterceptedOrReturn
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+/** A failure of a call from Kotlin into Rust, such as a dropped or panicking closure, with its [code]. */
+class RexCallException @CalledFromNative(by = "rex/RexCore.cpp") constructor(
+  override val code: String,
+  message: String,
+) : JavaScriptThrowable(message)
+
+/**
+ * A Rust closure Rust passed to a function-typed parameter (shape code `f`). Expo's
+ * `FunctionConverter` asks it for the lambda the parameter declares, so the module receives the same
+ * plain `(A) -> R` it receives for a JavaScript function.
+ *
+ * The lambda calls Rust inline on the thread that invokes it: no thread hop, no latch. Arguments
+ * are written to the thread's binary buffer with the parameter's own converters (the format Rust
+ * already reads for buffered arguments), and the result is read back with the result's converter.
+ *
+ * Lifetime: this object holds one reference to the closure; kolibri's cleaner releases it when the
+ * object, and so every lambda made from it, is collected. Rust holds another until it drops its
+ * `Closure` (revoking: later calls throw `ERR_REX_CLOSURE_DROPPED`) or detaches it.
+ */
+class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor(
+  pointer: Long,
+) : NativeObject(NativePointer(pointer)), ForeignFunction {
+  override fun toLambda(signature: FunctionSignature): Function<Any?> {
+    check(!(signature.isSuspend && signature.returnsPromise)) {
+      "a Rust closure for a suspend lambda that returns a Promise is not supported"
+    }
+    check(signature.arity <= 4) { "a Rust closure takes at most 4 arguments, this lambda takes ${signature.arity}" }
+    val caller = Caller(this, signature)
+    if (signature.isSuspend) {
+      return when (signature.arity) {
+        0 -> SuspendLambda0(caller)
+        1 -> SuspendLambda1(caller)
+        2 -> SuspendLambda2(caller)
+        3 -> SuspendLambda3(caller)
+        else -> SuspendLambda4(caller)
+      }
+    }
+    if (signature.returnsPromise) {
+      return when (signature.arity) {
+        0 -> PromiseLambda0(caller)
+        1 -> PromiseLambda1(caller)
+        2 -> PromiseLambda2(caller)
+        3 -> PromiseLambda3(caller)
+        else -> PromiseLambda4(caller)
+      }
+    }
+    return when (signature.arity) {
+      0 -> Lambda0(caller)
+      1 -> Lambda1(caller)
+      2 -> Lambda2(caller)
+      3 -> Lambda3(caller)
+      4 -> Lambda4(caller)
+      else -> error("a Rust closure takes at most 4 arguments, this lambda takes ${signature.arity}")
+    }
+  }
+
+  internal class Caller(internal val function: RustFunction, private val signature: FunctionSignature) {
+    private val params = signature.params
+    private val returns = signature.returns
+
+    /** The thread's buffer from position 0, for the arguments. */
+    fun begin(): BinaryBuffer = view().let { view ->
+      view.buffer.limit = view.capacity
+      view.buffer.position = 0
+      view.buffer
+    }
+
+    fun arg(buffer: BinaryBuffer, index: Int, value: Any?) = params[index].writeToBuffer(buffer, value)
+
+    fun finish(buffer: BinaryBuffer): Any? =
+      readResult(RexNatives.nativeCallClosure(function, function.nativePointer, buffer.position))
+
+    /**
+     * Arguments that do not fit the thread's buffer (256 KiB): encoded again into a direct buffer
+     * that holds them, which Rust reads in place. The result still comes back on the thread's buffer.
+     */
+    fun callLarge(args: Array<Any?>): Any? {
+      val buffer = encodeLarge(args)
+      return readResult(RexNatives.nativeCallClosureBuffer(function, function.nativePointer, buffer, buffer.position))
+    }
+
+    private fun encodeLarge(args: Array<Any?>): BinaryBuffer {
+      var size = 2 * view().capacity
+      while (true) {
+        val buffer = BinaryBuffer.allocate(size)
+        try {
+          args.forEachIndexed { index, value -> params[index].writeToBuffer(buffer, value) }
+          return buffer
+        } catch (_: BufferOverflowException) {
+          size *= 2
+        }
+      }
+    }
+
+    /** The result of a call that returned [written] bytes on the thread's buffer. */
+    fun readResult(written: Int): Any? {
+      if (signature.returnsUnit) {
+        return Unit
+      }
+      val result = view().buffer
+      result.position = 0
+      result.limit = written
+      return returns.readFromBuffer(result)
+    }
+
+    internal fun readSettled(buffer: BinaryBuffer): Any? {
+      if (signature.returnsUnit) {
+        return Unit
+      }
+      buffer.position = 0
+      return returns.readFromBuffer(buffer)
+    }
+
+    /**
+     * Starts the async Rust closure for the call [id] with [args]. Returns the result's length on
+     * the thread's buffer when the future was ready at its first poll, or [PENDING]: then Rust
+     * settles [id] later through [RexClosureCalls.settle], on whichever thread wakes the future.
+     */
+    fun start(args: Array<Any?>, id: Long): Int {
+      val buffer = begin()
+      try {
+        args.forEachIndexed { index, value -> params[index].writeToBuffer(buffer, value) }
+      } catch (_: BufferOverflowException) {
+        val large = encodeLarge(args)
+        return RexNatives.nativeStartClosure(function, function.nativePointer, large, large.position, id)
+      }
+      return RexNatives.nativeStartClosure(function, function.nativePointer, null, buffer.position, id)
+    }
+
+    /** `suspend (A) -> R`: suspends until the Rust future settles; cancelling the coroutine drops the future. */
+    suspend fun await(args: Array<Any?>): Any? = suspendCancellableCoroutine { continuation ->
+      val id = RexClosureCalls.register(this, continuation, null)
+      continuation.invokeOnCancellation { RexClosureCalls.cancel(id) }
+      if (!continuation.isActive) {
+        return@suspendCancellableCoroutine
+      }
+      val written = try {
+        start(args, id)
+      } catch (throwable: Throwable) {
+        RexClosureCalls.fail(id, throwable)
+        return@suspendCancellableCoroutine
+      }
+      if (written != PENDING) {
+        RexClosureCalls.ready(id, written)
+      }
+    }
+
+    /** `(A) -> Promise<R>`: a promise that settles when the Rust future does. */
+    fun promise(args: Array<Any?>): Promise<Any?> {
+      val promise = Promise<Any?>()
+      val id = RexClosureCalls.register(this, null, promise)
+      val written = try {
+        start(args, id)
+      } catch (throwable: Throwable) {
+        RexClosureCalls.fail(id, throwable)
+        return promise
+      }
+      if (written != PENDING) {
+        RexClosureCalls.ready(id, written)
+      }
+      return promise
+    }
+
+    fun suspending(args: Array<Any?>, continuation: Continuation<Any?>): Any? {
+      val block: suspend () -> Any? = { await(args) }
+      return block.startCoroutineUninterceptedOrReturn(continuation)
+    }
+  }
+
+  internal class Lambda0(private val caller: Caller) : Function0<Any?> {
+    override fun invoke(): Any? = caller.finish(caller.begin())
+  }
+
+  internal class Lambda1(private val caller: Caller) : Function1<Any?, Any?> {
+    override fun invoke(p1: Any?): Any? {
+      val buffer = caller.begin()
+      try {
+        caller.arg(buffer, 0, p1)
+      } catch (_: BufferOverflowException) {
+        return caller.callLarge(arrayOf(p1))
+      }
+      return caller.finish(buffer)
+    }
+  }
+
+  internal class Lambda2(private val caller: Caller) : Function2<Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?): Any? {
+      val buffer = caller.begin()
+      try {
+        caller.arg(buffer, 0, p1)
+        caller.arg(buffer, 1, p2)
+      } catch (_: BufferOverflowException) {
+        return caller.callLarge(arrayOf(p1, p2))
+      }
+      return caller.finish(buffer)
+    }
+  }
+
+  internal class Lambda3(private val caller: Caller) : Function3<Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?): Any? {
+      val buffer = caller.begin()
+      try {
+        caller.arg(buffer, 0, p1)
+        caller.arg(buffer, 1, p2)
+        caller.arg(buffer, 2, p3)
+      } catch (_: BufferOverflowException) {
+        return caller.callLarge(arrayOf(p1, p2, p3))
+      }
+      return caller.finish(buffer)
+    }
+  }
+
+  internal class Lambda4(private val caller: Caller) : Function4<Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?): Any? {
+      val buffer = caller.begin()
+      try {
+        caller.arg(buffer, 0, p1)
+        caller.arg(buffer, 1, p2)
+        caller.arg(buffer, 2, p3)
+        caller.arg(buffer, 3, p4)
+      } catch (_: BufferOverflowException) {
+        return caller.callLarge(arrayOf(p1, p2, p3, p4))
+      }
+      return caller.finish(buffer)
+    }
+  }
+
+  // `suspend (A...) -> R`: the compiled form of a suspend lambda takes the continuation last.
+  internal class SuspendLambda0(private val caller: Caller) : Function1<Continuation<Any?>, Any?> {
+    override fun invoke(c: Continuation<Any?>): Any? = caller.suspending(arrayOf(), c)
+  }
+
+  internal class SuspendLambda1(private val caller: Caller) : Function2<Any?, Continuation<Any?>, Any?> {
+    override fun invoke(p1: Any?, c: Continuation<Any?>): Any? = caller.suspending(arrayOf(p1), c)
+  }
+
+  internal class SuspendLambda2(private val caller: Caller) : Function3<Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, c: Continuation<Any?>): Any? = caller.suspending(arrayOf(p1, p2), c)
+  }
+
+  internal class SuspendLambda3(private val caller: Caller) : Function4<Any?, Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, c: Continuation<Any?>): Any? =
+      caller.suspending(arrayOf(p1, p2, p3), c)
+  }
+
+  internal class SuspendLambda4(private val caller: Caller) : Function5<Any?, Any?, Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, c: Continuation<Any?>): Any? =
+      caller.suspending(arrayOf(p1, p2, p3, p4), c)
+  }
+
+  internal class PromiseLambda0(private val caller: Caller) : Function0<Any?> {
+    override fun invoke(): Any? = caller.promise(arrayOf())
+  }
+
+  internal class PromiseLambda1(private val caller: Caller) : Function1<Any?, Any?> {
+    override fun invoke(p1: Any?): Any? = caller.promise(arrayOf(p1))
+  }
+
+  internal class PromiseLambda2(private val caller: Caller) : Function2<Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?): Any? = caller.promise(arrayOf(p1, p2))
+  }
+
+  internal class PromiseLambda3(private val caller: Caller) : Function3<Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?): Any? = caller.promise(arrayOf(p1, p2, p3))
+  }
+
+  internal class PromiseLambda4(private val caller: Caller) : Function4<Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?): Any? = caller.promise(arrayOf(p1, p2, p3, p4))
+  }
+
+  internal companion object {
+    /** What [RexNatives.nativeStartClosure] returns while the Rust future is still pending. */
+    const val PENDING = -2
+
+    /** One view of each thread's buffer, kept: a fresh view per call would allocate. */
+    class View(val thread: Thread, val buffer: BinaryBuffer) {
+      val capacity: Int = buffer.limit
+    }
+
+    private val views = ThreadLocal<View>()
+
+    @Volatile
+    private var last: View? = null
+
+    fun view(): View {
+      val thread = Thread.currentThread()
+      val cached = last
+      if (cached != null && cached.thread === thread) {
+        return cached
+      }
+      val view = views.get() ?: View(thread, BinaryBuffer.newSharedView()).also(views::set)
+      last = view
+      return view
+    }
+  }
+}
+
+/**
+ * Calls of async Rust closures (`suspend (A) -> R`, `(A) -> Promise<R>`) still waiting for their
+ * future. Exactly one of these ends a call: [ready] (the future was ready at its first poll),
+ * [settle] (Rust settled it later), [fail] (starting it threw) or [cancel] (the coroutine was
+ * cancelled: Rust drops the future and nothing settles).
+ */
+@CalledFromNative(by = "rex/RexCore.cpp")
+object RexClosureCalls {
+  internal class Waiter(
+    val caller: RustFunction.Caller,
+    val continuation: CancellableContinuation<Any?>?,
+    val promise: Promise<Any?>?,
+  ) {
+    fun succeed(value: Any?) {
+      continuation?.resume(value)
+      promise?.resolve(value)
+    }
+
+    fun fail(throwable: Throwable) {
+      continuation?.resumeWithException(throwable)
+      promise?.reject(throwable)
+    }
+  }
+
+  private val ids = AtomicLong()
+  private val waiting = ConcurrentHashMap<Long, Waiter>()
+
+  /** Calls still waiting: for tests. */
+  val pendingCount: Int get() = waiting.size
+
+  internal fun register(caller: RustFunction.Caller, continuation: CancellableContinuation<Any?>?, promise: Promise<Any?>?): Long {
+    val id = ids.incrementAndGet()
+    waiting[id] = Waiter(caller, continuation, promise)
+    return id
+  }
+
+  internal fun ready(id: Long, written: Int) {
+    val waiter = waiting.remove(id) ?: return
+    val value = try {
+      waiter.caller.readResult(written)
+    } catch (throwable: Throwable) {
+      waiter.fail(throwable)
+      return
+    }
+    waiter.succeed(value)
+  }
+
+  internal fun fail(id: Long, throwable: Throwable) {
+    waiting.remove(id)?.fail(throwable)
+  }
+
+  internal fun cancel(id: Long) {
+    val waiter = waiting.remove(id) ?: return
+    val function = waiter.caller.function
+    RexNatives.nativeCancelClosure(function, function.nativePointer, id)
+  }
+
+  /** A buffer for a settled result of [length] bytes, which the core fills before [settle]. */
+  @JvmStatic
+  @CalledFromNative(by = "rex/RexCore.cpp")
+  @JvmName("buffer")
+  fun buffer(length: Int): BinaryBuffer = BinaryBuffer.allocate(maxOf(length, 1))
+
+  /**
+   * Rust settled the call [id]: with the result encoded in [result], or with [code] and [message].
+   * `ERR_REX_CANCELLED` (Rust gave up on the call) cancels the waiting coroutine, or rejects the
+   * promise with a `CancellationException`.
+   */
+  @JvmStatic
+  @CalledFromNative(by = "rex/RexCore.cpp")
+  @JvmName("settle")
+  fun settle(id: Long, result: BinaryBuffer?, code: String?, message: String?) {
+    val waiter = waiting.remove(id) ?: return
+    if (result == null) {
+      val failure = if (code == "ERR_REX_CANCELLED") {
+        kotlinx.coroutines.CancellationException(message ?: "the Rust future was cancelled")
+      } else {
+        RexCallException(code ?: "ERR_REX_CLOSURE", message ?: "the Rust future failed")
+      }
+      waiter.fail(failure)
+      return
+    }
+    val value = try {
+      waiter.caller.readSettled(result)
+    } catch (throwable: Throwable) {
+      waiter.fail(throwable)
+      return
+    }
+    waiter.succeed(value)
+  }
+}

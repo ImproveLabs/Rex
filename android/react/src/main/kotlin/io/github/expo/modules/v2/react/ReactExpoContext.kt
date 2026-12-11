@@ -10,4 +10,10 @@ import io.github.expo.modules.v2.ExpoContext
  * A host can subclass it to give its modules more of the app, then pass the instance to
  * [ReactRuntime.attach].
  */
-open class ReactExpoContext(val reactContext: ReactApplicationContext) : ExpoContext()
+open class ReactExpoContext(val reactContext: ReactApplicationContext) : ExpoContext(), AndroidExpoContext {
+  override val androidContext: android.content.Context
+    get() = reactContext
+
+  override val currentActivity: android.app.Activity?
+    get() = reactContext.currentActivity
+}

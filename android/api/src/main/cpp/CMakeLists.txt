@@ -59,6 +59,26 @@ if (NOT DEFINED KOLIBRI_DIR)
 endif ()
 add_subdirectory(${KOLIBRI_DIR} kolibri-build)
 
+# --- Rex: librex-core, the JSI-free core ------------------------------------------------------
+# kolibri (the one copy in the process) plus the Rex C ABI. It links nothing with JavaScript in it,
+# so a process that only serves Rust loads this library alone. The JSI bridge below links it for
+# kolibri instead of carrying its own copy: one per-thread binary buffer, one cached JavaVM.
+file(GLOB_RECURSE REX_CORE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/rex/*.cpp")
+add_library(rex-core SHARED ${REX_CORE_SOURCES})
+add_dependencies(rex-core kolibri)
+target_include_directories(rex-core PUBLIC
+        $<TARGET_PROPERTY:kolibri,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_definitions(rex-core PUBLIC
+        $<TARGET_PROPERTY:kolibri,INTERFACE_COMPILE_DEFINITIONS>)
+if (APPLE)
+  target_link_options(rex-core PRIVATE "LINKER:-force_load,$<TARGET_FILE:kolibri>")
+else ()
+  target_link_options(rex-core PRIVATE "LINKER:--whole-archive" "$<TARGET_FILE:kolibri>" "LINKER:--no-whole-archive")
+endif ()
+find_package(Threads REQUIRED)
+target_link_libraries(rex-core PRIVATE Threads::Threads)
+target_compile_options(rex-core PRIVATE -Wall -Wextra -Werror)
+
 # --- expo::jsi (engine-agnostic JSI-only helpers) ----------------------------------------
 # Static library under expo-jsi/; depends only on the jsi target above.
 add_subdirectory(expo-jsi)
@@ -80,11 +100,16 @@ target_include_directories(expo-modules-v2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(expo-modules-v2 PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 # jsi is not listed directly: expo-jsi already links it PUBLIC.
+# Rex: kolibri comes from librex-core (re-exported on Apple, where test-support and benchmark link
+# this library for it). Linux and Android resolve it through the flat namespace.
 target_link_libraries(expo-modules-v2 PRIVATE
-        kolibri
+        rex-core
         expo-jsi
 )
+if (APPLE)
+  target_link_options(expo-modules-v2 PRIVATE "LINKER:-reexport_library,$<TARGET_FILE:rex-core>")
+endif ()
 
 # Resolve @rpath/libhermes-test-env.dylib at runtime against the directory the engine artifact is
 # unpacked into.
-set_target_properties(expo-modules-v2 PROPERTIES BUILD_RPATH ${HERMES_ENV_LIBS_DIR})
+set_target_properties(expo-modules-v2 PROPERTIES BUILD_RPATH "${HERMES_ENV_LIBS_DIR};@loader_path")

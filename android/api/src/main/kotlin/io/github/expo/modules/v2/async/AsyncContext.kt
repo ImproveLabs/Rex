@@ -15,7 +15,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.plus
 
 @CalledFromNative(by = "expo-modules-v2/jni/JAsyncContext.h")
-class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
+// Rex: open, so a host with no JavaScript runtime (Rust) can receive settles and event deliveries.
+open class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
   val dispatcher: JSDispatcher = JSDispatcher(scheduler)
 
   val scope: CoroutineScope =
@@ -142,7 +143,7 @@ class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
   }
 
   /** Runs on the JS thread. [buffered] mirrors the transport the export's return type declared. */
-  internal fun resolveOnJSThread(
+  internal open fun resolveOnJSThread(
     id: Long,
     value: Any?,
     type: TypeDescriptor,
@@ -173,13 +174,22 @@ class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
   }
 
   /** Runs on the JS thread. */
-  internal fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
+  internal open fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
     val pointer = runtimePointer
     if (pointer == 0L) {
       return
     }
     nativeReject(pointer, id, code, message, stack)
   }
+
+  /** Rex: hands one emit to this context's host. A JavaScript runtime converts it for its listeners. */
+  internal open fun deliverEvent(
+    event: io.github.expo.modules.v2.events.Event<*>,
+    name: String,
+    descriptor: TypeDescriptor,
+    useBuffer: Boolean,
+    payload: Any?,
+  ) = io.github.expo.modules.v2.events.EventSupport.deliver(this, event, name, descriptor, useBuffer, payload)
 
   private companion object {
     init {

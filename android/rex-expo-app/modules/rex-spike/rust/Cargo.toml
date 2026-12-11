@@ -1,0 +1,20 @@
+[package]
+name = "rex-spike"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Rex from Rust. create-app.sh copies the crates next to the app (rex/rust/).
+rex = { path = "../../../rex/rust/rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../../../rex/rust/rex-codegen" }
+
+[workspace]
+
+[profile.release]
+debug = 1

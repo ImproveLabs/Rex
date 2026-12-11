@@ -55,6 +55,8 @@ val testFixturesCompatSourceDirs: List<File> =
   compatSourceDirsFor(layout.projectDirectory.dir("test-fixtures-compat").asFile, kotlinVersion)
 
 val testDataDir: Directory = layout.projectDirectory.dir("testData")
+// Typegen's tests read the same on every Kotlin release, so they keep one directory, outside the tiers.
+val typegenTestDataDir: Directory = layout.projectDirectory.dir("typegenTestData")
 val testGenDirectory = layout.buildDirectory.dir("test-gen")
 
 sourceSets {
@@ -189,6 +191,9 @@ val generateTests by tasks.registering(JavaExec::class) {
   inputs.dir(testDataDir)
     .withPropertyName("testData")
     .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs.dir(typegenTestDataDir)
+    .withPropertyName("typegenTestData")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   outputs.dir(testGenDirectory)
     .withPropertyName("generatedTests")
 
@@ -199,6 +204,7 @@ val generateTests by tasks.registering(JavaExec::class) {
     listOf(
       testGenDirectory.get().asFile.absolutePath,
       testDataDir.asFile.absolutePath,
+      typegenTestDataDir.asFile.absolutePath,
     ),
   )
 }

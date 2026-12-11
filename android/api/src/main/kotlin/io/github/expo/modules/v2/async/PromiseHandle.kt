@@ -34,6 +34,10 @@ class PromiseHandle internal constructor(
   private var buffered: Boolean = false
   private var rejected: Boolean = false
 
+  /** Rex: the coroutine [launch] started, so a host that drops the call can cancel it. */
+  @Volatile
+  internal var job: Job? = null
+
   // TODO(@lukmccall): we can probably assume that promise is not going to be used from only one thread at time
   @Suppress("NOTHING_TO_INLINE")
   private inline fun settled(): Boolean {
@@ -67,7 +71,7 @@ class PromiseHandle internal constructor(
         } catch (throwable: Throwable) {
           reject(throwable)
         }
-      }
+      }.also { job = it }
     }
   }
 

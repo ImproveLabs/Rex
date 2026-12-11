@@ -62,8 +62,15 @@ val kolibriCpp: Configuration by configurations.creating
 
 val kolibriCppDir = layout.buildDirectory.dir("kolibri-cpp")
 
+// Rex: one file of it is replaced (src/main/cpp/kolibri-patches; see the file and UPSTREAM.md): kolibri cached each
+// thread's JNIEnv forever, which breaks when JNA or jni-rs detaches a thread kolibri saw attached.
+val kolibriPatches = layout.projectDirectory.dir("src/main/cpp/kolibri-patches")
+
 val unpackKolibriCpp by tasks.registering(Sync::class) {
-  from(provider { zipTree(kolibriCpp.singleFile) })
+  from(provider { zipTree(kolibriCpp.singleFile) }) {
+    exclude("kolibri/env.cpp")
+  }
+  from(kolibriPatches)
   into(kolibriCppDir)
 }
 
@@ -149,6 +156,8 @@ val copyNativeLibs by tasks.registering(Copy::class) {
   onlyIf { desktopNativeEnabled }
   dependsOn(buildNative)
   from(nativeBuildDir.map { it.file("libexpo-modules-v2$sharedLibrarySuffix") })
+  // Rex: the JSI-free core the bridge links for kolibri.
+  from(nativeBuildDir.map { it.file("librex-core$sharedLibrarySuffix") })
   into(nativeLibsDir)
 }
 

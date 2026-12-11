@@ -1,0 +1,178 @@
+name: Library size
+
+on:
+  pull_request:
+    # Only what can change :react's .so or classes, or the report itself. :react compiles :api's
+    # sources and runs :compiler-plugin on its Kotlin.
+    paths:
+      - 'react/**'
+      - 'api/src/main/**'
+      - 'compiler-plugin/src/main/**'
+      - 'compiler-plugin/build.gradle.kts'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'scripts/so-size-report.py'
+      - 'scripts/kotlin-size-report.py'
+      - '.github/workflows/so-size.yml'
+
+concurrency:
+  group: so-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dkotlin.incremental=false"
+
+jobs:
+  # Builds :react twice, once at the base branch and once with this PR merged into it, and comments
+  # how much it grew or shrank: the stripped arm64-v8a libexpo-modules-v2.so, and the Kotlin
+  # classes dexed. The AAR ships no .so (a consuming app compiles the C++ itself), so the .so is the
+  # closest measure of what an app pays for the C++; the dex is what it pays for the Kotlin, before
+  # its own R8 run.
+  # The two builds run side by side, one job each; `report` compares what they upload.
+  build:
+    name: Build ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        side: [ base, head ]
+    steps:
+      # A pull_request run checks out the test merge commit; its first parent is the base branch
+      # tip the PR is compared against.
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: 17
+
+      - name: Install the NDK :react pins
+        run: |
+          NDK_VERSION="$(sed -n 's/^ *ndkVersion *= *"\(.*\)"/\1/p' react/build.gradle.kts)"
+          echo "Installing NDK $NDK_VERSION"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
+          echo "NDK_BIN=$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The release variant builds RelWithDebInfo. `--strip-unneeded` is what AGP's own strip task
+      # runs on the libraries it packages into an APK. The Kotlin is dexed the way an app's D8 would,
+      # at :react's minSdk and against its compileSdk's android.jar.
+      # The SDK levels and tools come from this PR's checkout on both sides; only the sources built
+      # differ, and the base is built from a worktree at the base branch tip.
+      - name: Build the library at the ${{ matrix.side }}
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          MIN_SDK="$(sed -n 's/^ *minSdk *= *\([0-9]*\).*/\1/p' react/build.gradle.kts)"
+          COMPILE_SDK="$(sed -n 's/^ *compileSdk *= *\([0-9]*\).*/\1/p' react/build.gradle.kts)"
+          D8="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)d8"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-$COMPILE_SDK/android.jar"
+          OUT="$RUNNER_TEMP/so-size"
+          mkdir -p "$OUT"
+
+          build() {
+            local name="$1" dir="$2"
+            echo "::group::Build $name ($(git -C "$dir" rev-parse --short HEAD))"
+            (cd "$dir" && ./gradlew :react:externalNativeBuildRelease :react:bundleLibRuntimeToJarRelease -PskipHermesEnvBuild -PskipDesktopNative --stacktrace)
+            echo "::endgroup::"
+
+            local libs=("$dir"/react/build/intermediates/cxx/RelWithDebInfo/*/obj/arm64-v8a/libexpo-modules-v2.so)
+            if [[ ${#libs[@]} -ne 1 || ! -f "${libs[0]}" ]]; then
+              echo "::error::Expected one libexpo-modules-v2.so in the $name build, found: ${libs[*]}"
+              exit 1
+            fi
+            "$NDK_BIN/llvm-strip" --strip-unneeded -o "$OUT/$name.so" "${libs[0]}"
+
+            local jar="$dir/react/build/intermediates/runtime_library_classes_jar/release/bundleLibRuntimeToJarRelease/classes.jar"
+            if [[ ! -f "$jar" ]]; then
+              echo "::error::No classes.jar in the $name build at $jar"
+              exit 1
+            fi
+            cp "$jar" "$OUT/$name.jar"
+            mkdir "$OUT/$name-dex"
+            "$D8" --release --min-api "$MIN_SDK" --lib "$ANDROID_JAR" --output "$OUT/$name-dex" "$jar"
+            if [[ ! -f "$OUT/$name-dex/classes.dex" || -f "$OUT/$name-dex/classes2.dex" ]]; then
+              echo "::error::Expected exactly one classes.dex in the $name build, found: $(ls "$OUT/$name-dex")"
+              exit 1
+            fi
+          }
+
+          if [[ "$SIDE" == base ]]; then
+            git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+            build base "$RUNNER_TEMP/base"
+          else
+            build head "$GITHUB_WORKSPACE"
+          fi
+
+      - name: Upload the ${{ matrix.side }} build
+        uses: actions/upload-artifact@v4
+        with:
+          name: so-size-${{ matrix.side }}
+          path: ${{ runner.temp }}/so-size/
+          if-no-files-found: error
+          retention-days: 1
+
+  report:
+    name: Compare libexpo-modules-v2.so and the Kotlin classes
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # The test merge commit again: the report scripts are in it, and its first parent is the base.
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Download both builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: so-size-*
+          path: ${{ runner.temp }}/so-size/
+          merge-multiple: true
+
+      - name: Write the report
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base_sha="$(git rev-parse --short HEAD^1)"
+          head_sha="${HEAD_SHA:0:7}"
+          {
+            python3 -I scripts/so-size-report.py "$RUNNER_TEMP/so-size/base.so" "$RUNNER_TEMP/so-size/head.so" \
+              --title '`libexpo-modules-v2.so` size (arm64-v8a, stripped)'
+            echo
+            python3 -I scripts/kotlin-size-report.py \
+              "$RUNNER_TEMP/so-size/base.jar" "$RUNNER_TEMP/so-size/base-dex/classes.dex" \
+              "$RUNNER_TEMP/so-size/head.jar" "$RUNNER_TEMP/so-size/head-dex/classes.dex" \
+              --title 'Kotlin code size (`:react`, dexed by D8, not shrunk)'
+            echo
+            echo "Base: \`$BASE_REF\` at $base_sha. This PR: $head_sha, merged into the base."
+          } > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # The token of a PR from a fork cannot comment; such a PR still gets the job summary above.
+      # One comment per PR, edited in place on every push.
+      - name: Comment on the PR
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          comment_id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- so-size-report -->"))) | .id' \
+            | tail -n 1)"
+          if [[ -n "$comment_id" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          fi

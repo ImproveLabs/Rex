@@ -1,0 +1,6 @@
+{
+  "name": "rex-spike-modules",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The Rex spike's modules (a local Expo module)"
+}

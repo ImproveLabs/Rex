@@ -1,0 +1,101 @@
+import Foundation
+import RexCore
+import Testing
+
+/// Rex's codec is Expo's Android binary format on both platforms. Bytes that the Android spike's Rust codec (`rex-android/src/codec.rs` at e28e953) wrote for:
+/// a `Tick { count: 7, label: "plain", at: Point { x: 1.5, y: -2 } }`, the string "héllo ✓",
+/// `List<Long>` [1, -2], a null `String?`, the union `Target.At(At { x: 3, y: 4 })` (member 1),
+/// `true` and the Float 0.25. See `rex-apple-scratch/android-golden/src/main.rs`.
+let androidGolden =
+  "0700000005000000706c61696e01000000000000f83f00000000000000c0f9ffffff6800e9006c006c006f0020001327"
+  + "020000000100000000000000feffffffffffffff000100000000000000000008400000000000001040010000803e"
+
+func bytes(hex: String) -> [UInt8] {
+  var result: [UInt8] = []
+  var index = hex.startIndex
+  while index < hex.endIndex {
+    let next = hex.index(index, offsetBy: 2)
+    result.append(UInt8(hex[index..<next], radix: 16)!)
+    index = next
+  }
+  return result
+}
+
+func encodeExpected() -> [UInt8] {
+  var writer = RexWriter()
+  Int32(7).rexEncode(into: &writer)
+  "plain".rexEncode(into: &writer)
+  true.rexEncode(into: &writer)
+  1.5.rexEncode(into: &writer)
+  (-2.0).rexEncode(into: &writer)
+  "héllo ✓".rexEncode(into: &writer)
+  [Int64(1), -2].rexEncode(into: &writer)
+  String?.none.rexEncode(into: &writer)
+  Int32(1).rexEncode(into: &writer)
+  3.0.rexEncode(into: &writer)
+  4.0.rexEncode(into: &writer)
+  true.rexEncode(into: &writer)
+  Float(0.25).rexEncode(into: &writer)
+  var buffer = rex_buf()
+  writer.finish(into: &buffer)
+  defer { free(buffer.ptr) }
+  return Array(UnsafeBufferPointer(start: buffer.ptr, count: buffer.len))
+}
+
+@Test func swiftWritesTheBytesOfTheAndroidCodec() {
+  #expect(encodeExpected() == bytes(hex: androidGolden))
+}
+
+@Test func swiftReadsTheBytesOfTheAndroidCodec() throws {
+  let golden = bytes(hex: androidGolden)
+  try golden.withUnsafeBytes { (raw: UnsafeRawBufferPointer) throws -> Void in
+    var reader = RexReader(raw.baseAddress, raw.count)
+    let count = try Int32(rexFrom: &reader)
+    let label = try String(rexFrom: &reader)
+    let hasPoint = try Bool(rexFrom: &reader)
+    let x = try Double(rexFrom: &reader)
+    let y = try Double(rexFrom: &reader)
+    let accented = try String(rexFrom: &reader)
+    let longs = try [Int64](rexFrom: &reader)
+    let missing = try String?(rexFrom: &reader)
+    let member = try Int32(rexFrom: &reader)
+    let atX = try Double(rexFrom: &reader)
+    let atY = try Double(rexFrom: &reader)
+    let flag = try Bool(rexFrom: &reader)
+    let quarter = try Float(rexFrom: &reader)
+    #expect(count == 7 && label == "plain" && hasPoint && x == 1.5 && y == -2)
+    #expect(accented == "héllo ✓")
+    #expect(longs == [1, -2] && missing == nil)
+    #expect(member == 1 && atX == 3 && atY == 4 && flag && quarter == 0.25)
+    var ended = false
+    do { _ = try Int32(rexFrom: &reader) } catch { ended = true }
+    #expect(ended)
+  }
+}
+
+/// The cases where Rex's old Apple layout (LEB128 counts, UTF-8 strings) and Expo's differ, byte for byte.
+@Test func countsAndStringsUseExposPrefixes() {
+  func encoded(_ encode: (inout RexWriter) -> Void) -> [UInt8] {
+    var writer = RexWriter()
+    encode(&writer)
+    var buffer = rex_buf()
+    writer.finish(into: &buffer)
+    defer { free(buffer.ptr) }
+    return Array(UnsafeBufferPointer(start: buffer.ptr, count: buffer.len))
+  }
+  #expect(encoded { "Rex".rexEncode(into: &$0) } == [3, 0, 0, 0, 0x52, 0x65, 0x78])
+  #expect(encoded { "é".rexEncode(into: &$0) } == [0xff, 0xff, 0xff, 0xff, 0xe9, 0x00])
+  #expect(encoded { Data([1, 2]).rexEncode(into: &$0) } == [2, 0, 0, 0, 1, 2])
+  #expect(encoded { [Int32(5)].rexEncode(into: &$0) } == [1, 0, 0, 0, 5, 0, 0, 0])
+  #expect(encoded { ["k": true].rexEncode(into: &$0) } == [1, 0, 0, 0, 1, 0, 0, 0, 0x6b, 1])
+}
+
+@Test func aCountLargerThanTheBytesLeftIsAnErrorNotAnAllocation() {
+  let bytes: [UInt8] = [0xff, 0xff, 0xff, 0x7f, 1]
+  var failed = false
+  bytes.withUnsafeBytes { raw in
+    var reader = RexReader(raw.baseAddress, raw.count)
+    do { _ = try [UInt8](rexFrom: &reader) } catch { failed = true }
+  }
+  #expect(failed)
+}

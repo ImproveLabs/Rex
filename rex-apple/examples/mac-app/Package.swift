@@ -1,0 +1,39 @@
+// swift-tools-version: 6.2
+
+import PackageDescription
+
+// An app-shaped Mac build of Rex without Expo: Swift owns `main` (`MacApp`), Rex modules live in the
+// executable and in a separate library target (`MacAppModules`), and a Rust staticlib
+// (`rust/`, crate `mac_app_rust`) calls them through the code that rex-apple-codegen generated from
+// the manifest. `scripts/check-mac-app.mjs` builds the staticlib first, then this package.
+//
+// The staticlib is linked through the C target `MacAppRust`: its header declares the functions Rust
+// exports to Swift, and its linker settings add the library. `unsafeFlags` is fine here because this
+// is a root package; a published package would ship the staticlib as a binary target (XCFramework).
+let rustLibraryDirectory = Context.packageDirectory + "/rust/target/release"
+
+let package = Package(
+  name: "mac-app",
+  platforms: [.macOS(.v15)],
+  dependencies: [
+    .package(name: "rex-apple", path: "../.."),
+  ],
+  targets: [
+    .target(
+      name: "MacAppModules",
+      dependencies: [.product(name: "RexCore", package: "rex-apple")]
+    ),
+    .target(
+      name: "MacAppRust",
+      linkerSettings: [
+        .unsafeFlags(["-L", rustLibraryDirectory]),
+        .linkedLibrary("mac_app_rust"),
+      ]
+    ),
+    .executableTarget(
+      name: "MacApp",
+      dependencies: ["MacAppModules", "MacAppRust", .product(name: "RexCore", package: "rex-apple")]
+    ),
+  ],
+  swiftLanguageModes: [.v6]
+)

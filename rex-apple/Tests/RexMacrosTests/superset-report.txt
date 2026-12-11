@@ -1,0 +1,1 @@
+152 of 152 module sources of Expo's tests expand the same under @RexModule (the JavaScript half and Expo's diagnostics). 136 of them subclass Module; Rex rejects 0 for subclassing Module and 0 for a module class nested in a type.

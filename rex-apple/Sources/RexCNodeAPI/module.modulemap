@@ -1,0 +1,7 @@
+// Node-API's C headers, vendored from Node 26.15.0 (include/node, MIT licensed, see
+// https://github.com/nodejs/node/blob/main/LICENSE). The symbols are resolved at load time from the
+// process that loads the add-on (Bun or Node), hence `-undefined dynamic_lookup` in Package.swift.
+module RexCNodeAPI [system] {
+  header "vendored/node_api.h"
+  export *
+}

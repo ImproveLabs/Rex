@@ -1,0 +1,286 @@
+import Foundation
+@_exported import RexCoreC
+
+// Rex buffers on Apple platforms (DESIGN.md, "Buffers"): memory that Swift and Rust share without copying.
+// The memory is a `rex_buffer` block from RexCoreC (64-aligned, zeroed, reference-counted); this class
+// holds one reference and `rex_apple::RexBuffer` holds others, so the memory lives while either does.
+
+/// A block of memory shared with Rust, by reference: passing it to or returning it from a `@Rex` member
+/// copies nothing, and the receiver keeps its own reference for as long as it holds the value.
+public final class RexBuffer: @unchecked Sendable, RexCodable, CustomStringConvertible {
+  public static let errClosed = "ERR_REX_BUFFER_CLOSED"
+  public static let errLayoutDrift = "ERR_REX_LAYOUT_DRIFT"
+  public static let errTooSmall = "ERR_REX_BUFFER_TOO_SMALL"
+  public static let errMisaligned = "ERR_REX_BUFFER_MISALIGNED"
+  public static let errPhase = "ERR_REX_PHASE"
+
+  /// The block; this object holds one reference to it.
+  public let block: OpaquePointer
+  /// The first byte; 64-aligned, stable for the buffer's life.
+  public let baseAddress: UnsafeMutableRawPointer
+  public let count: Int
+  /// Snapshot commits so far (`RexSnapshot`'s lost-update check).
+  @usableFromInline var commits = 0
+
+  /// A new zeroed buffer of `count` bytes.
+  public convenience init(count: Int) {
+    precondition(count >= 0 && count <= Int(Int32.max), "a RexBuffer holds 0 to 2^31-1 bytes")
+    guard let block = rex_buffer_new(count) else { fatalError("RexBuffer: out of memory for \(count) bytes") }
+    self.init(adopting: block)
+  }
+
+  /// Takes over one reference to `block` (from `rex_buffer_new`, or one that Rust passed with a reference).
+  public init(adopting block: OpaquePointer) {
+    self.block = block
+    self.baseAddress = UnsafeMutableRawPointer(rex_buffer_data(block))
+    self.count = rex_buffer_len(block)
+  }
+
+  deinit {
+    rex_buffer_release(block)
+  }
+
+  /// Retires the buffer on every side: no new view, no hand-over. Views made before keep working; the memory
+  /// stays until the last reference goes.
+  public func close() { rex_buffer_close(block) }
+  public var isClosed: Bool { rex_buffer_is_closed(block) }
+  /// The references held now (Swift's and Rust's).
+  public var holders: Int { Int(rex_buffer_holders(block)) }
+  public var bytes: UnsafeMutableRawBufferPointer { UnsafeMutableRawBufferPointer(start: baseAddress, count: count) }
+  public var description: String { "RexBuffer(\(count) bytes\(isClosed ? ", closed" : ""))" }
+
+  /// Checks that the buffer can hold `layout` (canonical text, `bytes` long, `align`-aligned) at `offset`,
+  /// recording it as the buffer's layout if it has none. Throws `ERR_REX_BUFFER_CLOSED`,
+  /// `ERR_REX_BUFFER_TOO_SMALL`, `ERR_REX_BUFFER_MISALIGNED` or `ERR_REX_LAYOUT_DRIFT` (naming the field).
+  public func bind(layout: String, bytes: Int, align: Int, offset: Int = 0) throws(RexBufferError) {
+    let name = RexLayouts.name(layout)
+    if isClosed { throw RexBufferError(code: Self.errClosed, message: "the buffer is closed; no new \(name) view") }
+    if offset < 0 || offset + bytes > count {
+      throw RexBufferError(code: Self.errTooSmall, message: "layout \(name) needs \(bytes) bytes at \(offset), the buffer has \(count)")
+    }
+    if Int(bitPattern: baseAddress + offset) % align != 0 {
+      throw RexBufferError(code: Self.errMisaligned, message: "layout \(name) needs \(align)-byte alignment")
+    }
+    var recorded: UnsafePointer<CChar>?
+    let status = layout.utf8CString.withUnsafeBufferPointer { text in
+      rex_buffer_record_layout(block, text.baseAddress, text.count - 1, &recorded)
+    }
+    switch status {
+    case 0: return
+    case 1:
+      let other = String(cString: recorded!)
+      throw RexBufferError(code: Self.errLayoutDrift, message: RexLayouts.describeDrift(layout, other, theirs: "Rust or another view") + "; regenerate the views")
+    default: throw RexBufferError(code: Self.errClosed, message: "the buffer is closed; no new \(name) view")
+    }
+  }
+
+  // The codec: a buffer crosses as its block address, carrying one reference that the decoder adopts. A
+  // closed buffer is refused where it is decoded, so no member receives one.
+  public func rexEncode(into writer: inout RexWriter) {
+    rex_buffer_retain(block)
+    writer.writeFixed(UInt64(UInt(bitPattern: block)))
+  }
+
+  public init(rexFrom reader: inout RexReader) throws(RexDecodeError) {
+    let raw = try reader.readFixed(UInt64.self)
+    guard let block = OpaquePointer(bitPattern: UInt(raw)) else { throw RexDecodeError.invalid("a null RexBuffer") }
+    self.block = block
+    self.baseAddress = UnsafeMutableRawPointer(rex_buffer_data(block))
+    self.count = rex_buffer_len(block)
+    if rex_buffer_is_closed(block) {
+      throw RexDecodeError.coded(code: Self.errClosed, message: "the buffer passed is closed")
+    }
+  }
+}
+
+/// An error of a Rex buffer, with the code JavaScript and Rust see.
+public struct RexBufferError: CodedError, Sendable {
+  public let code: String
+  public let message: String
+  public var description: String { message }
+  public init(code: String, message: String) {
+    self.code = code
+    self.message = message
+  }
+}
+
+/// A view that `rex_buffer::codegen` generates from a Rust layout.
+public protocol RexLayoutView {
+  static var bytes: Int { get }
+  static var align: Int { get }
+  static var layout: String { get }
+  init(_ buffer: RexBuffer) throws
+}
+
+/// Layout texts as Rust writes them (`rex_buffer::LayoutDesc::canonical`).
+public enum RexLayouts {
+  public static func name(_ layout: String) -> String {
+    String(layout.prefix { $0 != "(" })
+  }
+
+  private struct Parsed {
+    let name: String
+    let size: String
+    let fields: [(name: String, kind: String, offset: String)]
+  }
+
+  private static func parse(_ text: String) -> [Parsed] {
+    text.split(separator: "+").compactMap { part -> Parsed? in
+      guard let open = part.firstIndex(of: "("), let close = part.firstIndex(of: ")") else { return nil }
+      var body = Substring(part[part.index(after: close)...])
+      if body.hasPrefix("{") { body = body.dropFirst() }
+      if body.hasSuffix("}") { body = body.dropLast() }
+      var fields: [(String, String, String)] = []
+      var depth = 0
+      var current = ""
+      func add() {
+        if let colon = current.firstIndex(of: ":"), let at = current.lastIndex(of: "@"), colon < at {
+          fields.append((String(current[..<colon]), String(current[current.index(after: colon)..<at]), String(current[current.index(after: at)...])))
+        }
+        current = ""
+      }
+      for c in body {
+        switch c {
+        case "[": depth += 1; current.append(c)
+        case "]": depth -= 1; current.append(c)
+        case "," where depth == 0: add()
+        default: current.append(c)
+        }
+      }
+      add()
+      return Parsed(name: String(part[..<open]), size: String(part[part.index(after: open)..<close]), fields: fields)
+    }
+  }
+
+  /// What differs between `ours` and `theirs`, naming the layout and the field, as Rust's `describe_drift` does.
+  public static func describeDrift(_ ours: String, _ theirs: String, theirs side: String) -> String {
+    let mine = parse(ours)
+    let other = parse(theirs)
+    for layout in mine {
+      guard let them = other.first(where: { $0.name == layout.name }) else {
+        return "layout \(layout.name) is not in what \(side) recorded (\(name(theirs)))"
+      }
+      for field in layout.fields {
+        guard let match = them.fields.first(where: { $0.name == field.name }) else {
+          return "layout \(layout.name): field '\(field.name)' is in this view but not on \(side)"
+        }
+        if match.kind != field.kind || match.offset != field.offset {
+          return "layout \(layout.name): field '\(field.name)' is \(field.kind) at \(field.offset) in this view but \(match.kind) at \(match.offset) on \(side)"
+        }
+      }
+      for field in them.fields where !layout.fields.contains(where: { $0.name == field.name }) {
+        return "layout \(layout.name): field '\(field.name)' is on \(side) but not in this view"
+      }
+      if layout.size != them.size {
+        return "layout \(layout.name) is \(layout.size) in this view but \(them.size) on \(side)"
+      }
+      if layout.fields.map(\.name) != them.fields.map(\.name) {
+        return "layout \(layout.name): its fields are in another order on \(side)"
+      }
+    }
+    return "the layouts differ: \(ours) in this view, \(theirs) on \(side)"
+  }
+}
+
+/// A frame-local copy of one record in a `RexBuffer` (DESIGN.md, "Buffers"): `load()` copies the record in
+/// (one copy), the generated `Snapshot` accessors read and write the copy, and `commit()` copies back the fields
+/// Swift writes (not `out`, not `sync`), one copy per run. With `check`, `commit()` enforces the phase rule and
+/// throws `ERR_REX_PHASE` naming the field, as on Android.
+public final class RexSnapshot: @unchecked Sendable {
+  /// Whether new snapshots check the phase rule: on in a debug build of RexCore, off in release (as Android follows
+  /// the app's debuggable flag). Set it before making snapshots to override.
+  #if DEBUG
+  nonisolated(unsafe) public static var checks = true
+  #else
+  nonisolated(unsafe) public static var checks = false
+  #endif
+
+  public let buffer: RexBuffer
+  @usableFromInline let source: UnsafeMutableRawPointer
+  @usableFromInline let bytes: Int
+  /// The copy; 8-aligned, so every field is aligned as in the buffer.
+  public let words: UnsafeMutableRawPointer
+  private let loaded: UnsafeMutableRawPointer?
+  private let layout: String
+  /// (first word, word count) pairs.
+  private let commitRuns: [Int]
+  /// (first word, end word, name index) triples.
+  private let outWords: [Int]
+  private let outNames: [String]
+  public let check: Bool
+  private var seen = -1
+
+  public init(buffer: RexBuffer, at source: UnsafeMutableRawPointer, bytes: Int, layout: String, commitRuns: [Int], outWords: [Int], outNames: [String], check: Bool = RexSnapshot.checks) {
+    self.buffer = buffer
+    self.source = source
+    self.bytes = bytes
+    self.layout = layout
+    self.commitRuns = commitRuns
+    self.outWords = outWords
+    self.outNames = outNames
+    self.check = check
+    let rounded = (bytes + 7) & ~7
+    words = UnsafeMutableRawPointer.allocate(byteCount: Swift.max(rounded, 8), alignment: 8)
+    words.initializeMemory(as: UInt8.self, repeating: 0, count: Swift.max(rounded, 8))
+    if check {
+      let copy = UnsafeMutableRawPointer.allocate(byteCount: Swift.max(rounded, 8), alignment: 8)
+      copy.initializeMemory(as: UInt8.self, repeating: 0, count: Swift.max(rounded, 8))
+      loaded = copy
+    } else {
+      loaded = nil
+    }
+  }
+
+  deinit {
+    words.deallocate()
+    loaded?.deallocate()
+  }
+
+  private var name: String { RexLayouts.name(layout) }
+
+  /// Copies the record in.
+  public func load() throws(RexBufferError) {
+    if buffer.isClosed { throw RexBufferError(code: RexBuffer.errClosed, message: "the buffer behind this \(name) snapshot is closed") }
+    words.copyMemory(from: source, byteCount: bytes)
+    if let loaded {
+      loaded.copyMemory(from: words, byteCount: bytes)
+      seen = buffer.commits
+    }
+  }
+
+  /// Copies the fields Swift writes back.
+  public func commit() throws(RexBufferError) {
+    if buffer.isClosed { throw RexBufferError(code: RexBuffer.errClosed, message: "the buffer behind this \(name) snapshot is closed") }
+    if let loaded { try verify(loaded) }
+    var i = 0
+    while i < commitRuns.count {
+      let start = commitRuns[i] * 4
+      let length = Swift.min(commitRuns[i + 1] * 4, bytes - start)
+      (source + start).copyMemory(from: words + start, byteCount: length)
+      i += 2
+    }
+    buffer.commits += 1
+    if loaded != nil { seen = buffer.commits }
+  }
+
+  private func verify(_ loaded: UnsafeMutableRawPointer) throws(RexBufferError) {
+    func phase(_ message: String) -> RexBufferError { RexBufferError(code: RexBuffer.errPhase, message: message) }
+    if seen < 0 { throw phase("commit() without load() on a snapshot of \(name)") }
+    if buffer.commits != seen { throw phase("another snapshot committed to this \(name) buffer after this one loaded; load() again") }
+    var i = 0
+    while i < outWords.count {
+      let start = outWords[i] * 4
+      let length = Swift.min(outWords[i + 1] * 4, bytes) - start
+      if memcmp(words + start, loaded + start, length) != 0 {
+        throw phase("layout \(name): Swift wrote out field '\(outNames[outWords[i + 2]])', which only Rust writes and commit() never copies back")
+      }
+      if memcmp(source + start, loaded + start, length) != 0 {
+        throw phase("layout \(name): Rust wrote out field '\(outNames[outWords[i + 2]])' while this snapshot was open; load() after the call")
+      }
+      i += 3
+    }
+  }
+
+  @inlinable public func get<T>(_ type: T.Type, at offset: Int) -> T { words.load(fromByteOffset: offset, as: T.self) }
+  @inlinable public func set<T>(_ value: T, at offset: Int) { words.storeBytes(of: value, toByteOffset: offset, as: T.self) }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "rex-spike"
+version = "0.1.0"
+description = "The Rust side of the Expo app spike: a static library that calls the app's Rex modules"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+rex = { path = "../../../../rust/rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../../../../rust/rex-codegen" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

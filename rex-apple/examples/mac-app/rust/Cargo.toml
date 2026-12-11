@@ -1,0 +1,25 @@
+[package]
+name = "mac-app-rust"
+version = "0.1.0"
+description = "The Rust half of the Mac example: a staticlib that calls the Swift Rex modules"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Its own workspace: the example builds apart from `rust/` and keeps its own target directory.
+[workspace]
+
+[lib]
+name = "mac_app_rust"
+crate-type = ["staticlib"]
+
+[dependencies]
+rex = { path = "../../../../rust/rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../../../../rust/rex-codegen" }
+
+[profile.release]
+# Dead stripping works on the final Swift link; these only keep the archive small.
+codegen-units = 1
+lto = false

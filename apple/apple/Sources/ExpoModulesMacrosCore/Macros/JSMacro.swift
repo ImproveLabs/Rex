@@ -443,7 +443,7 @@ private func diagnosePlacement(
   }
   if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers),
     let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
-    classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
+    isModuleClass(classDecl)
   {
     context.diagnose(
       Diagnostic(
@@ -459,7 +459,7 @@ private func diagnosePlacement(
   }
   if let initDecl = declaration.as(InitializerDeclSyntax.self),
     let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
-    classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
+    isModuleClass(classDecl)
   {
     let jsAttribute = initDecl.attributes.firstAttribute(named: "JS") ?? node
     let fixIts =

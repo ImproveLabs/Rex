@@ -11,6 +11,8 @@ enum DetectedMacro: String, Codable, CaseIterable {
   case expoView = "ExpoView"
   case viewProps = "ViewProps"
   case viewState = "ViewState"
+  // Rex: a `@RexModule` class, which autolinking registers through the adapter its expansion names.
+  case rexModule = "RexModule"
 }
 
 /// A single argument passed to a macro, e.g. `"Foo"` or `classes: [Bar.self]`. The label is `nil`

@@ -129,7 +129,7 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
   var warnings: [ScanWarning] = []
   var seenWarnings = Set<ScanWarning>()
 
-  let macros: Set<DetectedMacro> = [.expoModule, .sharedObject, .jsClass, .expoView]
+  let macros: Set<DetectedMacro> = [.expoModule, .sharedObject, .jsClass, .expoView, .rexModule]
   let stats = scanFiles(paths: paths, macros: macros) { source, file in
     let tree = Parser.parse(source: source)
 
@@ -186,6 +186,18 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
         classes.append(scanned)
       case .expoView:
         views.append(scanned)
+      case .rexModule:
+        // Rex: Expo registers the adapter (`RexExpoModule<Class>`), which binds the instance that Rex owns,
+        // so the generated provider lists `Class._RexExpoModule.self`, not the class.
+        modules.append(
+          ScannedClass(
+            name: "\(detection.name)._RexExpoModule",
+            jsName: scanned.jsName,
+            accessLevel: scanned.accessLevel,
+            platforms: scanned.platforms,
+            file: scanned.file
+          )
+        )
       default:
         modules.append(scanned)
       }

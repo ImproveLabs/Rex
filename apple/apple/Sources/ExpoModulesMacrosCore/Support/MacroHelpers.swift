@@ -542,13 +542,20 @@ internal func memberHasJSAttribute(_ decl: DeclSyntaxProtocol) -> Bool {
   return false
 }
 
+/// True when the class is a module: `@ExpoModule`, or Rex's `@RexModule`, which expands `@ExpoModule` and
+/// binds the plain `@JS` members of its class the same way.
+internal func isModuleClass(_ classDecl: ClassDeclSyntax) -> Bool {
+  return classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
+    || classDecl.attributes.firstAttribute(named: "RexModule") != nil  // Rex
+}
+
 /// True when `node` is a class with `@ExpoModule`, `@SharedObject` or `@JSClass`, whose macro binds the
 /// `@JS` members declared in its body.
 internal func isBindingClass(_ node: Syntax?) -> Bool {
   guard let classDecl = node?.as(ClassDeclSyntax.self) else {
     return false
   }
-  return classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
+  return isModuleClass(classDecl)
     || classDecl.attributes.firstAttribute(named: "SharedObject") != nil
     || classDecl.attributes.firstAttribute(named: "JSClass") != nil
 }

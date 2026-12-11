@@ -15,6 +15,8 @@ let package = Package(
     // depend on it get the plugin too. CocoaPods builds keep loading the prebuilt binary. The name
     // differs from the macro target's, because SwiftPM already has a product of that name for it.
     .library(name: "ExpoModulesMacrosPlugin", targets: ["ExpoModulesMacrosPlugin"]),
+    // Rex: the macro implementations, for the Rex macros that delegate to them (`rex-apple/`).
+    .library(name: "ExpoModulesMacrosCore", targets: ["ExpoModulesMacrosCore"]),
     .executable(name: "ExpoModulesMacrosTool", targets: ["ExpoModulesMacrosTool"]),
   ],
   dependencies: [

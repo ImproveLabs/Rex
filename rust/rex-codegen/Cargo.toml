@@ -1,0 +1,11 @@
+[package]
+name = "rex-codegen"
+version = "0.1.0"
+description = "Generates the typed Rust API of Rex modules from their manifests (Expo scan-exports with rex blocks), for Apple and Android"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

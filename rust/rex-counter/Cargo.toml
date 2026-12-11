@@ -1,0 +1,17 @@
+[package]
+name = "rex-counter"
+version = "0.1.0"
+description = "One Rust call site against a module that Swift and Kotlin both declare: only the target differs"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+rex = { path = "../rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../rex-codegen" }
+
+[features]
+# The Android backend on an Apple host, for android/rex-test's desktop JVM.
+jvm = ["rex/jvm"]

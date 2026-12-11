@@ -1,0 +1,22 @@
+[package]
+name = "rex-android-testkit"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `jvm`: the Android backend on any host, so the desktop JVM tests (android/rex-test) load this crate built for macOS.
+rex = { path = "../rex", features = ["jvm"] }
+rex-counter = { path = "../rex-counter", features = ["jvm"] }
+
+[build-dependencies]
+rex-codegen = { path = "../rex-codegen" }
+
+# Its own workspace root: Gradle builds it (android/rex-test, android/rex-device) into its own target directory.
+[workspace]
+
+[profile.release]
+debug = 1

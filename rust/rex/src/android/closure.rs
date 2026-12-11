@@ -1,0 +1,387 @@
+//! Rust closures for function-typed parameters: `@Rex fun onKey(handler: (KeyEvent) -> Boolean)`
+//! takes a [`Closure`], and Kotlin receives the same plain `(KeyEvent) -> Boolean` it receives for a
+//! JavaScript function.
+//!
+//! When Kotlin invokes the lambda, the closure runs inline on that thread: Kotlin writes the
+//! arguments to the thread's binary buffer with the parameter's converters, librex-core calls
+//! [`call`] with them, and the result goes back on the same buffer. No thread hop, no latch.
+//!
+//! Lifetime: Rust holds the [`Closure`]; every Kotlin lambda made from it holds the closure too.
+//! Dropping the `Closure` revokes it: a lambda Kotlin kept then throws `ERR_REX_CLOSURE_DROPPED`
+//! (a call already running finishes first). [`Closure::detach`] hands it to Kotlin instead: it lives
+//! until Kotlin drops the last lambda, collected by the garbage collector. Either way the boxed Rust
+//! closure is dropped exactly once, when nothing can call it any more.
+
+use std::collections::HashMap;
+use std::ffi::{c_void, CString};
+use std::marker::PhantomData;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::task::{Context as TaskContext, Poll, Wake, Waker};
+
+use super::sys::{rex_api, rex_closure, rex_error, REX_PENDING};
+use super::Host;
+use crate::closure::{AsyncCallable, BoxFuture, Callable};
+use crate::codec::{Encode, Reader, Writer};
+use crate::{Args, Error, Result};
+
+/// A Rust closure for a parameter of Kotlin type `(A...) -> R`. See the module docs for its lifetime.
+pub struct Closure<A, R> {
+    api: &'static rex_api,
+    raw: *mut rex_closure,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+unsafe impl<A, R> Send for Closure<A, R> {}
+unsafe impl<A, R> Sync for Closure<A, R> {}
+
+struct Context<F> {
+    api: &'static rex_api,
+    function: F,
+}
+
+/// A fallible closure body: what both constructors box.
+struct Body<A, R>(Box<dyn Fn(A) -> Result<R> + Send + Sync>);
+
+impl<A: Args, R: Encode + 'static> Closure<A, R> {
+    /// A closure from a Rust function of the closure's arguments that can't fail, on the process's host
+    /// (`rex::android::init`). Panics when there is no host yet: use [`Closure::new_in`] with one.
+    pub fn new<F: Callable<A, R>>(function: F) -> Self {
+        Self::new_in(&super::host().unwrap_or_else(|error| panic!("{error}")), function)
+    }
+
+    /// A closure from a Rust function that can fail: its error is what the Kotlin lambda throws.
+    pub fn try_new<F: Callable<A, Result<R>>>(function: F) -> Self {
+        Self::try_new_in(&super::host().unwrap_or_else(|error| panic!("{error}")), function)
+    }
+
+    pub fn new_in<F: Callable<A, R>>(host: &Host, function: F) -> Self {
+        Self::make(host, Body(Box::new(move |args| Ok(function.call_with(args)))))
+    }
+
+    pub fn try_new_in<F: Callable<A, Result<R>>>(host: &Host, function: F) -> Self {
+        Self::make(host, Body(Box::new(move |args| function.call_with(args))))
+    }
+
+    fn make(host: &Host, function: Body<A, R>) -> Self {
+        unsafe extern "C" fn call<A: Args, R: Encode>(
+            ctx: *mut c_void,
+            data: *const u8,
+            len: usize,
+            error: *mut *mut rex_error,
+        ) -> i64 {
+            let context = &*(ctx as *const Context<Body<A, R>>);
+            let api = context.api;
+            let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<R> {
+                // Decoded into owned values before the closure runs: it may call back into Kotlin,
+                // which reuses this buffer.
+                let args = {
+                    let bytes = if len == 0 { &[][..] } else { std::slice::from_raw_parts(data, len) };
+                    A::decode_args(&mut Reader::new(bytes))?
+                };
+                (context.function.0)(args)
+            }));
+            let failure = match outcome {
+                Ok(Ok(result)) => {
+                    let mut capacity = 0usize;
+                    let buffer = (api.buffer)(&mut capacity);
+                    let mut writer = Writer::fixed(buffer, capacity);
+                    result.encode(&mut writer);
+                    if !writer.overflowed() {
+                        return writer.position() as i64;
+                    }
+                    Error::new("ERR_REX_RESULT_TOO_LARGE", "the closure's result does not fit the binary buffer")
+                }
+                Ok(Err(decode)) => decode,
+                Err(panic) => Error::new("ERR_REX_PANIC", crate::panic_message(&*panic)),
+            };
+            let code = CString::new(failure.code.replace('\0', "?")).unwrap();
+            let message = CString::new(failure.message.replace('\0', "?")).unwrap();
+            *error = (api.error_new)(code.as_ptr(), message.as_ptr());
+            -1
+        }
+        unsafe extern "C" fn drop_context<F>(ctx: *mut c_void) {
+            drop(Box::from_raw(ctx as *mut Context<F>));
+        }
+
+        let api = host.api;
+        let ctx = Box::into_raw(Box::new(Context { api, function })) as *mut c_void;
+        let raw = unsafe { (api.closure_new)(ctx, call::<A, R>, drop_context::<Body<A, R>>) };
+        Closure { api, raw, _types: PhantomData }
+    }
+}
+
+impl<A, R> Closure<A, R> {
+    /// Leaves the closure to Kotlin: it stays callable until Kotlin drops the last lambda made from
+    /// it, then it is dropped (on the thread that let go last, such as the collector's).
+    pub fn detach(self) {
+        unsafe { (self.api.closure_release)(self.raw, 0) };
+        std::mem::forget(self);
+    }
+}
+
+impl<A, R> Drop for Closure<A, R> {
+    fn drop(&mut self) {
+        unsafe { (self.api.closure_release)(self.raw, 1) };
+    }
+}
+
+/// What a call argument of a function-typed parameter (shape code `f`) carries: a [`Closure`] or an
+/// [`AsyncClosure`].
+pub trait ClosureArg {
+    fn raw_closure(&self) -> *mut c_void;
+}
+
+impl<A, R> ClosureArg for Closure<A, R> {
+    fn raw_closure(&self) -> *mut c_void {
+        self.raw as *mut c_void
+    }
+}
+
+impl<A, R> ClosureArg for AsyncClosure<A, R> {
+    fn raw_closure(&self) -> *mut c_void {
+        self.raw as *mut c_void
+    }
+}
+
+fn panic_error(panic: Box<dyn std::any::Any + Send>) -> Error {
+    Error::new("ERR_REX_PANIC", crate::panic_message(&*panic))
+}
+
+unsafe fn report(api: &rex_api, error: *mut *mut rex_error, failure: Error) -> i64 {
+    let code = CString::new(failure.code.replace('\0', "?")).unwrap();
+    let message = CString::new(failure.message.replace('\0', "?")).unwrap();
+    *error = (api.error_new)(code.as_ptr(), message.as_ptr());
+    -1
+}
+
+/// A Rust async closure for a parameter of Kotlin type `suspend (A...) -> R` or `(A...) -> Promise<R>`.
+///
+/// When Kotlin invokes the lambda, the closure is called inline and its future is polled once on that
+/// thread. Ready: Kotlin gets the result without suspending. Pending: the future is polled again on
+/// whichever thread wakes it (no executor), and Kotlin resumes when it settles. Cancelling the Kotlin
+/// coroutine drops the future; the future returning [`Error::cancelled`] cancels the coroutine (or
+/// rejects the promise with a `CancellationException`). Lifetime as for [`Closure`]: dropping this
+/// revokes the lambda for new calls, while calls already pending run to the end and settle.
+pub struct AsyncClosure<A, R> {
+    api: &'static rex_api,
+    raw: *mut rex_closure,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+unsafe impl<A, R> Send for AsyncClosure<A, R> {}
+unsafe impl<A, R> Sync for AsyncClosure<A, R> {}
+
+/// A pending call's future, polled where it is woken.
+struct Task<R> {
+    api: &'static rex_api,
+    call: i64,
+    future: Mutex<Option<BoxFuture<R>>>,
+    /// A wake arrived that no poll has seen yet.
+    notified: AtomicBool,
+    cancelled: AtomicBool,
+}
+
+trait Cancel: Send + Sync {
+    fn cancel(&self);
+}
+
+/// Pending async closure calls by the core's call id, for cancellation from Kotlin.
+fn pending() -> &'static Mutex<HashMap<i64, Arc<dyn Cancel>>> {
+    static PENDING: OnceLock<Mutex<HashMap<i64, Arc<dyn Cancel>>>> = OnceLock::new();
+    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Async closure calls still pending: for tests.
+pub fn pending_async_calls() -> usize {
+    pending().lock().unwrap().len()
+}
+
+impl<R: Encode + Send + 'static> Task<R> {
+    /// Polls until the future is pending with no wake left unseen, or ready. Only one thread polls at
+    /// a time: a wake that finds the future being polled leaves a note, and the poller polls again.
+    /// With `inline`, a ready output is returned instead of settled (the first poll, on Kotlin's thread).
+    fn run(self: &Arc<Self>, inline: bool) -> Option<Result<R>> {
+        self.notified.store(true, Ordering::SeqCst);
+        loop {
+            let Ok(mut slot) = self.future.try_lock() else { return None };
+            if !self.notified.swap(false, Ordering::SeqCst) {
+                return None;
+            }
+            if self.cancelled.load(Ordering::SeqCst) {
+                *slot = None;
+                return None;
+            }
+            let Some(future) = slot.as_mut() else { return None };
+            let waker = Waker::from(self.clone());
+            let polled = catch_unwind(AssertUnwindSafe(|| future.as_mut().poll(&mut TaskContext::from_waker(&waker))));
+            let output = match polled {
+                Ok(Poll::Pending) => {
+                    if self.cancelled.load(Ordering::SeqCst) {
+                        *slot = None;
+                        return None;
+                    }
+                    drop(slot);
+                    if self.notified.load(Ordering::SeqCst) {
+                        continue;
+                    }
+                    return None;
+                }
+                Ok(Poll::Ready(output)) => output,
+                Err(panic) => Err(panic_error(panic)),
+            };
+            *slot = None;
+            drop(slot);
+            if self.cancelled.load(Ordering::SeqCst) {
+                return None;
+            }
+            pending().lock().unwrap().remove(&self.call);
+            if inline {
+                return Some(output);
+            }
+            settle(self.api, self.call, output);
+            return None;
+        }
+    }
+}
+
+impl<R: Encode + Send + 'static> Wake for Task<R> {
+    fn wake(self: Arc<Self>) {
+        self.run(false);
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.run(false);
+    }
+}
+
+impl<R: Send + 'static> Cancel for Task<R> {
+    fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+        // Being polled right now: the poller drops it when the poll returns.
+        if let Ok(mut slot) = self.future.try_lock() {
+            *slot = None;
+        }
+    }
+}
+
+/// Hands the outcome of a pending call to Kotlin: any size, encoded into memory of its own.
+fn settle<R: Encode>(api: &rex_api, call: i64, output: Result<R>) {
+    match output {
+        Ok(value) => {
+            let mut scratch = vec![0u8; 512];
+            let mut writer = unsafe { Writer::spilling(scratch.as_mut_ptr(), scratch.len()) };
+            value.encode(&mut writer);
+            let bytes: &[u8] = match writer.spilled() {
+                Some(spilled) => spilled,
+                None => &scratch[..writer.position()],
+            };
+            unsafe { (api.closure_settle)(call, 1, bytes.as_ptr(), bytes.len(), std::ptr::null(), std::ptr::null()) };
+        }
+        Err(failure) => {
+            let code = CString::new(failure.code.replace('\0', "?")).unwrap();
+            let message = CString::new(failure.message.replace('\0', "?")).unwrap();
+            unsafe { (api.closure_settle)(call, 0, std::ptr::null(), 0, code.as_ptr(), message.as_ptr()) };
+        }
+    }
+}
+
+impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
+    /// An async closure from a Rust async function of the closure's arguments, on the process's host
+    /// (`rex::android::init`). Panics when there is no host yet: use [`AsyncClosure::new_in`] with one.
+    pub fn new<F: AsyncCallable<A, R>>(function: F) -> Self {
+        Self::new_in(&super::host().unwrap_or_else(|error| panic!("{error}")), function)
+    }
+
+    pub fn new_in<F: AsyncCallable<A, R>>(host: &Host, function: F) -> Self {
+        unsafe extern "C" fn start<A: Args, R: Encode + Send + 'static, F: AsyncCallable<A, R>>(
+            ctx: *mut c_void,
+            data: *const u8,
+            len: usize,
+            call: i64,
+            error: *mut *mut rex_error,
+        ) -> i64 {
+            let context = &*(ctx as *const Context<F>);
+            let api = context.api;
+            let started = catch_unwind(AssertUnwindSafe(|| -> Result<BoxFuture<R>> {
+                let args = {
+                    let bytes = if len == 0 { &[][..] } else { std::slice::from_raw_parts(data, len) };
+                    A::decode_args(&mut Reader::new(bytes))?
+                };
+                Ok(context.function.start_with(args))
+            }));
+            let future = match started {
+                Ok(Ok(future)) => future,
+                Ok(Err(failure)) => return report(api, error, failure),
+                Err(panic) => return report(api, error, panic_error(panic)),
+            };
+            let task = Arc::new(Task {
+                api,
+                call,
+                future: Mutex::new(Some(future)),
+                notified: AtomicBool::new(false),
+                cancelled: AtomicBool::new(false),
+            });
+            pending().lock().unwrap().insert(call, task.clone());
+            match task.run(true) {
+                None => REX_PENDING,
+                // Ready at the first poll: the result goes back on this thread's buffer, as for a
+                // plain closure, unless it does not fit; then it is settled like a late one.
+                Some(Ok(value)) => {
+                    let mut capacity = 0usize;
+                    let buffer = (api.buffer)(&mut capacity);
+                    let mut writer = Writer::spilling(buffer, capacity);
+                    value.encode(&mut writer);
+                    match writer.spilled() {
+                        None => writer.position() as i64,
+                        Some(spilled) => {
+                            (api.closure_settle)(
+                                call,
+                                1,
+                                spilled.as_ptr(),
+                                spilled.len(),
+                                std::ptr::null(),
+                                std::ptr::null(),
+                            );
+                            REX_PENDING
+                        }
+                    }
+                }
+                // Settled now rather than thrown, so Kotlin maps ERR_REX_CANCELLED the same way either way.
+                Some(Err(failure)) => {
+                    settle::<R>(api, call, Err(failure));
+                    REX_PENDING
+                }
+            }
+        }
+        unsafe extern "C" fn cancel(_: *mut c_void, call: i64) {
+            let task = pending().lock().unwrap().remove(&call);
+            if let Some(task) = task {
+                task.cancel();
+            }
+        }
+        unsafe extern "C" fn drop_context<F>(ctx: *mut c_void) {
+            drop(Box::from_raw(ctx as *mut Context<F>));
+        }
+
+        let api = host.api;
+        let ctx = Box::into_raw(Box::new(Context { api, function })) as *mut c_void;
+        let raw = unsafe { (api.async_closure_new)(ctx, start::<A, R, F>, cancel, drop_context::<F>) };
+        AsyncClosure { api, raw, _types: PhantomData }
+    }
+}
+
+impl<A, R> AsyncClosure<A, R> {
+    /// As [`Closure::detach`].
+    pub fn detach(self) {
+        unsafe { (self.api.closure_release)(self.raw, 0) };
+        std::mem::forget(self);
+    }
+}
+
+impl<A, R> Drop for AsyncClosure<A, R> {
+    fn drop(&mut self) {
+        unsafe { (self.api.closure_release)(self.raw, 1) };
+    }
+}

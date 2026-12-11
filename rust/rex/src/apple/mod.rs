@@ -1,0 +1,342 @@
+//! The Apple backend: the generated Rust API of Swift `@RexModule` classes calls these.
+//!
+//! Each Swift module exports one C symbol, `rex_apple_<Class>_vtable`, returning a [`VTable`]: one C function pointer
+//! per `@Rex` member, in declaration order, and the module's signature string. The generated code binds the vtable
+//! once ([`Module::bind`]), which compares the signature with the one the code was generated from and names the first
+//! member that differs, so a stale binding fails at startup instead of calling a function with the wrong arguments.
+//!
+//! Values cross in Expo's binary format ([`crate::codec`]), except for members whose arguments and result are all
+//! scalars (the `direct` ABI), which the generated code calls with C values.
+
+pub mod buffer;
+mod closures;
+pub use buffer::RexBuffer;
+pub use closures::{set_spawner, AsyncClosure, Closure, Task, REX_DROPPED};
+
+use crate::codec::{decode_all, Decode, Reader, Writer};
+use crate::{Error, ErrorKind, Result};
+use std::ffi::{c_char, c_void, CStr};
+use std::future::Future;
+use std::marker::PhantomData;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
+
+// MARK: - C ABI
+
+/// `rex_buf` of `rex_apple.h`: bytes that Swift allocated with malloc.
+#[repr(C)]
+pub struct RexBuf {
+    pub ptr: *mut u8,
+    pub len: usize,
+    pub cap: usize,
+}
+
+impl RexBuf {
+    pub const fn empty() -> Self {
+        RexBuf { ptr: std::ptr::null_mut(), len: 0, cap: 0 }
+    }
+
+    pub fn as_slice(&self) -> &[u8] {
+        if self.ptr.is_null() {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+        }
+    }
+}
+
+impl Drop for RexBuf {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            unsafe { rex_apple_buf_free(self.ptr) };
+        }
+    }
+}
+
+/// `rex_vtable` of `rex_apple.h`.
+#[repr(C)]
+pub struct VTable {
+    pub abi_version: u32,
+    pub count: u32,
+    pub signature: *const c_char,
+    pub instance: extern "C" fn() -> *const c_void,
+    pub entries: *const *const c_void,
+}
+
+pub const REX_OK: i32 = 0;
+pub const REX_ERROR: i32 = 1;
+pub const REX_CANCELLED: i32 = 2;
+pub const REX_DECODE_ERROR: i32 = 3;
+
+pub type BufferThunk = extern "C" fn(*const c_void, *const u8, usize, *mut RexBuf) -> i32;
+pub type CompleteFn = extern "C" fn(*mut c_void, i32, *const u8, usize);
+pub type AsyncThunk = extern "C" fn(*const c_void, *const u8, usize, *mut c_void, CompleteFn) -> *mut c_void;
+type EventFn = extern "C" fn(*mut c_void, *const u8, usize);
+type DropFn = extern "C" fn(*mut c_void);
+
+extern "C" {
+    fn rex_apple_buf_free(ptr: *mut u8);
+    fn rex_apple_task_cancel(handle: *mut c_void);
+    fn rex_apple_task_release(handle: *mut c_void);
+    fn rex_apple_event_subscribe(
+        instance: *const c_void,
+        name: *const u8,
+        name_len: usize,
+        context: *mut c_void,
+        callback: EventFn,
+        drop: DropFn,
+    ) -> u64;
+    fn rex_apple_event_unsubscribe(instance: *const c_void, token: u64);
+}
+
+/// The error a failed call wrote: its code and message, and the kind its status says.
+fn error_from_status(status: i32, bytes: &[u8]) -> Error {
+    let mut reader = Reader::new(bytes);
+    let code = String::decode(&mut reader).unwrap_or_else(|_| "ERR_UNKNOWN".into());
+    let message = String::decode(&mut reader).unwrap_or_default();
+    let mut error = Error::new(code, message);
+    match status {
+        REX_CANCELLED => error.kind = ErrorKind::Cancelled,
+        REX_DECODE_ERROR => error.kind = ErrorKind::Decode,
+        _ => {}
+    }
+    error
+}
+
+// MARK: - Modules
+
+/// A bound module: the instance that the Swift registry owns and its vtable.
+pub struct Module {
+    vtable: &'static VTable,
+    instance: *const c_void,
+}
+
+// The instance is a Swift class instance that the registry keeps for the process, and every `@Rex`
+// member is callable from any thread.
+unsafe impl Send for Module {}
+unsafe impl Sync for Module {}
+
+impl Module {
+    /// Binds a module: checks its vtable against the signature that the Rust code was generated
+    /// from, then asks the Rex registry for the instance (creating it if this is the first use).
+    ///
+    /// # Safety
+    /// `vtable` must be what a `rex_apple_<Class>_vtable` symbol returned.
+    pub unsafe fn bind(vtable: *const VTable, module: &str, expected: &str) -> Result<Module> {
+        let vtable = &*vtable;
+        let error = |message: String| Error::drift(format!("Rex module '{module}': {message}"));
+        if vtable.abi_version != 1 {
+            return Err(error(format!("ABI version {} (this crate speaks 1)", vtable.abi_version)));
+        }
+        let actual = CStr::from_ptr(vtable.signature).to_string_lossy();
+        if actual != expected {
+            return Err(error(signature_difference(expected, &actual)));
+        }
+        let instance = (vtable.instance)();
+        Ok(Module { vtable, instance })
+    }
+
+    #[inline]
+    pub fn instance(&self) -> *const c_void {
+        self.instance
+    }
+
+    #[inline]
+    pub fn entry(&self, index: usize) -> *const c_void {
+        debug_assert!(index < self.vtable.count as usize);
+        unsafe { *self.vtable.entries.add(index) }
+    }
+
+    /// Calls a buffer thunk with encoded arguments and decodes its result.
+    #[inline]
+    pub fn call<R: Decode>(&self, index: usize, arguments: &Writer) -> Result<R> {
+        let thunk: BufferThunk = unsafe { std::mem::transmute(self.entry(index)) };
+        let mut out = RexBuf::empty();
+        let bytes = arguments.bytes();
+        let status = thunk(self.instance, bytes.as_ptr(), bytes.len(), &mut out);
+        if status != REX_OK {
+            return Err(error_from_status(status, out.as_slice()));
+        }
+        decode_all(out.as_slice())
+    }
+
+    /// Starts an async member. The call starts now, like a JavaScript promise; dropping the future
+    /// before it completes cancels the Swift task.
+    pub fn call_async<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
+        let thunk: AsyncThunk = unsafe { std::mem::transmute(self.entry(index)) };
+        let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
+        let context = Arc::into_raw(shared.clone()) as *mut c_void;
+        let bytes = arguments.bytes();
+        let handle = thunk(self.instance, bytes.as_ptr(), bytes.len(), context, complete);
+        AsyncCall { shared, handle, _result: PhantomData }
+    }
+
+    /// Calls a buffer thunk on the main queue and resolves with its result: the async form of a synchronous
+    /// `@MainActor` member. It runs when the main thread next drains its queue (its run loop, or `dispatch_main`); the
+    /// thunk then finds itself on the main thread. Dropping the future first doesn't stop the call.
+    pub fn call_on_main<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
+        struct Job {
+            thunk: BufferThunk,
+            instance: usize,
+            arguments: Vec<u8>,
+            context: *mut c_void,
+        }
+        extern "C" fn run(job: *mut c_void) {
+            let job = unsafe { Box::from_raw(job as *mut Job) };
+            let mut out = RexBuf::empty();
+            let status =
+                (job.thunk)(job.instance as *const c_void, job.arguments.as_ptr(), job.arguments.len(), &mut out);
+            let bytes = out.as_slice();
+            complete(job.context, status, bytes.as_ptr(), bytes.len());
+        }
+        extern "C" {
+            static _dispatch_main_q: c_void;
+            fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: extern "C" fn(*mut c_void));
+        }
+        let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
+        let job = Box::new(Job {
+            thunk: unsafe { std::mem::transmute::<*const c_void, BufferThunk>(self.entry(index)) },
+            instance: self.instance as usize,
+            arguments: arguments.bytes().to_vec(),
+            context: Arc::into_raw(shared.clone()) as *mut c_void,
+        });
+        unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(job) as *mut c_void, run) };
+        AsyncCall { shared, handle: std::ptr::null_mut(), _result: PhantomData }
+    }
+
+    /// Adds a listener of a Swift `@Event`. It runs on the thread that sends the event, with the payload or the error
+    /// of decoding it; dropping the subscription removes it, and no delivery starts after that.
+    pub fn subscribe<P, F>(&self, event: &str, listener: F) -> Subscription
+    where
+        P: Decode,
+        F: Fn(Result<P>) + Send + Sync + 'static,
+    {
+        let callback: Box<dyn Fn(&[u8]) + Send + Sync> = Box::new(move |bytes: &[u8]| listener(decode_all::<P>(bytes)));
+        let context = Box::into_raw(Box::new(callback)) as *mut c_void;
+        let token = unsafe {
+            rex_apple_event_subscribe(self.instance, event.as_ptr(), event.len(), context, deliver, drop_listener)
+        };
+        Subscription { instance: self.instance, token }
+    }
+}
+
+/// The first member whose signature differs, for the bind error.
+fn signature_difference(expected: &str, actual: &str) -> String {
+    let expected_parts: Vec<&str> = expected.split(';').collect();
+    let actual_parts: Vec<&str> = actual.split(';').collect();
+    for index in 0..expected_parts.len().max(actual_parts.len()) {
+        match (expected_parts.get(index), actual_parts.get(index)) {
+            (Some(e), Some(a)) if e == a => continue,
+            (Some(e), Some(a)) => {
+                return format!(
+                    "the Swift member '{a}' differs from '{e}', which this Rust code was generated from; regenerate the bindings"
+                )
+            }
+            (Some(e), None) => return format!("the Swift module has no member '{e}'; regenerate the bindings"),
+            (None, Some(a)) => return format!("the Swift module has a member '{a}' that this Rust code lacks; regenerate the bindings"),
+            (None, None) => break,
+        }
+    }
+    "the signatures differ".into()
+}
+
+extern "C" fn deliver(context: *mut c_void, ptr: *const u8, len: usize) {
+    let callback = unsafe { &*(context as *const Box<dyn Fn(&[u8]) + Send + Sync>) };
+    let bytes = if ptr.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(ptr, len) } };
+    // A panic must not unwind into Swift.
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(bytes))).is_err() {
+        eprintln!("Rex: an event listener panicked");
+    }
+}
+
+extern "C" fn drop_listener(context: *mut c_void) {
+    drop(unsafe { Box::from_raw(context as *mut Box<dyn Fn(&[u8]) + Send + Sync>) });
+}
+
+/// A listener of a Swift `@Event`. Dropping it removes the listener.
+pub struct Subscription {
+    instance: *const c_void,
+    token: u64,
+}
+
+unsafe impl Send for Subscription {}
+unsafe impl Sync for Subscription {}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        unsafe { rex_apple_event_unsubscribe(self.instance, self.token) };
+    }
+}
+
+// MARK: - Async calls
+
+struct Shared {
+    state: Mutex<State>,
+}
+
+struct State {
+    result: Option<(i32, Vec<u8>)>,
+    waker: Option<Waker>,
+}
+
+extern "C" fn complete(context: *mut c_void, status: i32, ptr: *const u8, len: usize) {
+    let shared = unsafe { Arc::from_raw(context as *const Shared) };
+    let bytes = if ptr.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec() };
+    let waker = {
+        let mut state = shared.state.lock().unwrap();
+        state.result = Some((status, bytes));
+        state.waker.take()
+    };
+    if let Some(waker) = waker {
+        waker.wake();
+    }
+}
+
+/// The future of an async Swift member. Dropping it before it completes cancels the Swift task.
+pub struct AsyncCall<R> {
+    shared: Arc<Shared>,
+    /// The Swift task, or null when the arguments didn't decode and nothing started.
+    handle: *mut c_void,
+    _result: PhantomData<fn() -> R>,
+}
+
+unsafe impl<R> Send for AsyncCall<R> {}
+
+impl<R: Decode> Future for AsyncCall<R> {
+    type Output = Result<R>;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut state = self.shared.state.lock().unwrap();
+        match state.result.take() {
+            Some((REX_OK, bytes)) => Poll::Ready(decode_all(&bytes)),
+            Some((status, bytes)) => Poll::Ready(Err(error_from_status(status, &bytes))),
+            None => {
+                state.waker = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        }
+    }
+}
+
+impl<R> AsyncCall<R> {
+    /// True once Swift has completed the call.
+    pub fn is_complete(&self) -> bool {
+        self.shared.state.lock().unwrap().result.is_some()
+    }
+}
+
+impl<R> Drop for AsyncCall<R> {
+    fn drop(&mut self) {
+        if self.handle.is_null() {
+            return;
+        }
+        let finished = self.shared.state.lock().unwrap().result.is_some();
+        unsafe {
+            if !finished {
+                rex_apple_task_cancel(self.handle);
+            }
+            rex_apple_task_release(self.handle);
+        }
+    }
+}

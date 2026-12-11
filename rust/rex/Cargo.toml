@@ -1,0 +1,14 @@
+[package]
+name = "rex"
+version = "0.1.0"
+description = "Rex from Rust: typed calls into Expo Modules 2.0 Kotlin and Swift modules, with no JavaScript in the process"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[features]
+# The Android (JNI) backend on an Apple host: for tests that run the Kotlin modules on a desktop JVM.
+jvm = []
+
+[dependencies]
+rex-buffer = { path = "../rex-buffer" }

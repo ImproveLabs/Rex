@@ -1,0 +1,29 @@
+[package]
+name = "rex-apple-fixture"
+version = "0.1.0"
+description = "End-to-end tests and benchmarks: Rust calling the Swift RexAppleFixture module"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rex = { path = "../rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../rex-codegen" }
+
+[dev-dependencies]
+futures-executor = "0.3"
+rex-counter = { path = "../rex-counter" }
+
+[[bench]]
+name = "calls"
+harness = false
+
+[[test]]
+name = "main_actor"
+harness = false
+
+[[bench]]
+name = "buffers"
+harness = false

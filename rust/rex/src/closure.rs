@@ -1,0 +1,68 @@
+//! What the closures Rust passes to a module have in common on both backends: their arguments arrive as one tuple,
+//! decoded in order, and a closure is any Rust function of that many arguments.
+//!
+//! A generated method takes `&rex::Closure<(A, B), R>` for a Swift parameter `(A, B) throws -> R` or a Kotlin
+//! parameter `(A, B) -> R`, and `&rex::AsyncClosure<(A, B), R>` for an `async` Swift closure or a Kotlin `suspend`
+//! lambda (or one returning `Promise<R>`). `Closure::new(|a, b| ...)` builds one from a function that can't fail;
+//! `Closure::try_new(|a, b| -> rex::Result<R> ...)` from one that can.
+
+use crate::codec::{Decode, Reader};
+use crate::Result;
+use std::future::Future;
+use std::pin::Pin;
+
+/// The arguments of a closure, decoded in order from what the module wrote.
+pub trait Args: Sized + Send + 'static {
+    fn decode_args(input: &mut Reader<'_>) -> Result<Self>;
+}
+
+/// A future an [`crate::AsyncClosure`] returns. `Err` with [`crate::Error::cancelled`] cancels the module's side.
+pub type BoxFuture<R> = Pin<Box<dyn Future<Output = Result<R>> + Send + 'static>>;
+
+/// A Rust function that can stand for a closure taking `A` (a tuple) and returning `R`.
+pub trait Callable<A, R>: Send + Sync + 'static {
+    fn call_with(&self, args: A) -> R;
+}
+
+/// A Rust async function that can stand for an async closure taking `A` (a tuple) and returning `R`.
+pub trait AsyncCallable<A, R>: Send + Sync + 'static {
+    fn start_with(&self, args: A) -> BoxFuture<R>;
+}
+
+macro_rules! arity {
+    ($($name:ident),*) => {
+        impl<$($name: Decode + Send + 'static),*> Args for ($($name,)*) {
+            #[allow(unused_variables)]
+            fn decode_args(input: &mut Reader<'_>) -> Result<Self> {
+                Ok(($($name::decode(input)?,)*))
+            }
+        }
+        impl<F, R, $($name),*> Callable<($($name,)*), R> for F
+        where
+            F: Fn($($name),*) -> R + Send + Sync + 'static,
+        {
+            #[allow(non_snake_case)]
+            fn call_with(&self, ($($name,)*): ($($name,)*)) -> R {
+                self($($name),*)
+            }
+        }
+        impl<F, Fut, R, $($name),*> AsyncCallable<($($name,)*), R> for F
+        where
+            F: Fn($($name),*) -> Fut + Send + Sync + 'static,
+            Fut: Future<Output = Result<R>> + Send + 'static,
+        {
+            #[allow(non_snake_case)]
+            fn start_with(&self, ($($name,)*): ($($name,)*)) -> BoxFuture<R> {
+                Box::pin(self($($name),*))
+            }
+        }
+    };
+}
+
+arity!();
+arity!(A1);
+arity!(A1, A2);
+arity!(A1, A2, A3);
+arity!(A1, A2, A3, A4);
+arity!(A1, A2, A3, A4, A5);
+arity!(A1, A2, A3, A4, A5, A6);

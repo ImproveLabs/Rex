@@ -1,0 +1,9 @@
+[package]
+name = "rex-buffer"
+version = "0.1.0"
+edition = "2021"
+description = "Rex buffers: typed, zero-copy views of memory that Kotlin or Swift and Rust share, and the layouts they are generated from"
+license = "MIT"
+
+[dependencies]
+

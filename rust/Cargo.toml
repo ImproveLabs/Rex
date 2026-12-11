@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["rex", "rex-buffer", "rex-codegen", "rex-apple-fixture", "rex-counter"]
+# Its own workspace root: it builds `rex` with the `jvm` feature (the Android backend on a desktop JVM), which would
+# otherwise switch the Apple fixture in this workspace to that backend too.
+exclude = ["rex-android-testkit"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+publish = false

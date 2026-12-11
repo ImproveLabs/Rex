@@ -1,0 +1,1281 @@
+//! Writes the typed Rust API of Rex modules from their manifests (`model.rs`): one struct per module with one method
+//! per `@Rex` member, and one Rust type per record, enum and union. Give it the Apple manifest (`rex-apple-scan`), the
+//! Android manifest (Android's compiler plugin), or both: a module on both platforms becomes one struct whose
+//! methods call Swift on Apple targets and Kotlin elsewhere, so the same call site compiles for both. A member that
+//! only one platform has is generated inside that platform's `rex::on_apple!`/`rex::on_android!` block, and a member
+//! that the two platforms declare differently fails generation, naming both (see [`canonical`]).
+//!
+//! The API, on both platforms:
+//!
+//! - The struct is named by the module's JavaScript name; `Module::get()` binds it once (`try_get()` returns the
+//!   error), checking it against what the code was generated from. Android also has `bind(&Host)` and `bind_as`.
+//! - Methods are the snake case of the JavaScript name. Every call returns `rex::Result<T>`; an async member
+//!   returns a `rex::AsyncCall<T>` future that has already started (dropping it cancels the call).
+//! - A property is a getter `x()` and, where the module has a setter, `set_x(value)`.
+//! - An event is `on_<name>(|payload: rex::Result<P>| ..) -> rex::Result<rex::Subscription>`.
+//! - Scalars and enums go by value; strings as `&str`, lists as `&[T]`, everything else by reference.
+//! - Closure parameters are `&rex::Closure<(A, B), R>` or `&rex::AsyncClosure<(A, B), R>`.
+
+pub mod model;
+
+use model::{Binding, Enum, Event, Field, Function, Manifest, Module, Platform, Property, Record, Ty, Union};
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+
+/// The Rust API of every module in the manifests (one JSON document per platform).
+pub fn generate(manifests: &[&str]) -> Result<String, String> {
+    generate_modules(manifests, None)
+}
+
+/// The Rust API of the named modules (by JavaScript name) and the types they use: for a crate that calls a few modules
+/// of a larger manifest, such as one shared by both platforms.
+pub fn generate_modules(manifests: &[&str], only: Option<&[&str]>) -> Result<String, String> {
+    let mut manifests = manifests.iter().map(|json| model::read(json)).collect::<Result<Vec<_>, _>>()?;
+    if let Some(only) = only {
+        for manifest in &mut manifests {
+            restrict(manifest, only);
+        }
+        for name in only {
+            if !manifests.iter().any(|m| m.modules.iter().any(|module| module.js_name == *name)) {
+                return Err(format!("no module '{name}' in the manifests"));
+            }
+        }
+    }
+    let mut seen = Vec::new();
+    for manifest in &manifests {
+        if seen.contains(&manifest.platform) {
+            return Err(format!("two {} manifests: merge them into one", manifest.platform));
+        }
+        seen.push(manifest.platform);
+    }
+    Generator::new(&manifests)?.generate()
+}
+
+/// Writes `path` when it differs from what the manifests generate, or with `check`, fails instead. Returns whether
+/// the file changed.
+pub fn sync(manifests: &[&str], path: &std::path::Path, check: bool) -> Result<bool, String> {
+    write_generated(generate(manifests)?, path, check)
+}
+
+/// Writes generated code to `path` when it differs, or with `check`, fails instead. Returns whether the file changed.
+pub fn write_generated(generated: String, path: &std::path::Path, check: bool) -> Result<bool, String> {
+    let current = std::fs::read_to_string(path).unwrap_or_default();
+    if current == generated {
+        return Ok(false);
+    }
+    if check {
+        return Err(format!("{} is out of date with the module source: regenerate it (rex-codegen)", path.display()));
+    }
+    std::fs::write(path, generated).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(true)
+}
+
+/// Where a declaration exists.
+#[derive(Clone, Copy, PartialEq)]
+enum On {
+    Both,
+    Only(Platform),
+}
+
+impl On {
+    fn of(platforms: &[Platform]) -> On {
+        if platforms.len() > 1 {
+            On::Both
+        } else {
+            On::Only(platforms[0])
+        }
+    }
+}
+
+struct Generator<'a> {
+    manifests: &'a [Manifest],
+    records: BTreeMap<String, (&'a Record, Vec<Platform>)>,
+    enums: BTreeMap<String, (&'a Enum, Vec<Platform>)>,
+    unions: BTreeMap<String, (&'a Union, Vec<Platform>)>,
+    /// Each platform's records, for the canonical text.
+    by_platform: HashMap<Platform, &'a Manifest>,
+}
+
+impl<'a> Generator<'a> {
+    fn new(manifests: &'a [Manifest]) -> Result<Self, String> {
+        let mut generator = Generator {
+            manifests,
+            records: BTreeMap::new(),
+            enums: BTreeMap::new(),
+            unions: BTreeMap::new(),
+            by_platform: manifests.iter().map(|m| (m.platform, m)).collect(),
+        };
+        // Records, enums and unions with one name on both platforms must cross alike.
+        for manifest in manifests {
+            for record in &manifest.records {
+                generator.records.entry(record.name.clone()).or_insert((record, vec![])).1.push(manifest.platform);
+            }
+            for enumeration in &manifest.enums {
+                generator
+                    .enums
+                    .entry(enumeration.name.clone())
+                    .or_insert((enumeration, vec![]))
+                    .1
+                    .push(manifest.platform);
+            }
+            for union in &manifest.unions {
+                generator.unions.entry(union.name.clone()).or_insert((union, vec![])).1.push(manifest.platform);
+            }
+        }
+        for (name, (_, platforms)) in generator.records.iter().filter(|(_, (_, p))| p.len() > 1) {
+            generator.same(&Ty::Record(name.clone()), platforms, &format!("record {name}"))?;
+        }
+        for (name, (_, platforms)) in generator.enums.iter().filter(|(_, (_, p))| p.len() > 1) {
+            generator.same(&Ty::Enum(name.clone()), platforms, &format!("enum {name}"))?;
+        }
+        for (name, (_, platforms)) in generator.unions.iter().filter(|(_, (_, p))| p.len() > 1) {
+            generator.same(&Ty::Union(name.clone()), platforms, &format!("union {name}"))?;
+        }
+        Ok(generator)
+    }
+
+    /// Fails unless `ty` reads the same on every platform.
+    fn same(&self, ty: &Ty, platforms: &[Platform], what: &str) -> Result<(), String> {
+        let texts: Vec<(Platform, String)> =
+            platforms.iter().map(|p| (*p, canonical(ty, self.by_platform[p]))).collect();
+        if texts.iter().all(|(_, t)| *t == texts[0].1) {
+            return Ok(());
+        }
+        Err(format!(
+            "{what} differs between the platforms: {}",
+            texts.iter().map(|(p, t)| format!("{} {t}", p.language())).collect::<Vec<_>>().join(", ")
+        ))
+    }
+
+    fn generate(&self) -> Result<String, String> {
+        let mut out = String::new();
+        let sources: Vec<String> = self.manifests.iter().map(|m| format!("the {} manifest", m.platform)).collect();
+        writeln!(
+            out,
+            "// @generated by rex-codegen from {}. Do not edit: change the module and generate again.",
+            sources.join(" and ")
+        )
+        .unwrap();
+        writeln!(out, "// Include it in a module that allows what generated code does: #[allow(dead_code, unused, non_snake_case, clippy::all)].").unwrap();
+        // Its layout is the generator's: `cargo fmt` leaves it alone, so the byte-for-byte check in `sync` holds.
+        writeln!(out, "#![cfg_attr(rustfmt, rustfmt::skip)]").unwrap();
+
+        for (record, platforms) in self.records.values() {
+            self.gated(&mut out, On::of(platforms), |out| self.record(out, record, platforms[0]))?;
+        }
+        for (enumeration, platforms) in self.enums.values() {
+            self.gated(&mut out, On::of(platforms), |out| self.enumeration(out, enumeration))?;
+        }
+        for (union, platforms) in self.unions.values() {
+            self.gated(&mut out, On::of(platforms), |out| self.union(out, union))?;
+        }
+
+        // Modules by JavaScript name, with each platform's declaration.
+        let mut modules: BTreeMap<&str, Vec<(Platform, &Module)>> = BTreeMap::new();
+        for manifest in self.manifests {
+            for module in &manifest.modules {
+                modules.entry(module.js_name.as_str()).or_default().push((manifest.platform, module));
+            }
+        }
+        for sides in modules.values() {
+            self.module(&mut out, sides)?;
+        }
+
+        writeln!(out, "\n/// The modules of the manifests, which `bind_all` binds.").unwrap();
+        let names: Vec<String> = modules.keys().map(|name| format!("{name:?}")).collect();
+        writeln!(out, "pub const MODULES: &[&str] = &[{}];", names.join(", ")).unwrap();
+        writeln!(out, "\n/// Binds every module of this platform once (creating its instance), checking each against these bindings.").unwrap();
+        writeln!(out, "pub fn bind_all() -> rex::Result<()> {{").unwrap();
+        for (name, sides) in &modules {
+            let platforms: Vec<Platform> = sides.iter().map(|(p, _)| *p).collect();
+            match On::of(&platforms) {
+                On::Both => writeln!(out, "    {}::try_get()?;", rust_type_name(name)).unwrap(),
+                On::Only(platform) => {
+                    writeln!(out, "    {} {{ {}::try_get()?; }}", platform.gate(), rust_type_name(name)).unwrap()
+                }
+            }
+        }
+        writeln!(out, "    Ok(())\n}}").unwrap();
+        Ok(out)
+    }
+
+    /// Writes items, inside the platform's gate when only one platform has them.
+    fn gated(
+        &self,
+        out: &mut String,
+        on: On,
+        write: impl FnOnce(&mut String) -> Result<(), String>,
+    ) -> Result<(), String> {
+        match on {
+            On::Both => write(out),
+            On::Only(platform) => {
+                let mut inner = String::new();
+                write(&mut inner)?;
+                writeln!(out, "\n{} {{{}}}", platform.gate(), indent(&inner)).unwrap();
+                Ok(())
+            }
+        }
+    }
+
+    // MARK: Types
+
+    fn record(&self, out: &mut String, record: &Record, platform: Platform) -> Result<(), String> {
+        let name = rust_type_name(&record.name);
+        let types: Vec<String> = record
+            .fields
+            .iter()
+            .map(|f| self.field_type(f))
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("{name}: {e}"))?;
+        let default = record.fields.iter().all(|f| f.optional_on_wire || self.has_default(&f.ty));
+        writeln!(out, "\n/// {} record `{}`.", platform.language(), record.file.as_deref().unwrap_or(&record.name))
+            .unwrap();
+        writeln!(out, "#[derive(Debug, Clone, PartialEq{})]", if default { ", Default" } else { "" }).unwrap();
+        writeln!(out, "pub struct {name} {{").unwrap();
+        for (field, ty) in record.fields.iter().zip(&types) {
+            writeln!(out, "    pub {}: {ty},", snake(&field.name)).unwrap();
+        }
+        writeln!(out, "}}\n\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{").unwrap();
+        for field in &record.fields {
+            writeln!(out, "        rex::Encode::encode(&self.{}, out);", snake(&field.name)).unwrap();
+        }
+        writeln!(out, "    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        Ok({name} {{").unwrap();
+        for field in &record.fields {
+            writeln!(out, "            {}: rex::Decode::decode(input)?,", snake(&field.name)).unwrap();
+        }
+        writeln!(out, "        }})\n    }}\n}}").unwrap();
+        Ok(())
+    }
+
+    fn field_type(&self, field: &Field) -> Result<String, String> {
+        let ty = owned(&field.ty)?;
+        Ok(if field.optional_on_wire { format!("Option<{ty}>") } else { ty })
+    }
+
+    fn has_default(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Record(name) => self
+                .records
+                .get(name)
+                .is_some_and(|(record, _)| record.fields.iter().all(|f| f.optional_on_wire || self.has_default(&f.ty))),
+            Ty::Enum(_) | Ty::Union(_) | Ty::Buffer | Ty::Activity | Ty::Function { .. } => false,
+            _ => true,
+        }
+    }
+
+    fn enumeration(&self, out: &mut String, enumeration: &Enum) -> Result<(), String> {
+        let name = rust_type_name(&enumeration.name);
+        let (raw_type, read, literal): (&str, &str, fn(&str) -> String) = match &enumeration.raw {
+            Ty::String => ("&'static str", "String", |raw| format!("{raw:?}")),
+            Ty::I32 => ("i32", "i32", |raw| raw.to_string()),
+            Ty::I64 => ("i64", "i64", |raw| raw.to_string()),
+            other => return Err(format!("{name}: an enum's raw values cross as String, Int or Long, not {other:?}")),
+        };
+        writeln!(out, "\n/// Enum `{}`, crossing as its raw value.", enumeration.name).unwrap();
+        writeln!(out, "#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub enum {name} {{").unwrap();
+        for (case, _) in &enumeration.cases {
+            writeln!(out, "    {},", pascal(case)).unwrap();
+        }
+        writeln!(out, "}}\n\nimpl {name} {{\n    pub fn raw_value(self) -> {raw_type} {{\n        match self {{")
+            .unwrap();
+        for (case, raw) in &enumeration.cases {
+            writeln!(out, "            {name}::{} => {},", pascal(case), literal(raw)).unwrap();
+        }
+        writeln!(out, "        }}\n    }}\n}}").unwrap();
+        writeln!(out, "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n        rex::Encode::encode(&self.raw_value(), out)\n    }}\n}}").unwrap();
+        let matched = if read == "String" { "raw.as_str()" } else { "raw" };
+        writeln!(out, "\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        let raw = <{read} as rex::Decode>::decode(input)?;\n        match {matched} {{").unwrap();
+        for (case, raw) in &enumeration.cases {
+            writeln!(out, "            {} => Ok({name}::{}),", literal(raw), pascal(case)).unwrap();
+        }
+        writeln!(out, "            other => Err(rex::Error::new(\"ERR_REX_DECODE\", format!(\"'{{other}}' is not a {name}\"))),\n        }}\n    }}\n}}").unwrap();
+        Ok(())
+    }
+
+    fn union(&self, out: &mut String, union: &Union) -> Result<(), String> {
+        let name = rust_type_name(&union.name);
+        writeln!(out, "\n/// Union `{}`: an i32 member index, then that member's value.", union.name).unwrap();
+        writeln!(out, "#[derive(Debug, Clone, PartialEq)]\npub enum {name} {{").unwrap();
+        for (member, ty) in &union.members {
+            match ty {
+                Some(ty) => writeln!(out, "    {}({}),", pascal(member), owned(ty)?).unwrap(),
+                None => writeln!(out, "    {},", pascal(member)).unwrap(),
+            }
+        }
+        writeln!(out, "}}\n\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n        match self {{").unwrap();
+        for (index, (member, ty)) in union.members.iter().enumerate() {
+            match ty {
+                Some(_) => writeln!(out, "            {name}::{}(value) => {{\n                out.put_i32({index});\n                rex::Encode::encode(value, out)\n            }}", pascal(member)).unwrap(),
+                None => writeln!(out, "            {name}::{} => out.put_i32({index}),", pascal(member)).unwrap(),
+            }
+        }
+        writeln!(out, "        }}\n    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        match input.i32()? {{").unwrap();
+        for (index, (member, ty)) in union.members.iter().enumerate() {
+            match ty {
+                Some(_) => {
+                    writeln!(out, "            {index} => Ok({name}::{}(rex::Decode::decode(input)?)),", pascal(member))
+                        .unwrap()
+                }
+                None => writeln!(out, "            {index} => Ok({name}::{}),", pascal(member)).unwrap(),
+            }
+        }
+        writeln!(out, "            other => Err(rex::Error::new(\"ERR_REX_DECODE\", format!(\"{{other}} is not a {name} member\"))),\n        }}\n    }}\n}}").unwrap();
+        Ok(())
+    }
+
+    // MARK: Modules
+
+    fn module(&self, out: &mut String, sides: &[(Platform, &Module)]) -> Result<(), String> {
+        let js_name = &sides[0].1.js_name;
+        let name = rust_type_name(js_name);
+        let platforms: Vec<Platform> = sides.iter().map(|(p, _)| *p).collect();
+        let apple = sides.iter().find(|(p, _)| *p == Platform::Apple).map(|(_, m)| *m);
+        let android = sides.iter().find(|(p, _)| *p == Platform::Android).map(|(_, m)| *m);
+        let on = On::of(&platforms);
+
+        // The struct, and how each platform binds it.
+        let mut declaration = String::new();
+        let classes: Vec<String> =
+            sides.iter().map(|(p, m)| format!("{} `{}`", p.language(), m.file.as_deref().unwrap_or(&m.name))).collect();
+        writeln!(declaration, "\n/// Module `{js_name}`: {}.", classes.join(", ")).unwrap();
+        let java_script_only: Vec<&str> =
+            sides.iter().flat_map(|(_, m)| m.java_script_only.iter().map(String::as_str)).collect();
+        if !java_script_only.is_empty() {
+            writeln!(declaration, "/// JavaScript only (`@JS`), so not here: {}.", java_script_only.join(", "))
+                .unwrap();
+        }
+        writeln!(declaration, "pub struct {name} {{\n    inner: {name}Inner,\n}}").unwrap();
+        writeln!(declaration, "\nimpl {name} {{\n    pub const NAME: &'static str = {js_name:?};").unwrap();
+        writeln!(
+            declaration,
+            "\n    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again\n    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no\n    /// `RexHost` is started; `try_get` returns the error instead.\n    pub fn get() -> rex::Bound<{name}> {{\n        match Self::try_get() {{\n            Ok(module) => module,\n            Err(error) => panic!(\"{{error}}\"),\n        }}\n    }}\n}}"
+        )
+        .unwrap();
+        if let Some(module) = apple {
+            let mut inner = String::new();
+            self.apple_binding(&mut inner, &name, module);
+            if on == On::Both {
+                writeln!(declaration, "\nrex::on_apple! {{{}}}", indent(&inner)).unwrap();
+            } else {
+                declaration.push_str(&inner);
+            }
+        }
+        if let Some(module) = android {
+            let mut inner = String::new();
+            self.android_binding(&mut inner, &name, module);
+            if on == On::Both {
+                writeln!(declaration, "\nrex::on_android! {{{}}}", indent(&inner)).unwrap();
+            } else {
+                declaration.push_str(&inner);
+            }
+        }
+        self.gated(out, on, |out| {
+            out.push_str(&declaration);
+            Ok(())
+        })?;
+
+        // Members, by JavaScript name, in the order the first platform declares them.
+        let mut functions: Vec<(&str, Vec<(Platform, &Function)>)> = Vec::new();
+        let mut properties: Vec<(&str, Vec<(Platform, &Property)>)> = Vec::new();
+        let mut events: Vec<(&str, Vec<(Platform, &Event)>)> = Vec::new();
+        for (platform, module) in sides {
+            for f in &module.functions {
+                push(&mut functions, &f.js_name, (*platform, f));
+            }
+            for p in &module.properties {
+                push(&mut properties, &p.js_name, (*platform, p));
+            }
+            for e in &module.events {
+                push(&mut events, &e.js_name, (*platform, e));
+            }
+        }
+
+        let mut shared = String::new();
+        let mut only: HashMap<Platform, String> = HashMap::new();
+        for (js, members) in &functions {
+            let mut text = String::new();
+            self.function(&mut text, &name, members).map_err(|e| format!("{js_name}.{js}: {e}"))?;
+            place(&mut shared, &mut only, members.iter().map(|(p, _)| *p).collect(), on, text);
+        }
+        for (js, members) in &properties {
+            // The getter where both have one; a setter only where the platform has it.
+            let getters: Vec<(Platform, &Property)> = members.clone();
+            let mut text = String::new();
+            self.getter(&mut text, &getters).map_err(|e| format!("{js_name}.{js}: {e}"))?;
+            place(&mut shared, &mut only, getters.iter().map(|(p, _)| *p).collect(), on, text);
+            let setters: Vec<(Platform, &Property)> =
+                members.iter().filter(|(_, p)| p.setter.is_some()).cloned().collect();
+            if !setters.is_empty() {
+                let mut text = String::new();
+                self.setter(&mut text, &setters).map_err(|e| format!("{js_name}.{js}: {e}"))?;
+                place(&mut shared, &mut only, setters.iter().map(|(p, _)| *p).collect(), on, text);
+            }
+        }
+        for (js, members) in &events {
+            let mut text = String::new();
+            self.event(&mut text, members).map_err(|e| format!("{js_name}.{js}: {e}"))?;
+            place(&mut shared, &mut only, members.iter().map(|(p, _)| *p).collect(), on, text);
+        }
+
+        let mut members = String::new();
+        if !shared.is_empty() {
+            writeln!(members, "\nimpl {name} {{{shared}}}").unwrap();
+        }
+        for platform in [Platform::Apple, Platform::Android] {
+            if let Some(text) = only.get(&platform) {
+                writeln!(members, "\n{} {{\n    impl {name} {{{}    }}\n}}", platform.gate(), indent(text)).unwrap();
+            }
+        }
+        self.gated(out, on, |out| {
+            out.push_str(&members);
+            Ok(())
+        })
+    }
+
+    fn apple_binding(&self, out: &mut String, name: &str, module: &Module) {
+        let apple = module.apple.as_ref().expect("an Apple module has its vtable");
+        writeln!(out, "\nextern \"C\" {{\n    fn {}() -> *const rex::apple::VTable;\n}}", apple.symbol).unwrap();
+        writeln!(out, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    module: rex::apple::Module,\n}}").unwrap();
+        writeln!(out, "\nimpl {name} {{").unwrap();
+        writeln!(out, "    /// The Swift module's signature, which the vtable must report (the drift check).").unwrap();
+        writeln!(out, "    pub const SIGNATURE: &'static str = {:?};", apple.signature).unwrap();
+        writeln!(
+            out,
+            r#"
+    pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
+        static MODULE: std::sync::OnceLock<rex::Result<{name}>> = std::sync::OnceLock::new();
+        MODULE
+            .get_or_init(|| unsafe {{
+                rex::apple::Module::bind({symbol}(), Self::NAME, Self::SIGNATURE).map(|module| {name} {{ inner: {name}Inner {{ module }} }})
+            }})
+            .as_ref()
+            .map_err(Clone::clone)
+    }}
+
+    /// The bound Swift module, for the runtime's generic calls.
+    pub fn raw(&self) -> &rex::apple::Module {{
+        &self.inner.module
+    }}
+}}"#,
+            symbol = apple.symbol
+        )
+        .unwrap();
+    }
+
+    fn android_binding(&self, out: &mut String, name: &str, module: &Module) {
+        writeln!(out, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    module: rex::android::Module,").unwrap();
+        for f in &module.functions {
+            writeln!(out, "    {}: rex::android::Function,", field_name(&f.js_name)).unwrap();
+        }
+        for p in &module.properties {
+            writeln!(out, "    get_{}: rex::android::Function,", snake_bare(&p.js_name)).unwrap();
+            if p.setter.is_some() {
+                writeln!(out, "    set_{}: rex::android::Function,", snake_bare(&p.js_name)).unwrap();
+            }
+        }
+        writeln!(out, "}}\n\nimpl {name} {{").unwrap();
+        writeln!(out, "    /// What every member was generated against: (kind, name, `shape#fingerprint`).").unwrap();
+        writeln!(out, "    pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[")
+            .unwrap();
+        for f in &module.functions {
+            writeln!(out, "        (rex::android::Kind::Function, {:?}, {:?}),", f.js_name, f.binding.android())
+                .unwrap();
+        }
+        for p in &module.properties {
+            writeln!(out, "        (rex::android::Kind::Getter, {:?}, {:?}),", p.js_name, p.getter.android()).unwrap();
+            if let Some(setter) = &p.setter {
+                writeln!(out, "        (rex::android::Kind::Setter, {:?}, {:?}),", p.js_name, setter.android())
+                    .unwrap();
+            }
+        }
+        writeln!(out, "    ];\n\n    /// What every event payload was generated against: (event, fingerprint).")
+            .unwrap();
+        writeln!(out, "    pub const EVENTS: &'static [(&'static str, &'static str)] = &[").unwrap();
+        for e in &module.events {
+            writeln!(out, "        ({:?}, {:?}),", e.js_name, e.binding.fingerprint.as_deref().unwrap_or("")).unwrap();
+        }
+        writeln!(out, "    ];").unwrap();
+        writeln!(
+            out,
+            r#"
+    /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
+    /// Fails while no `RexHost` is started.
+    pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
+        static MODULE: rex::android::HostCache<{name}> = rex::android::HostCache::new();
+        MODULE.get(Self::bind)
+    }}
+
+    pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {{
+        Self::bind_as(host, Self::NAME)
+    }}
+
+    /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
+    pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {{
+        let module = host.module(name)?;
+        Ok({name} {{
+            inner: {name}Inner {{"#
+        )
+        .unwrap();
+        for f in &module.functions {
+            writeln!(
+                out,
+                "                {}: module.bind(rex::android::Kind::Function, {:?}, {:?})?,",
+                field_name(&f.js_name),
+                f.js_name,
+                f.binding.android()
+            )
+            .unwrap();
+        }
+        for p in &module.properties {
+            writeln!(
+                out,
+                "                get_{}: module.bind(rex::android::Kind::Getter, {:?}, {:?})?,",
+                snake_bare(&p.js_name),
+                p.js_name,
+                p.getter.android()
+            )
+            .unwrap();
+            if let Some(setter) = &p.setter {
+                writeln!(
+                    out,
+                    "                set_{}: module.bind(rex::android::Kind::Setter, {:?}, {:?})?,",
+                    snake_bare(&p.js_name),
+                    p.js_name,
+                    setter.android()
+                )
+                .unwrap();
+            }
+        }
+        writeln!(out, "                module,\n            }},\n        }})\n    }}").unwrap();
+        writeln!(out, "\n    /// The bound Kotlin module, for the runtime's generic calls.\n    pub fn raw(&self) -> &rex::android::Module {{\n        &self.inner.module\n    }}\n}}").unwrap();
+    }
+
+    /// The method of a function, with each platform's body.
+    fn function(&self, out: &mut String, _module: &str, members: &[(Platform, &Function)]) -> Result<(), String> {
+        let (first_platform, first) = members[0];
+        if members.len() > 1 {
+            let texts: Vec<(Platform, String)> =
+                members.iter().map(|(p, f)| (*p, function_canonical(f, self.by_platform[p]))).collect();
+            if texts.iter().any(|(_, t)| *t != texts[0].1) {
+                return Err(format!(
+                    "declared differently: {}",
+                    texts.iter().map(|(p, t)| format!("{} {t}", p.language())).collect::<Vec<_>>().join(", ")
+                ));
+            }
+            if members.iter().any(|(_, f)| f.is_async != first.is_async) {
+                return Err("async on one platform and not on the other".into());
+            }
+        }
+        let method = snake(&first.js_name);
+        let parameters = first
+            .parameters
+            .iter()
+            .map(|p| Ok(format!(", {}: {}", snake(&p.name), parameter(&p.ty)?)))
+            .collect::<Result<String, String>>()?;
+        let result = owned(&first.returns)?;
+        // A synchronous `@MainActor` Swift member: Rust's natural form is async (the call runs on the main queue and
+        // works from any thread), and `<name>_now` calls it in place, which succeeds only on the main thread.
+        if let [(Platform::Apple, function)] = members {
+            if !function.is_async && function.binding.isolation.as_deref() == Some("MainActor") {
+                let index = function.binding.index.ok_or("no vtable index in the Apple manifest")?;
+                let mut encode = String::from("        let mut arguments = rex::Writer::new();\n");
+                for p in &function.parameters {
+                    writeln!(encode, "        rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
+                }
+                writeln!(out, "\n    /// `{}`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it", first.js_name).unwrap();
+                writeln!(out, "    /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.").unwrap();
+                writeln!(out, "    pub fn {method}(&self{parameters}) -> rex::AsyncCall<{result}> {{\n{encode}        self.inner.module.call_on_main({index}, &arguments)\n    }}").unwrap();
+                writeln!(out, "\n    /// `{}` in place, on this thread: only on the main thread, else `ERR_REX_NOT_MAIN_THREAD` naming it.", first.js_name).unwrap();
+                writeln!(out, "    pub fn {method}_now(&self{parameters}) -> rex::Result<{result}> {{\n{encode}        self.inner.module.call({index}, &arguments)\n    }}").unwrap();
+                return Ok(());
+            }
+        }
+        let returns =
+            if first.is_async { format!("rex::AsyncCall<{result}>") } else { format!("rex::Result<{result}>") };
+
+        writeln!(
+            out,
+            "\n    /// `{}`{}.",
+            first.js_name,
+            if first.is_async { " (async: the call starts now; dropping the future cancels it)" } else { "" }
+        )
+        .unwrap();
+        for (platform, function) in members {
+            if let (Platform::Apple, Some(actor)) = (platform, &function.binding.isolation) {
+                writeln!(out, "    ///\n    /// On Apple platforms it is isolated to `@{actor}`: the call hops to the actor, so it completes only while the\n    /// actor's executor runs (for `MainActor`, the main thread's run loop). Don't block that thread waiting for it.").unwrap();
+            }
+        }
+        let _ = first_platform;
+        writeln!(out, "    pub fn {method}(&self{parameters}) -> {returns} {{").unwrap();
+        let gate = members.len() > 1;
+        for (platform, function) in members {
+            let body = match platform {
+                Platform::Apple => self.apple_call(
+                    function.binding.abi.as_deref().unwrap_or("buffer"),
+                    function.binding.index,
+                    &function.parameters,
+                    &function.returns,
+                    function.is_async,
+                )?,
+                Platform::Android => android_call(
+                    &field_name(&function.js_name),
+                    &function.binding,
+                    &function.parameters,
+                    &function.returns,
+                    function.is_async,
+                )?,
+            };
+            emit_body(out, *platform, gate, &body);
+        }
+        writeln!(out, "    }}").unwrap();
+        Ok(())
+    }
+
+    fn getter(&self, out: &mut String, members: &[(Platform, &Property)]) -> Result<(), String> {
+        let first = members[0].1;
+        self.same_type(members.iter().map(|(p, m)| (*p, &m.ty)).collect())?;
+        let method = snake(&first.js_name);
+        writeln!(out, "\n    /// Property `{}`.", first.js_name).unwrap();
+        writeln!(out, "    pub fn {method}(&self) -> rex::Result<{}> {{", owned(&first.ty)?).unwrap();
+        let gate = members.len() > 1;
+        for (platform, property) in members {
+            let body = match platform {
+                Platform::Apple => self.apple_call(
+                    property.getter.abi.as_deref().unwrap_or("buffer"),
+                    property.getter.index,
+                    &[],
+                    &property.ty,
+                    false,
+                )?,
+                Platform::Android => android_call(
+                    &format!("get_{}", snake_bare(&property.js_name)),
+                    &property.getter,
+                    &[],
+                    &property.ty,
+                    false,
+                )?,
+            };
+            emit_body(out, *platform, gate, &body);
+        }
+        writeln!(out, "    }}").unwrap();
+        Ok(())
+    }
+
+    fn setter(&self, out: &mut String, members: &[(Platform, &Property)]) -> Result<(), String> {
+        let first = members[0].1;
+        writeln!(out, "\n    /// Sets property `{}`.", first.js_name).unwrap();
+        writeln!(
+            out,
+            "    pub fn set_{}(&self, value: {}) -> rex::Result<()> {{",
+            snake_bare(&first.js_name),
+            parameter(&first.ty)?
+        )
+        .unwrap();
+        let gate = members.len() > 1;
+        for (platform, property) in members {
+            let parameters = [model::Parameter { name: "value".into(), ty: property.ty.clone() }];
+            let body = match platform {
+                Platform::Android => android_call(
+                    &format!("set_{}", snake_bare(&property.js_name)),
+                    property.setter.as_ref().unwrap(),
+                    &parameters,
+                    &Ty::Unit,
+                    false,
+                )?,
+                Platform::Apple => return Err("Swift properties are read-only from Rust".into()),
+            };
+            emit_body(out, *platform, gate, &body);
+        }
+        writeln!(out, "    }}").unwrap();
+        Ok(())
+    }
+
+    fn event(&self, out: &mut String, members: &[(Platform, &Event)]) -> Result<(), String> {
+        let first = members[0].1;
+        self.same_type(members.iter().map(|(p, m)| (*p, &m.payload)).collect())?;
+        let payload = owned(&first.payload)?;
+        writeln!(out, "\n    /// Event `{}`: the handler runs on the thread that sends it, with the payload or the error of decoding it.", first.js_name).unwrap();
+        writeln!(out, "    /// Dropping the subscription removes the handler; no call starts after that.").unwrap();
+        writeln!(
+            out,
+            "    pub fn on_{}<F: Fn(rex::Result<{payload}>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {{",
+            snake_bare(&first.js_name)
+        )
+        .unwrap();
+        let gate = members.len() > 1;
+        for (platform, event) in members {
+            let body = match platform {
+                Platform::Apple => {
+                    format!("return Ok(self.inner.module.subscribe::<{payload}, F>({:?}, handler));", event.js_name)
+                }
+                Platform::Android => format!(
+                    "return self.inner.module.subscribe::<{payload}, F>({:?}, {:?}, handler);",
+                    event.js_name,
+                    event.binding.fingerprint.as_deref().unwrap_or("")
+                ),
+            };
+            emit_body(out, *platform, gate, &body);
+        }
+        writeln!(out, "    }}").unwrap();
+        Ok(())
+    }
+
+    fn same_type(&self, types: Vec<(Platform, &Ty)>) -> Result<(), String> {
+        let texts: Vec<(Platform, String)> =
+            types.iter().map(|(p, t)| (*p, canonical(t, self.by_platform[p]))).collect();
+        if texts.iter().all(|(_, t)| *t == texts[0].1) {
+            return Ok(());
+        }
+        Err(format!(
+            "declared differently: {}",
+            texts.iter().map(|(p, t)| format!("{} {t}", p.language())).collect::<Vec<_>>().join(", ")
+        ))
+    }
+
+    /// The Apple body: a direct call with C scalars, or encoded arguments through a buffer or async thunk.
+    fn apple_call(
+        &self,
+        abi: &str,
+        index: Option<usize>,
+        parameters: &[model::Parameter],
+        returns: &Ty,
+        is_async: bool,
+    ) -> Result<String, String> {
+        let index = index.ok_or("no vtable index in the Apple manifest")?;
+        let mut body = String::new();
+        match abi {
+            "direct" => {
+                let c_parameters: String =
+                    parameters.iter().map(|p| owned(&p.ty).map(|t| format!(", {t}"))).collect::<Result<_, _>>()?;
+                let c_return = if *returns == Ty::Unit { String::new() } else { format!(" -> {}", owned(returns)?) };
+                let arguments: String = parameters.iter().map(|p| format!(", {}", snake(&p.name))).collect();
+                writeln!(body, "let thunk: extern \"C\" fn(*const std::ffi::c_void{c_parameters}){c_return} = unsafe {{ std::mem::transmute(self.inner.module.entry({index})) }};").unwrap();
+                write!(body, "return Ok(thunk(self.inner.module.instance(){arguments}));").unwrap();
+            }
+            "buffer" | "async" => {
+                writeln!(body, "let mut arguments = rex::Writer::new();").unwrap();
+                for p in parameters {
+                    writeln!(body, "rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
+                }
+                if is_async || abi == "async" {
+                    write!(body, "return self.inner.module.call_async({index}, &arguments);").unwrap();
+                } else {
+                    write!(body, "return self.inner.module.call({index}, &arguments);").unwrap();
+                }
+            }
+            other => return Err(format!("unknown Apple ABI '{other}'")),
+        }
+        Ok(body)
+    }
+}
+
+fn push<'m, T>(list: &mut Vec<(&'m str, Vec<(Platform, &'m T)>)>, name: &'m str, member: (Platform, &'m T)) {
+    match list.iter_mut().find(|(n, _)| *n == name) {
+        Some((_, members)) => members.push(member),
+        None => list.push((name, vec![member])),
+    }
+}
+
+/// Puts a member's methods with the shared ones, or with one platform's when only that platform has the member.
+fn place(
+    shared: &mut String,
+    only: &mut HashMap<Platform, String>,
+    platforms: Vec<Platform>,
+    module: On,
+    text: String,
+) {
+    match (module, platforms.len()) {
+        (On::Both, 1) => only.entry(platforms[0]).or_default().push_str(&text),
+        _ => shared.push_str(&text),
+    }
+}
+
+/// A method body: alone, or inside its platform's gate when the method has a body per platform.
+fn emit_body(out: &mut String, platform: Platform, gate: bool, body: &str) {
+    if gate {
+        writeln!(out, "        {} {{", platform.gate()).unwrap();
+        for line in body.lines() {
+            writeln!(out, "            {line}").unwrap();
+        }
+        writeln!(out, "        }}").unwrap();
+    } else {
+        for line in body.lines() {
+            writeln!(out, "        {line}").unwrap();
+        }
+    }
+}
+
+/// The Android body: one JNI slot per argument by its shape code, then the result by the shape's last code.
+fn android_call(
+    function: &str,
+    binding: &Binding,
+    parameters: &[model::Parameter],
+    returns: &Ty,
+    is_async: bool,
+) -> Result<String, String> {
+    let shape = binding.shape.as_deref().ok_or("no shape in the Android manifest")?;
+    let codes: Vec<char> = shape
+        .split_once('(')
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .map(|(args, _)| args.chars().collect())
+        .unwrap_or_default();
+    if codes.len() != parameters.len() {
+        return Err(format!("the shape {shape} has {} arguments, the member {}", codes.len(), parameters.len()));
+    }
+    let mut call = format!("rex::android::Call::new(&self.inner.{function})");
+    for (code, p) in codes.iter().zip(parameters) {
+        let name = snake(&p.name);
+        call.push_str(&match code {
+            'Z' => format!(".bool({name})"),
+            'I' => format!(".int({name})"),
+            'J' => format!(".long({name})"),
+            'F' => format!(".float({name})"),
+            'D' => format!(".double({name})"),
+            'b' => format!(".arg(&{name})"),
+            'f' => format!(".closure({name})"),
+            'B' => format!(".bytes({name})"),
+            'N' | 'G' | 'R' | 'U' | 'O' => format!(".array({name})"),
+            'X' => format!(".buffer({name})"),
+            other => return Err(format!("no Rust argument for the shape code {other}")),
+        });
+    }
+    if is_async {
+        return Ok(format!("return {call}.start::<{}>();", owned(returns)?));
+    }
+    let result = shape.chars().last().unwrap_or('V');
+    Ok(match result {
+        'V' => format!("return {call}.invoke().map(|outcome| outcome.unit());"),
+        'Z' => format!("return {call}.invoke().map(|outcome| outcome.bool());"),
+        'I' => format!("return {call}.invoke().map(|outcome| outcome.int());"),
+        'J' => format!("return {call}.invoke().map(|outcome| outcome.long());"),
+        'F' => format!("return {call}.invoke().map(|outcome| outcome.float());"),
+        'D' => format!("return {call}.invoke().map(|outcome| outcome.double());"),
+        'S' if matches!(returns, Ty::Optional(_)) => format!("return {call}.invoke()?.opt_string();"),
+        'S' => format!("return {call}.invoke()?.string();"),
+        'b' => format!("return {call}.invoke()?.decode();"),
+        'B' => format!("return {call}.invoke()?.byte_array();"),
+        'X' => format!("return {call}.invoke()?.buffer();"),
+        other => return Err(format!("no Rust result for the shape code {other}")),
+    })
+}
+
+// MARK: - Rust types
+
+/// The owned Rust type.
+pub fn owned(ty: &Ty) -> Result<String, String> {
+    Ok(match ty {
+        Ty::Bool => "bool".into(),
+        Ty::I8 => "i8".into(),
+        Ty::I16 => "i16".into(),
+        Ty::I32 => "i32".into(),
+        Ty::I64 => "i64".into(),
+        Ty::U8 => "u8".into(),
+        Ty::U16 => "u16".into(),
+        Ty::U32 => "u32".into(),
+        Ty::U64 => "u64".into(),
+        Ty::F32 => "f32".into(),
+        Ty::F64 => "f64".into(),
+        Ty::String => "String".into(),
+        Ty::Bytes => "Vec<u8>".into(),
+        Ty::Url => "rex::Url".into(),
+        Ty::Date => "rex::Date".into(),
+        Ty::Unit => "()".into(),
+        Ty::Optional(inner) => format!("Option<{}>", owned(inner)?),
+        Ty::List(inner) => format!("Vec<{}>", owned(inner)?),
+        Ty::Map(inner) => format!("std::collections::HashMap<String, {}>", owned(inner)?),
+        Ty::Record(name) | Ty::Enum(name) | Ty::Union(name) => rust_type_name(name),
+        Ty::Buffer => "rex::RexBuffer".into(),
+        Ty::Activity => "rex::android::ActivityId".into(),
+        Ty::Function { .. } => return Err("a closure is a parameter only, not a value".into()),
+    })
+}
+
+/// The type a method takes: scalars and enums by value, a string as `&str`, a list as a slice, the rest borrowed.
+pub fn parameter(ty: &Ty) -> Result<String, String> {
+    Ok(match ty {
+        t if t.is_scalar() => owned(t)?,
+        Ty::Enum(_) | Ty::Date | Ty::Activity => owned(ty)?,
+        Ty::String => "&str".into(),
+        Ty::Bytes => "&[u8]".into(),
+        Ty::List(inner) => format!("&[{}]", owned(inner)?),
+        Ty::Optional(inner) => match &**inner {
+            Ty::String => "Option<&str>".into(),
+            t if t.is_scalar() || matches!(t, Ty::Enum(_) | Ty::Date | Ty::Activity) => {
+                format!("Option<{}>", owned(t)?)
+            }
+            t => format!("Option<&{}>", owned(t)?),
+        },
+        Ty::Function { parameters, result, is_async } => {
+            let mut arguments = parameters.iter().map(owned).collect::<Result<Vec<_>, _>>()?.join(", ");
+            if parameters.len() == 1 {
+                arguments.push(',');
+            }
+            let kind = if *is_async { "AsyncClosure" } else { "Closure" };
+            format!("&rex::{kind}<({arguments}), {}>", owned(result)?)
+        }
+        other => format!("&{}", owned(other)?),
+    })
+}
+
+// MARK: - The canonical text
+
+/// The platform-neutral text of a type (DESIGN.md, "The manifest"), which both platforms must agree on: widths by
+/// name (`i32`, `i64`), records, enums and unions inlined, so a changed field anywhere changes the text.
+pub fn canonical(ty: &Ty, manifest: &Manifest) -> String {
+    let mut out = String::new();
+    write_canonical(&mut out, ty, manifest, &mut Vec::new());
+    out
+}
+
+fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Vec<String>) {
+    match ty {
+        Ty::Bool => out.push_str("bool"),
+        Ty::I8 => out.push_str("i8"),
+        Ty::I16 => out.push_str("i16"),
+        Ty::I32 => out.push_str("i32"),
+        Ty::I64 => out.push_str("i64"),
+        // A list of bytes and a byte string cross alike.
+        Ty::U8 => out.push_str("u8"),
+        Ty::U16 => out.push_str("u16"),
+        Ty::U32 => out.push_str("u32"),
+        Ty::U64 => out.push_str("u64"),
+        Ty::F32 => out.push_str("f32"),
+        Ty::F64 => out.push_str("f64"),
+        Ty::String => out.push_str("string"),
+        Ty::Bytes => out.push_str("bytes"),
+        Ty::List(inner) if **inner == Ty::U8 => out.push_str("bytes"),
+        Ty::Url => out.push_str("url"),
+        Ty::Date => out.push_str("date"),
+        Ty::Unit => out.push_str("()"),
+        Ty::Buffer => out.push_str("buffer"),
+        Ty::Activity => out.push_str("activity"),
+        Ty::Optional(inner) => {
+            write_canonical(out, inner, manifest, open);
+            out.push('?');
+        }
+        Ty::List(inner) => {
+            out.push('[');
+            write_canonical(out, inner, manifest, open);
+            out.push(']');
+        }
+        Ty::Map(inner) => {
+            out.push_str("{string:");
+            write_canonical(out, inner, manifest, open);
+            out.push('}');
+        }
+        Ty::Function { parameters, result, is_async } => {
+            out.push_str(if *is_async { "async fn(" } else { "fn(" });
+            for (index, p) in parameters.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_canonical(out, p, manifest, open);
+            }
+            out.push_str(")->");
+            write_canonical(out, result, manifest, open);
+        }
+        Ty::Record(name) => {
+            out.push_str(name);
+            if open.contains(name) {
+                return;
+            }
+            let Some(record) = manifest.records.iter().find(|r| r.name == *name) else { return };
+            open.push(name.clone());
+            out.push('{');
+            for (index, field) in record.fields.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                out.push_str(&snake_bare(&field.name));
+                out.push(':');
+                write_canonical(out, &field.ty, manifest, open);
+                if field.optional_on_wire {
+                    out.push('?');
+                }
+            }
+            out.push('}');
+            open.pop();
+        }
+        Ty::Enum(name) => {
+            out.push_str(name);
+            if let Some(enumeration) = manifest.enums.iter().find(|e| e.name == *name) {
+                let raws: Vec<&str> = enumeration.cases.iter().map(|(_, raw)| raw.as_str()).collect();
+                out.push('{');
+                out.push_str(&raws.join("|"));
+                out.push('}');
+            }
+        }
+        Ty::Union(name) => {
+            out.push_str(name);
+            if let Some(union) = manifest.unions.iter().find(|u| u.name == *name) {
+                out.push('(');
+                for (index, (member, ty)) in union.members.iter().enumerate() {
+                    if index > 0 {
+                        out.push('|');
+                    }
+                    out.push_str(member);
+                    out.push(':');
+                    match ty {
+                        Some(ty) => write_canonical(out, ty, manifest, open),
+                        None => out.push_str("tag"),
+                    }
+                }
+                out.push(')');
+            }
+        }
+    }
+}
+
+/// The canonical text of a function: `async (A,B)->R` or `(A,B)->R`.
+pub fn function_canonical(function: &Function, manifest: &Manifest) -> String {
+    let parameters: Vec<String> = function.parameters.iter().map(|p| canonical(&p.ty, manifest)).collect();
+    format!(
+        "{}({})->{}",
+        if function.is_async { "async " } else { "" },
+        parameters.join(","),
+        canonical(&function.returns, manifest)
+    )
+}
+
+// MARK: - Names
+
+fn indent(text: &str) -> String {
+    let mut out = String::from("\n");
+    for line in text.trim_matches('\n').lines() {
+        if line.is_empty() {
+            out.push('\n');
+        } else {
+            writeln!(out, "    {line}").unwrap();
+        }
+    }
+    out
+}
+
+/// The Rust type name of a record, enum, union or module.
+fn rust_type_name(name: &str) -> String {
+    let name = name.rsplit('.').next().unwrap_or(name);
+    let mut out = String::new();
+    let mut upper = true;
+    for c in name.chars() {
+        if c == '_' || c == '-' || c == ' ' {
+            upper = true;
+        } else if upper {
+            out.extend(c.to_uppercase());
+            upper = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// An enum case or union member as a Rust variant: `FAST` and `fast` both become `Fast`.
+fn pascal(name: &str) -> String {
+    if name.chars().all(|c| c.is_uppercase() || c == '_' || c.is_ascii_digit()) {
+        name.to_lowercase()
+            .split('_')
+            .map(|part| {
+                let mut chars = part.chars();
+                chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>()).unwrap_or_default()
+            })
+            .collect()
+    } else {
+        rust_type_name(name)
+    }
+}
+
+const KEYWORDS: &[&str] = &[
+    "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "fn", "for", "if",
+    "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "static", "struct", "trait",
+    "type", "unsafe", "use", "where", "while",
+];
+
+/// snake_case, without escaping keywords.
+fn snake_bare(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (index, c) in chars.iter().enumerate() {
+        if c.is_uppercase() {
+            let after_lower = index > 0 && (chars[index - 1].is_lowercase() || chars[index - 1].is_ascii_digit());
+            let acronym_end =
+                index > 0 && chars[index - 1].is_uppercase() && chars.get(index + 1).is_some_and(|n| n.is_lowercase());
+            if after_lower || acronym_end {
+                out.push('_');
+            }
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(*c);
+        }
+    }
+    out
+}
+
+/// snake_case, a raw identifier when it is a keyword.
+fn snake(name: &str) -> String {
+    let snake = snake_bare(name);
+    if KEYWORDS.contains(&snake.as_str()) || snake == "self" {
+        format!("r#{snake}")
+    } else {
+        snake
+    }
+}
+
+/// The Android binding's field for a function.
+fn field_name(js_name: &str) -> String {
+    format!("f_{}", snake_bare(js_name))
+}
+
+// MARK: - Rust-declared records
+
+/// A field of a record that Rust declares, by its Rust type.
+pub struct RustField<'a> {
+    pub name: &'a str,
+    pub rust_type: &'a str,
+}
+
+/// The Swift `@RexRecord` for a record that Rust declares (the authority for shared types): the same fields in the
+/// same order, so both sides encode it alike, and a default for each field, which Expo's `@Record` needs for
+/// `init()`. The Swift source is generated into the module's package and checked in; `rex-apple-scan` then reads it
+/// back like any record, and the bind-time signature check covers it.
+pub fn swift_record(name: &str, fields: &[RustField<'_>]) -> Result<String, String> {
+    let mut out = String::new();
+    out.push_str("// Generated by rex-codegen from the Rust declaration. Don't edit.\nimport RexCore\n\n");
+    out.push_str(&format!("@RexRecord\nnonisolated public struct {name} {{\n"));
+    for field in fields {
+        let (swift, default) = swift_type(field.rust_type)?;
+        out.push_str(&format!("  public var {}: {swift} = {default}\n", lower_camel(field.name)));
+    }
+    out.push_str("}\n");
+    Ok(out)
+}
+
+fn swift_type(rust: &str) -> Result<(String, String), String> {
+    let rust = rust.trim();
+    if let Some(inner) = rust.strip_prefix("Option<").and_then(|r| r.strip_suffix('>')) {
+        let (swift, _) = swift_type(inner)?;
+        return Ok((format!("{swift}?"), "nil".into()));
+    }
+    if rust == "Vec<u8>" {
+        return Ok(("Data".into(), "Data()".into()));
+    }
+    if let Some(inner) = rust.strip_prefix("Vec<").and_then(|r| r.strip_suffix('>')) {
+        let (swift, _) = swift_type(inner)?;
+        return Ok((format!("[{swift}]"), "[]".into()));
+    }
+    if let Some(inner) = rust.strip_prefix("HashMap<String,").and_then(|r| r.strip_suffix('>')) {
+        let (swift, _) = swift_type(inner)?;
+        return Ok((format!("[String: {swift}]"), "[:]".into()));
+    }
+    let (swift, default) = match rust {
+        "bool" => ("Bool", "false"),
+        "i8" => ("Int8", "0"),
+        "i16" => ("Int16", "0"),
+        "i32" => ("Int32", "0"),
+        "i64" => ("Int", "0"),
+        "u8" => ("UInt8", "0"),
+        "u16" => ("UInt16", "0"),
+        "u32" => ("UInt32", "0"),
+        "u64" => ("UInt", "0"),
+        "f32" => ("Float", "0"),
+        "f64" => ("Double", "0"),
+        "String" => ("String", "\"\""),
+        "rex::Url" | "Url" => return Err("a URL field has no default; make it Option<rex::Url>".into()),
+        other if other.chars().next().is_some_and(char::is_uppercase) && other.chars().all(char::is_alphanumeric) => {
+            return Ok((other.to_string(), format!("{other}()")));
+        }
+        other => return Err(format!("no Swift type for the Rust type '{other}'")),
+    };
+    Ok((swift.into(), default.into()))
+}
+
+fn lower_camel(name: &str) -> String {
+    let mut out = String::new();
+    let mut upper = false;
+    for character in name.chars() {
+        if character == '_' {
+            upper = true;
+        } else if upper {
+            out.extend(character.to_uppercase());
+            upper = false;
+        } else {
+            out.push(character);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rust_record_becomes_a_swift_rex_record() {
+        let swift = swift_record(
+            "HandPose",
+            &[
+                RustField { name: "hand_id", rust_type: "u8" },
+                RustField { name: "pinch_strength", rust_type: "f32" },
+                RustField { name: "joints", rust_type: "Vec<f32>" },
+                RustField { name: "label", rust_type: "Option<String>" },
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            swift,
+            "// Generated by rex-codegen from the Rust declaration. Don't edit.\nimport RexCore\n\n\
+             @RexRecord\nnonisolated public struct HandPose {\n  public var handId: UInt8 = 0\n  \
+             public var pinchStrength: Float = 0\n  public var joints: [Float] = []\n  public var label: String? = nil\n}\n"
+        );
+    }
+
+    #[test]
+    fn names() {
+        assert_eq!(snake("isEven"), "is_even");
+        assert_eq!(snake("getURLString"), "get_url_string");
+        assert_eq!(snake("type"), "r#type");
+        assert_eq!(pascal("FAST"), "Fast");
+        assert_eq!(pascal("the-square"), "TheSquare");
+        assert_eq!(pascal("circle"), "Circle");
+    }
+}
+
+/// Keeps the named modules and the records, enums and unions they reach.
+fn restrict(manifest: &mut Manifest, only: &[&str]) {
+    manifest.modules.retain(|module| only.contains(&module.js_name.as_str()));
+    let mut reached: Vec<String> = Vec::new();
+    let mut pending: Vec<Ty> = Vec::new();
+    for module in &manifest.modules {
+        for function in &module.functions {
+            pending.extend(function.parameters.iter().map(|p| p.ty.clone()));
+            pending.push(function.returns.clone());
+        }
+        pending.extend(module.properties.iter().map(|p| p.ty.clone()));
+        pending.extend(module.events.iter().map(|e| e.payload.clone()));
+    }
+    while let Some(ty) = pending.pop() {
+        match ty {
+            Ty::Optional(inner) | Ty::List(inner) | Ty::Map(inner) => pending.push(*inner),
+            Ty::Function { parameters, result, .. } => {
+                pending.extend(parameters);
+                pending.push(*result);
+            }
+            Ty::Record(name) if !reached.contains(&name) => {
+                if let Some(record) = manifest.records.iter().find(|r| r.name == name) {
+                    pending.extend(record.fields.iter().map(|f| f.ty.clone()));
+                }
+                reached.push(name);
+            }
+            Ty::Union(name) if !reached.contains(&name) => {
+                if let Some(union) = manifest.unions.iter().find(|u| u.name == name) {
+                    pending.extend(union.members.iter().filter_map(|(_, ty)| ty.clone()));
+                }
+                reached.push(name);
+            }
+            Ty::Enum(name) if !reached.contains(&name) => reached.push(name),
+            _ => {}
+        }
+    }
+    manifest.records.retain(|r| reached.contains(&r.name));
+    manifest.enums.retain(|e| reached.contains(&e.name));
+    manifest.unions.retain(|u| reached.contains(&u.name));
+}

@@ -1,0 +1,1613 @@
+{
+  "schemaVersion": 13,
+  "producer": "rex-apple-scan",
+  "platform": "apple",
+  "exports": {
+    "modules": [
+      {
+        "name": "Adder",
+        "jsName": "Adder",
+        "file": "Adder.swift",
+        "functions": [
+          {
+            "name": "add",
+            "jsName": "add",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "a",
+                "label": "a",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int32"
+                }
+              },
+              {
+                "name": "b",
+                "label": "b",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int32"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int32"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 0
+            }
+          }
+        ],
+        "properties": [],
+        "events": [],
+        "rex": {
+          "symbol": "rex_apple_Adder_vtable",
+          "signature": "rex1;Adder;add(a:Int32,b:Int32)->Int32[direct]",
+          "javaScriptOnly": []
+        }
+      },
+      {
+        "name": "RexBuffers",
+        "jsName": "RexBuffers",
+        "file": "Buffers.swift",
+        "functions": [
+          {
+            "name": "frame",
+            "jsName": "frame",
+            "async": false,
+            "throws": true,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 0
+            }
+          },
+          {
+            "name": "exchange",
+            "jsName": "exchange",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "tick",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int32"
+                }
+              }
+            ],
+            "rex": {
+              "abi": "direct",
+              "index": 1
+            }
+          },
+          {
+            "name": "resetChecks",
+            "jsName": "resetChecks",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "direct",
+              "index": 2
+            }
+          },
+          {
+            "name": "checked",
+            "jsName": "checked",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 3
+            }
+          },
+          {
+            "name": "errors",
+            "jsName": "errors",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 4
+            }
+          },
+          {
+            "name": "firstError",
+            "jsName": "firstError",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 5
+            }
+          },
+          {
+            "name": "swiftDriven",
+            "jsName": "swiftDriven",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "frames",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "start",
+                "label": "from",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "step",
+                "label": "step",
+                "type": {
+                  "kind": "primitive",
+                  "name": "UInt64"
+                }
+              },
+              {
+                "name": "context",
+                "label": "context",
+                "type": {
+                  "kind": "primitive",
+                  "name": "UInt64"
+                }
+              },
+              {
+                "name": "snapshot",
+                "label": "snapshot",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Bool"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 6
+            }
+          },
+          {
+            "name": "noCall",
+            "jsName": "noCall",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              },
+              {
+                "name": "frames",
+                "label": "frames",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "start",
+                "label": "from",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 7
+            }
+          },
+          {
+            "name": "touch",
+            "jsName": "touch",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              },
+              {
+                "name": "offset",
+                "label": "offset",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "value",
+                "label": "value",
+                "type": {
+                  "kind": "primitive",
+                  "name": "UInt8"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 8
+            }
+          },
+          {
+            "name": "sum",
+            "jsName": "sum",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              },
+              {
+                "name": "stride",
+                "label": "stride",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 9
+            }
+          },
+          {
+            "name": "lastAddress",
+            "jsName": "lastAddress",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 10
+            }
+          },
+          {
+            "name": "echo",
+            "jsName": "echo",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 11
+            }
+          },
+          {
+            "name": "echoBytes",
+            "jsName": "echoBytes",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "data",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Data"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Data"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 12
+            }
+          },
+          {
+            "name": "take",
+            "jsName": "take",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 13
+            }
+          },
+          {
+            "name": "nop",
+            "jsName": "nop",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "value",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int32"
+                }
+              }
+            ],
+            "rex": {
+              "abi": "direct",
+              "index": 14
+            }
+          },
+          {
+            "name": "sumLater",
+            "jsName": "sumLater",
+            "async": true,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 15
+            }
+          },
+          {
+            "name": "exchangeBytes",
+            "jsName": "exchangeBytes",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "commands",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Data"
+                }
+              },
+              {
+                "name": "tick",
+                "label": "tick",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int32"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Data"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 16
+            }
+          },
+          {
+            "name": "closeFrame",
+            "jsName": "closeFrame",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "direct",
+              "index": 17
+            }
+          },
+          {
+            "name": "freshFrame",
+            "jsName": "freshFrame",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 18
+            }
+          },
+          {
+            "name": "forgetFrame",
+            "jsName": "forgetFrame",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "direct",
+              "index": 19
+            }
+          },
+          {
+            "name": "frameReleased",
+            "jsName": "frameReleased",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Bool"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 20
+            }
+          },
+          {
+            "name": "liveBlocks",
+            "jsName": "liveBlocks",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 21
+            }
+          },
+          {
+            "name": "viewStatus",
+            "jsName": "viewStatus",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 22
+            }
+          },
+          {
+            "name": "staleView",
+            "jsName": "staleView",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 23
+            }
+          },
+          {
+            "name": "wristView",
+            "jsName": "wristView",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "buffer",
+                "label": "_",
+                "type": {
+                  "kind": "buffer"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 24
+            }
+          },
+          {
+            "name": "phaseChecks",
+            "jsName": "phaseChecks",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "step",
+                "label": "step",
+                "type": {
+                  "kind": "primitive",
+                  "name": "UInt64"
+                }
+              },
+              {
+                "name": "context",
+                "label": "context",
+                "type": {
+                  "kind": "primitive",
+                  "name": "UInt64"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 25
+            }
+          },
+          {
+            "name": "benchSwift",
+            "jsName": "benchSwift",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "n",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 26
+            }
+          }
+        ],
+        "properties": [],
+        "events": [],
+        "rex": {
+          "symbol": "rex_apple_RexBuffers_vtable",
+          "signature": "rex1;RexBuffers;frame() throws->RexBuffer[buffer];exchange(_:Int32)->()[direct];resetChecks()->()[direct];checked()->Int[direct];errors()->Int[direct];firstError()->String[buffer];swiftDriven(_:Int,from:Int,step:UInt64,context:UInt64,snapshot:Bool)->Int[direct];noCall(_:RexBuffer,frames:Int,from:Int) throws->Int[buffer];touch(_:RexBuffer,offset:Int,value:UInt8) throws->RexBuffer[buffer];sum(_:RexBuffer,stride:Int) throws->Int[buffer];lastAddress()->Int[direct];echo(_:RexBuffer) throws->RexBuffer[buffer];echoBytes(_:Data)->Data[buffer];take(_:RexBuffer) throws->()[buffer];nop(_:Int32)->()[direct];sumLater(_:RexBuffer) async throws->Int[async];exchangeBytes(_:Data,tick:Int32)->Data[buffer];closeFrame()->()[direct];freshFrame()->RexBuffer[buffer];forgetFrame()->()[direct];frameReleased()->Bool[direct];liveBlocks()->Int[direct];viewStatus(_:RexBuffer) throws->String[buffer];staleView(_:RexBuffer) throws->String[buffer];wristView(_:RexBuffer) throws->String[buffer];phaseChecks(step:UInt64,context:UInt64)->String[buffer];benchSwift(_:Int)->String[buffer]",
+          "javaScriptOnly": []
+        }
+      },
+      {
+        "name": "Callbacks",
+        "jsName": "Callbacks",
+        "file": "Callbacks.swift",
+        "functions": [
+          {
+            "name": "map",
+            "jsName": "map",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "items",
+                "label": "_",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              },
+              {
+                "name": "transform",
+                "label": "with",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "element": {
+                "kind": "primitive",
+                "name": "String"
+              }
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 0
+            }
+          },
+          {
+            "name": "adjust",
+            "jsName": "adjust",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "item",
+                "label": "_",
+                "type": {
+                  "kind": "ref",
+                  "name": "ClipItem",
+                  "refKind": "record"
+                }
+              },
+              {
+                "name": "change",
+                "label": "with",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": true,
+                  "parameters": [
+                    {
+                      "kind": "ref",
+                      "name": "ClipItem",
+                      "refKind": "record"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "ref",
+                    "name": "ClipItem",
+                    "refKind": "record"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "ClipItem",
+              "refKind": "record"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 1
+            }
+          },
+          {
+            "name": "count",
+            "jsName": "count",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "limit",
+                "label": "to",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "report",
+                "label": "report",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ]
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 2
+            }
+          },
+          {
+            "name": "store",
+            "jsName": "store",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "transform",
+                "label": "_",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 3
+            }
+          },
+          {
+            "name": "callStored",
+            "jsName": "callStored",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "text",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 4
+            }
+          },
+          {
+            "name": "releaseStored",
+            "jsName": "releaseStored",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "direct",
+              "index": 5
+            }
+          },
+          {
+            "name": "iterate",
+            "jsName": "iterate",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "times",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "start",
+                "label": "from",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "step",
+                "label": "step",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 6
+            }
+          },
+          {
+            "name": "mapAsync",
+            "jsName": "mapAsync",
+            "async": true,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "text",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              },
+              {
+                "name": "transform",
+                "label": "with",
+                "type": {
+                  "kind": "function",
+                  "async": true,
+                  "throws": true,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 7
+            }
+          },
+          {
+            "name": "twice",
+            "jsName": "twice",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "value",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 8
+            }
+          }
+        ],
+        "properties": [],
+        "events": [],
+        "rex": {
+          "symbol": "rex_apple_Callbacks_vtable",
+          "signature": "rex1;Callbacks;map(_:[String],with:(String) throws->String) throws->[String][buffer];adjust(_:ClipItem,with:(ClipItem,Int) throws->ClipItem) throws->ClipItem[buffer];count(to:Int,report:(Int)->())->()[buffer];store(_:(String) throws->String)->()[buffer];callStored(_:String) throws->String[buffer];releaseStored()->()[direct];iterate(_:Int,from:Int,step:(Int) throws->Int) throws->Int[buffer];mapAsync(_:String,with:(String) async throws->String) async throws->String[async];twice(_:Int)->Int[direct];layout record ClipItem{text:String,tags:[String],pinned:Bool,score:Double?}",
+          "javaScriptOnly": []
+        }
+      },
+      {
+        "name": "Clipboard",
+        "jsName": "Clipboard",
+        "file": "Clipboard.swift",
+        "functions": [
+          {
+            "name": "add",
+            "jsName": "add",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "a",
+                "label": "a",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              },
+              {
+                "name": "b",
+                "label": "b",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 0
+            }
+          },
+          {
+            "name": "scale",
+            "jsName": "scale",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "value",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Double"
+                }
+              },
+              {
+                "name": "factor",
+                "label": "by",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Float"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "rex": {
+              "abi": "direct",
+              "index": 1
+            }
+          },
+          {
+            "name": "read",
+            "jsName": "read",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "primitive",
+                "name": "String"
+              }
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 2
+            }
+          },
+          {
+            "name": "write",
+            "jsName": "write",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "text",
+                "label": "text",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 3
+            }
+          },
+          {
+            "name": "echo",
+            "jsName": "echo",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "text",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 4
+            }
+          },
+          {
+            "name": "roundTrip",
+            "jsName": "roundTrip",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "item",
+                "label": "item",
+                "type": {
+                  "kind": "ref",
+                  "name": "ClipItem",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "ClipItem",
+              "refKind": "record"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 5
+            }
+          },
+          {
+            "name": "noop",
+            "jsName": "noop",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "direct",
+              "index": 6
+            }
+          },
+          {
+            "name": "store",
+            "jsName": "store",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "item",
+                "label": "item",
+                "type": {
+                  "kind": "ref",
+                  "name": "ClipItem",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 7
+            }
+          },
+          {
+            "name": "items",
+            "jsName": "items",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "tag",
+                "label": "matching",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "ClipItem",
+                "refKind": "record"
+              }
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 8
+            }
+          },
+          {
+            "name": "format",
+            "jsName": "format",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "text",
+                "label": "of",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "ClipFormat",
+              "refKind": "enum"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 9
+            }
+          },
+          {
+            "name": "mustRead",
+            "jsName": "mustRead",
+            "async": false,
+            "throws": true,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 10
+            }
+          },
+          {
+            "name": "pick",
+            "jsName": "pick",
+            "async": true,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "delayMs",
+                "label": "delayMs",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 11
+            }
+          },
+          {
+            "name": "clear",
+            "jsName": "clear",
+            "async": true,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "async",
+              "index": 12
+            }
+          },
+          {
+            "name": "simulateJavaScriptListener",
+            "jsName": "simulateJavaScriptListener",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "event",
+                "label": "event",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              },
+              {
+                "name": "listening",
+                "label": "listening",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Bool"
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 17
+            }
+          },
+          {
+            "name": "clearAndNotify",
+            "jsName": "clearAndNotify",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "rex": {
+              "abi": "direct",
+              "index": 18
+            }
+          }
+        ],
+        "properties": [
+          {
+            "name": "ready",
+            "jsName": "ready",
+            "type": {
+              "kind": "primitive",
+              "name": "Bool"
+            },
+            "rex": {
+              "getter": {
+                "abi": "direct",
+                "index": 13,
+                "throws": false
+              }
+            }
+          },
+          {
+            "name": "changeCount",
+            "jsName": "changeCount",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "getter": {
+                "abi": "direct",
+                "index": 14,
+                "throws": false
+              }
+            }
+          },
+          {
+            "name": "cancellations",
+            "jsName": "cancellations",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "getter": {
+                "abi": "direct",
+                "index": 15,
+                "throws": false
+              }
+            }
+          },
+          {
+            "name": "hooks",
+            "jsName": "hooks",
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "primitive",
+                "name": "String"
+              }
+            },
+            "rex": {
+              "getter": {
+                "abi": "buffer",
+                "index": 16,
+                "throws": false
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "name": "changed",
+            "jsName": "changed",
+            "payload": {
+              "kind": "ref",
+              "name": "ClipboardChange",
+              "refKind": "record"
+            },
+            "rex": {}
+          },
+          {
+            "name": "onCleared",
+            "jsName": "cleared",
+            "rex": {}
+          }
+        ],
+        "rex": {
+          "symbol": "rex_apple_Clipboard_vtable",
+          "signature": "rex1;Clipboard;add(a:Int,b:Int)->Int[direct];scale(_:Double,by:Float)->Double[direct];read()->String?[buffer];write(text:String)->()[buffer];echo(_:String)->String[buffer];roundTrip(item:ClipItem)->ClipItem[buffer];noop()->()[direct];store(item:ClipItem)->Int[buffer];items(matching:String?)->[ClipItem][buffer];format(of:String)->ClipFormat[buffer];mustRead() throws->String[buffer];pick(delayMs:Int) async throws->String[async];clear() async->()[async];get ready()->Bool[direct];get changeCount()->Int[direct];get cancellations()->Int[direct];get hooks()->[String][buffer];simulateJavaScriptListener(event:String,listening:Bool)->()[buffer];clearAndNotify()->()[direct];event changed(ClipboardChange);event cleared();layout enum ClipFormat:String{plain|rich-text};layout record ClipItem{text:String,tags:[String],pinned:Bool,score:Double?};layout record ClipboardChange{text:String,count:Int}",
+          "javaScriptOnly": [
+            "describe"
+          ]
+        }
+      },
+      {
+        "name": "MainThread",
+        "jsName": "MainThread",
+        "file": "MainThread.swift",
+        "functions": [
+          {
+            "name": "isMainThread",
+            "jsName": "isMainThread",
+            "async": true,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Bool"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 0,
+              "isolation": "MainActor"
+            }
+          },
+          {
+            "name": "setTitle",
+            "jsName": "setTitle",
+            "async": true,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "title",
+                "label": "_",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 1,
+              "isolation": "MainActor"
+            }
+          },
+          {
+            "name": "currentTitle",
+            "jsName": "currentTitle",
+            "async": true,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 2,
+              "isolation": "MainActor"
+            }
+          },
+          {
+            "name": "titleLength",
+            "jsName": "titleLength",
+            "async": true,
+            "throws": true,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 3,
+              "isolation": "MainActor"
+            }
+          }
+        ],
+        "properties": [],
+        "events": [],
+        "rex": {
+          "symbol": "rex_apple_MainThread_vtable",
+          "signature": "rex1;MainThread;@MainActor isMainThread() async->Bool[async];@MainActor setTitle(_:String) async->String[async];@MainActor currentTitle() async->String[async];@MainActor titleLength() async throws->Int[async]",
+          "javaScriptOnly": []
+        }
+      }
+    ],
+    "records": [
+      {
+        "name": "ClipboardChange",
+        "file": "Clipboard.swift",
+        "properties": [
+          {
+            "name": "text",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true,
+            "hasDefault": true
+          },
+          {
+            "name": "count",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true,
+            "hasDefault": true
+          }
+        ]
+      },
+      {
+        "name": "ClipItem",
+        "file": "Clipboard.swift",
+        "properties": [
+          {
+            "name": "text",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true,
+            "hasDefault": true
+          },
+          {
+            "name": "tags",
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "primitive",
+                "name": "String"
+              }
+            },
+            "required": true,
+            "hasDefault": true
+          },
+          {
+            "name": "pinned",
+            "type": {
+              "kind": "primitive",
+              "name": "Bool"
+            },
+            "required": true,
+            "hasDefault": true
+          },
+          {
+            "name": "score",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "primitive",
+                "name": "Double"
+              }
+            },
+            "required": true,
+            "hasDefault": true
+          }
+        ]
+      }
+    ],
+    "enums": [
+      {
+        "name": "ClipFormat",
+        "file": "Clipboard.swift",
+        "rawType": {
+          "kind": "primitive",
+          "name": "String"
+        },
+        "cases": [
+          {
+            "name": "plain",
+            "rawValue": "plain"
+          },
+          {
+            "name": "rich",
+            "rawValue": "rich-text"
+          }
+        ]
+      }
+    ],
+    "unions": []
+  }
+}

@@ -1,4 +1,4 @@
-Rex includes code from Expo (https://github.com/expo), used under the MIT License:
+Rex is MIT-licensed (LICENSE, Copyright (c) 2026 Improve Labs). It includes code from Expo (https://github.com/expo), used under the MIT License:
 
 - apple/ from expo/expo-modules-macros
 - android/ from expo/expo-modules-v2-android

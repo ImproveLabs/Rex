@@ -1,0 +1,546 @@
+# Writing a Rex module
+
+This walks through one module from its Swift and Kotlin source to calls from Rust and from Bun or Node. A Rex module
+is an Expo Modules 2.0 module with one more caller, so everything Expo's documentation says about `@ExpoModule`,
+`@JS`, `@Event`, records and enums still holds. This page covers what Rex adds.
+
+## 1. A Swift module
+
+Depend on the `RexCore` product of the `rex-apple` package and import it. `RexCore` declares the macros; with
+expo-modules-core in the build it also re-exports ExpoModulesCore, and without it it supplies the few Expo types a
+module uses (`Exception`, `CodedError`, `@Event`), so one source builds both ways.
+
+```swift
+import RexCore
+import Synchronization
+
+@RexRecord
+public struct ClipItem {
+  var text: String = ""
+  var tags: [String] = []
+  var score: Double? = nil
+}
+
+public enum ClipFormat: String, Sendable, RexEnum {
+  case plain
+  case rich = "rich-text"
+}
+
+@RexModule
+public final class Clipboard {
+  private let text = Mutex<String?>(nil)
+
+  @Rex func read() -> String? { text.withLock { $0 } }
+
+  @Rex func write(text value: String) {
+    text.withLock { $0 = value }
+  }
+
+  @Rex func format(of value: String) -> ClipFormat {
+    value.hasPrefix("<") ? .rich : .plain
+  }
+
+  @Rex func roundTrip(item: ClipItem) -> ClipItem { item }
+
+  @Rex var ready: Bool { true }
+}
+```
+
+- A `@Rex` member is called from any thread, concurrently with JavaScript's calls, so the module's state must be
+  thread-safe (`Mutex`, atomics, or an actor behind an async member).
+- Every stored field of a `@RexRecord` needs a type annotation; a field without one is a compile error naming it.
+- `@Rex("name")` renames a member for JavaScript, as `@JS("name")` does. Rust uses the JavaScript name in snake case.
+- `@Rex` properties are read-only from Rust (a setter is a warning).
+- A `@Rex` member cannot be generic, static, or declared inside `#if`: Rust's API is the same in every build. A
+  `@JS` member may sit inside `#if canImport(ExpoModulesCore)`.
+
+In a module built with `-default-isolation MainActor`, write `nonisolated` on `@Rex` members and on the record and
+enum types, as an Expo module author does.
+
+## 2. A Kotlin module
+
+A module package is an Expo Modules 2.0 package (`expoModule { v2 true }`; the plugins resolve from Rex's
+`dev.improve.rex` artifacts, see [INTEGRATING.md](INTEGRATING.md)). Turn on the Rex manifest in its
+`android/build.gradle`:
+
+```groovy
+pluginManager.withPlugin('io.github.expo.modules.v2') {
+  extensions.getByName('expoModulesV2').rexManifest.set(true)
+}
+```
+
+```kotlin
+import dev.improve.rex.Rex
+import dev.improve.rex.RexModule
+import io.github.expo.modules.v2.Enumerable
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
+
+@Record
+data class ClipItem(val text: String, val tags: List<String>, val score: Double?)
+
+enum class ClipFormat(val value: String) : Enumerable {
+  PLAIN("plain"),
+  RICH("rich-text"),
+}
+
+@RexModule(name = "Clipboard")
+class ClipboardModule : Module() {
+  @Volatile private var text: String? = null
+
+  @Rex fun read(): String? = text
+
+  @Rex fun write(text: String) {
+    this.text = text
+  }
+
+  @Rex fun format(of: String): ClipFormat = if (of.startsWith("<")) ClipFormat.RICH else ClipFormat.PLAIN
+
+  @Rex fun roundTrip(item: ClipItem): ClipItem = item
+
+  @Rex val ready: Boolean get() = true
+}
+```
+
+- `@RexModule` takes `@ExpoModule`'s parameters (`name`, `classes`, `views`). Rex's annotations are in
+  `dev.improve.rex`; everything else is Expo's `io.github.expo.modules.v2`.
+- The compiler plugin checks `@Rex` members as it checks `@JS` ones, and also rejects JavaScript-only types
+  (`REX_MEMBER_WITH_JS_ONLY_TYPE`, pointing at `@JS`) and `@Rex` outside a `@RexModule`
+  (`REX_MEMBER_OUTSIDE_REX_MODULE`).
+- A Kotlin `var` gives Rust a getter and a setter (`counter()`, `set_counter(value)`).
+- `@Rex(name = "…")` renames a member for JavaScript.
+
+The two declarations above produce the same Rust API, because they agree type for type: see section 10.
+
+## 3. `@Rex` and `@JS`
+
+| | `@Rex` | `@JS` |
+| --- | --- | --- |
+| JavaScript (Hermes through Expo) | yes, Expo's own binding | yes |
+| Bun and Node (Apple) | yes | no |
+| Rust | yes | no: it is left out of the manifest, so the generated API has no method for it |
+| Types | only types that have a Rust form | any Expo type, including `JavaScriptValue` |
+| Threads | callable from any thread | Expo's rules (`JavaScriptActor` on Apple) |
+
+A `@Rex` member that names a JavaScript-only type (`JavaScriptValue`, `JavaScriptObject`, `TypedArray`, `Any`,
+`Promise` as a Swift parameter, shared objects, views) is a compile error with a Fix-It to `@JS`. Both kinds of member
+live on the same instance, so a `@JS` member sees the state `@Rex` members set.
+
+## 4. Types
+
+| Swift | Kotlin | Rust |
+| --- | --- | --- |
+| `Bool` | `Boolean` | `bool` |
+| `Int8`…`Int64`, `UInt8`…`UInt64` | (no 8/16-bit, no unsigned) | `i8`…`i64`, `u8`…`u64` |
+| `Int32` | `Int` | `i32` |
+| `Int` | `Long` | `i64` |
+| `Float`, `Double` | `Float`, `Double` | `f32`, `f64` |
+| `String` | `String` | `&str` in, `String` out |
+| `Data` | `ByteArray` | `&[u8]` in, `Vec<u8>` out |
+| `URL`, `Date` | | `rex::Url`, `rex::Date` |
+| `T?` | `T?` | `Option<T>` |
+| `[T]`, `Set<T>` | `List<T>` | `&[T]` in, `Vec<T>` out |
+| | `IntArray`, `LongArray`, `FloatArray`, `DoubleArray`, `BooleanArray` | `&[i32]`, `&[i64]`, `&[f32]`, `&[f64]`, `&[bool]` |
+| `[String: V]` | `Map<String, V>` | `HashMap<String, V>` |
+| `@RexRecord struct` | `@Record class` | a struct (`Debug, Clone, PartialEq`, plus `Default` from Swift) |
+| `RexEnum` (raw `String` or integer) | `enum class … : Enumerable` | an enum with `raw_value()`, passed by value |
+| | `@Union sealed interface` with `@Tag` | an enum |
+| `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
+| | `ActivityId` | `rex::android::ActivityId` (section 10) |
+
+Notes:
+
+- Rust keeps each platform's exact width: Swift `Int` and Kotlin `Long` are both `i64`.
+- A Kotlin record field with a default crosses with a presence byte, so Rust sees it as `Option<T>`.
+- Unions (`@Union` with `@Tag`) exist on Android only. On Apple, enums with associated values are not mapped yet.
+- Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
+- `ByteArray`, primitive arrays and `RexBuffer` ride their own JNI slot on Android, with no size limit. Other values
+  use the thread's 256 KiB buffer, and larger ones Expo's overflow route.
+
+## 5. Async members and errors
+
+Swift `async` (and `async throws`) members and Kotlin `suspend` members, or members returning Expo's `Promise<T>`, are
+async calls from Rust:
+
+```swift
+@Rex func pick(delayMs: Int) async throws -> String {
+  try await Task.sleep(for: .milliseconds(delayMs))
+  guard let value = text.withLock({ $0 }) else {
+    throw Exception(name: "NothingToPick", description: "Nothing to pick", code: "ERR_NOTHING_TO_PICK")
+  }
+  return value
+}
+```
+
+```kotlin
+class NothingToPick : JavaScriptThrowable("Nothing to pick") {
+  override val code = "ERR_NOTHING_TO_PICK"
+}
+
+@Rex suspend fun pick(delayMs: Long): String {
+  delay(delayMs)
+  return text ?: throw NothingToPick()
+}
+```
+
+In Rust the method returns `rex::AsyncCall<String>`, a future that started when the method was called. Await it on
+any executor, or use `rex::block_on`. Dropping it before it completes cancels the Swift task or the Kotlin coroutine.
+
+Every call, sync or async, returns `rex::Result`. A `rex::Error` carries the code JavaScript would see (a Swift
+`CodedError`'s or `Exception`'s code, a Kotlin `JavaScriptThrowable`'s code, otherwise the error's type name), the
+message, and a `kind`: `Thrown`, `Cancelled`, `Decode`, `Drift`, `ClosureDropped`, `Panic` or `ActivityGone`. Its
+`Display` is `CODE: message`.
+
+## 6. Events and their hooks
+
+```swift
+@RexModule
+public final class Clipboard {
+  @Event var changed: (ClipItem) -> Void
+
+  public func didStartListening(event: String) { /* start watching */ }
+  public func didStopListening(event: String) { /* stop watching */ }
+
+  @Rex func write(text value: String) {
+    text.withLock { $0 = value }
+    changed(ClipItem(text: value, tags: [], score: nil))
+  }
+}
+```
+
+```kotlin
+@Event
+val onChanged = event<ClipItem>(
+  onStartObserving = { /* start watching */ },
+  onStopObserving = { /* stop watching */ },
+)
+
+@Rex fun write(text: String) {
+  this.text = text
+  onChanged.emit(ClipItem(text, emptyList(), null))
+}
+```
+
+The event's name drops a leading `on` (`onChanged` and `changed` are both `changed`), and Rust's method is
+`on_<name>`:
+
+```rust
+let subscription = clipboard.on_changed(|item: rex::Result<ClipItem>| match item {
+    Ok(item) => println!("{}", item.text),
+    Err(error) => eprintln!("{error}"),
+})?;
+drop(subscription); // removes the handler; no call starts after this
+```
+
+- One emit reaches every Rust and every JavaScript listener once. Rust's handler runs on the emitting thread.
+- The start and stop hooks follow one listener count shared by Rust and JavaScript: start on its first listener,
+  stop when the last leaves, whatever the order.
+- A payload that fails to decode reaches the handler as an `Err`.
+
+## 7. Closures
+
+A `@Rex` member may take a closure parameter. JavaScript passes a function, as in Expo; Rust passes a Rust closure;
+Kotlin and Swift code may pass a lambda. The module sees one plain closure either way.
+
+```swift
+@Rex func map(_ items: [String], with transform: (String) throws -> String) throws -> [String] {
+  try items.map(transform)
+}
+
+@Rex func store(_ handler: @escaping @Sendable (String) throws -> String) { /* keep it */ }
+
+@Rex func mapAsync(_ text: String, with transform: @Sendable (String) async throws -> String) async throws -> String {
+  try await transform(text)
+}
+```
+
+```kotlin
+@Rex fun apply(value: Int, f: (Int) -> Int): Int = f(value)
+
+@Rex suspend fun awaitClosure(f: suspend (Int) -> Int, x: Int): Int = f(x)
+
+@Rex fun relay(f: (Int) -> Promise<Int>, x: Int): Promise<Int> = f(x)
+```
+
+```rust
+let upper = rex::Closure::new(|text: String| text.to_uppercase());
+let mapped = callbacks.map(&["a".to_string(), "b".to_string()], &upper)?;
+
+let checked = rex::Closure::try_new(|text: String| -> rex::Result<String> {
+    if text.is_empty() { Err(rex::Error::new("ERR_EMPTY", "empty")) } else { Ok(text) }
+});
+
+let later = rex::AsyncClosure::new(|text: String| async move { Ok(format!("{text}!")) });
+let result = rex::block_on(callbacks.map_async("hi", &later))?;
+```
+
+- The closure runs inline on the thread that calls it. Re-entering the module from inside it works.
+- Dropping the Rust `Closure` revokes it: a later call fails with `ERR_REX_CLOSURE_DROPPED` and never crashes. A
+  panic becomes `ERR_REX_PANIC`.
+- On Android, `Closure::new` uses the current host (`new_in(&host, …)` takes one explicitly), and `detach()` hands
+  ownership to Kotlin: the Rust box is dropped when the collector frees the last lambda.
+- On Apple, an async closure's future runs on a spawner (`rex::apple::set_spawner`; the default is a thread per
+  call). On Android it is polled once inline and then by whichever thread wakes it.
+- A Swift closure parameter that returns a value must be `throws`. Optional closures, closures inside other types,
+  and returned closures are compile errors on both platforms.
+- On Android every call through a generic Kotlin lambda boxes its primitive arguments and result (32 bytes per call
+  for `(Int) -> Int`). See [PLAN.md](../PLAN.md).
+
+## 8. Main-actor members (Apple)
+
+A `@Rex` member may be isolated to `@MainActor`. Other global actors are allowed on async members; `JavaScriptActor`
+is not, and a `@Rex` property cannot be isolated.
+
+```swift
+@MainActor private var title = "untitled"
+
+@MainActor @Rex func setTitle(_ title: String) async -> String {
+  let old = self.title
+  self.title = title
+  return old
+}
+
+@MainActor @Rex func peekTitle() -> String { title }
+```
+
+- **Async**: the task starts on the main actor directly, with no job on the global executor first. On macOS 26 and
+  iOS 26 and later it uses `Task.immediate`, so a caller already on the main thread (Bun and Node call from it) runs
+  the body in place until it first suspends; before 26 it is one job on the main queue (`Task { @MainActor in }`).
+- **Sync**: it runs in place when the caller is on the main thread. Called from any other thread it fails with
+  `ERR_REX_NOT_MAIN_THREAD`, naming `Module.member` (`'Clipboard.peekTitle' is @MainActor and synchronous…`). It never
+  blocks waiting for the main thread, which would deadlock a caller that is the main thread.
+
+Rust gets two methods for a sync `@MainActor` member:
+
+```rust
+let title: rex::AsyncCall<String> = clipboard.peek_title(); // dispatched on the main queue; works from any thread
+let title: rex::Result<String> = clipboard.peek_title_now(); // in place; only on the main thread
+```
+
+`peek_title()` completes only while the main thread drains its queue (a run loop, or the app's main loop): don't
+block the main thread waiting for it. Dropping it does not stop a call already queued. Async `@MainActor` members are
+plain `AsyncCall`s.
+
+Expo's rule for `@JS` members is unchanged: Expo requires a `@MainActor` module function to be async. Under Expo,
+JavaScript calls a sync `@MainActor @Rex` member from its own thread, so it gets a promise that settles after the hop
+to the main actor, as for an async `@MainActor` function.
+
+## 9. RexBuffer
+
+A `RexBuffer` is memory that Swift or Kotlin and Rust share with no copy: a fixed-size, zeroed, aligned region with
+a reference held by each side. A `@Rex` member takes or returns one; from then on both sides read and write it
+through views generated from one layout declared in Rust.
+
+```rust
+rex::rex_buffer::layout! {
+    /// A pose: position, then rotation.
+    pub struct Pose(PoseView) = 28 {
+        tx: f32 = 0, ty: f32 = 4, tz: f32 = 8,
+        qx: f32 = 12, qy: f32 = 16, qz: f32 = 20, qw: f32 = 24,
+    }
+
+    pub struct Frame(FrameView) = 64 {
+        seq: u32 = 0 sync,
+        input: Pose = 4,
+        result: Pose = 32 out,
+    }
+}
+```
+
+- Offsets are explicit. The macro checks at compile time that every field is aligned to its width, inside the
+  layout, and overlaps no other field. Kinds: `u8 i8 u16 i16 u32 i32 u64 i64 f32 f64 bool`, a nested layout, or an
+  array `[T; N]`.
+- `out`: only Rust writes the field (no Kotlin or Swift setter). `sync`: a `u32`/`i32`/`u64`/`i64` word written with
+  Release and read with Acquire, for handing over without a call.
+- Generate the Kotlin and Swift views from the same declaration with `rex_buffer::codegen::kotlin(package, roots)`
+  and `rex_buffer::codegen::swift(roots)`, written with `rex_buffer::codegen::sync_file(path, text, check)` and
+  checked in.
+
+```swift
+@Rex func frame() -> RexBuffer { buffer }       // hand it to Rust once
+let view = try FrameView(buffer)                  // generated
+view.seq = 1
+```
+
+```rust
+let buffer: rex::RexBuffer = module.frame()?;     // or rex::RexBuffer::allocate(len)?
+use rex::rex_buffer::RegionExt;
+let frame = buffer.view::<Frame>()?;              // checks open, size, alignment and layout once
+let x = frame.input().tx().get();
+frame.result().tx().set(x);
+```
+
+Rules:
+
+- **Lifetime.** Either side may drop its reference at any time; the memory is freed when the last reference goes.
+  `close()` retires a buffer for new views and calls (`ERR_REX_BUFFER_CLOSED`); existing views keep working.
+- **Drift.** The first view records the layout's canonical text in the buffer; a later view with another layout
+  fails with `ERR_REX_LAYOUT_DRIFT`, naming the field.
+- **Consistency.** Each field access is one atomic access of its width. Consistency across fields comes from a
+  phase handover: the call that exists anyway (one side writes, then calls or returns; the other reads after), or a
+  `sync` word.
+- **Snapshots.** Every generated view also has `snapshot()`: `load()` copies the record into an array, and
+  `commit()` copies back the fields this side writes. With checks on (debug builds), `commit()` fails with
+  `ERR_REX_PHASE` naming the field on a lost update or a write to an `out` field. On Android, use a snapshot when a
+  frame reads 16 or more fields of one record, or writes 48 or more; below that, the view's own accessors are faster.
+  On Apple, use the views at every size; a snapshot is there only for a consistent copy.
+- **JavaScript.** On Apple, with expo-modules-core, a `RexBuffer` is an `ArrayBuffer` over the same memory. On
+  Android it is an opaque Expo shared object: JavaScript can hold it and pass it back, but not read the bytes.
+- The Node half does not pass `RexBuffer`s yet: such a member throws `ERR_REX_NOT_ON_NODE` there.
+
+## 10. Per-activity state (Android)
+
+A Rex module is one app-wide instance that Rust and every React host call. State per Android activity uses
+`perActivity`:
+
+```kotlin
+@RexModule(name = "Windows")
+class WindowsModule : Module() {
+  private val windows = perActivity { _, activity -> WindowState(activity) }
+
+  @Rex fun activities(): List<ActivityId> = windows.ids
+
+  @Rex fun title(activity: ActivityId): String = windows[activity].title
+}
+```
+
+- `create` runs on the main thread when an activity is created, and for every activity already alive when the state
+  is made. `windows[id]` throws `ActivityGoneException` (`ERR_ACTIVITY_GONE`) once the activity is destroyed.
+- Rust sees `ActivityId` as `rex::android::ActivityId`, passed by value, and a call for a destroyed activity as
+  `Err` with `kind() == ErrorKind::ActivityGone`.
+- Rust can follow the same lifecycle with no module in between:
+
+```rust
+let _activities = rex::android::on_activity(|change| match change {
+    rex::android::ActivityChange::Created(id) => println!("created {}", id.0),
+    rex::android::ActivityChange::Destroyed(id) => println!("destroyed {}", id.0),
+})?;
+```
+
+The activities alive now are reported `Created` first, before `on_activity` returns. If Rex is started after an
+activity exists, call `RexActivities.adopt(activity)` for it.
+
+## 11. Generating the Rust API
+
+`rex-codegen` reads manifests in Expo's `scan-exports` format (schema version 13) with Rex's `rex` blocks, and writes
+one Rust file. Where the manifests come from:
+
+- **Apple**: `rex-apple-scan <source dir>...` prints the manifest of the Swift sources given.
+- **Android**: with `rexManifest = true`, each Kotlin compilation writes
+  `build/generated/expo-modules-v2/rex/<compile task>/rex.json`.
+
+A crate's build script generates and checks the file:
+
+```rust
+// build.rs
+fn main() {
+    let manifest = std::fs::read_to_string(std::env::var("REX_MANIFEST").unwrap()).unwrap();
+    let check = std::env::var("REX_CHECK").is_ok_and(|v| v == "1");
+    let out = std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("src/generated.rs");
+    match rex_codegen::sync(&[&manifest], &out, check) {
+        Ok(true) => println!("cargo:warning=regenerated src/generated.rs"),
+        Ok(false) => {}
+        Err(error) => panic!("{error}"),
+    }
+}
+```
+
+```rust
+// src/lib.rs
+#[allow(dead_code, unused, non_snake_case, clippy::all)]
+mod generated;
+pub use generated::Clipboard;
+```
+
+- `sync` writes the file when it differs. With `check` it writes nothing and fails instead, so CI catches a module
+  that changed without regenerating. The file is compared byte for byte, and it starts with
+  `#![cfg_attr(rustfmt, rustfmt::skip)]` so `cargo fmt` leaves it alone.
+- For a module on both platforms, give both manifests: `rex_codegen::generate_modules(&[&apple, &android],
+  Some(&["Adder"]))`, then `rex_codegen::write_generated(text, &out, check)`. A member or type the two platforms
+  declare differently fails generation, naming both declarations. A member on one platform only is generated inside
+  that platform's `rex::on_apple!` or `rex::on_android!` block.
+- The CLI does the same: `rex-codegen [--apple <manifest>] [--android <manifest>] [--module <Name>]... --out
+  <file.rs> [--check]`. `rex-codegen swift-record <Name> <field:RustType>...` prints the Swift `@RexRecord` for a
+  record declared in Rust.
+
+What is generated, per module:
+
+- a struct named by the module's JavaScript name, with `get()` and `try_get()`;
+- one method per `@Rex` member, in snake case: `rex::Result<T>` for sync members, `rex::AsyncCall<T>` for async ones;
+- a getter `x()` per property, and `set_x(value)` where the Kotlin module has a setter;
+- `on_<event>(handler) -> rex::Result<rex::Subscription>` per event;
+- one Rust type per record, enum and union;
+- `MODULES` and `bind_all()`, which binds every module once.
+
+## 12. Calling from Rust
+
+```rust
+let clipboard = Clipboard::try_get()?;   // rex::Bound<Clipboard>
+clipboard.write("hello")?;
+let item = clipboard.round_trip(&ClipItem { text: "x".into(), tags: vec![], score: None })?;
+```
+
+`get()` is `try_get()` that panics on error. Both bind the module on first use and check it against what the code was
+generated from; a module that drifted fails here with `ERR_REX_DRIFT` or `ERR_REX_NO_MEMBER`, naming the member.
+
+`rex::Bound<T>` is what they return:
+
+- **Apple**: `&'static T`. The module is bound once for the process through its linked vtable symbol
+  (`rex_apple_<Class>_vtable`), and Rex's registry creates the instance on first use.
+- **Android**: `Arc<T>`, bound to the current `RexHost`. Generated code keeps it in a `rex::android::HostCache`, which
+  binds again when the host changes (a host closed and another started). Holding the `Arc` keeps calling the host it
+  was bound to; call `get()` again after a host change. `try_get()` fails with `ERR_REX_NO_HOST` while no host is
+  started.
+
+On Android, Rust needs nothing handed over: it finds `librex-core`, already loaded by the Kotlin runtime, and asks it
+for the current host on every `get()`. Start Rex first (`RexAndroidContext.start` in `Application.onCreate`, or
+`RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
+explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
+
+## 13. Calling from Bun or Node
+
+On macOS a Swift module library can also be a Node-API add-on. Build the module's target with the `REX_NODE`
+compilation condition and a dependency on the `RexNodeAPI` product, and import it in each module file:
+
+```swift
+// Package.swift
+.target(
+  name: "ClipboardModules",
+  dependencies: [
+    .product(name: "RexCore", package: "rex-apple"),
+    .product(name: "RexNodeAPI", package: "rex-apple"),
+  ],
+  swiftSettings: [.define("REX_NODE")]
+)
+```
+
+```swift
+import RexCore
+#if REX_NODE
+import RexNodeAPI
+#endif
+```
+
+`@RexModule` then also generates one Node-API function per `@Rex` member. Write the manifest beside the dynamic
+library (`rex-apple-scan Sources/ClipboardModules > libClipboardModules.rex.json`) and load it:
+
+```ts
+import { loadRexLibrary } from "@improvelabs/rex";
+
+const clipboard = loadRexLibrary("./libClipboardModules.dylib").module("Clipboard");
+clipboard.write("hello");
+clipboard.addListener("changed", (item) => console.log(item.text));
+await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
+```
+
+- Values convert as Expo converts them (see [hosts/node/README.md](../hosts/node/README.md)).
+- An async member takes an optional trailing `{ signal }`; aborting rejects at once and cancels the Swift task.
+- The manifest feeds the drift check, which names a member that changed. `rex-node-types` writes TypeScript types
+  and a loader that embeds the signatures instead.
+- Members that take closures or `RexBuffer`s throw `ERR_REX_NOT_ON_NODE` on this path.
+
+## 14. Reserved names
+
+Each module object in Bun and Node gets Expo's listener surface: `addListener`, `removeListener`,
+`removeAllListeners`, `listenerCount` and `emit`. A `@Rex` member with one of those names would be lost, so loading
+the library fails with `ERR_REX_RESERVED_NAME`, naming the member. Rename it for JavaScript with `@Rex("…")`.

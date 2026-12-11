@@ -1,0 +1,205 @@
+# Status
+
+What Rex does today and how each part was checked. Each row is exactly one of:
+
+- **VERIFIED BY RUNNING**: the command was run and passed, at the place given.
+- **COMPILES ONLY**: the code builds, but nothing has executed it.
+- **READ ONLY**: written and reviewed, not built in this form.
+- **NOT DONE**: designed at most; see [PLAN.md](../PLAN.md).
+
+Places: **macOS host** (Apple silicon), **Android emulator, API 36 (shared, through a lease)** (arm64 image on an
+arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS simulator**.
+
+## Test suites
+
+| Suite | Status | Command and place | Result |
+| --- | --- | --- | --- |
+| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 39, compiler-plugin 75, api 213, test-app 364: all pass |
+| Android, ART device suite (`android/rex-device`) | VERIFIED BY RUNNING | `am instrument` of the debug APKs (`connectedAndroidTest` equivalent); Android emulator, API 36 (shared, through a lease) | 31 tests pass, rerun on the final tree |
+| — coexistence with JNA and jni-rs (`CoexistenceTest`) | VERIFIED BY RUNNING | as above | 6/6: JNA and jni-rs attach/detach cycles on Rex's threads; a union and a `ByteArray` through closures; two-level re-entrancy; a `@Rex` call from a thread Rust did not spawn; two blocking calls on one instance from two threads |
+| — activity lifecycle (`ActivityScopedTest`) | VERIFIED BY RUNNING | as above | passes, including Rust's own `rex::android::on_activity` |
+| Expo 59 Android app (`android/rex-expo-app`) | VERIFIED BY RUNNING | `android/rex-expo-app/run-tests.sh`; Android emulator, API 36 (shared, through a lease) | debug: 9 tests pass; release with R8: 9 tests pass |
+| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 8, rex-codegen 2; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift |
+| Rust, Android backend on a JVM | VERIFIED BY RUNNING | `cargo test -p rex --features jvm`; macOS host, desktop JVM | 10 tests pass |
+| Rust formatting | VERIFIED BY RUNNING | `cargo fmt --all --check` in every crate; macOS host | clean |
+| Bun and Node host (`hosts/node`) | VERIFIED BY RUNNING | `bun run test` in `hosts/node`; macOS host | Bun 25 pass, Node 24 pass, including two main-actor cases |
+| Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 14 + 7 pass, including the expansion of sync and async `@MainActor @Rex` members |
+| macOS app without Expo | VERIFIED BY RUNNING | `node rex-apple/scripts/check-mac-app.mjs`; macOS host | 11 ok |
+| Expo half against a stand-in expo-modules-core | VERIFIED BY RUNNING | `node rex-apple/scripts/check-expo.mjs`; macOS host | RexCore and the fixture build against the stand-in core from Expo's own `scripts/check-compile`, in both isolation modes (none, and `-default-isolation MainActor`), and the Rust end-to-end tests pass against that build, `main_actor` included |
+| Generated Rust and Swift kept in sync | VERIFIED BY RUNNING | `node rex-apple/scripts/check-generation.mjs`; macOS host | passes |
+| `rex-buffer` under Miri | VERIFIED BY RUNNING | `cargo +nightly miri test -p rex-buffer` in `rust/`, against a Rust-only region with the platform contract; macOS host | 0 + 10 + 1 pass |
+| Expo 59 iOS app (`rex-apple/examples/expo-app`) | VERIFIED BY RUNNING | `node rex-apple/examples/expo-app/expo-app.mjs --app <dir>`; iOS simulator, through `xcrun simctl` | 56 checks in two passes (before and after a reload): Hermes and Rust call the same instances; the vtables Rust uses are linked and the unused one is dead-stripped |
+
+## Capabilities
+
+| Capability | Status | Where checked |
+| --- | --- | --- |
+| Rust → Kotlin sync calls, properties, records, enums, unions, lists, maps, byte and primitive arrays | VERIFIED BY RUNNING | desktop JVM; Android emulator |
+| Rust → Kotlin `suspend` and `Promise` members, with cancellation on drop | VERIFIED BY RUNNING | desktop JVM; Android emulator |
+| Rust → Swift sync, `async throws`, properties, records, enums | VERIFIED BY RUNNING | macOS host |
+| Events from Kotlin and Swift to Rust, with start and stop hooks shared with JavaScript | VERIFIED BY RUNNING | macOS host; desktop JVM; Android emulator (Expo app) |
+| Closures in both directions, sync and async | VERIFIED BY RUNNING | macOS host; desktop JVM; Android emulator |
+| One instance shared by Rust and Hermes in an Expo 59 app | VERIFIED BY RUNNING | Android emulator (debug and R8 release); iOS simulator |
+| Drift detected at bind, naming the member | VERIFIED BY RUNNING | macOS host; desktop JVM |
+| Android host lookup by Rust, rebinding after a host restart | VERIFIED BY RUNNING | desktop JVM; Android emulator |
+| Coexistence with JNA and jni-rs (no cached `JNIEnv`) | VERIFIED BY RUNNING | desktop JVM; Android emulator |
+| Activity lifecycle in Kotlin (`perActivity`) and in Rust (`on_activity`) | VERIFIED BY RUNNING | Android emulator |
+| `RexBuffer` between Kotlin and Rust, views and snapshots | VERIFIED BY RUNNING | desktop JVM; Android emulator |
+| `RexBuffer` between Swift and Rust, views and snapshots | VERIFIED BY RUNNING | macOS host |
+| `RexBuffer` as an `ArrayBuffer` to Hermes on Apple | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`); no JavaScript engine has run it |
+| `RexBuffer` bytes readable from JavaScript on Android | NOT DONE | Expo Modules 2.0 v0.3.2 has no `ArrayBuffer` |
+| Async `@MainActor @Rex` members started on the main actor (`Task.immediate` on 26 and later) | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
+| Sync `@MainActor @Rex` members: in place on the main thread, `ERR_REX_NOT_MAIN_THREAD` elsewhere, Rust `name()` and `name_now()` | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
+| A sync `@MainActor @Rex` member's JavaScript half under Expo (a promise that hops to the main actor) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`, both isolation modes); no JavaScript engine has called it |
+| Bun and Node: sync, async with `AbortSignal`, records, events, reserved names | VERIFIED BY RUNNING | macOS host |
+| Bun and Node: closures and `RexBuffer` parameters | NOT DONE | such members throw `ERR_REX_NOT_ON_NODE` |
+| TypeScript types for the Node half (`rex-node-types`) | VERIFIED BY RUNNING | macOS host (`bun run test`) |
+| Rust API generated from both platforms' manifests, `--check` byte for byte | VERIFIED BY RUNNING | macOS host (`rust/rex-counter`, `check-generation.mjs`) |
+| Kotlin manifest written at compile time | VERIFIED BY RUNNING | desktop JVM (compiler-plugin tests); Android emulator (Expo app build) |
+| Runs on a physical iOS device | NOT DONE | only the simulator has run |
+| Runs on a physical Android device | VERIFIED BY RUNNING | Meta Quest 3, release build (benchmarks below, run by the project owner) |
+| Android ABIs other than arm64-v8a | NOT DONE | the example apps build arm64-v8a only |
+| Primitive closures without boxing | NOT DONE | |
+| Extern types in the generator | NOT DONE | |
+| `Surface` / `ANativeWindow` values | NOT DONE | |
+| Views under `@RexModule` callable from Rust | NOT DONE | |
+| Rex in a second Android process | NOT DONE | |
+| Data-carrying Swift enums | NOT DONE | |
+| Rust test mocks without Swift | NOT DONE | |
+| Swift 5 language mode | NOT DONE | |
+
+## Benchmarks
+
+All numbers are medians. Shared machines were under load during several runs, so compare rows within one table,
+not across tables.
+
+### Android: Rust and Hermes calling Kotlin
+
+Android emulator, API 36, arm64 macOS host, Expo 59 app, release build, ns per call:
+
+| Call | ns |
+| --- | --- |
+| Rust → Kotlin `add(Int, Int)` | 37.6 |
+| Rust → Kotlin property get | 33.4 |
+| Rust → Kotlin `greet(String)` | 399 |
+| Rust → Kotlin `centroid(List<Point>)` | 256 |
+| Kotlin → Rust closure `(Int) -> Int` | 83.5 (32 B allocated per call) |
+| Floor: a static `external fun` into the same Rust library | 8.7 |
+| Hermes → Kotlin `add` | 146.6 |
+| Hermes → Kotlin property get | 145.5 |
+| Hermes → Kotlin `greet` | 478.6 |
+| Hermes → Kotlin `centroid` | 745.6 |
+
+Meta Quest 3, release build (measured by the project owner):
+
+| Call | ns |
+| --- | --- |
+| Kotlin → Rust closure `(Int) -> Int` | 318 |
+| Kotlin → Rust closure `(KeyEvent) -> Boolean` | 497 |
+| Bytes boxed per generic closure call | 32 |
+
+An earlier build, same app, release with R8 (ns per call):
+
+| Call | Emulator, Rust | Emulator, Hermes | Quest 3, Rust | Quest 3, Hermes |
+| --- | --- | --- | --- | --- |
+| `add` | 34.3 | 110.0 | 186.6 | 526.9 |
+| property get | 29.7 | 112.8 | 189.6 | 523.7 |
+| `greet` | 399 | 405 | 1560 | 1787 |
+| `centroid` | 263 | 647 | 1016 | 2801 |
+| closure `(Int) -> Int` | 86.9 (32 B) | | 272.9 (32 B) | |
+| floor | 9.9 | 5.5 (a JS function) | 38.3 | 11.8 (a JS function) |
+
+### Apple: Rust and Hermes calling Swift
+
+`cargo bench -p rex-apple-fixture`, release, Apple silicon Mac, median of 15 rounds of 200,000 calls. Measured before
+the codec moved to Expo's binary layout; string-heavy rows cost more now (below).
+
+| Call | ns |
+| --- | --- |
+| `add` (direct ABI) | 0.9 |
+| property (direct ABI) | 0.9 |
+| no-op | 0.9 |
+| `echo(String)` | 111.5 |
+| record round trip | 307.5 |
+| Swift → Rust closure `(Int) throws -> Int` | 64.6 |
+| `map` through a closure, per item | 198.8 |
+| Pure-Rust control | 2.4 |
+
+Expo's binary layout for strings, compared with the earlier codec (`swiftc -O -wmo`): a 16-character non-ASCII string
+76 → 615 ns, 1 KiB 1.6 → 7.1 µs; ASCII strings cost the same or less.
+
+iOS simulator, Expo 59 with Hermes, Release, median of 5 (ns per call):
+
+| Member | Hermes (plain class / `Module` subclass) | Rust |
+| --- | --- | --- |
+| `add` | 77.0 / 81.5 | 0.9 |
+| no-op | 52.4 | 0.9 |
+| `echo` | 105.4 | 107.1 |
+| record | 770.2 | 318.8 |
+
+Dead stripping in that build: the app binary went from 756,200 to 700,216 bytes, 469,048 stripped.
+
+### Buffers
+
+Meta Quest 3, release build, phase checks off:
+
+| Path | Cost |
+| --- | --- |
+| Kotlin view, one field set + get | 22.0 ns |
+| 196 field reads, views / snapshot | 2,220 / 380 ns |
+| Rust view, one field | 1.06 ns |
+| Frame driven by Kotlin | 327 ns (553 ns with checks) |
+| Frame driven by Rust | 693 ns, against 2,582 ns copying a `ByteArray` |
+| Hand-over Kotlin → Rust / Rust → Kotlin | 703 / 215 ns |
+| Call-scoped 1 MB / 16 MB | 892 / 721 ns, against 0.99 / 23.8 ms as `ByteArray` |
+
+Android emulator, API 36, release:
+
+| Path | Cost |
+| --- | --- |
+| Kotlin view, one field set + get | 6.3 ns |
+| 196 field reads, views / snapshot | 1,763 / 148 ns |
+| Rust view, one field | 0.72 ns |
+| Frame driven by Kotlin / by Rust | 157 / 303 ns |
+| Hand-over Kotlin → Rust / Rust → Kotlin | 214 / 43 ns |
+| Call-scoped 1 MB / 16 MB | 213 / 198 ns, against 0.49 / 10.7 ms as `ByteArray` |
+
+macOS host, release (`cargo bench --bench buffers`):
+
+| Path | Cost |
+| --- | --- |
+| Rust view, one field | 0.54 ns |
+| Swift view, one field | 1.49 ns |
+| Swift frame, views / snapshot | 17.2 / 47.8 ns |
+| Hand-over Swift → Rust / Rust → Swift | 357 / 155 ns |
+| Frame driven by Rust | 414 ns, against 1,310 ns copying |
+| Call-scoped 1 MB / 16 MB | 97 / 80 ns, against 106 µs / 2.13 ms as `Data` |
+
+Zero allocation per frame is asserted with `malloc_logger` on Apple, in optimized builds.
+
+### Bun and Node: the generated Node half against NodeSwift
+
+`bun bench/_rex-bench.ts --build --runs 3` in `hosts/node`, macOS, Apple silicon, release builds, a machine under
+load; median of all batches over 3 fresh processes. The NodeSwift column is an add-on with the same Swift bodies.
+Results: `hosts/node/bench/results/`.
+
+| Measurement | NodeSwift (Bun) | Rex (Bun) | NodeSwift (Node) | Rex (Node) |
+| --- | --- | --- | --- | --- |
+| `add(1, 2)` | 4456 ns | 123 ns | 4325 ns | 112 ns |
+| echo 16 B | 3571 ns | 209 ns | 3117 ns | 255 ns |
+| echo 1 KB | 4791 ns | 423 ns | 3525 ns | 466 ns |
+| async, one at a time | 71.4 µs | 15.2 µs | 73.6 µs | 20.5 µs |
+| async, 256 in flight | 93.3 k/s | 595 k/s | 59.4 k/s | 345 k/s |
+| 100k events from another thread | 493 ms | 60.4 ms | 1221 ms | 139 ms |
+| RSS at the end | 388 MB | 48.9 MB | 154 MB | 116 MB |
+| load library | 5.61 ms | 6.11 ms | 6.13 ms | 2.40 ms |
+
+Main-actor hop, one at a time, with the main run loop pumped (Bun):
+
+| Build | NodeSwift | Rex |
+| --- | --- | --- |
+| Before: Rex awaited `MainActor.run { true }` from a global-executor task | 13.2 µs | 35.4 µs (19.2–103) |
+| After: `@MainActor @Rex func onMain() async -> Bool`, started on the main actor | 12.0 µs | 1.96 µs (1.90–2.07) |
+
+Two other Node paths, a generic host over Rex's C table written in Swift and one written in Rust, were measured in
+run 1 and rejected; their numbers remain in `hosts/node/bench/results/run-1-all-paths.md` as evidence only.

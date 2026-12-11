@@ -1,0 +1,7 @@
+.build/
+/rust/target/
+apple/node_modules/
+apple/build/
+/rust/rex-android*/target/
+/android/rex-test/hs_err_*.log
+/rex-apple/examples/*/rust/target/

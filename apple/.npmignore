@@ -1,0 +1,23 @@
+.claude
+.gitattributes
+.swift-format
+AGENTS.md
+CLAUDE.md
+pnpm-workspace.yaml
+
+/.build/**/*
+/.github/**/*
+/.swiftpm/**/*
+/apple/Tests/**/*
+
+# The TypeScript wrapper ships compiled, from /build.
+/src/**/*
+/tests/**/*
+/tsconfig.json
+/node_modules/**/*
+
+# The Windows and Linux binaries ship in their own packages, from /platforms.
+/platforms/**/*
+
+# Build and release scripts, used only in this repository.
+/scripts/**/*

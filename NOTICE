@@ -1,0 +1,8 @@
+Rex includes code from Expo (https://github.com/expo), used under the MIT License:
+
+- apple/ from expo/expo-modules-macros
+- android/ from expo/expo-modules-v2-android
+
+Copyright (c) 2015-present 650 Industries, Inc. (aka Expo)
+
+Each imported directory keeps Expo's LICENSE file.

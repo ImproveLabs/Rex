@@ -16,7 +16,6 @@ import io.github.expo.modules.v2.Uint16Array
 import io.github.expo.modules.v2.Uint32Array
 import io.github.expo.modules.v2.Uint8Array
 import io.github.expo.modules.v2.Uint8ClampedArray
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -162,14 +161,14 @@ class TypedArrayTest {
 
   private fun withBytes(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Bytes>())
+      runtime.moduleRegistry.register(Bytes())
       block(runtime)
     }
   }
 
   private fun withSamples(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Samples>())
+      runtime.moduleRegistry.register(Samples())
       block(runtime)
     }
   }

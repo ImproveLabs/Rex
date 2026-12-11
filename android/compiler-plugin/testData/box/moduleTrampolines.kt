@@ -10,7 +10,6 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 import java.net.URI
 import java.net.URL
 import kotlin.time.Duration
@@ -81,7 +80,7 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<Converted>()) {
+    assertExports(Converted) {
         function("total") {
             args(slot<Duration>(), slot<Duration>())
             returns(slot<Duration>())
@@ -98,7 +97,7 @@ fun box(): String {
             trampoline()
         }
     }
-    assertExports(moduleDefinitionOf<Buffered>()) {
+    assertExports(Buffered) {
         function("greet") {
             args(buffered<String>())
             returns(slot<String>())

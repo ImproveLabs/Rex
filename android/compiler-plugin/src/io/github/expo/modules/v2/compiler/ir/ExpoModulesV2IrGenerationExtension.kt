@@ -25,8 +25,6 @@ class ExpoModulesV2IrGenerationExtension(
       ExpoSharedObjectIrTransformer(pluginContext, symbols, poet)
     )
     visitors.forEach(moduleFragment::acceptChildrenVoid)
-    // After the codecs and definitions exist, which the index hands out.
-    ExpoTypeIndexIrTransformer(pluginContext, symbols, poet).transform(moduleFragment)
 
     val transformers = listOf(
       PropsDiffIrTransformer(pluginContext),

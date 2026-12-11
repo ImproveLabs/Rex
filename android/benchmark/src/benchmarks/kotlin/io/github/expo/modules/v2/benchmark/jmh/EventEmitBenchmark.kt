@@ -3,7 +3,6 @@ package io.github.expo.modules.v2.benchmark.jmh
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
@@ -53,8 +52,7 @@ class EventEmitBenchmark {
     NativeLibraries.load()
     runtime = HermesRuntime()
     ops = EventOps()
-    registerDiscoveredTypes()
-    runtime.moduleRegistry.register(moduleDefinitionOf<EventOps>(), ops)
+    runtime.moduleRegistry.register(ops)
 
     val (payload, listeners) = case.split('/')
     val event = if (payload == "int") "count" else "text"

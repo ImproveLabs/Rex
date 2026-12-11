@@ -5,7 +5,6 @@ import io.github.expo.modules.v2.ExpoView
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.ViewProps
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import io.github.expo.modules.v2.views.NativeView
@@ -47,18 +46,6 @@ class ChipsModule : Module() {
   class ChipView(val context: Any) : NativeView<TileProps>
 }
 
-/** Counts its instances, so a test can tell whether listing its views created one. */
-@ExpoModule(name = "CountedTiles", views = [TileView::class])
-class CountedTilesModule : Module() {
-  init {
-    created++
-  }
-
-  companion object {
-    var created = 0
-  }
-}
-
 /** The views of a module, as the host registers them and as JavaScript reads them from the module. */
 class ExpoViewModuleTest {
   companion object {
@@ -84,24 +71,8 @@ class ExpoViewModuleTest {
   private fun eval(source: String) = runtime.evaluate(source)
 
   @Test
-  fun `the views come from the definition, so listing them never creates the module`() {
-    CountedTilesModule.created = 0
-    val definition = moduleDefinitionOf<CountedTilesModule>()
-    assertEquals(listOf("TileView"), definition.views().map { it.jsName })
-    assertEquals(0, CountedTilesModule.created, "the definition lists its views without a module")
-
-    runtime.moduleRegistry.register(definition)
-    assertEquals(1, CountedTilesModule.created, "registering creates the module once")
-
-    val views = runtime.moduleRegistry.views()
-    assertEquals(listOf("ViewManagerAdapter_CountedTiles", "ViewManagerAdapter_CountedTiles_TileView"), views.map { it.componentName })
-    assertSame(TileView.`ViewDefinition$ExpoModulesV2`, views.single { !it.isDefault }.definition)
-    assertEquals(1, CountedTilesModule.created, "listing the views does not create it again")
-  }
-
-  @Test
   fun `the registry lists each view under its component name, and the first one as the default view too`() {
-    runtime.moduleRegistry.register(moduleDefinitionOf<TilesModule>())
+    runtime.moduleRegistry.register(TilesModule())
 
     val views = runtime.moduleRegistry.views()
 
@@ -110,14 +81,14 @@ class ExpoViewModuleTest {
       views.map { it.componentName },
     )
     assertEquals(listOf(true, false, false), views.map { it.isDefault })
-    assertSame(viewPropsDecoderFor<TileProps>(), views[1].definition.decoder)
-    val view = views[1].definition.createView("context")
+    assertSame(viewPropsDecoderFor<TileProps>(), views[1].type.decoder)
+    val view = views[1].type.createView("context")
     assertTrue(view is TileView && view.context == "context")
   }
 
   @Test
   fun `JavaScript reads a view from its module as the component the factory creates`() {
-    runtime.moduleRegistry.register(moduleDefinitionOf<TilesModule>())
+    runtime.moduleRegistry.register(TilesModule())
     eval(FACTORY)
 
     assertEquals("ViewManagerAdapter_Tiles_TileView", eval("expo.modules.Tiles.TileView.component").getString())
@@ -132,7 +103,7 @@ class ExpoViewModuleTest {
 
   @Test
   fun `the component is created once and replaces the getter`() {
-    runtime.moduleRegistry.register(moduleDefinitionOf<TilesModule>())
+    runtime.moduleRegistry.register(TilesModule())
     eval(FACTORY)
 
     assertTrue(eval("expo.modules.Tiles.Badge === expo.modules.Tiles.Badge").getBool())
@@ -142,7 +113,7 @@ class ExpoViewModuleTest {
 
   @Test
   fun `the default view is not enumerated, the named views are`() {
-    runtime.moduleRegistry.register(moduleDefinitionOf<TilesModule>())
+    runtime.moduleRegistry.register(TilesModule())
     eval(FACTORY)
 
     assertEquals("""["answer","TileView","Badge"]""", eval("JSON.stringify(Object.keys(expo.modules.Tiles))").getString())
@@ -155,7 +126,7 @@ class ExpoViewModuleTest {
 
   @Test
   fun `a view declared inside its module is one of its views without being listed`() {
-    runtime.moduleRegistry.register(moduleDefinitionOf<ChipsModule>())
+    runtime.moduleRegistry.register(ChipsModule())
     eval(FACTORY)
 
     assertEquals(
@@ -167,7 +138,7 @@ class ExpoViewModuleTest {
 
   @Test
   fun `reading a view without the factory throws`() {
-    runtime.moduleRegistry.register(moduleDefinitionOf<TilesModule>())
+    runtime.moduleRegistry.register(TilesModule())
 
     val message = eval(
       "(() => { try { expo.modules.Tiles.TileView; return 'no error'; } catch (e) { return e.message; } })()",

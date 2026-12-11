@@ -13,7 +13,7 @@
 #include <kolibri/env.h>
 #include <kolibri/defines.h>
 
-#include <expo-modules-v2/jni/JExpoTypes.h>
+#include <expo-modules-v2/jni/JSharedObjectRegistry.h>
 #include <expo-modules-v2/utils/Throw.h>
 
 namespace expo::modules::v2::sharedobjects {
@@ -47,13 +47,13 @@ namespace expo::modules::v2::sharedobjects {
 
       JNIEnv* env = kolibri::getEnv();
       const kolibri::Ref<kolibri::JClass> sharedClass =
-        JExpoTypes::sharedClassOf(env, classId);
+        JSharedObjectRegistry::sharedClassOf(env, classId);
       if (sharedClass == nullptr) {
         return nullptr;
       }
 
       std::optional<std::string> jniDescriptor =
-        JExpoTypes::classDescriptorOf(env, classId);
+        JSharedObjectRegistry::classDescriptorOf(env, classId);
       if (!jniDescriptor.has_value()) {
         return nullptr;
       }
@@ -103,9 +103,9 @@ namespace expo::modules::v2::sharedobjects {
       });
     }
 
-    // TODO(@lukmccall): use SharedObjectClassSpec instead of JExpoTypes::ClassExports
-    std::optional<JExpoTypes::ClassExports> exports =
-      JExpoTypes::encodeClass(kolibri::getEnv(), classId, declaredClass);
+    // TODO(@lukmccall): use SharedObjectClassSpec instead of JSharedObjectRegistry::ClassExports
+    std::optional<JSharedObjectRegistry::ClassExports> exports =
+      JSharedObjectRegistry::encodeClass(kolibri::getEnv(), classId, declaredClass);
     if (!exports.has_value()) {
       throwInvalidArgument({
         "No shared object class is described for id ",

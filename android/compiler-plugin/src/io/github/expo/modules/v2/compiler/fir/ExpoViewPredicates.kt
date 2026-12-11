@@ -25,11 +25,10 @@ fun FirClassSymbol<*>.isExpoView(session: FirSession): Boolean =
   session.predicateBasedProvider.matches(session.expoViewPredicates.predicate, this)
 
 /**
- * Whether the plugin generates a view definition for this `@ExpoView` class: a plain class, not
- * generic, and none of the classes that get generated members of their own. The checker reports the
- * others.
+ * Whether the plugin generates a view type for this `@ExpoView` class: a plain class, not generic,
+ * and none of the classes that get a companion member of their own. The checker reports the others.
  */
-fun FirClassSymbol<*>.canCarryAViewDefinition(session: FirSession): Boolean =
+fun FirClassSymbol<*>.canCarryAViewType(session: FirSession): Boolean =
   classKind == ClassKind.CLASS &&
     typeParameterSymbols.isEmpty() &&
     !isRecord(session) &&

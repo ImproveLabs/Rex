@@ -5,7 +5,7 @@
 #include <expo-jsi/ChainedNativeState.h>
 
 #include <expo-modules-v2/jni/JSharedObject.h>
-#include <expo-modules-v2/jni/JExpoTypes.h>
+#include <expo-modules-v2/jni/JSharedObjectRegistry.h>
 #include <expo-modules-v2/objects/InstanceRef.h>
 #include <expo-modules-v2/objects/ObjectId.h>
 #include <expo-modules-v2/objects/ObjectRegistry.h>
@@ -35,7 +35,7 @@ namespace expo::modules::v2::sharedobjects {
     if (state == nullptr) {
       // Slow path, once per instance lifetime: the class id and the memory pressure are the only
       // things Kotlin still answers, and the pressure only when the class overrides it.
-      const int classId = JExpoTypes::classIdOf(env, instance);
+      const int classId = JSharedObjectRegistry::classIdOf(env, instance);
       const SharedObjectClassSpec& spec = SharedObjectClassRegistry::get(classId);
       const int pressure =
         spec.reportsMemoryPressure ? JSharedObject::additionalMemoryPressureOf(env, instance) : 0;

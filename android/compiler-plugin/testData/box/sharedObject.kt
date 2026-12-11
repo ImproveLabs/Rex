@@ -4,21 +4,17 @@ package io.github.expo.modules.v2.testdata
 
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.ExpoSharedObject
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
-import io.github.expo.modules.v2.boxsupport.sharedObjectDefinitionOf
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.discoveredExpoTypes
-import io.github.expo.modules.v2.moduleDefinitionOf
 
 /**
  * The other export base. A `@ExpoSharedObject` class declares the same shapes a module does and fills
- * the same builder, so the plugin treats the two alike from the definition's `define` down. The base
+ * the same builder, so the plugin treats the two alike from `define$ExpoModulesV2` down. The base
  * class itself is added by the plugin, so the class body below names only `@ExpoSharedObject`.
  */
 @ExpoSharedObject
@@ -103,10 +99,7 @@ private fun descriptorOf(owner: Class<*>, name: String): String {
 }
 
 fun box(): String {
-    // What a host does at startup: shared classes are looked up here when an export names them.
-    ExpoTypes.register(discoveredExpoTypes())
-
-    assertExports(moduleDefinitionOf<Players>()) {
+    assertExports(Players()) {
         function("create") { returns(slot<Player>()) }
         function("volumeOf") {
             args(slot<Player>())
@@ -117,7 +110,7 @@ fun box(): String {
             returns(slot<Int>())
         }
     }
-    assertExports(moduleDefinitionOf<Owner>()) {
+    assertExports(Owner()) {
         sharedClass("Nested", Owner.Nested::class, buffered<String>())
         sharedClass("Listed", Listed::class, slot<Int>())
     }
@@ -150,11 +143,12 @@ fun box(): String {
     val player = "Lio/github/expo/modules/v2/testdata/Player;"
 
     // What each base puts into the builder is checked above. What else only a real compilation can
-    // show is checked here: that both bases got their definition, and the JVM signatures.
-    for (owner in listOf(Player::class, Speaker::class)) {
-        if (sharedObjectDefinitionOf(owner).sharedClass != owner.java) return "${owner.simpleName}: wrong definition"
+    // show is checked here: that both bases got the hook, and the JVM signatures.
+    for (owner in listOf(Player::class.java, Speaker::class.java, Players::class.java)) {
+        if (descriptorOf(owner, "define\$ExpoModulesV2") == "<absent>") {
+            return "${owner.simpleName}: no generated define\$ExpoModulesV2"
+        }
     }
-    if (moduleDefinitionOf<Players>().moduleClass != Players::class.java) return "Players: wrong definition"
 
     // The plugin puts the base class in place of `Any`, so an annotated class *is* a shared object
     // even though it never named one.
@@ -189,11 +183,13 @@ fun box(): String {
         }
     }
 
-    // Both discovery routes reach the module's `define`, and a nested class with no constructor
+    // Both discovery routes reach `define$ExpoModulesV2`, and a nested class with no constructor
     // JavaScript can call is left out of it (see Owner's exports above); here we only check the
     // classes themselves compiled as shared objects.
-    for (owner in listOf(Listed::class, Owner.Nested::class, Owner.NotConstructable::class)) {
-        if (sharedObjectDefinitionOf(owner).sharedClass != owner.java) return "${owner.simpleName}: wrong definition"
+    for (owner in listOf(Listed::class.java, Owner.Nested::class.java, Owner.NotConstructable::class.java)) {
+        if (descriptorOf(owner, "define\$ExpoModulesV2") == "<absent>") {
+            return "${owner.simpleName}: no generated define\$ExpoModulesV2"
+        }
     }
 
     // The declared class, not the base: the bridge resolves the method by this signature.

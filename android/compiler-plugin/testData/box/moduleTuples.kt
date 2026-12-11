@@ -5,16 +5,13 @@ package io.github.expo.modules.v2.testdata
 import io.github.expo.modules.v2.Buffer
 import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.ExpoModule
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.discoveredExpoTypes
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.moduleDefinitionOf
 
 @Record
 data class Point(val x: Double, val y: Double)
@@ -72,10 +69,7 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    // What a host does at startup: records and unions are looked up here when first needed.
-    ExpoTypes.register(discoveredExpoTypes())
-
-    assertExports(moduleDefinitionOf<Tuples>()) {
+    assertExports(Tuples) {
         function("swap") {
             args(buffered<Pair<Int, String>>())
             returns(buffered<Pair<String, Int>>())

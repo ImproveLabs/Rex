@@ -8,10 +8,10 @@ interface NativeView<P : Any>
 
 /**
  * One [@ExpoView][io.github.expo.modules.v2.ExpoView] class: its name, the decoder of its props, and
- * how to create it. The compiler plugin generates one for each such class, as the nested object
- * `ViewDefinition$ExpoModulesV2`; a module lists them with `@ExpoModule(views = [...])`.
+ * how to create it. The compiler plugin generates one for each such class; a module lists them with
+ * `@ExpoModule(views = [...])`.
  */
-abstract class ViewDefinition(
+abstract class ViewType(
   /** The name JavaScript reads the view under from its module. */
   val jsName: String,
   /** The decoder of the view's [@ViewProps][io.github.expo.modules.v2.ViewProps] class. */
@@ -23,7 +23,7 @@ abstract class ViewDefinition(
    */
   abstract fun createView(context: Any): Any
 
-  override fun toString(): String = "ViewDefinition($jsName)"
+  override fun toString(): String = "ViewType($jsName)"
 }
 
 /**
@@ -33,7 +33,7 @@ abstract class ViewDefinition(
 class ModuleView(
   /** The name of the module, as JavaScript reads it from `expo.modules`. */
   val moduleName: String,
-  val definition: ViewDefinition,
+  val type: ViewType,
   /** Whether this is the module's default view, which JavaScript reads without a view name. */
   val isDefault: Boolean,
 ) {
@@ -43,7 +43,7 @@ class ModuleView(
       moduleName, if (isDefault) {
         null
       } else {
-        definition.jsName
+        type.jsName
       }
     )
 

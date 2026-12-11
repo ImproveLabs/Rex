@@ -5,7 +5,6 @@ import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -67,7 +66,7 @@ class PrimitiveListTest {
 
   private fun withLists(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<PrimitiveLists>())
+      runtime.moduleRegistry.register(PrimitiveLists())
       block(runtime)
     }
   }

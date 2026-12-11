@@ -16,7 +16,7 @@ import java.util.zip.ZipFile
  * directly, the way Hilt's aggregation task or Anvil's hint lookup do. Finding hints only looks at
  * entry names, never at bytecode: which module a hint names is read afterwards through the compiler,
  * from the hint's members. [roots] is read lazily, at the first call that needs the result, so a
- * compilation that never asks for `discoveredExpoPackages()` or `discoveredExpoTypes()` never pays for the scan.
+ * compilation that never asks for `discoveredExpoModules()` never pays for the scan.
  *
  * What the scan costs is opening archives, which reads each one's table of contents, and walking
  * the names in it. Two things keep that short:

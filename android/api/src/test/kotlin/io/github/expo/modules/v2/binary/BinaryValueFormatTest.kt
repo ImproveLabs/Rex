@@ -1,9 +1,8 @@
 package io.github.expo.modules.v2.binary
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
-import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.codes
+import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.anyConverter
@@ -37,17 +36,13 @@ private data class TypedOpts(
 private val nullableStringType = TypeDescriptor.Simple(String::class.java, true)
 
 // The internal RecordType handle, for the registry tests that assert on it directly.
-private val typedPointType = ExpoTypes.recordTypeOf(codecFor<TypedPoint>())
+private val typedPointType = RecordRegistry.typeFor(codecFor<TypedPoint>())
 
 /**
  * Pure-JVM tests of the schema-directed (untagged) buffer format: encoder and decoder walk the
  * same [AnyType] schema; payloads carry only data. Payload-size assertions pin the grammar.
  */
 class BinaryValueFormatTest {
-  init {
-    registerDiscoveredTypes()
-  }
-
   private val buffer = BinaryBuffer.allocate(64 * 1024)
 
   /** Encodes into a fresh view, so the shared buffer's own cursor stays at offset 0. */

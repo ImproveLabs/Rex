@@ -9,7 +9,6 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.TypedArray
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 
 /**
  * A typed array's bridge is another type: it crosses as the live `JavaScriptObject` it wraps. It
@@ -43,7 +42,7 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<TypedArrays>()) {
+    assertExports(TypedArrays) {
         function("byteLength") {
             args(slot<TypedArray>())
             returns(slot<Int>())

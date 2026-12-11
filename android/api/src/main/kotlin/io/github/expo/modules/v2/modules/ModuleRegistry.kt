@@ -3,23 +3,19 @@ package io.github.expo.modules.v2.modules
 import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.ExpoContext
-import io.github.expo.modules.v2.ExpoPackage
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.binary.ModuleDescriptorEncoder
 import io.github.expo.modules.v2.binary.newSharedView
 import io.github.expo.modules.v2.core.ExpoModulesV2
 import io.github.expo.modules.v2.views.ModuleView
-import io.github.expo.modules.v2.views.ViewDefinition
+import io.github.expo.modules.v2.views.ViewType
 import java.nio.BufferOverflowException
 
 @CalledFromNative(by = "expo-modules-v2/jni/JModuleRegistry.h")
 class ModuleRegistry internal constructor(private val context: ExpoContext) {
   private class Entry(
     val module: Module,
-    /** The generated definition, or null for a module described by hand. */
-    private val definition: ModuleDefinition<*>?,
-    built: ModuleBuilder?,
+    definition: ModuleBuilder?
   ) {
     lateinit var functions: List<ModuleFunctionDefinition>
       private set
@@ -31,20 +27,25 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
       private set
 
     init {
-      built?.let(::adopt)
+      definition?.let(::adopt)
     }
 
     /** The module's views, listed without defining the module. */
-    val views: List<ViewDefinition> by lazy { definition?.views().orEmpty() }
+    val views: List<ViewType> by lazy { module.`views$ExpoModulesV2`() }
 
-    /** Defines the module, unless it already is. */
-    fun define() {
+    /** Defines the module, registered as [name], unless it already is. */
+    fun define(name: String) {
       synchronized(this) {
         if (::functions.isInitialized) {
           return
         }
 
-        adopt(ModuleBuilder().also(checkNotNull(definition)::define))
+        val builder = ModuleBuilder()
+        val defined = module.`define$ExpoModulesV2`(builder)
+        check(defined == name) {
+          "${module.javaClass.name} reported the name '$name' but defined itself as '$defined'"
+        }
+        adopt(builder)
       }
     }
 
@@ -59,42 +60,29 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
   /** Guarded by itself: the context reads it from any thread, and JavaScript from the JS thread. */
   private val modules = LinkedHashMap<String, Entry>()
 
-  /** Registers [module], described by hand, as [name]. */
   fun register(name: String, module: Module, build: ModuleBuilder.() -> Unit) {
-    add(
-      name,
-      module,
-      definition = null,
-      built = ModuleBuilder().apply(build)
-    )
+    add(name, module, ModuleBuilder().apply(build))
   }
 
   /**
-   * Registers the module [definition] describes, created with [ModuleDefinition.createModule]. The
-   * module is defined - its exports described - only when JavaScript first reads it.
+   * Registers a module that declares its exports with [io.github.expo.modules.v2.JS]. The name and
+   * every export come from the definition the compiler plugin generated on [module].
    *
    * @return the name of the module, under which JavaScript reaches it in `expo.modules`.
    */
-  fun register(definition: ModuleDefinition<*>): String = add(definition, definition.createModule())
-
-  /**
-   * Registers every module of [expoPackage], as [register] does each definition - one call per
-   * package from `discoveredExpoPackages()`. The classes the modules use come from the indexes
-   * registered with [ExpoTypes], as `discoveredExpoTypes()`.
-   *
-   * @return the names of the modules, in the package's order.
-   */
-  fun register(expoPackage: ExpoPackage): List<String> = expoPackage.modules.map(::register)
-
-  /** Registers [module], an instance of the module [definition] describes. See [register]. */
-  fun <M : Module> register(definition: ModuleDefinition<M>, module: M): String = add(definition, module)
-
-  private fun add(definition: ModuleDefinition<*>, module: Module): String {
-    require(definition.moduleClass.isInstance(module)) {
-      "${module.javaClass.name} is not a ${definition.moduleClass.name}, the module $definition describes"
+  fun register(module: Module): String {
+    module.`name$ExpoModulesV2`()?.let { name ->
+      add(name, module, definition = null)
+      return name
     }
-    add(definition.name, module, definition, built = null)
-    return definition.name
+
+    val builder = ModuleBuilder()
+    val name = requireNotNull(module.`define$ExpoModulesV2`(builder)) {
+      "${module.javaClass.name} is not annotated with @JS, so it declares no exports - annotate it, " +
+        "or register it with register(name, module) { ... }"
+    }
+    add(name, module, builder)
+    return name
   }
 
   /**
@@ -116,12 +104,12 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     return module?.let(type::cast)
   }
 
-  private fun add(name: String, module: Module, definition: ModuleDefinition<*>?, built: ModuleBuilder?) {
+  private fun add(name: String, module: Module, definition: ModuleBuilder?) {
     synchronized(modules) {
       require(name !in modules) { "Module '$name' is already registered" }
 
       module.bindContext(context)
-      modules[name] = Entry(module, definition, built)
+      modules[name] = Entry(module, definition)
     }
   }
 
@@ -129,7 +117,7 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
   @CalledFromNative(by = "expo-modules-v2/jni/JModuleRegistry.h")
   private fun encodeModule(name: String): Any? {
     val entry = synchronized(modules) { modules[name] } ?: return null
-    entry.define()
+    entry.define(name)
     try {
       ModuleDescriptorEncoder.encode(
         BinaryBuffer.newSharedView(),
@@ -171,7 +159,7 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     }
 
     /** The views of the module [name]: each under its own name, and the first as the default view too. */
-    internal fun moduleViews(name: String, views: List<ViewDefinition>): List<ModuleView> {
+    internal fun moduleViews(name: String, views: List<ViewType>): List<ModuleView> {
       if (views.isEmpty()) {
         return emptyList()
       }

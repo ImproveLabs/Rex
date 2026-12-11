@@ -33,14 +33,11 @@ object ProducerModule : Module() {
 package io.github.expo.modules.v2.testdata.consumer
 
 import io.github.expo.modules.v2.ExpoModule
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.discoveredExpoTypes
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testdata.producer.ProducerModule
 import io.github.expo.modules.v2.testdata.producer.Shared
 
@@ -64,10 +61,7 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    // What a host does at startup: records and unions are looked up here when first needed.
-    ExpoTypes.register(discoveredExpoTypes())
-
-    assertExports(moduleDefinitionOf<ProducerModule>()) {
+    assertExports(ProducerModule) {
         function("bump") {
             args(buffered<Shared>())
             returns(buffered<Shared>())
@@ -80,7 +74,7 @@ fun box(): String {
         }
         property("count", slot<Int>()) { mutable() }
     }
-    assertExports(moduleDefinitionOf<ConsumerModule>()) {
+    assertExports(ConsumerModule) {
         function("forward") {
             args(buffered<Shared>())
             returns(buffered<Shared>())
@@ -90,10 +84,10 @@ fun box(): String {
 
     val suffix = "__trampoline\$ExpoModulesV2"
 
-    // The producer's definition is read back from its metadata, and is the producer's own object.
-    val definition = moduleDefinitionOf<ProducerModule>()
-    if (definition !== ProducerModule.`ModuleDefinition$ExpoModulesV2`) return "producer definition: $definition"
-    if (definition.createModule() !is ProducerModule) return "producer creates the wrong module"
+    // The producer's generated members are ordinary compiled code here.
+    val define = ProducerModule::class.java
+        .getDeclaredMethod("define\$ExpoModulesV2", Class.forName("io.github.expo.modules.v2.modules.ModuleBuilder"))
+    if (define.returnType != String::class.java) return "producer define: ${define.returnType}"
 
     val producer = mapOf(
         "bump$suffix" to "(I)I",

@@ -1,7 +1,6 @@
 package io.github.expo.modules.v2.binary
 
 import io.github.expo.modules.v2.Record
-import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeDescriptor
@@ -24,10 +23,6 @@ private data class RoundTripPoint(val x: Double, val label: String?) : io.github
  * The dynamic (ANY) universe is pinned per [BinaryTag] the same way.
  */
 class BinaryValueRoundTripTest {
-  init {
-    registerDiscoveredTypes()
-  }
-
   private val buffer = BinaryBuffer.allocate(64 * 1024)
 
   /** One payload sample per leaf/dynamic kind; containers and records get shaped samples. */

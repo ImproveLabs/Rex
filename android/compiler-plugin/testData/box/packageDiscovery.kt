@@ -6,13 +6,7 @@
 package io.github.expo.modules.v2.testdata.font
 
 import io.github.expo.modules.v2.ExpoModule
-import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.SharedObject
-
-/** A package's types are not grouped under it: `discoveredExpoTypes()` indexes them. */
-@ExpoSharedObject
-class Font : SharedObject()
 
 /**
  * This compilation gets the package `expo-font` in a `packageName` option and records it on the hints
@@ -36,28 +30,38 @@ import io.github.expo.modules.v2.Module
 @ExpoModule
 object Ui : Module()
 
-// MODULE: app(font, ui)
-// EXPO_PACKAGE_NAME: app
+// MODULE: unnamed
+// FILE: unnamed.kt
+package io.github.expo.modules.v2.testdata.unnamed
+
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.Module
+
+/** A compilation without a package name, so its hints record none and its modules have none. */
+@ExpoModule
+object Unnamed : Module()
+
+// MODULE: app(font, ui, unnamed)
 // FILE: app.kt
 package io.github.expo.modules.v2.testdata.app
 
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.ExpoPackage
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.discoveredExpoModules
 import io.github.expo.modules.v2.discoveredExpoPackages
-import io.github.expo.modules.v2.discoveredExpoTypes
-import io.github.expo.modules.v2.testdata.font.Font
 import io.github.expo.modules.v2.testdata.font.FontLoader
 import io.github.expo.modules.v2.testdata.font.FontUtils
 import io.github.expo.modules.v2.testdata.ui.Ui
+import io.github.expo.modules.v2.testdata.unnamed.Unnamed
 
-/** A module of the discovering compilation itself is under that compilation's package. */
+/** A module of the discovering compilation itself is in no package. */
 @ExpoModule
 object Local : Module()
 
 private fun packages(): Map<String, ExpoPackage> = discoveredExpoPackages()
 
-private fun types() = discoveredExpoTypes()
+private fun modules(): List<Class<out Module>> = discoveredExpoModules()
 
 fun box(): String {
     val packages = packages()
@@ -65,18 +69,19 @@ fun box(): String {
     // Packages sorted by name, and the modules of each package by class name.
     val expected = listOf<Pair<String, List<Class<out Module>>>>(
         "@expo/ui" to listOf(Ui::class.java),
-        "app" to listOf(Local::class.java),
         "expo-font" to listOf(FontLoader::class.java, FontUtils::class.java),
     )
-    val actual = packages.map { (name, expoPackage) -> name to expoPackage.modules.map { it.moduleClass } }
+    val actual = packages.map { (name, expoPackage) -> name to expoPackage.modules }
     if (actual != expected) {
         return "packages: ${actual.map { (name, modules) -> name to modules.map { it.simpleName } }}"
     }
 
-    // A package's shared object classes are in the index of every type on the classpath.
-    if (types().sharedObjectDefinitionOf(Font::class.java.name) !== Font.`SharedObjectDefinition$ExpoModulesV2`) {
-        return "discoveredExpoTypes() does not index Font"
+    // A module without a package is still discovered, only not in any package.
+    val modules = modules()
+    for (module in listOf(Unnamed::class.java, Local::class.java)) {
+        if (module !in modules) return "missing ${module.simpleName} in ${modules.map { it.simpleName }}"
     }
+    if (packages.values.sumOf { it.modules.size } != modules.size - 2) return "modules out of packages: $modules"
 
     return "OK"
 }

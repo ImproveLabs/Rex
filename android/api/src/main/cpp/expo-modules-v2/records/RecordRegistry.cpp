@@ -7,7 +7,7 @@
 #include <kolibri/env.h>
 #include <kolibri/defines.h>
 
-#include <expo-modules-v2/jni/JExpoTypes.h>
+#include <expo-modules-v2/jni/JRecordRegistry.h>
 
 namespace expo::modules::v2 {
   namespace {
@@ -29,7 +29,7 @@ namespace expo::modules::v2 {
       return *it->second;
     }
 
-    std::unique_ptr<const RecordSchema> schema = JExpoTypes::fetchSchema(
+    std::unique_ptr<const RecordSchema> schema = JRecordRegistry::fetchSchema(
       kolibri::getEnv(),
       schemaId
     );

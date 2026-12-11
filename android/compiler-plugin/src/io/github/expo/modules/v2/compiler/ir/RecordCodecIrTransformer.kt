@@ -326,11 +326,11 @@ class RecordCodecIrTransformer(
   }
 
   /**
-   * `<init>() { super(); <instance initializers> }`. Nothing registers the codec here: the registry
-   * finds it through `discoveredExpoTypes()`, or registers it on its first use.
+   * `<init>() { super(); <instance initializers>; RecordRegistry.register(this) }`
    */
   private fun fillCodecConstructor(codecClass: IrClass) {
     val constructor = codecClass.constructors.singleOrNull() ?: return
+    val codecThis = codecClass.thisReceiver ?: return
 
     val body = context.irFactory.createSyntheticBlockBody()
     // TODO(@lukmccall): should we support inheritance
@@ -339,6 +339,25 @@ class RecordCodecIrTransformer(
       classSymbol = codecClass.symbol,
       type = irBuiltIns.unitType,
     )
+    body.statements += IrSyntheticCallImpl(
+      type = irBuiltIns.unitType,
+      symbol = symbols.functions.register,
+    ).apply {
+      val registerFunction = symbols.functions.register.owner
+      registerFunction
+        .parameters
+        .forEach { parameter ->
+          when (parameter.kind) {
+            IrParameterKind.DispatchReceiver ->
+              arguments[parameter.indexInParameters] = objectValue(symbols.classes.recordRegistry)
+
+            IrParameterKind.Regular ->
+              arguments[parameter.indexInParameters] = IrSyntheticGetValueImpl(codecThis.type, codecThis.symbol)
+
+            else -> Unit
+          }
+        }
+    }
     constructor.body = body
   }
 

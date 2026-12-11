@@ -9,8 +9,7 @@ object UnionKey : GeneratedDeclarationKey()
 
 object ViewPropsKey : GeneratedDeclarationKey()
 
-/** Marks the nested definition objects of modules, views and shared objects. */
-object ExpoDefinitionKey : GeneratedDeclarationKey()
+object ExpoViewKey : GeneratedDeclarationKey()
 
 /** Marks everything this transformer adds, so a box-test dump can single it out. */
 object JSModuleKey : GeneratedDeclarationKey()
@@ -18,12 +17,9 @@ object JSModuleKey : GeneratedDeclarationKey()
 /** Marks the hint interface a compiled `@ExpoModule` leaves in `io.github.expo.modules.v2.hints`. */
 object ModuleHintKey : GeneratedDeclarationKey()
 
-/** Marks a compilation's index of its shared object, record and union classes, and its per-file lookups. */
-object ExpoTypeIndexKey : GeneratedDeclarationKey()
-
 /**
- * Marks the `mapOf(...)` the plugin puts where a `discoveredExpoPackages()` call was, and the
- * `listOf(...)`s of modules and type indexes inside what it expands.
+ * Marks the `listOf(...)` the plugin puts where a `discoveredExpoModules()` call was, and the
+ * `mapOf(...)` it puts where a `discoveredExpoPackages()` call was.
  */
 object ModuleDiscoveryOrigin : IrStatementOrigin {
   override val debugName: String

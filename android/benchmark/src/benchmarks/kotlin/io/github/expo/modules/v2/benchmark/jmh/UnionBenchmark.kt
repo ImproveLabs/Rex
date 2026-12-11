@@ -13,7 +13,6 @@ import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.Tag
 import io.github.expo.modules.v2.Union
 import io.github.expo.modules.v2.jsi.JavaScriptValue
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
@@ -302,8 +301,7 @@ private class UnionState(ops: Int) {
 }
 
 internal fun registerUnionModule(runtime: HermesRuntime) {
-  registerDiscoveredTypes()
-  runtime.moduleRegistry.register(moduleDefinitionOf<UnionOps>())
+  runtime.moduleRegistry.register(UnionOps())
   runtime.evaluate("globalThis.Uni = expo.modules.Uni")
 }
 

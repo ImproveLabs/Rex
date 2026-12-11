@@ -1,9 +1,6 @@
 package io.github.expo.modules.v2.sharedobjects
 
 import io.github.expo.modules.v2.Buffer
-import io.github.expo.modules.v2.ExpoTypes
-import io.github.expo.modules.v2.discoveredExpoTypes
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.types.codes
 import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.Event
@@ -55,18 +52,13 @@ class GeneratedSharedObjectTest {
     @JS @BufferMode(Buffer.YES) fun optedIn(player: Player): Int = 0
   }
 
-  init {
-    // What a host does at startup: the registry looks the classes up here when it first needs them.
-    ExpoTypes.register(discoveredExpoTypes())
-  }
-
   private fun describe(sharedClass: Class<out SharedObject>) =
-    requireNotNull(ExpoTypes.sharedClassOrNull(sharedClass.also(ExpoTypes::sharedClassIdOf))) {
-      "${sharedClass.name} is not registered"
+    requireNotNull(SharedObjectRegistry.entryOrNull(sharedClass)) {
+      "${sharedClass.name} did not register itself"
     }
 
-  private val playerDefinition = describe(Player::class.java).exports
-  private val moduleDefinition = ModuleBuilder().also(moduleDefinitionOf<Players>()::define)
+  private val playerDefinition = describe(Player::class.java).definition
+  private val moduleDefinition = ModuleBuilder().also { Players().`define$ExpoModulesV2`(it) }
 
   private fun args(jsName: String): List<IntArray> =
     moduleDefinition.functions.single { it.jsName == jsName }.argTypes.map { it.codes }
@@ -74,7 +66,7 @@ class GeneratedSharedObjectTest {
   private fun returns(jsName: String): IntArray =
     moduleDefinition.functions.single { it.jsName == jsName }.returnType.codes
 
-  private val playerClassId = ExpoTypes.sharedClassIdOf(Player::class.java).value
+  private val playerClassId = SharedObjectRegistry.classIdFor(Player::class.java).value
 
   @Test
   fun `a shared object class fills the same builder a module does`() {
@@ -101,7 +93,7 @@ class GeneratedSharedObjectTest {
   fun `a class that is not annotated declares nothing`() {
     // No annotation means nothing registered it, so a hand-described class is told to register
     // instead of silently exporting nothing.
-    assertNull(ExpoTypes.sharedClassOrNull(object : SharedObject() {}.javaClass))
+    assertNull(SharedObjectRegistry.entryOrNull(object : SharedObject() {}.javaClass))
   }
 
   @Test
@@ -136,13 +128,13 @@ class GeneratedSharedObjectTest {
   @Test
   fun `each class gets its own id`() {
     assertNotEquals(
-      ExpoTypes.sharedClassIdOf(Player::class.java),
-      ExpoTypes.sharedClassIdOf(Speaker::class.java),
+      SharedObjectRegistry.classIdFor(Player::class.java),
+      SharedObjectRegistry.classIdFor(Speaker::class.java),
     )
     // Stable across lookups: the id is what a declared type encodes, so it cannot drift.
     assertEquals(
-      ExpoTypes.sharedClassIdOf(Player::class.java),
-      ExpoTypes.sharedClassIdOf(Player::class.java),
+      SharedObjectRegistry.classIdFor(Player::class.java),
+      SharedObjectRegistry.classIdFor(Player::class.java),
     )
   }
 }

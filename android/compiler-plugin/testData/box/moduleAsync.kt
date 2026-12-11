@@ -10,7 +10,6 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 import kotlinx.coroutines.delay
 
 /**
@@ -49,7 +48,7 @@ class AsyncShapes : Module() {
 private const val TRAMPOLINE = "__trampoline\$ExpoModulesV2"
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<AsyncShapes>()) {
+    assertExports(AsyncShapes()) {
         function("scale") {
             args(slot<Int>())
             returns(slot<Int>())

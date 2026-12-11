@@ -5,7 +5,6 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 
 /**
@@ -71,7 +70,6 @@ class RecordOps : Module() {
  * not land inside a measured loop.
  */
 internal fun registerRecordModule(runtime: HermesRuntime) {
-  registerDiscoveredTypes()
-  runtime.moduleRegistry.register(moduleDefinitionOf<RecordOps>())
+  runtime.moduleRegistry.register(RecordOps())
   runtime.evaluate("globalThis.Rec = expo.modules.Rec")
 }

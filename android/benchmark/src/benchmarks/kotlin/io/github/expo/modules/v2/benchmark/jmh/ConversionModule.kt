@@ -6,7 +6,6 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 
 /**
@@ -129,7 +128,6 @@ data class BenchRecord(val id: Int, val name: String, val x: Double, val flag: B
  * not land inside a measured loop.
  */
 internal fun registerConversionModule(runtime: HermesRuntime) {
-  registerDiscoveredTypes()
-  runtime.moduleRegistry.register(moduleDefinitionOf<ConversionOps>())
+  runtime.moduleRegistry.register(ConversionOps())
   runtime.evaluate("globalThis.Bench = expo.modules.Bench")
 }

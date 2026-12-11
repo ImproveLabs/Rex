@@ -1,12 +1,13 @@
 package io.github.expo.modules.v2.views
 
 import io.github.expo.kolibri.CalledFromNative
-import io.github.expo.modules.v2.ExpoTypes
+import io.github.expo.modules.v2.cache.Cache
+import io.github.expo.modules.v2.loader.ExpoClassLoader
 
 /**
  * The base of the decoder the compiler plugin generates for a
  * [@ViewProps][io.github.expo.modules.v2.ViewProps] class. The generated code implements
- * [applyTouched], [defaults] and [changedMask]; `discoveredExpoTypes()` indexes the decoder.
+ * [applyTouched], [defaults] and [changedMask], and registers the decoder when it is created.
  */
 abstract class GeneratedViewPropsDecoder<P : Any>(
   /** The `@ViewProps` class. */
@@ -37,23 +38,39 @@ abstract class GeneratedViewPropsDecoder<P : Any>(
   }
 }
 
-/**
- * The [ViewPropsDecoder] the compiler plugin generated for the `@ViewProps` class [P]. The plugin
- * replaces the call with the decoder itself, so it needs no registry or index.
- */
-fun <P : Any> viewPropsDecoderFor(): ViewPropsDecoder<P> = throw IllegalStateException(
-  "viewPropsDecoderFor() was not expanded at compile time. The Expo Modules v2 Kotlin compiler " +
-    "plugin rewrites this call into the decoder it generated for the props class; apply the " +
-    "`io.github.expo.modules.v2` Gradle plugin to the project that calls it.",
-)
+/** The generated decoders, by their `@ViewProps` class. */
+object ViewPropsDecoderRegistry {
+  private val byClass = Cache<Class<*>, GeneratedViewPropsDecoder<*>>()
+
+  /** Called by a generated decoder once it is fully created. */
+  fun register(decoder: GeneratedViewPropsDecoder<*>) {
+    byClass.put(decoder.propsClass, decoder)
+  }
+
+  /**
+   * The decoder of [propsClass], or null when it has none. The decoder is created when its props
+   * class is initialized, so a miss initializes the class once and looks again.
+   */
+  @Suppress("UNCHECKED_CAST")
+  fun <P : Any> decoderFor(propsClass: Class<P>): ViewPropsDecoder<P>? {
+    byClass.get(propsClass)?.let { return it as ViewPropsDecoder<P> }
+    ExpoClassLoader.loadAndInitializeClass(propsClass)
+    return byClass.get(propsClass) as ViewPropsDecoder<P>?
+  }
+}
 
 /**
- * The [ViewPropsDecoder] of [propsClass], looked up in the indexes registered with [ExpoTypes].
- * See [viewPropsDecoderFor] for a class known at compile time.
+ * The [ViewPropsDecoder] the compiler plugin generated for [P].
+ *
+ * @throws IllegalArgumentException when [P] has no generated decoder: the class is missing
+ *   `@io.github.expo.modules.v2.ViewProps`, or the module that declares it was built without the
+ *   Expo Modules Gradle plugin.
  */
-@Suppress("UNCHECKED_CAST")
+inline fun <reified P : Any> viewPropsDecoderFor(): ViewPropsDecoder<P> = viewPropsDecoderFor(P::class.java)
+
+/** The [ViewPropsDecoder] generated for [propsClass]. See the reified [viewPropsDecoderFor]. */
 fun <P : Any> viewPropsDecoderFor(propsClass: Class<P>): ViewPropsDecoder<P> =
-  ExpoTypes.viewPropsDecoderOf(propsClass) as ViewPropsDecoder<P>?
+  ViewPropsDecoderRegistry.decoderFor(propsClass)
     ?: throw IllegalArgumentException(
-      "${propsClass.name} has no registered ViewPropsDecoder. ${ExpoTypes.REGISTER_HINT}",
+      "${propsClass.name} has no ViewPropsDecoder - annotate it with @io.github.expo.modules.v2.ViewProps",
     )

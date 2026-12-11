@@ -1,12 +1,10 @@
 package io.github.expo.modules.v2.unions
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.converters.typeCodes
 import io.github.expo.modules.v2.Tag
-import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -86,10 +84,6 @@ private fun simple(type: Class<*>) = TypeDescriptor.Simple(type, false)
 
 /** Pure-JVM union tests: what the converter writes, and what the runtime refuses. */
 class UnionTypeTest {
-  init {
-    registerDiscoveredTypes()
-  }
-
   private val dimension = TypeDescriptor.Simple(Dimension::class.java, false).anyConverter
 
   private val buffer = BinaryBuffer.allocate(4 * 1024)
@@ -169,7 +163,7 @@ class UnionTypeTest {
 
   @Test
   fun `a value that is no variant cannot cross`() {
-    val type = ExpoTypes.unionTypeOf(Dimension::class.java)!!
+    val type = UnionRegistry.typeFor(Dimension::class.java)!!
     val error = assertFailsWith<IllegalArgumentException> { type.indexOf("not a dimension") }
     assertEquals("java.lang.String is not a variant of Dimension", error.message)
   }
@@ -218,7 +212,7 @@ class UnionTypeTest {
 
   @Test
   fun `refs that carry different types fall back to each other`() {
-    val refs = ExpoTypes.unionTypeOf(Refs::class.java)!!
+    val refs = UnionRegistry.typeFor(Refs::class.java)!!
     assertEquals(1, refs.fallbackOf(0), "a ref the first variant refuses goes to the second")
     assertEquals(-1, refs.fallbackOf(1))
   }

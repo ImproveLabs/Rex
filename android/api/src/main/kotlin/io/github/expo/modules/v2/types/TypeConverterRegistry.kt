@@ -36,13 +36,13 @@ import io.github.expo.modules.v2.converters.urlConverter
 import io.github.expo.modules.v2.converters.uuidConverter
 import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
-import io.github.expo.modules.v2.records.Record
-import io.github.expo.modules.v2.unions.Union
+import io.github.expo.modules.v2.records.RecordRegistry
+import io.github.expo.modules.v2.unions.UnionRegistry
 import java.io.File
 import java.net.URI
 import java.net.URL
 import java.nio.file.Path
-import java.util.*
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -133,8 +133,8 @@ object TypeConverterRegistry {
       SharedObject::class.java.isAssignableFrom(type) -> SharedObjectConverterFactory
       TypedArray::class.java.isAssignableFrom(type) -> TypedArrayConverterFactory
       type.isEnum -> EnumConverterFactory
-      Union::class.java.isAssignableFrom(type) -> UnionConverterFactory
-      Record::class.java.isAssignableFrom(type) -> RecordConverterFactory
+      UnionRegistry.typeFor(type) != null -> UnionConverterFactory
+      RecordRegistry.typeFor(type) != null -> RecordConverterFactory
       else -> throw IllegalArgumentException(
         "${type.name} has no bridge type - describe it with a leaf class, a List/Map, a registered " +
           "RecordCodec, or register a TypeConverter for it with TypeConverterRegistry.register"

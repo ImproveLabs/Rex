@@ -7,13 +7,11 @@ import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 
 /**
- * The module generator adds its trampolines in the backend only, and fills the definition object the
- * frontend declared. This pins what the rest depends on: the definition is a nested object that
- * overrides `ModuleDefinition`, it creates the module - the object itself, or a new instance - and the
- * module class itself carries no generated definition members.
+ * The whole module generator adds members in the backend only, so this pins two things the rest
+ * depends on: that the JVM backend emits a member the frontend never declared, and that the emitted
+ * member really overrides `Module.define$ExpoModulesV2`.
  *
  * Every value here is a non-null scalar, an `Any` or a JSI-free array - all of which keep their JNI
  * slot - so no trampoline is involved and the bridge calls each method directly.
@@ -52,7 +50,7 @@ class DirectInstance : Module() {
 }
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<Direct>()) {
+    assertExports(Direct) {
         function("add") {
             args(slot<Int>(), slot<Int>())
             returns(slot<Int>())
@@ -74,24 +72,24 @@ fun box(): String {
         property("answer", slot<Int>()) { constant() }
         property("count", slot<Int>()) { mutable() }
     }
-    assertExports(moduleDefinitionOf<DirectInstance>()) {
+    assertExports(DirectInstance()) {
         function("echo") {
             args(slot<Long>())
             returns(slot<Long>())
         }
     }
 
-    // The definition is the module's nested object, and knows the module without an instance.
-    val definition = moduleDefinitionOf<Direct>()
-    if (definition !== Direct.`ModuleDefinition$ExpoModulesV2`) return "the definition is not the nested object"
-    if (definition.name != "Direct" || definition.moduleClass != Direct::class.java) return "definition names ${definition.name}"
-    if (definition.createModule() !== Direct) return "an object module must create itself"
-    val instance = moduleDefinitionOf<DirectInstance>()
-    if (instance.createModule() === instance.createModule()) return "a class module must create a new instance each time"
+    // The generated override is reached through the base declaration, so plain virtual dispatch.
+    val method = Module::class.java.getMethod("define\$ExpoModulesV2", Class.forName("io.github.expo.modules.v2.modules.ModuleBuilder"))
+    if (method.declaringClass != Module::class.java) return "base lookup: ${method.declaringClass}"
 
-    // Nothing describing the module is left on the module class.
-    val leftovers = Direct::class.java.declaredMethods.map { it.name }.filter { it.endsWith("\$ExpoModulesV2") }
-    if (leftovers.isNotEmpty()) return "the module class still declares $leftovers"
+    val generated = Direct::class.java.getDeclaredMethod(
+        "define\$ExpoModulesV2",
+        Class.forName("io.github.expo.modules.v2.modules.ModuleBuilder"),
+    )
+    if (generated.returnType != String::class.java) {
+        return "expected a String return, got ${generated.returnType}"
+    }
 
     // A direct export is invoked on the user's own method, so its signature must be untouched.
     Direct::class.java.getDeclaredMethod("add", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)

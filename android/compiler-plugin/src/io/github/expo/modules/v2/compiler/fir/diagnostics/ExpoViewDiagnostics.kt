@@ -58,7 +58,7 @@ object ExpoViewDiagnosticMessages : BaseDiagnosticRendererFactory() {
     put(
       ExpoViewDiagnostics.EXPO_VIEW_WITHOUT_CONTEXT_CONSTRUCTOR,
       "An @ExpoView class needs exactly one constructor that takes one parameter, the platform's " +
-        "context - the generated view definition creates the view with it",
+        "context - the generated view type creates the view with it",
     )
     put(
       ExpoViewDiagnostics.EXPO_MODULE_VIEW_NOT_EXPO_VIEW,

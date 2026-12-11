@@ -1,12 +1,11 @@
 package io.github.expo.modules.v2.args
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.records.RecordRegistry
 import io.github.expo.modules.v2.records.codecFor
 import io.github.expo.modules.v2.records.writers.BufferRecordWriter
-import io.github.expo.modules.v2.registerDiscoveredTypes
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -30,7 +29,7 @@ private data class Note(val v: Int, val text: String? = null) : io.github.expo.m
 private val nullableStringType = TypeDescriptor.Simple(String::class.java, true)
 
 // The internal RecordType handle, for driving the internal `*To`/`readTypedRecord` seams.
-private val itemType = ExpoTypes.recordTypeOf(codecFor<Item>())
+private val itemType = RecordRegistry.typeFor(codecFor<Item>())
 
 /**
  * Pure-JVM half of the trampoline contract: the argument payload the bridge writes (concatenated
@@ -39,10 +38,6 @@ private val itemType = ExpoTypes.recordTypeOf(codecFor<Item>())
  * the `*To`/`argumentsOf` seams, so no natives are involved.
  */
 class TrampolineTest {
-  init {
-    registerDiscoveredTypes()
-  }
-
   private val buffer = BinaryBuffer.allocate(4 * 1024)
 
   @Test

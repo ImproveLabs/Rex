@@ -1,6 +1,5 @@
 package io.github.expo.modules.v2.records
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.records.readers.MapRecordReader
 import io.github.expo.modules.v2.records.writers.MapRecordWriter
 import io.github.expo.modules.v2.records.readers.RecordReader
@@ -13,10 +12,10 @@ interface RecordCodec<T : Record> {
   fun decode(reader: RecordReader): T
 
   fun toMap(value: T): Map<String, Any?> {
-    val writer = MapRecordWriter(ExpoTypes.recordTypeOf(this))
+    val writer = MapRecordWriter(RecordRegistry.typeFor(this))
     return writer.encode(value)
   }
 
   fun fromMap(map: Map<String, Any?>): T =
-    decode(MapRecordReader(ExpoTypes.recordTypeOf(this), map))
+    decode(MapRecordReader(RecordRegistry.typeFor(this), map))
 }

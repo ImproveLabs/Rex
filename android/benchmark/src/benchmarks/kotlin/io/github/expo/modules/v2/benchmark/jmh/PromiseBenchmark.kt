@@ -5,7 +5,6 @@ import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.async.Promise
 import io.github.expo.modules.v2.jsi.JavaScriptValue
-import io.github.expo.modules.v2.moduleDefinitionOf
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -80,8 +79,7 @@ class PromiseBenchmark {
   fun setUp() {
     val promiseCase = requireNotNull(PROMISE_CASES[case]) { "unknown case: $case" }
     val runtime = js.open()
-    registerDiscoveredTypes()
-    runtime.moduleRegistry.register(moduleDefinitionOf<PromiseOps>())
+    runtime.moduleRegistry.register(PromiseOps())
     js.install(
       "__promise",
       "const f = expo.modules.PromiseBench.${promiseCase.function}",

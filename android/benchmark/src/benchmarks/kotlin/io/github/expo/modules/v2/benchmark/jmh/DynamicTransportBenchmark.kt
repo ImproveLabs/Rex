@@ -6,7 +6,6 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.jsi.JavaScriptValue
-import io.github.expo.modules.v2.moduleDefinitionOf
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -118,8 +117,7 @@ internal class DynamicState(ops: Int) {
   fun setUp(name: String) {
     val case = requireNotNull(DYNAMIC_CASES[name]) { "unknown case: $name" }
     val runtime = js.open()
-    registerDiscoveredTypes()
-    runtime.moduleRegistry.register(moduleDefinitionOf<DynamicOps>())
+    runtime.moduleRegistry.register(DynamicOps())
     runtime.evaluate("globalThis.DynBench = expo.modules.DynBench")
 
     // Both transports must hand Kotlin the same value; a codec mismatch fails setup.
@@ -259,8 +257,7 @@ internal class DynamicResultState(ops: Int) {
   fun setUp(name: String) {
     val case = requireNotNull(DYNAMIC_CASES[name]) { "unknown case: $name" }
     val runtime = js.open()
-    registerDiscoveredTypes()
-    runtime.moduleRegistry.register(moduleDefinitionOf<DynamicResultOps>())
+    runtime.moduleRegistry.register(DynamicResultOps())
     runtime.evaluate("globalThis.DynResultBench = expo.modules.DynResultBench")
 
     // Both transports must hand JS the same value; a codec mismatch fails setup.

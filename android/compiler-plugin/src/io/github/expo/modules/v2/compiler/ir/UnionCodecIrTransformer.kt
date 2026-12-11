@@ -233,17 +233,23 @@ class UnionCodecIrTransformer(
   }
 
   /**
-   * `<init>() { super(); <instance initializers> }`. Nothing registers the codec here: the registry
-   * finds it through `discoveredExpoTypes()`.
+   * `<init>() { super(); <instance initializers>; UnionRegistry.register(this) }`
    */
   private fun fillCodecConstructor(codecClass: IrClass) {
     val constructor = codecClass.constructors.singleOrNull() ?: return
+    val codecThis = codecClass.thisReceiver ?: return
 
     val body = context.irFactory.createSyntheticBlockBody()
     body.statements += delegatingAnyConstructorCall()
     body.statements += IrSyntheticInstanceInitializerCallImpl(
       classSymbol = codecClass.symbol,
       type = irBuiltIns.unitType,
+    )
+    body.statements += callOn(
+      function = symbols.functions.registerUnion,
+      receiver = objectValue(symbols.classes.unionRegistry),
+      arguments = listOf(IrSyntheticGetValueImpl(codecThis.type, codecThis.symbol)),
+      returnType = irBuiltIns.unitType,
     )
     constructor.body = body
   }

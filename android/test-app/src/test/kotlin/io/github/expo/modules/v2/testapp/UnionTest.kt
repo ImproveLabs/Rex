@@ -11,7 +11,6 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.Tag
 import io.github.expo.modules.v2.Union
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import java.net.URL
@@ -381,13 +380,12 @@ class UnionTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
-      registerDiscoveredTypes()
     }
   }
 
   private fun withUnions(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Unions>())
+      runtime.moduleRegistry.register(Unions())
       block(runtime)
     }
   }

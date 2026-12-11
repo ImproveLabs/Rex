@@ -66,7 +66,7 @@ class BadShapes : Module() {
 }
 
 @ExpoModule
-<!EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR!>class FromConstructor<!>(
+class FromConstructor(
     @property:Event
     val <!EVENT_UNSUPPORTED_SHAPE!>onGiven<!>: io.github.expo.modules.v2.events.Event<Int>,
 ) : Module()

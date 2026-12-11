@@ -1,11 +1,9 @@
 package io.github.expo.modules.v2.boxsupport
 
-import io.github.expo.modules.v2.ExpoTypeIndex
-import io.github.expo.modules.v2.ExpoTypes
+import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.modules.ModuleBuilder
-import io.github.expo.modules.v2.modules.ModuleDefinition
-import io.github.expo.modules.v2.sharedobjects.SharedObjectDefinition
+import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.TypeDescriptor
 import kotlin.reflect.KClass
@@ -15,10 +13,10 @@ import kotlin.reflect.typeOf
 /*
  * Assertions for the compiler plugin's box tests, on their compile and run classpath beside :api.
  *
- * A box test cannot reach JavaScript, so what a generated definition's `define` declares is checked by
+ * A box test cannot reach JavaScript, so what a generated `define$ExpoModulesV2` declares is checked by
  * running it into a fresh [ModuleBuilder] and comparing what it recorded with what the test declares:
  *
- *     assertExports(moduleDefinitionOf<Enums>()) {
+ *     assertExports(Enums) {
  *         function("echoStyle") {
  *             args(buffered<Style>())
  *             returns(buffered<Style>())
@@ -31,34 +29,20 @@ import kotlin.reflect.typeOf
  * definitions directly.
  */
 
-/**
- * Asserts that the module [definition] declares exactly what [expected] does. A module whose exports
- * name a shared class, record or union needs the test's `discoveredExpoTypes()` registered first, as a host
- * registers it.
- */
-fun assertExports(definition: ModuleDefinition<*>, expected: ExportsSpec.() -> Unit) {
-  val builder = ModuleBuilder().also(definition::define)
-  check(definition.moduleClass.simpleName, builder, ExportsSpec().apply(expected))
+/** Asserts that [module]'s generated `define$ExpoModulesV2` declares exactly what [expected] does. */
+fun assertExports(module: Module, expected: ExportsSpec.() -> Unit) {
+  val builder = ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }
+  check(module.javaClass.simpleName, builder, ExportsSpec().apply(expected))
 }
 
-/** The same for a shared-object class, through its nested `SharedObjectDefinition$ExpoModulesV2`. */
+/** The same for a shared-object class, whose `define$ExpoModulesV2` is static. */
 fun assertExports(sharedObject: KClass<out SharedObject>, expected: ExportsSpec.() -> Unit) {
-  val definition = sharedObjectDefinitionOf(sharedObject)
-  // Describing it may ask for its own id. The test's `discoveredExpoTypes()` has the same object, if registered.
-  ExpoTypes.register(ExpoTypeIndex.of(definition))
-  val builder = ModuleBuilder().also(definition::define)
+  val builder = ModuleBuilder()
+  sharedObject.java.getDeclaredMethod(DEFINE, ModuleBuilder::class.java)
+    .apply { isAccessible = true }
+    .invoke(null, builder)
   check(sharedObject.java.simpleName, builder, ExportsSpec().apply(expected))
 }
-
-/** Whether [ExpoTypes] has given [sharedObject] an id yet. */
-fun isRegistered(sharedObject: KClass<out SharedObject>): Boolean =
-  ExpoTypes.sharedClassOrNull(sharedObject.java) != null
-
-/** The definition the plugin generated for [sharedObject]. A box test has no intrinsic for it. */
-fun sharedObjectDefinitionOf(sharedObject: KClass<out SharedObject>): SharedObjectDefinition =
-  Class.forName(sharedObject.java.name + "$" + SHARED_OBJECT_DEFINITION, true, sharedObject.java.classLoader)
-    .getField("INSTANCE")
-    .get(null) as SharedObjectDefinition
 
 /** A type crossing in its own JNI slot. */
 inline fun <reified T> slot(): ExpectedType = ExpectedType(typeOf<T>(), buffered = false)
@@ -176,7 +160,7 @@ private fun check(owner: String, actual: ModuleBuilder, expected: ExportsSpec) {
   }
 
   compare("shared class", actual.sharedClasses.associateBy { it.jsName }, expected.sharedClasses, problems) { cls, spec ->
-    val expectedId = ExpoTypes.sharedClassIdOf(spec.type.java).value
+    val expectedId = SharedObjectRegistry.classIdFor(spec.type.java).value
     listOfNotNull(
       if (cls.classId == expectedId) null else "registers another class than ${spec.type.java.simpleName}",
       typesDiffer("constructor arguments", cls.argTypes.toList(), spec.args),
@@ -314,6 +298,6 @@ private val PRIMITIVE_ARRAYS: Map<KClass<*>, Class<out TypeDescriptor.PrimitiveA
 )
 
 private const val GENERATED_SUFFIX = "\$ExpoModulesV2"
-private const val SHARED_OBJECT_DEFINITION = "SharedObjectDefinition$GENERATED_SUFFIX"
+private const val DEFINE = "define$GENERATED_SUFFIX"
 private const val TRAMPOLINE = "__trampoline$GENERATED_SUFFIX"
 private const val CONSTRUCTOR = "__construct$GENERATED_SUFFIX"

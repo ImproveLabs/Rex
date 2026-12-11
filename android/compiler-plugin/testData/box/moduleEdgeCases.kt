@@ -8,7 +8,6 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 
 /** A module with nothing to export: `define` still has to name it, with an empty argument vararg. */
 @ExpoModule
@@ -55,8 +54,9 @@ object Visibility : Module() {
 }
 
 /**
- * A module that does not extend `Module` directly: its definition belongs to the leaf class, which
- * the frontend declares it in, however many classes sit between it and `Module`.
+ * A module that does not extend `Module` directly. The generator converts the inherited fake override
+ * of `define$ExpoModulesV2` in place, so it has to find one in the leaf class even when the member is
+ * inherited through an intermediate class.
  */
 abstract class BaseModule : Module() {
     fun inherited(): Int = 1
@@ -87,8 +87,8 @@ private fun names(owner: Class<*>): Set<String> =
     owner.declaredMethods.map { it.name }.toSet()
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<Empty>()) {}
-    assertExports(moduleDefinitionOf<Arity>()) {
+    assertExports(Empty) {}
+    assertExports(Arity) {
         function("none") { returns(slot<Int>()) }
         function("one") {
             args(slot<Int>())
@@ -104,7 +104,7 @@ fun box(): String {
             trampoline()
         }
     }
-    assertExports(moduleDefinitionOf<Visibility>()) {
+    assertExports(Visibility) {
         function("hidden") {
             args(slot<Int>())
             returns(slot<Int>())
@@ -114,18 +114,20 @@ fun box(): String {
             returns(slot<Int>())
         }
     }
-    assertExports(moduleDefinitionOf<Derived>()) {
+    assertExports(Derived) {
         function("own") {
             args(slot<Int>())
             returns(slot<Int>())
         }
     }
-    assertExports(moduleDefinitionOf<WithNested>()) {
+    assertExports(WithNested()) {
         function("value") { returns(slot<Int>()) }
     }
 
-    // An export-free module still has a definition, and still names itself.
-    if (moduleDefinitionOf<Empty>().name != "Empty") return "Empty is named ${moduleDefinitionOf<Empty>().name}"
+    val builder = Class.forName("io.github.expo.modules.v2.modules.ModuleBuilder")
+
+    // An export-free module still overrides define, and still names itself.
+    Empty::class.java.getDeclaredMethod("define\$ExpoModulesV2", builder)
     if (names(Empty::class.java).any { it.contains("__trampoline") }) {
         return "an empty module should generate no trampolines"
     }
@@ -151,14 +153,16 @@ fun box(): String {
     if (doubled != 42) return "hidden(21) gave $doubled"
     if (names(Visibility::class.java).none { it == "visible" }) return "visible is missing"
 
-    // A module through an intermediate class gets its definition in the leaf class.
-    val derived = moduleDefinitionOf<Derived>()
-    if (derived.name != "Derived" || derived.moduleClass != Derived::class.java) return "derived: ${derived.name}"
-    if (derived.createModule() !== Derived) return "derived must create itself"
+    // An inherited `define$ExpoModulesV2` is still overridden in the leaf class.
+    val derived = Derived::class.java.getDeclaredMethod("define\$ExpoModulesV2", builder)
+    if (derived.returnType != String::class.java) return "derived define: ${derived.returnType}"
     if (Derived.own(1) != 2) return "derived own() is broken"
+    // So is `name$ExpoModulesV2`, which reports the name without defining the module.
+    val derivedName = Derived::class.java.getDeclaredMethod("name\$ExpoModulesV2")
+    if (derivedName.invoke(Derived) != "Derived") return "derived name: ${derivedName.invoke(Derived)}"
 
     // A companion object and a nested class contribute no exports.
-    if (moduleDefinitionOf<WithNested>().createModule() !is WithNested) return "WithNested creates the wrong module"
+    WithNested::class.java.getDeclaredMethod("define\$ExpoModulesV2", builder)
     if (names(WithNested::class.java).any { it.contains("__trampoline") }) {
         return "WithNested should generate no trampolines"
     }

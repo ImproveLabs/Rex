@@ -5,15 +5,13 @@ package io.github.expo.modules.v2.testdata
 import io.github.expo.modules.v2.Constant
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.ExpoSharedObject
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.discoveredExpoTypes
-import io.github.expo.modules.v2.moduleDefinitionOf
+import io.github.expo.modules.v2.modules.ModuleBuilder
 
 /**
  * A constant tells the bridge so in the definition, which passes `constant = true` for it; a plain
@@ -54,10 +52,7 @@ object Info : Module() {
 }
 
 fun box(): String {
-    // What a host does at startup: shared classes are looked up here when an export names them.
-    ExpoTypes.register(discoveredExpoTypes())
-
-    assertExports(moduleDefinitionOf<Info>()) {
+    assertExports(Info) {
         property("applicationId", slot<String>()) { constant() }
         property("uptime", slot<Int>())
         property("version", slot<Int>()) { constant() }
@@ -70,7 +65,9 @@ fun box(): String {
         property("tags", buffered<List<String>>()) { trampoline() }
     }
 
+    val name = Info.`define$ExpoModulesV2`(ModuleBuilder())
+    if (name != "Info") return "unexpected module name: $name"
     // The registry registers the module by this name and defines it only when JavaScript reads it.
-    val name = moduleDefinitionOf<Info>().name
-    return if (name == "Info") "OK" else "unexpected module name: $name"
+    val reported = Info.`name$ExpoModulesV2`()
+    return if (reported == name) "OK" else "name\$ExpoModulesV2 reported $reported, define named $name"
 }

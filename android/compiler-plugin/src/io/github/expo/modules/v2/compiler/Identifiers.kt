@@ -36,7 +36,7 @@ object Identifiers {
   }
 
   /**
-   * The cross-compilation hand-off that makes `discoveredExpoPackages()` work.
+   * The cross-compilation hand-off that makes `discoveredExpoModules()` work.
    *
    * Compiling `@ExpoModule object Foo` also emits `interface <hint> { fun module(): Foo }` into
    * [Packages.HINTS]. The hint's name only has to be unique; its `module()` member's return type is
@@ -48,7 +48,6 @@ object Identifiers {
 
     /** `fun module(): <the module class>` - the hint's abstract member that names the module. */
     val MEMBER: Name = Name.identifier("module")
-
 
     private const val PACKAGE_MEMBER_PREFIX = "package_"
 
@@ -93,15 +92,6 @@ object Identifiers {
       return bytes.toByteArray().decodeToString()
     }
 
-    /**
-     * The index of a compilation's shared object, record and union [classes] - their class ids, sorted.
-     * No other compilation declares those classes, so no other index gets the name.
-     */
-    fun typeIndexClassIdFor(classes: List<String>): ClassId {
-      val hash = "%08x".format(classes.joinToString(",").hashCode())
-      return ClassId(PACKAGE, Name.identifier("types_${classes.size}_$hash"))
-    }
-
     /** The hint for [module]: its dotted name with `_` for `.`, plus a hash of that name. */
     fun classIdFor(module: ClassId): ClassId {
       val fqName = module.asSingleFqName().asString()
@@ -111,20 +101,11 @@ object Identifiers {
   }
 
   object Callables {
-    /** `fun discoveredExpoPackages(): Map<String, ExpoPackage>` - the call the plugin expands. */
+    /** `fun discoveredExpoModules(): List<Class<out Module>>` - the call the plugin expands. */
+    val discoveredExpoModules = CallableId(Packages.API, Name.identifier("discoveredExpoModules"))
+
+    /** `fun discoveredExpoPackages(): Map<String, ExpoPackage>` - expanded the same way. */
     val discoveredExpoPackages = CallableId(Packages.API, Name.identifier("discoveredExpoPackages"))
-
-    /** `fun discoveredExpoTypes(): ExpoTypeIndex` - expanded into a lookup by class name. */
-    val discoveredExpoTypes = CallableId(Packages.API, Name.identifier("discoveredExpoTypes"))
-
-    /** `fun <T : Record> codecFor(): RecordCodec<T>` - expanded into `T`'s generated codec. */
-    val codecFor = CallableId(Packages.RECORDS, Name.identifier("codecFor"))
-
-    /** `fun <P : Any> viewPropsDecoderFor(): ViewPropsDecoder<P>` - expanded into `P`'s generated decoder. */
-    val viewPropsDecoderFor = CallableId(Packages.VIEWS, Name.identifier("viewPropsDecoderFor"))
-
-    /** `fun <T : Module> moduleDefinitionOf(): ModuleDefinition<T>` - expanded into `T`'s definition. */
-    val moduleDefinitionOf = CallableId(Packages.API, Name.identifier("moduleDefinitionOf"))
 
     /** `kotlin.collections.listOf(vararg elements: T)` - what the expansion builds the list with. */
     val listOf = CallableId(FqName("kotlin.collections"), Name.identifier("listOf"))
@@ -160,6 +141,7 @@ object Identifiers {
     val RecordCodec = classId(Packages.RECORDS, "RecordCodec")
     val RecordSchema = classId(Packages.RECORDS, "RecordSchema")
     val RecordField = classId(Packages.RECORDS, "RecordField")
+    val RecordRegistry = classId(Packages.RECORDS, "RecordRegistry")
     val RecordReader = classId(Packages.READERS, "RecordReader")
     val RecordWriter = classId(Packages.WRITERS, "RecordWriter")
 
@@ -167,6 +149,7 @@ object Identifiers {
     val UnionCodec = classId(Packages.UNIONS, "UnionCodec")
     val UnionSchema = classId(Packages.UNIONS, "UnionSchema")
     val UnionVariant = classId(Packages.UNIONS, "UnionVariant")
+    val UnionRegistry = classId(Packages.UNIONS, "UnionRegistry")
     val UnionValue = classId(Packages.UNIONS, "UnionValue")
 
     val TypeDescriptor = classId(Packages.TYPES, "TypeDescriptor")
@@ -179,13 +162,6 @@ object Identifiers {
 
     val Module = classId(Packages.API, "Module")
     val ModuleBuilder = classId(Packages.MODULES, "ModuleBuilder")
-    val ModuleDefinition = classId(Packages.MODULES, "ModuleDefinition")
-
-    /** `abstract class ExpoTypeIndex` - each compilation's generated index extends it. */
-    val ExpoTypeIndex = classId(Packages.API, "ExpoTypeIndex")
-
-    /** `class CombinedExpoTypeIndex(indexes)` - what `discoveredExpoTypes()` expands into. */
-    val CombinedExpoTypeIndex = classId(Packages.API, "CombinedExpoTypeIndex")
 
     /** `class ExpoPackage(modules)` - the value of one entry of the package map. */
     val ExpoPackage = classId(Packages.API, "ExpoPackage")
@@ -196,7 +172,7 @@ object Identifiers {
     val SharedObject = classId(Packages.API, "SharedObject")
     val SharedRef = classId(Packages.API, "SharedRef")
     val TypedArray = classId(Packages.API, "TypedArray")
-    val SharedObjectDefinition = classId(Packages.SHARED_OBJECTS, "SharedObjectDefinition")
+    val SharedObjectRegistry = classId(Packages.SHARED_OBJECTS, "SharedObjectRegistry")
 
     val ExpoObject = classId(Packages.API, "ExpoObject")
 
@@ -220,12 +196,13 @@ object Identifiers {
 
     val ViewPropsDecoder = classId(Packages.VIEWS, "ViewPropsDecoder")
     val GeneratedViewPropsDecoder = classId(Packages.VIEWS, "GeneratedViewPropsDecoder")
+    val ViewPropsDecoderRegistry = classId(Packages.VIEWS, "ViewPropsDecoderRegistry")
     val ViewPropSpec = classId(Packages.VIEWS, "ViewPropSpec")
     val ViewPropsInput = classId(Packages.VIEWS, "ViewPropsInput")
     val PropsMask = classId(Packages.VIEWS, "PropsMask")
     val PropsDiff = classId(Packages.VIEWS, "PropsDiff")
     val NativeView = classId(Packages.VIEWS, "NativeView")
-    val ViewDefinition = classId(Packages.VIEWS, "ViewDefinition")
+    val ViewType = classId(Packages.VIEWS, "ViewType")
 
     /** `kotlin.Cloneable`, which the plugin adds to every `@ViewProps` class. */
     val Cloneable = classId(FqName("kotlin"), "Cloneable")
@@ -257,6 +234,7 @@ object Identifiers {
 
   object Names {
     // Record codec members.
+    val REGISTER = Name.identifier("register")
     val RECORD_CLASS = Name.identifier("recordClass")
     val SCHEMA = Name.identifier("schema")
     val ENCODE = Name.identifier("encode")
@@ -288,17 +266,17 @@ object Identifiers {
     val SET = Name.identifier("set")
     val CLONE = Name.identifier("clone")
 
-    // Definitions: the nested objects that describe a module, a view and a shared object.
-    val MODULE_DEFINITION_OBJECT = Name.identifier(Literals.MODULE_DEFINITION_OBJECT)
-    val VIEW_DEFINITION_OBJECT = Name.identifier(Literals.VIEW_DEFINITION_OBJECT)
-    val SHARED_OBJECT_DEFINITION_OBJECT = Name.identifier(Literals.SHARED_OBJECT_DEFINITION_OBJECT)
-    val CREATE_MODULE = Name.identifier("createModule")
-    val VIEWS = Name.identifier("views")
-    val DEFINE = Name.identifier("define")
+    // View type members.
+    val VIEW_TYPE_CLASS = Name.identifier("ViewType\$ExpoModulesV2")
+    val VIEW_TYPE_PROPERTY = Name.identifier(Literals.VIEW_TYPE_PROPERTY)
     val CREATE_VIEW = Name.identifier("createView")
-    val FIND = Name.identifier("find")
+    val VIEWS_FUNCTION = Name.identifier(Literals.VIEWS_FUNCTION)
 
     // Module members.
+    val DEFINE_FUNCTION = Name.identifier(Literals.DEFINE_FUNCTION)
+    val NAME_FUNCTION = Name.identifier(Literals.NAME_FUNCTION)
+    val REGISTER_SHARED_CLASS = Name.identifier("register")
+    val RESERVE_SHARED_CLASS = Name.identifier("reserve")
     val GET_ADDITIONAL_MEMORY_PRESSURE = Name.identifier("getAdditionalMemoryPressure")
     val FUNCTION = Name.identifier("function")
     val PROPERTY = Name.identifier("property")
@@ -329,19 +307,20 @@ object Identifiers {
     const val CODEC_PROPERTY = "recordCodec\$ExpoModulesV2"
     const val UNION_CODEC_PROPERTY = "unionCodec\$ExpoModulesV2"
     const val VIEW_PROPS_DECODER_PROPERTY = "viewPropsDecoder\$ExpoModulesV2"
-    const val MODULE_DEFINITION_OBJECT = "ModuleDefinition\$ExpoModulesV2"
-    const val VIEW_DEFINITION_OBJECT = "ViewDefinition\$ExpoModulesV2"
-    const val SHARED_OBJECT_DEFINITION_OBJECT = "SharedObjectDefinition\$ExpoModulesV2"
+    const val VIEW_TYPE_PROPERTY = "viewType\$ExpoModulesV2"
+    const val VIEWS_FUNCTION = "views\$ExpoModulesV2"
+    const val DEFINE_FUNCTION = "define\$ExpoModulesV2"
+    const val NAME_FUNCTION = "name\$ExpoModulesV2"
     const val DESCRIPTOR_FIELD_PREFIX = "type\$"
     const val TRAMPOLINE_SUFFIX = "__trampoline\$ExpoModulesV2"
 
     const val CONSTRUCTOR_TRAMPOLINE = "__construct\$ExpoModulesV2"
     const val HANDLE_PARAMETER = "handle"
     const val BUILDER_PARAMETER = "builder"
-    const val CLASS_NAME_PARAMETER = "className"
 
-    /** A package's lookup of its shared object, record and union classes; the compilation's index name follows. */
-    const val PACKAGE_TYPE_INDEX_PREFIX = "types\$ExpoModulesV2\$"
+    const val REGISTRATION_FIELD = "sharedClassId\$ExpoModulesV2"
+
+    const val REGISTER_FUNCTION = "register\$ExpoModulesV2"
 
     /**
      * The members the event emitter installs on every module object and shared-object prototype.

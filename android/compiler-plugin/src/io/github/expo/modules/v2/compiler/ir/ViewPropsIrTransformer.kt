@@ -336,10 +336,11 @@ class ViewPropsIrTransformer(
 
   /**
    * `<init>() { super(CardProps::class.java, ViewPropSpec("title", AnyType(STRING, true)), ...);
-   * <instance initializers> }`. Nothing registers the decoder here: `discoveredExpoTypes()` indexes it.
+   * <instance initializers>; ViewPropsDecoderRegistry.register(this) }`
    */
   private fun fillDecoderConstructor(propsClass: IrClass, decoderClass: IrClass, props: List<Prop>) {
     val constructor = decoderClass.constructors.singleOrNull() ?: return
+    val decoderThis = decoderClass.thisReceiver ?: return
     val specType = symbols.classes.viewPropSpec.owner.defaultType
 
     val specs = props.map { prop ->
@@ -375,6 +376,12 @@ class ViewPropsIrTransformer(
     constructor.body = context.irFactory.createSyntheticBlockBody().apply {
       statements += superCall
       statements += IrSyntheticInstanceInitializerCallImpl(decoderClass.symbol, irBuiltIns.unitType)
+      // Registered last, so another thread that finds the decoder finds it fully created.
+      statements += callStatic(
+        symbols.functions.registerViewPropsDecoder,
+        symbols.classes.viewPropsDecoderRegistry,
+        listOf(IrSyntheticGetValueImpl(decoderThis.type, decoderThis.symbol)),
+      )
     }
   }
 

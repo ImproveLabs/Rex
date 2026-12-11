@@ -8,10 +8,7 @@ import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
-import io.github.expo.modules.v2.moduleDefinitionOf
-import io.github.expo.modules.v2.ExpoTypeIndex
-import io.github.expo.modules.v2.ExpoTypes
-import io.github.expo.modules.v2.sharedobjects.sharedObjectDefinition
+import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
@@ -290,22 +287,16 @@ class SharedObjectTest {
 
     init {
       ExpoHermes.ensureLoaded()
-      registerDiscoveredTypes()
 
       // The registry is process-wide by design, so a class is described once per JVM rather than
-      // once per runtime - which is what lets one instance serve every runtime. These two are
-      // described by hand, so they go in an index of their own.
-      ExpoTypes.register(
-        ExpoTypeIndex.of(
-          sharedObjectDefinition("Counter", Counter::class.java) {
-            function("increment", returns = intType)
-            property("value", intType, mutable = true)
-          },
-          sharedObjectDefinition("Tag", Tag::class.java) {
-            function("label", returns = stringType)
-          },
-        ),
-      )
+      // once per runtime - which is what lets one instance serve every runtime.
+      SharedObjectRegistry.register("Counter", Counter::class.java) {
+        function("increment", returns = intType)
+        property("value", intType, mutable = true)
+      }
+      SharedObjectRegistry.register("Tag", Tag::class.java) {
+        function("label", returns = stringType)
+      }
     }
   }
 
@@ -709,7 +700,7 @@ class SharedObjectTest {
   @Test
   fun `an annotated class needs no hand-written description`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Timers>())
+      runtime.moduleRegistry.register(Timers())
 
       assertEquals("1", runtime.evaluateAsString("globalThis.t = expo.modules.Timers.create(); t.tick()"))
       assertEquals("2", runtime.evaluateAsString("t.tick()"))
@@ -731,7 +722,7 @@ class SharedObjectTest {
   @Test
   fun `a shared ref carries a native value JavaScript never sees`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Refs>())
+      runtime.moduleRegistry.register(Refs())
 
       assertEquals("5", runtime.evaluateAsString("globalThis.r = expo.modules.Refs.text('hello'); r.length()"))
       // The value itself is not exposed - only what the class chose to export, plus release().
@@ -746,7 +737,7 @@ class SharedObjectTest {
   @Test
   fun `a shared ref carrying the wrong value is rejected`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Refs>())
+      runtime.moduleRegistry.register(Refs())
 
       runtime.evaluate("globalThis.n = expo.modules.Refs.number();")
       assertEquals("AtomicInteger", runtime.evaluateAsString("n.nativeRefType"))
@@ -798,7 +789,7 @@ class SharedObjectTest {
   @Test
   fun `a shared class can be constructed from JavaScript`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Greeters>())
+      runtime.moduleRegistry.register(Greeters())
 
       assertEquals(
         "Hi, world!",
@@ -834,7 +825,7 @@ class SharedObjectTest {
   fun `an instance handed over by a module shares the constructed class identity`() {
     HermesRuntime().use { runtime ->
       val module = Greeters()
-      runtime.moduleRegistry.register(moduleDefinitionOf<Greeters>(), module)
+      runtime.moduleRegistry.register(module)
 
       // A `new`-built object goes into Kotlin and comes back out.
       assertEquals(
@@ -860,7 +851,7 @@ class SharedObjectTest {
   @Test
   fun `a JavaScript subclass of a shared class keeps its own prototype`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Greeters>())
+      runtime.moduleRegistry.register(Greeters())
 
       runtime.evaluate(
         "globalThis.Polite = class extends expo.modules.Greeters.Greeter { " +
@@ -896,7 +887,7 @@ class SharedObjectTest {
   @Test
   fun `a constructor reports a wrong argument list`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Greeters>())
+      runtime.moduleRegistry.register(Greeters())
 
       val missing = runtime.evaluateAsString(
         "try { new expo.modules.Greeters.Greeter(); 'no error'; } catch (e) { String(e.message); }",
@@ -911,7 +902,7 @@ class SharedObjectTest {
   @Test
   fun `neither prototype nor constructor shows up in enumeration`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Greeters>())
+      runtime.moduleRegistry.register(Greeters())
 
       assertEquals(
         "false",
@@ -933,7 +924,7 @@ class SharedObjectTest {
   @Test
   fun `a nested shared class is exposed on its module without being declared`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Widgets>())
+      runtime.moduleRegistry.register(Widgets())
 
       // Nesting is the declaration: `Label` shows up on the module because it lives inside it.
       assertEquals(
@@ -952,7 +943,7 @@ class SharedObjectTest {
   @Test
   fun `a class declared elsewhere is exposed by listing it on the module`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Badges>())
+      runtime.moduleRegistry.register(Badges())
 
       // `Badge` carries @ExpoSharedObject(name = "Renamed"), so that is the name the class object takes - the
       // same rule every other export follows.
@@ -968,7 +959,7 @@ class SharedObjectTest {
   @Test
   fun `a constructor argument can ride the binary buffer`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Markers>())
+      runtime.moduleRegistry.register(Markers())
 
       assertEquals(
         "3@1,2:a|b",
@@ -985,7 +976,7 @@ class SharedObjectTest {
   @Test
   fun `a constructor argument that only needs converting still gets a trampoline`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Windows>())
+      runtime.moduleRegistry.register(Windows())
 
       assertEquals(
         "1500",
@@ -1001,7 +992,7 @@ class SharedObjectTest {
   fun `JavaScript can hold more shared objects than there are global refs to give them`() {
     HermesRuntime().use { runtime ->
       TestSupport.install(runtime)
-      runtime.moduleRegistry.register(moduleDefinitionOf<Spots>())
+      runtime.moduleRegistry.register(Spots())
 
       // Android aborts at 51,200 global refs, so the instances share a few of them instead of
       // taking one each. Every one of them still has to answer as itself.
@@ -1090,7 +1081,7 @@ class SharedObjectTest {
   @Test
   fun `a constructor reports a missing argument before touching the buffer`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Markers>())
+      runtime.moduleRegistry.register(Markers())
 
       val error = runtime.evaluateAsString(
         "try { new expo.modules.Markers.Marker(1); 'no error'; } " +
@@ -1106,7 +1097,7 @@ class SharedObjectTest {
   @Test
   fun `a nested shared class with no public constructor is not exposed`() {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<Widgets>())
+      runtime.moduleRegistry.register(Widgets())
 
       // `Hidden`'s only constructor is private, so there is nothing for `new` to reach and no
       // class object is installed.
@@ -1120,7 +1111,7 @@ class SharedObjectTest {
   fun `a shared object's memory pressure is charged to its facade`() {
     HermesRuntime().use { runtime ->
       val module = Bitmaps()
-      runtime.moduleRegistry.register(moduleDefinitionOf<Bitmaps>(), module)
+      runtime.moduleRegistry.register(module)
       fun externalBytes() =
         runtime.evaluateAsString("HermesInternal.getInstrumentedStats().js_externalBytes").toLong()
 

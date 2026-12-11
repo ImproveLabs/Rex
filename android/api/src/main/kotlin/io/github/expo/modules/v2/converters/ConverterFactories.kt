@@ -1,12 +1,14 @@
 package io.github.expo.modules.v2.converters
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.TypedArray
 import io.github.expo.modules.v2.cache.ClassCache
+import io.github.expo.modules.v2.records.RecordRegistry
+import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.ParametrizedConverterFactory
 import io.github.expo.modules.v2.types.SimpleConverterFactory
 import io.github.expo.modules.v2.types.TypeDescriptor
+import io.github.expo.modules.v2.unions.UnionRegistry
 
 /**
  * A factory whose converter depends on the descriptor's class: an enum, a shared object, a record.
@@ -44,7 +46,7 @@ object SharedObjectConverterFactory : ClassConverterFactory() {
   @Suppress("UNCHECKED_CAST")
   override fun newConverter(type: Class<*>, isNullable: Boolean): TypeConverter<*> {
     val sharedClass = type as Class<out SharedObject>
-    return SharedObjectConverter(ExpoTypes.sharedClassIdOf(sharedClass), sharedClass, isNullable)
+    return SharedObjectConverter(SharedObjectRegistry.classIdFor(sharedClass), sharedClass, isNullable)
   }
 }
 
@@ -56,8 +58,8 @@ object TypedArrayConverterFactory : ClassConverterFactory() {
 
 object UnionConverterFactory : ClassConverterFactory() {
   override fun newConverter(type: Class<*>, isNullable: Boolean): TypeConverter<*> {
-    val unionType = requireNotNull(ExpoTypes.unionTypeOf(type)) {
-      "${type.name} is a Union with no registered UnionCodec. ${ExpoTypes.REGISTER_HINT}"
+    val unionType = requireNotNull(UnionRegistry.typeFor(type)) {
+      "${type.name} is a Union with no registered UnionCodec - is the compiler plugin applied?"
     }
     return UnionConverter(unionType, isNullable)
   }
@@ -65,8 +67,8 @@ object UnionConverterFactory : ClassConverterFactory() {
 
 object RecordConverterFactory : ClassConverterFactory() {
   override fun newConverter(type: Class<*>, isNullable: Boolean): TypeConverter<*> {
-    val recordType = requireNotNull(ExpoTypes.recordTypeOf(type)) {
-      "${type.name} is a Record with no registered RecordCodec. ${ExpoTypes.REGISTER_HINT}"
+    val recordType = requireNotNull(RecordRegistry.typeFor(type)) {
+      "${type.name} is a Record with no registered RecordCodec - is the compiler plugin applied?"
     }
     return RecordConverter(recordType, isNullable)
   }
@@ -117,7 +119,7 @@ object SharedRefConverterFactory : ParametrizedConverterFactory {
       )
 
     return SharedRefConverter(
-      ExpoTypes.sharedClassIdOf(sharedClass),
+      SharedObjectRegistry.classIdFor(sharedClass),
       refClass,
       descriptor.isNullable,
     )

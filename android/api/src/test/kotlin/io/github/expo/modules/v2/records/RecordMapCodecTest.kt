@@ -1,8 +1,6 @@
 package io.github.expo.modules.v2.records
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.modules.v2.Record
-import io.github.expo.modules.v2.registerDiscoveredTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -70,10 +68,6 @@ private data class Mixed(
  * HermesRuntimeTest - a handle cannot be constructed on a bare JVM.
  */
 class RecordMapCodecTest {
-  init {
-    registerDiscoveredTypes()
-  }
-
   @Test
   fun `round-trips scalar and nullable fields through the codec's map functions`() {
     val map = codecFor<MapPoint>().toMap(MapPoint(1.5, -2.5, "origin"))
@@ -210,9 +204,9 @@ class RecordMapCodecTest {
   fun `dynamicRecordToMap delegates to the codec and misses unregistered classes`() {
     assertEquals(
       mapOf("x" to 1.0, "y" to 2.0, "label" to null),
-      ExpoTypes.dynamicRecordToMap(MapPoint(1.0, 2.0)),
+      RecordRegistry.dynamicRecordToMap(MapPoint(1.0, 2.0)),
     )
     class NotARecord
-    assertNull(ExpoTypes.dynamicRecordToMap(NotARecord()))
+    assertNull(RecordRegistry.dynamicRecordToMap(NotARecord()))
   }
 }

@@ -11,17 +11,16 @@ import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 
 /**
- * Writes the body of a definition object's `define`, for a module or a shared object.
+ * Writes the body of `define$ExpoModulesV2`.
  *
  * ```
- * override fun define(builder: ModuleBuilder) {
+ * fun define$ExpoModulesV2(builder: ModuleBuilder): String? {
  *   builder.function("add", AnyType(TypeDescriptor.Int, false), ..., returns = ..., methodName = "add")
  *   builder.property("count", AnyType(CommonDescriptors.INT_BOXED_NULL, false), true, "count")
- *   builder.event("changed", AnyType(MathUtils.type$0, false))
+ *   builder.event("changed", AnyType(type$0, false))
+ *   return "MathUtils"
  * }
  * ```
- *
- * The descriptors are read from the static fields of [fill]'s `owner`, which its trampolines share.
  */
 internal class ModuleDefinitionPoet(
   private val context: IrPluginContext,
@@ -34,6 +33,7 @@ internal class ModuleDefinitionPoet(
   fun fill(
     define: IrSimpleFunction,
     owner: IrClass,
+    jsName: String,
     exported: List<Exported>,
     sharedClasses: List<ExportedSharedClass> = emptyList(),
   ) {
@@ -50,8 +50,13 @@ internal class ModuleDefinitionPoet(
     for (sharedClass in sharedClasses) {
       body.statements += declareSharedClass(sharedClass, builder.get(), owner)
     }
+    body.statements += IrSyntheticReturnImpl(
+      type = irBuiltIns.nothingType,
+      returnTargetSymbol = define.symbol,
+      value = poet.string(jsName),
+    )
     define.body = body
-    define.patchDeclarationParents(define.parent)
+    define.patchDeclarationParents(owner)
   }
 
   private fun declareFunction(export: ExportedFunction, builder: IrExpression, owner: IrClass): IrExpression {
@@ -142,4 +147,16 @@ internal class ModuleDefinitionPoet(
   /** `ModuleBuilder` derives the JVM accessor names from this, including the `is` prefix rule. */
   private fun propertyNameOf(export: ExportedProperty): String =
     export.trampolineBase ?: export.property.name.asString()
+
+  /** `fun name$ExpoModulesV2(): String? = "MathUtils"`: the name, without defining anything. */
+  fun fillName(function: IrSimpleFunction, owner: IrClass, jsName: String) {
+    val body = context.irFactory.createSyntheticBlockBody()
+    body.statements += IrSyntheticReturnImpl(
+      type = irBuiltIns.nothingType,
+      returnTargetSymbol = function.symbol,
+      value = poet.string(jsName),
+    )
+    function.body = body
+    function.patchDeclarationParents(owner)
+  }
 }

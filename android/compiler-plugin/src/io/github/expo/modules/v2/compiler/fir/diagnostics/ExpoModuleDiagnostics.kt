@@ -28,9 +28,6 @@ object ExpoModuleDiagnostics : ExpoDiagnosticsContainer() {
   val EXPO_MODULE_UNEXPOSABLE_CLASS by error1<KtClassLikeDeclaration, String>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
-  val EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR by error0<KtClassLikeDeclaration>(
-    SourceElementPositioningStrategies.DECLARATION_NAME,
-  )
 
   override fun getRendererFactory(): BaseDiagnosticRendererFactory = ExpoModuleDiagnosticMessages
 
@@ -65,11 +62,6 @@ object ExpoModuleDiagnosticMessages : BaseDiagnosticRendererFactory() {
       ExpoModuleDiagnostics.EXPO_MODULE_UNEXPOSABLE_CLASS,
       "@ExpoModule(classes = [...]) cannot expose ''{0}''",
       CommonRenderers.STRING,
-    )
-    put(
-      ExpoModuleDiagnostics.EXPO_MODULE_WITHOUT_NO_ARGUMENT_CONSTRUCTOR,
-      "An @ExpoModule class needs a public constructor that takes no arguments - its generated " +
-        "definition creates the module with it. Give the class one, or make it an object",
     )
   }
 }

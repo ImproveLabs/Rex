@@ -1,12 +1,11 @@
 package io.github.expo.modules.v2.modules
 
-import io.github.expo.modules.v2.ExpoTypes
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.binary.ModuleDescriptorEncoder
 import io.github.expo.modules.v2.SharedObject
-import io.github.expo.modules.v2.registerDiscoveredTypes
+import io.github.expo.modules.v2.sharedobjects.SharedObjectRegistry
 import io.github.expo.modules.v2.types.AnyType
 import io.github.expo.modules.v2.types.CppType
 import io.github.expo.modules.v2.types.TypeDescriptor
@@ -30,10 +29,6 @@ private class EncoderTestSharedObject(
  * The C++ counterpart (`ModulesHostObject::get` in JavaScriptRuntime.cpp) reads exactly this layout.
  */
 class ModuleDescriptorEncoderTest {
-  init {
-    registerDiscoveredTypes()
-  }
-
   private fun definitions(build: ModuleBuilder.() -> Unit) = ModuleBuilder().apply(build).functions
 
   private fun BinaryBuffer.readString(): String = getString()
@@ -271,7 +266,7 @@ class ModuleDescriptorEncoderTest {
     assertEquals("Greeter", reader.readString())
     // The registry's id for the class, which the façade path keys on too.
     assertEquals(
-      ExpoTypes.sharedClassIdOf(EncoderTestSharedObject::class.java).value,
+      SharedObjectRegistry.classIdFor(EncoderTestSharedObject::class.java).value,
       reader.getInt(),
     )
     assertEquals(TRAMPOLINE, reader.readString(), "the constructor trampoline")
@@ -310,7 +305,7 @@ class ModuleDescriptorEncoderTest {
 
     assertEquals("Greeter", reader.readString())
     assertEquals(
-      ExpoTypes.sharedClassIdOf(EncoderTestSharedObject::class.java).value,
+      SharedObjectRegistry.classIdFor(EncoderTestSharedObject::class.java).value,
       reader.getInt(),
     )
     assertEquals(TRAMPOLINE, reader.readString(), "the constructor trampoline")

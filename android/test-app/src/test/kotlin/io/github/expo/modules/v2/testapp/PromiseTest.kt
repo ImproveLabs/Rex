@@ -11,7 +11,6 @@ import io.github.expo.modules.v2.async.AsyncContext
 import io.github.expo.modules.v2.async.JSScheduler
 import io.github.expo.modules.v2.async.Promise
 import io.github.expo.modules.v2.async.resolve
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import io.github.expo.modules.v2.types.TypeDescriptor
@@ -165,13 +164,12 @@ class PromiseTest {
   companion object {
     init {
       ExpoHermes.ensureLoaded()
-      registerDiscoveredTypes()
     }
   }
 
   private fun withPromises(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<PromisesModule>())
+      runtime.moduleRegistry.register(PromisesModule())
       block(runtime)
     }
   }
@@ -430,7 +428,7 @@ class PromiseTest {
   fun `settling after the runtime closed does nothing`() {
     val module = PromisesModule()
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<PromisesModule>(), module)
+      runtime.moduleRegistry.register(module)
       runtime.evaluate("globalThis.stuck = expo.modules.Promises.forever();")
       runtime.drainJobs()
     }

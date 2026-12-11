@@ -106,7 +106,7 @@ class RecordKotlinLikeDumpHandler(
  * A copy of this file that keeps a declaration only when the plugin generated it, or when it holds
  * one that it did. Classes always stay: they are the containers the generated members live in. An
  * `@Event` property is the user's, but the plugin rewrote its initializer, so it stays as well - and
- * so does a function or property whose body held a `discoveredExpoPackages()` call the plugin
+ * so does a function or property whose body held a `discoveredExpoModules()` call the plugin
  * replaced. Declarations inside a body (a lambda's function, a local variable) are never pruned:
  * hiding one would leave the call it belongs to half-rendered.
  *
@@ -153,7 +153,7 @@ private fun IrDeclaration.isEventBinding(): Boolean {
 
 /**
  * Whether this declaration's body holds the `listOf(...)` or `mapOf(...)` the plugin put where a
- * `discoveredExpoPackages()` or `discoveredExpoTypes()` call was, or the `diff.changed(index)` it
+ * `discoveredExpoModules()` or `discoveredExpoPackages()` call was, or the `diff.changed(index)` it
  * put where a `diff.changed(CardProps::title)` call was. The call is the user's, so the
  * marked replacement is the only trace of the plugin; the whole declaration prints so the dump shows
  * it in place.

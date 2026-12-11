@@ -5,7 +5,6 @@ import io.github.expo.modules.v2.BufferMode
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testsupport.ExpoHermes
 import io.github.expo.modules.v2.testsupport.HermesRuntime
 import kotlin.test.Test
@@ -54,7 +53,7 @@ class MapKeysTest {
 
   private fun withModule(block: (HermesRuntime) -> Unit) {
     HermesRuntime().use { runtime ->
-      runtime.moduleRegistry.register(moduleDefinitionOf<MapKeysModule>())
+      runtime.moduleRegistry.register(MapKeysModule())
       block(runtime)
     }
   }
@@ -150,9 +149,9 @@ class MapKeysTest {
   @Test
   fun `two runtimes on one thread each get their own names`() {
     HermesRuntime().use { first ->
-      first.moduleRegistry.register(moduleDefinitionOf<MapKeysModule>())
+      first.moduleRegistry.register(MapKeysModule())
       HermesRuntime().use { second ->
-        second.moduleRegistry.register(moduleDefinitionOf<MapKeysModule>())
+        second.moduleRegistry.register(MapKeysModule())
         first.evaluate("globalThis.checkMany = $checkMany")
         second.evaluate("globalThis.checkMany = $checkMany")
         repeat(3) {

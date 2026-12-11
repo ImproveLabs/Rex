@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include <expo-modules-v2/jni/JExpoTypes.h>
+#include <expo-modules-v2/jni/JRecordRegistry.h>
 #include <expo-modules-v2/converter/decoders/JniDecode.h>
 #include <expo-modules-v2/converter/JsiBuilders.h>
 #include <expo-modules-v2/utils/Throw.h>
@@ -53,7 +53,7 @@ namespace expo::modules::v2 {
 
   template<>
   facebook::jsi::Value DynamicJniDecoder::operator()<CppType::RECORD>() const {
-    const kolibri::Ref<kolibri::JMap> map = JExpoTypes::dynamicRecordToMap(env, object);
+    const kolibri::Ref<kolibri::JMap> map = JRecordRegistry::dynamicRecordToMap(env, object);
     if (!map) {
       throwRuntimeError({"A record codec was unregistered between classification and decode"});
     }

@@ -6,7 +6,6 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.moduleDefinitionOf
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -94,8 +93,7 @@ class BinderCallBenchmark {
   fun setUp() {
     val binderCase = requireNotNull(BINDER_CASES[case]) { "unknown case: $case" }
     val runtime = js.open()
-    registerDiscoveredTypes()
-    runtime.moduleRegistry.register(moduleDefinitionOf<BinderOps>())
+    runtime.moduleRegistry.register(BinderOps())
     runtime.evaluate("globalThis.BinderBench = expo.modules.FunctionBinderBench")
     js.install("__binder", binderCase.prelude, binderCase.call)
   }

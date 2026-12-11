@@ -1,8 +1,4 @@
 // FIR_IDENTICAL
-// A package's generated type index names this file's private classes. The JVM allows it - Kotlin
-// compiles them package-private, and the index sits in their package - but Kotlin's IR validator
-// checks Kotlin's visibility rules, which no generated declaration in another file can meet.
-// DISABLE_IR_VISIBILITY_CHECKS: JVM_IR
 
 package io.github.expo.modules.v2.testdata
 

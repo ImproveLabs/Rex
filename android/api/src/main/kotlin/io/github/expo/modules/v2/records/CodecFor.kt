@@ -1,27 +1,20 @@
 package io.github.expo.modules.v2.records
 
-import io.github.expo.modules.v2.ExpoTypes
-
 /**
- * The [RecordCodec] the compiler plugin generated for the `@Record` class [T]. The plugin replaces the
- * call with the codec itself, so it needs no registry or index; the registry registers the codec the
- * first time it is used through it.
+ * The [RecordCodec] the compiler plugin generated for [T].
+ *
+ * @throws IllegalArgumentException when [T] carries no generated codec - the class is missing
+ *   `@io.github.expo.modules.v2.Record`, or the module that declares it was built without the
+ *   Expo Modules Gradle plugin.
  */
-fun <T : Record> codecFor(): RecordCodec<T> = throw IllegalStateException(
-  "codecFor() was not expanded at compile time. The Expo Modules v2 Kotlin compiler plugin rewrites " +
-    "this call into the codec it generated for the record; apply the `io.github.expo.modules.v2` " +
-    "Gradle plugin to the project that calls it.",
-)
+inline fun <reified T : Record> codecFor(): RecordCodec<T> = codecFor(T::class.java)
 
-/**
- * The [RecordCodec] of [clazz]: a registered one, or one looked up in `discoveredExpoTypes()`. See
- * [codecFor] for a class known at compile time.
- */
+/** The [RecordCodec] registered for [clazz]. See the reified [codecFor]. */
 @Suppress("UNCHECKED_CAST")
 fun <T : Record> codecFor(clazz: Class<T>): RecordCodec<T> {
-  val type = ExpoTypes.recordTypeOf(clazz)
+  val type = RecordRegistry.typeFor(clazz)
     ?: throw IllegalArgumentException(
-      "${clazz.name} has no registered RecordCodec. ${io.github.expo.modules.v2.ExpoTypes.REGISTER_HINT}",
+      "${clazz.name} has no RecordCodec - annotate it with @io.github.expo.modules.v2.Record",
     )
   return type.codec as RecordCodec<T>
 }

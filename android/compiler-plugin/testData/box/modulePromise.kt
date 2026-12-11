@@ -12,7 +12,6 @@ import io.github.expo.modules.v2.async.resolve
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.buffered
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 
 /**
  * An export that returns a `Promise<T>` instead of suspending.
@@ -48,7 +47,7 @@ class PromiseShapes : Module() {
 private const val TRAMPOLINE = "__trampoline\$ExpoModulesV2"
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<PromiseShapes>()) {
+    assertExports(PromiseShapes()) {
         function("scale") {
             args(slot<Int>())
             returns(slot<Int>())

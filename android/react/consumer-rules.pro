@@ -1,3 +1,8 @@
+-keepclassmembers @io.github.expo.modules.v2.ExpoModule class * {
+  <init>();
+  static ** INSTANCE;
+}
+
 -keepclassmembers class * implements io.github.expo.modules.v2.records.Record {
   static ** recordCodec$ExpoModulesV2;
 }
@@ -16,10 +21,3 @@
 -keepclassmembers,allowobfuscation enum * implements io.github.expo.modules.v2.Enumerable {
   !static <fields>;
 }
-
-# The generated type index (`discoveredExpoTypes()`) looks shared object, record, union and view props
-# classes up by the name `Class.getName` gives them, so those names must survive shrinking.
--keepnames class * extends io.github.expo.modules.v2.SharedObject
--keepnames class * implements io.github.expo.modules.v2.records.Record
--keepnames class * implements io.github.expo.modules.v2.unions.Union
--keepnames @io.github.expo.modules.v2.ViewProps class *

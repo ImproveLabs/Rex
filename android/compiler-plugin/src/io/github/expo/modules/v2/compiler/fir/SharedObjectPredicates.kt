@@ -6,7 +6,6 @@ import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
-import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -16,14 +15,8 @@ class SharedObjectPredicates(session: FirSession) : FirExtensionSessionComponent
     annotated(Identifiers.FqNames.SHARED_OBJECT_ANNOTATION)
   }
 
-  /** The same, for enumerating every shared object class, as [ModuleHintGenerator] does. */
-  val lookupPredicate: LookupPredicate = LookupPredicate.create {
-    annotated(Identifiers.FqNames.SHARED_OBJECT_ANNOTATION)
-  }
-
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(predicate)
-    register(lookupPredicate)
   }
 }
 

@@ -28,7 +28,6 @@ import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.boxsupport.assertExports
 import io.github.expo.modules.v2.boxsupport.slot
-import io.github.expo.modules.v2.moduleDefinitionOf
 import io.github.expo.modules.v2.testdata.producer.Level
 import io.github.expo.modules.v2.testdata.producer.Mode
 
@@ -61,7 +60,7 @@ private fun descriptor(type: Class<*>): String = when {
 }
 
 fun box(): String {
-    assertExports(moduleDefinitionOf<Levels>()) {
+    assertExports(Levels) {
         function("echo") {
             args(slot<Level>())
             returns(slot<Level>())

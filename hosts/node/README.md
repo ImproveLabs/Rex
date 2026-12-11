@@ -1,0 +1,138 @@
+# @improvelabs/rex
+
+Rex for Bun and Node: loads a Swift `@RexModule` library through the Node-API half that `@RexModule` generates, and
+calls its `@Rex` members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later. Not
+published to npm yet.
+
+```ts
+import { loadRexLibrary } from "@improvelabs/rex";
+
+const library = loadRexLibrary("./libClipboardModules.dylib"); // reads libClipboardModules.rex.json beside it
+const clipboard = library.module<ClipboardModule>("Clipboard");
+clipboard.addListener("changed", (change) => console.log(change.text));
+await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
+```
+
+## How it works
+
+A Swift target that defines the `REX_NODE` compilation condition, depends on `RexNodeAPI` and imports it in its
+module files gets a Node half from `@RexModule` (see [docs/WRITING-A-MODULE.md](../../docs/WRITING-A-MODULE.md),
+section 13):
+
+- one Node-API function per `@Rex` member, converting each argument by the parameter's static Swift type, as Expo's
+  `_decorateModule` does over JSI;
+- for each `@RexRecord`, conversions to and from a plain object;
+- `napi_register_module_v1` (from `RexNodeAPI`), which makes the library its own add-on.
+
+This package opens the library with `process.dlopen`, checks each module against the manifest's signatures (the drift
+check names the member that changed), and gives each module object Expo's listener surface: `addListener` (returning
+a subscription with `remove()`), `removeListener`, `removeAllListeners`, `listenerCount` and `emit`. A `@Rex` member
+with one of those names fails the load with `ERR_REX_RESERVED_NAME`.
+
+The Node-API headers are vendored from Node 26.15.0 as the `RexCNodeAPI` target, so a package graph that also
+contains node-swift's `CNodeAPI` resolves.
+
+## API
+
+| | |
+| --- | --- |
+| `loadRexLibrary(path, { manifest?, classes? })` | Opens a library and returns `{ path, modules, module<T>(name) }`. `manifest` is a path, a file URL or the parsed object; the default is the library's path with `.rex.json`. `classes` (class name → signature, or `null`) replaces the manifest. Loading the same file again returns the same object; libraries are never unloaded. |
+| `requireRexModule<T>(name)` | A module of any library loaded so far, as Expo's `requireNativeModule`. |
+| `hostStats()` | Pending calls, live subscriptions and event-loop references, summed over all loaded libraries. |
+| `packageRoot(import.meta.url)` | The nearest directory with a `package.json`, for generated loaders. |
+
+Load errors carry a `code`: `ERR_REX_LIBRARY_NOT_FOUND`, `ERR_REX_NO_NODE_HALF` (the library was not built with
+`RexNodeAPI`), `ERR_REX_NO_MANIFEST`, `ERR_REX_NO_MODULE`, `ERR_REX_RESERVED_NAME`.
+
+## How values cross
+
+As in Expo Modules 2.0:
+
+| Swift | JavaScript gets | JavaScript may pass |
+|---|---|---|
+| `Bool` | boolean | boolean |
+| `Int8`…`Int32`, `UInt8`…`UInt32` | number | an integer number in range (`ERR_INTEGER_OUT_OF_RANGE`) |
+| `Int`, `UInt` | number; throws beyond 2^53, as Expo does | an integer number or a bigint |
+| `Int64`, `UInt64` | bigint | an integer number or a bigint |
+| `Float`, `Double` | number | number |
+| `String` | string | string |
+| `Data` | `Uint8Array` (a copy) | `Uint8Array` |
+| `URL` | string (absolute) | string |
+| `Date` | `Date` (milliseconds, rounded) | a `Date`, a number of milliseconds, or a string `Date.parse` reads |
+| `T?` | `null` for nil | `null` or `undefined`; trailing optional arguments may be left out |
+| `[T]` | Array | an Array, or one value (Expo's "arrayized" value) |
+| `Set<T>` | `Set` | a `Set`, an Array or one value |
+| `[String: V]` | plain object | object (own enumerable string keys) |
+| `@RexRecord` | plain object, every field | object; a missing optional field is nil, a missing required one is `ERR_MISSING_FIELD` |
+| `RexEnum` | its raw value | its raw value, checked against the cases |
+
+Members that take closures or `RexBuffer`s are not supported on this path yet; calling one throws
+`ERR_REX_NOT_ON_NODE`.
+
+### Errors
+
+- **Sync members.** A throw becomes `Calling the 'f' function has failed\n→ Caused by: <message>`, with Expo's `code`
+  (an `Exception`'s or a `CodedError`'s, otherwise `ERR_UNKNOWN`).
+- **Getters.** The message starts `Getting the 'p' property has failed` instead.
+- **Async members.** The promise rejects with the plain message and the code.
+- **Argument errors.** TypeErrors or RangeErrors that name the place, for example
+  `rex-node: argument 'value' of nested key 'k' element 0 must be one of […]`. An async member rejects with them; it
+  never throws synchronously.
+
+### Cancellation
+
+An async member takes an optional trailing `{ signal }` after its declared parameters. Aborting rejects the promise at
+once with `signal.reason`, cancels the Swift task and releases the call. If the signal is already aborted, the call
+never starts.
+
+### Threads and the event loop
+
+- Completions and events arrive on any Swift thread. They reach the JavaScript thread through one thread-safe
+  function per environment, which drains a mailbox in batches.
+- Only pending calls and live subscriptions keep the event loop alive; with neither, the process can exit.
+- At exit, the environment's cleanup hook closes the mailbox, unsubscribes and cancels tasks.
+- An event subscription's Swift context is a numeric id, never a pointer, so a delivery that races an unsubscription
+  does nothing.
+
+### `@MainActor` members
+
+JavaScript calls from the main thread. A sync `@MainActor @Rex` member runs in place. An async one starts on the main
+actor at once (`Task.immediate` on macOS 26 and later), so a body that does not suspend completes without a hop. A
+body that suspends resumes through the main queue, which plain `bun` and `node` do not drain: the host must run the
+main run loop or pump the main queue (`bench/pump.ts` does it through `bun:ffi`).
+
+## Typed loaders
+
+`rex-node-types <manifest> --out <file.ts> --library <path> [--relative package|module] [--runtime <specifier>]`
+writes:
+
+- the record interfaces (as returned, and `…Input` as passed);
+- the enum unions;
+- an events map;
+- one `XModule extends RexModule<Events>` interface per module, with the Swift signatures in JSDoc;
+- a lazy loader (`loadX()`) that embeds each class and its signature, so it needs no manifest at run time.
+
+`--relative package` (the default) resolves the library path from the package root, `--relative module` from the
+generated file.
+
+## Building and testing
+
+```sh
+bun install
+bun scripts/fixtures.ts                 # builds the test libraries and their manifests into __tests__/fixtures/
+bun run test                            # Bun and Node
+bun bench/_rex-bench.ts --build --runs 3 # the Node half against a NodeSwift add-on with the same Swift bodies
+```
+
+The test cases (`__tests__/cases.ts`) cover every scalar width and buffer type, an error from each kind of member,
+100k mixed calls with no RSS growth, concurrent async calls, cancellation before, during and after completion, events
+from another thread, a listener removed during delivery, hooks that follow the listener count, two libraries in one
+process, a stale manifest, main-actor members, and event-loop liveness and a clean exit in subprocesses.
+
+Benchmark results are in `bench/results/`; [docs/STATUS.md](../../docs/STATUS.md) summarizes them. Run 1 also
+measured two rejected designs (a generic host over Rex's C table, in Swift and in Rust); they are kept only as
+evidence.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

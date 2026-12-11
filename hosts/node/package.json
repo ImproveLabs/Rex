@@ -1,0 +1,40 @@
+{
+  "name": "@improvelabs/rex",
+  "version": "0.1.0",
+  "description": "Rex for Bun and Node: load a Swift @RexModule library through its generated Node-API half and call its @Rex members, with generated TypeScript types",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/ImproveLabs/Rex.git", "directory": "hosts/node" },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./typegen": "./src/typegen.ts"
+  },
+  "bin": {
+    "rex-node-types": "./bin/_rex-node-types.ts"
+  },
+  "files": [
+    "src/index.ts",
+    "src/typegen.ts",
+    "bin/_rex-node-types.ts",
+    "bin/rex-node-types-command.ts",
+    "bin/rex-node-types.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.4.5",
+    "node": ">=26"
+  },
+  "scripts": {
+    "fixtures": "bun scripts/fixtures.ts",
+    "test": "bun test __tests__/host.test.ts __tests__/typegen.test.ts __tests__/names.test.ts && node --expose-gc --test __tests__/host.node-test.ts __tests__/typegen.node-test.ts"
+  },
+  "dependencies": {
+    "citty-universal": "0.2.2"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

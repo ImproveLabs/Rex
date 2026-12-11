@@ -1,0 +1,12 @@
+node_modules/
+prebuilds/
+.build/
+.swiftpm/
+__tests__/fixtures/
+__tests__/generated/*.d.ts
+fixture/.build/
+bench/**/.build/
+bench/**/node_modules/
+bench/results/*.raw.json
+bench/results/latest.md
+bench/results/quick.md

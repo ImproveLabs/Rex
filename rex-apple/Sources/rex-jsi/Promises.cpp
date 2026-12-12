@@ -18,17 +18,23 @@ void Scope::settle(uint64_t id, const Value& v, bool reject) {
   (reject ? p.reject : p.resolve)->call(rt, v);
 }
 void Scope::abort(uint64_t id) {
-  if (closed || !promises.count(id)) return;
+  if (closed) return;
+  auto node = promises.extract(id);
+  if (node.empty()) return;
+  auto& p = node.mapped();
+  p.cancel.reset();
+  Value reason;
   try {
-    auto reason = promises.at(id).signal->getProperty(rt, "reason");
+    reason = p.signal->getProperty(rt, "reason");
     if (reason.isUndefined()) {
       reason = rt.global().getPropertyAsFunction(rt, "Error").callAsConstructor(rt, "Aborted");
       reason.asObject(rt).setProperty(rt, "name", "AbortError");
     }
-    settle(id, reason, true);
   } catch (const JSError& e) {
-    settle(id, e.value(), true);
+    reason = Value(rt, e.value());
   }
+  p.detach(rt);
+  p.reject->call(rt, reason);
 }
 Value Scope::begin(const RexJsMember* member, RexJsCall& call) {
   auto id = call.target = next++;

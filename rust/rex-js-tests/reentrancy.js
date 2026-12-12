@@ -21,4 +21,24 @@
   check(await second === 9, 'second promise');
   check(calls === 2, "a retained executor replaced another promise resolver");
   globalThis.Promise = NativePromise;
+
+  let reasonReads = 0, handler, pending;
+  const signal = {
+    aborted: false,
+    addEventListener(_, fn) { handler = fn; },
+    removeEventListener() { handler = null; },
+    get reason() {
+      if (++reasonReads === 1) {
+        handler();
+        return 'outer reason';
+      }
+      return 'nested reason';
+    }
+  };
+  const object = m.item(5);
+  await new Promise(started => { pending = object.wait(started, {signal}); });
+  handler();
+  const reason = await pending.catch(e => e);
+  check(reason === 'outer reason' && reasonReads === 1 && !handler,
+        'abort read reason reentrantly: ' + reason);
 })().then(() => finish(false), e => { log(String(e) + '\n' + e.stack); finish(true); });

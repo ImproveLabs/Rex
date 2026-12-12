@@ -773,13 +773,33 @@ for the current host on every `get()`. Start Rex first (`RexAndroidContext.start
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
 
-### Starting Rex in any process (Android)
+### Starting Rex in a process without React or an Activity (Android)
 
 Every process of an app starts its own host: `Application.onCreate` runs once per process, so call
 `RexAndroidContext.start(application, modules)` there in each process that calls Rex, or in a service's `onCreate`
 when only that service needs it. A process that runs only a `Service` (`android:process=":name"`), with no activity
 and no JavaScript runtime, works like the main one: Rust finds that process's host with `Module::get()`, calls its
 modules, and hands Kotlin closures. It loads `librex-core` and the app's Rust library only, nothing of React Native.
+This is the whole start of `SecondProcessService` (rex-device), declared
+`<service android:name=".SecondProcessService" android:process=":second" />`:
+
+```kotlin
+class SecondProcessService : Service() {
+  private lateinit var host: RexHost
+
+  override fun onCreate() {
+    super.onCreate()
+    host = RexAndroidContext.start(application, MyApp.modules) // the same module list as the main process
+  }
+}
+```
+
+Two members' needs have named errors there, both `JavaScriptThrowable`s with codes Rust and JavaScript can match:
+
+- `NoActivityException` (`ERR_NO_ACTIVITY`, `dev.improve.rex`): from `requireCurrentActivity()`, when no activity of
+  this process is in front. `currentActivity` is `null` instead.
+- `NoReactContextException` (`ERR_NO_REACT_CONTEXT`, `io.github.expo.modules.v2.react`): from `reactContext`, which a
+  Rex host's modules never have, in any process. Use `androidContext` for the app's `Context`.
 
 - Nothing is shared between processes: each has its own instances, state, closures and subscriptions. To talk to
   another process, use Android's IPC (a bound service, a `ContentProvider`); Rex does not cross processes.

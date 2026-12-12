@@ -25,13 +25,13 @@ fn run(id: i32) {
     let _subscription = module.on_tick(move |tick| into.lock().unwrap().push(tick.unwrap().count)).unwrap();
 
     for round in 0..20 {
-        module.emit_tick_event(Tick { count: id, label: format!("{id}/{round}"), at: None });
+        module.emit_tick(Tick { count: id, label: format!("{id}/{round}"), at: None });
         assert_eq!(module.add(0, 0).unwrap(), id, "another test's mock answered test {id}");
         std::thread::sleep(Duration::from_micros(200));
     }
     // A thread the code under test spawns calls the module and sends an event: it sees this test's mock.
     let spawned = std::thread::spawn(move || {
-        RexTest::get().emit_tick_event(Tick { count: id, label: "spawned".into(), at: None });
+        RexTest::get().emit_tick(Tick { count: id, label: "spawned".into(), at: None });
         RexTest::get().add(0, 0).unwrap()
     });
     assert_eq!(spawned.join().unwrap(), id);
@@ -68,7 +68,7 @@ fn a_test_mocks_two_modules_and_leaves_nothing_behind() {
     }
     let _mock = RexTest::mock(Numbered(200));
     // The leaked listener was removed with its test's guard: this event reaches no one.
-    RexTest::get().emit_tick_event(Tick { count: 200, label: "after".into(), at: None });
+    RexTest::get().emit_tick(Tick { count: 200, label: "after".into(), at: None });
     assert_eq!(RexTest::get().add(0, 0).unwrap(), 200);
     drop(_mock);
     // With every guard gone, the module has no mock again.

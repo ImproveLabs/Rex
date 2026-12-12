@@ -11,10 +11,10 @@ publish = false
 rex = { path = "../rex" }
 rex-shared-types = { path = "../rex-shared-types" }
 
-[build-dependencies]
-rex-codegen = { path = "../rex-codegen" }
-
 # The Kotlin package `generated/kotlin` writes the types in.
+[dev-dependencies]
+rex-decl = { path = "../rex-decl" }
+
 [package.metadata.rex]
 kotlin-package = "rex.test"
 

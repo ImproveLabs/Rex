@@ -1,8 +1,8 @@
 //! Rex from Rust: typed calls into the Kotlin and Swift modules of Expo Modules 2.0, with no JavaScript in the process.
 //!
-//! A Rust caller depends on this crate, on every platform, and on the code `rex-codegen` writes from the modules'
-//! manifests: one struct per module, one method per `@Rex` member. The same call site compiles for Android and for
-//! Apple platforms; only the target differs:
+//! A Rust caller depends on this crate on every platform and declares each module as a trait (`#[rex::module]`), which
+//! expands to one struct per module and one method per member. The same call site compiles for Android and for Apple
+//! platforms; only the target differs:
 //!
 //! ```ignore
 //! let sum = Counter::get().add(1, 2)?;
@@ -11,7 +11,7 @@
 //! Two backends, chosen by the target, never by a feature you could forget:
 //!
 //! - [`apple`] on Apple targets: each Swift module exports a C vtable (`rex_apple_<Class>_vtable`) that this crate
-//!   binds once and checks against the signature the bindings were generated from.
+//!   binds once, finding each member by name and checking its fingerprint against the declaration ([`wire`]).
 //! - [`android`] everywhere else: the Kotlin modules that Rex's host created, called through librex-core's C table
 //!   (`rex_api`), which Kotlin hands to Rust as two numbers. The `jvm` feature selects it on an Apple host too, for
 //!   tests that run the Kotlin modules on a desktop JVM.
@@ -26,23 +26,24 @@
 mod activity;
 mod closure;
 pub mod codec;
+pub mod wire;
 
 pub use activity::{on_activity, ActivityChange, ActivityId};
 pub use closure::{Args, AsyncCallable, BoxFuture, Callable, MAX_CLOSURE_ARGUMENTS};
 pub use codec::{decode_all, Date, Decode, Encode, Reader, Url, Writer};
-/// A module declared as a Rust trait (`rex-macros`).
-pub use rex_macros::{module, Enum, Record, Union};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
 pub use rex_buffer;
+/// A module declared as a Rust trait (`rex-macros`).
+pub use rex_macros::{module, Enum, Record, Union};
+pub use wire::Wire;
 
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub mod apple;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub use apple::{AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription};
 
-/// Mocks of modules, for tests with no Swift or Kotlin built: of every module with the `mock` feature, and of Kotlin
-/// modules wherever Kotlin can't run (the Apple backend).
-#[cfg(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm"))))]
+/// Mocks of modules, for tests with no Swift or Kotlin built: of every module with the `mock` feature, and of a module
+/// wherever its platform can't run (a Kotlin module on the Apple backend, a Swift one on Android).
 pub mod mock;
 /// Buffer blocks in Rust, for a mock build on either backend.
 #[cfg(feature = "mock")]

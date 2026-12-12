@@ -85,3 +85,13 @@ pub trait Shapes {
     #[rex(event)]
     fn drawn(payload: Shape);
 }
+
+/// How far something reaches: a union with a tag, a case of one named value (which crosses as that value, REX.md
+/// 5.4) and a case of two (a record named after the case). Only a type here: a Swift Spec names its implementing class,
+/// and the fixture has none for it.
+#[derive(Debug, Clone, PartialEq, rex::Union)]
+pub enum Reach {
+    Nowhere,
+    Start { online: bool },
+    Span { from: i32, to: i32 },
+}

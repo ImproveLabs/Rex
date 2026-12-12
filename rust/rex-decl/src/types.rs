@@ -127,7 +127,7 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
             .named
             .iter()
             .map(|field| {
-                let field_name = field.ident.as_ref().unwrap().to_string();
+                let field_name = syn::ext::IdentExt::unraw(field.ident.as_ref().unwrap()).to_string();
                 shape(&field.ty)
                     .map(|s| (field_name.clone(), s))
                     .map_err(|e| prefixed(e, &format!("{owner}.{field_name}")))

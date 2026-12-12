@@ -46,9 +46,9 @@ impl RexTestMock for FakeRexTest {
         rex::AsyncCall::from_future(async move { Ok(x * 2) })
     }
 
-    fn emit_tick(&self, count: i32) -> rex::Result<()> {
-        // The member `emitTick` beside the event `tick`: the mock's sender is `emit_tick_event`.
-        RexTest::get().emit_tick_event(Tick { count, label: "mocked".into(), at: None });
+    fn send_tick(&self, count: i32) -> rex::Result<()> {
+        // The member `emitTick` beside the event `tick`: the mock's sender is `emit_tick`.
+        RexTest::get().emit_tick(Tick { count, label: "mocked".into(), at: None });
         Ok(())
     }
 }
@@ -117,21 +117,21 @@ fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
 
     // Events: the mock sends one when asked; a test sends one directly; dropping the subscription stops delivery.
     let (subscription, count) = count_ticks().unwrap();
-    RexTest::get().emit_tick(1).unwrap();
-    RexTest::get().emit_tick_event(Tick { count: 2, label: "direct".into(), at: Some(Point { x: 1.0, y: 1.0 }) });
+    RexTest::get().send_tick(1).unwrap();
+    RexTest::get().emit_tick(Tick { count: 2, label: "direct".into(), at: Some(Point { x: 1.0, y: 1.0 }) });
     assert_eq!(count.load(Ordering::SeqCst), 2);
     drop(subscription);
-    RexTest::get().emit_tick(3).unwrap();
+    RexTest::get().send_tick(3).unwrap();
     assert_eq!(count.load(Ordering::SeqCst), 2);
 
     // Every event at once: one implementation of the events trait, one subscription. It implements only `tick`.
     let heard = Arc::new(Mutex::new(Vec::new()));
     let all = RexTest::get().subscribe_all(Ticks(heard.clone())).unwrap();
-    RexTest::get().emit_tick(4).unwrap();
-    RexTest::get().emit_tick_event(Tick { count: 5, label: "direct".into(), at: None });
+    RexTest::get().send_tick(4).unwrap();
+    RexTest::get().emit_tick(Tick { count: 5, label: "direct".into(), at: None });
     assert_eq!(*heard.lock().unwrap(), vec![4, 5]);
     drop(all);
-    RexTest::get().emit_tick(6).unwrap();
+    RexTest::get().send_tick(6).unwrap();
     assert_eq!(*heard.lock().unwrap(), vec![4, 5]);
 
     // Activity ids, which exist on every backend, and the error a gone activity gives.
@@ -140,9 +140,6 @@ fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
     let error = describe_activities().unwrap_err();
     assert_eq!(error.kind(), rex::ErrorKind::ActivityGone);
     assert_eq!(ActivityServices::get().describe(rex::ActivityId(3)).unwrap(), "activity 3");
-
-    // Two modules of the same name in two manifests are two Rust types, each with its own mock.
-    assert_eq!(ExtraClipboard::get().read().unwrap_err().message, "Rex module 'Clipboard': 'read' is not mocked");
 
     // A second mock replaces the first.
     struct Quiet;

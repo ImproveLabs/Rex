@@ -78,6 +78,7 @@ name = "rex"
 version = "0.1.0"
 dependencies = [
  "rex-buffer",
+ "rex-decl",
  "rex-macros",
 ]
 

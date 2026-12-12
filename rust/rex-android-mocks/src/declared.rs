@@ -1,6 +1,6 @@
 // Converted by rex-convert from the class-first manifests: edit it freely.
 
-use rex_shared_types::types::{Anchor, Placement};
+pub use rex_shared_types::types::{Anchor, Placement};
 
 #[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct Blob {
@@ -286,4 +286,19 @@ pub trait ActivityServices {
 pub trait Uptime {
     fn uptime_millis(&self) -> i64;
     fn length(&self, offset: &Offset) -> f64;
+}
+
+/// How far something reaches: a union with a tag, a case of one named value (which crosses as that value, REX.md
+/// 5.4) and a case of two (a record named after the case).
+#[derive(Debug, Clone, PartialEq, rex::Union)]
+pub enum Reach {
+    Nowhere,
+    Start { online: bool },
+    Span { from: i32, to: i32 },
+}
+
+/// A module no Kotlin class implements yet: its Spec pins the texts of [`Reach`].
+#[rex::module(kotlin = "rex.test.ReachModule")]
+pub trait Reaches {
+    fn widen(&self, reach: &Reach) -> Reach;
 }

@@ -2,11 +2,13 @@
 //! (`rex::Record`, `rex::Enum`, `rex::Union`). Declarations are read by `rex-decl`, the one reader `rex-codegen` uses
 //! too, and what is wrong with one is a compile error at the line that says it.
 //!
-//! The expansion is a skeleton for now: the declaration is checked and the trait is kept, without the attributes only
-//! the declaration reads; the derives check their type. The caller API, the mocks and the codecs come next.
+//! The trait becomes the module's caller API and mock (`module`); the derives write the codec and canonical text of a
+//! type (`derive`).
+
+mod derive;
+mod module;
 
 use proc_macro::TokenStream;
-use quote::ToTokens;
 
 #[proc_macro_attribute]
 pub fn module(args: TokenStream, item: TokenStream) -> TokenStream {
@@ -17,22 +19,10 @@ pub fn module(args: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 fn expand(args: proc_macro2::TokenStream, item: proc_macro2::TokenStream) -> syn::Result<proc_macro2::TokenStream> {
-    let mut item: syn::ItemTrait = syn::parse2(item)?;
+    let item: syn::ItemTrait = syn::parse2(item)?;
     let args = rex_decl::read_args(args).map_err(|d| d.to_syn())?;
-    rex_decl::read_module(&item, &args).map_err(|d| d.to_syn())?;
-    // `#[rex(...)]` is the declaration's: Rust itself has no such attribute.
-    let keep = |attr: &syn::Attribute| attr.path().is_ident("doc");
-    for trait_item in &mut item.items {
-        if let syn::TraitItem::Fn(method) = trait_item {
-            method.attrs.retain(keep);
-            for input in &mut method.sig.inputs {
-                if let syn::FnArg::Typed(typed) = input {
-                    typed.attrs.retain(keep);
-                }
-            }
-        }
-    }
-    Ok(item.into_token_stream())
+    let decl = rex_decl::read_module(&item, &args).map_err(|d| d.to_syn())?;
+    Ok(module::expand(&item, &decl))
 }
 
 fn derive(input: TokenStream, kind: rex_decl::Derive) -> TokenStream {
@@ -40,9 +30,9 @@ fn derive(input: TokenStream, kind: rex_decl::Derive) -> TokenStream {
         Ok(input) => input,
         Err(error) => return error.to_compile_error().into(),
     };
-    match rex_decl::read_type(&input, kind) {
-        Ok(_) => TokenStream::new(),
-        Err(error) => error.to_syn().to_compile_error().into(),
+    match derive::expand(&input, kind) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
     }
 }
 

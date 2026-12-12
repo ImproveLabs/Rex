@@ -26,3 +26,13 @@ nonisolated public enum Length {
   case points(Double)
   case named(String)
 }
+
+/// How far something reaches: a union with a tag, a case of one named value (which crosses as that value, REX.md
+/// 5.4) and a case of two (a record named after the case). Only a type here: a Swift Spec names its implementing class,
+/// and the fixture has none for it.
+@RexUnion
+nonisolated public enum Reach {
+  case nowhere
+  case start(online: Bool)
+  case span(from: Int32, to: Int32)
+}

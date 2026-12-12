@@ -163,3 +163,22 @@ sealed interface Target {
   @Tag("none")
   data object None : Target
 }
+
+/**
+ * How far something reaches: a union with a tag, a case of one named value (which crosses as that value, REX.md
+ * 5.4) and a case of two (a record named after the case).
+ */
+@Union
+sealed interface Reach {
+  @Tag("nowhere")
+  data object Nowhere : Reach
+
+  @JvmInline
+  value class Start(val online: Boolean) : Reach
+
+  @Record
+  data class Span(
+    val from: Int,
+    val to: Int,
+  ) : Reach
+}

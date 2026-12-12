@@ -16,3 +16,6 @@ mock = []
 [dependencies]
 rex-buffer = { path = "../rex-buffer" }
 rex-macros = { path = "../rex-macros" }
+
+[dev-dependencies]
+rex-decl = { path = "../rex-decl" }

@@ -801,9 +801,21 @@ impl {name} {{
         if let [(Platform::Apple, function)] = members {
             if !function.is_async && function.binding.isolation.as_deref() == Some("MainActor") {
                 let index = function.binding.index.ok_or("no vtable index in the Apple manifest")?;
-                let mut encode = String::from("let mut arguments = rex::Writer::new();\n");
-                for p in &function.parameters {
-                    writeln!(encode, "rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
+                let encode = apple_arguments(&function.parameters)?;
+                // A platform object the call lends must outlive the caller's borrow: the main queue runs it later.
+                let kept: Vec<String> = function
+                    .parameters
+                    .iter()
+                    .filter(|p| shared_ref(&p.ty).is_some())
+                    .map(|p| format!("rex::apple::SharedRefArg::kept({})", snake(&p.name)))
+                    .collect();
+                let on_main_call = if kept.is_empty() {
+                    format!("call_on_main({index}, &arguments)")
+                } else {
+                    format!("call_on_main_keeping({index}, &arguments, vec![{}])", kept.join(", "))
+                };
+                if shared_ref(&function.returns).is_some() || contains_shared_ref(&function.returns) {
+                    return Err("a SharedRef can't be the result of a synchronous @MainActor member, which Rust calls as async".into());
                 }
                 writeln!(out, "\n    /// `{}`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it", first.js_name).unwrap();
                 writeln!(out, "    /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.").unwrap();
@@ -811,7 +823,7 @@ impl {name} {{
                 let arguments = arguments.join(", ");
                 let mock = format!("self.inner.mock.get(Self::NAME, {:?})?.{method}({arguments})", first.js_name);
                 let on_main = native_or_mock(
-                    &format!("{encode}return self.inner.module.call_on_main({index}, &arguments);"),
+                    &format!("{encode}return self.inner.module.{on_main_call};"),
                     &format!("return rex::AsyncCall::ready((|| {mock})());"),
                 );
                 writeln!(
@@ -1013,20 +1025,64 @@ impl {name} {{
                 write!(body, "return Ok(thunk(self.inner.module.instance(){arguments}));").unwrap();
             }
             "buffer" | "async" => {
-                writeln!(body, "let mut arguments = rex::Writer::new();").unwrap();
-                for p in parameters {
-                    writeln!(body, "rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
-                }
-                if is_async || abi == "async" {
-                    write!(body, "return self.inner.module.call_async({index}, &arguments);").unwrap();
-                } else {
-                    write!(body, "return self.inner.module.call({index}, &arguments);").unwrap();
-                }
+                body.push_str(&apple_arguments(parameters)?);
+                let is_async = is_async || abi == "async";
+                write!(body, "return self.inner.module.{}({index}, &arguments);", apple_call_method(returns, is_async)?)
+                    .unwrap();
             }
             other => return Err(format!("unknown Apple ABI '{other}'")),
         }
         Ok(body)
     }
+}
+
+/// Whether a type is a platform object at its top: `Some(false)` for `SharedRef`, `Some(true)` for `SharedRef?`.
+fn shared_ref(ty: &Ty) -> Option<bool> {
+    match ty {
+        Ty::SharedRef(_) => Some(false),
+        Ty::Optional(inner) if matches!(**inner, Ty::SharedRef(_)) => Some(true),
+        _ => None,
+    }
+}
+
+fn contains_shared_ref(ty: &Ty) -> bool {
+    match ty {
+        Ty::SharedRef(_) => true,
+        Ty::Optional(inner) | Ty::List(inner) | Ty::Map(inner) => contains_shared_ref(inner),
+        Ty::Function { parameters, result, .. } => parameters.iter().any(contains_shared_ref) || contains_shared_ref(result),
+        _ => false,
+    }
+}
+
+/// The Apple statements that encode a member's arguments into `arguments`: each value in Expo's binary format, and each
+/// platform object lent (`rex::apple::lend`), since the call borrows it.
+fn apple_arguments(parameters: &[model::Parameter]) -> Result<String, String> {
+    let mut body = String::from("let mut arguments = rex::Writer::new();\n");
+    for p in parameters {
+        if shared_ref(&p.ty).is_some() {
+            writeln!(body, "rex::apple::lend({}, &mut arguments);", snake(&p.name)).unwrap();
+        } else if contains_shared_ref(&p.ty) && !matches!(p.ty, Ty::Function { .. }) {
+            return Err(format!("the parameter {} holds a SharedRef inside another type, which can't cross", p.name));
+        } else {
+            writeln!(body, "rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
+        }
+    }
+    Ok(body)
+}
+
+/// The `rex::apple::Module` method that calls a buffer or async member returning `returns`: a platform object is
+/// given, and the result adopts it.
+fn apple_call_method(returns: &Ty, is_async: bool) -> Result<&'static str, String> {
+    Ok(match (shared_ref(returns), is_async) {
+        (None, _) if contains_shared_ref(returns) => {
+            return Err("a SharedRef inside another type can't be a result".into());
+        }
+        (None, false) => "call",
+        (None, true) => "call_async",
+        (Some(_), true) => return Err("a SharedRef can't be an async member's result".into()),
+        (Some(false), false) => "call_shared_ref",
+        (Some(true), false) => "call_opt_shared_ref",
+    })
 }
 
 fn push<'m, T>(list: &mut Vec<(&'m str, Vec<(Platform, &'m T)>)>, name: &'m str, member: (Platform, &'m T)) {

@@ -516,6 +516,10 @@ class WindowsModule : Module() {
 
 - `create` runs on the main thread when an activity is created, and for every activity already alive when the state
   is made. `windows[id]` throws `ActivityGoneException` (`ERR_ACTIVITY_GONE`) once the activity is destroyed.
+- An activity is known from the start of its own `onCreate` (Android 10 and later, from `onActivityPreCreated`): code
+  ahead of `super.onCreate` already gets `RexActivities.activityId(this)` and `windows[this]`, since `create` has
+  run, and the activity is `currentActivity` if none was in front. Each activity is created once: `onActivityCreated`
+  and `RexActivities.adopt` do nothing for one Rex tracks. Before Android 10 Rex hears of it inside `super.onCreate`.
 - Inside the activity, look its state up by the activity itself: `windows[this]` (or `windows.getOrNull(this)`), and
   `RexActivities.activityId(this)` for the `ActivityId` to hand Rust. `windows[activity]` throws
   `IllegalStateException` for an activity Rex does not track: destroyed, or created before Rex started and never

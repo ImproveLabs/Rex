@@ -172,6 +172,9 @@ object RexActivities : Application.ActivityLifecycleCallbacks {
       if (live.values.any { it.get() === activity }) return
       val id = nextId++
       live[id] = WeakReference(activity)
+      // The activity in front until another resumes: with none in front (the app's first activity), it is this one
+      // from the start of its onCreate, so a member that needs the current activity works there too.
+      if (front?.get() == null) front = WeakReference(activity)
       each { it.created(id, activity) }
       RexNatives.nativeActivity(id, true)
     }

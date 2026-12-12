@@ -188,8 +188,8 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
                 Ok(Err(failure)) => failure,
                 Err(panic) => Error::new("ERR_REX_PANIC", crate::panic_message(&*panic)),
             };
-            let code = CString::new(failure.code.replace(' ', "?")).unwrap();
-            let message = CString::new(failure.message.replace(' ', "?")).unwrap();
+            let code = CString::new(failure.code.replace('\0', "?")).unwrap();
+            let message = CString::new(failure.message.replace('\0', "?")).unwrap();
             *error = (context.api.error_new)(code.as_ptr(), message.as_ptr());
             -1
         }

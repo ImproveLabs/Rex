@@ -1,7 +1,7 @@
 //! Types that Rust declares (`src/declared.rs`) cross to the Swift `Inventory` module, which uses their generated Swift,
 //! and back: the bindings take and return the Rust types as declared.
-use rex_apple_fixture::{Change, Condition, Item, Location, Review, Stock};
 use rex_apple_fixture::Inventory;
+use rex_apple_fixture::{Change, Condition, Item, Location, Review, Stock};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

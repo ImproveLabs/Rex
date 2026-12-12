@@ -4,10 +4,18 @@ import RexCore
 import RexNodeAPI
 #endif
 import Synchronization
+#if canImport(ExpoModulesCore)
+import ExpoModulesCore
+
+// Expo's `SharedRef` isn't `Sendable` (its `@SharedObject` macro makes each subclass `@unchecked Sendable`), and
+// Expo's JavaScript half sends an event's payload, and an async or `@MainActor` member's arguments, across
+// isolation. This module's objects are immutable, so it declares them shareable.
+extension SharedRef: @retroactive @unchecked Sendable {}
+#endif
 
 /// A plain object a module hands Rust by reference (`SharedRef<Token>`): nothing Rex knows. Each one is listed in
 /// `Liveness` while it lives, so a test can ask whether a reference Rust holds keeps it alive.
-public final class Token: Sendable {
+nonisolated public final class Token: Sendable {
   public let name: String
 
   public init(name: String) {
@@ -17,7 +25,7 @@ public final class Token: Sendable {
 }
 
 /// An object of another class, to pass where a `Token` is declared.
-public final class Stranger: Sendable {
+nonisolated public final class Stranger: Sendable {
   public let name: String
 
   public init(name: String) {
@@ -27,7 +35,7 @@ public final class Stranger: Sendable {
 }
 
 /// The objects alive now, by name, held weakly.
-enum Liveness {
+nonisolated enum Liveness {
   final class Weak: @unchecked Sendable {
     weak var object: AnyObject?
     init(_ object: AnyObject) { self.object = object }

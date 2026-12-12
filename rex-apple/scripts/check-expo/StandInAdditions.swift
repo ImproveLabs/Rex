@@ -222,3 +222,17 @@ extension ArrayBuffer: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
     slot.emplaceStorage(.number(id))
   }
 }
+
+// A `SharedRef` crosses to JavaScript as Expo's shared object (expo-modules-core `SharedObjects/`), which the
+// stand-in doesn't model: the fixture's platform-object members only need to compile here, and Rust calls them.
+extension SharedRef: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .object }
+
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self {
+    throw DecodingError()
+  }
+
+  public static func encode(_ value: borrowing SharedRef<RefType>, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    throw DecodingError()
+  }
+}

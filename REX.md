@@ -667,7 +667,9 @@ rex-codegen explain  REX0210                                             print a
 - **Types from other crates** are resolved through the crate's path dependencies that are Rex crates, by reading
   their declarations the same way. A path dependency with no library, or a proc-macro crate, holds none and is skipped.
 - **Declarations must be written out.** A declaration produced by another macro is invisible to the generator. The
-  macros detect this case when they can (an expansion with no source file) and report `REX0106`.
+  macros detect this case when they can and report `REX0106`: a proc macro's output carries its call's span, so a
+  declaration whose name or `trait`/`struct`/`enum` keyword does not read as itself in the source came from one. A
+  `macro_rules!` template is text in a file and passes, and so does a span with no source text (an IDE's expansion).
 - **Where it runs.** By hand; from Rex's Gradle plugin (`generateRex` before Kotlin compilation, `checkRex` in
   `check`); from a SwiftPM or Xcode build step; and in CI as `rex-codegen check`. None of these needs the other
   platform's toolchain. Budget: 100 ms for a crate of 20 modules on a laptop, so it can run on every build.

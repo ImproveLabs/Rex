@@ -177,20 +177,32 @@ impl RustTypes {
 
     /// The `pub struct` and `pub enum` declarations of one source file, unchecked, and their doc comments.
     fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), rex_decl::Diagnostic> {
-        let file = syn::parse_file(source)?;
-        let types = rex_decl::read_types(&file.items)?;
-        // A file of types that has none with a Rex derive was written before derives: refuse it rather than write empty
-        // Kotlin and Swift over what it generated.
-        if types.is_empty() {
-            if let Some(item) = file.items.iter().find(|i| matches!(i, syn::Item::Struct(_) | syn::Item::Enum(_))) {
-                use syn::spanned::Spanned;
-                return Err(rex_decl::Diagnostic::new(
-                    rex_decl::codes::UNKNOWN_TYPE,
-                    item.span(),
-                    "declared types carry a Rex derive: `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union`",
-                ));
+        let mut file = syn::parse_file(source)?;
+        // A file of types none of which carries a Rex derive was written before derives (a build script's): its public
+        // structs are records, its enums of unit variants enums, and its other enums unions, as they were then.
+        let any = file.items.iter().any(|item| match item {
+            syn::Item::Struct(s) => rex_decl::derived(&s.attrs).is_some(),
+            syn::Item::Enum(e) => rex_decl::derived(&e.attrs).is_some(),
+            _ => false,
+        });
+        if !any {
+            for item in &mut file.items {
+                match item {
+                    syn::Item::Struct(s) if matches!(s.vis, syn::Visibility::Public(_)) => {
+                        s.attrs.push(syn::parse_quote!(#[derive(rex::Record)]))
+                    }
+                    syn::Item::Enum(e) if matches!(e.vis, syn::Visibility::Public(_)) => {
+                        if e.variants.iter().all(|v| matches!(v.fields, syn::Fields::Unit)) {
+                            e.attrs.push(syn::parse_quote!(#[derive(rex::Enum)]))
+                        } else {
+                            e.attrs.push(syn::parse_quote!(#[derive(rex::Union)]))
+                        }
+                    }
+                    _ => {}
+                }
             }
         }
+        let types = rex_decl::read_types(&file.items)?;
         Ok((types, rex_decl::docs_of(&file.items)))
     }
 

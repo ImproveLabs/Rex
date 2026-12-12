@@ -9,6 +9,10 @@ mod generated {
 pub use generated::extra::{ActivityServices, ActivityServicesMock, Clipboard as ExtraClipboard};
 pub use generated::rex_test::*;
 
+/// The modules above, declared in Rust: `generated/` holds their Kotlin Specs and types.
+#[allow(dead_code)]
+mod declared;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 

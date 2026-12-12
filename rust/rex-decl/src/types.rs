@@ -1,9 +1,10 @@
-//! Records, enums and unions declared in Rust: every `pub struct` and `pub enum` of a types file.
+//! Records, enums and unions declared in Rust: every struct and enum with a Rex derive.
 
+use crate::codes;
 use crate::diagnostic::{Diagnostic, Result};
 use std::collections::BTreeMap;
 use syn::spanned::Spanned;
-use syn::{Fields, GenericArgument, Item, PathArguments, Type, Visibility};
+use syn::{Fields, GenericArgument, Item, PathArguments, Type};
 
 /// A type that Rust declares, as Swift, Kotlin and the codec see it.
 #[derive(Debug, Clone)]
@@ -44,6 +45,8 @@ pub enum Shape {
     Data,
     Url,
     Date,
+    /// `rex::ActivityId`.
+    Activity,
     Optional(Box<Shape>),
     Array(Box<Shape>),
     Dictionary(Box<Shape>),
@@ -61,107 +64,120 @@ impl Shape {
     }
 }
 
-/// The `pub struct` and `pub enum` declarations of one file's items, in order, unchecked.
+/// Which Rex derive a type carries: `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union` (or the bare names).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Derive {
+    Record,
+    Enum,
+    Union,
+}
+
+/// The Rex derive among `attrs`, if any.
+pub fn derived(attrs: &[syn::Attribute]) -> Option<Derive> {
+    let mut found = None;
+    for attr in attrs.iter().filter(|a| a.path().is_ident("derive")) {
+        let _ = attr.parse_nested_meta(|meta| {
+            let segments: Vec<String> = meta.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let rex = segments.len() == 1 || (segments.len() == 2 && segments[0] == "rex");
+            match segments.last().map(String::as_str) {
+                Some("Record") if rex => found = Some(Derive::Record),
+                Some("Enum") if rex => found = Some(Derive::Enum),
+                Some("Union") if rex => found = Some(Derive::Union),
+                _ => {}
+            }
+            Ok(())
+        });
+    }
+    found
+}
+
+/// The types of one file's items that carry a Rex derive, in order.
 pub fn read_types(items: &[Item]) -> Result<Vec<RustType>> {
     let mut types = Vec::new();
     for item in items {
-        match item {
-            Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
-                let name = item.ident.to_string();
-                no_generics(&name, &item.generics)?;
-                let Fields::Named(fields) = &item.fields else {
-                    return Err(Diagnostic::new(
-                        item.ident.span(),
-                        format!("the struct {name} has no named fields: a record needs them"),
-                    ));
-                };
-                let fields = fields
-                    .named
-                    .iter()
-                    .map(|field| {
-                        let field_name = field.ident.as_ref().unwrap().to_string();
-                        shape(&field.ty)
-                            .map(|s| (field_name.clone(), s))
-                            .map_err(|e| prefixed(e, &format!("{name}.{field_name}")))
-                    })
-                    .collect::<Result<_>>()?;
-                types.push(RustType::Record { name, fields });
+        let (attrs, input): (&[syn::Attribute], syn::DeriveInput) = match item {
+            Item::Struct(item) => (&item.attrs, item.clone().into()),
+            Item::Enum(item) => (&item.attrs, item.clone().into()),
+            _ => continue,
+        };
+        if let Some(cfg) = attrs.iter().find(|a| a.path().is_ident("cfg")) {
+            if derived(attrs).is_some() {
+                return Err(Diagnostic::new(codes::CONDITIONAL, cfg.span(), "a declared type is never conditional"));
             }
-            Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
-                let name = item.ident.to_string();
-                no_generics(&name, &item.generics)?;
-                if item.variants.iter().all(|v| matches!(v.fields, Fields::Unit)) {
-                    if let Some(v) = item.variants.iter().find(|v| v.discriminant.is_some()) {
-                        return Err(Diagnostic::new(
-                            v.span(),
-                            format!("{name}::{}: an enum crosses by its case name, not a discriminant", v.ident),
-                        ));
-                    }
-                    types.push(RustType::Enum {
-                        name,
-                        cases: item.variants.iter().map(|v| v.ident.to_string()).collect(),
-                    });
-                    continue;
-                }
-                let mut cases = Vec::new();
-                for variant in &item.variants {
-                    let case = variant.ident.to_string();
-                    let (style, values) = match &variant.fields {
-                        Fields::Unit => (CaseStyle::Unit, Vec::new()),
-                        Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-                            let s = shape(&fields.unnamed[0].ty).map_err(|e| prefixed(e, &format!("{name}::{case}")))?;
-                            (CaseStyle::Tuple, vec![("value".to_string(), s)])
-                        }
-                        Fields::Unnamed(fields) => {
-                            return Err(Diagnostic::new(
-                                fields.span(),
-                                format!(
-                                    "{name}::{case} carries several unnamed values: name them (`{case} {{ x: T, y: U }}`) or carry one record"
-                                ),
-                            ))
-                        }
-                        Fields::Named(fields) => {
-                            let values = fields
-                                .named
-                                .iter()
-                                .map(|field| {
-                                    let field_name = field.ident.as_ref().unwrap().to_string();
-                                    shape(&field.ty)
-                                        .map(|s| (field_name.clone(), s))
-                                        .map_err(|e| prefixed(e, &format!("{name}::{case}.{field_name}")))
-                                })
-                                .collect::<Result<Vec<_>>>()?;
-                            (CaseStyle::Named, values)
-                        }
-                    };
-                    cases.push(UnionCase { name: case, style, values });
-                }
-                types.push(RustType::Union { name, cases });
-            }
-            _ => {}
+        }
+        if let Some(derive) = derived(attrs) {
+            types.push(read_type(&input, derive)?);
         }
     }
     Ok(types)
 }
 
-fn prefixed(error: Diagnostic, what: &str) -> Diagnostic {
-    Diagnostic::new(error.span, format!("{what}: {}", error.message))
+/// One type as its derive declares it: what `#[derive(rex::Record)]` and its siblings read.
+pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
+    let name = input.ident.to_string();
+    let at = |span: proc_macro2::Span, message: String| Diagnostic::new(codes::TYPE_SHAPE, span, message);
+    if !input.generics.params.is_empty() {
+        return Err(at(input.generics.span(), format!("{name} is generic: a declared type is the same in every build")));
+    }
+    let fields_of = |owner: &str, fields: &syn::FieldsNamed| -> Result<Vec<(String, Shape)>> {
+        fields
+            .named
+            .iter()
+            .map(|field| {
+                let field_name = field.ident.as_ref().unwrap().to_string();
+                shape(&field.ty).map(|s| (field_name.clone(), s)).map_err(|e| prefixed(e, &format!("{owner}.{field_name}")))
+            })
+            .collect()
+    };
+    match (&input.data, derive) {
+        (syn::Data::Struct(data), Derive::Record) => {
+            let Fields::Named(fields) = &data.fields else {
+                return Err(at(input.ident.span(), format!("the record {name} has named fields")));
+            };
+            Ok(RustType::Record { fields: fields_of(&name, fields)?, name })
+        }
+        (syn::Data::Enum(data), Derive::Enum) => {
+            if let Some(v) = data.variants.iter().find(|v| !matches!(v.fields, Fields::Unit)) {
+                return Err(at(v.span(), format!("{name}::{} carries values: an enum's variants are units", v.ident))
+                    .help("derive `rex::Union` instead"));
+            }
+            if let Some(v) = data.variants.iter().find(|v| v.discriminant.is_some()) {
+                return Err(at(v.span(), format!("{name}::{}: an enum crosses by its variant's name, not a discriminant", v.ident)));
+            }
+            Ok(RustType::Enum { cases: data.variants.iter().map(|v| v.ident.to_string()).collect(), name })
+        }
+        (syn::Data::Enum(data), Derive::Union) => {
+            let mut cases = Vec::new();
+            for variant in &data.variants {
+                let case = variant.ident.to_string();
+                let (style, values) = match &variant.fields {
+                    Fields::Unit => (CaseStyle::Unit, Vec::new()),
+                    Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
+                        let s = shape(&fields.unnamed[0].ty).map_err(|e| prefixed(e, &format!("{name}::{case}")))?;
+                        (CaseStyle::Tuple, vec![("value".to_string(), s)])
+                    }
+                    Fields::Unnamed(fields) => {
+                        return Err(at(fields.span(), format!("{name}::{case} carries several unnamed values"))
+                            .help(format!("name them (`{case} {{ x: T, y: U }}`) or carry one record")))
+                    }
+                    Fields::Named(fields) => (CaseStyle::Named, fields_of(&format!("{name}::{case}"), fields)?),
+                };
+                cases.push(UnionCase { name: case, style, values });
+            }
+            Ok(RustType::Union { name, cases })
+        }
+        (_, Derive::Record) => Err(at(input.ident.span(), format!("a record is a struct: {name} is not"))),
+        (_, _) => Err(at(input.ident.span(), format!("an enum or union is an enum: {name} is not"))),
+    }
 }
 
-fn no_generics(name: &str, generics: &syn::Generics) -> Result<()> {
-    if generics.params.is_empty() {
-        Ok(())
-    } else {
-        Err(Diagnostic::new(
-            generics.span(),
-            format!("{name} is generic: a shared type is the same in every build, so it can't be"),
-        ))
-    }
+fn prefixed(error: Diagnostic, what: &str) -> Diagnostic {
+    Diagnostic { message: format!("{what}: {}", error.message), ..error }
 }
 
 /// The shape of a Rust field type.
 pub fn shape(ty: &Type) -> Result<Shape> {
-    let at = |message: String| Diagnostic::new(ty.span(), message);
+    let at = |message: String| Diagnostic::new(codes::NO_FORM, ty.span(), message);
     let Type::Path(path) = ty else {
         return Err(at(format!("the type `{}` has no Swift form", quote_type(ty))));
     };
@@ -185,6 +201,7 @@ pub fn shape(ty: &Type) -> Result<Shape> {
         "String" => Shape::String,
         "Url" if rex_path => Shape::Url,
         "Date" if rex_path => Shape::Date,
+        "ActivityId" if rex_path => Shape::Activity,
         "Option" => Shape::Optional(Box::new(shape(argument(0)?)?)),
         "Vec" => match shape(argument(0)?)? {
             Shape::Scalar("u8") => Shape::Data,
@@ -253,12 +270,12 @@ pub fn docs_of(items: &[Item]) -> BTreeMap<String, String> {
     }
     for item in items {
         match item {
-            Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
+            Item::Struct(item) if derived(&item.attrs).is_some() => {
                 let name = item.ident.to_string();
                 add(name.clone(), &item.attrs);
                 fields(&name, &item.fields, &mut add);
             }
-            Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
+            Item::Enum(item) if derived(&item.attrs).is_some() => {
                 let name = item.ident.to_string();
                 add(name.clone(), &item.attrs);
                 for variant in &item.variants {

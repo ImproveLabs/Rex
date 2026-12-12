@@ -267,7 +267,7 @@ fn rex_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
 
 fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member> {
     let signature = &method.sig;
-    let name = signature.ident.to_string();
+    let name = syn::ext::IdentExt::unraw(&signature.ident).to_string();
     let mut member = Member {
         js_name: lower_camel(&name),
         name: name.clone(),
@@ -384,7 +384,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             }
         }
         let position = if event { Position::Nested } else { Position::Parameter };
-        let parameter_name = ident.ident.to_string();
+        let parameter_name = syn::ext::IdentExt::unraw(&ident.ident).to_string();
         member.parameters.push(Parameter {
             js_name: lower_camel(&parameter_name),
             name: parameter_name,
@@ -465,14 +465,23 @@ fn check_shared_refs(member: &Member) -> Result<()> {
         TypeRef::Optional(inner) => **inner == TypeRef::SharedRef,
         _ => false,
     };
-    let nested = |ty: &TypeRef| !top(ty) && ty.any(&|t| *t == TypeRef::SharedRef);
+    // A synchronous closure may take one as an argument; an async closure, a list, a map or an option of one may not.
+    let nested = |ty: &TypeRef| match ty {
+        TypeRef::Closure { parameters, result, is_async } => {
+            (*is_async && parameters.iter().any(|p| p.any(&|t| *t == TypeRef::SharedRef)))
+                || parameters.iter().any(|p| !top(p) && p.any(&|t| *t == TypeRef::SharedRef))
+                || (*is_async && result.any(&|t| *t == TypeRef::SharedRef))
+                || (!top(result) && result.any(&|t| *t == TypeRef::SharedRef))
+        }
+        _ => !top(ty) && ty.any(&|t| *t == TypeRef::SharedRef),
+    };
     let types = member.parameters.iter().map(|p| (&p.ty, p.span)).chain([(&member.returns, member.span)]);
     for (ty, span) in types {
-        if nested(ty) || (matches!(member.kind, MemberKind::Event { .. }) && top(ty)) {
+        if nested(ty) {
             return Err(Diagnostic::new(
                 "REX0220",
                 span,
-                "a `rex::SharedRef` is a member's parameter or result (or an optional one), never inside another type, a closure or an event",
+                "a `rex::SharedRef` is a member's parameter or result (or an optional one), never inside another type, and only a synchronous closure takes or returns one",
             ));
         }
     }
@@ -547,6 +556,8 @@ fn unwrap_result(ty: &Type) -> &Type {
 enum Position {
     /// A member's parameter: borrowed where the type has a borrowed form.
     Parameter,
+    /// Behind `&` as a member's parameter: `&Record`, `&rex::Closure<..>`.
+    Borrowed,
     /// Inside `Option` as a member's parameter: `Option<&str>`, `Option<&Record>`.
     OptionalParameter,
     Result,
@@ -556,7 +567,7 @@ enum Position {
 
 /// A member type: owned (`String`, `Vec<T>`, `Record`) where it is a result or inside another type, borrowed where it
 /// is a parameter (`&str`, `&[T]`, `&Record`, `Option<&T>`, `&rex::Closure<(A,), R>`).
-pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
+fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     let at = |code: &'static str, message: String| Diagnostic::new(code, ty.span(), message);
     let written = quote_type(ty);
     match ty {

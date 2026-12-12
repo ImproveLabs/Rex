@@ -31,7 +31,7 @@ pub use activity::{on_activity, ActivityChange, ActivityId};
 pub use closure::{Args, AsyncCallable, BoxFuture, Callable, MAX_CLOSURE_ARGUMENTS};
 pub use codec::{decode_all, Date, Decode, Encode, Reader, Url, Writer};
 /// A module declared as a Rust trait (`rex-macros`).
-pub use rex_macros::module;
+pub use rex_macros::{module, Enum, Record, Union};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
 pub use rex_buffer;
 

@@ -1,3 +1,5 @@
+//! rex-codegen generate [--manifest-path <Cargo.toml>]
+//! rex-codegen check [--manifest-path <Cargo.toml>]
 //! rex-codegen [--apple <manifest.json>] [--android <manifest.json>] [--module <JsName>]... --out <file.rs> [--check]
 //!             [--rust-types <types.rs>[=<crate::types>]]... [--rust-path <crate::types>]
 //! rex-codegen swift-record <Name> <field:RustType>...
@@ -19,6 +21,21 @@
 //! Kotlin or codec here; give it to the module generation as another `--rust-types`.
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(command @ ("generate" | "check")) = arguments.first().map(String::as_str) {
+        let manifest = match arguments.iter().position(|a| a == "--manifest-path") {
+            Some(index) => std::path::PathBuf::from(arguments.get(index + 1).unwrap_or_else(|| fail(2, "--manifest-path <Cargo.toml>"))),
+            None => std::path::PathBuf::from("Cargo.toml"),
+        };
+        match rex_codegen::project::generate(&manifest, command == "check") {
+            Ok(changed) => {
+                for path in changed {
+                    println!("wrote generated/{path}");
+                }
+                return;
+            }
+            Err(error) => fail(1, &error),
+        }
+    }
     if arguments.first().map(String::as_str) == Some("swift-record") {
         let [_, name, fields @ ..] = arguments.as_slice() else {
             fail(2, "usage: rex-codegen swift-record <Name> <field:RustType>...");

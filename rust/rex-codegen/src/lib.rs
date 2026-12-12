@@ -16,8 +16,9 @@
 //! - Scalars and enums go by value; strings as `&str`, lists as `&[T]`, everything else by reference.
 //! - Closure parameters are `&rex::Closure<(A, B), R>` or `&rex::AsyncClosure<(A, B), R>`.
 
-pub mod declaration;
-pub mod kotlin_binding;
+pub mod convert;
+pub mod project;
+pub mod spec;
 pub mod model;
 
 mod rust_types;
@@ -1896,7 +1897,7 @@ fn indent(text: &str) -> String {
 }
 
 /// The Rust type name of a record, enum, union or module.
-fn rust_type_name(name: &str) -> String {
+pub(crate) fn rust_type_name(name: &str) -> String {
     let name = name.rsplit('.').next().unwrap_or(name);
     let mut out = String::new();
     let mut upper = true;
@@ -1914,7 +1915,7 @@ fn rust_type_name(name: &str) -> String {
 }
 
 /// An enum case or union member as a Rust variant: `FAST` and `fast` both become `Fast`.
-fn pascal(name: &str) -> String {
+pub(crate) fn pascal(name: &str) -> String {
     if name.chars().all(|c| c.is_uppercase() || c == '_' || c.is_ascii_digit()) {
         name.to_lowercase()
             .split('_')
@@ -1955,7 +1956,7 @@ fn snake_bare(name: &str) -> String {
 }
 
 /// snake_case, a raw identifier when it is a keyword.
-fn snake(name: &str) -> String {
+pub(crate) fn snake(name: &str) -> String {
     let snake = snake_bare(name);
     if KEYWORDS.contains(&snake.as_str()) || snake == "self" {
         format!("r#{snake}")

@@ -9,7 +9,7 @@
 use serde::Deserialize;
 use std::fmt;
 
-pub use rex_declare::Ty;
+pub use rex_decl::Ty;
 
 /// The most arguments a closure takes on any platform (`rex::MAX_CLOSURE_ARGUMENTS`, Rust's `Args` tuples), as many
 /// as a Kotlin lambda parameter may declare. The Swift macro and the Kotlin compiler plugin refuse wider ones first.

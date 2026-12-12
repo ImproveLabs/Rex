@@ -1,7 +1,7 @@
 //! Declarations other crates use: only this crate writes their Kotlin and codec.
 
 /// Where a window sits.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct Placement {
     pub x: f64,
     pub y: f64,
@@ -10,7 +10,7 @@ pub struct Placement {
 }
 
 /// What a placement is attached to.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Union)]
 pub enum Anchor {
     Room,
     Window(i32),

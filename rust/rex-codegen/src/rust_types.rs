@@ -15,7 +15,7 @@ use crate::model::{Enum, Field, Manifest, Platform, Record, Ty, Union};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-pub use rex_declare::{CaseStyle, RustType, Shape, UnionCase};
+pub use rex_decl::{CaseStyle, RustType, Shape, UnionCase};
 
 /// One file of Rust-declared types, for [`RustTypes::parse_files`].
 pub struct TypesFile<'a> {
@@ -118,6 +118,23 @@ impl RustTypes {
         Ok(parsed)
     }
 
+    /// The types of a crate's declarations (`own`), which this crate writes, and those of the Rex crates it uses, each
+    /// with the Kotlin package that crate writes them in.
+    pub fn from_declarations(own: &rex_decl::Declarations, used: &[(&rex_decl::Declarations, &str)]) -> Result<RustTypes, String> {
+        let mut types = own.types.clone();
+        let mut docs = own.docs.clone();
+        let mut elsewhere = vec![None; types.len()];
+        for (declarations, package) in used {
+            types.extend(declarations.types.iter().cloned());
+            docs.extend(declarations.docs.clone());
+            elsewhere.extend(declarations.types.iter().map(|_| Some(package.to_string())));
+        }
+        let parsed = RustTypes { paths: vec![None; types.len()], elsewhere, types, docs };
+        parsed.check_names()?;
+        parsed.check_swift_names()?;
+        Ok(parsed)
+    }
+
     /// Whether this crate writes `ty`'s Swift, Kotlin and codec: not when another crate owns it.
     fn writes(&self, ty: &RustType) -> bool {
         let index = self.types.iter().position(|t| t.name() == ty.name()).expect("a declared type");
@@ -131,9 +148,22 @@ impl RustTypes {
     }
 
     /// The `pub struct` and `pub enum` declarations of one source file, unchecked, and their doc comments.
-    fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), rex_declare::Diagnostic> {
+    fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), rex_decl::Diagnostic> {
         let file = syn::parse_file(source)?;
-        Ok((rex_declare::read_types(&file.items)?, rex_declare::docs_of(&file.items)))
+        let types = rex_decl::read_types(&file.items)?;
+        // A file of types that has none with a Rex derive was written before derives: refuse it rather than write empty
+        // Kotlin and Swift over what it generated.
+        if types.is_empty() {
+            if let Some(item) = file.items.iter().find(|i| matches!(i, syn::Item::Struct(_) | syn::Item::Enum(_))) {
+                use syn::spanned::Spanned;
+                return Err(rex_decl::Diagnostic::new(
+                    rex_decl::codes::UNKNOWN_TYPE,
+                    item.span(),
+                    "declared types carry a Rex derive: `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union`",
+                ));
+            }
+        }
+        Ok((types, rex_decl::docs_of(&file.items)))
     }
 
     /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
@@ -315,6 +345,7 @@ impl RustTypes {
     /// The manifest type of a field shape.
     pub(crate) fn ty(&self, shape: &Shape) -> Ty {
         match shape {
+            Shape::Activity => Ty::Activity,
             Shape::Scalar(rust) => match *rust {
                 "bool" => Ty::Bool,
                 "i8" => Ty::I8,
@@ -434,6 +465,7 @@ impl RustTypes {
             Shape::Scalar(rust) => swift_scalar(rust).to_string(),
             Shape::String => "String".into(),
             Shape::Data => "Data".into(),
+            Shape::Activity => "ActivityId".into(),
             Shape::Url => "URL".into(),
             Shape::Date => "Date".into(),
             Shape::Optional(inner) => format!("{}?", self.swift_type(inner)),
@@ -453,6 +485,7 @@ impl RustTypes {
             Shape::Scalar(_) => "0".into(),
             Shape::String => "\"\"".into(),
             Shape::Data => "Data()".into(),
+            Shape::Activity => "ActivityId(0)".into(),
             Shape::Url => "URL(fileURLWithPath: \"/\")".into(),
             Shape::Date => "Date(timeIntervalSince1970: 0)".into(),
             Shape::Optional(_) => "nil".into(),
@@ -585,6 +618,9 @@ impl RustTypes {
         if rex_union {
             writeln!(out, "import dev.improve.rex.RexUnion").unwrap();
         }
+        if body.contains("ActivityId") {
+            writeln!(out, "import dev.improve.rex.ActivityId").unwrap();
+        }
         // The types another crate owns that these use, from the package it writes them in.
         let mut used = BTreeSet::new();
         for ty in self.types.iter().filter(|t| self.writes(t)) {
@@ -651,6 +687,7 @@ impl RustTypes {
             .into(),
             Shape::String => "String".into(),
             Shape::Data => "ByteArray".into(),
+            Shape::Activity => "ActivityId".into(),
             Shape::Url | Shape::Date => {
                 return Err("rex::Url and rex::Date have no Kotlin form: use a String or an i64".into())
             }

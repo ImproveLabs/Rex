@@ -10,7 +10,7 @@ publish = false
 proc-macro = true
 
 [dependencies]
-rex-declare = { path = "../rex-declare" }
+rex-decl = { path = "../rex-decl" }
 syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"

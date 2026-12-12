@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-syn = { version = "3", features = ["full"] }
+syn = { version = "3", features = ["full", "extra-traits"] }
 quote = "1"
 # `span-locations`: a declaration's line and column outside a macro, so rex-codegen's errors name them too.
 proc-macro2 = { version = "1", features = ["span-locations"] }

@@ -52,7 +52,9 @@ class ActivityScopedTest {
       assertTrue("lifecycle=[\"$firstId:created\", \"$secondId:created\"]" in live, live)
       assertTrue("ids=[$firstId, $secondId]" in live, live)
       assertTrue("describe=ProbeActivity#1:live" in live, live)
-      assertTrue("package=rex.device.test" in live, live)
+      // The app id is the build's (`-PrexAppId`), so the test reads it rather than naming it.
+      val app = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+      assertTrue("package=$app" in live, live)
 
       // State made while activities are alive is replayed them first (Rex tracks them from its start).
       val late = (host.instance("ActivityServices") as Module).perActivity { id, activity -> "${activity.javaClass.simpleName}@${id.value}" }

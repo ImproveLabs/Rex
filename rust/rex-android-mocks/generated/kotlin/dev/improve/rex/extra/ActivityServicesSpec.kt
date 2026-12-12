@@ -7,7 +7,6 @@ import dev.improve.rex.RexPin
 import dev.improve.rex.RexSpec
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
-import rex.test.ActivityChange
 
 @RexSpec(name = "ActivityServices")
 abstract class ActivityServicesSpec : Module() {

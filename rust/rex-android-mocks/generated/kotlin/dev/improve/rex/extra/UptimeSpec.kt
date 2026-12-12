@@ -5,7 +5,6 @@ import dev.improve.rex.Rex
 import dev.improve.rex.RexPin
 import dev.improve.rex.RexSpec
 import io.github.expo.modules.v2.Module
-import rex.test.Offset
 
 @RexSpec(name = "Uptime")
 abstract class UptimeSpec : Module() {

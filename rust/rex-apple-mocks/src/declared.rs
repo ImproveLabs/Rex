@@ -73,7 +73,7 @@ pub trait MainThread {
     fn release_cooperative_pool(&self, blocked: i64);
 }
 
-#[rex::module(swift = "Shapes")]
+#[rex::module(swift = "Shapes", rust_only)]
 pub trait Shapes {
     fn describe(&self, shape: &Shape) -> String;
     fn round_trip(&self, shape: &Shape) -> Shape;

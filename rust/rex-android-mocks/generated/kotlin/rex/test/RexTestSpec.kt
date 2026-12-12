@@ -47,22 +47,22 @@ abstract class RexTestSpec : Module() {
   abstract suspend fun tripleLater(x: Int, delayMs: Long): Int
 
   @Rex @RexPin(fingerprint = "16eeedf22f3a7ded", shape = "a(fIJ)b")
-  abstract suspend fun awaitClosure(f: RexTestAwaitClosureF, x: Int, timeoutMs: Long): String
+  abstract suspend fun awaitClosure(f: RexAsyncCallback_Int_To_Int_b037e30b585815f1, x: Int, timeoutMs: Long): String
 
   @Rex @RexPin(fingerprint = "285372454cf2eab7", shape = "a(fI)b")
-  abstract suspend fun relay(f: RexTestAwaitClosureF, x: Int): Int
+  abstract suspend fun relay(f: RexAsyncCallback_Int_To_Int_b037e30b585815f1, x: Int): Int
 
   @Rex @RexPin(fingerprint = "1ef1839d292ef36e", shape = "(f)V")
-  abstract fun onAsync(handler: RexTestAwaitClosureF)
+  abstract fun onAsync(handler: RexAsyncCallback_Int_To_Int_b037e30b585815f1)
 
   @Rex @RexPin(fingerprint = "7cf9d0b3c0dfcf78", shape = "a(I)b")
   abstract suspend fun callAsyncHandler(x: Int): String
 
   @Rex @RexPin(fingerprint = "8e625d20a1d0d7b0", shape = "a(fb)b")
-  abstract suspend fun awaitText(f: RexTestAwaitTextF, text: String): Int
+  abstract suspend fun awaitText(f: RexAsyncCallback_String_To_String_2e6bf133a9119d19, text: String): Int
 
   @Rex @RexPin(fingerprint = "428bee70ca56e2ed", shape = "(fb)I")
-  abstract fun textLength(f: RexTestTextLengthF, text: String): Int
+  abstract fun textLength(f: RexCallback_String_To_Int_9f953492fb008f95, text: String): Int
 
   @Rex @RexPin(fingerprint = "fb9bcb7fc45a2368", shape = "(N)J")
   abstract fun sumInts(values: IntArray): Long
@@ -116,7 +116,7 @@ abstract class RexTestSpec : Module() {
   abstract fun manyPoints(count: Int): List<Point>
 
   @Rex @RexPin(fingerprint = "e920edb5ced5b7a6", shape = "(f)V")
-  abstract fun onKey(handler: RexTestOnKeyHandler)
+  abstract fun onKey(handler: RexCallback_KeyEvent_To_Boolean_dc5676acc4f90900)
 
   @Rex @RexPin(fingerprint = "0fc25e8df1617d55", shape = "(I)Z")
   abstract fun pressKey(code: Int): Boolean
@@ -128,40 +128,40 @@ abstract class RexTestSpec : Module() {
   abstract fun forgetKeyHandler()
 
   @Rex @RexPin(fingerprint = "fcbf4f48fd8d8502", shape = "(f)V")
-  abstract fun onInt(handler: RexTestOnIntHandler)
+  abstract fun onInt(handler: RexCallback_Int_To_Int_8480b96b47989035)
 
   @Rex @RexPin(fingerprint = "fcbf4f48fd8d8502", shape = "(f)V")
-  abstract fun onPrimitive(handler: RexTestOnIntHandler)
+  abstract fun onPrimitive(handler: RexCallback_Int_To_Int_8480b96b47989035)
 
   @Rex @RexPin(fingerprint = "08363f264366861b", shape = "(f)V")
-  abstract fun onAction(handler: RexTestOnActionHandler)
+  abstract fun onAction(handler: RexCallback_Unit_To_Unit_95b193c000f0c6df)
 
   @Rex @RexPin(fingerprint = "9815c15d7b11f80a", shape = "(f)V")
-  abstract fun onReady(handler: RexTestOnReadyHandler)
+  abstract fun onReady(handler: RexCallback_Unit_To_Boolean_42fe5526356638d7)
 
   @Rex @RexPin(fingerprint = "8c5845ef0b64766d", shape = "(I)I")
   abstract fun pressPrimitive(code: Int): Int
 
   @Rex @RexPin(fingerprint = "f5a9bae42d77f1a1", shape = "(fffff)S")
-  abstract fun primitives(f: RexTestOnIntHandler, mix: RexTestPrimitivesMix, action: RexTestOnActionHandler, floatOf: RexTestPrimitivesFloatOf, test: RexTestPrimitivesTest): String
+  abstract fun primitives(f: RexCallback_Int_To_Int_8480b96b47989035, mix: RexCallback_Int_Long_Float_Double_Boolean_To_Double_3560b0ce84fd3d56, action: RexCallback_Unit_To_Unit_95b193c000f0c6df, floatOf: RexCallback_Long_To_Float_8f1142fcb3bcb35d, test: RexCallback_Double_To_Boolean_a89a0ec07f44f7f4): String
 
   @Rex @RexPin(fingerprint = "5668fd2ffd0cca63", shape = "(fI)I")
-  abstract fun twice(f: RexTestOnIntHandler, x: Int): Int
+  abstract fun twice(f: RexCallback_Int_To_Int_8480b96b47989035, x: Int): Int
 
   @Rex @RexPin(fingerprint = "c119ab1dc61ebb91", shape = "(bf)b")
-  abstract fun mapPoints(points: List<Point>, transform: RexTestMapPointsTransform): List<Point>
+  abstract fun mapPoints(points: List<Point>, transform: RexCallback_Point_To_Point_ce0cacf2f1a14f91): List<Point>
 
   @Rex @RexPin(fingerprint = "acc93169fcf8773c", shape = "(bf)I")
-  abstract fun each(labels: List<String>, visit: RexTestEachVisit): Int
+  abstract fun each(labels: List<String>, visit: RexCallback_Int_String_To_Unit_bc24f2daa2f187c2): Int
 
   @Rex @RexPin(fingerprint = "135e5af055f75c79", shape = "(f)S")
-  abstract fun spread(join: RexTestSpreadJoin): String
+  abstract fun spread(join: RexCallback_Int_Long_Double_Boolean_String_Float_ListInt_Poi_024055375f3b72a2): String
 
   @Rex @RexPin(fingerprint = "f183717d90cad1b1", shape = "(bf)b")
-  abstract fun mapTarget(target: Target, transform: RexTestMapTargetTransform): Target
+  abstract fun mapTarget(target: Target, transform: RexCallback_Target_To_Target_03c0f92f02b6478d): Target
 
   @Rex @RexPin(fingerprint = "f5dae356ee1c3b39", shape = "(Bf)B")
-  abstract fun mapBytes(bytes: ByteArray, transform: RexTestMapBytesTransform): ByteArray
+  abstract fun mapBytes(bytes: ByteArray, transform: RexCallback_ByteArray_To_ByteArray_2cfb3f499524da99): ByteArray
 
   @Rex @RexPin(fingerprint = "eff7853ee6a2b5e0", shape = "(b)I")
   abstract fun failNow(code: String): Int
@@ -182,10 +182,10 @@ abstract class RexTestSpec : Module() {
   abstract fun tokenName(token: SharedRef<rex.test.Token>?): String
 
   @Rex @RexPin(fingerprint = "1218740a3c5faab5", shape = "(bf)S")
-  abstract fun withToken(name: String, use: RexTestWithTokenUse): String
+  abstract fun withToken(name: String, use: RexCallback_SharedRefrextestToken_To_String_fc32d67db50ab4f6): String
 
   @Rex @RexPin(fingerprint = "93037f78617605fa", shape = "(f)S")
-  abstract fun fromClosure(make: RexTestFromClosureMake): String
+  abstract fun fromClosure(make: RexCallback_Unit_To_SharedRefAny_b5f5436c70994dcc): String
 
   @Rex @RexPin(fingerprint = "72cd3d4469fe65b1", shape = "(b)V")
   abstract fun emitToken(name: String)

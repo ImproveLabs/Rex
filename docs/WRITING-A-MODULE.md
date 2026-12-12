@@ -415,7 +415,8 @@ only when that name is taken too. A member may share a name with a method of `<M
 A member may take a closure parameter. JavaScript passes a function, as in Expo; Rust passes a Rust closure;
 Kotlin and Swift code may pass a lambda. On Android the declaration's `&rex::Closure<(A, …), R>` is a generated
 `fun interface` in the Spec's `Callbacks.kt` (one per signature, `suspend` for an `AsyncClosure`), called as a
-function; Swift sees a closure type.
+function. Its name includes the argument and result types and a signature fingerprint, so moving or adding
+a member leaves it usable in Kotlin implementations. Swift sees an inline closure type.
 
 ```rust
 fn map(&self, items: &[String], transform: &rex::Closure<(String,), String>) -> Vec<String>;
@@ -434,10 +435,10 @@ public func mapAsync(text: String, transform: @escaping @Sendable (String) async
 
 ```kotlin
 // fn apply(&self, value: i32, f: &rex::Closure<(i32,), i32>) -> i32;
-override fun apply(value: Int, f: CallbacksApplyF): Int = f(value)
+override fun apply(value: Int, f: RexCallback_Int_To_Int_8480b96b47989035): Int = f(value)
 
 // async fn await_closure(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32) -> i32;
-override suspend fun awaitClosure(f: CallbacksAwaitClosureF, x: Int): Int = f(x)
+override suspend fun awaitClosure(f: RexAsyncCallback_Int_To_Int_b037e30b585815f1, x: Int): Int = f(x)
 ```
 
 ```rust

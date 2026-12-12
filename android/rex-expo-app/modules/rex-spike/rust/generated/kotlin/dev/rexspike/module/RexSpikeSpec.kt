@@ -46,11 +46,11 @@ abstract class RexSpikeSpec : Module() {
   abstract fun pulseObservers(): String
 
   @Rex @RexPin(fingerprint = "0c4de0ef13e2ccdb", shape = "(If)I")
-  abstract fun apply(value: Int, transform: RexSpikeApplyTransform): Int
+  abstract fun apply(value: Int, transform: RexCallback_Int_To_Int_8480b96b47989035): Int
 
   /** Kept for the Kotlin-to-Rust closure benchmark. */
   @Rex @RexPin(fingerprint = "fcbf4f48fd8d8502", shape = "(f)V")
-  abstract fun installIntHandler(handler: RexSpikeApplyTransform)
+  abstract fun installIntHandler(handler: RexCallback_Int_To_Int_8480b96b47989035)
 
   @Event @RexPin(fingerprint = "8f8ee5989ed5bef8")
   val onPing = event<Ping>(onStartObserving = ::onPingObserved, onStopObserving = ::onPingUnobserved)

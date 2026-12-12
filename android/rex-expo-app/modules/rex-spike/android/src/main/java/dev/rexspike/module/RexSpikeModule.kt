@@ -119,12 +119,12 @@ class RexSpikeModule : RexSpikeSpec() {
 
   // --- A closure-taking member: a JavaScript function or a Rust closure --------------------------
 
-  override fun apply(value: Int, transform: RexSpikeApplyTransform): Int = transform(value)
+  override fun apply(value: Int, transform: RexCallback_Int_To_Int_8480b96b47989035): Int = transform(value)
 
   @Volatile
-  var intHandler: RexSpikeApplyTransform? = null
+  var intHandler: RexCallback_Int_To_Int_8480b96b47989035? = null
 
-  override fun installIntHandler(handler: RexSpikeApplyTransform) {
+  override fun installIntHandler(handler: RexCallback_Int_To_Int_8480b96b47989035) {
     intHandler = handler
   }
 

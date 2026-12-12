@@ -10,7 +10,7 @@ import dev.improve.rex.RexCallException
 import dev.improve.rex.RexHost
 
 /**
- * Closure parameters from Rust: `onKey(handler: RexTestOnKeyHandler)`, the generated `fun interface`
+ * Closure parameters from Rust: `onKey(handler: RexCallback_KeyEvent_To_Boolean_dc5676acc4f90900)`, the generated `fun interface`
  * `(KeyEvent) -> Boolean`, takes a Rust `Closure`, and the module gets the same object a JavaScript
  * function arrives as. Runs on the desktop JVM and on ART.
  */

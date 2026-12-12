@@ -602,3 +602,28 @@ fn platform_types_follow_transitive_member_usage() {
     assert!(!swift.contains("Activity"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn callback_names_follow_signatures_instead_of_member_order() {
+    let dir = scratch("callback-name");
+    let source = r#"
+        #[rex::module(kotlin = "doors.Door", swift = "Door")]
+        pub trait Door {
+            fn later(&self, handler: &rex::Closure<(i32,), bool>);
+            fn async_handler(&self, handler: &rex::AsyncClosure<(i32,), bool>);
+        }
+    "#;
+    let manifest = door(&dir, "", source);
+    let before = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let next = source.replace("fn later", "fn earlier(&self, another: &rex::Closure<(i32,), bool>); fn later");
+    let manifest = door(&dir, "", &next);
+    let after = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let callbacks = "kotlin/doors/Callbacks.kt";
+    assert_eq!(before[callbacks], after[callbacks]);
+    let name = after[callbacks].split("fun interface RexCallback_").nth(1).unwrap().split_whitespace().next().unwrap();
+    assert!(name.starts_with("Int_To_Boolean_"));
+    assert!(after["kotlin/doors/DoorSpec.kt"].contains(&format!("another: RexCallback_{name}")));
+    assert!(after[callbacks].contains("RexAsyncCallback_Int_To_Boolean_"));
+    assert!(after["swift/DoorSpec.swift"].contains("@escaping @Sendable (Int32) throws -> Bool"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

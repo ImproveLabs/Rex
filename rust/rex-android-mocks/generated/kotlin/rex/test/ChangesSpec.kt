@@ -15,7 +15,7 @@ abstract class ChangesSpec : Module() {
   abstract fun echo(change: Change): Change
 
   @Rex @RustOnly @RexPin(fingerprint = "503666fddcf770c7", shape = "(bf)b")
-  abstract fun relay(change: Change, through: ChangesRelayThrough): Change
+  abstract fun relay(change: Change, through: RexCallback_Change_To_Change_248cf5c3699dc6ab): Change
 
   @Rex @RustOnly @RexPin(fingerprint = "37f9863f8f38fd22", shape = "(b)V")
   abstract fun announce(change: Change)
@@ -27,7 +27,7 @@ abstract class ChangesSpec : Module() {
   abstract fun place(placement: Placement): Placement
 
   @Rex @RexPin(fingerprint = "b56437147a3ab85c", shape = "(bf)b")
-  abstract fun reanchor(placement: Placement, through: ChangesReanchorThrough): Placement
+  abstract fun reanchor(placement: Placement, through: RexCallback_Placement_To_Anchor_5845bf7df32ec9af): Placement
 
   @Rex @RexPin(fingerprint = "10c69401e97a0397", shape = "(b)b")
   abstract fun sizes(sizes: Sizes): Sizes

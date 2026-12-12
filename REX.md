@@ -406,7 +406,8 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
   Rust `Closure` revokes it (`ERR_REX_CLOSURE_DROPPED`), `detach()` hands it over for good, and mocks hold it with
   `hold()`.
 - **One generated type per signature.** For every distinct closure signature in a crate, the Kotlin Spec declares a
-  `fun interface` (named after the member and parameter, or shared when several members use one signature), and the
+  `fun interface` named from its Kotlin signature, shared when several members use it. The name starts with
+  `RexCallback` or `RexAsyncCallback` and includes readable input and result types and a signature fingerprint. The
   Spec's member takes that interface. The implementation is called with a real functional interface, never Kotlin's
   `FunctionN`: primitives arrive unboxed in slots and records through the thread's buffer, with nothing allocated per
   call. This makes the allocation-free path, which today exists only for hand-written primitive `fun interface`s, the

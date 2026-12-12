@@ -11,11 +11,11 @@ import dev.improve.rex.RexHost
  */
 object ClosureBench {
   class Handlers(
-    val key: RexTestOnKeyHandler,
-    val int: RexTestOnIntHandler,
-    val primitive: RexTestOnIntHandler,
-    val action: RexTestOnActionHandler,
-    val ready: RexTestOnReadyHandler,
+    val key: RexCallback_KeyEvent_To_Boolean_dc5676acc4f90900,
+    val int: RexCallback_Int_To_Int_8480b96b47989035,
+    val primitive: RexCallback_Int_To_Int_8480b96b47989035,
+    val action: RexCallback_Unit_To_Unit_95b193c000f0c6df,
+    val ready: RexCallback_Unit_To_Boolean_42fe5526356638d7,
   )
 
   fun install(host: RexHost): Handlers {

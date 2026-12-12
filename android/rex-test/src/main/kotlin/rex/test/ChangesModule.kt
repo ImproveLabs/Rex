@@ -13,7 +13,7 @@ import rex.extra.shared.Placement
 class ChangesModule : ChangesSpec() {
   override fun echo(change: Change): Change = change
 
-  override fun relay(change: Change, through: ChangesRelayThrough): Change = through(change)
+  override fun relay(change: Change, through: RexCallback_Change_To_Change_248cf5c3699dc6ab): Change = through(change)
 
   override fun announce(change: Change) {
     onChange(change)
@@ -28,7 +28,7 @@ class ChangesModule : ChangesSpec() {
     return placement
   }
 
-  override fun reanchor(placement: Placement, through: ChangesReanchorThrough): Placement =
+  override fun reanchor(placement: Placement, through: RexCallback_Placement_To_Anchor_5845bf7df32ec9af): Placement =
     placement.copy(anchor = through(placement))
 
   override fun sizes(sizes: Sizes): Sizes = sizes

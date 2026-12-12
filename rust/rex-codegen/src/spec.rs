@@ -81,32 +81,27 @@ pub fn pins(krate: &Crate<'_>, member: &Member) -> (Pin, Option<Pin>) {
 /// modules that use each.
 #[derive(Default)]
 pub struct Callbacks {
-    /// Signature → (name, the first member that uses it, the packages that use it).
-    by_signature: BTreeMap<String, (String, String, BTreeSet<String>)>,
-    order: Vec<String>,
+    /// Signature → (name, the packages that use it).
+    by_signature: BTreeMap<String, (String, BTreeSet<String>)>,
 }
 
 impl Callbacks {
-    fn name_for(&mut self, signature: String, wanted: String, used_by: String, package: &str) -> String {
-        if let Some((name, _, packages)) = self.by_signature.get_mut(&signature) {
-            packages.insert(package.to_string());
-            return name.clone();
-        }
-        self.by_signature.insert(signature.clone(), (wanted.clone(), used_by, BTreeSet::from([package.to_string()])));
-        self.order.push(signature);
-        wanted
+    fn name_for(&mut self, signature: String, stem: &str, package: &str) -> String {
+        let (name, packages) = self.by_signature.entry(signature.clone()).or_insert_with(|| {
+            let fingerprint = rex_decl::canonical::fingerprint(&signature);
+            (format!("{stem}_{fingerprint}"), BTreeSet::new())
+        });
+        packages.insert(package.to_string());
+        name.clone()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.order.is_empty()
+        self.by_signature.is_empty()
     }
 
     /// Each callback's name and packages.
     pub fn uses(&self) -> impl Iterator<Item = (&str, &BTreeSet<String>)> {
-        self.order.iter().map(|s| {
-            let (name, _, packages) = &self.by_signature[s];
-            (name.as_str(), packages)
-        })
+        self.by_signature.values().map(|(name, packages)| (name.as_str(), packages))
     }
 
     /// `Callbacks.kt` of the package: the callbacks `placed` there.
@@ -119,14 +114,12 @@ impl Callbacks {
             out.push('\n');
         }
         let mine =
-            self.order.iter().filter(|s| placed.get(&self.by_signature[*s].0).map(String::as_str) == Some(package));
-        for (index, signature) in mine.enumerate() {
-            let (name, used_by, _) = &self.by_signature[signature];
+            self.by_signature.iter().filter(|(_, (name, _))| placed.get(name).map(String::as_str) == Some(package));
+        for (index, (signature, (name, _))) in mine.enumerate() {
             if index > 0 {
                 out.push('\n');
             }
-            writeln!(out, "/** A closure Rust passes to {used_by}. Rex calls it on the thread that invokes it. */")
-                .unwrap();
+            out.push_str("/** A closure Rust passes. Rex calls it on the thread that invokes it. */\n");
             writeln!(out, "fun interface {name} {{\n  {signature}\n}}").unwrap();
         }
         out
@@ -251,22 +244,27 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
         let (pin, setter) = pins(krate, member);
         let rust_only = if member.rust_only { " @RustOnly" } else { "" };
         body.push_str(&kdoc(member.doc.as_deref(), "  "));
-        let mut closure = |ty: &TypeRef, parameter: &str, classes: &Classes| -> String {
+        let mut closure = |ty: &TypeRef, classes: &Classes| -> String {
             let TypeRef::Closure { parameters, result, is_async } = ty else { unreachable!() };
             let mut never = |_: &TypeRef| -> String { unreachable!("a closure inside a closure") };
-            let arguments: Vec<String> = parameters
-                .iter()
-                .enumerate()
-                .map(|(i, p)| format!("arg{i}: {}", kotlin_type(p, classes, false, &mut never)))
-                .collect();
-            let result = match &**result {
+            let arguments: Vec<String> =
+                parameters.iter().map(|p| kotlin_type(p, classes, false, &mut never)).collect();
+            let returns = kotlin_type(result, classes, false, &mut never);
+            let result_text = match &**result {
                 TypeRef::Unit => String::new(),
-                other => format!(": {}", kotlin_type(other, classes, false, &mut never)),
+                _ => format!(": {returns}"),
             };
             let suspend = if *is_async { "suspend " } else { "" };
-            let signature = format!("{suspend}operator fun invoke({}){result}", arguments.join(", "));
-            let wanted = format!("{}{}{}", module.name, pascal(&member.name), pascal(parameter));
-            callbacks.name_for(signature, wanted, format!("`{}.{}`", module.js_name, member.js_name), package)
+            let parameters: Vec<_> = arguments.iter().enumerate().map(|(i, ty)| format!("arg{i}: {ty}")).collect();
+            let signature = format!("{suspend}operator fun invoke({}){result_text}", parameters.join(", "));
+            let inputs = if arguments.is_empty() { "Unit".to_string() } else { arguments.join("_") };
+            let hint: String = format!("{inputs}_To_{returns}")
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .take(48)
+                .collect();
+            let prefix = if *is_async { "RexAsyncCallback" } else { "RexCallback" };
+            callbacks.name_for(signature, &format!("{prefix}_{hint}"), package)
         };
         match member.kind {
             MemberKind::Function => {
@@ -274,7 +272,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                     .parameters
                     .iter()
                     .map(|p| {
-                        let ty = kotlin_type(&p.ty, &p.classes, true, &mut |t| closure(t, &p.name, &p.classes));
+                        let ty = kotlin_type(&p.ty, &p.classes, true, &mut |t| closure(t, &p.classes));
                         format!("{}: {ty}", p.js_name)
                     })
                     .collect();

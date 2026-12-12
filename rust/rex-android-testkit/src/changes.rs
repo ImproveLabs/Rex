@@ -41,7 +41,10 @@ pub enum Change {
     Asked(Prompt),
     /// A type another crate declares (`rex-shared-types`), in this file's union and record.
     Moved(Placement),
-    Docked { to: Anchor, from: Option<Anchor> },
+    Docked {
+        to: Anchor,
+        from: Option<Anchor>,
+    },
     Closed,
 }
 

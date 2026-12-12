@@ -409,6 +409,9 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
   Any other `fun interface` parameter is a compile error that says what to change (`JS_UNSUPPORTED_FUNCTION_SHAPE`).
   Records and strings still cross through the buffer: use a lambda type for those. On an emulator a call costs
   19 ns and 0 bytes, against 127 ns and 32 bytes through `(Int) -> Int` and 11 ns for a bare `external fun`.
+  A `fun interface` with nothing in, returning nothing or a `Boolean` (`fun interface Action { fun run() }`,
+  `fun interface Ready { fun ready(): Boolean }`), takes the same path and allocates nothing either: 0 bytes a call on
+  the desktop JVM and on the emulator (`PrimitiveClosureAllocationTest`, `ArtBenchmarkTest`).
 
   On Apple there is nothing to declare: a sync closure parameter whose types are all `Bool`, `Int32`, `Int`, `Int64`,
   `Float` and `Double` (or that returns nothing) is called that way already, with its values in 64-bit slots on the

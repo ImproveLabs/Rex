@@ -314,6 +314,24 @@ class RexTestModule : Module() {
     primitiveHandler = handler
   }
 
+  @Volatile
+  var actionHandler: Action? = null
+
+  /** A `fun interface` with nothing in and nothing out, stored for the benchmark. */
+  @Rex
+  fun onAction(handler: Action) {
+    actionHandler = handler
+  }
+
+  @Volatile
+  var readyHandler: Ready? = null
+
+  /** A `fun interface` with nothing in and a `Boolean` out, stored for the benchmark. */
+  @Rex
+  fun onReady(handler: Ready) {
+    readyHandler = handler
+  }
+
   /** Calls the stored primitive handler, as [pressKey] calls the key handler: -1 when there is none. */
   @Rex
   fun pressPrimitive(code: Int): Int = primitiveHandler?.invoke(code) ?: -1

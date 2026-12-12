@@ -26,3 +26,8 @@ fun interface FloatOf {
 fun interface Test {
   fun test(value: Double): Boolean
 }
+
+/** Nothing in, a `Boolean` out: a poll or a predicate. */
+fun interface Ready {
+  fun ready(): Boolean
+}

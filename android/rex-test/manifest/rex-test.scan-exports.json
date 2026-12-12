@@ -2064,6 +2064,54 @@
             }
           },
           {
+            "name": "onAction",
+            "jsName": "onAction",
+            "async": false,
+            "parameters": [
+              {
+                "name": "handler",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Unit"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(f)V",
+              "signature": "(fn()->Unit)->Unit",
+              "fingerprint": "e9b42daaf47b0db8"
+            }
+          },
+          {
+            "name": "onReady",
+            "jsName": "onReady",
+            "async": false,
+            "parameters": [
+              {
+                "name": "handler",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Boolean"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(f)V",
+              "signature": "(fn()->Boolean)->Unit",
+              "fingerprint": "cca8643b56d656a2"
+            }
+          },
+          {
             "name": "pressPrimitive",
             "jsName": "pressPrimitive",
             "async": false,

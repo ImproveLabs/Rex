@@ -14,7 +14,7 @@ use rex::android::{Call, Host, Kind};
 use rex::{block_on, poll_once, AsyncClosure, Closure, Result, Subscription};
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::fmt::Write as _;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -457,7 +457,12 @@ pub struct Reentrant {
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_rex_test_RustKit_installReentrant(_: JNIEnv, _: *mut c_void, api: i64, h: i64) -> i64 {
+pub unsafe extern "system" fn Java_rex_test_RustKit_installReentrant(
+    _: JNIEnv,
+    _: *mut c_void,
+    api: i64,
+    h: i64,
+) -> i64 {
     let host = host(api, h);
     let module = Arc::new(RexTest::bind(&host).expect("bind"));
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -772,7 +777,19 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_installBenchClosures(_: JNIE
     let primitive = Closure::new_in(&host, |x: i32| x + 1);
     rex.on_primitive(&primitive).expect("onPrimitive");
     primitive.detach();
+    // `Action` (nothing in or out) and `Ready` (a Boolean out): they count, so the calls are not optimized away.
+    let action = Closure::new_in(&host, || {
+        BENCH_ACTIONS.fetch_add(1, Ordering::Relaxed);
+    });
+    rex.on_action(&action).expect("onAction");
+    action.detach();
+    let ready = Closure::new_in(&host, || BENCH_ACTIONS.fetch_add(1, Ordering::Relaxed) % 2 == 0);
+    rex.on_ready(&ready).expect("onReady");
+    ready.detach();
 }
+
+/// What the benchmark's `Action` and `Ready` closures count.
+static BENCH_ACTIONS: AtomicU64 = AtomicU64::new(0);
 
 /// The floor for Kotlin calling Rust: a static native method, (I)I, nothing else.
 #[no_mangle]
@@ -856,7 +873,12 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_activityReport(
 /// "current=..|activities=..|front=..|react=..|env=..": what a process that runs only services can and cannot do.
 /// `current` is whether `rex::android::host()` finds this process's host without the pointers Kotlin passed.
 #[no_mangle]
-pub unsafe extern "system" fn Java_rex_test_RustKit_serviceProcess(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {
+pub unsafe extern "system" fn Java_rex_test_RustKit_serviceProcess(
+    env: JNIEnv,
+    _: *mut c_void,
+    api: i64,
+    h: i64,
+) -> JString {
     let host = host(api, h);
     let code = |result: rex::Result<String>| match result {
         Ok(text) => text,

@@ -9,7 +9,6 @@ import android.os.Parcel
 import android.os.Process
 import dev.improve.rex.RexAndroidContext
 import dev.improve.rex.RexHost
-import rex.test.RexTestApp
 import rex.test.RexTestModule
 import rex.test.RustKit
 
@@ -26,7 +25,7 @@ class SecondProcessService : Service() {
   override fun onCreate() {
     super.onCreate()
     hostBefore = if (RexAndroidContext.current == null) "none" else "one"
-    host = RexAndroidContext.start(application, RexTestApp.modules)
+    host = RexAndroidContext.start(application, RexDeviceApp.modules)
   }
 
   override fun onBind(intent: Intent): IBinder = object : Binder() {

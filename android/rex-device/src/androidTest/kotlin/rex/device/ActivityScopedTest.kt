@@ -16,7 +16,6 @@ import dev.improve.rex.RexActivities
 import dev.improve.rex.RexAndroidContext
 import dev.improve.rex.perActivity
 import dev.improve.rex.extra.ActivityServicesModule
-import rex.test.RexTestApp
 import rex.test.RustKit
 
 /**
@@ -30,10 +29,10 @@ class ActivityScopedTest {
   fun rustAddressesPerActivityStateByIdAndGetsAnErrorOnceTheActivityIsGone() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val app = instrumentation.targetContext.applicationContext as Application
-    val host = RexAndroidContext.start(app, RexTestApp.modules)
+    val host = RexAndroidContext.start(app, RexDeviceApp.modules)
     try {
       assertTrue(RexAndroidContext.current === host, "React hosts would serve the Rex instances")
-      assertTrue(host.instance("ActivityServices") is ActivityServicesModule, "discovered: ${host.moduleNames}")
+      assertTrue(host.instance("ActivityServices") is ActivityServicesModule, "started: ${host.moduleNames}")
       val watch = RustKit.watchActivities(host)
 
       val intent = Intent(app, ProbeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

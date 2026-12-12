@@ -1,5 +1,5 @@
-// Rex: a module in a Gradle project of its own. Nothing lists it anywhere: Expo's discovery hint,
-// emitted by the compiler plugin, is all that makes Rex (and JavaScript) find it.
+// Rex: modules in a Gradle project of their own. rex-test starts them from the registration list rex-codegen
+// generates for `rex.extra`, and checks that Expo's discovery hint, emitted by the compiler plugin, finds the same.
 plugins {
   alias(libs.plugins.kotlin.jvm)
 }

@@ -9,7 +9,6 @@ import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import dev.improve.rex.RexHost
 import dev.improve.rex.RexSharedRef
-import rex.test.RexTestApp
 import rex.test.RexTestModule
 import rex.test.RustKit
 
@@ -22,7 +21,7 @@ import rex.test.RustKit
 class SharedRefSurfaceTest {
   @Test
   fun aSurfaceCrossesToRustAsAWindowAndComesBack() {
-    val host = RexHost.start(RexTestApp.modules)
+    val host = RexHost.start(RexDeviceApp.modules)
     val texture = SurfaceTexture(false).apply { setDefaultBufferSize(64, 32) }
     val surface = Surface(texture)
     try {

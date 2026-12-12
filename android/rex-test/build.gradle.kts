@@ -12,7 +12,7 @@ sourceSets {
 
 dependencies {
   implementation(project(":api"))
-  // A module in another Gradle project, found by discovery alone (the auto-registration test).
+  // Modules in another Gradle project, started from their generated list (RegistrationTest checks it against discovery).
   implementation(project(":rex-test-extra"))
   testImplementation(project(":test-support"))
   testImplementation(libs.kotlin.test.junit5)

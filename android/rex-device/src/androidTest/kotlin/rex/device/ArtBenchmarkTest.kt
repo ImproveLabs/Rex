@@ -8,7 +8,6 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 import dev.improve.rex.RexHost
 import rex.test.ClosureBench
-import rex.test.RexTestApp
 import rex.test.RustKit
 
 /**
@@ -51,7 +50,7 @@ class ArtBenchmarkTest {
   @Test
   fun costPerCallOnArt() {
     log("device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.first()}")
-    RexHost.start(RexTestApp.modules).use { host ->
+    RexHost.start(RexDeviceApp.modules).use { host ->
       val handlers = ClosureBench.install(host)
       val all = listOf(
         Series("rust->kotlin add(Int,Int)") { n -> RustKit.loop(host, 0, n) },

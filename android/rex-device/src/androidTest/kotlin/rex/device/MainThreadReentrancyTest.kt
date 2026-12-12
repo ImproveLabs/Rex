@@ -9,7 +9,6 @@ import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import dev.improve.rex.RexHost
 import rex.test.Reentrancy
-import rex.test.RexTestApp
 
 /**
  * [Reentrancy] on the device's main thread, where a key event reaches a key handler: Kotlin calls the Rust handler,
@@ -20,7 +19,7 @@ import rex.test.RexTestApp
 class MainThreadReentrancyTest {
   @Test
   fun aKeyHandlerReEntersItselfOnTheMainThread() {
-    val host = RexHost.start(RexTestApp.modules)
+    val host = RexHost.start(RexDeviceApp.modules)
     try {
       var onMain = false
       val report = Reentrancy.run(host) { block ->

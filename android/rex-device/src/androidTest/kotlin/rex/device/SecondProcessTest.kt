@@ -18,7 +18,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import dev.improve.rex.RexAndroidContext
-import rex.test.RexTestApp
 import rex.test.RexTestModule
 import rex.test.RustKit
 
@@ -58,7 +57,7 @@ class SecondProcessTest {
   @Test
   fun aServiceInItsOwnProcessStartsItsOwnHostWhileTheMainProcessRunsOne() {
     val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
-    val host = RexAndroidContext.start(app, RexTestApp.modules)
+    val host = RexAndroidContext.start(app, RexDeviceApp.modules)
     val connection = Connection()
     try {
       val main = host.instance("RexTest") as RexTestModule

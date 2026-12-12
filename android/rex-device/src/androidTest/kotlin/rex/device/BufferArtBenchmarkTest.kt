@@ -8,7 +8,6 @@ import kotlin.test.assertTrue
 import dev.improve.rex.RexHost
 import rex.test.BufferBench
 import rex.test.BufferKit
-import rex.test.RexTestApp
 import rex.test.RustKit
 import rex.test.rustLines
 
@@ -28,7 +27,7 @@ class BufferArtBenchmarkTest {
   fun bufferCostsOnArt() {
     log("device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.first()}")
     log("snapshot checks default=${dev.improve.rex.RexSnapshot.checks} (app debuggable=${dev.improve.rex.RexSnapshot.appIsDebuggable()}); the bench names the mode on each snapshot line")
-    RexHost.start(RexTestApp.modules).use { host ->
+    RexHost.start(RexDeviceApp.modules).use { host ->
       val (all, close) = BufferBench.series(host, noCall = Build.VERSION.SDK_INT >= 33)
       try {
         BufferBench.run(all, rounds = 7, calls = 100_000) { SystemClock.elapsedRealtimeNanos() }

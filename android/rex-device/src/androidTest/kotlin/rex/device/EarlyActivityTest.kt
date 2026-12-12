@@ -15,7 +15,6 @@ import org.junit.runner.RunWith
 import dev.improve.rex.RexActivities
 import dev.improve.rex.RexAndroidContext
 import dev.improve.rex.perActivity
-import rex.test.RexTestApp
 import rex.test.RustKit
 
 /**
@@ -30,7 +29,7 @@ class EarlyActivityTest {
   fun anActivityHasItsIdAndStateBeforeSuperOnCreateAndIsCreatedOnce() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val app = instrumentation.targetContext.applicationContext as Application
-    val host = RexAndroidContext.start(app, RexTestApp.modules)
+    val host = RexAndroidContext.start(app, RexDeviceApp.modules)
     try {
       val watch = RustKit.watchActivities(host)
       val creations = ConcurrentHashMap<Int, AtomicInteger>()

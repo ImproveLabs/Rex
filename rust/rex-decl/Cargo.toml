@@ -1,5 +1,5 @@
 [package]
-name = "rex-declare"
+name = "rex-decl"
 version = "0.1.0"
 description = "Reads Rex declarations written in Rust (records, enums, unions and module traits) into one model, for the attribute macro and rex-codegen alike"
 edition = "2021"

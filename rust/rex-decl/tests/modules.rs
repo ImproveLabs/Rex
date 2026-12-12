@@ -1,4 +1,4 @@
-use rex_declare::{read_file, Ty, TypeRef};
+use rex_decl::{read_file, Ty, TypeRef};
 
 const SOURCE: &str = r#"
 /// Where a counter starts.

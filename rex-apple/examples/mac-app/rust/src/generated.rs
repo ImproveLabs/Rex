@@ -240,6 +240,36 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Every event of [`Counter`], one method each, which does nothing until implemented. Subscribe an implementation
+    /// to all of them with [`Counter::subscribe_all`]: each method runs on the thread that sends its event.
+    pub trait CounterEvents: Send + Sync + 'static {
+        /// Event `ticked`.
+        fn ticked(&self, payload: Tick) {
+            let _ = payload;
+        }
+        /// An event whose payload failed to decode, named by its JavaScript name.
+        fn failed(&self, event: &'static str, error: rex::Error) {
+            let _ = (event, error);
+        }
+    }
+
+    impl Counter {
+        /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+        pub fn subscribe_all(&self, events: impl CounterEvents) -> rex::Result<rex::Subscription> {
+            let events = std::sync::Arc::new(events);
+            let subscriptions = vec![
+                {
+                    let events = events.clone();
+                    self.on_ticked(move |payload| match payload {
+                        Ok(payload) => events.ticked(payload),
+                        Err(error) => events.failed("ticked", error),
+                    })?
+                },
+            ];
+            Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+        }
+    }
+
     impl Counter {
         /// `increment`.
         pub fn increment(&self, amount: i64) -> rex::Result<i64> {

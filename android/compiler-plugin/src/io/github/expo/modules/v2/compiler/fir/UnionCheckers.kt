@@ -80,6 +80,11 @@ class UnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(sessio
         return
       }
 
+      // Rex: Rust names the case of a `@RexUnion` by index, so no case hides behind another.
+      if (declaration.symbol.isRexUnion(session)) {
+        return
+      }
+
       // A variant of an unsupported shape is reported on itself, by UnionVariantChecker.
       val shapes = variants.mapNotNull { variantShapeOf(it, session).takeIf { shape -> shape.isValid } }
       val unreachable = firstUnreachable(shapes, session) ?: return
@@ -150,14 +155,15 @@ class UnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(sessio
       reporter: DiagnosticReporter,
     ) {
       val session = context.session
-      declaration.symbol.unionSupertype(session) ?: return
+      val union = declaration.symbol.unionSupertype(session) ?: return
 
       val shape = variantShapeOf(declaration.symbol, session)
       shape.unsupported?.let { reason ->
         reporter.reportOn(declaration.source, UnionDiagnostics.UNION_UNSUPPORTED_VARIANT, reason, context)
         return
       }
-      if (shape.nullableValue) {
+      // Rex: a `@RexUnion` case may carry a nullable value: Rust names the case, so null picks no other.
+      if (shape.nullableValue && !union.isRexUnion(session)) {
         reporter.reportOn(declaration.source, UnionDiagnostics.UNION_VARIANT_WITH_NULLABLE_VALUE, context)
       }
     }

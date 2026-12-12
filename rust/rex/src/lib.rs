@@ -19,13 +19,15 @@
 //! What is the same on both: the values and their byte layout (Expo's binary format, [`codec`]), [`Error`], the
 //! closures Rust passes ([`Closure`], [`AsyncClosure`]), async calls ([`AsyncCall`]), event [`Subscription`]s and
 //! shared memory ([`RexBuffer`], with views from [`rex_buffer`]). What differs stays visible: activity scoping exists
-//! only on Android ([`android::ActivityId`]); a member isolated to Swift's `@MainActor` says so in its docs; and a
+//! only on Android ([`ActivityId`] names an activity on every backend); a member isolated to Swift's `@MainActor` says so in its docs; and a
 //! buffer view is read directly on Apple, while on Android a view of more than a few fields should be read through a
 //! snapshot (see DESIGN.md, "Buffers").
 
+mod activity;
 mod closure;
 pub mod codec;
 
+pub use activity::{ActivityChange, ActivityId};
 pub use closure::{Args, AsyncCallable, BoxFuture, Callable};
 pub use codec::{decode_all, Date, Decode, Encode, Reader, Url, Writer};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
@@ -36,8 +38,9 @@ pub mod apple;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub use apple::{AsyncCall, AsyncClosure, Closure, RexBuffer, SharedRef, Subscription};
 
-/// Mocks of Swift modules, for tests with no Swift built (the `mock` feature).
-#[cfg(all(target_vendor = "apple", not(feature = "jvm"), feature = "mock"))]
+/// Mocks of modules, for tests with no Swift or Kotlin built: of every module with the `mock` feature, and of Kotlin
+/// modules wherever Kotlin can't run (the Apple backend).
+#[cfg(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm"))))]
 pub mod mock;
 
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
@@ -95,6 +98,35 @@ macro_rules! apple_mock {
     ($($body:tt)*) => {};
 }
 
+/// The items or statements inside when the generated API of a Kotlin module calls Kotlin: on the Android backend,
+/// without the `mock` feature. Generated code puts the binding and each member's call in it.
+#[cfg(all(not(all(target_vendor = "apple", not(feature = "jvm"))), not(feature = "mock")))]
+#[macro_export]
+macro_rules! kotlin_native {
+    ($($body:tt)*) => { $($body)* };
+}
+
+#[cfg(not(all(not(all(target_vendor = "apple", not(feature = "jvm"))), not(feature = "mock"))))]
+#[macro_export]
+macro_rules! kotlin_native {
+    ($($body:tt)*) => {};
+}
+
+/// The items or statements inside when the generated API of a Kotlin module calls a mock ([`mock`]): with the `mock`
+/// feature, and on the Apple backend, where no Kotlin runs. Generated code puts each module's `<Module>Mock` trait
+/// and the calls to it in it.
+#[cfg(not(all(not(all(target_vendor = "apple", not(feature = "jvm"))), not(feature = "mock"))))]
+#[macro_export]
+macro_rules! kotlin_mock {
+    ($($body:tt)*) => { $($body)* };
+}
+
+#[cfg(all(not(all(target_vendor = "apple", not(feature = "jvm"))), not(feature = "mock")))]
+#[macro_export]
+macro_rules! kotlin_mock {
+    ($($body:tt)*) => {};
+}
+
 /// The items inside, on the Android (JNI) backend only; nothing elsewhere.
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 #[macro_export]
@@ -139,7 +171,7 @@ pub enum ErrorKind {
     ClosureDropped,
     /// `ERR_REX_PANIC`: a Rust closure panicked.
     Panic,
-    /// `ERR_ACTIVITY_GONE` (Android only): the [`android::ActivityId`] named an activity that has been destroyed.
+    /// `ERR_ACTIVITY_GONE` (Android only): the [`ActivityId`] named an activity that has been destroyed.
     ActivityGone,
 }
 

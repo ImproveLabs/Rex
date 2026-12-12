@@ -192,7 +192,7 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
         }
         val owner = type.classOrNull?.owner
         when {
-          owner?.hasAnnotation(Identifiers.Classes.UnionAnnotation) == true -> ValueKind.UNION
+          owner?.isUnionDeclaration() == true -> ValueKind.UNION
           owner?.hasAnnotation(Identifiers.Classes.RecordAnnotation) == true -> ValueKind.RECORD
           owner?.isSubclassOf(symbols.classes.typedArray.owner) == true -> ValueKind.TYPED_ARRAY
           owner?.isSubclassOf(symbols.classes.sharedObject.owner) == true -> ValueKind.SHARED_OBJECT

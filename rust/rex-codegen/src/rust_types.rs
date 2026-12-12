@@ -76,13 +76,21 @@ pub struct RustTypes {
     /// The module path that reaches each type, when the types come from several files; `None` for the types of one
     /// file, which the caller places ([`crate::Declared::path`], [`RustTypes::rust_impls`]).
     paths: Vec<Option<String>>,
+    /// The doc comments of the declarations, by [`RustTypes::doc`]'s keys.
+    docs: BTreeMap<String, String>,
 }
 
 impl RustTypes {
+    /// The doc comment Rust gives a declaration: `Type`, `Type.field`, `Type::Case` (an enum or union case), or
+    /// `Type::Case.field` (`value` for a tuple case's one value).
+    pub fn doc(&self, key: &str) -> Option<&str> {
+        self.docs.get(key).map(String::as_str)
+    }
+
     /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
     pub fn parse(source: &str) -> Result<RustTypes, String> {
-        let types = Self::read(source)?;
-        let parsed = RustTypes { paths: vec![None; types.len()], types };
+        let (types, docs) = Self::read(source)?;
+        let parsed = RustTypes { paths: vec![None; types.len()], types, docs };
         parsed.check_names()?;
         parsed.check_swift_names()?;
         Ok(parsed)
@@ -94,9 +102,13 @@ impl RustTypes {
     pub fn parse_files(files: &[TypesFile<'_>]) -> Result<RustTypes, String> {
         let mut types = Vec::new();
         let mut paths = Vec::new();
+        // A doc comment's key starts with its type's name, which no two files share.
+        let mut docs = BTreeMap::new();
         let mut declared: BTreeMap<String, &TypesFile<'_>> = BTreeMap::new();
         for file in files {
-            for ty in Self::read(file.source).map_err(|e| format!("{}: {e}", file.name))? {
+            let (read, file_docs) = Self::read(file.source).map_err(|e| format!("{}: {e}", file.name))?;
+            docs.extend(file_docs);
+            for ty in read {
                 let mut names = vec![ty.name().to_string()];
                 if let RustType::Union { cases, .. } = &ty {
                     names.extend(cases.iter().filter(|c| c.values.len() > 1).map(|c| c.name.clone()));
@@ -116,7 +128,7 @@ impl RustTypes {
                 paths.push(Some(file.path.to_string()));
             }
         }
-        let parsed = RustTypes { types, paths };
+        let parsed = RustTypes { types, paths, docs };
         let name = |e: String| if let [file] = files { format!("{}: {e}", file.name) } else { e };
         parsed.check_names().map_err(name)?;
         parsed.check_swift_names().map_err(name)?;
@@ -129,8 +141,8 @@ impl RustTypes {
         self.paths.get(index)?.as_deref()
     }
 
-    /// The `pub struct` and `pub enum` declarations of one source file, unchecked.
-    fn read(source: &str) -> Result<Vec<RustType>, String> {
+    /// The `pub struct` and `pub enum` declarations of one source file, unchecked, and their doc comments.
+    fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), String> {
         let file = syn::parse_file(source).map_err(|e| format!("not Rust: {e}"))?;
         let mut types = Vec::new();
         for item in &file.items {
@@ -204,7 +216,7 @@ impl RustTypes {
                 _ => {}
             }
         }
-        Ok(types)
+        Ok((types, docs_of(&file)))
     }
 
     /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
@@ -498,11 +510,12 @@ impl RustTypes {
     /// The Kotlin declarations, one file in `package`: `@Record` data classes, `Enumerable` enums crossing by the same
     /// raw names as Swift's cases, and `@Union` sealed interfaces (a tag is a `@Tag` object, one value a value class, two
     /// or more a `@Record` class named after the case). Kotlin has no unsigned integers, URL or date that cross to
-    /// Rust, and a union's single value can't be nullable (Expo's `@Union` rule): those are errors naming the field.
+    /// Rust: those are errors naming the field. A union JavaScript can't tell the cases of apart (see
+    /// [`RustTypes::javascript_ambiguity`]) is a Rex `@RexUnion` instead, which only Kotlin and Rust pass.
     pub fn kotlin(&self, package: &str) -> Result<String, String> {
         self.check_kotlin_names()?;
         let mut body = String::new();
-        let (mut record, mut enumerable, mut union, mut tag) = (false, false, false, false);
+        let (mut record, mut enumerable, mut union, mut tag, mut rex_union) = (false, false, false, false, false);
         for ty in &self.types {
             body.push('\n');
             match ty {
@@ -511,25 +524,38 @@ impl RustTypes {
                         return Err(format!("{name} has no fields: a Kotlin record needs one"));
                     }
                     record = true;
-                    let fields = self.kotlin_fields(fields).map_err(|e| format!("{name}.{e}"))?;
+                    let fields = self.kotlin_fields(fields, name).map_err(|e| format!("{name}.{e}"))?;
+                    body.push_str(&kdoc(self.doc(name), ""));
                     writeln!(body, "@Record\ndata class {name}(\n{fields})").unwrap();
                 }
                 RustType::Enum { name, cases } => {
                     enumerable = true;
+                    body.push_str(&kdoc(self.doc(name), ""));
                     writeln!(body, "enum class {name}(val value: String) : Enumerable {{").unwrap();
                     for case in cases {
+                        body.push_str(&kdoc(self.doc(&format!("{name}::{case}")), "  "));
                         writeln!(body, "  {}({:?}),", screaming_snake(case), lower_camel_ident(case)).unwrap();
                     }
                     writeln!(body, "}}").unwrap();
                 }
                 RustType::Union { name, cases } => {
-                    union = true;
-                    writeln!(body, "@Union\nsealed interface {name} {{").unwrap();
+                    let ambiguity = self.javascript_ambiguity(cases);
+                    if let Some(reason) = &ambiguity {
+                        rex_union = true;
+                        writeln!(body, "// JavaScript can't pass it: {reason}.").unwrap();
+                    } else {
+                        union = true;
+                    }
+                    body.push_str(&kdoc(self.doc(name), ""));
+                    body.push_str(if ambiguity.is_some() { "@RexUnion\n" } else { "@Union\n" });
+                    writeln!(body, "sealed interface {name} {{").unwrap();
                     for case in cases {
                         let variant = &case.name;
+                        let case_doc = self.doc(&format!("{name}::{variant}"));
                         match case.values.as_slice() {
                             [] => {
                                 tag = true;
+                                body.push_str(&kdoc(case_doc, "  "));
                                 writeln!(
                                     body,
                                     "  @Tag({:?})\n  data object {variant} : {name}\n",
@@ -538,25 +564,29 @@ impl RustTypes {
                                 .unwrap();
                             }
                             [(field, shape)] => {
-                                if matches!(shape, Shape::Optional(_)) {
-                                    return Err(format!(
-                                        "{name}::{variant}: a union case's single value can't be optional in Kotlin (JavaScript's null would pick no case): carry it in a record"
-                                    ));
-                                }
                                 let value =
                                     if case.style == CaseStyle::Tuple { "value".into() } else { lower_camel(field) };
                                 let ty = self.kotlin_type(shape).map_err(|e| format!("{name}::{variant}: {e}"))?;
+                                let value_doc = self
+                                    .doc(&format!("{name}::{variant}.{field}"))
+                                    .map(|doc| format!("@property {value} {doc}"));
+                                let doc = match (case_doc, value_doc) {
+                                    (Some(case), Some(value)) => Some(format!("{case}\n\n{value}")),
+                                    (case, value) => case.map(str::to_string).or(value),
+                                };
+                                body.push_str(&kdoc(doc.as_deref(), "  "));
                                 writeln!(body, "  @JvmInline\n  value class {variant}(val {value}: {ty}) : {name}\n")
                                     .unwrap();
                             }
                             values => {
                                 record = true;
                                 let fields = self
-                                    .kotlin_fields(values)
+                                    .kotlin_fields(values, &format!("{name}::{variant}"))
                                     .map_err(|e| format!("{name}::{variant}.{e}"))?
                                     .lines()
                                     .map(|line| format!("  {line}\n"))
                                     .collect::<String>();
+                                body.push_str(&kdoc(case_doc, "  "));
                                 writeln!(body, "  @Record\n  data class {variant}(\n{fields}  ) : {name}\n").unwrap();
                             }
                         }
@@ -575,14 +605,18 @@ impl RustTypes {
                 writeln!(out, "import io.github.expo.modules.v2.{import}").unwrap();
             }
         }
+        if rex_union {
+            writeln!(out, "import dev.improve.rex.RexUnion").unwrap();
+        }
         out.push_str(&body);
         Ok(out)
     }
 
     /// A record's fields as Kotlin constructor properties, one per line.
-    fn kotlin_fields(&self, fields: &[(String, Shape)]) -> Result<String, String> {
+    fn kotlin_fields(&self, fields: &[(String, Shape)], owner: &str) -> Result<String, String> {
         let mut out = String::new();
         for (field, shape) in fields {
+            out.push_str(&kdoc(self.doc(&format!("{owner}.{field}")), "  "));
             let ty = self.kotlin_type(shape).map_err(|e| format!("{field}: {e}"))?;
             writeln!(out, "  val {}: {ty},", lower_camel(field)).unwrap();
         }
@@ -619,6 +653,77 @@ impl RustTypes {
             Shape::Dictionary(inner) => format!("Map<String, {}>", self.kotlin_type(inner)?),
             Shape::Named(name) => name.clone(),
         })
+    }
+
+    /// Why JavaScript can't tell the cases of a union apart, or `None` when it may: then Kotlin declares it an
+    /// `@Union`, which JavaScript passes too, and otherwise a `@RexUnion`. A JavaScript value goes to the first case
+    /// that takes it, so Expo's `@Union` rejects a case an earlier one takes every value of, and a case whose single
+    /// value is optional. This finds only cases it is sure of, all of which the compiler plugin rejects, so a union
+    /// that compiled as an `@Union` stays one.
+    pub fn javascript_ambiguity<'a>(&'a self, cases: &'a [UnionCase]) -> Option<String> {
+        #[derive(PartialEq)]
+        enum Kind<'a> {
+            Tag,
+            Boolean,
+            Number(&'a str),
+            Text,
+            Enum,
+            Binary,
+            Array,
+            Map,
+            Record(Vec<&'a str>),
+            Other,
+        }
+        let required = |fields: &'a [(String, Shape)]| -> Vec<&'a str> {
+            fields.iter().filter(|(_, s)| !matches!(s, Shape::Optional(_))).map(|(f, _)| f.as_str()).collect()
+        };
+        let kind = |case: &'a UnionCase| -> Kind<'a> {
+            match case.values.as_slice() {
+                [] => Kind::Tag,
+                [(_, shape)] => match shape {
+                    Shape::Scalar("bool") => Kind::Boolean,
+                    Shape::Scalar(n @ ("i32" | "i64" | "f32" | "f64")) => Kind::Number(n),
+                    Shape::String => Kind::Text,
+                    Shape::Data => Kind::Binary,
+                    Shape::Array(_) => Kind::Array,
+                    Shape::Dictionary(_) => Kind::Map,
+                    Shape::Named(name) => match self.types.iter().find(|t| t.name() == name) {
+                        Some(RustType::Record { fields, .. }) => Kind::Record(required(fields)),
+                        Some(RustType::Enum { .. }) => Kind::Enum,
+                        _ => Kind::Other,
+                    },
+                    _ => Kind::Other,
+                },
+                values => Kind::Record(required(values)),
+            }
+        };
+        if let Some(case) = cases.iter().find(|c| matches!(c.values.as_slice(), [(_, Shape::Optional(_))])) {
+            return Some(format!("{}'s single value is optional, and JavaScript's null would pick no case", case.name));
+        }
+        for (at, later) in cases.iter().enumerate() {
+            for earlier in &cases[..at] {
+                let (mine, theirs) = (kind(earlier), kind(later));
+                let same_value = match (earlier.values.as_slice(), later.values.as_slice()) {
+                    ([(_, a)], [(_, b)]) => a == b,
+                    _ => false,
+                };
+                let shadows = same_value
+                    || match (&mine, &theirs) {
+                        (Kind::Boolean, Kind::Boolean) => true,
+                        (Kind::Number("f32" | "f64"), Kind::Number(_)) => true,
+                        (Kind::Number("i64"), Kind::Number("i32" | "i64")) => true,
+                        (Kind::Number("i32"), Kind::Number("i32")) => true,
+                        (Kind::Text, Kind::Text | Kind::Tag | Kind::Enum) => true,
+                        (Kind::Map, Kind::Record(_)) => true,
+                        (Kind::Record(mine), Kind::Record(theirs)) => mine.iter().all(|f| theirs.contains(f)),
+                        _ => false,
+                    };
+                if shadows {
+                    return Some(format!("{} takes every value {} would", earlier.name, later.name));
+                }
+            }
+        }
+        None
     }
 
     /// Kotlin names that would need backticks: rename them in Rust.
@@ -950,4 +1055,91 @@ fn lower_camel_ident(name: &str) -> String {
         Some(first) => first.to_lowercase().chain(chars).collect(),
         None => String::new(),
     }
+}
+
+/// The doc comments (`///`) of a file's public declarations, keyed as [`RustTypes::doc`] reads them.
+fn docs_of(file: &syn::File) -> BTreeMap<String, String> {
+    let mut docs = BTreeMap::new();
+    let mut add = |key: String, attrs: &[syn::Attribute]| {
+        if let Some(doc) = doc_text(attrs) {
+            docs.insert(key, doc);
+        }
+    };
+    fn fields(owner: &str, fields: &Fields, add: &mut dyn FnMut(String, &[syn::Attribute])) {
+        match fields {
+            Fields::Named(named) => {
+                for field in &named.named {
+                    add(format!("{owner}.{}", field.ident.as_ref().unwrap()), &field.attrs);
+                }
+            }
+            Fields::Unnamed(unnamed) => {
+                for field in &unnamed.unnamed {
+                    add(format!("{owner}.value"), &field.attrs);
+                }
+            }
+            Fields::Unit => {}
+        }
+    }
+    for item in &file.items {
+        match item {
+            Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
+                let name = item.ident.to_string();
+                add(name.clone(), &item.attrs);
+                fields(&name, &item.fields, &mut add);
+            }
+            Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
+                let name = item.ident.to_string();
+                add(name.clone(), &item.attrs);
+                for variant in &item.variants {
+                    let case = format!("{name}::{}", variant.ident);
+                    add(case.clone(), &variant.attrs);
+                    fields(&case, &variant.fields, &mut add);
+                }
+            }
+            _ => {}
+        }
+    }
+    docs
+}
+
+/// The text of `///` comments (`#[doc = "..."]`), one line each with the space after `///` dropped.
+fn doc_text(attrs: &[syn::Attribute]) -> Option<String> {
+    let lines: Vec<String> = attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("doc"))
+        .filter_map(|attr| match &attr.meta {
+            syn::Meta::NameValue(syn::MetaNameValue {
+                value: syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }),
+                ..
+            }) => Some(text.value()),
+            _ => None,
+        })
+        .flat_map(|text| {
+            text.split('\n')
+                .map(|line| line.strip_prefix(' ').unwrap_or(line).trim_end().to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let text = lines.join("\n").trim_matches('\n').to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+/// A KDoc comment of `doc` at `indent`, ending in a newline; nothing without one.
+fn kdoc(doc: Option<&str>, indent: &str) -> String {
+    let Some(doc) = doc else { return String::new() };
+    // `*/` would end the comment early.
+    let doc = doc.replace("*/", "*&#47;");
+    if !doc.contains('\n') {
+        return format!("{indent}/** {doc} */\n");
+    }
+    let mut out = format!("{indent}/**\n");
+    for line in doc.lines() {
+        if line.is_empty() {
+            out.push_str(&format!("{indent} *\n"));
+        } else {
+            out.push_str(&format!("{indent} * {line}\n"));
+        }
+    }
+    out.push_str(&format!("{indent} */\n"));
+    out
 }

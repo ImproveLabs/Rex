@@ -24,6 +24,9 @@ import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 internal sealed interface Exported {
   val jsName: String
   val needsTrampoline: Boolean
+
+  /** Rex: `@RustOnly` - declared for Rust, left out of JavaScript's registry and types. */
+  val rustOnly: Boolean
 }
 
 internal class ExportedFunction(
@@ -36,6 +39,9 @@ internal class ExportedFunction(
   val returnsPromise: Boolean,
 ) : Exported {
   var trampolineName: String? = null
+
+  override val rustOnly: Boolean
+    get() = function.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION)
 
   val isAsync: Boolean
     get() = function.isSuspend || returnsPromise
@@ -53,6 +59,9 @@ internal class ExportedProperty(
 ) : Exported {
   var trampolineBase: String? = null
 
+  override val rustOnly: Boolean
+    get() = property.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION)
+
   override val needsTrampoline: Boolean
     get() = listOfNotNull(getterPlan, setterPlan)
       .any { it.buffered || !it.passthrough }
@@ -68,6 +77,9 @@ internal class ExportedEvent(
   val property: IrProperty,
   val payload: ValuePlan,
 ) : Exported {
+  override val rustOnly: Boolean
+    get() = property.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION)
+
   override val needsTrampoline: Boolean
     get() = false
 }

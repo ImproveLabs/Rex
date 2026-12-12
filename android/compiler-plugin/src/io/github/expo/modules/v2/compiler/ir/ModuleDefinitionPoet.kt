@@ -46,6 +46,18 @@ internal class ModuleDefinitionPoet(
         is ExportedProperty -> declareProperty(export, builder.get(), owner)
         is ExportedEvent -> declareEvent(export, builder.get(), owner)
       }
+      // Rex: declared for Rust to bind, kept from JavaScript's registry.
+      if (export.rustOnly) {
+        val rustOnly = checkNotNull(symbols.functions.builderRustOnly) {
+          "@RustOnly needs a runtime whose ModuleBuilder has rustOnly(jsName)"
+        }
+        body.statements += callOn(
+          function = rustOnly,
+          receiver = builder.get(),
+          arguments = listOf(poet.string(export.jsName)),
+          returnType = irBuiltIns.unitType,
+        )
+      }
     }
     for (sharedClass in sharedClasses) {
       body.statements += declareSharedClass(sharedClass, builder.get(), owner)

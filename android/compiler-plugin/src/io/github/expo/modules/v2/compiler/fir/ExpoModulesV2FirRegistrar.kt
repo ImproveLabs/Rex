@@ -30,6 +30,7 @@ class ExpoModulesV2FirRegistrar(
     +::ExpoModuleCheckers
     +::BufferModeCheckers
     +::RexCheckers
+    +::RexUnionCheckers
     +::SharedObjectCheckers
     +::EventCheckers
     +::ConstantCheckers

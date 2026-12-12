@@ -352,7 +352,7 @@ class TypeDescriptorPoet(
       owner.kind == ClassKind.ENUM_CLASS -> "EnumConverterFactory"
       // The annotation, not the `Union` supertype: a union's variants inherit that, and a variant
       // that is a record converts as the record.
-      owner.hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) -> "UnionConverterFactory"
+      owner.isUnionDeclaration() -> "UnionConverterFactory"
       owner.isSubclassOf(symbols.classes.recordInterface.owner) -> "RecordConverterFactory"
       // The registry has nothing for it either. Saying so here keeps the registry - and with it
       // every converter - out of reach of generated code.

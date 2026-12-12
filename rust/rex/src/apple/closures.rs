@@ -80,6 +80,15 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
     pub fn revoke(&self) {
         self.slot.body.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
     }
+
+    /// Leaves the closure to whoever holds it (Swift, from an earlier call; nothing in a mock): it stays callable
+    /// until they let go of it, as Android's `detach` leaves it to Kotlin. Code that hands a module a closure for
+    /// good reads the same on every backend.
+    pub fn detach(self) {
+        let this = std::mem::ManuallyDrop::new(self);
+        // Rust's reference only, not revoked: Swift's references keep the body.
+        drop(unsafe { std::ptr::read(&this.slot) });
+    }
 }
 
 impl<A, R> Drop for Closure<A, R> {
@@ -186,6 +195,12 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
 
     pub fn revoke(&self) {
         self.slot.body.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    }
+
+    /// Leaves the closure to whoever holds it, unrevoked, as [`Closure::detach`] does.
+    pub fn detach(self) {
+        let this = std::mem::ManuallyDrop::new(self);
+        drop(unsafe { std::ptr::read(&this.slot) });
     }
 
     /// Calls the closure from Rust, as the module would: its future, or `ERR_REX_CLOSURE_DROPPED` once its owner
@@ -295,5 +310,30 @@ fn spawn(task: Task) {
         None => {
             std::thread::spawn(move || crate::block_on(task));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_detached_closure_stays_callable_for_its_holder_and_a_dropped_one_does_not() {
+        let detached = Closure::new(|x: i32| x + 1);
+        // What Swift holds after a call took the closure (`Encode` hands it the same reference).
+        let held = detached.slot.clone();
+        detached.detach();
+        assert_eq!(held.current().map(|body| body((1,)).unwrap()), Some(2));
+
+        let dropped = Closure::new(|x: i32| x + 1);
+        let held = dropped.slot.clone();
+        drop(dropped);
+        assert!(held.current().is_none());
+
+        let later = AsyncClosure::new(|x: i32| async move { Ok(x * 2) });
+        let held = later.slot.clone();
+        later.detach();
+        let body = held.current().expect("the detached async closure was revoked");
+        assert_eq!(crate::block_on(body((4,))).unwrap(), 8);
     }
 }

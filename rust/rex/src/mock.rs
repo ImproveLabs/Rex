@@ -1,15 +1,51 @@
-//! Mocks of Swift modules, for `cargo test` with no Swift built (the `mock` feature, Apple backend).
+//! Mocks of modules, for `cargo test` with no Swift or Kotlin built.
 //!
-//! With `mock`, the generated API of each Swift module calls a Rust implementation of `<Module>Mock` instead of the
-//! module's vtable, and references no Swift symbol, so a crate that calls Swift modules builds and tests on a machine
-//! where their Swift half was never built. A test installs a mock with `<Module>::mock(...)`; each member it doesn't
-//! implement fails with `ERR_REX_NOT_MOCKED`, as does every member of a module with no mock installed. A test sends a
-//! module's event with `<Module>::get().emit_<event>(...)`, which runs the Rust listeners as Swift would.
+//! With the `mock` feature, the generated API of each module, Swift or Kotlin, calls a Rust implementation of
+//! `<Module>Mock` instead of the module, and references no Swift symbol and no JVM, so a crate that calls modules
+//! builds and tests on a machine where their platform half was never built. A Kotlin module is its mock also without
+//! the feature wherever Kotlin can't run (the Apple backend, such as a development Mac), so code that calls Kotlin
+//! modules compiles and tests there as it is.
+//!
+//! A test installs a mock with `<Module>::mock(...)`; each member it doesn't implement fails with
+//! `ERR_REX_NOT_MOCKED`, as does every member of a module with no mock installed. A test sends a module's event with
+//! `<Module>::get().emit_<event>(...)`, which runs the Rust listeners as the module would.
 //!
 //! A mock is per process, like the module it stands for: each file under `tests/` is its own process.
 
-use crate::{Error, Result, Subscription};
-use std::sync::{Arc, Mutex, RwLock};
+use crate::{Bound, Error, Result, Subscription};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
+
+/// The one instance of a mocked module, as `<Module>::try_get()` returns it on this backend ([`Bound`]).
+pub struct Instance<T> {
+    #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
+    cell: OnceLock<T>,
+    #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+    cell: OnceLock<Arc<T>>,
+}
+
+impl<T> Instance<T> {
+    pub const fn new() -> Self {
+        Instance { cell: OnceLock::new() }
+    }
+
+    /// The instance, made by `make` on first use.
+    #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
+    pub fn get(&'static self, make: impl FnOnce() -> T) -> Bound<T> {
+        self.cell.get_or_init(make)
+    }
+
+    /// The instance, made by `make` on first use.
+    #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+    pub fn get(&'static self, make: impl FnOnce() -> T) -> Bound<T> {
+        self.cell.get_or_init(|| Arc::new(make())).clone()
+    }
+}
+
+impl<T> Default for Instance<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// `ERR_REX_NOT_MOCKED`: a test called a member that its mock doesn't implement, or a module with no mock.
 pub fn not_mocked(module: &str, member: &str) -> Error {

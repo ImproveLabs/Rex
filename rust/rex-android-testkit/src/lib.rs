@@ -2,6 +2,9 @@
 //! numbers and calls the Kotlin modules through the generated bindings, exactly as an app would.
 //! JNI is spoken by hand (three functions of the JNIEnv table): no external crates.
 
+pub mod changes;
+mod changes_rex;
+
 #[path = "generated/rex_test_app.rs"]
 #[allow(dead_code, unused, non_snake_case, clippy::all)]
 pub mod generated;
@@ -918,4 +921,9 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_counterSumUnaided(
 ) -> JString {
     let found = rex::android::library_api().map(|table| table as *const _ as i64);
     new_string(env, &format!("{} same_table={}", show(rex_counter::sum()), found == Some(api)))
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_changes(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {
+    new_string(env, &changes::report(&host(api, h)))
 }

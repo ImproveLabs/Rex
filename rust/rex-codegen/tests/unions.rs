@@ -39,3 +39,24 @@ fn an_apple_union_alone_generates_its_codec() {
     assert!(generated.contains("2 => Ok(Target::None),"), "{generated}");
     assert!(generated.contains("pub fn pick(&self, index: i32) -> rex::Result<Target> {"), "{generated}");
 }
+
+#[test]
+fn a_union_that_holds_itself_is_named_inside_itself() {
+    use rex_codegen::model::{Manifest, Platform, Ty, Union};
+    // JSON's shapes: a list of values and a map of them, each the union again.
+    let json = Union {
+        name: "Json".into(),
+        members: vec![
+            ("null".into(), None),
+            ("number".into(), Some(Ty::F64)),
+            ("items".into(), Some(Ty::List(Box::new(Ty::Union("Json".into()))))),
+            ("fields".into(), Some(Ty::Map(Box::new(Ty::Union("Json".into()))))),
+        ],
+    };
+    let manifest =
+        Manifest { platform: Platform::Android, modules: vec![], records: vec![], enums: vec![], unions: vec![json] };
+    assert_eq!(
+        rex_codegen::canonical(&Ty::Union("Json".into()), &manifest),
+        "Json(Null:tag|Number:f64|Items:[Json]|Fields:{string:Json})"
+    );
+}

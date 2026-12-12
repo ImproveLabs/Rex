@@ -149,9 +149,9 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | `[String: V]` | `Map<String, V>` | `HashMap<String, V>` |
 | `@RexRecord struct` | `@Record class` | a struct (`Debug, Clone, PartialEq`, plus `Default` from Swift) |
 | `RexEnum` (raw `String` or integer) | `enum class … : Enumerable` | an enum with `raw_value()`, passed by value |
-| `@RexUnion enum` | `@Union sealed interface` with `@Tag` | an enum |
+| `@RexUnion enum` | `@Union sealed interface` with `@Tag`, or `@RexUnion` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
-| | `ActivityId` | `rex::android::ActivityId` (section 10) |
+| | `ActivityId` | `rex::ActivityId` (section 10) |
 | `SharedRef<T>`, any class `T` (an `IOSurface`, a `CAMetalLayer`, your own) | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
 
 Notes:
@@ -168,6 +168,25 @@ Notes:
 - With expo-modules-core, a `@RexUnion` whose every case carries one value is also Expo's `@Union`, so JavaScript
   can pass it. JavaScript can't pass any other `@RexUnion` yet (`ERR_REX_NOT_IN_JAVASCRIPT`), nor can Bun and Node
   (`ERR_REX_NOT_ON_NODE`); Rust can.
+- On Android, `@Union` follows JavaScript's rules: every case must be one JavaScript can pick (no case an earlier
+  one takes every value of) and no case's single value may be nullable. A union only Kotlin and Rust pass is
+  `@RexUnion` (`dev.improve.rex.RexUnion`) instead: the same sealed interface, codec and case order, without those
+  rules. JavaScript can't pass one, so a member or event JavaScript sees can't use it, even inside a record, list or
+  lambda: that is a compile error (`REX_UNION_IN_JAVASCRIPT`). Mark such a `@Rex` member or `@Event` `@RustOnly`
+  (`dev.improve.rex.RustOnly`): Rust binds it as before, and JavaScript's registry and TypeScript leave it out.
+
+  ```kotlin
+  @RexUnion
+  sealed interface Change {
+    @Record data class Opened(val id: Int, val title: String) : Change
+    @Record data class Launched(val id: Int, val title: String) : Change   // the same fields: fine
+    @JvmInline value class Placed(val at: Double?) : Change                // a nullable value: fine
+    data object Closed : Change
+  }
+
+  @Event @RustOnly val onChange = event<Change>()
+  @Rex @RustOnly fun apply(change: Change, then: (Change) -> Unit) { ... }
+  ```
 - Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
 - `ByteArray`, primitive arrays, `RexBuffer` and `SharedRef` ride their own JNI slot on Android, with no size limit. Other values
   use the thread's 256 KiB buffer, and larger ones Expo's overflow route.
@@ -256,6 +275,35 @@ drop(subscription); // removes the handler; no call starts after this
 - The start and stop hooks follow one listener count shared by Rust and JavaScript: start on its first listener,
   stop when the last leaves, whatever the order.
 - A payload that fails to decode reaches the handler as an `Err`.
+- `@RustOnly` (Android) keeps an event from JavaScript: only Rust hears it (section 4, unions).
+
+To hear several events of a module, implement its `<Module>Events` trait, which has one method per event that does
+nothing until implemented, and subscribe it once with `subscribe_all`. The one subscription removes them all when
+dropped:
+
+```rust
+struct Watcher;
+
+impl ClipboardEvents for Watcher {
+    fn changed(&self, item: ClipItem) {
+        println!("{}", item.text);
+    }
+    // `cleared` and the rest keep their defaults, which do nothing.
+    fn failed(&self, event: &'static str, error: rex::Error) {
+        eprintln!("{event}: {error}");
+    }
+}
+
+let subscription = Clipboard::get().subscribe_all(Watcher)?;
+```
+
+- A method takes the payload itself (none for a `Unit` payload); a payload that fails to decode goes to `failed`
+  with the event's name instead.
+- The trait has the events every platform of the module declares, so the same code subscribes on each. It works on
+  mocks too (section 13).
+- Where a generated type is already named `<Module>Events`, the trait is `<Module>EventHandlers`; where an event is
+  named `failed`, the error method is `event_failed`; where a member is named `subscribe_all`, the method is
+  `subscribe_all_events`.
 
 ## 7. Closures
 
@@ -298,7 +346,9 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
 - Dropping the Rust `Closure` revokes it: a later call fails with `ERR_REX_CLOSURE_DROPPED` and never crashes. A
   panic becomes `ERR_REX_PANIC`.
 - On Android, `Closure::new` uses the current host (`new_in(&host, …)` takes one explicitly), and `detach()` hands
-  ownership to Kotlin: the Rust box is dropped when the collector frees the last lambda.
+  ownership to Kotlin: the Rust box is dropped when the collector frees the last lambda. On Apple, and in mocks,
+  `detach()` leaves it unrevoked to whoever holds it (Swift, or nobody in a mock), so code that hands a Kotlin
+  module a closure for good compiles and runs the same on a Mac against its mock.
 - On Apple, an async closure's future runs on a spawner (`rex::apple::set_spawner`; the default is a thread per
   call). On Android it is polled once inline and then by whichever thread wakes it.
 - A Swift closure parameter that returns a value must be `throws`. Optional closures, closures inside other types,
@@ -426,8 +476,12 @@ class WindowsModule : Module() {
 
 - `create` runs on the main thread when an activity is created, and for every activity already alive when the state
   is made. `windows[id]` throws `ActivityGoneException` (`ERR_ACTIVITY_GONE`) once the activity is destroyed.
-- Rust sees `ActivityId` as `rex::android::ActivityId`, passed by value, and a call for a destroyed activity as
-  `Err` with `kind() == ErrorKind::ActivityGone`.
+- Inside the activity, look its state up by the activity itself: `windows[this]` (or `windows.getOrNull(this)`), and
+  `RexActivities.activityId(this)` for the `ActivityId` to hand Rust. `windows[activity]` throws
+  `IllegalStateException` for an activity Rex does not track: destroyed, or created before Rex started and never
+  adopted.
+- Rust sees `ActivityId` as `rex::ActivityId` (also `rex::android::ActivityId`), which exists on every host, passed
+  by value, and a call for a destroyed activity as `Err` with `kind() == ErrorKind::ActivityGone`.
 - Rust can follow the same lifecycle with no module in between:
 
 ```rust
@@ -614,10 +668,13 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
   [--check]`. A record is an `@Record` data class, an enum an `Enumerable` enum crossing by the same raw names as
   Swift's cases (`OPEN_CONNECTION("openConnection")`), and a union an `@Union` sealed interface (a `@Tag` object, a
   value class, or an `@Record` class named after the case). Kotlin has no unsigned integers, `rex::Url` or
-  `rex::Date` that cross, so those are errors naming the field. The Kotlin compiler then applies Expo's `@Union`
-  rules, which are JavaScript's: no case's single value may be optional, and JavaScript must be able to tell every
-  case apart (two cases carrying the same fields don't compile). Compile the module, then generate its bindings with
-  `--rust-types`: the check above runs against the Kotlin manifest too.
+  `rex::Date` that cross, so those are errors naming the field. A union JavaScript can't tell the cases of apart
+  (a case whose single value is optional, or one an earlier case takes every value of: two cases carrying the same
+  fields, two carrying an `i32`, a `String` before a tag) is a `@RexUnion` instead, with a comment saying why: the
+  members and events that use it must then be `@RustOnly` (section 4). Compile the module, then generate its
+  bindings with `--rust-types`: the check above runs against the Kotlin manifest too. Doc comments (`///`) on the
+  declarations, their fields and their cases become KDoc on the Kotlin (a single value's doc as `@property`). The Swift
+  generator does not carry them yet.
 
 What is generated, per module:
 
@@ -625,8 +682,14 @@ What is generated, per module:
 - one method per `@Rex` member, in snake case: `rex::Result<T>` for sync members, `rex::AsyncCall<T>` for async ones;
 - a getter `x()` per property, and `set_x(value)` where the Kotlin module has a setter;
 - `on_<event>(handler) -> rex::Result<rex::Subscription>` per event;
+- `<Module>Events` and `subscribe_all(events) -> rex::Result<rex::Subscription>`, when the module has events (section 6);
 - one Rust type per record, enum and union;
+- `<Module>Mock`, `<Module>::mock` and `emit_<event>` where the module is a mock (see "Tests without Swift or
+  Kotlin");
 - `MODULES` and `bind_all()`, which binds every module once.
+
+A Kotlin module and its types are generated for every host, not only Android: where Kotlin can't run they are its
+mock. A Swift module stays Apple-only (`rex::on_apple!`).
 
 ## 13. Calling from Rust
 
@@ -653,11 +716,20 @@ for the current host on every `get()`. Start Rex first (`RexAndroidContext.start
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
 
-### Tests without Swift: mocks (Apple)
+### Tests without Swift or Kotlin: mocks
 
-A crate that calls Swift modules links their vtables, so its tests would need the Swift half built. With the `mock`
-feature of `rex`, the generated API calls a Rust mock instead and references no Swift symbol, so `cargo test` runs
-on a machine where the Swift half was never built:
+A crate that calls Swift modules links their vtables, and one that calls Kotlin modules needs a JVM and a Rex host, so
+their tests would need the platform half built and running. Each generated module can call a Rust mock instead:
+
+- **Kotlin modules** are their mocks on the Apple backend (a development Mac), with no feature: the generated API of
+  a Kotlin module exists on every host, so the code that calls it compiles there as it is, with no `cfg`, and its
+  tests install mocks. On the Android backend (an Android target, `jvm`, or a Linux host) it calls Kotlin, unless
+  the `mock` feature is on.
+- **Swift modules** are their mocks with the `mock` feature, which also makes every Kotlin module a mock on the
+  Android backend.
+
+With a mock, the generated API references no Swift symbol and no JVM, so `cargo test` runs on a machine where the
+platform half was never built:
 
 ```toml
 [features]
@@ -681,21 +753,47 @@ fn pastes() {
 }
 ```
 
-- Each Swift module gets a `<Module>Mock` trait with one method per `@Rex` member and property, taking what the
-  generated method takes. A member the mock doesn't implement, and every member of a module with no mock, fails with
-  `ERR_REX_NOT_MOCKED`, naming the module and member.
+A Kotlin module's mock reads the same, with no feature on a Mac:
+
+```rust
+struct FakeWindows;
+
+impl WindowsMock for FakeWindows {
+    fn title(&self, activity: rex::ActivityId) -> rex::Result<String> {
+        Ok(format!("window {}", activity.0))
+    }
+    fn set_scale(&self, value: f32) -> rex::Result<()> {  // a Kotlin `var`'s setter
+        Ok(())
+    }
+}
+
+#[test]
+fn titles() {
+    Windows::mock(FakeWindows);
+    assert_eq!(Windows::get().title(rex::ActivityId(3)).unwrap(), "window 3");
+    Windows::get().emit_resized(Size { width: 1.0, height: 2.0 }); // the module's event `onResized`
+}
+```
+
+- Each module gets a `<Module>Mock` trait with one method per `@Rex` member and property (and per setter of a Kotlin
+  `var`), taking what the generated method takes. A member the mock doesn't implement, and every member of a module
+  with no mock, fails with `ERR_REX_NOT_MOCKED`, naming the module and member.
 - An async member returns a `rex::AsyncCall`: `rex::AsyncCall::ready(result)` or `rex::AsyncCall::from_future(..)`.
   A synchronous `@MainActor` member is one method that answers both `name()` and `name_now()`.
-- The mock calls a closure parameter as Swift would, with `closure.call((a, b))` (`AsyncClosure::call` returns
-  its future).
-- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread.
+- The mock calls a closure parameter as the module would, with `closure.call((a, b))` (`AsyncClosure::call` returns
+  its future). `revoke()` revokes one as dropping it does. With mocks, `rex::Closure::new` needs no Rex host.
+- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a Kotlin
+  module that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
 - A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its
   own process.
+- In mock form a Kotlin module has `get`, `try_get`, `mock`, its members and its events, but not `bind`, `bind_as`,
+  `raw`, `SIGNATURES` or `EVENTS`, which need a Rex host.
 - The build script sees the crate's feature as `CARGO_FEATURE_MOCK`, and should then neither build nor link the
   Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
   whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
-  as `rust/rex-apple-mocks` does.
-- `RexBuffer` needs the Swift runtime: a mock build that makes one fails to link.
+  as `rust/rex-apple-mocks` and `rust/rex-android-mocks` do.
+- `RexBuffer` needs the platform runtime: a mock build that makes one fails to link (Apple) or to find a host
+  (Android).
 
 ## 14. Calling from Bun or Node
 

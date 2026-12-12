@@ -51,7 +51,7 @@ class UnionCodecIrTransformer(
   override fun visitClass(declaration: IrClass) {
     declaration.acceptChildrenVoid(this)
 
-    if (!declaration.hasAnnotation(Identifiers.Classes.UnionAnnotation) ||
+    if (!declaration.isUnionDeclaration() ||
       declaration.modality != Modality.SEALED
     ) {
       return

@@ -17,6 +17,12 @@ object RexDiagnostics : ExpoDiagnosticsContainer() {
   val REX_MEMBER_OUTSIDE_REX_MODULE by error0<KtDeclaration>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
+  val REX_UNION_IN_JAVASCRIPT by error1<KtDeclaration, String>(
+    SourceElementPositioningStrategies.DECLARATION_NAME,
+  )
+  val REX_RUST_ONLY_MISPLACED by error0<KtDeclaration>(
+    SourceElementPositioningStrategies.DECLARATION_NAME,
+  )
 
   override fun getRendererFactory(): BaseDiagnosticRendererFactory = RexDiagnosticMessages
 
@@ -37,6 +43,16 @@ object RexDiagnosticMessages : BaseDiagnosticRendererFactory() {
       RexDiagnostics.REX_MEMBER_OUTSIDE_REX_MODULE,
       "@Rex only applies to members of a @RexModule class - Rust reaches modules through the Rex " +
         "registry. Annotate the class @RexModule, or use @JS",
+    )
+    put(
+      RexDiagnostics.REX_UNION_IN_JAVASCRIPT,
+      "{0} is a @RexUnion, which only Rust can pass - JavaScript can't tell its cases apart. Mark the " +
+        "member @RustOnly to keep it from JavaScript, or make the union an @Union",
+      CommonRenderers.STRING,
+    )
+    put(
+      RexDiagnostics.REX_RUST_ONLY_MISPLACED,
+      "@RustOnly only applies to a @Rex member or an @Event of a @RexModule class",
     )
   }
 }

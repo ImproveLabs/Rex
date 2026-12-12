@@ -370,7 +370,9 @@ impl<'a> Generator<'a> {
         Ok(names)
     }
 
-    /// Writes items, inside the platform's gate when only one platform has them.
+    /// Writes items, inside the platform's gate when only Apple has them. What only Kotlin has stays on every backend:
+    /// a Kotlin module is its mock where Kotlin can't run (`rex::kotlin_mock!`), so code that calls it compiles and
+    /// tests on any host.
     fn gated(
         &self,
         out: &mut String,
@@ -378,7 +380,7 @@ impl<'a> Generator<'a> {
         write: impl FnOnce(&mut String) -> Result<(), String>,
     ) -> Result<(), String> {
         match on {
-            On::Both => write(out),
+            On::Both | On::Only(Platform::Android) => write(out),
             On::Only(platform) => {
                 let mut inner = String::new();
                 write(&mut inner)?;
@@ -533,7 +535,7 @@ impl<'a> Generator<'a> {
         }
         if let Some(module) = android {
             let mut inner = String::new();
-            self.android_binding(&mut inner, &name, module);
+            self.android_binding(&mut inner, &name, module)?;
             if on == On::Both {
                 writeln!(declaration, "\nrex::on_android! {{{}}}", indent(&inner)).unwrap();
             } else {
@@ -588,7 +590,36 @@ impl<'a> Generator<'a> {
             place(&mut shared, &mut only, members.iter().map(|(p, _)| *p).collect(), on, text);
         }
 
+        // Every event at once: a trait of defaulted methods and one subscription for them all. Only the events of every
+        // platform of the module, so the same code subscribes on each.
+        let common: Vec<&Event> = events
+            .iter()
+            .filter(|(_, members)| platforms.iter().all(|p| members.iter().any(|(q, _)| q == p)))
+            .map(|(_, members)| members[0].1)
+            .collect();
+        let events_trait = if common.is_empty() {
+            String::new()
+        } else {
+            {
+                // The method's name, unless a member has it.
+                let members: Vec<String> = sides
+                    .iter()
+                    .flat_map(|(_, m)| {
+                        m.functions.iter().map(|f| snake_bare(&f.js_name)).chain(
+                            m.properties
+                                .iter()
+                                .flat_map(|p| [snake_bare(&p.js_name), format!("set_{}", snake_bare(&p.js_name))]),
+                        )
+                    })
+                    .collect();
+                let subscribe =
+                    if members.iter().any(|m| m == "subscribe_all") { "subscribe_all_events" } else { "subscribe_all" };
+                self.events_trait(&name, &common, subscribe)?
+            }
+        };
+
         let mut members = String::new();
+        members.push_str(&events_trait);
         if !shared.is_empty() {
             writeln!(members, "\nimpl {name} {{{shared}}}").unwrap();
         }
@@ -601,6 +632,65 @@ impl<'a> Generator<'a> {
             out.push_str(&members);
             Ok(())
         })
+    }
+
+    /// `<Module>Events`, a trait with one method per event that does nothing until implemented, and
+    /// `<Module>::subscribe_all`, which subscribes an implementation to every event and returns one guard. The trait
+    /// is `<Module>EventHandlers` where a type of the manifests is already named `<Module>Events`. The method is
+    /// `subscribe_all_events` where a member is named `subscribe_all`.
+    fn events_trait(&self, name: &str, events: &[&Event], subscribe: &str) -> Result<String, String> {
+        let taken = |candidate: &str| {
+            self.records.contains_key(candidate)
+                || self.enums.contains_key(candidate)
+                || self.unions.contains_key(candidate)
+                || self
+                    .manifests
+                    .iter()
+                    .any(|m| m.modules.iter().any(|module| rust_type_name(&module.js_name) == candidate))
+        };
+        let trait_name =
+            if taken(&format!("{name}Events")) { format!("{name}EventHandlers") } else { format!("{name}Events") };
+        let methods: Vec<String> = events.iter().map(|e| snake(&e.js_name)).collect();
+        let failed = if methods.iter().any(|m| m == "failed") { "event_failed" } else { "failed" };
+        let mut out = String::new();
+        writeln!(out, "\n/// Every event of [`{name}`], one method each, which does nothing until implemented. Subscribe an implementation\n/// to all of them with [`{name}::{subscribe}`]: each method runs on the thread that sends its event.").unwrap();
+        writeln!(out, "pub trait {trait_name}: Send + Sync + 'static {{").unwrap();
+        for (event, method) in events.iter().zip(&methods) {
+            let payload = owned(&event.payload)?;
+            writeln!(out, "    /// Event `{}`.", event.js_name).unwrap();
+            if payload == "()" {
+                writeln!(out, "    fn {method}(&self) {{}}").unwrap();
+            } else {
+                writeln!(out, "    fn {method}(&self, payload: {payload}) {{\n        let _ = payload;\n    }}")
+                    .unwrap();
+            }
+        }
+        writeln!(out, "    /// An event whose payload failed to decode, named by its JavaScript name.").unwrap();
+        writeln!(out, "    fn {failed}(&self, event: &'static str, error: rex::Error) {{\n        let _ = (event, error);\n    }}\n}}").unwrap();
+        writeln!(out, "\nimpl {name} {{").unwrap();
+        writeln!(out, "    /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.").unwrap();
+        writeln!(out, "    pub fn {subscribe}(&self, events: impl {trait_name}) -> rex::Result<rex::Subscription> {{")
+            .unwrap();
+        writeln!(out, "        let events = std::sync::Arc::new(events);").unwrap();
+        writeln!(out, "        let subscriptions = vec![").unwrap();
+        for (event, method) in events.iter().zip(&methods) {
+            let call = if owned(&event.payload)? == "()" {
+                format!("events.{method}()")
+            } else {
+                format!("events.{method}(payload)")
+            };
+            let ok = if owned(&event.payload)? == "()" { "Ok(())" } else { "Ok(payload)" };
+            writeln!(
+                out,
+                "            {{\n                let events = events.clone();\n                self.on_{}(move |payload| match payload {{\n                    {ok} => {call},\n                    Err(error) => events.{failed}({:?}, error),\n                }})?\n            }},",
+                snake_bare(&event.js_name),
+                event.js_name
+            )
+            .unwrap();
+        }
+        writeln!(out, "        ];").unwrap();
+        writeln!(out, "        Ok(rex::Subscription::from_fn(move || drop(subscriptions)))\n    }}\n}}").unwrap();
+        Ok(out)
     }
 
     fn apple_binding(&self, out: &mut String, name: &str, module: &Module) -> Result<(), String> {
@@ -733,7 +823,19 @@ impl {name} {{
         Ok(())
     }
 
-    fn android_binding(&self, out: &mut String, name: &str, module: &Module) {
+    /// The Kotlin module's binding: through Rex's host on the Android backend (`rex::kotlin_native!`), or a mock
+    /// (`rex::kotlin_mock!`) with the `mock` feature and wherever Kotlin can't run.
+    fn android_binding(&self, out: &mut String, name: &str, module: &Module) -> Result<(), String> {
+        let mut native = String::new();
+        self.android_native_binding(&mut native, name, module);
+        writeln!(out, "\nrex::kotlin_native! {{{}}}", indent(&native)).unwrap();
+        let mut mock = String::new();
+        mock_binding(&mut mock, name, module, Platform::Android)?;
+        writeln!(out, "\nrex::kotlin_mock! {{{}}}", indent(&mock)).unwrap();
+        Ok(())
+    }
+
+    fn android_native_binding(&self, out: &mut String, name: &str, module: &Module) {
         writeln!(out, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    module: rex::android::Module,").unwrap();
         for f in &module.functions {
             writeln!(out, "    {}: rex::android::Function,", field_name(&f.js_name)).unwrap();
@@ -936,13 +1038,16 @@ impl {name} {{
                         &mock,
                     )
                 }
-                Platform::Android => android_call(
-                    &field_name(&function.js_name),
-                    &function.binding,
-                    &function.parameters,
-                    &function.returns,
-                    function.is_async,
-                )?,
+                Platform::Android => kotlin_native_or_mock(
+                    &android_call(
+                        &field_name(&function.js_name),
+                        &function.binding,
+                        &function.parameters,
+                        &function.returns,
+                        function.is_async,
+                    )?,
+                    &mock_function_call(&method, function),
+                ),
             };
             emit_body(out, *platform, gate, &body);
         }
@@ -969,13 +1074,16 @@ impl {name} {{
                     )?,
                     &format!("return self.inner.mock.get(Self::NAME, {:?})?.{method}();", property.js_name),
                 ),
-                Platform::Android => android_call(
-                    &format!("get_{}", snake_bare(&property.js_name)),
-                    &property.getter,
-                    &[],
-                    &property.ty,
-                    false,
-                )?,
+                Platform::Android => kotlin_native_or_mock(
+                    &android_call(
+                        &format!("get_{}", snake_bare(&property.js_name)),
+                        &property.getter,
+                        &[],
+                        &property.ty,
+                        false,
+                    )?,
+                    &format!("return self.inner.mock.get(Self::NAME, {:?})?.{method}();", property.js_name),
+                ),
             };
             emit_body(out, *platform, gate, &body);
         }
@@ -997,13 +1105,20 @@ impl {name} {{
         for (platform, property) in members {
             let parameters = [model::Parameter { name: "value".into(), ty: property.ty.clone() }];
             let body = match platform {
-                Platform::Android => android_call(
-                    &format!("set_{}", snake_bare(&property.js_name)),
-                    property.setter.as_ref().unwrap(),
-                    &parameters,
-                    &Ty::Unit,
-                    false,
-                )?,
+                Platform::Android => kotlin_native_or_mock(
+                    &android_call(
+                        &format!("set_{}", snake_bare(&property.js_name)),
+                        property.setter.as_ref().unwrap(),
+                        &parameters,
+                        &Ty::Unit,
+                        false,
+                    )?,
+                    &format!(
+                        "return self.inner.mock.get(Self::NAME, {:?})?.set_{}(value);",
+                        property.js_name,
+                        snake_bare(&property.js_name)
+                    ),
+                ),
                 Platform::Apple => return Err("Swift properties are read-only from Rust".into()),
             };
             emit_body(out, *platform, gate, &body);
@@ -1031,10 +1146,13 @@ impl {name} {{
                     &format!("return Ok(self.inner.module.subscribe::<{payload}, F>({:?}, handler));", event.js_name),
                     &format!("return Ok(self.inner.event_{}.subscribe(handler));", snake_bare(&event.js_name)),
                 ),
-                Platform::Android => format!(
-                    "return self.inner.module.subscribe::<{payload}, F>({:?}, {:?}, handler);",
-                    event.js_name,
-                    event.binding.fingerprint.as_deref().unwrap_or("")
+                Platform::Android => kotlin_native_or_mock(
+                    &format!(
+                        "return self.inner.module.subscribe::<{payload}, F>({:?}, {:?}, handler);",
+                        event.js_name,
+                        event.binding.fingerprint.as_deref().unwrap_or("")
+                    ),
+                    &format!("return Ok(self.inner.event_{}.subscribe(handler));", snake_bare(&event.js_name)),
                 ),
             };
             emit_body(out, *platform, gate, &body);
@@ -1168,6 +1286,142 @@ fn native_or_mock(native: &str, mock: &str) -> String {
     format!("rex::apple_native! {{{}}}\nrex::apple_mock! {{{}}}", indent(native), indent(mock))
 }
 
+/// A Kotlin method body: the call through Rex's host, or where Kotlin modules are mocks the call to the mock.
+fn kotlin_native_or_mock(native: &str, mock: &str) -> String {
+    format!("rex::kotlin_native! {{{}}}\nrex::kotlin_mock! {{{}}}", indent(native), indent(mock))
+}
+
+/// A function's call to the installed mock, or `ERR_REX_NOT_MOCKED` when none is.
+fn mock_function_call(method: &str, function: &Function) -> String {
+    let arguments: Vec<String> = function.parameters.iter().map(|p| snake(&p.name)).collect();
+    let call = format!("mock.{method}({})", arguments.join(", "));
+    if function.is_async {
+        format!("return match self.inner.mock.get(Self::NAME, {:?}) {{\n    Ok(mock) => {call},\n    Err(error) => rex::AsyncCall::ready(Err(error)),\n}};", function.js_name)
+    } else {
+        format!("let mock = self.inner.mock.get(Self::NAME, {:?})?;\nreturn {call};", function.js_name)
+    }
+}
+
+/// The method of a mocked Kotlin module that sends an event: `emit_<event>`, or `emit_<event>_event` when the module
+/// has a member of that name (`emitTick` beside the event `tick`).
+fn mock_emitter(module: &Module, event: &str) -> String {
+    let emit = format!("emit_{}", snake_bare(event));
+    let taken = module.functions.iter().any(|f| snake(&f.js_name) == emit)
+        || module
+            .properties
+            .iter()
+            .any(|p| snake(&p.js_name) == emit || format!("set_{}", snake_bare(&p.js_name)) == emit);
+    if taken {
+        format!("{emit}_event")
+    } else {
+        emit
+    }
+}
+
+/// A module as a test implements it: the `<Module>Mock` trait (one method per member, each failing with
+/// `ERR_REX_NOT_MOCKED` until implemented), the instance that answers with the installed mock, `<Module>::mock`, and
+/// `emit_<event>` for each event.
+fn mock_binding(out: &mut String, name: &str, module: &Module, platform: Platform) -> Result<(), String> {
+    writeln!(
+        out,
+        "\n/// `{name}` as a test implements it (`{name}::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.\n#[allow(unused_variables)]\npub trait {name}Mock: Send + Sync + 'static {{"
+    )
+    .unwrap();
+    for function in &module.functions {
+        let method = snake(&function.js_name);
+        let parameters = function
+            .parameters
+            .iter()
+            .map(|p| Ok(format!(", {}: {}", snake(&p.name), parameter(&p.ty)?)))
+            .collect::<Result<String, String>>()?;
+        let result = owned(&function.returns)?;
+        let not_mocked = format!("rex::mock::not_mocked({name}::NAME, {:?})", function.js_name);
+        writeln!(out, "    /// `{}`.", function.js_name).unwrap();
+        if function.is_async {
+            writeln!(out, "    fn {method}(&self{parameters}) -> rex::AsyncCall<{result}> {{\n        rex::AsyncCall::ready(Err({not_mocked}))\n    }}").unwrap();
+        } else {
+            writeln!(
+                out,
+                "    fn {method}(&self{parameters}) -> rex::Result<{result}> {{\n        Err({not_mocked})\n    }}"
+            )
+            .unwrap();
+        }
+    }
+    for property in &module.properties {
+        let not_mocked = format!("rex::mock::not_mocked({name}::NAME, {:?})", property.js_name);
+        writeln!(
+            out,
+            "    /// Property `{}`.\n    fn {}(&self) -> rex::Result<{}> {{\n        Err({not_mocked})\n    }}",
+            property.js_name,
+            snake(&property.js_name),
+            owned(&property.ty)?
+        )
+        .unwrap();
+        if property.setter.is_some() {
+            writeln!(
+                out,
+                "    /// Sets property `{}`.\n    fn set_{}(&self, value: {}) -> rex::Result<()> {{\n        Err({not_mocked})\n    }}",
+                property.js_name,
+                snake_bare(&property.js_name),
+                parameter(&property.ty)?
+            )
+            .unwrap();
+        }
+    }
+    writeln!(out, "}}").unwrap();
+    writeln!(out, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    mock: rex::mock::Slot<dyn {name}Mock>,").unwrap();
+    for event in &module.events {
+        writeln!(out, "    event_{}: rex::mock::Listeners<{}>,", snake_bare(&event.js_name), owned(&event.payload)?)
+            .unwrap();
+    }
+    writeln!(out, "}}").unwrap();
+    let listeners: String = module
+        .events
+        .iter()
+        .map(|event| format!(", event_{}: rex::mock::Listeners::new()", snake_bare(&event.js_name)))
+        .collect();
+    writeln!(
+        out,
+        r#"
+impl {name} {{
+    /// The module, which answers with the mock a test installed (`{name}::mock`).
+    pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
+        static MODULE: rex::mock::Instance<{name}> = rex::mock::Instance::new();
+        Ok(MODULE.get(|| {name} {{ inner: {name}Inner {{ mock: rex::mock::Slot::new(){listeners} }} }}))
+    }}
+
+    /// Makes `mock` answer every call of `{name}` in this process, in place of the one before.
+    pub fn mock(mock: impl {name}Mock) {{
+        Self::get().inner.mock.set(std::sync::Arc::new(mock));
+    }}"#
+    )
+    .unwrap();
+    for event in &module.events {
+        let event_name = snake_bare(&event.js_name);
+        let emit = mock_emitter(module, &event.js_name);
+        writeln!(
+            out,
+            "\n    /// Sends `{}` to its Rust listeners on this thread, as the {} module would.",
+            event.js_name,
+            platform.language()
+        )
+        .unwrap();
+        if event.payload == Ty::Unit {
+            writeln!(out, "    pub fn {emit}(&self) {{\n        self.inner.event_{event_name}.emit(());\n    }}")
+                .unwrap();
+        } else {
+            writeln!(
+                out,
+                "    pub fn {emit}(&self, payload: {}) {{\n        self.inner.event_{event_name}.emit(payload);\n    }}",
+                owned(&event.payload)?
+            )
+            .unwrap();
+        }
+    }
+    writeln!(out, "}}").unwrap();
+    Ok(())
+}
+
 /// A body's lines, indented into a method.
 fn indent_body(body: &str) -> String {
     body.lines().map(|line| if line.is_empty() { "\n".to_string() } else { format!("        {line}\n") }).collect()
@@ -1274,7 +1528,7 @@ pub fn owned(ty: &Ty) -> Result<String, String> {
         Ty::Record(name) | Ty::Enum(name) | Ty::Union(name) => rust_type_name(name),
         Ty::Buffer => "rex::RexBuffer".into(),
         Ty::SharedRef(_) => "rex::SharedRef".into(),
-        Ty::Activity => "rex::android::ActivityId".into(),
+        Ty::Activity => "rex::ActivityId".into(),
         Ty::Function { .. } => return Err("a closure is a parameter only, not a value".into()),
     })
 }
@@ -1398,7 +1652,12 @@ fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Ve
         }
         Ty::Union(name) => {
             out.push_str(name);
+            // A union inside itself (a case holding a list or map of it) by name only, as a record.
+            if open.contains(name) {
+                return;
+            }
             if let Some(union) = manifest.unions.iter().find(|u| u.name == *name) {
+                open.push(name.clone());
                 out.push('(');
                 for (index, (member, ty)) in union.members.iter().enumerate() {
                     if index > 0 {
@@ -1413,6 +1672,7 @@ fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Ve
                     }
                 }
                 out.push(')');
+                open.pop();
             }
         }
     }

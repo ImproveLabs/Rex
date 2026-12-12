@@ -37,6 +37,7 @@ object RustKit {
   @JvmStatic external fun loaded(api: Long, host: Long, name: String): Boolean
   @JvmStatic external fun uptime(api: Long, host: Long): String
   @JvmStatic external fun closures(api: Long, host: Long): String
+  @JvmStatic external fun changes(api: Long, host: Long): String
   @JvmStatic external fun asyncClosures(api: Long, host: Long): String
   @JvmStatic external fun detachedDropped(): Boolean
   @JvmStatic external fun installBenchClosures(api: Long, host: Long)
@@ -61,6 +62,7 @@ object RustKit {
   fun loaded(host: RexHost, name: String) = loaded(RexHost.apiPointer, host.nativePointer, name)
   fun uptime(host: RexHost) = uptime(RexHost.apiPointer, host.nativePointer)
   fun closures(host: RexHost) = closures(RexHost.apiPointer, host.nativePointer)
+  fun changes(host: RexHost) = changes(RexHost.apiPointer, host.nativePointer)
   fun asyncClosures(host: RexHost) = asyncClosures(RexHost.apiPointer, host.nativePointer)
   fun installBenchClosures(host: RexHost) = installBenchClosures(RexHost.apiPointer, host.nativePointer)
 }

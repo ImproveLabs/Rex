@@ -229,20 +229,31 @@ internal class RexSurface {
           arguments.dropLast(1).joinToString(",", "fn(", ")") { canonical(it, seen) } + "->" + canonical(arguments.last(), seen)
       }
       owner == null -> fqName ?: "?"
-      !seen.add(owner) -> owner.name.asString()
-      owner.hasAnnotation(Identifiers.FqNames.RECORD_ANNOTATION) ->
-        owner.name.asString() + recordFields(owner).joinToString(",", "{", "}") { field ->
-          field.name + (if (field.optional) "=" else ":") + canonical(field.type, seen)
+      // A type inside itself (a union case or record field that holds its own type) by name only.
+      owner in seen -> owner.name.asString()
+      else -> {
+        // On the path while its parts are written, and off it after: only this call removes it, so a
+        // nested reference to it (seen, by name) leaves the outer one on the path.
+        seen.add(owner)
+        try {
+          when {
+            owner.hasAnnotation(Identifiers.FqNames.RECORD_ANNOTATION) ->
+              owner.name.asString() + recordFields(owner).joinToString(",", "{", "}") { field ->
+                field.name + (if (field.optional) "=" else ":") + canonical(field.type, seen)
+              }
+            owner.kind == ClassKind.ENUM_CLASS ->
+              owner.name.asString() + enumCases(owner).second.joinToString("|", "{", "}") { it.second }
+            owner.isUnionDeclaration() ->
+              owner.name.asString() + unionVariants(owner).joinToString("|", "(", ")") { variant ->
+                variant.tag + ":" + (variant.valueType?.let { canonical(it, seen) } ?: "tag")
+              }
+            else -> owner.name.asString()
+          }
+        } finally {
+          seen.remove(owner)
         }
-      owner.kind == ClassKind.ENUM_CLASS ->
-        owner.name.asString() + enumCases(owner).second.joinToString("|", "{", "}") { it.second }
-      owner.hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) ->
-        owner.name.asString() + unionVariants(owner).joinToString("|", "(", ")") { variant ->
-          variant.tag + ":" + (variant.valueType?.let { canonical(it, seen) } ?: "tag")
-        }
-      else -> owner.name.asString()
+      }
     }
-    owner?.let(seen::remove)
     return if (nullable) "$text?" else text
   }
 
@@ -279,7 +290,7 @@ internal class RexSurface {
       owner == null -> mapOf("kind" to "unknown", "name" to fqName)
       owner.hasAnnotation(Identifiers.FqNames.RECORD_ANNOTATION) -> ref(owner, "record").also { record(owner) }
       owner.kind == ClassKind.ENUM_CLASS -> ref(owner, "enum").also { enum(owner) }
-      owner.hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) -> ref(owner, "union").also { union(owner) }
+      owner.isUnionDeclaration() -> ref(owner, "union").also { union(owner) }
       else -> mapOf("kind" to "unknown", "name" to fqName)
     }
   }

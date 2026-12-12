@@ -123,6 +123,21 @@ fn checks() {
     heard.lock().unwrap().clear();
     assert!(!alive("event"));
 
+    // The events trait takes a platform object too: one subscription for every event.
+    struct Kept(Arc<Mutex<Option<SharedRef>>>);
+    impl rex_apple_fixture::HandlesEvents for Kept {
+        fn token(&self, payload: SharedRef) {
+            *self.0.lock().unwrap() = Some(payload);
+        }
+    }
+    let kept = Arc::new(Mutex::new(None));
+    let all = m.subscribe_all(Kept(kept.clone())).unwrap();
+    m.announce_token("all").unwrap();
+    drop(all);
+    assert!(alive("all"), "the trait's reference keeps the payload");
+    kept.lock().unwrap().take();
+    assert!(!alive("all"));
+
     // An async member's argument: Swift takes its reference before the task starts, so Rust may drop its own.
     let later = m.make_token("later").unwrap();
     let call = m.name_later(&later);

@@ -48,6 +48,19 @@ class PerActivity<T : Any> internal constructor(
 
   operator fun get(activity: ActivityId): T = states[activity.value] ?: throw ActivityGoneException(activity)
 
+  /** The state of [activity] itself, with no id in between: `windows[this]` inside the activity. */
+  operator fun get(activity: Activity): T =
+    getOrNull(activity) ?: error(
+      "${activity.javaClass.name} is not a live activity Rex tracks: it was destroyed, or created before Rex started " +
+        "(call RexActivities.adopt for it)",
+    )
+
+  /** The state of [activity], or null once it is destroyed. */
+  fun getOrNull(activity: ActivityId): T? = states[activity.value]
+
+  /** The state of [activity] itself, or null when it is not a live activity Rex tracks. */
+  fun getOrNull(activity: Activity): T? = RexActivities.id(activity)?.let(states::get)
+
   /** The live activities, oldest first. */
   val ids: List<ActivityId> get() = states.keys.sorted().map(::ActivityId)
 
@@ -113,6 +126,9 @@ object RexActivities : Application.ActivityLifecycleCallbacks {
   fun activity(id: Int): Activity? = synchronized(live) { live[id]?.get() }
 
   fun id(activity: Activity): Int? = synchronized(live) { live.entries.firstOrNull { it.value.get() === activity }?.key }
+
+  /** The [ActivityId] of [activity], as Rust receives it, or null when it is not a live activity Rex tracks. */
+  fun activityId(activity: Activity): ActivityId? = id(activity)?.let(::ActivityId)
 
   /** Adds [listener] (held weakly: it goes with its module) after replaying the live activities to it. */
   internal fun listen(listener: Listener) {

@@ -219,7 +219,7 @@ impl Module {
         let context = Arc::into_raw(shared.clone()) as *mut c_void;
         let bytes = arguments.bytes();
         let handle = thunk(self.instance, bytes.as_ptr(), bytes.len(), context, complete);
-        AsyncCall { shared, handle, local: None, _result: PhantomData }
+        AsyncCall { shared, handle, local: None, end_task: Some(end_task), _result: PhantomData }
     }
 
     /// Calls a buffer thunk on the main queue and resolves with its result: the async form of a synchronous
@@ -265,7 +265,7 @@ impl Module {
             _kept: kept,
         });
         unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(job) as *mut c_void, run) };
-        AsyncCall { shared, handle: std::ptr::null_mut(), local: None, _result: PhantomData }
+        AsyncCall { shared, handle: std::ptr::null_mut(), local: None, end_task: None, _result: PhantomData }
     }
 
     /// Adds a listener of a Swift `@Event`. It runs on the thread that sends the event, with the payload or the error
@@ -280,7 +280,11 @@ impl Module {
         let token = unsafe {
             rex_apple_event_subscribe(self.instance, event.as_ptr(), event.len(), context, deliver, drop_listener)
         };
-        Subscription { instance: self.instance, token, on_drop: None }
+        // The removal is kept with the subscription, so only a build that subscribes to Swift references Swift's
+        // symbol: a mock build of Kotlin modules on this backend links without RexCore.
+        let instance = self.instance as usize;
+        let remove = move || unsafe { rex_apple_event_unsubscribe(instance as *const c_void, token) };
+        Subscription { on_drop: Some(Box::new(remove)) }
     }
 }
 
@@ -319,8 +323,6 @@ extern "C" fn drop_listener(context: *mut c_void) {
 
 /// A listener of a Swift `@Event`. Dropping it removes the listener.
 pub struct Subscription {
-    instance: *const c_void,
-    token: u64,
     /// For a listener that Rust keeps (a mock's, [`Subscription::from_fn`]): what removes it.
     on_drop: Option<Box<dyn FnOnce() + Send + Sync>>,
 }
@@ -328,7 +330,7 @@ pub struct Subscription {
 impl Subscription {
     /// A subscription to a listener that Rust keeps, such as a mock module's: dropping it runs `remove`.
     pub fn from_fn(remove: impl FnOnce() + Send + Sync + 'static) -> Subscription {
-        Subscription { instance: std::ptr::null(), token: 0, on_drop: Some(Box::new(remove)) }
+        Subscription { on_drop: Some(Box::new(remove)) }
     }
 }
 
@@ -337,9 +339,8 @@ unsafe impl Sync for Subscription {}
 
 impl Drop for Subscription {
     fn drop(&mut self) {
-        match self.on_drop.take() {
-            Some(remove) => remove(),
-            None => unsafe { rex_apple_event_unsubscribe(self.instance, self.token) },
+        if let Some(remove) = self.on_drop.take() {
+            remove();
         }
     }
 }
@@ -375,6 +376,9 @@ pub struct AsyncCall<R> {
     handle: *mut c_void,
     /// A call that Rust answers (a mock's): its future, polled in place of the Swift task's result.
     local: Option<crate::BoxFuture<R>>,
+    /// Ends the Swift task (`call_async`'s): kept with the call, so only a build that calls Swift references Swift's
+    /// symbols.
+    end_task: Option<fn(*mut c_void, bool)>,
     _result: PhantomData<fn() -> R>,
 }
 
@@ -382,7 +386,13 @@ impl<R: Send + 'static> AsyncCall<R> {
     /// A call that Rust answers with `future`, such as a mock module's.
     pub fn from_future(future: impl Future<Output = Result<R>> + Send + 'static) -> AsyncCall<R> {
         let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
-        AsyncCall { shared, handle: std::ptr::null_mut(), local: Some(Box::pin(future)), _result: PhantomData }
+        AsyncCall {
+            shared,
+            handle: std::ptr::null_mut(),
+            local: Some(Box::pin(future)),
+            end_task: None,
+            _result: PhantomData,
+        }
     }
 
     /// A call that has already finished with `result`.
@@ -422,15 +432,21 @@ impl<R> AsyncCall<R> {
 
 impl<R> Drop for AsyncCall<R> {
     fn drop(&mut self) {
+        let Some(end_task) = self.end_task else { return };
         if self.handle.is_null() {
             return;
         }
         let finished = self.shared.state.lock().unwrap().result.is_some();
-        unsafe {
-            if !finished {
-                rex_apple_task_cancel(self.handle);
-            }
-            rex_apple_task_release(self.handle);
+        end_task(self.handle, finished);
+    }
+}
+
+/// Cancels a Swift task unless it `finished`, then releases it.
+fn end_task(handle: *mut c_void, finished: bool) {
+    unsafe {
+        if !finished {
+            rex_apple_task_cancel(handle);
         }
+        rex_apple_task_release(handle);
     }
 }

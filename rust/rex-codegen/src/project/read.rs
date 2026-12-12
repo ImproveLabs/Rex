@@ -145,8 +145,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Proje
                 PACKAGE,
                 &manifest_path.display().to_string(),
                 "the package has no library target, where Rex reads declarations from",
-                "give the crate a library, `src/lib.rs` declaring `src/declared.rs`, \
-                 and declare the modules and types in `src/declared.rs`",
+                "declare the modules and types in the crate's `src/lib.rs`",
             ))
         }
         // A dependency with no library, or whose library is a proc-macro crate, can hold no declarations.

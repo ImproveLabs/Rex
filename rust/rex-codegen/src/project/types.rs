@@ -1,3 +1,5 @@
+//! Resolves each type to its declaring crate before pinning its layout or emitting its name.
+
 use super::Project;
 use crate::coded;
 use rex_decl::codes::{DUPLICATE_TYPE, UNKNOWN_TYPE};

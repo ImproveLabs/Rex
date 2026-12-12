@@ -51,10 +51,11 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
       check(declaration, types, context, reporter, direct, direct + lambdaDirect(declaration))
     }
 
-    // The types a member takes or returns as itself: where a Rex buffer may stand (shape code `X`).
+    // The types a member takes or returns as itself: where a Rex buffer may stand (shape code `X`, or for a suspend
+    // member's result a handle in the binary buffer, lent until Rust has decoded it).
     private fun direct(declaration: FirFunction): List<ConeKotlinType> =
       declaration.valueParameters.map { it.returnTypeRef.coneType }.filterNot { it.isLambdaType() } +
-        (if (declaration.status.isSuspend) emptyList() else listOf(declaration.returnTypeRef.coneType))
+        declaration.returnTypeRef.coneType
 
     // What a non-suspend lambda parameter takes and returns as itself, a `Promise` result aside: where a platform
     // object (a `SharedRef`) may also stand. Its handle rides the binary buffer, lent for the call or given as the
@@ -107,9 +108,9 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
       if (type.classId == Identifiers.Classes.SharedRef) {
         return when {
           !refDirect ->
-            "a SharedRef crosses to Rust only on its own: as a parameter, a non-suspend result, a property, or a " +
-              "parameter or result of a non-suspend lambda - not inside another value, as an async result, or in a " +
-              "suspend or Promise lambda"
+            "a SharedRef crosses to Rust only on its own: as a parameter, a result (suspend too), a property, or a " +
+              "parameter or result of a non-suspend lambda - not inside another value, nor in a suspend or Promise " +
+              "lambda. To return one later, declare the member `suspend`"
           type.typeArguments.singleOrNull()?.type?.classId == null ->
             "a SharedRef must name the class it carries, as SharedRef<Surface>"
           else -> null
@@ -126,7 +127,9 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
         // Rex buffers: shared memory Rust holds by a global reference (DESIGN.md, "Buffers").
         if (symbol.classId == REX_BUFFER) {
           return when {
-            !direct -> "a RexBuffer crosses to Rust only as a parameter or a non-suspend result of its own, not inside another value or a lambda"
+            !direct ->
+              "a RexBuffer crosses to Rust only as a parameter or a result of its own (suspend too), not inside " +
+                "another value or a lambda. To return one later, declare the member `suspend`, not a Promise"
             type.isMarkedNullable -> "a RexBuffer crosses to Rust only non-null"
             else -> null
           }

@@ -139,6 +139,26 @@ class BufferModule : Module() {
     return buffer
   }
 
+  /**
+   * [freshFrame] as an async result, after a suspension: the buffer's handle rides the result, lent until Rust has
+   * decoded it, so Rust holds the buffer as it would a non-suspend result.
+   */
+  @Rex
+  suspend fun frameLater(): RexBuffer {
+    kotlinx.coroutines.yield()
+    return freshFrame()
+  }
+
+  /** The same without suspending: it completes inside the call that starts it, before Rust awaits anything. */
+  @Rex suspend fun frameNow(): RexBuffer = freshFrame()
+
+  /** A closed buffer as an async result: Rust refuses it when it decodes the result, as it refuses a hand-over. */
+  @Rex
+  suspend fun closedLater(): RexBuffer {
+    kotlinx.coroutines.yield()
+    return RexBuffer.allocate(8).also { it.close() }
+  }
+
   /** Kotlin lets go of every reference to the frame buffer. */
   @Rex fun forgetFrame() { frame = null; view = null }
 

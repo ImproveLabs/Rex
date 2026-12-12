@@ -170,6 +170,21 @@ public final class RexBuffers: @unchecked Sendable {
     return buffer
   }
 
+  /// `freshFrame` as an async member's result, after a suspension: Rust adopts the reference it carries when the call
+  /// completes, so Rust holds it as it holds a synchronous result.
+  @Rex func frameLater() async -> RexBuffer {
+    await Task.yield()
+    return freshFrame()
+  }
+
+  /// A closed buffer as an async result: it arrives closed, as from a synchronous member.
+  @Rex func closedLater() async -> RexBuffer {
+    await Task.yield()
+    let buffer = RexBuffer(count: 8)
+    buffer.close()
+    return buffer
+  }
+
   /// Swift lets go of every reference to the frame buffer.
   @Rex func forgetFrame() {
     view = nil

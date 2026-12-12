@@ -225,6 +225,11 @@ class BufferTest {
     assertEquals("true", report["collected_after_rust_let_go"])
     // A buffer result Rust never read does not keep the memory alive.
     assertEquals("true", report["collected_after_unread_result"])
+    // A suspend member's buffer result is held like a non-suspend one, awaited or not, and a closed one refused.
+    assertEquals("seq=11 collected_while_held=false", report["async_result"])
+    assertEquals("true", report["async_result_collected_after_drop"])
+    assertEquals("true", report["async_result_unawaited_collected"])
+    assertEquals("ERR_REX_BUFFER_CLOSED", report["async_result_closed"])
   }
 
   @Test

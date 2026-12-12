@@ -313,6 +313,15 @@ public struct _RexUnchecked<Value>: @unchecked Sendable {
   @inlinable public init(_ value: Value) { self.value = value }
 }
 
+/// An async member's platform-object result leaves its task in the box (Expo's `SharedRef` isn't `Sendable`), encoded
+/// as the value itself.
+extension _RexUnchecked: _RexLayout, RexEncodable where Value: RexEncodable {
+  @inlinable
+  public func rexEncode(into writer: inout RexWriter) {
+    value.rexEncode(into: &writer)
+  }
+}
+
 /// See `_rexOnMain`.
 public struct RexMainThreadError: CodedError, Sendable {
   public let member: String

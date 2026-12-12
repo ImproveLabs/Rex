@@ -540,21 +540,21 @@ impl<'f> Call<'f> {
     fn start_pending<T: Decode + Send + 'static>(mut self) -> Result<Pending<T>> {
         self.finish()?;
         let api = self.function.api;
-        let shared = Arc::new(Shared { state: Mutex::new(State { outcome: None, waker: None }) });
+        let shared = Arc::new(Shared::<T> { state: Mutex::new(State { outcome: None, waker: None }) });
         let ctx = Arc::into_raw(shared.clone()) as *mut c_void;
         let mut error = std::ptr::null_mut();
         let id = unsafe {
             (api.call_async)(
                 self.function.raw,
                 self.slots.as_ptr() as *const rex_jvalue,
-                complete,
-                release,
+                complete::<T>,
+                release::<T>,
                 ctx,
                 &mut error,
             )
         };
         if id == 0 {
-            unsafe { release(ctx) };
+            unsafe { release::<T>(ctx) };
             return Err(unsafe { Error::take(api, error) });
         }
         Ok(Pending { api, id, shared, done: false, _result: PhantomData })
@@ -704,16 +704,20 @@ impl Outcome {
 
 // --- Async --------------------------------------------------------------------------------------
 
-struct State {
-    outcome: Option<Result<Vec<u8>>>,
+/// What a started call has come to: the result, decoded when Kotlin completed the call.
+struct State<T> {
+    outcome: Option<Result<T>>,
     waker: Option<Waker>,
 }
 
-struct Shared {
-    state: Mutex<State>,
+struct Shared<T> {
+    state: Mutex<State<T>>,
 }
 
-unsafe extern "C" fn complete(
+/// Kotlin completed the call. The result is decoded here, inside `nativeComplete`, while what it lends (a platform
+/// object's or a `RexBuffer`'s handle) is still valid: each decoded value holds a reference of its own, so a result
+/// nobody awaits is dropped like any value and leaks nothing.
+unsafe extern "C" fn complete<T: Decode>(
     ctx: *mut c_void,
     ok: i32,
     data: *const u8,
@@ -721,9 +725,10 @@ unsafe extern "C" fn complete(
     code: *const c_char,
     message: *const c_char,
 ) {
-    let shared = Arc::from_raw(ctx as *const Shared);
+    let shared = Arc::from_raw(ctx as *const Shared<T>);
     let outcome = if ok != 0 {
-        Ok(if len == 0 { Vec::new() } else { std::slice::from_raw_parts(data, len).to_vec() })
+        let bytes: &[u8] = if len == 0 { &[] } else { std::slice::from_raw_parts(data, len) };
+        T::decode(&mut Reader::new(bytes))
     } else {
         Err(Error::new(
             CStr::from_ptr(code).to_string_lossy().into_owned(),
@@ -740,15 +745,15 @@ unsafe extern "C" fn complete(
     }
 }
 
-unsafe extern "C" fn release(ctx: *mut c_void) {
-    drop(Arc::from_raw(ctx as *const Shared));
+unsafe extern "C" fn release<T>(ctx: *mut c_void) {
+    drop(Arc::from_raw(ctx as *const Shared<T>));
 }
 
 /// A started async call. Await it for the result; drop it to cancel the Kotlin coroutine.
 pub struct Pending<T> {
     api: &'static rex_api,
     id: i64,
-    shared: Arc<Shared>,
+    shared: Arc<Shared<T>>,
     done: bool,
     _result: PhantomData<fn() -> T>,
 }
@@ -768,7 +773,7 @@ impl<T: Decode> Future for Pending<T> {
             }
         };
         self.done = true;
-        Poll::Ready(outcome.and_then(|bytes| T::decode(&mut Reader::new(&bytes))))
+        Poll::Ready(outcome)
     }
 }
 

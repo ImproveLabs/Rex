@@ -971,17 +971,17 @@ impl {name} {{
                     .filter(|p| shared_ref(&p.ty).is_some())
                     .map(|p| format!("rex::apple::SharedRefArg::kept({})", snake(&p.name)))
                     .collect();
-                let on_main_call = if kept.is_empty() {
-                    format!("call_on_main({index}, &arguments)")
-                } else {
-                    format!("call_on_main_keeping({index}, &arguments, vec![{}])", kept.join(", "))
+                // A platform object result is given by Swift and adopted when the call completes, as for any result.
+                let now_call = apple_call_method(&function.returns, false)?;
+                let on_main_call = match (shared_ref(&function.returns), kept.is_empty()) {
+                    (None, true) => format!("call_on_main({index}, &arguments)"),
+                    (None, false) => format!("call_on_main_keeping({index}, &arguments, vec![{}])", kept.join(", ")),
+                    (Some(optional), _) => format!(
+                        "call_on_main_{}shared_ref({index}, &arguments, vec![{}])",
+                        if optional { "opt_" } else { "" },
+                        kept.join(", ")
+                    ),
                 };
-                if shared_ref(&function.returns).is_some() || contains_shared_ref(&function.returns) {
-                    return Err(
-                        "a SharedRef can't be the result of a synchronous @MainActor member, which Rust calls as async"
-                            .into(),
-                    );
-                }
                 writeln!(out, "\n    /// `{}`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it", first.js_name).unwrap();
                 writeln!(out, "    /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.").unwrap();
                 let arguments: Vec<String> = function.parameters.iter().map(|p| snake(&p.name)).collect();
@@ -999,7 +999,7 @@ impl {name} {{
                 .unwrap();
                 writeln!(out, "\n    /// `{}` in place, on this thread: only on the main thread, else `ERR_REX_NOT_MAIN_THREAD` naming it.", first.js_name).unwrap();
                 let now = native_or_mock(
-                    &format!("{encode}return self.inner.module.call({index}, &arguments);"),
+                    &format!("{encode}return self.inner.module.{now_call}({index}, &arguments);"),
                     &format!("return {mock};"),
                 );
                 writeln!(
@@ -1266,7 +1266,8 @@ fn apple_call_method(returns: &Ty, is_async: bool) -> Result<&'static str, Strin
         }
         (None, false) => "call",
         (None, true) => "call_async",
-        (Some(_), true) => return Err("a SharedRef can't be an async member's result".into()),
+        (Some(false), true) => "call_async_shared_ref",
+        (Some(true), true) => "call_async_opt_shared_ref",
         (Some(false), false) => "call_shared_ref",
         (Some(true), false) => "call_opt_shared_ref",
     })

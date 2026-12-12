@@ -77,6 +77,12 @@ pub fn report(host: &Host) -> String {
     let elsewhere = std::thread::spawn(move || describe(&moved)).join().unwrap();
     line("member", format!("{elsewhere} name={}", m.token_name(Some(&token)).expect("tokenName")));
 
+    // A suspend member's result: decoded while Kotlin still lends the handle, then Rust's own reference.
+    let later = rex::block_on(m.token_later("f")).expect("tokenLater");
+    let moved = later.clone();
+    drop(later);
+    line("async_result", std::thread::spawn(move || describe(&moved)).join().unwrap());
+
     let none = m.maybe_token(None).expect("maybeToken(null)");
     let some = m.maybe_token(Some("b")).expect("maybeToken(b)");
     line(

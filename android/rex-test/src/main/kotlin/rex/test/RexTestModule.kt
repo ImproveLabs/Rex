@@ -391,6 +391,13 @@ class RexTestModule : Module() {
   @Rex
   fun makeToken(name: String): SharedRef<Token> = RexSharedRef(Token(name).also { lastToken = WeakReference(it) })
 
+  /** [makeToken] as an async result, after a suspension: the handle is lent until Rust has decoded the result. */
+  @Rex
+  suspend fun tokenLater(name: String): SharedRef<Token> {
+    kotlinx.coroutines.yield()
+    return makeToken(name)
+  }
+
   @Rex
   fun maybeToken(name: String?): SharedRef<Token>? = name?.let { RexSharedRef(Token(it)) }
 

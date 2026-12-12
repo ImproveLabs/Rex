@@ -103,6 +103,25 @@ impl RexBuffer {
     }
 }
 
+/// From the binary buffer (an async member's result): a handle Kotlin lent until the call completes, of which this
+/// takes a reference of its own. Fails for a closed buffer, as a hand-over does.
+impl crate::Decode for RexBuffer {
+    fn decode(input: &mut crate::Reader<'_>) -> Result<Self> {
+        let handle = input.i64()? as usize as *mut c_void;
+        if handle.is_null() {
+            return Err(Error::decode("a RexBuffer handle was null"));
+        }
+        let api = super::api()?;
+        let buffers = buffers(api)?;
+        let mut raw = rex_buffer_ref { r#ref: std::ptr::null_mut(), data: std::ptr::null_mut(), len: 0 };
+        let mut error = std::ptr::null_mut();
+        if unsafe { (buffers.adopt)(handle, &mut raw, &mut error) } != 0 {
+            return Err(unsafe { Error::take(api, error) });
+        }
+        Ok(RexBuffer { api, buffers, raw })
+    }
+}
+
 impl Clone for RexBuffer {
     fn clone(&self) -> Self {
         let r#ref = unsafe { (self.buffers.retain)(self.raw.r#ref) };

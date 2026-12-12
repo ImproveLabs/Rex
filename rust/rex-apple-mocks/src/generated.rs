@@ -163,7 +163,7 @@ rex::on_apple! {
 
     impl Handles {
         /// The Swift module's signature, which the vtable must report (the drift check).
-        pub const SIGNATURE: &'static str = "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];announceToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)";
+        pub const SIGNATURE: &'static str = "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];announceToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];tokenLater(name:String) async->SharedRef<Token>[async];maybeTokenLater(name:String?) async->SharedRef<Token>?[async];@MainActor tokenOnMain(name:String)->SharedRef<Token>[buffer];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)";
     }
 
     rex::apple_native! {
@@ -235,6 +235,15 @@ rex::on_apple! {
             }
             fn name_later(&self, token: &rex::SharedRef) -> rex::AsyncCall<String> {
                 rex::AsyncCall::ready(Err(rex::mock::not_mocked(Handles::NAME, "nameLater")))
+            }
+            fn token_later(&self, name: &str) -> rex::AsyncCall<rex::SharedRef> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Handles::NAME, "tokenLater")))
+            }
+            fn maybe_token_later(&self, name: Option<&str>) -> rex::AsyncCall<Option<rex::SharedRef>> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Handles::NAME, "maybeTokenLater")))
+            }
+            fn token_on_main(&self, name: &str) -> rex::Result<rex::SharedRef> {
+                Err(rex::mock::not_mocked(Handles::NAME, "tokenOnMain"))
             }
             fn name_on_main(&self, token: &rex::SharedRef) -> rex::Result<String> {
                 Err(rex::mock::not_mocked(Handles::NAME, "nameOnMain"))
@@ -466,13 +475,68 @@ rex::on_apple! {
             }
         }
 
+        /// `tokenLater` (async: the call starts now; dropping the future cancels it).
+        pub fn token_later(&self, name: &str) -> rex::AsyncCall<rex::SharedRef> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_async_shared_ref(14, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "tokenLater") {
+                    Ok(mock) => mock.token_later(name),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
+        }
+
+        /// `maybeTokenLater` (async: the call starts now; dropping the future cancels it).
+        pub fn maybe_token_later(&self, name: Option<&str>) -> rex::AsyncCall<Option<rex::SharedRef>> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_async_opt_shared_ref(15, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "maybeTokenLater") {
+                    Ok(mock) => mock.maybe_token_later(name),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
+        }
+
+        /// `tokenOnMain`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it
+        /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.
+        pub fn token_on_main(&self, name: &str) -> rex::AsyncCall<rex::SharedRef> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_on_main_shared_ref(16, &arguments, vec![]);
+            }
+            rex::apple_mock! {
+                return rex::AsyncCall::ready((|| self.inner.mock.get(Self::NAME, "tokenOnMain")?.token_on_main(name))());
+            }
+        }
+
+        /// `tokenOnMain` in place, on this thread: only on the main thread, else `ERR_REX_NOT_MAIN_THREAD` naming it.
+        pub fn token_on_main_now(&self, name: &str) -> rex::Result<rex::SharedRef> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_shared_ref(16, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "tokenOnMain")?.token_on_main(name);
+            }
+        }
+
         /// `nameOnMain`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it
         /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.
         pub fn name_on_main(&self, token: &rex::SharedRef) -> rex::AsyncCall<String> {
             rex::apple_native! {
                 let mut arguments = rex::Writer::new();
                 rex::apple::lend(token, &mut arguments);
-                return self.inner.module.call_on_main_keeping(14, &arguments, vec![rex::apple::SharedRefArg::kept(token)]);
+                return self.inner.module.call_on_main_keeping(17, &arguments, vec![rex::apple::SharedRefArg::kept(token)]);
             }
             rex::apple_mock! {
                 return rex::AsyncCall::ready((|| self.inner.mock.get(Self::NAME, "nameOnMain")?.name_on_main(token))());
@@ -484,7 +548,7 @@ rex::on_apple! {
             rex::apple_native! {
                 let mut arguments = rex::Writer::new();
                 rex::apple::lend(token, &mut arguments);
-                return self.inner.module.call(14, &arguments);
+                return self.inner.module.call(17, &arguments);
             }
             rex::apple_mock! {
                 return self.inner.mock.get(Self::NAME, "nameOnMain")?.name_on_main(token);

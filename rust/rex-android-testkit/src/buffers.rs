@@ -202,6 +202,25 @@ pub fn lifetime(host: &Host) -> rex::Result<String> {
     drop(Call::new(&fresh).invoke()?); // the Outcome, unread
     module.forget_frame()?;
     line(&mut out, "collected_after_unread_result", module.frame_collected()?);
+
+    // A suspend member's buffer result: Rust holds it as it holds a non-suspend one, and lets go when it drops it.
+    let later = rex::block_on(module.frame_later())?;
+    let later_view = later.view::<Frame>().map_err(buffer_error)?;
+    later_view.seq().set(11);
+    module.forget_frame()?;
+    line(
+        &mut out,
+        "async_result",
+        format!("seq={} collected_while_held={}", later_view.seq().get(), module.frame_collected()?),
+    );
+    drop(later);
+    line(&mut out, "async_result_collected_after_drop", module.frame_collected()?);
+    // One that completed before anybody awaited it, then dropped unawaited: nothing is left holding the buffer.
+    let unawaited = module.frame_now();
+    module.forget_frame()?;
+    drop(unawaited);
+    line(&mut out, "async_result_unawaited_collected", module.frame_collected()?);
+    line(&mut out, "async_result_closed", code(rex::block_on(module.closed_later())));
     Ok(out)
 }
 

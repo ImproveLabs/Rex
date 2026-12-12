@@ -65,17 +65,24 @@ object RexCalls {
 
   internal fun resolve(id: Long, value: Any?, type: TypeDescriptor) {
     pending.remove(id)
-    val length = try {
-      Trampoline.writeResultTo(BinaryBuffer.newSharedView(), value, type)
-    } catch (throwable: Throwable) {
-      reject(id, ThrowableHelper.codeOf(throwable), ThrowableHelper.messageOf(throwable))
-      return
+    // A platform object or a RexBuffer in the result is lent (RexRefs) until nativeComplete returns: Rust decodes the
+    // result inside that call, taking references of its own, so nothing given is left for anyone to release.
+    val mark = RexRefs.mark()
+    try {
+      val length = try {
+        Trampoline.writeResultTo(BinaryBuffer.newSharedView(), value, type)
+      } catch (throwable: Throwable) {
+        reject(id, ThrowableHelper.codeOf(throwable), ThrowableHelper.messageOf(throwable))
+        return
+      }
+      if (length < 0) {
+        reject(id, "ERR_REX_RESULT_TOO_LARGE", "The result does not fit the binary buffer")
+        return
+      }
+      RexNatives.nativeComplete(id, true, length, null, null)
+    } finally {
+      RexRefs.releaseTo(mark)
     }
-    if (length < 0) {
-      reject(id, "ERR_REX_RESULT_TOO_LARGE", "The result does not fit the binary buffer")
-      return
-    }
-    RexNatives.nativeComplete(id, true, length, null, null)
   }
 
   internal fun reject(id: Long, code: String, message: String) {

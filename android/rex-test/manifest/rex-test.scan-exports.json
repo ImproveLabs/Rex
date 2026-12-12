@@ -449,6 +449,48 @@
             }
           },
           {
+            "name": "frameLater",
+            "jsName": "frameLater",
+            "async": true,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "a()b",
+              "signature": "async ()->RexBuffer",
+              "fingerprint": "25580cf16a0a65ea"
+            }
+          },
+          {
+            "name": "frameNow",
+            "jsName": "frameNow",
+            "async": true,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "a()b",
+              "signature": "async ()->RexBuffer",
+              "fingerprint": "25580cf16a0a65ea"
+            }
+          },
+          {
+            "name": "closedLater",
+            "jsName": "closedLater",
+            "async": true,
+            "parameters": [],
+            "returns": {
+              "kind": "buffer"
+            },
+            "rex": {
+              "shape": "a()b",
+              "signature": "async ()->RexBuffer",
+              "fingerprint": "25580cf16a0a65ea"
+            }
+          },
+          {
             "name": "forgetFrame",
             "jsName": "forgetFrame",
             "async": false,
@@ -2357,6 +2399,29 @@
               "shape": "(b)P",
               "signature": "(String)->SharedRef<rex.test.Token>",
               "fingerprint": "25057cb7bbe3e123"
+            }
+          },
+          {
+            "name": "tokenLater",
+            "jsName": "tokenLater",
+            "async": true,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "sharedRef",
+              "name": "rex.test.Token"
+            },
+            "rex": {
+              "shape": "a(b)b",
+              "signature": "async (String)->SharedRef<rex.test.Token>",
+              "fingerprint": "0d32acacf69235d4"
             }
           },
           {

@@ -11,7 +11,9 @@ import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.TypedArray
 import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
+import io.github.expo.modules.v2.async.Promise
 import dev.improve.rex.Rex
+import dev.improve.rex.RexBuffer
 import dev.improve.rex.RexModule
 
 @ExpoSharedObject
@@ -82,8 +84,18 @@ class RexChecked : Module() {
     @Rex
     fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refInList<!>(targets: List<SharedRef<Canvas>>) = Unit
 
+    // An async result: Kotlin lends the handle until Rust has decoded the result.
     @Rex
-    suspend fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refLater<!>(): SharedRef<Canvas> = TODO()
+    suspend fun refLater(): SharedRef<Canvas> = TODO()
+
+    @Rex
+    suspend fun bufferLater(): RexBuffer = TODO()
+
+    @Rex
+    suspend fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>buffersLater<!>(): List<RexBuffer> = TODO()
+
+    @Rex
+    fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>bufferPromise<!>(): Promise<RexBuffer> = TODO()
 
     @Rex
     fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refInSuspendCallback<!>(callback: suspend (SharedRef<Canvas>) -> Unit) = Unit

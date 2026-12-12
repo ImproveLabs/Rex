@@ -41,6 +41,8 @@ class SharedRefTest {
     // Kotlin -> Rust: a member's result, used through JNI on a thread the VM never saw, then passed back.
     assertEquals("Token(a) name=a", lines["member"])
     assertEquals("none=true some=Token(b) name_of_none=none", lines["nullable"])
+    // A suspend member's result: Kotlin lends the handle until Rust has decoded it, then Rust holds its own.
+    assertEquals("Token(f)", lines["async_result"])
     // A closure's argument is lent for the call; the reference Rust took of its own outlives it.
     assertEquals("Token(c) kept=Token(c)", lines["closure_arg"])
     assertEquals("Token(e)", lines["event"])

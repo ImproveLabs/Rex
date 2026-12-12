@@ -215,11 +215,26 @@ impl Module {
     /// Starts an async member. The call starts now, like a JavaScript promise; dropping the future
     /// before it completes cancels the Swift task.
     pub fn call_async<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
+        self.start_async(index, arguments, decode_all::<R>)
+    }
+
+    /// [`Module::call_async`] for a member whose result is a platform object (`SharedRef<T>`), which Swift gives with
+    /// a retain that the result adopts.
+    pub fn call_async_shared_ref(&self, index: usize, arguments: &Writer) -> AsyncCall<SharedRef> {
+        self.start_async(index, arguments, |bytes| decode_all::<shared_ref::Given>(bytes).map(|given| given.0))
+    }
+
+    /// [`Module::call_async_shared_ref`] for an optional result (`SharedRef<T>?`).
+    pub fn call_async_opt_shared_ref(&self, index: usize, arguments: &Writer) -> AsyncCall<Option<SharedRef>> {
+        self.start_async(index, arguments, |bytes| decode_all::<shared_ref::GivenOptional>(bytes).map(|given| given.0))
+    }
+
+    fn start_async<R>(&self, index: usize, arguments: &Writer, decode: fn(&[u8]) -> Result<R>) -> AsyncCall<R> {
         let thunk: AsyncThunk = unsafe { std::mem::transmute(self.entry(index)) };
-        let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
+        let shared = Shared::new(decode);
         let context = Arc::into_raw(shared.clone()) as *mut c_void;
         let bytes = arguments.bytes();
-        let handle = thunk(self.instance, bytes.as_ptr(), bytes.len(), context, complete);
+        let handle = thunk(self.instance, bytes.as_ptr(), bytes.len(), context, complete::<R>);
         AsyncCall { shared, handle, local: None, end_task: Some(end_task), _result: PhantomData }
     }
 
@@ -238,7 +253,40 @@ impl Module {
         arguments: &Writer,
         kept: Vec<Option<SharedRef>>,
     ) -> AsyncCall<R> {
+        self.on_main(index, arguments, kept, decode_all::<R>)
+    }
+
+    /// [`Module::call_on_main_keeping`] for a member whose result is a platform object (`SharedRef<T>`).
+    pub fn call_on_main_shared_ref(
+        &self,
+        index: usize,
+        arguments: &Writer,
+        kept: Vec<Option<SharedRef>>,
+    ) -> AsyncCall<SharedRef> {
+        self.on_main(index, arguments, kept, |bytes| decode_all::<shared_ref::Given>(bytes).map(|given| given.0))
+    }
+
+    /// [`Module::call_on_main_shared_ref`] for an optional result (`SharedRef<T>?`).
+    pub fn call_on_main_opt_shared_ref(
+        &self,
+        index: usize,
+        arguments: &Writer,
+        kept: Vec<Option<SharedRef>>,
+    ) -> AsyncCall<Option<SharedRef>> {
+        self.on_main(index, arguments, kept, |bytes| {
+            decode_all::<shared_ref::GivenOptional>(bytes).map(|given| given.0)
+        })
+    }
+
+    fn on_main<R>(
+        &self,
+        index: usize,
+        arguments: &Writer,
+        kept: Vec<Option<SharedRef>>,
+        decode: fn(&[u8]) -> Result<R>,
+    ) -> AsyncCall<R> {
         struct Job {
+            complete: extern "C" fn(*mut c_void, i32, *const u8, usize),
             thunk: BufferThunk,
             instance: usize,
             arguments: Vec<u8>,
@@ -251,14 +299,15 @@ impl Module {
             let status =
                 (job.thunk)(job.instance as *const c_void, job.arguments.as_ptr(), job.arguments.len(), &mut out);
             let bytes = out.as_slice();
-            complete(job.context, status, bytes.as_ptr(), bytes.len());
+            (job.complete)(job.context, status, bytes.as_ptr(), bytes.len());
         }
         extern "C" {
             static _dispatch_main_q: c_void;
             fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: extern "C" fn(*mut c_void));
         }
-        let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
+        let shared = Shared::new(decode);
         let job = Box::new(Job {
+            complete: complete::<R>,
             thunk: unsafe { std::mem::transmute::<*const c_void, BufferThunk>(self.entry(index)) },
             instance: self.instance as usize,
             arguments: arguments.bytes().to_vec(),
@@ -348,21 +397,32 @@ impl Drop for Subscription {
 
 // MARK: - Async calls
 
-struct Shared {
-    state: Mutex<State>,
+struct Shared<R> {
+    state: Mutex<State<R>>,
+    /// Reads the result's bytes: a platform object's or a buffer's reference is adopted then, inside the completion.
+    decode: fn(&[u8]) -> Result<R>,
 }
 
-struct State {
-    result: Option<(i32, Vec<u8>)>,
+impl<R> Shared<R> {
+    fn new(decode: fn(&[u8]) -> Result<R>) -> Arc<Self> {
+        Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }), decode })
+    }
+}
+
+struct State<R> {
+    result: Option<Result<R>>,
     waker: Option<Waker>,
 }
 
-extern "C" fn complete(context: *mut c_void, status: i32, ptr: *const u8, len: usize) {
-    let shared = unsafe { Arc::from_raw(context as *const Shared) };
-    let bytes = if ptr.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec() };
+/// Swift completed the call. The result is decoded here, so what it gives (a platform object's retain, a buffer's
+/// reference) is adopted at once: a result nobody awaits is dropped like any value and leaks nothing.
+extern "C" fn complete<R>(context: *mut c_void, status: i32, ptr: *const u8, len: usize) {
+    let shared = unsafe { Arc::from_raw(context as *const Shared<R>) };
+    let bytes: &[u8] = if ptr.is_null() { &[] } else { unsafe { std::slice::from_raw_parts(ptr, len) } };
+    let result = if status == REX_OK { (shared.decode)(bytes) } else { Err(error_from_status(status, bytes)) };
     let waker = {
         let mut state = shared.state.lock().unwrap();
-        state.result = Some((status, bytes));
+        state.result = Some(result);
         state.waker.take()
     };
     if let Some(waker) = waker {
@@ -372,7 +432,7 @@ extern "C" fn complete(context: *mut c_void, status: i32, ptr: *const u8, len: u
 
 /// The future of an async Swift member. Dropping it before it completes cancels the Swift task.
 pub struct AsyncCall<R> {
-    shared: Arc<Shared>,
+    shared: Arc<Shared<R>>,
     /// The Swift task, or null when the arguments didn't decode and nothing started.
     handle: *mut c_void,
     /// A call that Rust answers (a mock's): its future, polled in place of the Swift task's result.
@@ -386,7 +446,7 @@ pub struct AsyncCall<R> {
 impl<R: Send + 'static> AsyncCall<R> {
     /// A call that Rust answers with `future`, such as a mock module's.
     pub fn from_future(future: impl Future<Output = Result<R>> + Send + 'static) -> AsyncCall<R> {
-        let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
+        let shared = Shared::new(|_| Err(Error::new("ERR_REX_UNREACHABLE", "a call Rust answers has no Swift result")));
         AsyncCall {
             shared,
             handle: std::ptr::null_mut(),
@@ -402,7 +462,7 @@ impl<R: Send + 'static> AsyncCall<R> {
     }
 }
 
-unsafe impl<R> Send for AsyncCall<R> {}
+unsafe impl<R: Send> Send for AsyncCall<R> {}
 
 impl<R: Decode> Future for AsyncCall<R> {
     type Output = Result<R>;
@@ -414,8 +474,7 @@ impl<R: Decode> Future for AsyncCall<R> {
         }
         let mut state = this.shared.state.lock().unwrap();
         match state.result.take() {
-            Some((REX_OK, bytes)) => Poll::Ready(decode_all(&bytes)),
-            Some((status, bytes)) => Poll::Ready(Err(error_from_status(status, &bytes))),
+            Some(result) => Poll::Ready(result),
             None => {
                 state.waker = Some(cx.waker().clone());
                 Poll::Pending

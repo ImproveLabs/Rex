@@ -259,6 +259,26 @@ fn lifetime(module: &RexBuffers) {
     drop(module.fresh_frame().unwrap());
     module.forget_frame().unwrap();
     assert_eq!(RexBuffer::live_blocks(), baseline - 1, "only the first frame (closed, still Swift's) is gone");
+
+    // An async member's buffer result: held by Rust as a synchronous one is, awaited or not; a closed one refused.
+    let later = rex::block_on(module.frame_later()).unwrap();
+    later.view::<Frame>().unwrap().seq().set(11);
+    module.forget_frame().unwrap();
+    assert_eq!(RexBuffer::live_blocks(), baseline, "Rust's reference keeps the async result");
+    drop(later);
+    assert_eq!(RexBuffer::live_blocks(), baseline - 1, "freed when Rust lets go");
+    let unawaited = module.frame_later();
+    while !unawaited.is_complete() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    module.forget_frame().unwrap();
+    drop(unawaited);
+    assert_eq!(RexBuffer::live_blocks(), baseline - 1, "a completed, unawaited result leaks nothing");
+    // A closed buffer as a result arrives closed, as from a synchronous member (`frame()` above).
+    let closed = rex::block_on(module.closed_later()).unwrap();
+    assert!(closed.is_closed());
+    drop(closed);
+    assert_eq!(RexBuffer::live_blocks(), baseline - 1, "released with Rust's reference");
     println!("REX-BUFFERS apple lifetime: ok (live blocks {baseline} -> {})", RexBuffer::live_blocks());
     // Leave a fresh frame for the scenarios after this one.
     drop(module.fresh_frame().unwrap());

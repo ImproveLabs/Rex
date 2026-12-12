@@ -479,6 +479,11 @@ Rules:
 
 - **Lifetime.** Either side may drop its reference at any time; the memory is freed when the last reference goes.
   `close()` retires a buffer for new views and calls (`ERR_REX_BUFFER_CLOSED`); existing views keep working.
+- **Where.** A `RexBuffer` is a member's parameter or result, on its own and non-null; an `async`/`suspend` member
+  may return one too (`suspend fun frameLater(): RexBuffer`, `func frameLater() async -> RexBuffer`), and Rust gets
+  it as an `AsyncCall<RexBuffer>`. Rex takes Rust's reference as the call completes, so a call that completes and is
+  dropped unawaited frees nothing early and leaks nothing. Not inside a record, list or map, a closure or a Kotlin
+  `Promise` result: to hand one over later, use `suspend`.
 - **Drift.** The first view records the layout's canonical text in the buffer; a later view with another layout
   fails with `ERR_REX_LAYOUT_DRIFT`, naming the field.
 - **A view per call is cheap.** Keep a view while you use the buffer when you can, but making one each frame is fine:
@@ -564,9 +569,11 @@ module.attach(Some(&back))?; // Kotlin gets a RexSharedRef carrying that Surface
 
 - **Declare `SharedRef<T>` itself**, nullable or not, never a subclass: Rex makes a `RexSharedRef` when Rust hands an
   object over. Return any `SharedRef` from Kotlin; `RexSharedRef(value)` is the plain one.
-- **Where.** A member's parameter, a non-suspend member's result, a property, an event payload, and a parameter or
-  result of a non-suspend closure. Not inside a record, list or map, not as an async result, and not in a suspend or
-  `Promise` closure: those positions stay `@JS` only, and the compiler says so.
+- **Where.** A member's parameter, a member's result (a `suspend` one too), a property, an event payload, and a
+  parameter or result of a non-suspend closure. Not inside a record, list or map, not in a `Promise` result, and not
+  in a suspend or `Promise` closure: those positions stay `@JS` only, and the compiler says so (to return one later,
+  declare the member `suspend`). A suspend member's result is lent until Rust has decoded it, which Rex does as the
+  call completes, so a call nobody awaits leaks nothing.
 - **Ownership.** A `rex::SharedRef` owns one JNI global reference to the object: the object lives while it does,
   `Clone` takes another, `Drop` deletes it, on any thread. A closure argument or event payload is lent for the call:
   Rex took its own reference for you, so keep the `rex::SharedRef` as long as you like.
@@ -596,8 +603,9 @@ module.attach(Some(&layer))?;                 // lent for the call: Swift retain
 - **Ownership.** A `rex::SharedRef` owns one retain: the object lives while it does, `Clone` retains, `Drop`
   releases, on any thread. What Swift returns, Rust owns; what Rust passes, Swift retains if it keeps it. Make one
   from a pointer you have with `SharedRef::from_raw` (retains) or `from_retained` (adopts a +1 reference).
-- **Where.** As on Android (an `async` closure stands for a suspend one), and a `@MainActor` member can't return one
-  either, since Rust calls it as async. The macro says so (`rex-shared-ref-position`).
+- **Where.** As on Android (an `async` closure stands for a suspend one). An `async` member, an async property and a
+  `@MainActor` member may return one: Rust adopts the retain Swift gives as the call completes, awaited or not. The
+  macro names the positions that can't (`rex-shared-ref-position`).
 - **The wrong class.** An object that is not a `T` fails the call with code `ERR_ARGUMENT_CAST` before the member runs.
   Swift checks the class with `as?`, which can't tell Core Foundation types apart.
 - **With Expo**, `SharedRef` isn't `Sendable` (Expo's `@SharedObject` makes each subclass `@unchecked Sendable`

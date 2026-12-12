@@ -270,7 +270,7 @@ func diagnose(_ issues: [RexMemberIssue], in context: some MacroExpansionContext
     case .setter(let node):
       context.diagnose(Diagnostic(node: node, message: RexDiagnostic("Rust can only read a @Rex property", id: "rex-setter", severity: .warning)))
     case .sharedRefPosition(let type):
-      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A SharedRef crosses to Rust only by itself, optional or not: as a parameter, a synchronous result or property, a synchronous closure's parameter or result, or an event's payload. Not inside another type, not as the result of an async or @MainActor member, and not through an async closure, which could leave the reference unread. Mark the member @JS to keep it JavaScript only", id: "rex-shared-ref-position")))
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A SharedRef crosses to Rust only by itself, optional or not: as a parameter, a result or property (async too), a synchronous closure's parameter or result, or an event's payload. Not inside another type, and not through an async closure, which could leave the reference unread. Mark the member @JS to keep it JavaScript only", id: "rex-shared-ref-position")))
     }
   }
 }
@@ -537,9 +537,13 @@ func thunk(for member: RexMemberModel, className: String) -> String {
     }
     let moduleCall = makeCall(on: "module")
     // A member isolated to a global actor (`@MainActor`) is awaited from the task, which hops to the actor.
+    // A platform object leaves the task in a `_RexUnchecked` box too; Rust adopts the retain it gives on completion.
+    let boxesResult = member.returnType.map { sharedRefType(of: $0) != nil } ?? false
     let result = member.returnType == nil
       ? "\(tryPrefix)await \(moduleCall)\nreturn RexVoid()"
-      : "return \(tryPrefix)await \(moduleCall)"
+      : boxesResult
+        ? "return _RexUnchecked(\(tryPrefix)await \(moduleCall))"
+        : "return \(tryPrefix)await \(moduleCall)"
     let declarations = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).declaration }
     let assignments = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).assignment }
     // A platform object crosses into the task in a `_RexUnchecked` box: Expo's `SharedRef` isn't `Sendable`, and the

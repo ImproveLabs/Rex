@@ -324,6 +324,85 @@
             }
           },
           {
+            "name": "tokenLater",
+            "jsName": "tokenLater",
+            "async": true,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "sharedRef",
+              "name": "Token"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 14
+            }
+          },
+          {
+            "name": "maybeTokenLater",
+            "jsName": "maybeTokenLater",
+            "async": true,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "Token"
+              }
+            },
+            "rex": {
+              "abi": "async",
+              "index": 15
+            }
+          },
+          {
+            "name": "tokenOnMain",
+            "jsName": "tokenOnMain",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "sharedRef",
+              "name": "Token"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 16,
+              "isolation": "MainActor"
+            }
+          },
+          {
             "name": "nameOnMain",
             "jsName": "nameOnMain",
             "async": false,
@@ -344,7 +423,7 @@
             },
             "rex": {
               "abi": "buffer",
-              "index": 14,
+              "index": 17,
               "isolation": "MainActor"
             }
           }
@@ -397,7 +476,7 @@
         ],
         "rex": {
           "symbol": "rex_apple_Handles_vtable",
-          "signature": "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];announceToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)",
+          "signature": "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];announceToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];tokenLater(name:String) async->SharedRef<Token>[async];maybeTokenLater(name:String?) async->SharedRef<Token>?[async];@MainActor tokenOnMain(name:String)->SharedRef<Token>[buffer];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)",
           "javaScriptOnly": []
         }
       },

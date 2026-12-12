@@ -126,6 +126,22 @@ public final class Handles {
     return token.ref.name
   }
 
+  /// An async member's result: Rust adopts the retain Swift gives when the call completes, awaited or not.
+  @Rex func tokenLater(name: String) async -> SharedRef<Token> {
+    await Task.yield()
+    return SharedRef(Token(name: name))
+  }
+
+  @Rex func maybeTokenLater(name: String?) async -> SharedRef<Token>? {
+    await Task.yield()
+    return name.map { SharedRef(Token(name: $0)) }
+  }
+
+  /// A sync `@MainActor` member's result, which Rust gets in its async form (and in place on the main thread).
+  @MainActor @Rex func tokenOnMain(name: String) -> SharedRef<Token> {
+    SharedRef(Token(name: name))
+  }
+
   /// A sync `@MainActor` member's parameter: Rust's async form keeps the object until the main queue runs the member.
   @MainActor @Rex func nameOnMain(_ token: SharedRef<Token>) -> String {
     token.ref.name

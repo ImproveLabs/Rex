@@ -153,6 +153,32 @@ fn checks() {
     assert_eq!(block_on(call).unwrap(), "main");
     assert!(!alive("main"), "the kept reference went with the call");
 
+    // An async member's result: Rust adopts the retain Swift gave, and holds the only reference.
+    let later = block_on(m.token_later("async")).unwrap();
+    assert!(alive("async"), "Rust's reference keeps the result alive");
+    assert_eq!(m.token_name(Some(&later)).unwrap(), "async");
+    drop(later);
+    assert!(!alive("async"));
+    assert!(block_on(m.maybe_token_later(None)).unwrap().is_none());
+    let some = block_on(m.maybe_token_later(Some("async?"))).unwrap().expect("a token");
+    assert_eq!(m.token_name(Some(&some)).unwrap(), "async?");
+    drop(some);
+    assert!(!alive("async?"));
+    // Completed and never awaited: dropping the call releases the result, which was adopted when Swift completed it.
+    let unawaited = m.token_later("unawaited");
+    while !unawaited.is_complete() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(alive("unawaited"), "held by the completed call");
+    drop(unawaited);
+    assert!(!alive("unawaited"), "an unawaited result leaks nothing");
+    // A sync @MainActor member's result, in Rust's async form.
+    let on_main = block_on(m.token_on_main("main result")).unwrap();
+    assert_eq!(m.token_name(Some(&on_main)).unwrap(), "main result");
+    assert_eq!(m.token_on_main_now("elsewhere").unwrap_err().code, "ERR_REX_NOT_MAIN_THREAD");
+    drop(on_main);
+    assert!(!alive("main result"));
+
     println!("shared_refs: platform objects both ways through members, a property, closures and an event; the wrong class refused; lifetimes held and released on any thread");
 }
 

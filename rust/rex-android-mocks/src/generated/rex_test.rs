@@ -812,6 +812,9 @@ rex::kotlin_native! {
         f_exchange_bytes: rex::android::Function,
         f_close_frame: rex::android::Function,
         f_fresh_frame: rex::android::Function,
+        f_frame_later: rex::android::Function,
+        f_frame_now: rex::android::Function,
+        f_closed_later: rex::android::Function,
         f_forget_frame: rex::android::Function,
         f_frame_collected: rex::android::Function,
         f_view_status: rex::android::Function,
@@ -840,6 +843,9 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "exchangeBytes", "(BI)B#d25d07699670069a"),
             (rex::android::Kind::Function, "closeFrame", "()V#c107dd62c1a8612a"),
             (rex::android::Kind::Function, "freshFrame", "()X#6868b10082375f77"),
+            (rex::android::Kind::Function, "frameLater", "a()b#25580cf16a0a65ea"),
+            (rex::android::Kind::Function, "frameNow", "a()b#25580cf16a0a65ea"),
+            (rex::android::Kind::Function, "closedLater", "a()b#25580cf16a0a65ea"),
             (rex::android::Kind::Function, "forgetFrame", "()V#c107dd62c1a8612a"),
             (rex::android::Kind::Function, "frameCollected", "()Z#52a533aeba98addc"),
             (rex::android::Kind::Function, "viewStatus", "(X)S#745bf24eda2c0ecb"),
@@ -885,6 +891,9 @@ rex::kotlin_native! {
                     f_exchange_bytes: module.bind(rex::android::Kind::Function, "exchangeBytes", "(BI)B#d25d07699670069a")?,
                     f_close_frame: module.bind(rex::android::Kind::Function, "closeFrame", "()V#c107dd62c1a8612a")?,
                     f_fresh_frame: module.bind(rex::android::Kind::Function, "freshFrame", "()X#6868b10082375f77")?,
+                    f_frame_later: module.bind(rex::android::Kind::Function, "frameLater", "a()b#25580cf16a0a65ea")?,
+                    f_frame_now: module.bind(rex::android::Kind::Function, "frameNow", "a()b#25580cf16a0a65ea")?,
+                    f_closed_later: module.bind(rex::android::Kind::Function, "closedLater", "a()b#25580cf16a0a65ea")?,
                     f_forget_frame: module.bind(rex::android::Kind::Function, "forgetFrame", "()V#c107dd62c1a8612a")?,
                     f_frame_collected: module.bind(rex::android::Kind::Function, "frameCollected", "()Z#52a533aeba98addc")?,
                     f_view_status: module.bind(rex::android::Kind::Function, "viewStatus", "(X)S#745bf24eda2c0ecb")?,
@@ -977,6 +986,18 @@ rex::kotlin_mock! {
         /// `freshFrame`.
         fn fresh_frame(&self) -> rex::Result<rex::RexBuffer> {
             Err(rex::mock::not_mocked(RexBuffers::NAME, "freshFrame"))
+        }
+        /// `frameLater`.
+        fn frame_later(&self) -> rex::AsyncCall<rex::RexBuffer> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexBuffers::NAME, "frameLater")))
+        }
+        /// `frameNow`.
+        fn frame_now(&self) -> rex::AsyncCall<rex::RexBuffer> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexBuffers::NAME, "frameNow")))
+        }
+        /// `closedLater`.
+        fn closed_later(&self) -> rex::AsyncCall<rex::RexBuffer> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexBuffers::NAME, "closedLater")))
         }
         /// `forgetFrame`.
         fn forget_frame(&self) -> rex::Result<()> {
@@ -1223,6 +1244,45 @@ impl RexBuffers {
         }
     }
 
+    /// `frameLater` (async: the call starts now; dropping the future cancels it).
+    pub fn frame_later(&self) -> rex::AsyncCall<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_frame_later).start::<rex::RexBuffer>();
+        }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "frameLater") {
+                Ok(mock) => mock.frame_later(),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
+
+    /// `frameNow` (async: the call starts now; dropping the future cancels it).
+    pub fn frame_now(&self) -> rex::AsyncCall<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_frame_now).start::<rex::RexBuffer>();
+        }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "frameNow") {
+                Ok(mock) => mock.frame_now(),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
+
+    /// `closedLater` (async: the call starts now; dropping the future cancels it).
+    pub fn closed_later(&self) -> rex::AsyncCall<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_closed_later).start::<rex::RexBuffer>();
+        }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "closedLater") {
+                Ok(mock) => mock.closed_later(),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
+
     /// `forgetFrame`.
     pub fn forget_frame(&self) -> rex::Result<()> {
         rex::kotlin_native! {
@@ -1354,6 +1414,7 @@ rex::kotlin_native! {
         f_fail_now: rex::android::Function,
         f_fail_plain: rex::android::Function,
         f_make_token: rex::android::Function,
+        f_token_later: rex::android::Function,
         f_maybe_token: rex::android::Function,
         f_token_name: rex::android::Function,
         f_with_token: rex::android::Function,
@@ -1425,6 +1486,7 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd"),
             (rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd"),
             (rex::android::Kind::Function, "makeToken", "(b)P#25057cb7bbe3e123"),
+            (rex::android::Kind::Function, "tokenLater", "a(b)b#0d32acacf69235d4"),
             (rex::android::Kind::Function, "maybeToken", "(b)P#ab1f1b649382c319"),
             (rex::android::Kind::Function, "tokenName", "(P)S#179d5aec405f32ad"),
             (rex::android::Kind::Function, "withToken", "(bf)S#2c38cc6995059d88"),
@@ -1515,6 +1577,7 @@ rex::kotlin_native! {
                     f_fail_now: module.bind(rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd")?,
                     f_fail_plain: module.bind(rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd")?,
                     f_make_token: module.bind(rex::android::Kind::Function, "makeToken", "(b)P#25057cb7bbe3e123")?,
+                    f_token_later: module.bind(rex::android::Kind::Function, "tokenLater", "a(b)b#0d32acacf69235d4")?,
                     f_maybe_token: module.bind(rex::android::Kind::Function, "maybeToken", "(b)P#ab1f1b649382c319")?,
                     f_token_name: module.bind(rex::android::Kind::Function, "tokenName", "(P)S#179d5aec405f32ad")?,
                     f_with_token: module.bind(rex::android::Kind::Function, "withToken", "(bf)S#2c38cc6995059d88")?,
@@ -1752,6 +1815,10 @@ rex::kotlin_mock! {
         /// `makeToken`.
         fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
             Err(rex::mock::not_mocked(RexTest::NAME, "makeToken"))
+        }
+        /// `tokenLater`.
+        fn token_later(&self, name: &str) -> rex::AsyncCall<rex::SharedRef> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "tokenLater")))
         }
         /// `maybeToken`.
         fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
@@ -2472,6 +2539,19 @@ impl RexTest {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "makeToken")?;
             return mock.make_token(name);
+        }
+    }
+
+    /// `tokenLater` (async: the call starts now; dropping the future cancels it).
+    pub fn token_later(&self, name: &str) -> rex::AsyncCall<rex::SharedRef> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_token_later).arg(&name).start::<rex::SharedRef>();
+        }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "tokenLater") {
+                Ok(mock) => mock.token_later(name),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
         }
     }
 

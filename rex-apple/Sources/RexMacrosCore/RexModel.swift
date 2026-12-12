@@ -317,9 +317,9 @@ public struct RexModelReader {
         guard checkTypes(types) else { continue }
         let effects = funcDecl.signature.effectSpecifiers
         let isAsync = effects?.asyncSpecifier != nil
-        // A platform object is a result only of a member Rust calls in place: an async one, or the async form Rust gets
-        // of a sync `@MainActor` one, could leave the reference Swift gave unread.
-        if let returnType, !checkSharedRefs(returnType, allowed: !isAsync && isolation == nil) { continue }
+        // A platform object may be any member's result, async ones included: Rust adopts the retain Swift gives when the
+        // call completes, whether or not anybody awaits it.
+        if let returnType, !checkSharedRefs(returnType, allowed: true) { continue }
         let isThrowing = effects?.throwsClause != nil
         // A sync member of another global actor would need a blocking hop. A sync `@MainActor` one runs in place
         // when its caller is on the main thread (Bun and Node, or Rust there), and fails naming itself otherwise;
@@ -357,7 +357,7 @@ public struct RexModelReader {
           }
           guard checkTypes([type]) else { continue }
           let getterEffects = getterEffects(binding)
-          guard checkSharedRefs(type, allowed: !getterEffects.isAsync) else { continue }
+          guard checkSharedRefs(type, allowed: true) else { continue }
           members.append(
             RexMemberModel(
               kind: .getter,

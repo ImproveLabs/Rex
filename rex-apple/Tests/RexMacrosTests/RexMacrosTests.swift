@@ -408,7 +408,7 @@ struct RexModuleTests {
   }
 
   @Test
-  func `A SharedRef anywhere it could go unread is an error`() {
+  func `A SharedRef inside another type or an async closure is an error, an async result is not`() {
     let rex = expand(
       """
       @RexModule
@@ -424,11 +424,14 @@ struct RexModuleTests {
       """,
       specs: rexOnlySpecs
     )
+    // Inside another type, or through an async closure: errors. As an async or `@MainActor` member's result, or an
+    // async property: fine, since Rust adopts the retain Swift gives when the call completes, awaited or not.
     let position = rex.diagnostics.filter { $0.contains("A SharedRef crosses to Rust only by itself") }
-    #expect(position.count == 6, "\(rex.diagnostics)")
-    for line in 3...8 {
+    #expect(position.count == 3, "\(rex.diagnostics)")
+    for line in [3, 6, 8] {
       #expect(position.contains { $0.hasPrefix("\(line):") }, "line \(line): \(position)")
     }
+    #expect(rex.source.contains("return _RexUnchecked(await module.make())"), "\(rex.source)")
     #expect(rex.source.contains("fine(_:SharedRef<Item>)->SharedRef<Item>[buffer]"), "\(rex.source)")
   }
 

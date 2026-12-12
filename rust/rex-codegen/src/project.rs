@@ -55,7 +55,11 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
         .as_array()
         .into_iter()
         .flatten()
-        .find(|t| t["kind"].as_array().is_some_and(|k| k.iter().any(|k| k == "lib" || k == "rlib" || k == "cdylib" || k == "staticlib")))
+        .find(|t| {
+            t["kind"]
+                .as_array()
+                .is_some_and(|k| k.iter().any(|k| k == "lib" || k == "rlib" || k == "cdylib" || k == "staticlib"))
+        })
         .and_then(|t| t["src_path"].as_str())
         .ok_or_else(|| format!("{}: no library target", manifest_path.display()))?;
     let mut project = Project {
@@ -68,7 +72,8 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
     };
     walk(Path::new(lib), true, &root, &mut project)?;
     if project.kotlin_package.is_none() {
-        project.kotlin_package = project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));
+        project.kotlin_package =
+            project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));
     }
     if dependencies {
         for dependency in package["dependencies"].as_array().into_iter().flatten() {
@@ -88,11 +93,7 @@ fn walk(file: &Path, owns_directory: bool, root: &Path, project: &mut Project) -
     let source = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let relative = file.strip_prefix(root).unwrap_or(file).display().to_string();
     let parsed = syn::parse_file(&source).map_err(|e| rex_decl::Diagnostic::from(e).in_file(&relative))?;
-    let directory = if owns_directory {
-        file.parent().unwrap().to_path_buf()
-    } else {
-        file.with_extension("")
-    };
+    let directory = if owns_directory { file.parent().unwrap().to_path_buf() } else { file.with_extension("") };
     let declarations = rex_decl::read_file(&source).map_err(|e| e.in_file(&relative))?;
     for module in &declarations.modules {
         project.files.insert(module.name.clone(), relative.clone());
@@ -167,7 +168,10 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
         }
         let body = callbacks.kotlin(&header, package, &[]);
         let imports = spec::kotlin_imports(&krate, package, &body);
-        out.insert(format!("kotlin/{}/Callbacks.kt", package.replace('.', "/")), callbacks.kotlin(&header, package, &imports));
+        out.insert(
+            format!("kotlin/{}/Callbacks.kt", package.replace('.', "/")),
+            callbacks.kotlin(&header, package, &imports),
+        );
     }
     if !project.declarations.types.is_empty() {
         let types = RustTypes::from_declarations(&project.declarations, &dependencies)?;
@@ -176,7 +180,10 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             None => text,
         };
         if kotlin || project.kotlin_package.is_some() {
-            out.insert(format!("kotlin/{}/Types.kt", kotlin_package.replace('.', "/")), own_header(types.kotlin(&kotlin_package)?));
+            out.insert(
+                format!("kotlin/{}/Types.kt", kotlin_package.replace('.', "/")),
+                own_header(types.kotlin(&kotlin_package)?),
+            );
         }
         if swift {
             out.insert("swift/Types.swift".to_string(), own_header(types.swift()?));

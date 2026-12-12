@@ -17,9 +17,9 @@
 //! - Closure parameters are `&rex::Closure<(A, B), R>` or `&rex::AsyncClosure<(A, B), R>`.
 
 pub mod convert;
+pub mod model;
 pub mod project;
 pub mod spec;
-pub mod model;
 
 mod rust_types;
 pub use rust_types::{RustType, RustTypes, TypesFile};

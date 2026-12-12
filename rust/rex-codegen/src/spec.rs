@@ -106,7 +106,8 @@ impl Callbacks {
             if index > 0 {
                 out.push('\n');
             }
-            writeln!(out, "/** A closure Rust passes to {used_by}. Rex calls it on the thread that invokes it. */").unwrap();
+            writeln!(out, "/** A closure Rust passes to {used_by}. Rex calls it on the thread that invokes it. */")
+                .unwrap();
             writeln!(out, "fun interface {name} {{\n  {signature}\n}}").unwrap();
         }
         out
@@ -198,11 +199,8 @@ pub fn kotlin_imports(krate: &Crate<'_>, package: &str, body: &str) -> Vec<Strin
         .collect::<Vec<_>>()
         .join("\n");
     let used = words(&code);
-    let mut imports: Vec<String> = KOTLIN_IMPORTS
-        .iter()
-        .filter(|(name, _)| used.contains(name))
-        .map(|(_, fq)| fq.to_string())
-        .collect();
+    let mut imports: Vec<String> =
+        KOTLIN_IMPORTS.iter().filter(|(name, _)| used.contains(name)).map(|(_, fq)| fq.to_string()).collect();
     for word in &used {
         if let Some(other) = krate.kotlin_package_of(word).filter(|p| *p != package) {
             imports.push(format!("{other}.{word}"));
@@ -277,10 +275,20 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
             }
             MemberKind::Property { .. } => {
                 let ty = kotlin_type(&member.returns, &member.classes, false, &mut |_| unreachable!());
-                let mut pins = format!("@get:RexPin(fingerprint = \"{}\", shape = \"{}\")", pin.fingerprint, pin.shape.unwrap_or_default());
+                let mut pins = format!(
+                    "@get:RexPin(fingerprint = \"{}\", shape = \"{}\")",
+                    pin.fingerprint,
+                    pin.shape.unwrap_or_default()
+                );
                 let keyword = match setter {
                     Some(setter) => {
-                        write!(pins, " @set:RexPin(fingerprint = \"{}\", shape = \"{}\")", setter.fingerprint, setter.shape.unwrap_or_default()).unwrap();
+                        write!(
+                            pins,
+                            " @set:RexPin(fingerprint = \"{}\", shape = \"{}\")",
+                            setter.fingerprint,
+                            setter.shape.unwrap_or_default()
+                        )
+                        .unwrap();
                         "var"
                     }
                     None => "val",
@@ -365,7 +373,9 @@ fn swift_type(ty: &TypeRef, classes: &Classes) -> String {
 
 fn swift_doc(doc: Option<&str>, indent: &str) -> String {
     let Some(doc) = doc else { return String::new() };
-    doc.lines().map(|line| if line.is_empty() { format!("{indent}///\n") } else { format!("{indent}/// {line}\n") }).collect()
+    doc.lines()
+        .map(|line| if line.is_empty() { format!("{indent}///\n") } else { format!("{indent}/// {line}\n") })
+        .collect()
 }
 
 fn swift_list(items: &[String]) -> String {
@@ -382,7 +392,7 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
         let (pin, setter) = pins(krate, member);
         fingerprints.push(format!("\"{}\": \"{}\"", member.js_name, pin.fingerprint));
         if let Some(setter) = setter {
-            fingerprints.push(format!("\"{}=\": \"{}\"", member.js_name, setter.fingerprint));
+            fingerprints.push(format!("\"set:{}\": \"{}\"", member.js_name, setter.fingerprint));
         }
         if member.rust_only && !module.rust_only {
             rust_only.push(member.js_name.clone());
@@ -391,23 +401,45 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
         let actor = if member.main_actor { "@MainActor " } else { "" };
         match member.kind {
             MemberKind::Function => {
-                let parameters: Vec<String> =
-                    member.parameters.iter().map(|p| format!("{}: {}", p.js_name, swift_type(&p.ty, &p.classes))).collect();
+                let parameters: Vec<String> = member
+                    .parameters
+                    .iter()
+                    .map(|p| format!("{}: {}", p.js_name, swift_type(&p.ty, &p.classes)))
+                    .collect();
                 let effects = if member.is_async { "async throws" } else { "throws" };
                 let returns = match &member.returns {
                     TypeRef::Unit => String::new(),
                     ty => format!(" -> {}", swift_type(ty, &member.classes)),
                 };
-                writeln!(requirements, "  {actor}func {}({}) {effects}{returns}", member.js_name, parameters.join(", ")).unwrap();
+                writeln!(
+                    requirements,
+                    "  {actor}func {}({}) {effects}{returns}",
+                    member.js_name,
+                    parameters.join(", ")
+                )
+                .unwrap();
             }
             MemberKind::Property { settable } => {
                 let accessors = if settable { "{ get set }" } else { "{ get }" };
-                writeln!(requirements, "  {actor}var {}: {} {accessors}", member.js_name, swift_type(&member.returns, &member.classes)).unwrap();
+                writeln!(
+                    requirements,
+                    "  {actor}var {}: {} {accessors}",
+                    member.js_name,
+                    swift_type(&member.returns, &member.classes)
+                )
+                .unwrap();
             }
             MemberKind::Event { observed: is_observed } => {
                 events.push(member.js_name.clone());
                 match member.parameters.first() {
-                    Some(p) => writeln!(requirements, "  func {}(_ {}: {})", member.js_name, p.js_name, swift_type(&p.ty, &p.classes)).unwrap(),
+                    Some(p) => writeln!(
+                        requirements,
+                        "  func {}(_ {}: {})",
+                        member.js_name,
+                        p.js_name,
+                        swift_type(&p.ty, &p.classes)
+                    )
+                    .unwrap(),
                     None => writeln!(requirements, "  func {}()", member.js_name).unwrap(),
                 }
                 if is_observed {
@@ -420,8 +452,19 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     let mut out = format!("// {}\nimport Foundation\nimport RexCore\n\n", krate.header(module));
     out.push_str(&swift_doc(module.doc.as_deref(), ""));
     writeln!(out, "@RexSpec(\n  name: \"{}\",", module.js_name).unwrap();
-    writeln!(out, "  fingerprints: [{}],", if fingerprints.is_empty() { ":".into() } else { fingerprints.join(", ") }).unwrap();
-    writeln!(out, "  events: {},\n  observed: {},\n  rustOnly: {}", swift_list(&events), swift_list(&observed), swift_list(&rust_only)).unwrap();
+    if let Some(class) = &module.swift {
+        writeln!(out, "  implementation: {class}.self,").unwrap();
+    }
+    writeln!(out, "  fingerprints: [{}],", if fingerprints.is_empty() { ":".into() } else { fingerprints.join(", ") })
+        .unwrap();
+    writeln!(
+        out,
+        "  events: {},\n  observed: {},\n  rustOnly: {}",
+        swift_list(&events),
+        swift_list(&observed),
+        swift_list(&rust_only)
+    )
+    .unwrap();
     if module.rust_only {
         out.truncate(out.len() - 1);
         out.push_str(",\n  rustOnlyModule: true\n");

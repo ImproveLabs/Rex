@@ -9,8 +9,8 @@ pub trait Counter {
     /// Adds `by`.
     fn add(&self, by: i32) -> i32;
     fn reset(&self, start: &Start);
-    #[event]
-    fn changed(&self, value: i32);
+    #[rex(event)]
+    fn changed(value: i32);
 }
 
 struct Fake;
@@ -22,7 +22,7 @@ impl Counter for Fake {
     fn reset(&self, start: &Start) {
         let _ = start.at;
     }
-    fn changed(&self, _value: i32) {}
+    fn changed(_value: i32) {}
 }
 
 #[test]

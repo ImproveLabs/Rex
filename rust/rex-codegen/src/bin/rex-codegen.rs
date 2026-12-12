@@ -23,7 +23,9 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let Some(command @ ("generate" | "check")) = arguments.first().map(String::as_str) {
         let manifest = match arguments.iter().position(|a| a == "--manifest-path") {
-            Some(index) => std::path::PathBuf::from(arguments.get(index + 1).unwrap_or_else(|| fail(2, "--manifest-path <Cargo.toml>"))),
+            Some(index) => std::path::PathBuf::from(
+                arguments.get(index + 1).unwrap_or_else(|| fail(2, "--manifest-path <Cargo.toml>")),
+            ),
             None => std::path::PathBuf::from("Cargo.toml"),
         };
         match rex_codegen::project::generate(&manifest, command == "check") {

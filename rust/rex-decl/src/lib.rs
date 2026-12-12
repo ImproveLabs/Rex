@@ -14,9 +14,13 @@ mod ty;
 mod types;
 
 pub use diagnostic::{Diagnostic, Result};
-pub use module::{read_args, read_module, Arg, Classes, Member, MemberKind, ModuleDecl, Only, Parameter, TypeRef, MAX_ARGUMENTS};
+pub use module::{
+    read_args, read_module, Arg, Classes, Member, MemberKind, ModuleDecl, Only, Parameter, TypeRef, MAX_ARGUMENTS,
+};
 pub use ty::Ty;
-pub use types::{derived, doc_text, docs_of, quote_type, read_type, read_types, shape, CaseStyle, Derive, RustType, Shape, UnionCase};
+pub use types::{
+    derived, doc_text, docs_of, quote_type, read_type, read_types, shape, CaseStyle, Derive, RustType, Shape, UnionCase,
+};
 
 use std::collections::BTreeMap;
 

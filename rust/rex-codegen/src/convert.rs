@@ -62,8 +62,16 @@ pub fn convert(manifests: &[&str], skip: &[&str], uses: &[&str]) -> Result<Strin
             for (member, ty) in &union.members {
                 match ty {
                     Some(Ty::Record(record)) if nested(record) => {
-                        let fields = &manifest.records.iter().find(|r| r.name == *record).ok_or("a nested record the manifest lacks")?.fields;
-                        let values: Vec<String> = fields.iter().map(|f| Ok(format!("{}: {}", snake(&f.name), owned(&f.ty)?))).collect::<Result<_, String>>()?;
+                        let fields = &manifest
+                            .records
+                            .iter()
+                            .find(|r| r.name == *record)
+                            .ok_or("a nested record the manifest lacks")?
+                            .fields;
+                        let values: Vec<String> = fields
+                            .iter()
+                            .map(|f| Ok(format!("{}: {}", snake(&f.name), owned(&f.ty)?)))
+                            .collect::<Result<_, String>>()?;
                         writeln!(out, "    {} {{ {} }},", pascal(member), values.join(", ")).unwrap()
                     }
                     Some(ty) => writeln!(out, "    {}({}),", pascal(member), owned(ty)?).unwrap(),
@@ -114,18 +122,26 @@ fn write_module(out: &mut String, module: &model::Module, platform: model::Platf
             ty => ty,
         };
         match ty {
-            Ty::SharedRef(name) if !name.is_empty() && name != "kotlin.Any" && name != "AnyObject" => format!("{language} = \"{name}\""),
+            Ty::SharedRef(name) if !name.is_empty() && name != "kotlin.Any" && name != "AnyObject" => {
+                format!("{language} = \"{name}\"")
+            }
             _ => String::new(),
         }
     };
     let platform = match platform {
-        model::Platform::Android => format!("kotlin = \"{}\"", module.file.clone().unwrap_or_else(|| module.name.clone())),
+        model::Platform::Android => {
+            format!("kotlin = \"{}\"", module.file.clone().unwrap_or_else(|| module.name.clone()))
+        }
         model::Platform::Apple => format!("swift = \"{}\"", module.name),
     };
     writeln!(out, "#[rex::module({platform})]\npub trait {} {{", module.js_name).unwrap();
     for function in &module.functions {
         let name = snake(&function.js_name);
-        let main_actor = if function.binding.isolation.as_deref() == Some("MainActor") { "main_actor".to_string() } else { String::new() };
+        let main_actor = if function.binding.isolation.as_deref() == Some("MainActor") {
+            "main_actor".to_string()
+        } else {
+            String::new()
+        };
         out.push_str(&rex_attribute(&[name_attribute(&name, &function.js_name), class(&function.returns), main_actor]));
         let mut parameters = vec!["&self".to_string()];
         for p in &function.parameters {
@@ -167,7 +183,9 @@ fn write_module(out: &mut String, module: &model::Module, platform: model::Platf
 /// Whether `record` is carried by a union case of its own name and used nowhere else.
 fn inlined(manifest: &Manifest, record: &str) -> bool {
     let carried = manifest.unions.iter().any(|u| {
-        u.members.iter().any(|(m, ty)| matches!(ty, Some(Ty::Record(r)) if r == record && pascal(m) == rust_type_name(r)))
+        u.members
+            .iter()
+            .any(|(m, ty)| matches!(ty, Some(Ty::Record(r)) if r == record && pascal(m) == rust_type_name(r)))
     });
     if !carried {
         return false;

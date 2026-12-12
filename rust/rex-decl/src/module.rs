@@ -164,7 +164,9 @@ impl TypeRef {
         pred(self)
             || match self {
                 TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Map(inner) => inner.any(pred),
-                TypeRef::Closure { parameters, result, .. } => parameters.iter().any(|p| p.any(pred)) || result.any(pred),
+                TypeRef::Closure { parameters, result, .. } => {
+                    parameters.iter().any(|p| p.any(pred)) || result.any(pred)
+                }
                 _ => false,
             }
     }
@@ -190,21 +192,38 @@ pub fn read_module(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
             ("name", Some(value)) => module.js_name = value.clone(),
             ("kotlin", Some(value)) => {
                 if !value.contains('.') {
-                    return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "`kotlin` names the class with its package")
-                        .help(format!("kotlin = \"com.example.{value}\"")));
+                    return Err(Diagnostic::new(
+                        codes::ATTRIBUTE,
+                        arg.span,
+                        "`kotlin` names the class with its package",
+                    )
+                    .help(format!("kotlin = \"com.example.{value}\"")));
                 }
                 module.kotlin = Some(value.clone())
             }
             ("swift", Some(value)) => module.swift = Some(value.clone()),
             ("rust_only", None) => module.rust_only = true,
-            _ => return Err(unknown_argument(arg, "the module attribute takes `name`, `kotlin`, `swift` and `rust_only`")),
+            _ => {
+                return Err(unknown_argument(
+                    arg,
+                    "the module attribute takes `name`, `kotlin`, `swift` and `rust_only`",
+                ))
+            }
         }
     }
     if !item.generics.params.is_empty() || item.generics.where_clause.is_some() {
-        return Err(Diagnostic::new(codes::MODULE_SHAPE, item.generics.span(), "a module trait is not generic: a module has one shape"));
+        return Err(Diagnostic::new(
+            codes::MODULE_SHAPE,
+            item.generics.span(),
+            "a module trait is not generic: a module has one shape",
+        ));
     }
     if let Some(bound) = item.supertraits.first() {
-        return Err(Diagnostic::new(codes::MODULE_SHAPE, bound.span(), "a module trait has no supertraits: declare every member in it"));
+        return Err(Diagnostic::new(
+            codes::MODULE_SHAPE,
+            bound.span(),
+            "a module trait has no supertraits: declare every member in it",
+        ));
     }
     if let Some(attr) = item.attrs.iter().find(|a| a.path().is_ident("cfg")) {
         return Err(conditional(attr));
@@ -236,8 +255,12 @@ fn unknown_argument(arg: &Arg, takes: &str) -> Diagnostic {
 }
 
 fn conditional(attr: &syn::Attribute) -> Diagnostic {
-    Diagnostic::new(codes::CONDITIONAL, attr.span(), "a declaration is never conditional: the generator could not see it")
-        .help("target one platform with `#[rex(android)]` or `#[rex(apple)]`")
+    Diagnostic::new(
+        codes::CONDITIONAL,
+        attr.span(),
+        "a declaration is never conditional: the generator could not see it",
+    )
+    .help("target one platform with `#[rex(android)]` or `#[rex(apple)]`")
 }
 
 /// The `#[rex(...)]` arguments among `attrs`; doc comments pass, and any other attribute is an error.
@@ -318,7 +341,11 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
         return Err(shape(format!("`{name}` is generic: a member has one signature on every platform")));
     }
     if let syn::Safety::Unsafe(token) = &signature.safety {
-        return Err(Diagnostic::new(codes::MEMBER_SHAPE, token.span(), format!("`{name}` is unsafe: a member is safe to call")));
+        return Err(Diagnostic::new(
+            codes::MEMBER_SHAPE,
+            token.span(),
+            format!("`{name}` is unsafe: a member is safe to call"),
+        ));
     }
     if let Some(variadic) = &signature.variadic {
         return Err(Diagnostic::new(codes::MEMBER_SHAPE, variadic.span(), format!("`{name}` is variadic")));
@@ -338,15 +365,27 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             .help(format!("fn {name}(payload: T);")));
         }
         if get || set || member.is_async || member.main_actor {
-            return Err(Diagnostic::new(codes::EVENT_SHAPE, member.span, format!("the event `{name}` is an event only")));
+            return Err(Diagnostic::new(
+                codes::EVENT_SHAPE,
+                member.span,
+                format!("the event `{name}` is an event only"),
+            ));
         }
         if !matches!(signature.output, ReturnType::Default) {
-            return Err(Diagnostic::new(codes::EVENT_SHAPE, signature.output.span(), format!("the event `{name}` returns nothing")));
+            return Err(Diagnostic::new(
+                codes::EVENT_SHAPE,
+                signature.output.span(),
+                format!("the event `{name}` returns nothing"),
+            ));
         }
         member.kind = MemberKind::Event { observed };
     } else {
         if observed {
-            return Err(Diagnostic::new(codes::ATTRIBUTE, member.span, "`observed` is an event's: write `#[rex(event, observed)]`"));
+            return Err(Diagnostic::new(
+                codes::ATTRIBUTE,
+                member.span,
+                "`observed` is an event's: write `#[rex(event, observed)]`",
+            ));
         }
         match inputs.next() {
             Some(FnArg::Receiver(receiver)) if matches!(receiver.kind, syn::ReceiverKind::Reference(_, _, None)) => {}
@@ -354,13 +393,23 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 return Err(Diagnostic::new(
                     codes::MEMBER_SHAPE,
                     other.span(),
-                    format!("`{name}` takes `&self`: a module is shared, so a member never takes it by value or `&mut`"),
+                    format!(
+                        "`{name}` takes `&self`: a module is shared, so a member never takes it by value or `&mut`"
+                    ),
                 ))
             }
-            None => return Err(shape(format!("`{name}` takes `&self` first: a member belongs to the module's one instance"))),
+            None => {
+                return Err(shape(format!(
+                    "`{name}` takes `&self` first: a member belongs to the module's one instance"
+                )))
+            }
         }
         if set && !get {
-            return Err(Diagnostic::new(codes::PROPERTY_SHAPE, member.span, "a settable property is `#[rex(get, set)]`"));
+            return Err(Diagnostic::new(
+                codes::PROPERTY_SHAPE,
+                member.span,
+                "a settable property is `#[rex(get, set)]`",
+            ));
         }
         if get {
             member.kind = MemberKind::Property { settable: set };
@@ -409,7 +458,9 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 format!("the event `{name}` carries one payload: declare a record for several values"),
             ))
         }
-        MemberKind::Property { .. } if !member.parameters.is_empty() || member.is_async || member.returns == TypeRef::Unit => {
+        MemberKind::Property { .. }
+            if !member.parameters.is_empty() || member.is_async || member.returns == TypeRef::Unit =>
+        {
             return Err(Diagnostic::new(
                 codes::PROPERTY_SHAPE,
                 member.span,
@@ -446,12 +497,20 @@ fn check_kotlin(member: &Member) -> Result<()> {
             .help("use `i32` or `i64`, or mark the member `#[rex(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Url | TypeRef::Date)) {
-            return Err(Diagnostic::new(codes::NO_KOTLIN_TYPE, span, format!("`{}` uses `rex::Url` or `rex::Date`, which Kotlin has no form of", member.name))
-                .help("pass a string or milliseconds, or mark the member `#[rex(apple)]`"));
+            return Err(Diagnostic::new(
+                codes::NO_KOTLIN_TYPE,
+                span,
+                format!("`{}` uses `rex::Url` or `rex::Date`, which Kotlin has no form of", member.name),
+            )
+            .help("pass a string or milliseconds, or mark the member `#[rex(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Optional(inner) if **inner == TypeRef::Buffer)) {
-            return Err(Diagnostic::new(codes::NO_KOTLIN_SLOT, span, "an optional `rex::RexBuffer` has no Kotlin slot Rust can fill")
-                .help("take the buffer, and an empty one for none"));
+            return Err(Diagnostic::new(
+                codes::NO_KOTLIN_SLOT,
+                span,
+                "an optional `rex::RexBuffer` has no Kotlin slot Rust can fill",
+            )
+            .help("take the buffer, and an empty one for none"));
         }
     }
     Ok(())
@@ -506,12 +565,20 @@ fn check_names(module: &ModuleDecl) -> Result<()> {
         };
         for name in names {
             if RESERVED.contains(&name.as_str()) {
-                return Err(Diagnostic::new(codes::RESERVED_NAME, member.span, format!("`{name}` is a name the generated API uses itself"))
-                    .help("rename the member; `#[rex(name = \"...\")]` keeps its name in Kotlin, Swift and JavaScript"));
+                return Err(Diagnostic::new(
+                    codes::RESERVED_NAME,
+                    member.span,
+                    format!("`{name}` is a name the generated API uses itself"),
+                )
+                .help("rename the member; `#[rex(name = \"...\")]` keeps its name in Kotlin, Swift and JavaScript"));
             }
             if let Some((_, first)) = rust.iter().find(|(n, _)| *n == name) {
                 let _ = first;
-                return Err(Diagnostic::new(codes::DUPLICATE_MEMBER, member.span, format!("two members of `{}` would both be `{name}` in Rust", module.name)));
+                return Err(Diagnostic::new(
+                    codes::DUPLICATE_MEMBER,
+                    member.span,
+                    format!("two members of `{}` would both be `{name}` in Rust", module.name),
+                ));
             }
             rust.push((name, member.span));
         }
@@ -519,18 +586,31 @@ fn check_names(module: &ModuleDecl) -> Result<()> {
             return Err(Diagnostic::new(
                 codes::DUPLICATE_MEMBER,
                 member.span,
-                format!("two members of `{}` would both be `{}` in Kotlin, Swift and JavaScript", module.name, member.js_name),
+                format!(
+                    "two members of `{}` would both be `{}` in Kotlin, Swift and JavaScript",
+                    module.name, member.js_name
+                ),
             ));
         }
         js.push((member.js_name.clone(), member.span));
         if KOTLIN_KEYWORDS.contains(&member.js_name.as_str()) || SWIFT_KEYWORDS.contains(&member.js_name.as_str()) {
-            return Err(Diagnostic::new(codes::RESERVED_NAME, member.span, format!("`{}` is a Kotlin or Swift keyword", member.js_name))
-                .help(format!("#[rex(name = \"{}Value\")]", member.js_name)));
+            return Err(Diagnostic::new(
+                codes::RESERVED_NAME,
+                member.span,
+                format!("`{}` is a Kotlin or Swift keyword", member.js_name),
+            )
+            .help(format!("#[rex(name = \"{}Value\")]", member.js_name)));
         }
         for parameter in &member.parameters {
-            if KOTLIN_KEYWORDS.contains(&parameter.js_name.as_str()) || SWIFT_KEYWORDS.contains(&parameter.js_name.as_str()) {
-                return Err(Diagnostic::new(codes::RESERVED_NAME, parameter.span, format!("`{}` is a Kotlin or Swift keyword", parameter.js_name))
-                    .help("rename the parameter"));
+            if KOTLIN_KEYWORDS.contains(&parameter.js_name.as_str())
+                || SWIFT_KEYWORDS.contains(&parameter.js_name.as_str())
+            {
+                return Err(Diagnostic::new(
+                    codes::RESERVED_NAME,
+                    parameter.span,
+                    format!("`{}` is a Kotlin or Swift keyword", parameter.js_name),
+                )
+                .help("rename the parameter"));
             }
         }
     }
@@ -573,7 +653,10 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     match ty {
         Type::Reference(reference) => {
             if !matches!(position, Position::Parameter | Position::OptionalParameter) {
-                return Err(at(codes::BORROWING, format!("`{written}`: only a member's parameter is borrowed; write the owned type")));
+                return Err(at(
+                    codes::BORROWING,
+                    format!("`{written}`: only a member's parameter is borrowed; write the owned type"),
+                ));
             }
             if reference.mutability.is_some() {
                 return Err(at(codes::BORROWING, format!("`{written}`: a parameter is never `&mut`")));
@@ -584,7 +667,9 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                     TypeRef::Scalar("u8") => TypeRef::Bytes,
                     element => TypeRef::List(Box::new(element)),
                 }),
-                inner => type_ref(inner, if position == Position::Parameter { Position::Borrowed } else { Position::Nested }),
+                inner => {
+                    type_ref(inner, if position == Position::Parameter { Position::Borrowed } else { Position::Nested })
+                }
             };
         }
         Type::Tuple(tuple) if tuple.elems.is_empty() => return Ok(TypeRef::Unit),
@@ -611,7 +696,10 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             .collect())
     };
     let argument = |index: usize| -> Result<&Type> {
-        arguments()?.get(index).copied().ok_or_else(|| at(codes::NO_FORM, format!("`{written}` needs its type arguments")))
+        arguments()?
+            .get(index)
+            .copied()
+            .ok_or_else(|| at(codes::NO_FORM, format!("`{written}` needs its type arguments")))
     };
     let name = last.ident.to_string();
     let rex = segments.len() == 2 && segments[0] == "rex";
@@ -619,7 +707,8 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     // A type a parameter must borrow, written owned.
     let owned_parameter = |borrowed: &str| -> Result<()> {
         if position == Position::Parameter {
-            return Err(at(codes::BORROWING, format!("a parameter takes `{written}` borrowed")).help(format!("write `{borrowed}`")));
+            return Err(at(codes::BORROWING, format!("a parameter takes `{written}` borrowed"))
+                .help(format!("write `{borrowed}`")));
         }
         Ok(())
     };
@@ -628,7 +717,8 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             TypeRef::Scalar(scalar_name(&name))
         }
         "usize" | "isize" | "char" | "i128" | "u128" if bare => {
-            return Err(at(codes::NO_FORM, format!("`{name}` has no Kotlin, Swift or JavaScript form")).help("use a fixed-width integer or a String"))
+            return Err(at(codes::NO_FORM, format!("`{name}` has no Kotlin, Swift or JavaScript form"))
+                .help("use a fixed-width integer or a String"))
         }
         "String" if bare => {
             owned_parameter("&str")?;
@@ -647,7 +737,8 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
         "ActivityId" if rex => TypeRef::Activity,
         "Option" if bare => {
             let inner = argument(0)?;
-            let inner_position = if position == Position::Parameter { Position::OptionalParameter } else { Position::Nested };
+            let inner_position =
+                if position == Position::Parameter { Position::OptionalParameter } else { Position::Nested };
             if let Type::Path(p) = inner {
                 if p.path.segments.last().is_some_and(|s| s.ident == "Closure" || s.ident == "AsyncClosure") {
                     return Err(at(codes::CLOSURE_POSITION, "a closure is never optional".into())
@@ -678,7 +769,9 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                 ));
             }
             let parameters = match argument(0)? {
-                Type::Tuple(tuple) => tuple.elems.iter().map(|t| type_ref(t, Position::Nested)).collect::<Result<Vec<_>>>()?,
+                Type::Tuple(tuple) => {
+                    tuple.elems.iter().map(|t| type_ref(t, Position::Nested)).collect::<Result<Vec<_>>>()?
+                }
                 other => {
                     return Err(Diagnostic::new(
                         codes::CLOSURE_POSITION,
@@ -688,7 +781,8 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                 }
             };
             if parameters.len() > MAX_ARGUMENTS {
-                return Err(at(codes::ARITY, format!("a closure takes at most {MAX_ARGUMENTS} arguments")).help("pass a record"));
+                return Err(at(codes::ARITY, format!("a closure takes at most {MAX_ARGUMENTS} arguments"))
+                    .help("pass a record"));
             }
             TypeRef::Closure {
                 parameters,
@@ -701,7 +795,12 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             return Err(at(codes::UNKNOWN_TYPE, format!("`{written}`: a declaration names a type without its path"))
                 .help("import it with `use` and write its name"))
         }
-        _ => return Err(at(codes::UNKNOWN_TYPE, format!("`{written}`: a generic type other than `Option`, `Vec` and `HashMap` has no form"))),
+        _ => {
+            return Err(at(
+                codes::UNKNOWN_TYPE,
+                format!("`{written}`: a generic type other than `Option`, `Vec` and `HashMap` has no form"),
+            ))
+        }
     })
 }
 

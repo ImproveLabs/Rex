@@ -117,7 +117,10 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
     let name = input.ident.to_string();
     let at = |span: proc_macro2::Span, message: String| Diagnostic::new(codes::TYPE_SHAPE, span, message);
     if !input.generics.params.is_empty() {
-        return Err(at(input.generics.span(), format!("{name} is generic: a declared type is the same in every build")));
+        return Err(at(
+            input.generics.span(),
+            format!("{name} is generic: a declared type is the same in every build"),
+        ));
     }
     let fields_of = |owner: &str, fields: &syn::FieldsNamed| -> Result<Vec<(String, Shape)>> {
         fields
@@ -125,7 +128,9 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
             .iter()
             .map(|field| {
                 let field_name = field.ident.as_ref().unwrap().to_string();
-                shape(&field.ty).map(|s| (field_name.clone(), s)).map_err(|e| prefixed(e, &format!("{owner}.{field_name}")))
+                shape(&field.ty)
+                    .map(|s| (field_name.clone(), s))
+                    .map_err(|e| prefixed(e, &format!("{owner}.{field_name}")))
             })
             .collect()
     };
@@ -142,7 +147,10 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
                     .help("derive `rex::Union` instead"));
             }
             if let Some(v) = data.variants.iter().find(|v| v.discriminant.is_some()) {
-                return Err(at(v.span(), format!("{name}::{}: an enum crosses by its variant's name, not a discriminant", v.ident)));
+                return Err(at(
+                    v.span(),
+                    format!("{name}::{}: an enum crosses by its variant's name, not a discriminant", v.ident),
+                ));
             }
             Ok(RustType::Enum { cases: data.variants.iter().map(|v| v.ident.to_string()).collect(), name })
         }

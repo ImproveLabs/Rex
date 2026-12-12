@@ -120,7 +120,10 @@ impl RustTypes {
 
     /// The types of a crate's declarations (`own`), which this crate writes, and those of the Rex crates it uses, each
     /// with the Kotlin package that crate writes them in.
-    pub fn from_declarations(own: &rex_decl::Declarations, used: &[(&rex_decl::Declarations, &str)]) -> Result<RustTypes, String> {
+    pub fn from_declarations(
+        own: &rex_decl::Declarations,
+        used: &[(&rex_decl::Declarations, &str)],
+    ) -> Result<RustTypes, String> {
         let mut types = own.types.clone();
         let mut docs = own.docs.clone();
         let mut elsewhere = vec![None; types.len()];

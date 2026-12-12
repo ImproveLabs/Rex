@@ -4,6 +4,7 @@ import RexCore
 
 @RexSpec(
   name: "MainThread",
+  implementation: MainThread.self,
   fingerprints: ["isMainThread": "2cd2611256a03739", "setTitle": "a3080d65aa0dd447", "currentTitle": "417bfa9a81eb6ae4", "titleLength": "285c0e4eb106eaa2", "peekTitle": "204ba11d407bb18c", "occupyCooperativePool": "15f1a05217a2ceea", "releaseCooperativePool": "321f7c4288706a27"],
   events: [],
   observed: [],

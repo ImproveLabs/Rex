@@ -4,6 +4,7 @@ import RexCore
 
 @RexSpec(
   name: "Shapes",
+  implementation: Shapes.self,
   fingerprints: ["describe": "146c1774ef09b4a6", "roundTrip": "661a9dfb255e59f5", "all": "132e57935761bb31", "first": "c94152bdc89f7318", "transform": "a913d9383301e1db", "later": "3df5e29cd0444e8d", "announce": "353797422da8c0c8", "drawn": "636bc73a9a806fc3"],
   events: ["drawn"],
   observed: [],

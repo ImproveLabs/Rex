@@ -610,17 +610,23 @@ rex-codegen explain  REX0210                                             print a
 
 ## 8. Diagnostics
 
-Errors are reported where the declaration is written, in `rustc`'s own form, because the macros raise them:
+Errors are reported where the declaration is written. A procedural macro cannot set rustc's error code on stable Rust,
+so the macros put the code first in the message and the help after it; rex-codegen prints the same error in rustc's
+form:
 
 ```text
-error[REX0210]: `Change` cannot be passed by JavaScript, so `apply` must be Rust-only
-  --> src/changes.rs:41:8
+error: [REX0203] a parameter takes `String` borrowed
+       = help: write `&str`
+  --> src/counter.rs:3:20
    |
-41 |     fn apply(&self, change: &Change);
-   |        ^^^^^ JavaScript can call this member
-   |
-   = note: case `Placed` carries an optional value, which JavaScript cannot tell from `Closed`
-   = help: add `#[rex(rust_only)]` to the member, or give `Placed` a non-optional value
+ 3 |     fn greet(&self, name: String);
+   |                           ^^^^^^
+```
+
+```text
+error[REX0203]: a parameter takes `String` borrowed
+  --> src/counter.rs:3:20
+   = help: write `&str`
 ```
 
 - Checks that need one declaration only run in the macro, so `cargo check` and the editor show them as typed.
@@ -833,7 +839,7 @@ abstract class CounterSpec : Module() {
 - `@RexSpec` marks a generated Spec; its `name` is the module's JavaScript and registry name. The implementing class
   is `@RexModule class X : XSpec()` and takes its name from the Spec.
 - `@RexPin.fingerprint` is the member's fingerprint (section 10.3): the FNV-1a 64 of its canonical text (`(i32,i32)->i32`;
-  for an event its payload's text, or `()`), as 16 lowercase hexadecimal digits. No Kotlin name and no shape enters
+  for an event its payload's text, or `()`; for a property's getter `()->T` and its setter `(T)->()`), as 16 lowercase hexadecimal digits. No Kotlin name and no shape enters
   it. The plugin stamps it into the member table as given; it computes no fingerprint of its own.
 - `@RexPin.shape` is the member's transport: `(` argument codes `)` result code, with an `a` in front for a suspend
   member. Arguments: `Z` Boolean, `I` Int, `J` Long, `F` Float, `D` Double, `b` the thread's buffer, `B` ByteArray,

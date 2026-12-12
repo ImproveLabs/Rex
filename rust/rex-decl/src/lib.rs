@@ -29,7 +29,8 @@ pub use error_codes::{read_error_codes, ErrorCode, ErrorCodesDecl};
 pub use module::{
     read_args, read_module, Arg, Classes, Member, MemberKind, ModuleDecl, Only, Parameter, TypeRef, MAX_ARGUMENTS,
 };
-pub use rust_module::{read_rust_module, RustFunction, RustModuleDecl, RustParameter};
+pub use rust_module::{read_rust_listener, ListenerDecl};
+pub use rust_module::{read_rust_module, read_rust_object, RustFunction, RustModuleDecl, RustParameter};
 pub use source_file::{read_file, read_source};
 pub use tagged_union::{read_union_tag, tagged_case_fields, UnionTag};
 pub use ty::Ty;

@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use proc_macro2::Span;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
-use syn::{FnArg, ImplItem, ImplItemFn, ItemImpl, Pat, PathArguments, Type, TypePath, Visibility};
+use syn::{FnArg, ImplItem, ItemImpl, Pat, PathArguments, Type, TypePath, Visibility};
 
 use crate::names::lower_camel;
 use crate::{codes, conditional_attribute, doc_text, Arg, Diagnostic, Result, TypeRef};
@@ -27,6 +27,8 @@ pub struct RustFunction {
     pub name: String,
     pub js_name: String,
     pub parameters: Vec<RustParameter>,
+    pub is_async: bool,
+    pub is_getter: bool,
     pub returns: TypeRef,
     /// The Rust result type, unwrapped from `Result<T, E>` and absent for an implicit unit result.
     pub return_ty: Option<Type>,
@@ -58,6 +60,14 @@ pub struct RustParameter {
 
 /// Reads the same impl and attribute arguments whether called from a macro or from source scanning.
 pub fn read_rust_module(item: &ItemImpl, args: &[Arg]) -> Result<RustModuleDecl> {
+    read_impl(item, args, false)
+}
+
+pub fn read_rust_object(item: &ItemImpl, args: &[Arg]) -> Result<RustModuleDecl> {
+    read_impl(item, args, true)
+}
+
+fn read_impl(item: &ItemImpl, args: &[Arg], object: bool) -> Result<RustModuleDecl> {
     let bad_impl = |span, message| {
         Diagnostic::new(codes::RUST_MODULE, span, message).help("annotate an inherent impl of a concrete named type")
     };
@@ -98,7 +108,12 @@ pub fn read_rust_module(item: &ItemImpl, args: &[Arg]) -> Result<RustModuleDecl>
             if !matches!(function.vis, Visibility::Public(_)) {
                 continue;
             }
-            let function = read_function(&name, function)?;
+            let function = read_function(
+                &name,
+                &function.sig,
+                &function.attrs,
+                if object { Receiver::Object } else { Receiver::Module },
+            )?;
             if !names.insert(function.js_name.clone()) {
                 return Err(Diagnostic::new(
                     codes::DUPLICATE_MEMBER,
@@ -122,20 +137,38 @@ pub fn read_rust_module(item: &ItemImpl, args: &[Arg]) -> Result<RustModuleDecl>
     read().map_err(|error: Diagnostic| error.within(name))
 }
 
-fn read_function(module: &str, item: &ImplItemFn) -> Result<RustFunction> {
-    let sig = &item.sig;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Receiver {
+    Module,
+    Object,
+    Listener,
+}
+
+pub(super) fn read_function(
+    module: &str,
+    sig: &syn::Signature,
+    attrs: &[syn::Attribute],
+    owner: Receiver,
+) -> Result<RustFunction> {
     let name = sig.ident.unraw().to_string();
     let read = || {
-        if let Some(attr) = conditional_attribute(&item.attrs) {
+        if let Some(attr) = conditional_attribute(attrs) {
             return Err(unconditional(attr));
         }
-        if let Some(receiver) = sig.receiver() {
-            return Err(Diagnostic::new(codes::RUST_FUNCTION, receiver.span(), "self receivers are not supported yet")
-                .help("export an associated function without `self`"));
+        let method = owner != Receiver::Module;
+        if method != sig.receiver().is_some_and(|r| matches!(r.kind, syn::ReceiverKind::Reference(_, _, None)))
+            || !method && sig.receiver().is_some()
+        {
+            return Err(Diagnostic::new(codes::RUST_FUNCTION, sig.span(), "invalid receiver for this Rust export")
+                .help(if method {
+                    "write an immutable &self receiver"
+                } else {
+                    "export an associated function without self"
+                }));
         }
-        if let Some(token) = sig.asyncness {
-            return Err(Diagnostic::new(codes::RUST_FUNCTION, token.span, "async functions are not supported yet")
-                .help("export a synchronous function"));
+        if owner == Receiver::Listener && sig.asyncness.is_some() {
+            return Err(Diagnostic::new(codes::RUST_FUNCTION, sig.span(), "a listener method is synchronous")
+                .help("remove async and queue asynchronous work separately"));
         }
         if let syn::Safety::Unsafe(token) = sig.safety {
             return Err(Diagnostic::new(codes::RUST_FUNCTION, token.span, "a Rust export must be safe")
@@ -149,15 +182,32 @@ fn read_function(module: &str, item: &ImplItemFn) -> Result<RustFunction> {
             return Err(Diagnostic::new(codes::RUST_FUNCTION, sig.span(), "a Rust export has a fixed Rust signature")
                 .help("remove the ABI and use a fixed list of parameters"));
         }
-        if let Some(attr) = item.attrs.iter().find(|attr| attr.path().is_ident("rex")) {
-            return Err(Diagnostic::new(codes::ATTRIBUTE, attr.span(), "Rust exports take no Rex member attributes")
-                .help("use an ordinary `pub fn` inside the module impl"));
+        let mut is_getter = false;
+        for attr in attrs.iter().filter(|attr| attr.path().is_ident("rex")) {
+            if owner != Receiver::Object || is_getter || !attr.parse_args::<syn::Ident>().is_ok_and(|arg| arg == "get")
+            {
+                return Err(Diagnostic::new(
+                    codes::ATTRIBUTE,
+                    attr.span(),
+                    "expected a single #[rex(get)] on an object getter",
+                )
+                .help("remove the attribute or declare a synchronous object getter"));
+            }
+            is_getter = true;
+        }
+        if owner == Receiver::Object && matches!(lower_camel(&name).as_str(), "dispose" | "constructor") {
+            return Err(Diagnostic::new(
+                codes::RESERVED_NAME,
+                sig.ident.span(),
+                "the object runtime reserves this member name",
+            )
+            .help("rename the method"));
         }
 
         let mut parameters = Vec::new();
         let mut names = BTreeSet::new();
         for input in &sig.inputs {
-            let FnArg::Typed(input) = input else { unreachable!("receiver already checked") };
+            let FnArg::Typed(input) = input else { continue };
             if let Some(attr) = conditional_attribute(&input.attrs) {
                 return Err(unconditional(attr));
             }
@@ -197,14 +247,30 @@ fn read_function(module: &str, item: &ImplItemFn) -> Result<RustFunction> {
             });
         }
         let (returns, return_ty, error) = return_type(&sig.output)?;
+        if is_getter
+            && (!parameters.is_empty() || sig.asyncness.is_some() || returns == TypeRef::Unit || error.is_some())
+        {
+            return Err(Diagnostic::new(
+                codes::PROPERTY_SHAPE,
+                sig.span(),
+                "an object getter is synchronous and takes no arguments beyond &self",
+            )
+            .help("return a value directly, or remove #[rex(get)] and use a method"));
+        }
+        if owner == Receiver::Listener && (returns != TypeRef::Unit || error.is_some()) {
+            return Err(Diagnostic::new(codes::RUST_FUNCTION, sig.output.span(), "a listener method returns nothing")
+                .help("remove the return type"));
+        }
         Ok(RustFunction {
             name: name.clone(),
             js_name: lower_camel(&name),
             parameters,
+            is_async: sig.asyncness.is_some(),
+            is_getter,
             returns,
             return_ty,
             error,
-            doc: doc_text(&item.attrs),
+            doc: doc_text(attrs),
             span: sig.ident.span(),
         })
     };

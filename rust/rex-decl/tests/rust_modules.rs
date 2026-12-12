@@ -55,8 +55,7 @@ fn finds_both_module_kinds_and_keeps_the_impl_signatures() {
 #[test]
 fn unsupported_signatures_name_the_export_and_the_fix() {
     for (signature, code, detail) in [
-        ("fn run(&self)", codes::RUST_FUNCTION, "self receivers are not supported yet"),
-        ("async fn run()", codes::RUST_FUNCTION, "async functions are not supported yet"),
+        ("fn run(&self)", codes::RUST_FUNCTION, "invalid receiver"),
         ("fn run<T>(value: T)", codes::RUST_FUNCTION, "never generic"),
         ("fn run(value: impl Copy)", codes::RUST_FUNCTION, "impl Trait"),
         ("fn run() -> impl Copy", codes::RUST_FUNCTION, "impl Trait"),

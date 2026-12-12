@@ -63,14 +63,35 @@ fn a_file_of_rust_declarations_becomes_kotlin() {
     assert!(many.contains("  OPEN_CONNECTION(\"openConnection\"),"), "{many}");
 }
 
+/// Kotlin has no unsigned integers that cross: `u8` and `u16` are an `Int` and `u32` a `Long`, which hold every value,
+/// with the range in the KDoc. The bindings check them against the Kotlin manifest as those, and the Swift as
+/// `UInt8`…`UInt32`.
+#[test]
+fn unsigned_integers_are_the_kotlin_integer_that_holds_them() {
+    let source = "/// Sizes.\npub struct Sizes { pub small: u8, pub medium: u16, /** Bytes. */ pub large: u32, pub maybe: Option<u16>, pub many: Vec<u32>, pub bytes: Vec<u8> }";
+    let kotlin = RustTypes::parse(source).unwrap().kotlin("p").unwrap();
+    assert!(
+        kotlin.contains(
+            "data class Sizes(\n  /** A `u8` in Rust: 0 to 255. Rust refuses another value (`ERR_REX_DECODE`). */\n  val small: Int,\n  \
+             /** A `u16` in Rust: 0 to 65535. Rust refuses another value (`ERR_REX_DECODE`). */\n  val medium: Int,\n  /**\n   * Bytes.\n   *\n   \
+             * A `u32` in Rust: 0 to 4294967295. Rust refuses another value (`ERR_REX_DECODE`).\n   */\n  val large: Long,\n  \
+             /** A `u16` in Rust: 0 to 65535. Rust refuses another value (`ERR_REX_DECODE`). */\n  val maybe: Int?,\n  \
+             /** A `u32` in Rust: 0 to 4294967295. Rust refuses another value (`ERR_REX_DECODE`). */\n  val many: List<Long>,\n  \
+             val bytes: ByteArray,\n)"
+        ),
+        "{kotlin}"
+    );
+}
+
 #[test]
 fn what_has_no_kotlin_form_is_an_error_naming_it() {
     let error = |source: &str| {
         RustTypes::parse(source).unwrap().kotlin("p").err().unwrap_or_else(|| panic!("no error for {source}"))
     };
     assert_eq!(
-        error("pub struct A { pub n: u32 }"),
-        "A.n: `u32` has no Kotlin form (Kotlin's integers that cross are signed): use i32 or i64"
+        error("pub struct A { pub n: u64 }"),
+        "A.n: `u64` has no Kotlin form: Kotlin's widest integer that crosses is Long (i64). Use i64, or a String for \
+         values past i64::MAX"
     );
     assert_eq!(
         error("pub struct A { pub at: rex::Date }"),

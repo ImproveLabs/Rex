@@ -392,7 +392,7 @@ impl<'a> Generator<'a> {
     /// imported: in Rust it is the variant's fields.
     fn use_declared(&self, out: &mut String) -> Result<Vec<String>, String> {
         let Some(declared) = self.declared else { return Ok(Vec::new()) };
-        let rust = declared.types.manifest();
+        let rust = [Platform::Apple, Platform::Android].map(|platform| declared.types.manifest_on(platform));
         let mut names = Vec::new();
         for name in declared.types.names() {
             let platforms: Vec<Platform> = [
@@ -409,8 +409,8 @@ impl<'a> Generator<'a> {
                 continue;
             }
             let ty = declared.types.named(&name);
-            let expected = canonical(&ty, &rust);
             for platform in platforms {
+                let expected = canonical(&ty, &rust[(platform == Platform::Android) as usize]);
                 let actual = canonical(&ty, self.by_platform[&platform]);
                 if actual != expected {
                     return Err(format!(

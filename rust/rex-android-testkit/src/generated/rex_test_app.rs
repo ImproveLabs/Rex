@@ -4,7 +4,7 @@
 
 // Declared in Rust: the bindings use them as they are.
 #[allow(unused_imports)]
-use crate::changes::{Change, WindowId, Consent, Prompt};
+use crate::changes::{Change, WindowId, Consent, Prompt, Sizes};
 #[allow(unused_imports)]
 use rex_shared_types::types::{Placement, Anchor};
 
@@ -394,6 +394,8 @@ rex::kotlin_native! {
         f_aim: rex::android::Function,
         f_place: rex::android::Function,
         f_reanchor: rex::android::Function,
+        f_sizes: rex::android::Function,
+        f_past_sizes: rex::android::Function,
         f_seen: rex::android::Function,
         get_last: rex::android::Function,
         set_last: rex::android::Function,
@@ -408,6 +410,8 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08"),
             (rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8"),
             (rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103"),
+            (rex::android::Kind::Function, "sizes", "(b)b#3321343c41f3920c"),
+            (rex::android::Kind::Function, "pastSizes", "()b#58a8afe15348555f"),
             (rex::android::Kind::Function, "seen", "()I#b6b685a084509a00"),
             (rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a"),
             (rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0"),
@@ -441,6 +445,8 @@ rex::kotlin_native! {
                     f_aim: module.bind(rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08")?,
                     f_place: module.bind(rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8")?,
                     f_reanchor: module.bind(rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103")?,
+                    f_sizes: module.bind(rex::android::Kind::Function, "sizes", "(b)b#3321343c41f3920c")?,
+                    f_past_sizes: module.bind(rex::android::Kind::Function, "pastSizes", "()b#58a8afe15348555f")?,
                     f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#b6b685a084509a00")?,
                     get_last: module.bind(rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a")?,
                     set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0")?,
@@ -483,6 +489,14 @@ rex::kotlin_mock! {
         /// `reanchor`.
         fn reanchor(&self, placement: &Placement, through: &rex::Closure<(Placement,), Anchor>) -> rex::Result<Placement> {
             Err(rex::mock::not_mocked(Changes::NAME, "reanchor"))
+        }
+        /// `sizes`.
+        fn sizes(&self, sizes: &Sizes) -> rex::Result<Sizes> {
+            Err(rex::mock::not_mocked(Changes::NAME, "sizes"))
+        }
+        /// `pastSizes`.
+        fn past_sizes(&self) -> rex::Result<Sizes> {
+            Err(rex::mock::not_mocked(Changes::NAME, "pastSizes"))
         }
         /// `seen`.
         fn seen(&self) -> rex::Result<i32> {
@@ -637,6 +651,28 @@ impl Changes {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "reanchor")?;
             return mock.reanchor(placement, through);
+        }
+    }
+
+    /// `sizes`.
+    pub fn sizes(&self, sizes: &Sizes) -> rex::Result<Sizes> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_sizes).arg(&sizes).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sizes")?;
+            return mock.sizes(sizes);
+        }
+    }
+
+    /// `pastSizes`.
+    pub fn past_sizes(&self) -> rex::Result<Sizes> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_past_sizes).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pastSizes")?;
+            return mock.past_sizes();
         }
     }
 

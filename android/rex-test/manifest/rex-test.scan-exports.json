@@ -835,6 +835,47 @@
             }
           },
           {
+            "name": "sizes",
+            "jsName": "sizes",
+            "async": false,
+            "parameters": [
+              {
+                "name": "sizes",
+                "type": {
+                  "kind": "ref",
+                  "name": "Sizes",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Sizes",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>})->Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>}",
+              "fingerprint": "3321343c41f3920c"
+            }
+          },
+          {
+            "name": "pastSizes",
+            "jsName": "pastSizes",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "ref",
+              "name": "Sizes",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "()b",
+              "signature": "()->Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>}",
+              "fingerprint": "58a8afe15348555f"
+            }
+          },
+          {
             "name": "seen",
             "jsName": "seen",
             "async": false,
@@ -3260,6 +3301,73 @@
                 "kind": "ref",
                 "name": "Consent",
                 "refKind": "union"
+              }
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Sizes",
+        "file": "rex.test.Sizes",
+        "properties": [
+          {
+            "name": "small",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "medium",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "large",
+            "type": {
+              "kind": "primitive",
+              "name": "Long"
+            },
+            "required": true
+          },
+          {
+            "name": "maybe",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "primitive",
+                "name": "Int"
+              }
+            },
+            "required": true
+          },
+          {
+            "name": "many",
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "primitive",
+                "name": "Long"
+              }
+            },
+            "required": true
+          },
+          {
+            "name": "named",
+            "type": {
+              "kind": "dictionary",
+              "key": {
+                "kind": "primitive",
+                "name": "String"
+              },
+              "value": {
+                "kind": "primitive",
+                "name": "Int"
               }
             },
             "required": true

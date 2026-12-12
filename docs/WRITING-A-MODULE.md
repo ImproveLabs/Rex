@@ -136,7 +136,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | Swift | Kotlin | Rust |
 | --- | --- | --- |
 | `Bool` | `Boolean` | `bool` |
-| `Int8`…`Int64`, `UInt8`…`UInt64` | (no 8/16-bit, no unsigned) | `i8`…`i64`, `u8`…`u64` |
+| `Int8`…`Int64`, `UInt8`…`UInt64` | (no 8/16-bit, no unsigned: see below) | `i8`…`i64`, `u8`…`u64` |
 | `Int32` | `Int` | `i32` |
 | `Int` | `Long` | `i64` |
 | `Float`, `Double` | `Float`, `Double` | `f32`, `f64` |
@@ -157,6 +157,14 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 Notes:
 
 - Rust keeps each platform's exact width: Swift `Int` and Kotlin `Long` are both `i64`.
+- Unsigned integers on Android: Kotlin's `UByte`, `UShort`, `UInt` and `ULong` don't cross (they are value classes),
+  and a `@Rex` member that takes or returns one, in a list, map or lambda too, is a compile error that names the
+  signed type to take instead (`REX_UNSIGNED_INTEGER`). Where Rust needs the value unsigned, declare the record or
+  union in Rust ("Types that Rust declares", section 12) with `u8`, `u16` or `u32` fields: the generated Kotlin
+  holds a `u8` or `u16` in an `Int` and a `u32` in a `Long`, which hold every value, with the range in the field's
+  KDoc, and Rust's codec refuses a value outside it from Kotlin or JavaScript with `ERR_REX_DECODE` ("256 is out
+  of range for a Rust u8"). A `u64` field has no Kotlin form and is an error at generation: use `i64`, or a
+  `String` past `i64::MAX`.
 - A Kotlin record field with a default crosses with a presence byte, so Rust sees it as `Option<T>`.
 - A union crosses as an `i32` case index, then the case's values. On Apple, mark the enum `@RexUnion`. A case is a
   tag (`case empty`), carries one value (`case circle(radius: Double)`), or carries two or more labeled values
@@ -747,8 +755,8 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
   `rex-codegen kotlin-types <types.rs> --kotlin <Types.kt> --package <package> --rust <out.rs> --path crate::types
   [--check]`. A record is an `@Record` data class, an enum an `Enumerable` enum crossing by the same raw names as
   Swift's cases (`OPEN_CONNECTION("openConnection")`), and a union an `@Union` sealed interface (a `@Tag` object, a
-  value class, or an `@Record` class named after the case). Kotlin has no unsigned integers, `rex::Url` or
-  `rex::Date` that cross, so those are errors naming the field. A union JavaScript can't tell the cases of apart
+  value class, or an `@Record` class named after the case). A `u8` or `u16` field is a Kotlin `Int` and a `u32` a
+  `Long` (section 4); a `u64`, `rex::Url` or `rex::Date` has no Kotlin form, so those are errors naming the field. A union JavaScript can't tell the cases of apart
   (a case whose single value is optional, or one an earlier case takes every value of: two cases carrying the same
   fields, two carrying an `i32` or the same record, a `String` before a tag, a case holding another union) is a
   `@RexUnion` instead, with a comment saying why and what to do. The comment is not an error: the members and events

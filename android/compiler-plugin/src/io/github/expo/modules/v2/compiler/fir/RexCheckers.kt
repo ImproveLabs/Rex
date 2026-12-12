@@ -92,11 +92,35 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
         return
       }
       for (type in types) {
+        val (unsigned, instead) = unsignedIn(type) ?: continue
+        reporter.reportOn(declaration.source, RexDiagnostics.REX_UNSIGNED_INTEGER, unsigned, instead, context)
+        return
+      }
+      for (type in types) {
         val reason = jsOnlyReason(type, session, direct.any { it === type }, refDirect.any { it === type }) ?: continue
         reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_WITH_JS_ONLY_TYPE, reason, context)
         return
       }
     }
+
+    /**
+     * The first of Kotlin's unsigned integers in [type] or its type arguments, and what to take instead; null when
+     * there is none. They are value classes, which the JVM passes as the signed type under a mangled member name.
+     */
+    fun unsignedIn(type: ConeKotlinType): Pair<String, String>? {
+      UNSIGNED[type.classId]?.let { instead -> return type.classId!!.shortClassName.asString() to instead }
+      for (argument in type.typeArguments) {
+        unsignedIn(argument.type ?: continue)?.let { return it }
+      }
+      return null
+    }
+
+    val UNSIGNED: Map<ClassId, String> = mapOf(
+      ClassId.topLevel(FqName("kotlin.UByte")) to "an Int, which holds every UByte",
+      ClassId.topLevel(FqName("kotlin.UShort")) to "an Int, which holds every UShort",
+      ClassId.topLevel(FqName("kotlin.UInt")) to "a Long, which holds every UInt",
+      ClassId.topLevel(FqName("kotlin.ULong")) to "a Long, or a String for values past Long.MAX_VALUE",
+    )
 
     /** Why [type], or a type nested in it, cannot cross to Rust; null when it can. */
     fun jsOnlyReason(type: ConeKotlinType, session: FirSession, direct: Boolean = false, refDirect: Boolean = false): String? {

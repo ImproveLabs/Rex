@@ -49,7 +49,7 @@ class JavaScriptAndRustTest {
   fun `a @RexUnion crosses Kotlin and Rust both ways, unions inside it too, and @RustOnly members stay out of JavaScript`() {
     val report = RustKit.changes(host)
     assertFalse("FAILED" in report, report)
-    assertEquals(28, report.lines().count { it.endsWith(": ok") }, report)
+    assertEquals(31, report.lines().count { it.endsWith(": ok") }, report)
     assertTrue("last cleared: Ok(None)" in report, report)
     assertTrue("subscribe_all heard: [Count(9)]" in report, report)
     runtime().use { js ->
@@ -57,6 +57,11 @@ class JavaScriptAndRustTest {
       // A type another crate declares, which JavaScript can pass: one Kotlin class for both modules that use it.
       assertEquals("7", js.text("expo.modules.Changes.place({ x: 1, y: 2, anchor: 7 }).anchor"))
       assertEquals("3", js.text("expo.modules.Placements.nudge({ x: 1, y: 2, anchor: 'room' }, 2).x"))
+      // Rust's u32 is a Long in Kotlin and a number in JavaScript, every value of it.
+      assertEquals(
+        "4294967295",
+        js.text("expo.modules.Changes.sizes({ small: 255, medium: 65535, large: 4294967295, maybe: null, many: [], named: {} }).large"),
+      )
       for (member in listOf("echo", "relay", "announce", "last")) {
         assertEquals("false", js.text("'$member' in expo.modules.Changes"), member)
       }

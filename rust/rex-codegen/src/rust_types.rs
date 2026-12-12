@@ -390,6 +390,25 @@ impl RustTypes {
         manifest
     }
 
+    /// The declarations as `platform`'s manifest describes them: on Android, where Kotlin has no unsigned integers,
+    /// a `u8` or `u16` is the `Int` and a `u32` the `Long` that the generated Kotlin holds it in.
+    pub(crate) fn manifest_on(&self, platform: Platform) -> Manifest {
+        let mut manifest = self.manifest();
+        if platform == Platform::Android {
+            fn widen(ty: &mut Ty) {
+                match ty {
+                    Ty::U8 | Ty::U16 => *ty = Ty::I32,
+                    Ty::U32 => *ty = Ty::I64,
+                    Ty::Optional(inner) | Ty::List(inner) | Ty::Map(inner) => widen(inner),
+                    _ => {}
+                }
+            }
+            manifest.records.iter_mut().flat_map(|r| &mut r.fields).for_each(|f| widen(&mut f.ty));
+            manifest.unions.iter_mut().flat_map(|u| &mut u.members).filter_map(|(_, ty)| ty.as_mut()).for_each(widen);
+        }
+        manifest
+    }
+
     /// The manifest type of a field shape.
     pub(crate) fn ty(&self, shape: &Shape) -> Ty {
         match shape {
@@ -692,7 +711,13 @@ impl RustTypes {
     fn kotlin_fields(&self, fields: &[(String, Shape)], owner: &str) -> Result<String, String> {
         let mut out = String::new();
         for (field, shape) in fields {
-            out.push_str(&kdoc(self.doc(&format!("{owner}.{field}")), "  "));
+            let doc = self.doc(&format!("{owner}.{field}"));
+            let doc = match (doc, unsigned_range(shape)) {
+                (doc, None) => doc.map(str::to_owned),
+                (None, Some(range)) => Some(range),
+                (Some(doc), Some(range)) => Some(format!("{doc}\n\n{range}")),
+            };
+            out.push_str(&kdoc(doc.as_deref(), "  "));
             let ty = self.kotlin_type(shape).map_err(|e| format!("{field}: {e}"))?;
             writeln!(out, "  val {}: {ty},", lower_camel(field)).unwrap();
         }
@@ -709,9 +734,14 @@ impl RustTypes {
                 "i64" => "Long",
                 "f32" => "Float",
                 "f64" => "Double",
+                // Kotlin's unsigned integers don't cross: the signed type that holds every value does, and Rust's
+                // codec refuses a value outside the range (`ERR_REX_DECODE`).
+                "u8" | "u16" => "Int",
+                "u32" => "Long",
                 unsigned => {
                     return Err(format!(
-                        "`{unsigned}` has no Kotlin form (Kotlin's integers that cross are signed): use i32 or i64"
+                        "`{unsigned}` has no Kotlin form: Kotlin's widest integer that crosses is Long (i64). Use i64, \
+                         or a String for values past i64::MAX"
                     ))
                 }
             }
@@ -1216,6 +1246,19 @@ fn swift_doc(doc: Option<&str>, indent: &str) -> String {
     doc.lines()
         .map(|line| if line.is_empty() { format!("{indent}///\n") } else { format!("{indent}/// {line}\n") })
         .collect()
+}
+
+/// What a Kotlin field of a Rust unsigned integer may hold (the integer alone, or in an optional, list or map), for
+/// its KDoc; `None` for any other field.
+fn unsigned_range(shape: &Shape) -> Option<String> {
+    let (rust, max) = match shape {
+        Shape::Scalar("u8") => ("u8", "255"),
+        Shape::Scalar("u16") => ("u16", "65535"),
+        Shape::Scalar("u32") => ("u32", "4294967295"),
+        Shape::Optional(inner) | Shape::Array(inner) | Shape::Dictionary(inner) => return unsigned_range(inner),
+        _ => return None,
+    };
+    Some(format!("A `{rust}` in Rust: 0 to {max}. Rust refuses another value (`ERR_REX_DECODE`)."))
 }
 
 /// A KDoc comment of `doc` at `indent`, ending in a newline; nothing without one.

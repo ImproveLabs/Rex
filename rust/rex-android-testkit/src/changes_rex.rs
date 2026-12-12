@@ -150,3 +150,27 @@ impl rex::Decode for Prompt {
         })
     }
 }
+
+impl rex::Encode for Sizes {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.small, out);
+        rex::Encode::encode(&self.medium, out);
+        rex::Encode::encode(&self.large, out);
+        rex::Encode::encode(&self.maybe, out);
+        rex::Encode::encode(&self.many, out);
+        rex::Encode::encode(&self.named, out);
+    }
+}
+
+impl rex::Decode for Sizes {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Sizes {
+            small: rex::Decode::decode(input)?,
+            medium: rex::Decode::decode(input)?,
+            large: rex::Decode::decode(input)?,
+            maybe: rex::Decode::decode(input)?,
+            many: rex::Decode::decode(input)?,
+            named: rex::Decode::decode(input)?,
+        })
+    }
+}

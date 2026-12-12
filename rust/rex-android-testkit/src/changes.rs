@@ -5,6 +5,7 @@
 //! `@RexUnion`, and the members and event that use it are `@RustOnly`.
 
 use rex_shared_types::types::{Anchor, Placement};
+use std::collections::HashMap;
 
 /// What happened to a window. Its doc comments carry over into the Kotlin.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +70,17 @@ pub struct Prompt {
     pub consent: Consent,
     pub previous: Option<Consent>,
     pub history: Vec<Consent>,
+}
+
+/// Unsigned integers, which Kotlin and JavaScript hold in an `Int` (`u8`, `u16`) or a `Long` (`u32`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sizes {
+    pub small: u8,
+    pub medium: u16,
+    pub large: u32,
+    pub maybe: Option<u16>,
+    pub many: Vec<u32>,
+    pub named: HashMap<String, u8>,
 }
 
 /// Rex: the `Changes` scenario. A `Change` crosses through each kind of member and back, every case once.
@@ -177,6 +189,26 @@ pub fn report(host: &rex::android::Host) -> String {
             == Some(&vec![Anchor::Room, Anchor::Window(7), Anchor::Hand { left: true, offset: 0.25 }]);
         let _ = writeln!(out, "anchors {anchors:?}: {}", if ok { "ok" } else { "FAILED" });
     }
+
+    // Unsigned integers in a Rust-declared record: every value crosses, and one past the range from Kotlin is refused.
+    for sizes in [
+        Sizes { small: 0, medium: 0, large: 0, maybe: None, many: vec![], named: HashMap::new() },
+        Sizes {
+            small: u8::MAX,
+            medium: u16::MAX,
+            large: u32::MAX,
+            maybe: Some(u16::MAX),
+            many: vec![0, u32::MAX],
+            named: HashMap::from([("top".to_owned(), u8::MAX)]),
+        },
+    ] {
+        let back = changes.sizes(&sizes);
+        let ok = back.as_ref().ok() == Some(&sizes);
+        let _ = writeln!(out, "sizes {sizes:?}: {}", if ok { "ok" } else { "FAILED" });
+    }
+    let past = changes.past_sizes().map_err(|e| (e.code, e.message));
+    let ok = past == Err(("ERR_REX_DECODE".to_owned(), "256 is out of range for a Rust u8".to_owned()));
+    let _ = writeln!(out, "past sizes {past:?}: {}", if ok { "ok" } else { "FAILED" });
 
     // Every event at once, through the events trait: one subscription, dropped once.
     struct Heard(Arc<Mutex<Vec<Change>>>);

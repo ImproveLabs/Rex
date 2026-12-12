@@ -60,6 +60,14 @@ class ChangesModule : Module() {
   fun reanchor(placement: Placement, through: (Placement) -> Anchor): Placement =
     placement.copy(anchor = through(placement))
 
+  /** A Rust-declared record of unsigned integers, which Kotlin holds in Int and Long fields. */
+  @Rex
+  fun sizes(sizes: Sizes): Sizes = sizes
+
+  /** A `u8` field Kotlin sets past 255: Rust refuses it. */
+  @Rex
+  fun pastSizes(): Sizes = Sizes(small = 256, medium = 0, large = 0, maybe = null, many = emptyList(), named = emptyMap())
+
   /** JavaScript still sees what is not `@RustOnly`. */
   @Rex
   fun seen(): Int = 1

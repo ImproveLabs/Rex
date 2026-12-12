@@ -264,6 +264,41 @@ impl rex::Decode for Prompt {
     }
 }
 
+/// Kotlin record `rex.test.Sizes`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Sizes {
+    pub small: i32,
+    pub medium: i32,
+    pub large: i64,
+    pub maybe: Option<i32>,
+    pub many: Vec<i64>,
+    pub named: std::collections::HashMap<String, i32>,
+}
+
+impl rex::Encode for Sizes {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.small, out);
+        rex::Encode::encode(&self.medium, out);
+        rex::Encode::encode(&self.large, out);
+        rex::Encode::encode(&self.maybe, out);
+        rex::Encode::encode(&self.many, out);
+        rex::Encode::encode(&self.named, out);
+    }
+}
+
+impl rex::Decode for Sizes {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Sizes {
+            small: rex::Decode::decode(input)?,
+            medium: rex::Decode::decode(input)?,
+            large: rex::Decode::decode(input)?,
+            maybe: rex::Decode::decode(input)?,
+            many: rex::Decode::decode(input)?,
+            named: rex::Decode::decode(input)?,
+        })
+    }
+}
+
 /// Kotlin record `rex.test.Tick`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Tick {
@@ -749,6 +784,8 @@ rex::kotlin_native! {
         f_aim: rex::android::Function,
         f_place: rex::android::Function,
         f_reanchor: rex::android::Function,
+        f_sizes: rex::android::Function,
+        f_past_sizes: rex::android::Function,
         f_seen: rex::android::Function,
         get_last: rex::android::Function,
         set_last: rex::android::Function,
@@ -763,6 +800,8 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08"),
             (rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8"),
             (rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103"),
+            (rex::android::Kind::Function, "sizes", "(b)b#3321343c41f3920c"),
+            (rex::android::Kind::Function, "pastSizes", "()b#58a8afe15348555f"),
             (rex::android::Kind::Function, "seen", "()I#b6b685a084509a00"),
             (rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a"),
             (rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0"),
@@ -796,6 +835,8 @@ rex::kotlin_native! {
                     f_aim: module.bind(rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08")?,
                     f_place: module.bind(rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8")?,
                     f_reanchor: module.bind(rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103")?,
+                    f_sizes: module.bind(rex::android::Kind::Function, "sizes", "(b)b#3321343c41f3920c")?,
+                    f_past_sizes: module.bind(rex::android::Kind::Function, "pastSizes", "()b#58a8afe15348555f")?,
                     f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#b6b685a084509a00")?,
                     get_last: module.bind(rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a")?,
                     set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0")?,
@@ -838,6 +879,14 @@ rex::kotlin_mock! {
         /// `reanchor`.
         fn reanchor(&self, placement: &Placement, through: &rex::Closure<(Placement,), Anchor>) -> rex::Result<Placement> {
             Err(rex::mock::not_mocked(Changes::NAME, "reanchor"))
+        }
+        /// `sizes`.
+        fn sizes(&self, sizes: &Sizes) -> rex::Result<Sizes> {
+            Err(rex::mock::not_mocked(Changes::NAME, "sizes"))
+        }
+        /// `pastSizes`.
+        fn past_sizes(&self) -> rex::Result<Sizes> {
+            Err(rex::mock::not_mocked(Changes::NAME, "pastSizes"))
         }
         /// `seen`.
         fn seen(&self) -> rex::Result<i32> {
@@ -992,6 +1041,28 @@ impl Changes {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "reanchor")?;
             return mock.reanchor(placement, through);
+        }
+    }
+
+    /// `sizes`.
+    pub fn sizes(&self, sizes: &Sizes) -> rex::Result<Sizes> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_sizes).arg(&sizes).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sizes")?;
+            return mock.sizes(sizes);
+        }
+    }
+
+    /// `pastSizes`.
+    pub fn past_sizes(&self) -> rex::Result<Sizes> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_past_sizes).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pastSizes")?;
+            return mock.past_sizes();
         }
     }
 

@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.compiler.fir.expoRendererMap
 import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies
 import org.jetbrains.kotlin.diagnostics.error0
 import org.jetbrains.kotlin.diagnostics.error1
+import org.jetbrains.kotlin.diagnostics.error2
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -21,6 +22,9 @@ object RexDiagnostics : ExpoDiagnosticsContainer() {
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
   val REX_RUST_ONLY_MISPLACED by error0<KtDeclaration>(
+    SourceElementPositioningStrategies.DECLARATION_NAME,
+  )
+  val REX_UNSIGNED_INTEGER by error2<KtDeclaration, String, String>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
 
@@ -53,6 +57,13 @@ object RexDiagnosticMessages : BaseDiagnosticRendererFactory() {
     put(
       RexDiagnostics.REX_RUST_ONLY_MISPLACED,
       "@RustOnly only applies to a @Rex member or an @Event of a @RexModule class",
+    )
+    put(
+      RexDiagnostics.REX_UNSIGNED_INTEGER,
+      "{0}, one of Kotlin's unsigned integers, does not cross to Rust - take {1}. Where Rust needs the value " +
+        "unsigned, declare the type in Rust with a u8, u16 or u32 field: rex-codegen gives Kotlin an Int or a Long for it",
+      CommonRenderers.STRING,
+      CommonRenderers.STRING,
     )
   }
 }

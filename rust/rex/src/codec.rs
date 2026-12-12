@@ -335,7 +335,40 @@ macro_rules! fixed {
     )*};
 }
 
-fixed!(i8, i16, u16, u32, u64);
+fixed!(i8, i16, u64);
+#[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
+fixed!(u16, u32);
+
+/// Unsigned integers on Android, where Kotlin has none that cross: a `u16` crosses as Kotlin's `Int` and a `u32` as
+/// its `Long` (as do `u8`, below), each holding every value of the type; rex-codegen gives a Rust-declared type's
+/// Kotlin those. A value outside the range, from Kotlin or JavaScript, fails to decode with `ERR_REX_DECODE`.
+#[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+macro_rules! widened {
+    ($($t:ty => $wide:ty),*) => {$(
+        impl Encode for $t {
+            #[inline]
+            fn encode(&self, out: &mut Writer) {
+                <$wide>::from(*self).encode(out)
+            }
+        }
+        impl Decode for $t {
+            #[inline]
+            fn decode(input: &mut Reader<'_>) -> Result<Self> {
+                unsigned(<$wide>::decode(input)?)
+            }
+        }
+    )*};
+}
+
+#[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+widened!(u16 => i32, u32 => i64);
+
+/// `wide` as the unsigned `T`, or `ERR_REX_DECODE` naming the value and the type.
+#[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+fn unsigned<T: TryFrom<W>, W: std::fmt::Display + Copy>(wide: W) -> Result<T> {
+    T::try_from(wide)
+        .map_err(|_| crate::Error::decode(format!("{wide} is out of range for a Rust {}", std::any::type_name::<T>())))
+}
 
 impl Encode for str {
     fn encode(&self, out: &mut Writer) {
@@ -415,10 +448,16 @@ impl<T: Decode> Decode for Vec<T> {
     }
 }
 
-/// A byte: in a list, Kotlin's `ByteArray` (an `i32` count, then the raw bytes).
+/// A byte: in a list, Kotlin's `ByteArray` (an `i32` count, then the raw bytes). On its own, Swift's `UInt8`, and on
+/// Android Kotlin's `Int`, which holds every `u8` (as `u16`, above).
 impl Encode for u8 {
+    #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
     fn encode(&self, out: &mut Writer) {
         out.put_bytes(&[*self]);
+    }
+    #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+    fn encode(&self, out: &mut Writer) {
+        i32::from(*self).encode(out)
     }
     fn encode_slice(items: &[Self], out: &mut Writer) {
         out.put_count(items.len());
@@ -427,8 +466,13 @@ impl Encode for u8 {
 }
 
 impl Decode for u8 {
+    #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
     fn decode(input: &mut Reader<'_>) -> Result<Self> {
         Ok(input.bytes(1)?[0])
+    }
+    #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+    fn decode(input: &mut Reader<'_>) -> Result<Self> {
+        unsigned(i32::decode(input)?)
     }
     fn decode_vec(input: &mut Reader<'_>) -> Result<Vec<Self>> {
         let count = input.count()?;
@@ -506,6 +550,37 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    /// On Android `u8` and `u16` cross as Kotlin's `Int` and `u32` as its `Long`: every value round-trips, and a wider
+    /// value from Kotlin is refused naming the type. A list of `u8` is still a `ByteArray`.
+    #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+    #[test]
+    fn unsigned_integers_cross_android_as_the_signed_type_that_holds_them() {
+        fn wire<T: Encode>(value: T) -> Vec<u8> {
+            let mut out = Writer::new();
+            value.encode(&mut out);
+            out.into_bytes()
+        }
+        assert_eq!(wire(u8::MAX), wire(255i32));
+        assert_eq!(wire(u16::MAX), wire(65_535i32));
+        assert_eq!(wire(u32::MAX), wire(4_294_967_295i64));
+        assert_eq!(decode_all::<u8>(&wire(255i32)).unwrap(), u8::MAX);
+        assert_eq!(decode_all::<u16>(&wire(65_535i32)).unwrap(), u16::MAX);
+        assert_eq!(decode_all::<u32>(&wire(4_294_967_295i64)).unwrap(), u32::MAX);
+        assert_eq!(decode_all::<Option<u16>>(&wire(Some(7u16))).unwrap(), Some(7));
+        let refused = decode_all::<u8>(&wire(256i32)).unwrap_err();
+        assert_eq!(
+            (refused.code.as_str(), refused.message.as_str()),
+            ("ERR_REX_DECODE", "256 is out of range for a Rust u8")
+        );
+        assert_eq!(decode_all::<u16>(&wire(-1i32)).unwrap_err().message, "-1 is out of range for a Rust u16");
+        assert_eq!(
+            decode_all::<u32>(&wire(1i64 << 32)).unwrap_err().message,
+            "4294967296 is out of range for a Rust u32"
+        );
+        assert_eq!(wire(vec![1u8, 2]), wire(&[1u8, 2][..]), "a list of u8 is still its bytes");
+        assert_eq!(wire(vec![1u8, 2]).len(), 4 + 2);
+    }
+
     #[test]
     fn primitives_cross_as_slots_and_other_types_do_not() {
         fn slot<T: Encode + Decode + PartialEq + std::fmt::Debug>(value: T) -> i64 {
@@ -551,7 +626,10 @@ mod tests {
         assert_eq!(round_trip(true), vec![1]);
         assert_eq!(round_trip(2.0f64), 2.0f64.to_le_bytes().to_vec());
         assert_eq!(round_trip(-2i8), vec![0xfe]);
+        #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
         assert_eq!(round_trip(0x0102u16), vec![2, 1]);
+        #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+        assert_eq!(round_trip(0x0102u16), vec![2, 1, 0, 0], "Kotlin's Int");
         assert_eq!(round_trip(u64::MAX), vec![0xff; 8]);
     }
 

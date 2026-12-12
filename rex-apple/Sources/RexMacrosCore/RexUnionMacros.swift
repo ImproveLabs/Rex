@@ -152,9 +152,8 @@ private func validUnion(_ declaration: some DeclGroupSyntax, in context: some Ma
   return issues.isEmpty ? model : nil
 }
 
-/// The layout, and the encoding of each case: its index, then its values in order.
+/// The encoding of each case: its index, then its values in order.
 func rexUnionMembers(_ union: RexUnionModel) -> [DeclSyntax] {
-  let nested = union.cases.flatMap(\.values).map { " + _rexLayoutOf((\($0.type)).self)" }.joined()
   var encodes: [String] = []
   var decodes: [String] = []
   for (index, unionCase) in union.cases.enumerated() {
@@ -173,11 +172,6 @@ func rexUnionMembers(_ union: RexUnionModel) -> [DeclSyntax] {
   decodes.append("case let other:\n  throw RexDecodeError.invalid(\"\\(other) is not a case index of \(union.name)\")")
   let decodeBody = "switch try reader.readFixed(Int32.self) {\n\(decodes.joined(separator: "\n"))\n}"
   return [
-    """
-    nonisolated public static var _rexLayout: [String] {
-      [\(literal: layout(of: union))]\(raw: nested)
-    }
-    """,
     """
     nonisolated public func rexEncode(into writer: inout RexWriter) {
       \(raw: encodeBody)

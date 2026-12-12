@@ -66,8 +66,7 @@ public macro Rex(_ arguments: Any...) = #externalMacro(module: "RexMacros", type
   named(_PropNames),
   named(decode),
   named(encode),
-  named(rexEncode),
-  named(_rexLayout)
+  named(rexEncode)
 )
 @attached(extension, conformances: Record, RexEncodable, RexDecodable, Sendable)
 public macro RexRecord() = #externalMacro(module: "RexMacros", type: "RexExpoRecordMacro")
@@ -82,8 +81,7 @@ public macro RexRecord() = #externalMacro(module: "RexMacros", type: "RexExpoRec
   named(`as`),
   named(_payloadTypeName),
   named(init),
-  named(rexEncode),
-  named(_rexLayout)
+  named(rexEncode)
 )
 @attached(extension, conformances: JavaScriptDecodable, JavaScriptEncodable, RexEncodable, RexDecodable, Sendable)
 public macro RexUnion() = #externalMacro(module: "RexMacros", type: "RexExpoUnionMacro")
@@ -117,7 +115,7 @@ public macro RexModule() = #externalMacro(module: "RexMacros", type: "RexModuleM
 @attached(peer)
 public macro Rex(_ arguments: Any...) = #externalMacro(module: "RexMacros", type: "RexMemberMacro")
 
-@attached(member, names: named(init), named(rexEncode), named(_rexLayout))
+@attached(member, names: named(init), named(rexEncode))
 // spike/node-host: the implementation adds the Node half's conformance (RexNodeMacros.swift).
 @attached(
   extension,
@@ -129,7 +127,7 @@ public macro RexRecord() = #externalMacro(module: "RexMacros", type: "RexNodeRec
 /// An enum whose cases may carry values, crossing to Rust as an Int32 case index, then the case's values: a tag carries
 /// none, `case circle(Double)` its one value, `case segment(from: Point, to: Point)` its labeled values as a record's
 /// fields. Bun and Node can't pass one yet (`ERR_REX_NOT_ON_NODE`).
-@attached(member, names: named(init), named(rexEncode), named(_rexLayout))
+@attached(member, names: named(init), named(rexEncode))
 @attached(
   extension,
   conformances: RexEncodable, RexDecodable, Sendable, RexNodeRepresentable,

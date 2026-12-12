@@ -1,6 +1,6 @@
 // The runtime of the Node half (spike/node-host). A library whose modules are built with RexNodeAPI is
 // itself a Node-API add-on: `require("libX.dylib")` (or the same file named `X.node`) runs
-// `napi_register_module_v1` below, whose `module(className, signature?)` finds the function
+// `napi_register_module_v1` below, whose `module(className)` finds the function
 // `@RexModule` generated for that class (`rex_node_<Class>_definition`, see RexNodeMacros.swift in
 // RexMacrosCore) and builds the module's JavaScript object from it: one Node-API function per member,
 // each converting its arguments by their static Swift types (Values.swift), calling the member, and
@@ -185,18 +185,21 @@ public struct RexNodeEvent: Sendable {
 public final class RexNodeDefinition: Sendable {
   let name: String
   let className: String
-  let signature: String
+  let fingerprints: [[String]]
   let dispatcher: RexEventDispatcher
   let events: [RexNodeEvent]
   let members: [MemberBox]
 
   public init(
-    name: String, className: String, vtable: UnsafeRawPointer, dispatcher: RexEventDispatcher,
+    name: String, className: String, vtable: RexVTable, dispatcher: RexEventDispatcher,
     events: [RexNodeEvent], members: [RexNodeMember]
   ) {
     self.name = name
     self.className = className
-    self.signature = String(cString: vtable.assumingMemoryBound(to: rex_vtable.self).pointee.signature)
+    self.fingerprints = vtable.members.map { member in
+      let hex = String(member.fingerprint, radix: 16)
+      return [member.name, String(member.kind), String(repeating: "0", count: 16 - hex.count) + hex]
+    }
     self.dispatcher = dispatcher
     self.events = events
     self.members = members.map { MemberBox($0, module: name) }
@@ -776,30 +779,25 @@ nonisolated(unsafe) private let ownImage: UnsafeMutableRawPointer? = {
   return dlopen(path, RTLD_NOW | RTLD_NOLOAD)
 }()
 
-/// `module(className, signature?)`: the descriptor of a module of this library, `{ name, className,
-/// object, events, subscribe }`; the same one on every call. With a signature (the manifest's, or
-/// one a generated loader embeds), Rex's drift check runs against the module's own.
+/// `module(className)`: the descriptor of a module of this library, `{ name, className,
+/// object, events, subscribe, fingerprints }`; the same one on every call.
 private let moduleExport: napi_callback = { env, info in
   guard let env else { return nil }
   return withArguments(env, info) { values, _ -> OpaquePointer? in
     do throws(RexNodeError) {
-      guard values.count >= 1 else { throw RexNodeError(.type, code: "ERR_INVALID_ARGS_NUMBER", "module(className, signature?)") }
+      guard values.count >= 1 else { throw RexNodeError(.type, code: "ERR_INVALID_ARGS_NUMBER", "module(className)") }
       let className = try String._rexNodeDecode(values[0]!, env)
-      let expected = values.count > 1 ? try String?._rexNodeDecode(values[1]!, env) : nil
       let host = host(env)
       guard let symbol = dlsym(ownImage, "rex_node_\(className)_definition") else {
         throw RexNodeError(.type, code: "ERR_REX_NO_MODULE", "this library has no Rex module class \(className) with a Node half (rex_node_\(className)_definition)")
       }
       let make = unsafeBitCast(symbol, to: (@convention(c) () -> UnsafeRawPointer).self)
       let definition = Unmanaged<RexNodeDefinition>.fromOpaque(make()).takeUnretainedValue()
-      if let expected, expected != definition.signature {
-        throw RexNodeError(.type, code: "ERR_REX_DRIFT", "Rex module '\(definition.name)': \(signatureDifference(expected: expected, actual: definition.signature))")
-      }
       if let cached = host.descriptors[className] { return try dereference(env, cached) }
       let descriptor = try newObject(env)
       try set(env, descriptor, "name", try string(env, definition.name))
       try set(env, descriptor, "className", try string(env, definition.className))
-      try set(env, descriptor, "signature", try string(env, definition.signature))
+      try set(env, descriptor, "fingerprints", try definition.fingerprints._rexNodeEncode(env))
       try set(env, descriptor, "object", try moduleObject(env, definition))
       try set(env, descriptor, "events", try definition.events.map(\.name)._rexNodeEncode(env))
       try set(env, descriptor, "subscribe", try function(env, "subscribe", subscribe, Unmanaged.passUnretained(definition).toOpaque()))
@@ -807,30 +805,11 @@ private let moduleExport: napi_callback = { env, info in
       return descriptor
     } catch {
       if error.kind != .pending {
-        let message = error.code == "ERR_REX_DRIFT" ? error.message : error.description
-        napi_throw(env, makeError(env, nil, code: error.code, message: message))
+        napi_throw(env, makeError(env, nil, code: error.code, message: error.description))
       }
       return nil
     }
   }
-}
-
-/// Names the first member that differs, as Rex's Rust crate does.
-func signatureDifference(expected: String, actual: String) -> String {
-  let expectedParts = expected.split(separator: ";", omittingEmptySubsequences: false)
-  let actualParts = actual.split(separator: ";", omittingEmptySubsequences: false)
-  for index in 0..<max(expectedParts.count, actualParts.count) {
-    let e = index < expectedParts.count ? expectedParts[index] : nil
-    let a = index < actualParts.count ? actualParts[index] : nil
-    switch (e, a) {
-    case let (e?, a?) where e == a: continue
-    case let (e?, a?): return "the Swift member '\(a)' differs from '\(e)', which the manifest describes; rebuild the manifest"
-    case let (e?, nil): return "the Swift module has no member '\(e)'; rebuild the manifest"
-    case let (nil, a?): return "the Swift module has a member '\(a)' that the manifest lacks; rebuild the manifest"
-    case (nil, nil): break
-    }
-  }
-  return "the signatures differ"
 }
 
 private func moduleObject(_ env: OpaquePointer, _ definition: RexNodeDefinition) throws(RexNodeError) -> OpaquePointer {

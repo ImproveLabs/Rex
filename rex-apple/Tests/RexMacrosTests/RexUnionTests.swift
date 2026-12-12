@@ -38,7 +38,6 @@ struct RexUnionTests {
     )
     #expect(rex.diagnostics.isEmpty, "\(rex.diagnostics)")
     let expected = [
-      #"["union Shape{empty|circle:Double|segment(from:Point,to:Point)}"] + _rexLayoutOf((Double).self) + _rexLayoutOf((Point).self) + _rexLayoutOf((Point).self)"#,
       "case .empty:\n      writer.writeFixed(Int32(0))",
       "case .circle(let v0):\n      writer.writeFixed(Int32(1))\n      v0.rexEncode(into: &writer)",
       "case .segment(let v0, let v1):\n      writer.writeFixed(Int32(2))\n      v0.rexEncode(into: &writer)\n      v1.rexEncode(into: &writer)",
@@ -87,19 +86,5 @@ struct RexUnionTests {
     #expect(rex.diagnostics.contains { $0.contains("@RexUnion case 'object' can't carry a SharedRef") }, "\(rex.diagnostics)")
     // No conformance piles "does not conform" on top of the errors.
     #expect(!rex.source.contains("RexEncodable"))
-  }
-
-  @Test
-  func `The scanner's layout is the macro's`() throws {
-    let model = RexUnionModel(
-      name: "Shape",
-      cases: [
-        .init(name: "empty", values: []),
-        .init(name: "circle", values: [.init(label: "radius", type: "Double")]),
-        .init(name: "segment", values: [.init(label: "from", type: "Point"), .init(label: "to", type: "Point")]),
-      ]
-    )
-    #expect(layout(of: model) == "union Shape{empty|circle:Double|segment(from:Point,to:Point)}")
-    #expect(model.cases.map(\.recordName) == [nil, nil, "Segment"])
   }
 }

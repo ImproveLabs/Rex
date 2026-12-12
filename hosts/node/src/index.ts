@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { moduleContract, nodeModules, readManifest, type MemberFingerprint, type ModuleContract } from "./manifest.ts";
 
 /** What an async member accepts after its declared parameters. */
 export interface RexCallOptions {
@@ -42,9 +43,9 @@ export interface RexLibrary {
 }
 
 export interface LoadOptions {
-  /** Without a manifest: the classes to load, each with the signature to check, or null. */
-  classes?: Record<string, string | null>;
-  /** The manifest: a path, a file URL or the parsed object. Default: the library's path with `.rex.json` for its extension. */
+  /** The class contracts embedded by rex-node-types. */
+  classes?: Record<string, ModuleContract>;
+  /** The manifest: a path, a file URL or the parsed object. Default: `rex.json` beside the library. */
   manifest?: string | URL | object;
 }
 
@@ -62,6 +63,7 @@ interface ModuleDescriptor {
   className: string;
   object: object;
   events: string[];
+  fingerprints: MemberFingerprint[];
   subscribe(eventName: string, target: object): number;
 }
 
@@ -75,7 +77,7 @@ interface NativeHost {
 
 /** A library with a Node half, opened as an add-on. */
 interface NodeHalf extends NativeHost {
-  module(className: string, signature?: string | null): ModuleDescriptor;
+  module(className: string): ModuleDescriptor;
 }
 
 type OnAbort = (signal: AbortSignal, cancel: (reason: unknown) => void) => () => void;
@@ -193,7 +195,7 @@ function decorate(descriptor: ModuleDescriptor, native: NativeHost): RexModule {
     // Expo's module object is an EventEmitter, so these names are taken; a member by the same name would
     // be lost (the native object makes its members unconfigurable), so say which.
     if (Object.hasOwn(object, name)) {
-      throw Object.assign(new TypeError(`Rex module '${descriptor.name}': its member '${name}' has the name of an EventEmitter method; rename it in Swift (@Rex("…"))`), { code: "ERR_REX_RESERVED_NAME" });
+      throw Object.assign(new TypeError(`Rex module '${descriptor.name}': its member '${name}' has the name of an EventEmitter method; rename it in the Rust declaration`), { code: "ERR_REX_RESERVED_NAME" });
     }
     Object.defineProperty(object, name, { value, enumerable: false, writable: false, configurable: false });
   }
@@ -205,14 +207,16 @@ function decorate(descriptor: ModuleDescriptor, native: NativeHost): RexModule {
 
 const libraries = new Map<string, RexLibrary>();
 
-function manifestText(library: string, manifest: LoadOptions["manifest"]): string {
-  if (manifest !== undefined && typeof manifest === "object" && !(manifest instanceof URL)) return JSON.stringify(manifest);
-  const path = manifest === undefined ? library.replace(/\.(dylib|so|bundle)$/, "") + ".rex.json" : toPath(manifest);
+function manifestOf(library: string, manifest: LoadOptions["manifest"]): unknown {
+  if (manifest !== undefined && typeof manifest === "object" && !(manifest instanceof URL)) return manifest;
+  const path = manifest === undefined ? join(dirname(library), "rex.json") : toPath(manifest);
+  let source: string;
   try {
-    return readFileSync(path, "utf8");
+    source = readFileSync(path, "utf8");
   } catch (error) {
     throw Object.assign(new Error(`rex-node: can't read the Rex manifest ${path}: ${(error as Error).message}`), { code: "ERR_REX_NO_MANIFEST" });
   }
+  return JSON.parse(source);
 }
 
 /**
@@ -229,12 +233,17 @@ export function loadRexLibrary(library: string | URL, options: LoadOptions = {})
   }
   const cached = libraries.get(path);
   if (cached) return cached;
-  const modules: Record<string, RexModule> = {};
+  const modules: Record<string, RexModule> = Object.create(null);
   const native = openNodeHalf(path);
-  for (const [className, signature] of Object.entries(options.classes ?? classesOf(path, options.manifest))) {
-    const descriptor = native.module(className, signature);
-    modules[descriptor.name] = decorate(descriptor, native);
-  }
+  const classes = options.classes ?? Object.fromEntries(
+    nodeModules(readManifest(manifestOf(path, options.manifest))).map((module) => [module.swift, moduleContract(module)]),
+  );
+  const descriptors = Object.entries(classes).map(([className, contract]) => {
+    const descriptor = native.module(className);
+    checkContract(contract, descriptor);
+    return descriptor;
+  });
+  for (const descriptor of descriptors) modules[descriptor.name] = decorate(descriptor, native);
   const loaded: RexLibrary = {
     path,
     modules: Object.freeze(modules),
@@ -248,11 +257,23 @@ export function loadRexLibrary(library: string | URL, options: LoadOptions = {})
   return loaded;
 }
 
-/** The classes of a library and their signatures, from its manifest. */
-function classesOf(path: string, manifest: LoadOptions["manifest"]): Record<string, string> {
-  // Expo's scan-exports with Rex's `rex` blocks, as rex-apple-scan writes it.
-  const parsed = JSON.parse(manifestText(path, manifest)) as { exports?: { modules?: { name: string; rex?: { signature?: string } }[] } };
-  return Object.fromEntries((parsed.exports?.modules ?? []).filter((m) => m.rex?.signature).map((m) => [m.name, m.rex!.signature!]));
+function checkContract(expected: ModuleContract, actual: ModuleDescriptor): void {
+  const drift = (message: string) => Object.assign(
+    new Error(`Rex module '${expected.name}': ${message}; regenerate the manifest and rebuild the library`),
+    { code: "ERR_REX_DRIFT" },
+  );
+  if (expected.name !== actual.name) throw drift(`the library exports it as '${actual.name}'`);
+  const members = new Map(actual.fingerprints.map(([name, kind, fingerprint]) => [name, { kind, fingerprint }]));
+  for (const [name, kind, fingerprint] of expected.fingerprints) {
+    const member = members.get(name);
+    if (!member) throw drift(`the Swift module has no member '${name}'`);
+    if (member.kind !== kind || member.fingerprint !== fingerprint) {
+      throw drift(`the Swift member '${name}' differs from the manifest`);
+    }
+    members.delete(name);
+  }
+  const extra = members.keys().next();
+  if (!extra.done) throw drift(`the Swift module has a member '${extra.value}' that the manifest lacks`);
 }
 
 /** Opens a library with a Node half as the add-on it is (any file name: `process.dlopen`, not `require`). */

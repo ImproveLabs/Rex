@@ -1,13 +1,13 @@
 # @improvelabs/rex
 
-Rex for Bun and Node: loads a Swift `@RexModule` library through the Node-API half that `@RexModule` generates, and
-calls its `@Rex` members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later. Not
+Rex for Bun and Node: loads a Swift `@RexModule` library through the Node-API half that `@RexSpec` generates, and
+calls its declared members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later. Not
 published to npm yet.
 
 ```ts
 import { loadRexLibrary } from "@improvelabs/rex";
 
-const library = loadRexLibrary("./libClipboardModules.dylib"); // reads libClipboardModules.rex.json beside it
+const library = loadRexLibrary("./libClipboardModules.dylib"); // reads rex.json beside it
 const clipboard = library.module<ClipboardModule>("Clipboard");
 clipboard.addListener("changed", (change) => console.log(change.text));
 await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
@@ -16,7 +16,7 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 ## How it works
 
 A Swift target that defines the `REX_NODE` compilation condition, depends on `RexNodeAPI` and imports it in its
-module files gets a Node half from `@RexModule` (see [docs/WRITING-A-MODULE.md](../../docs/WRITING-A-MODULE.md),
+module files gets a Node half from `@RexSpec` (see [docs/WRITING-A-MODULE.md](../../docs/WRITING-A-MODULE.md),
 section 13):
 
 - one Node-API function per `@Rex` member, converting each argument by the parameter's static Swift type, as Expo's
@@ -24,7 +24,7 @@ section 13):
 - for each `@RexRecord`, conversions to and from a plain object;
 - `napi_register_module_v1` (from `RexNodeAPI`), which makes the library its own add-on.
 
-This package opens the library with `process.dlopen`, checks each module against the manifest's signatures (the drift
+This package opens the library with `process.dlopen`, checks each module’s vtable fingerprints against the manifest (the drift
 check names the member that changed), and gives each module object Expo's listener surface: `addListener` (returning
 a subscription with `remove()`), `removeListener`, `removeAllListeners`, `listenerCount` and `emit`. A `@Rex` member
 with one of those names fails the load with `ERR_REX_RESERVED_NAME`.
@@ -36,13 +36,13 @@ contains node-swift's `CNodeAPI` resolves.
 
 | | |
 | --- | --- |
-| `loadRexLibrary(path, { manifest?, classes? })` | Opens a library and returns `{ path, modules, module<T>(name) }`. `manifest` is a path, a file URL or the parsed object; the default is the library's path with `.rex.json`. `classes` (class name → signature, or `null`) replaces the manifest. Loading the same file again returns the same object; libraries are never unloaded. |
+| `loadRexLibrary(path, { manifest?, classes? })` | Opens a library and returns `{ path, modules, module<T>(name) }`. `manifest` is a path, a file URL or the parsed object; the default is `rex.json` beside the library, copied from the Rust crate’s `generated/rex.json`. Generated loaders pass the checked module contracts through `classes`. Loading the same file again returns the same object; libraries are never unloaded. |
 | `requireRexModule<T>(name)` | A module of any library loaded so far, as Expo's `requireNativeModule`. |
 | `hostStats()` | Pending calls, live subscriptions and event-loop references, summed over all loaded libraries. |
 | `packageRoot(import.meta.url)` | The nearest directory with a `package.json`, for generated loaders. |
 
 Load errors carry a `code`: `ERR_REX_LIBRARY_NOT_FOUND`, `ERR_REX_NO_NODE_HALF` (the library was not built with
-`RexNodeAPI`), `ERR_REX_NO_MANIFEST`, `ERR_REX_NO_MODULE`, `ERR_REX_RESERVED_NAME`.
+`RexNodeAPI`), `ERR_REX_NO_MANIFEST`, `ERR_REX_NO_MODULE`, `ERR_REX_DRIFT`, `ERR_REX_RESERVED_NAME`.
 
 ## How values cross
 
@@ -103,14 +103,14 @@ main run loop or pump the main queue (`bench/pump.ts` does it through `bun:ffi`)
 
 ## Typed loaders
 
-`rex-node-types <manifest> --out <file.ts> --library <path> [--relative package|module|import] [--runtime <specifier>]`
+`rex-node-types generated/rex.json --out <file.ts> --library <path> [--relative package|module|import] [--runtime <specifier>]`
 writes:
 
 - the record interfaces (as returned, and `…Input` as passed);
 - the enum unions;
 - an events map;
-- one `XModule extends RexModule<Events>` interface per module, with the Swift signatures in JSDoc;
-- a lazy loader (`loadX()`) that embeds each class and its signature, so it needs no manifest at run time.
+- one `XModule extends RexModule<Events>` interface per module;
+- a lazy loader (`loadX()`) that embeds each class and its vtable fingerprints, so it needs no manifest at run time.
 
 `--relative package` (the default) resolves the library path from the package root, `--relative module` from the
 generated file. With `--relative import`, `--library` is a module specifier: the loader imports its default export (a
@@ -122,7 +122,7 @@ asset's location decides where the file goes. Declare the specifier's type for T
 
 ```sh
 bun install
-bun scripts/fixtures.ts                 # builds the test libraries and their manifests into __tests__/fixtures/
+bun scripts/fixtures.ts                 # builds the test libraries and copies their manifests into __tests__/fixtures/
 bun run test                            # Bun and Node
 bun bench/_rex-bench.ts --build --runs 3 # the Node half against a NodeSwift add-on with the same Swift bodies
 ```

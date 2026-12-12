@@ -155,26 +155,11 @@ public enum RexDecodeError: Error, Sendable, CustomStringConvertible {
   }
 }
 
-/// The layouts that a type's encoding depends on (its own, and those of the types inside it), which the signature of a
-/// module includes, so Rust's check at bind finds a changed field of a record or a changed case of an enum. A scalar has
-/// none. `@RexRecord` and `RexEnum` supply them.
-public protocol _RexLayout {
-  static var _rexLayout: [String] { get }
-}
-
-extension _RexLayout {
-  public static var _rexLayout: [String] { [] }
-}
-
-/// The layouts of a type, or none for a type that doesn't cross to Rust.
-public func _rexLayoutOf<T: _RexLayout>(_ type: T.Type) -> [String] { T._rexLayout }
-public func _rexLayoutOf<T: ~Copyable>(_ type: T.Type) -> [String] { [] }
-
-public protocol RexEncodable: _RexLayout {
+public protocol RexEncodable {
   func rexEncode(into writer: inout RexWriter)
 }
 
-public protocol RexDecodable: _RexLayout {
+public protocol RexDecodable {
   init(rexFrom reader: inout RexReader) throws(RexDecodeError)
 }
 
@@ -351,22 +336,6 @@ extension Date: RexCodable {
 
 // MARK: - Containers
 
-extension Optional: _RexLayout where Wrapped: _RexLayout {
-  public static var _rexLayout: [String] { Wrapped._rexLayout }
-}
-
-extension Array: _RexLayout where Element: _RexLayout {
-  public static var _rexLayout: [String] { Element._rexLayout }
-}
-
-extension Set: _RexLayout where Element: _RexLayout {
-  public static var _rexLayout: [String] { Element._rexLayout }
-}
-
-extension Dictionary: _RexLayout where Key == String, Value: _RexLayout {
-  public static var _rexLayout: [String] { Value._rexLayout }
-}
-
 extension Optional: RexEncodable where Wrapped: RexEncodable {
   @inlinable
   public func rexEncode(into writer: inout RexWriter) {
@@ -456,11 +425,6 @@ public protocol RexEnum: RexCodable, RawRepresentable, CaseIterable, RexNodeRepr
 #endif
 
 extension RexEnum {
-  /// `enum Name:Raw{raw|raw}`: the raw values in declaration order, which are what crosses.
-  public static var _rexLayout: [String] {
-    ["enum \(Self.self):\(RawValue.self){" + allCases.map { "\($0.rawValue)" }.joined(separator: "|") + "}"]
-  }
-
   public func rexEncode(into writer: inout RexWriter) {
     rawValue.rexEncode(into: &writer)
   }

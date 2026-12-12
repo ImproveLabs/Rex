@@ -82,7 +82,7 @@ mod mocked {
 mod apple {
     use super::*;
     use rex::apple::{MemberEntry, RexBuf, VTable};
-    use std::ffi::{c_char, c_void};
+    use std::ffi::c_void;
     use std::sync::atomic::{AtomicI32, Ordering};
 
     extern "C" {
@@ -156,7 +156,6 @@ mod apple {
         Box::leak(Box::new(VTable {
             abi_version: 2,
             count: N as u32,
-            signature: c"".as_ptr() as *const c_char,
             instance,
             members: members.as_ptr(),
         }))

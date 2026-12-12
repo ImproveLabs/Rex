@@ -11,15 +11,15 @@ import { generate } from "../src/typegen.ts";
 import { loadEverything, loadCounter, type Shape } from "./generated/fixture.ts";
 
 const root = join(import.meta.dirname, "..");
-const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}.rex.json`), "utf8"));
+const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}/rex.json`), "utf8"));
 
 export const cases: Record<string, () => unknown | Promise<unknown>> = {
-  "the checked-in fixture types match the generator, and embed the signatures instead of a manifest": () => {
+  "the checked-in fixture types match the generator, and embed the fingerprints instead of a manifest": () => {
     const fresh = generate({
-      manifest: manifest("libRexNodeFixture"),
-      library: { path: "../fixtures/libRexNodeFixture.dylib", base: "module" },
+      manifest: manifest("RexNodeFixture"),
+      library: { path: "../fixtures/RexNodeFixture/libRexNodeFixture.dylib", base: "module" },
       runtime: "../../src/index.ts",
-      source: "libRexNodeFixture.rex.json",
+      source: "rex.json",
     });
     assert.equal(fresh, readFileSync(join(root, "__tests__/generated/fixture.ts"), "utf8"));
     assert.match(fresh, /classes: \{/);
@@ -35,7 +35,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
   },
 
   "Clipboard's manifest generates, with package-relative paths for a host's resolver": () => {
-    const source = generate({ manifest: manifest("libRexAppleFixture"), library: { path: "js/native/libRexAppleFixture.dylib", base: "package" } });
+    const source = generate({ manifest: manifest("RexAppleFixture"), library: { path: "js/native/libRexAppleFixture.dylib", base: "package" } });
     assert.match(source, /export interface ClipboardModule extends RexModule<ClipboardEvents>/);
     assert.match(source, /changed: \(event: ClipboardChange\) => void;/);
     assert.match(source, /cleared: \(\) => void;/);
@@ -48,11 +48,11 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
   "with an import location, the loader opens the path the imported module exports": async () => {
     const directory = mkdtempSync(join(tmpdir(), "rex-typegen-import-"));
     try {
-      const library = join(root, "__tests__/fixtures/libRexNodeFixture.dylib");
+      const library = join(root, "__tests__/fixtures/RexNodeFixture/libRexNodeFixture.dylib");
       // What a bundler's asset import resolves to: a module whose default export is the file's location.
       writeFileSync(join(directory, "library.ts"), `export default ${JSON.stringify(pathToFileURL(library).href)};\n`);
       const source = generate({
-        manifest: manifest("libRexNodeFixture"),
+        manifest: manifest("RexNodeFixture"),
         library: { path: "./library.ts", base: "import" },
         runtime: pathToFileURL(join(root, "src/index.ts")).href,
       });

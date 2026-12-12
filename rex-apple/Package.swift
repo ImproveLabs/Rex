@@ -29,7 +29,6 @@ let package = Package(
   products: [
     .library(name: "RexCore", targets: ["RexCore"]),
     .library(name: "RexAppleFixture", type: .dynamic, targets: ["RexAppleFixture"]),
-    .executable(name: "rex-apple-scan", targets: ["RexAppleScan"]),
     // The Node half. A module library that depends on it is a Node-API add-on.
     .library(name: "RexNodeAPI", targets: ["RexNodeAPI"]),
   ],
@@ -51,7 +50,6 @@ let package = Package(
     ),
     .target(name: "RexCoreC"),
     .target(name: "RexCore", dependencies: ["RexCoreC", "RexMacros"]),
-    .executableTarget(name: "RexAppleScan", dependencies: ["RexMacrosCore"] + swiftSyntax),
     // A module that the Rust end-to-end tests call (`rust/rex-apple-fixture`).
     .target(
       name: "RexAppleFixture",

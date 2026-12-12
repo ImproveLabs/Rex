@@ -110,13 +110,7 @@ public struct RexRecordMacro: MemberMacro, ExtensionMacro {
 func rexRecordMembers(_ record: RexRecordModel) -> [DeclSyntax] {
   let encodes = record.fields.map { "self.\($0.name).rexEncode(into: &writer)" }.joined(separator: "\n")
   let decodes = record.fields.map { "self.\($0.name) = try _rexDecode(&reader)" }.joined(separator: "\n")
-  let nested = record.fields.map { " + _rexLayoutOf((\($0.type)).self)" }.joined()
   return [
-    """
-    nonisolated public static var _rexLayout: [String] {
-      [\(literal: layout(of: record))]\(raw: nested)
-    }
-    """,
     """
     nonisolated public func rexEncode(into writer: inout RexWriter) {
       \(raw: encodes)

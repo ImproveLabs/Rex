@@ -169,20 +169,10 @@ public final class RexVTable: @unchecked Sendable {
     }
   }
 
-  /// The signature of the members and events, then the layout of each record and enum they use, sorted: `;layout record
-  /// Name{field:Type,...}` and `;layout enum Name:Raw{raw|...}`. The scanner writes the same for the Bun and Node host
-  /// (`fullSignature`).
-  public static func fullSignature(_ signature: StaticString, _ layouts: [[String]]) -> String {
-    let unique = Set(layouts.joined()).sorted()
-    return ([signature.description] + unique.map { "layout \($0)" }).joined(separator: ";")
-  }
-
   public let table: UnsafeMutablePointer<rex_vtable>
   public let members: [Member]
 
   public init(
-    signature: StaticString,
-    layouts: [[String]] = [],
     instance: @convention(c) () -> UnsafeRawPointer?,
     members: [Member]
   ) {
@@ -204,7 +194,6 @@ public final class RexVTable: @unchecked Sendable {
       to: rex_vtable(
         abi_version: UInt32(REX_VTABLE_ABI_VERSION),
         count: UInt32(members.count),
-        signature: UnsafePointer(strdup(RexVTable.fullSignature(signature, layouts))!),
         instance: instance,
         members: UnsafePointer(storage)
       )
@@ -439,7 +428,7 @@ public struct _RexUnchecked<Value>: @unchecked Sendable {
 
 /// An async member's platform-object result leaves its task in the box (Expo's `SharedRef` isn't `Sendable`), encoded
 /// as the value itself.
-extension _RexUnchecked: _RexLayout, RexEncodable where Value: RexEncodable {
+extension _RexUnchecked: RexEncodable where Value: RexEncodable {
   @inlinable
   public func rexEncode(into writer: inout RexWriter) {
     value.rexEncode(into: &writer)

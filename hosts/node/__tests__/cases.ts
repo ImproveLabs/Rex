@@ -1,16 +1,16 @@
 // The host's test cases, shared by the `bun test` runner (host.test.ts) and Node's test runner
 // (host.node-test.ts). Each case throws on failure. Fixtures: `bun scripts/fixtures.ts`.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { hostStats, loadRexLibrary, requireRexModule } from "../src/index.ts";
 
 const fixtures = join(import.meta.dirname, "fixtures");
-const nodeFixture = join(fixtures, "libRexNodeFixture.dylib");
+const nodeFixture = join(fixtures, "RexNodeFixture/libRexNodeFixture.dylib");
 // rex-apple's Rust end-to-end fixture, built again with its Node half (fixture/, target RexAppleFixtureNode).
-const appleFixture = join(fixtures, "libRexAppleFixture.dylib");
+const appleFixture = join(fixtures, "RexAppleFixture/libRexAppleFixture.dylib");
 
 // biome-ignore lint: module objects are typed by generated declarations elsewhere; here, loosely.
 type Any = any;
@@ -348,27 +348,30 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
 
   "a stale manifest: the drift check names the member and nothing crashes": () => {
     const directory = mkdtempSync(join(tmpdir(), "rex-node-drift-"));
-    const copy = join(directory, "libRexNodeFixture.dylib");
-    copyFileSync(nodeFixture, copy);
-    const pristine = readFileSync(nodeFixture.replace(".dylib", ".rex.json"), "utf8");
-    const manifest = JSON.parse(pristine);
-    const module = manifest.exports.modules.find((m: Any) => m.name === "Everything");
-    module.rex.signature = module.rex.signature.replace("add(a:Int,b:Int) throws->Int[direct]", "add(a:Int,b:Int,c:Int) throws->Int[direct]");
-    writeFileSync(join(directory, "libRexNodeFixture.rex.json"), JSON.stringify(manifest));
-    const error = thrown(() => loadRexLibrary(copy));
-    assert.equal(error.code, "ERR_REX_DRIFT");
-    assert.match(error.message, /Rex module 'Everything': the Swift member 'add\(a:Int,b:Int\) throws->Int\[direct\]' differs from 'add\(a:Int,b:Int,c:Int\) throws->Int\[direct\]'/);
-    // A record layout that changed, and a library that is not a Rex library.
-    const layout = JSON.parse(pristine);
-    const original = layout.exports.modules.find((m: Any) => m.name === "Everything");
-    original.rex.signature = original.rex.signature.replace("layout record Point{x:Double,y:Double}", "layout record Point{x:Double,y:Double,z:Double}");
-    writeFileSync(join(directory, "libRexNodeFixture.rex.json"), JSON.stringify(layout));
-    const copy2 = join(directory, "libRexNodeFixture2.dylib");
-    copyFileSync(nodeFixture, copy2);
-    assert.match(thrown(() => loadRexLibrary(copy2, { manifest: layout })).message, /layout record Point/);
-    assert.equal(thrown(() => loadRexLibrary(join(directory, "missing.dylib"), { manifest: {} })).code, "ERR_REX_LIBRARY_NOT_FOUND");
-    // The fixture still works.
-    assert.equal(everything().add(1, 2), 3);
+    try {
+      const copy = join(directory, "libRexNodeFixture.dylib");
+      copyFileSync(nodeFixture, copy);
+      const pristine = readFileSync(join(dirname(nodeFixture), "rex.json"), "utf8");
+      const manifest = JSON.parse(pristine);
+      const module = manifest.modules.find((m: Any) => m.name === "Everything");
+      module.members.find((m: Any) => m.name === "add").fingerprint = "0000000000000000";
+      writeFileSync(join(directory, "rex.json"), JSON.stringify(manifest));
+      const error = thrown(() => loadRexLibrary(copy));
+      assert.equal(error.code, "ERR_REX_DRIFT");
+      assert.match(error.message, /Rex module 'Everything': the Swift member 'add' differs/);
+
+      // Changing a nested record's layout changes the fingerprint of any member that uses it.
+      const layout = JSON.parse(pristine);
+      layout.modules.find((m: Any) => m.name === "Everything").members
+        .find((m: Any) => m.name === "round_trip").fingerprint = "0000000000000000";
+      assert.match(thrown(() => loadRexLibrary(copy, { manifest: layout })).message, /Swift member 'roundTrip' differs/);
+      const restored: Any = loadRexLibrary(copy, { manifest: JSON.parse(pristine) }).module("Everything");
+      assert.equal(restored.add(1, 2), 3);
+      assert.equal(thrown(() => loadRexLibrary(join(directory, "missing.dylib"), { manifest: {} })).code, "ERR_REX_LIBRARY_NOT_FOUND");
+      assert.equal(everything().add(1, 2), 3);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   },
 
   "100k mixed calls with no growth in memory": async () => {

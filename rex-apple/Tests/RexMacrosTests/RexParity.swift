@@ -80,7 +80,7 @@ func expand(_ source: String, specs: [String: MacroSpec]) -> Expansion {
 }
 
 /// The names of the members that the Rex half adds to a module.
-let rexMemberNames: Set<String> = ["_rexLayout", "_rexName", "_rexEvents", "_rexVTable", "_rexAttach", "_RexExpoModule", "_rexCreate", "_rexConnect"]
+let rexMemberNames: Set<String> = ["_rexName", "_rexEvents", "_rexVTable", "_rexAttach", "_RexExpoModule", "_rexCreate", "_rexConnect"]
 
 /// Removes the Rex half from an expansion, leaving what Expo's macros produced, with blank lines and
 /// trailing spaces normalized.

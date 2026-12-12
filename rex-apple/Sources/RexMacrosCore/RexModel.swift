@@ -2,22 +2,9 @@ import SwiftDiagnostics
 import SwiftSyntax
 import SwiftSyntaxBuilder
 
-// The Rust-facing description of a module, record or enum, read from the syntax tree. The macro
-// builds the vtable from it and the scanner (`rex-apple-scan`) writes it as the manifest that the
-// Rust code generator reads, so the two always agree on the order and shape of the entries. The
-// signature string goes into the vtable too, and Rust compares it with its own at registration.
+// Reads the Swift Spec requirements and codec declarations for the binding macros.
 
-public struct RexManifest: Codable, Sendable {
-  public var schemaVersion = 1
-  public var modules: [RexModuleModel] = []
-  public var records: [RexRecordModel] = []
-  public var enums: [RexEnumModel] = []
-  public var unions: [RexUnionModel] = []
-
-  public init() {}
-}
-
-public struct RexModuleModel: Codable, Sendable {
+public struct RexModuleModel: Sendable {
   /// The Swift class name, which names the vtable symbol: `rex_apple_<className>_vtable`.
   public var className: String
   /// The module name (`@RexModule("Name")`, else the class name), as in JavaScript.
@@ -26,12 +13,11 @@ public struct RexModuleModel: Codable, Sendable {
   public var events: [RexEventModel]
   /// The Spec protocol (`<Module>Spec`).
   public var spec: String
-  public var signature: String
   /// `rustOnlyModule: true`: JavaScript never sees the module.
   public var rustOnly: Bool
 }
 
-public enum RexABI: String, Codable, Sendable {
+public enum RexABI: String, Sendable {
   /// Scalars in and out as C values; synchronous, doesn't throw.
   case direct
   /// Arguments and result in encoded buffers; synchronous; may throw.
@@ -40,25 +26,24 @@ public enum RexABI: String, Codable, Sendable {
   case async
 }
 
-public struct RexParameterModel: Codable, Sendable {
+public struct RexParameterModel: Sendable {
   public var label: String?
   public var name: String
-  /// The type as written, or for a closure its normalized spelling (`(String,Int) async throws->String`), which the
-  /// signature uses so attributes such as `@escaping` and `@Sendable` don't count.
+  /// The type as written, with the closure spelling normalized separately.
   public var type: String
   /// A closure parameter: Rust passes a closure that Swift calls (`Callback` or `AsyncCallback` in Rust).
   public var closure: RexClosureModel? = nil
 }
 
 /// The type of a closure parameter of a `@Rex` member.
-public struct RexClosureModel: Codable, Sendable {
+public struct RexClosureModel: Sendable {
   public var parameters: [String]
   /// `nil` for a closure that returns nothing.
   public var returnType: String?
   public var isAsync: Bool
   public var isThrowing: Bool
 
-  /// The signature spelling: `(A,B) async throws->R`.
+  /// The normalized closure spelling: `(A,B) async throws->R`.
   public var normalized: String {
     "(" + parameters.joined(separator: ",") + ")" + (isAsync ? " async" : "") + (isThrowing ? " throws" : "") + "->"
       + (returnType ?? "()")
@@ -71,8 +56,8 @@ public struct RexClosureModel: Codable, Sendable {
   }
 }
 
-public struct RexMemberModel: Codable, Sendable {
-  public enum Kind: String, Codable, Sendable {
+public struct RexMemberModel: Sendable {
+  public enum Kind: String, Sendable {
     case function
     case getter
     /// A settable property's setter: one parameter, the new value. Its vtable name is `set:<name>`.
@@ -112,8 +97,7 @@ public struct RexMemberModel: Codable, Sendable {
   }
 }
 
-public struct RexEventModel: Codable, Sendable {
-  public var property: String
+public struct RexEventModel: Sendable {
   public var name: String
   /// `nil` for an event without a payload.
   public var payloadType: String?
@@ -124,8 +108,8 @@ public struct RexEventModel: Codable, Sendable {
   public var rustOnly: Bool = false
 }
 
-public struct RexRecordModel: Codable, Sendable {
-  public struct Field: Codable, Sendable {
+public struct RexRecordModel: Sendable {
+  public struct Field: Sendable {
     public var name: String
     public var type: String
     public var hasDefault: Bool
@@ -146,17 +130,10 @@ public struct RexRecordModel: Codable, Sendable {
   }
 }
 
-public struct RexEnumModel: Codable, Sendable {
-  public var name: String
-  public var rawType: String
-  public var cases: [String]
-  public var rawValues: [String]
-}
-
 /// A `@RexUnion` enum: a Swift enum whose cases may carry values, crossing as Android's `@Union` does (an Int32 case
 /// index, then the case's values).
-public struct RexUnionModel: Codable, Sendable {
-  public struct Value: Codable, Sendable {
+public struct RexUnionModel: Sendable {
+  public struct Value: Sendable {
     public var label: String?
     public var type: String
 
@@ -166,7 +143,7 @@ public struct RexUnionModel: Codable, Sendable {
     }
   }
 
-  public struct Case: Codable, Sendable {
+  public struct Case: Sendable {
     public var name: String
     /// None for a tag, one for a case that carries a value, two or more (all labeled) for a case that carries a
     /// record's worth of fields.
@@ -175,12 +152,6 @@ public struct RexUnionModel: Codable, Sendable {
     public init(name: String, values: [Value]) {
       self.name = name
       self.values = values
-    }
-
-    /// The record a case with two or more values carries, named after the case (`segment` -> `Segment`), as Android
-    /// names the record of a `data class` variant after the class.
-    public var recordName: String? {
-      values.count > 1 ? name.prefix(1).uppercased() + name.dropFirst() : nil
     }
   }
 
@@ -259,7 +230,6 @@ public struct RexModelReader {
         }
         events.append(
           RexEventModel(
-            property: name,
             name: name,
             payloadType: payload?.trimmedDescription,
             fingerprint: fingerprint(arguments, name, at: funcDecl.name),
@@ -279,17 +249,14 @@ public struct RexModelReader {
         members.append(member)
       }
     }
-    var model = RexModuleModel(
+    return RexModuleModel(
       className: arguments.implementation,
       name: arguments.name,
       members: members,
       events: events,
       spec: protocolDecl.name.text,
-      signature: "",
       rustOnly: arguments.rustOnlyModule
     )
-    model.signature = signature(of: model)
-    return model
   }
 
   private mutating func fingerprint(_ arguments: RexSpecArguments, _ key: String, at node: TokenSyntax) -> UInt64 {
@@ -546,100 +513,6 @@ func abi(parameters: [String], returnType: String?, isAsync: Bool, isolation: St
   return .buffer
 }
 
-/// The layout of a record, as its `_rexLayout` reports it: `record Name{field:Type,...}`.
-public func layout(of record: RexRecordModel) -> String {
-  "record \(record.name){" + record.fields.map { "\($0.name):\($0.type)" }.joined(separator: ",") + "}"
-}
-
-/// The layout of an enum, as `RexEnum._rexLayout` reports it: `enum Name:Raw{raw|...}`.
-public func layout(of enumModel: RexEnumModel) -> String {
-  "enum \(enumModel.name):\(enumModel.rawType){" + enumModel.rawValues.joined(separator: "|") + "}"
-}
-
-/// The layout of a union, as its `_rexLayout` reports it: `union Name{tag|case:Type|case(label:Type,...)}`. A case's
-/// one value is unlabeled in the layout (its label doesn't cross); the values of a record case keep their labels.
-public func layout(of union: RexUnionModel) -> String {
-  "union \(union.name){" + union.cases.map(caseLayout).joined(separator: "|") + "}"
-}
-
-func caseLayout(_ unionCase: RexUnionModel.Case) -> String {
-  switch unionCase.values.count {
-  case 0: return unionCase.name
-  case 1: return "\(unionCase.name):\(unionCase.values[0].type)"
-  default:
-    return unionCase.name + "(" + unionCase.values.map { "\($0.label ?? "_"):\($0.type)" }.joined(separator: ",") + ")"
-  }
-}
-
-/// The full signature of a module, as its vtable reports it: the members and events (`signature(of:)`), then the
-/// layout of each record and enum of the manifest that they use, directly or inside another, sorted.
-public func fullSignature(
-  of module: RexModuleModel,
-  records: [RexRecordModel],
-  enums: [RexEnumModel],
-  unions: [RexUnionModel] = []
-) -> String {
-  var layouts: Set<String> = []
-  var visited: Set<String> = []
-  func visit(_ type: String) {
-    for name in identifiers(in: type) where visited.insert(name).inserted {
-      if let record = records.first(where: { $0.name == name }) {
-        layouts.insert(layout(of: record))
-        record.fields.forEach { visit($0.type) }
-      } else if let enumModel = enums.first(where: { $0.name == name }) {
-        layouts.insert(layout(of: enumModel))
-      } else if let union = unions.first(where: { $0.name == name }) {
-        layouts.insert(layout(of: union))
-        union.cases.flatMap(\.values).forEach { visit($0.type) }
-      }
-    }
-  }
-  for member in module.members {
-    member.parameters.forEach { visit($0.type) }
-    member.returnType.map(visit)
-  }
-  module.events.compactMap(\.payloadType).forEach(visit)
-  return ([signature(of: module)] + layouts.sorted().map { "layout \($0)" }).joined(separator: ";")
-}
-
-private func identifiers(in type: String) -> [String] {
-  var names: [String] = []
-  var current = ""
-  for character in type {
-    if character.isLetter || character.isNumber || character == "_" {
-      current.append(character)
-    } else if !current.isEmpty {
-      names.append(current)
-      current = ""
-    }
-  }
-  if !current.isEmpty { names.append(current) }
-  return names
-}
-
-/// The signature string of a module, the same on both sides of the boundary.
-public func signature(of module: RexModuleModel) -> String {
-  var parts = ["rex1", module.name]
-  for member in module.members {
-    let parameters = member.parameters.map { "\($0.label ?? "_"):\($0.type)" }.joined(separator: ",")
-    let effects = (member.isAsync ? " async" : "") + (member.isThrowing ? " throws" : "")
-    let kind = (member.isolation.map { "@\($0) " } ?? "") + (member.kind == .getter ? "get " : member.kind == .setter ? "set " : "")
-    parts.append("\(kind)\(member.name)(\(parameters))\(effects)->\(member.returnType ?? "()")[\(member.abi.rawValue)]")
-  }
-  for event in module.events {
-    parts.append("event \(event.name)(\(event.payloadType ?? ""))")
-  }
-  return parts.joined(separator: ";")
-}
-
-func rexAttribute(of decl: some SyntaxProtocol) -> AttributeSyntax? {
-  attribute(named: "Rex", of: decl)
-}
-
-func jsAttribute(of decl: some SyntaxProtocol) -> AttributeSyntax? {
-  attribute(named: "JS", of: decl)
-}
-
 func attribute(named name: String, of decl: some SyntaxProtocol) -> AttributeSyntax? {
   guard let attributes = Syntax(decl).asProtocol(WithAttributesSyntax.self)?.attributes else {
     return nil
@@ -663,17 +536,6 @@ func memberName(_ decl: DeclSyntax) -> String? {
     return "init"
   }
   return nil
-}
-
-func stringArgument(of attribute: AttributeSyntax) -> String? {
-  guard case .argumentList(let arguments) = attribute.arguments,
-    let first = arguments.first, first.label == nil,
-    let literal = first.expression.as(StringLiteralExprSyntax.self),
-    let segment = literal.segments.first?.as(StringSegmentSyntax.self)
-  else {
-    return nil
-  }
-  return segment.content.text
 }
 
 func globalActorAttribute(of decl: DeclSyntax) -> AttributeSyntax? {
@@ -755,56 +617,6 @@ func containsClosure(_ type: TypeSyntax) -> Bool {
   return finder.found
 }
 
-/// The event of an `@Event` property, named as Expo names it (the `on` prefix stripped).
-func eventModel(_ varDecl: VariableDeclSyntax) -> RexEventModel? {
-  guard let attribute = attribute(named: "Event", of: varDecl),
-    let binding = varDecl.bindings.first,
-    let identifier = binding.pattern.as(IdentifierPatternSyntax.self)
-  else {
-    return nil
-  }
-  let payload = eventPayloadType(varDecl)?.trimmedDescription
-  let property = identifier.identifier.text
-  return RexEventModel(
-    property: property,
-    name: stringArgument(of: attribute) ?? defaultEventName(for: property),
-    payloadType: payload
-  )
-}
-
-/// The payload type of an `@Event` property (`(Payload) -> Void`), if it has one.
-func eventPayloadType(_ varDecl: VariableDeclSyntax) -> TypeSyntax? {
-  guard let binding = varDecl.bindings.first else { return nil }
-  var functionType = binding.typeAnnotation?.type.as(FunctionTypeSyntax.self)
-  if functionType == nil, let attributed = binding.typeAnnotation?.type.as(AttributedTypeSyntax.self) {
-    functionType = attributed.baseType.as(FunctionTypeSyntax.self)
-  }
-  return functionType?.parameters.first.map { parameter -> TypeSyntax in
-    if let attributed = parameter.type.as(AttributedTypeSyntax.self) {
-      return attributed.baseType
-    }
-    return parameter.type
-  }
-}
-
-/// Expo's default event name (`EventMacro.swift`, `defaultEventName(for:)`): `onStatusChange` →
-/// `statusChange`, `onURLChange` → `urlChange`, any other name as written.
-func defaultEventName(for swiftName: String) -> String {
-  guard swiftName.hasPrefix("on") else {
-    return swiftName
-  }
-  let rest = String(swiftName.dropFirst(2))
-  guard let first = rest.first, first.isUppercase else {
-    return swiftName
-  }
-  let runEnd = rest.firstIndex { !$0.isUppercase } ?? rest.endIndex
-  if rest[..<runEnd].count > 1 && runEnd != rest.endIndex {
-    let lastCapital = rest.index(before: runEnd)
-    return rest[..<lastCapital].lowercased() + rest[lastCapital...]
-  }
-  return rest[..<runEnd].lowercased() + rest[runEnd...]
-}
-
 // MARK: - Records and enums
 
 public func recordModel(_ structDecl: StructDeclSyntax) -> RexRecordModel {
@@ -831,33 +643,7 @@ public func recordModel(_ structDecl: StructDeclSyntax) -> RexRecordModel {
   return RexRecordModel(name: structDecl.name.text, fields: fields)
 }
 
-public func enumModel(_ enumDecl: EnumDeclSyntax) -> RexEnumModel? {
-  guard let inherited = enumDecl.inheritanceClause?.inheritedTypes.map({ $0.type.trimmedDescription }),
-    inherited.contains("RexEnum"), let rawType = inherited.first
-  else {
-    return nil
-  }
-  var cases: [String] = []
-  var rawValues: [String] = []
-  for item in enumDecl.memberBlock.members {
-    guard let caseDecl = item.decl.as(EnumCaseDeclSyntax.self) else { continue }
-    for element in caseDecl.elements {
-      cases.append(element.name.text)
-      if let literal = element.rawValue?.value.as(StringLiteralExprSyntax.self),
-        let segment = literal.segments.first?.as(StringSegmentSyntax.self)
-      {
-        rawValues.append(segment.content.text)
-      } else {
-        rawValues.append(element.name.text)
-      }
-    }
-  }
-  return RexEnumModel(name: enumDecl.name.text, rawType: rawType, cases: cases, rawValues: rawValues)
-}
-
-/// The stored properties of a record whose type isn't written out (`var focused = false`). Rust, the manifest and the
-/// Node half all need the type, and a macro sees only syntax, so such a field would silently not cross: `@RexRecord`
-/// and `rex-apple-scan` report each one as an error instead.
+/// The stored properties whose types `@RexRecord` needs to encode and decode but cannot infer from syntax.
 public func untypedRecordFields(_ structDecl: StructDeclSyntax) -> [(name: String, binding: PatternBindingSyntax)] {
   var untyped: [(name: String, binding: PatternBindingSyntax)] = []
   for item in structDecl.memberBlock.members {
@@ -879,11 +665,6 @@ public func untypedRecordFieldMessage(_ name: String, record: String) -> String 
 }
 
 // MARK: - Unions
-
-/// Whether an enum is marked `@RexUnion`.
-public func isRexUnion(_ enumDecl: EnumDeclSyntax) -> Bool {
-  attribute(named: "RexUnion", of: enumDecl) != nil
-}
 
 /// A `@RexUnion` that can't cross to Rust: the node, and why.
 public struct RexUnionIssue {

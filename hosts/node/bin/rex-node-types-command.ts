@@ -7,7 +7,7 @@ export const rexNodeTypesCommand = defineCommand({
     description: "Generate TypeScript types and a lazy loader for a Rex library from its manifest",
   },
   args: {
-    manifest: { type: "positional", required: true, description: "The manifest rex-apple-scan wrote (scan-exports JSON)" },
+    manifest: { type: "positional", required: true, description: "The generated/rex.json manifest from rex-codegen" },
     out: { type: "string", required: true, description: "The .ts file to write" },
     library: { type: "string", required: true, description: "Where the loader finds the library" },
     relative: {

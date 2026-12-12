@@ -52,7 +52,7 @@ struct RexNodeMacrosTests {
           RexNodeDefinition(
             name: GeometryModule._rexName,
             className: "GeometryModule",
-            vtable: GeometryModule._rexVTable.pointer,
+            vtable: GeometryModule._rexVTable,
             dispatcher: module._rexEvents,
             events: [.payload("tick", (Point).self), .bare("ping")],
             members: [

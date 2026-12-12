@@ -1,8 +1,8 @@
 //! The Apple backend: the generated Rust API of Swift `@RexModule` classes calls these.
 //!
 //! Each Swift module exports one C symbol, `rex_apple_<Class>_vtable`, returning a [`VTable`]: one C function pointer
-//! per `@Rex` member, in declaration order, and the module's signature string. The generated code binds the vtable
-//! once ([`Module::bind`]), which compares the signature with the one the code was generated from and names the first
+//! per callable member and a fingerprint per member or event. The generated code binds the vtable
+//! once ([`Module::bind`]), which checks the fingerprints from the declarations and names the first
 //! member that differs, so a stale binding fails at startup instead of calling a function with the wrong arguments.
 //!
 //! Values cross in Expo's binary format ([`crate::codec`]), except for members whose arguments and result are all
@@ -67,8 +67,6 @@ impl Drop for RexBuf {
 pub struct VTable {
     pub abi_version: u32,
     pub count: u32,
-    /// Interim, for the Bun and Node host; Rust reads the members.
-    pub signature: *const c_char,
     pub instance: extern "C" fn() -> *const c_void,
     pub members: *const MemberEntry,
 }

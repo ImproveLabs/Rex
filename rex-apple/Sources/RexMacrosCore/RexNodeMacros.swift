@@ -35,7 +35,7 @@ func rexNodeDefinition(of spec: RexSpec) -> DeclSyntax {
         RexNodeDefinition(
           name: \(raw: className)._rexName,
           className: \(literal: className),
-          vtable: \(raw: className)._rexVTable.pointer,
+          vtable: \(raw: className)._rexVTable,
           dispatcher: module._rexEvents,
           events: \(raw: eventsList),
           members: \(raw: membersList)

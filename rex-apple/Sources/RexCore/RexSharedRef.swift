@@ -21,7 +21,6 @@ open class SharedRef<RefType>: @unchecked Sendable {
 }
 #endif
 
-extension SharedRef: _RexLayout where RefType: AnyObject {}
 
 extension SharedRef: RexEncodable where RefType: AnyObject {
   /// The object's pointer: +0 into a lending writer (the caller keeps `self` for the call), +1 into a giving one.

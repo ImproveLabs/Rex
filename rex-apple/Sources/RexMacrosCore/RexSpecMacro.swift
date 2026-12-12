@@ -172,8 +172,6 @@ func rustHalf(of spec: RexSpec) -> DeclSyntax {
     /// The binding of `\(raw: model.spec)` for Rust (REX.md, Appendix B).
     nonisolated enum \(raw: spec.namespace) {
       static let vtable = RexVTable(
-        signature: \(literal: model.signature),
-        layouts: \(raw: layoutsList(of: model)),
         instance: { _rexInstancePointer(\(raw: className).self) },
         members: \(raw: entriesList)
       )
@@ -186,24 +184,6 @@ func rustHalf(of spec: RexSpec) -> DeclSyntax {
 private func hex(_ value: UInt64) -> String {
   let digits = String(value, radix: 16)
   return "0x" + String(repeating: "0", count: 16 - digits.count) + digits
-}
-
-/// The layouts of the records and enums that the members and events use, which RexCore adds to the signature.
-private func layoutsList(of model: RexModuleModel) -> String {
-  var types: [String] = []
-  for member in model.members {
-    // A closure parameter contributes the types of its own parameters and result.
-    let parameterTypes = member.parameters.flatMap { parameter in
-      parameter.closure.map { $0.parameters + [$0.returnType].compactMap { $0 } } ?? [parameter.type]
-    }
-    for type in parameterTypes + [member.returnType].compactMap({ $0 }) where !types.contains(type) {
-      types.append(type)
-    }
-  }
-  for type in model.events.compactMap(\.payloadType) where !types.contains(type) {
-    types.append(type)
-  }
-  return "[" + types.map { "_rexLayoutOf((\($0)).self)" }.joined(separator: ", ") + "]"
 }
 
 /// `m<index>`: calls the requirement on any implementation of the Spec. The thunk calls it with the concrete class, so

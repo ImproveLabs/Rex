@@ -8,20 +8,19 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
-const rexApple = join(root, "../../rex-apple");
+const rust = join(root, "../../rust");
 const out = join(root, "__tests__/fixtures");
-mkdirSync(out, { recursive: true });
-
-await $`swift build -c release --product rex-apple-scan`.cwd(rexApple);
 await $`swift build -c release`.cwd(join(root, "fixture"));
-const scan = join(rexApple, ".build/release/rex-apple-scan");
 const build = join(root, "fixture/.build/release");
 
-for (const [name, product, sources] of [
-  ["RexNodeFixture", "RexNodeFixture", join(root, "fixture/Sources/RexNodeFixture")],
-  ["RexAppleFixture", "RexAppleFixtureNode", join(rexApple, "Sources/RexAppleFixture")],
+for (const [name, product, crate] of [
+  ["RexNodeFixture", "RexNodeFixture", join(root, "fixture/rust")],
+  ["RexAppleFixture", "RexAppleFixtureNode", join(rust, "rex-apple-fixture")],
 ] as const) {
-  await $`cp ${join(build, `lib${product}.dylib`)} ${join(out, `lib${name}.dylib`)}`;
-  await Bun.write(join(out, `lib${name}.rex.json`), await $`${scan} ${sources}`.text());
+  const destination = join(out, name);
+  mkdirSync(destination, { recursive: true });
+  await $`cargo run -q -p rex-codegen --bin rex-codegen -- check --manifest-path ${join(crate, "Cargo.toml")}`.cwd(rust);
+  await $`cp ${join(build, `lib${product}.dylib`)} ${join(destination, `lib${name}.dylib`)}`;
+  await $`cp ${join(crate, "generated/rex.json")} ${join(destination, "rex.json")}`;
   console.log(`fixture ${name}`);
 }

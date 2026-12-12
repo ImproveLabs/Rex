@@ -71,9 +71,6 @@ typedef struct rex_member {
 typedef struct rex_vtable {
   uint32_t abi_version;
   uint32_t count;
-  /// The module's signature string, for the Bun and Node host's drift check (interim: it goes with the scanned
-  /// manifest).
-  const char *signature;
   /// Returns the module instance that the Rex registry owns, creating it on first use.
   const void *(*instance)(void);
   const rex_member *members;

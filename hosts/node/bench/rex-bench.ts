@@ -39,7 +39,7 @@ const format = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 10
 export async function rexBench(options: RexBenchOptions): Promise<number> {
   const nodeswift = join(here, "nodeswift/.build/release/libBenchNodeSwift.dylib");
   const rex = join(here, "rex/.build/release/libBenchRex.dylib");
-  const manifest = join(here, "rex/.build/release/BenchRex.rex.json");
+  const manifest = join(here, "rex/rust/generated/rex.json");
   if (options.build) {
     // The flags NodeSwift's builder passes.
     const napi = 8;
@@ -50,10 +50,7 @@ export async function rexBench(options: RexBenchOptions): Promise<number> {
     ];
     run("swift", ["build", "-c", "release", ...nodeswiftFlags], join(here, "nodeswift"));
     run("swift", ["build", "-c", "release"], join(here, "rex"));
-    run("swift", ["build", "-c", "release", "--product", "rex-apple-scan"], join(here, "rex"));
-    const scan = spawnSync(join(here, "rex/.build/release/rex-apple-scan"), [join(here, "rex/Sources/BenchRex")], { encoding: "utf8" });
-    if (scan.status !== 0) throw new Error(scan.stderr);
-    writeFileSync(manifest, scan.stdout);
+    run("cargo", ["run", "-q", "-p", "rex-codegen", "--bin", "rex-codegen", "--", "check", "--manifest-path", join(here, "rex/rust/Cargo.toml")], join(root, "../../rust"));
   }
   const collected = new Map<string, Map<string, { unit: string; values: number[] }>>();
   const columns: string[] = [];

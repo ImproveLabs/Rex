@@ -41,4 +41,24 @@
   const reason = await pending.catch(e => e);
   check(reason === 'outer reason' && reasonReads === 1 && !handler,
         'abort read reason reentrantly: ' + reason);
+
+  const define = Object.defineProperty;
+  Object.defineProperty = function (target, name, descriptor) {
+    check(name !== '', 'reentrant drift registration used an invalidated member name');
+    const result = define(target, name, descriptor);
+    if (name === 'firstMissing') {
+      m.__rexExpect({Item: Array.from({length: 100}, (_, i) => 'otherMissing' + i)});
+    }
+    return result;
+  };
+  try { m.__rexExpect({Item: ['firstMissing', 'secondMissing']}); }
+  finally { Object.defineProperty = define; }
+  for (const name of ['firstMissing', 'secondMissing', 'otherMissing99']) {
+    try { object[name]; }
+    catch (e) {
+      check(e.code === 'ERR_REX_DRIFT' && e.message.includes(name), 'wrong drift error');
+      continue;
+    }
+    throw Error('missing drift error for ' + name);
+  }
 })().then(() => finish(false), e => { log(String(e) + '\n' + e.stack); finish(true); });

@@ -20,13 +20,13 @@ case "${1:-desktop}" in
       flags+=(-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer)
     fi
     if [[ ! -d "$api/build/hermes-env-jsi" || ! -d "$api/build/hermes-env-libs" ]]; then
-      (cd "$root/android" && ./gradlew --max-workers=4 :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)
+      (cd "$root/android" && ./gradlew --max-workers=2 :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)
     fi
     if [[ ${1:-desktop} == allocations ]]; then
       flags+=(-DREX_CHECK_ALLOCATIONS AllocationCheck.cpp)
-      cargo build --release -j4 --locked --features allocation-check
+      cargo build --release -j2 --locked --features allocation-check
     else
-      cargo build --release -j4 --locked
+      cargo build --release -j2 --locked
     fi
     libs="$api/build/hermes-env-libs"
     clang++ "${flags[@]}" -I"$api/build/hermes-env-jsi" Runner.cpp "$out/Bridge.cpp" \
@@ -45,7 +45,7 @@ case "${1:-desktop}" in
     # Keep fbjni's unused libandroid dependency from bringing system libcrypto
     # and its conflicting sdallocx into this native-only process.
     "$bin/aarch64-linux-android26-clang" -shared -Wl,-soname,libandroid.so -x c /dev/null -o "$out/libandroid.so"
-    cargo build --release -j4 --locked --target aarch64-linux-android
+    cargo build --release -j2 --locked --target aarch64-linux-android
     "$bin/aarch64-linux-android26-clang++" "${flags[@]}" -I"$out/prefab/modules/jsi/include" \
       Runner.cpp "$out/Bridge.cpp" target/aarch64-linux-android/release/librex_js_tests.a \
       -Wl,--export-dynamic -L"$out" -lhermesvm -ljsi -ldl -llog -o "$out/rex"

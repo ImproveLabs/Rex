@@ -44,8 +44,12 @@ void Scope::expect(const Object& object) {
     auto& list = expected[type];
     for (size_t j = 0; j < members.size(rt); j++)
       list.push_back(members.getValueAtIndex(rt, j).asString(rt).utf8(rt));
+    // Defining a getter can run JavaScript and re-enter expect or create prototypes.
+    auto snapshot = list;
+    std::vector<Object> matching;
     for (auto& [desc, proto] : prototypes)
-      if (text(desc->name) == type) missing(rt, proto, type, list);
+      if (text(desc->name) == type) matching.push_back(Value(rt, proto).getObject(rt));
+    for (auto& proto : matching) missing(rt, proto, type, snapshot);
   }
 }
 Object& Scope::prototype(const RexJsModule* type) {
@@ -77,7 +81,10 @@ Object& Scope::prototype(const RexJsModule* type) {
   if (symbol.isSymbol()) proto.setProperty(rt, PropNameID::forSymbol(rt, symbol.getSymbol(rt)), dispose);
   proto.setProperty(rt, "dispose", std::move(dispose));
   auto name = text(type->name);
-  if (expected.count(name)) missing(rt, proto, name, expected.at(name));
+  if (auto it = expected.find(name); it != expected.end()) {
+    auto snapshot = it->second;
+    missing(rt, proto, name, snapshot);
+  }
   return prototypes.try_emplace(type, std::move(proto)).first->second;
 }
 RexJsHandle wrap(RexJsCall* c, const RexJsModule* type, RexJsOwned data) {

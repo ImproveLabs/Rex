@@ -260,9 +260,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| Handles { inner: HandlesInner { mock: rex::mock::Slot::new(), event_token: rex::mock::Listeners::new() } })))
             }
 
-            /// Makes `mock` answer every call of `Handles` in this process, in place of the one before.
-            pub fn mock(mock: impl HandlesMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Handles` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Handles::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl HandlesMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_token])
             }
 
             /// Sends `token` to its Rust listeners on this thread, as the Swift module would.
@@ -617,9 +620,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| MainThread { inner: MainThreadInner { mock: rex::mock::Slot::new() } })))
             }
 
-            /// Makes `mock` answer every call of `MainThread` in this process, in place of the one before.
-            pub fn mock(mock: impl MainThreadMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `MainThread` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = MainThread::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl MainThreadMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
             }
         }
     }
@@ -840,9 +846,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| Shapes { inner: ShapesInner { mock: rex::mock::Slot::new(), event_drawn: rex::mock::Listeners::new() } })))
             }
 
-            /// Makes `mock` answer every call of `Shapes` in this process, in place of the one before.
-            pub fn mock(mock: impl ShapesMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Shapes` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Shapes::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl ShapesMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_drawn])
             }
 
             /// Sends `drawn` to its Rust listeners on this thread, as the Swift module would.

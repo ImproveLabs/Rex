@@ -821,7 +821,7 @@ impl ClipboardMock for FakeClipboard {
 
 #[test]
 fn pastes() {
-    Clipboard::mock(FakeClipboard);
+    let _mock = Clipboard::mock(FakeClipboard);
     assert_eq!(Clipboard::get().read().unwrap().as_deref(), Some("pasted"));
 }
 ```
@@ -842,7 +842,7 @@ impl WindowsMock for FakeWindows {
 
 #[test]
 fn titles() {
-    Windows::mock(FakeWindows);
+    let _mock = Windows::mock(FakeWindows);
     assert_eq!(Windows::get().title(rex::ActivityId(3)).unwrap(), "window 3");
     Windows::get().emit_resized(Size { width: 1.0, height: 2.0 }); // the module's event `onResized`
 }
@@ -880,8 +880,17 @@ fn titles() {
   module again.
 - `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a module,
   Kotlin or Swift, that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
-- A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its
-  own process.
+- **One test at a time, nothing left behind.** `<Module>::mock(fake)` returns a `rex::mock::Mocked` guard: keep it
+  for the whole test, `let _mock = Module::mock(fake);` (`let _ = ...` drops it at once, and the compiler warns on a
+  bare statement). While it lives the fake answers; dropping it, at the end of the test or when it panics, puts back
+  the mock installed before (none, in a fresh test) and removes every listener subscribed to that module's events
+  since, so a subscription a test leaked never hears the next test. Every guard holds one process-wide lock, so the
+  tests that install mocks run one at a time while cargo runs the others in parallel: two tests never see each
+  other's mocks or events (`tests/parallel.rs` in both mocks workspaces runs 25 and 16 such tests at once; without
+  the lock they fail on every run). The lock is re-entrant on the test's thread: one test may mock several modules,
+  or one module twice (the later guard wins until it drops). Install mocks first, from the test's own thread, before
+  the code under test calls or subscribes; threads that code spawns then call and subscribe freely. A test that
+  checks a module with no mock takes `let _exclusive = rex::mock::exclusive();` first.
 - In mock form a Kotlin module has `get`, `try_get`, `mock`, its members and its events, but not `bind`, `bind_as`,
   `raw`, `SIGNATURES` or `EVENTS`, which need a Rex host.
 - The build script sees the crate's feature as `CARGO_FEATURE_MOCK`, and should then neither build nor link the

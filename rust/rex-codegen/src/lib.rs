@@ -784,6 +784,12 @@ impl {name} {{
             .iter()
             .map(|event| format!(", event_{}: rex::mock::Listeners::new()", snake_bare(&event.js_name)))
             .collect();
+        let scoped = module
+            .events
+            .iter()
+            .map(|event| format!("&module.inner.event_{}", snake_bare(&event.js_name)))
+            .collect::<Vec<_>>()
+            .join(", ");
         writeln!(
             mock,
             r#"
@@ -794,9 +800,12 @@ impl {name} {{
         Ok(rex::Bound::from(MODULE.get_or_init(|| {name} {{ inner: {name}Inner {{ mock: rex::mock::Slot::new(){listeners} }} }})))
     }}
 
-    /// Makes `mock` answer every call of `{name}` in this process, in place of the one before.
-    pub fn mock(mock: impl {name}Mock) {{
-        Self::get().inner.mock.set(std::sync::Arc::new(mock));
+    /// Makes `mock` answer every call of `{name}` until the returned guard drops, which puts back the mock before and
+    /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = {name}::mock(...);`. Tests that
+    /// install mocks run one at a time ([`rex::mock::Mocked`]).
+    pub fn mock(mock: impl {name}Mock) -> rex::mock::Mocked {{
+        let module = Self::get();
+        rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[{scoped}])
     }}"#
         )
         .unwrap();
@@ -1383,6 +1392,12 @@ fn mock_binding(out: &mut String, name: &str, module: &Module, platform: Platfor
         .iter()
         .map(|event| format!(", event_{}: rex::mock::Listeners::new()", snake_bare(&event.js_name)))
         .collect();
+    let scoped = module
+        .events
+        .iter()
+        .map(|event| format!("&module.inner.event_{}", snake_bare(&event.js_name)))
+        .collect::<Vec<_>>()
+        .join(", ");
     writeln!(
         out,
         r#"
@@ -1393,9 +1408,12 @@ impl {name} {{
         Ok(MODULE.get(|| {name} {{ inner: {name}Inner {{ mock: rex::mock::Slot::new(){listeners} }} }}))
     }}
 
-    /// Makes `mock` answer every call of `{name}` in this process, in place of the one before.
-    pub fn mock(mock: impl {name}Mock) {{
-        Self::get().inner.mock.set(std::sync::Arc::new(mock));
+    /// Makes `mock` answer every call of `{name}` until the returned guard drops, which puts back the mock before and
+    /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = {name}::mock(...);`. Tests that
+    /// install mocks run one at a time ([`rex::mock::Mocked`]).
+    pub fn mock(mock: impl {name}Mock) -> rex::mock::Mocked {{
+        let module = Self::get();
+        rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[{scoped}])
     }}"#
     )
     .unwrap();

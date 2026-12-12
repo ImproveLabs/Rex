@@ -40,7 +40,7 @@ impl RexTestMock for Keys {
 #[test]
 fn a_handler_the_platform_calls_re_enters_itself_through_a_member() {
     let keys = Arc::new(Handlers::default());
-    RexTest::mock(Keys(keys.clone()));
+    let _mock = RexTest::mock(Keys(keys.clone()));
     let module = RexTest::get();
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
 

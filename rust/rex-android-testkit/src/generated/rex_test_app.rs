@@ -279,9 +279,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
-        pub fn mock(mock: impl AdderMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `Adder` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Adder::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl AdderMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
         }
     }
 }
@@ -423,9 +426,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| Changes { inner: ChangesInner { mock: rex::mock::Slot::new(), event_change: rex::mock::Listeners::new() } }))
         }
 
-        /// Makes `mock` answer every call of `Changes` in this process, in place of the one before.
-        pub fn mock(mock: impl ChangesMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `Changes` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Changes::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl ChangesMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_change])
         }
 
         /// Sends `change` to its Rust listeners on this thread, as the Kotlin module would.
@@ -636,9 +642,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// Makes `mock` answer every call of `Clipboard` in this process, in place of the one before.
-        pub fn mock(mock: impl ClipboardMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `Clipboard` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Clipboard::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl ClipboardMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
         }
     }
 }
@@ -908,9 +917,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| RexBuffers { inner: RexBuffersInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// Makes `mock` answer every call of `RexBuffers` in this process, in place of the one before.
-        pub fn mock(mock: impl RexBuffersMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `RexBuffers` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = RexBuffers::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl RexBuffersMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
         }
     }
 }
@@ -1718,9 +1730,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| RexTest { inner: RexTestInner { mock: rex::mock::Slot::new(), event_tick: rex::mock::Listeners::new(), event_token: rex::mock::Listeners::new() } }))
         }
 
-        /// Makes `mock` answer every call of `RexTest` in this process, in place of the one before.
-        pub fn mock(mock: impl RexTestMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `RexTest` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = RexTest::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl RexTestMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_tick, &module.inner.event_token])
         }
 
         /// Sends `tick` to its Rust listeners on this thread, as the Kotlin module would.

@@ -165,9 +165,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| ActivityServices { inner: ActivityServicesInner { mock: rex::mock::Slot::new(), event_activity_change: rex::mock::Listeners::new() } }))
         }
 
-        /// Makes `mock` answer every call of `ActivityServices` in this process, in place of the one before.
-        pub fn mock(mock: impl ActivityServicesMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `ActivityServices` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = ActivityServices::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl ActivityServicesMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_activity_change])
         }
 
         /// Sends `activityChange` to its Rust listeners on this thread, as the Kotlin module would.
@@ -369,9 +372,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// Makes `mock` answer every call of `Clipboard` in this process, in place of the one before.
-        pub fn mock(mock: impl ClipboardMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `Clipboard` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Clipboard::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl ClipboardMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
         }
     }
 }
@@ -494,9 +500,12 @@ rex::kotlin_mock! {
             Ok(MODULE.get(|| Uptime { inner: UptimeInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// Makes `mock` answer every call of `Uptime` in this process, in place of the one before.
-        pub fn mock(mock: impl UptimeMock) {
-            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        /// Makes `mock` answer every call of `Uptime` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Uptime::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl UptimeMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
         }
     }
 }

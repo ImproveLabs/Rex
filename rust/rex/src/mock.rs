@@ -6,14 +6,107 @@
 //! the feature wherever Kotlin can't run (the Apple backend, such as a development Mac), so code that calls Kotlin
 //! modules compiles and tests there as it is.
 //!
-//! A test installs a mock with `<Module>::mock(...)`; each member it doesn't implement fails with
+//! A test installs a mock with `let _mock = <Module>::mock(...)`; each member it doesn't implement fails with
 //! `ERR_REX_NOT_MOCKED`, as does every member of a module with no mock installed. A test sends a module's event with
 //! `<Module>::get().emit_<event>(...)`, which runs the Rust listeners as the module would.
 //!
-//! A mock is per process, like the module it stands for: each file under `tests/` is its own process.
+//! A module and its mock are per process, but a mock is installed only while the [`Mocked`] guard `mock()` returns
+//! lives. Dropping it puts back what was installed before and removes the listeners subscribed to the module's events
+//! since. Every guard holds one process-wide lock, re-entrant on the thread that took it, so a test may mock several
+//! modules and the tests that install mocks run one at a time: cargo's parallel test threads never see each other's
+//! mocks, listeners or events. Keep the guard in a binding for the whole test, `let _mock = ...`; `let _ = ...` drops
+//! it at once.
 
 use crate::{Bound, Error, Result, Subscription};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, RwLock};
+use std::thread::ThreadId;
+
+/// What a [`Mocked`] guard runs when it drops: puts one piece of a module's mocked state back.
+type Undo = Box<dyn FnOnce() + Send>;
+
+/// The lock every [`Mocked`] guard holds: one per process, re-entrant on the thread that holds it.
+struct MockLock {
+    state: Mutex<(Option<ThreadId>, usize)>,
+    free: Condvar,
+}
+
+static MOCK_LOCK: MockLock = MockLock { state: Mutex::new((None, 0)), free: Condvar::new() };
+
+/// A hold on [`MOCK_LOCK`]; released when the last hold of its thread drops, on whichever thread it drops.
+struct MockLockHold;
+
+impl MockLockHold {
+    fn take() -> MockLockHold {
+        let me = std::thread::current().id();
+        let mut state = MOCK_LOCK.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        while state.0.is_some_and(|owner| owner != me) {
+            state = MOCK_LOCK.free.wait(state).unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        *state = (Some(me), state.1 + 1);
+        MockLockHold
+    }
+}
+
+impl Drop for MockLockHold {
+    fn drop(&mut self) {
+        let mut state = MOCK_LOCK.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.1 -= 1;
+        if state.1 == 0 {
+            state.0 = None;
+            MOCK_LOCK.free.notify_all();
+        }
+    }
+}
+
+/// What `<Module>::mock(...)` returns: the mock answers while this lives. Dropping it (at the end of the test, or
+/// when it unwinds) puts back the mock installed before, none in a fresh test, and removes the listeners subscribed to
+/// the module's events since it was installed, so nothing of one test reaches the next.
+///
+/// It also holds the process-wide mock lock: a test on another thread that installs a mock waits in `mock()` until
+/// this test's guards are gone. The lock is re-entrant on the installing thread, so one test may mock several modules
+/// (or one module twice). Install the mocks first, before the code under test calls or subscribes to their modules,
+/// and from the test's own thread: a thread the code under test spawns may call and subscribe freely, but must not
+/// call `mock()` while another thread holds a guard.
+#[must_use = "the mock is uninstalled when this guard drops: keep it for the whole test with `let _mock = ...` \
+              (`let _ = ...` drops it at once)"]
+pub struct Mocked {
+    undo: Vec<Undo>,
+    _lock: MockLockHold,
+}
+
+impl Mocked {
+    /// Installs `mock` in `slot` for the module whose events are `events`. Generated `mock()` functions call this.
+    #[doc(hidden)]
+    pub fn install<M: ?Sized + Send + Sync + 'static>(slot: &Slot<M>, mock: Arc<M>, events: &[&dyn Scoped]) -> Mocked {
+        let lock = MockLockHold::take();
+        let mut undo = Vec::with_capacity(events.len() + 1);
+        undo.push(slot.install(mock));
+        undo.extend(events.iter().map(|events| events.scope()));
+        Mocked { undo, _lock: lock }
+    }
+}
+
+/// The mock lock alone, with nothing installed: for a test that checks how a module behaves with no mock (every
+/// member `ERR_REX_NOT_MOCKED`) while other tests install theirs. Keep it as `let _exclusive = rex::mock::exclusive();`
+/// before the check; installing mocks on the same thread afterwards is allowed.
+pub fn exclusive() -> Mocked {
+    Mocked { undo: Vec::new(), _lock: MockLockHold::take() }
+}
+
+impl Drop for Mocked {
+    fn drop(&mut self) {
+        // In reverse: the listeners go before the mock they could still call, and the lock (a field) after both.
+        while let Some(undo) = self.undo.pop() {
+            undo();
+        }
+    }
+}
+
+/// A mocked module's event: [`Mocked`] remembers what it has now and removes what is added after.
+#[doc(hidden)]
+pub trait Scoped {
+    fn scope(&self) -> Box<dyn FnOnce() + Send>;
+}
 
 /// The one instance of a mocked module, as `<Module>::try_get()` returns it on this backend ([`Bound`]).
 pub struct Instance<T> {
@@ -54,17 +147,20 @@ pub fn not_mocked(module: &str, member: &str) -> Error {
 
 /// The mock a module answers with: none until a test installs one.
 pub struct Slot<M: ?Sized> {
-    mock: RwLock<Option<Arc<M>>>,
+    mock: Arc<RwLock<Option<Arc<M>>>>,
 }
 
-impl<M: ?Sized> Slot<M> {
-    pub const fn new() -> Self {
-        Slot { mock: RwLock::new(None) }
+impl<M: ?Sized + Send + Sync + 'static> Slot<M> {
+    pub fn new() -> Self {
+        Slot { mock: Arc::new(RwLock::new(None)) }
     }
 
-    /// Installs `mock`, replacing the one before.
-    pub fn set(&self, mock: Arc<M>) {
-        *self.mock.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(mock);
+    /// Installs `mock` and returns what puts the one before back ([`Mocked`]).
+    fn install(&self, mock: Arc<M>) -> Undo {
+        let slot = self.mock.clone();
+        let previous =
+            std::mem::replace(&mut *slot.write().unwrap_or_else(|poisoned| poisoned.into_inner()), Some(mock));
+        Box::new(move || *slot.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = previous)
     }
 
     /// The installed mock, or `ERR_REX_NOT_MOCKED` naming the module and member.
@@ -77,7 +173,7 @@ impl<M: ?Sized> Slot<M> {
     }
 }
 
-impl<M: ?Sized> Default for Slot<M> {
+impl<M: ?Sized + Send + Sync + 'static> Default for Slot<M> {
     fn default() -> Self {
         Self::new()
     }
@@ -136,5 +232,16 @@ impl<P: Clone + Send + 'static> Listeners<P> {
 impl<P: Clone + Send + 'static> Default for Listeners<P> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl<P: Clone + Send + 'static> Scoped for Listeners<P> {
+    /// Remembers the last subscription now; the returned undo removes every one subscribed after it.
+    fn scope(&self) -> Box<dyn FnOnce() + Send> {
+        let shared = self.shared.clone();
+        let mark = shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).0;
+        Box::new(move || {
+            shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).1.retain(|(token, _)| *token <= mark);
+        })
     }
 }

@@ -78,9 +78,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } })))
             }
 
-            /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
-            pub fn mock(mock: impl AdderMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Adder` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Adder::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl AdderMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
             }
         }
     }
@@ -155,9 +158,12 @@ rex::on_android! {
                 Ok(MODULE.get(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
             }
 
-            /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
-            pub fn mock(mock: impl AdderMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Adder` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Adder::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl AdderMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
             }
         }
     }

@@ -78,6 +78,8 @@ impl ActivityServicesMock for FakeServices {
 
 #[test]
 fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
+    // The lock other tests' mocks hold, so none is installed while this one checks the module with no mock.
+    let _exclusive = rex::mock::exclusive();
     // No mock yet: the call fails, naming the module and member, instead of reaching for a JVM.
     let error = greet_centre(&[]).unwrap_err();
     assert_eq!(
@@ -86,7 +88,7 @@ fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
     );
 
     let calls = Arc::new(Mutex::new(Vec::new()));
-    RexTest::mock(FakeRexTest { calls: calls.clone(), ..Default::default() });
+    let _mock = RexTest::mock(FakeRexTest { calls: calls.clone(), ..Default::default() });
 
     // Sync members, an error the mock returns, and a member it leaves out.
     assert_eq!(greet_centre(&[Point { x: 0.0, y: 0.0 }, Point { x: 2.0, y: 4.0 }]).unwrap(), "Hello, (1, 2)");
@@ -134,7 +136,7 @@ fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
 
     // Activity ids, which exist on every backend, and the error a gone activity gives.
     assert_eq!(describe_activities().unwrap_err().code, "ERR_REX_NOT_MOCKED");
-    ActivityServices::mock(FakeServices);
+    let _mock = ActivityServices::mock(FakeServices);
     let error = describe_activities().unwrap_err();
     assert_eq!(error.kind(), rex::ErrorKind::ActivityGone);
     assert_eq!(ActivityServices::get().describe(rex::ActivityId(3)).unwrap(), "activity 3");
@@ -145,6 +147,6 @@ fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
     // A second mock replaces the first.
     struct Quiet;
     impl RexTestMock for Quiet {}
-    RexTest::mock(Quiet);
+    let _mock = RexTest::mock(Quiet);
     assert_eq!(RexTest::get().greet("x").unwrap_err().code, "ERR_REX_NOT_MOCKED");
 }

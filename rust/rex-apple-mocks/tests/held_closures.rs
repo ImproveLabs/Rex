@@ -41,7 +41,7 @@ impl Drop for DropFlag {
 
 #[test]
 fn a_mock_keeps_a_closure_and_calls_it_later_from_another_thread() {
-    Shapes::mock(KeepingShapes::default());
+    let _mock = Shapes::mock(KeepingShapes::default());
     let module = Shapes::get();
 
     let caller = std::thread::current().id();

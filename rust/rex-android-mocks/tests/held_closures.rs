@@ -66,7 +66,7 @@ impl Drop for DropFlag {
 
 #[test]
 fn a_mock_keeps_a_closure_and_calls_it_later_from_another_thread() {
-    RexTest::mock(FakeKeys::default());
+    let _mock = RexTest::mock(FakeKeys::default());
     let module = RexTest::get();
 
     // Installed and returned; the mock calls it later, here and from a thread of its own, and the code under test

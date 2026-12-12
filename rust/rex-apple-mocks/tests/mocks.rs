@@ -2,7 +2,7 @@
 //! module answers with the mock the test installed, for sync, async, `@MainActor`, closure and event members alike; a
 //! member the mock leaves out, or a module with no mock, fails with `ERR_REX_NOT_MOCKED`.
 //!
-//! A mock is per process, as the module it stands for is, so the cases run in order in one test.
+//! The cases run in order in one test; `tests/parallel.rs` shows tests with mocks of their own running side by side.
 use rex_apple_mocks::*;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -52,13 +52,15 @@ impl MainThreadMock for FakeMainThread {
 
 #[test]
 fn the_crate_runs_against_mocks_of_its_swift_modules() {
+    // The lock other tests' mocks hold, so none is installed while this one checks the module with no mock.
+    let _exclusive = rex::mock::exclusive();
     // No mock yet: the call fails, naming the module and member, instead of reaching for Swift.
     let error = Shapes::get().describe(&Shape::Empty).unwrap_err();
     assert_eq!(error.code, "ERR_REX_NOT_MOCKED");
     assert_eq!(error.message, "Rex module 'Shapes': 'describe' is not mocked");
 
     let calls = Arc::new(Mutex::new(Vec::new()));
-    Shapes::mock(FakeShapes { calls: calls.clone() });
+    let _mock = Shapes::mock(FakeShapes { calls: calls.clone() });
 
     // Sync members, a thrown error, and a member the mock leaves out.
     assert_eq!(
@@ -90,7 +92,7 @@ fn the_crate_runs_against_mocks_of_its_swift_modules() {
     assert_eq!(count.load(Ordering::SeqCst), 2);
 
     // A synchronous `@MainActor` member: both forms answer with the mock, on any thread.
-    MainThread::mock(FakeMainThread);
+    let _mock = MainThread::mock(FakeMainThread);
     assert_eq!(MainThread::get().peek_title_now().unwrap(), "mocked");
     assert_eq!(rex::block_on(MainThread::get().peek_title()).unwrap(), "mocked");
     assert_eq!(rex::block_on(MainThread::get().set_title("hi")).unwrap(), "HI");
@@ -98,7 +100,7 @@ fn the_crate_runs_against_mocks_of_its_swift_modules() {
     // A second mock replaces the first.
     struct Quiet;
     impl ShapesMock for Quiet {}
-    Shapes::mock(Quiet);
+    let _mock = Shapes::mock(Quiet);
     assert_eq!(Shapes::get().describe(&Shape::Circle(1.0)).unwrap_err().code, "ERR_REX_NOT_MOCKED");
 
     // A dropped closure answers as it would to Swift.
@@ -140,7 +142,7 @@ extern "C" {
 
 #[test]
 fn a_mock_keeps_and_returns_platform_objects() {
-    Handles::mock(FakeHandles::default());
+    let _mock = Handles::mock(FakeHandles::default());
     // An object the test makes itself, as a mock would: any Objective-C or Core Foundation object.
     let object = unsafe { CFStringCreateWithCString(std::ptr::null(), c"token".as_ptr(), 0x0800_0100) };
     let token = unsafe { rex::SharedRef::from_retained(object) }.unwrap();

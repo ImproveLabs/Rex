@@ -78,6 +78,7 @@ name = "rex"
 version = "0.1.0"
 dependencies = [
  "rex-buffer",
+ "rex-macros",
 ]
 
 [[package]]
@@ -119,6 +120,16 @@ version = "0.1.0"
 dependencies = [
  "proc-macro2",
  "quote",
+ "syn",
+]
+
+[[package]]
+name = "rex-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rex-declare",
  "syn",
 ]
 

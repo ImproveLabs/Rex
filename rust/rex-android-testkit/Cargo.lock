@@ -37,6 +37,7 @@ name = "rex"
 version = "0.1.0"
 dependencies = [
  "rex-buffer",
+ "rex-macros",
 ]
 
 [[package]]
@@ -58,6 +59,7 @@ name = "rex-codegen"
 version = "0.1.0"
 dependencies = [
  "quote",
+ "rex-declare",
  "serde",
  "serde_json",
  "syn",
@@ -69,6 +71,25 @@ version = "0.1.0"
 dependencies = [
  "rex",
  "rex-codegen",
+]
+
+[[package]]
+name = "rex-declare"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "rex-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rex-declare",
+ "syn",
 ]
 
 [[package]]

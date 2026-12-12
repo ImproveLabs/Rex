@@ -106,3 +106,50 @@ fn the_crate_runs_against_mocks_of_its_swift_modules() {
     dropped.revoke();
     assert_eq!(dropped.call((Shape::Empty,)).unwrap_err().code, "ERR_REX_CLOSURE_DROPPED");
 }
+
+/// A mock of `Handles`, whose members pass platform objects: it keeps the one it's given and hands it back.
+#[derive(Default)]
+struct FakeHandles {
+    kept: Mutex<Option<rex::SharedRef>>,
+}
+
+impl HandlesMock for FakeHandles {
+    fn hold(&self, token: Option<&rex::SharedRef>) -> rex::Result<()> {
+        *self.kept.lock().unwrap() = token.cloned();
+        Ok(())
+    }
+
+    fn held_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+        Ok(self.kept.lock().unwrap().clone())
+    }
+
+    fn with_token(&self, _name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+        let token = self.kept.lock().unwrap().clone().expect("a held token");
+        r#use.call((token,))
+    }
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFStringCreateWithCString(allocator: *const std::ffi::c_void, text: *const i8, encoding: u32) -> *mut std::ffi::c_void;
+}
+
+#[test]
+fn a_mock_keeps_and_returns_platform_objects() {
+    Handles::mock(FakeHandles::default());
+    // An object the test makes itself, as a mock would: any Objective-C or Core Foundation object.
+    let object = unsafe { CFStringCreateWithCString(std::ptr::null(), c"token".as_ptr(), 0x0800_0100) };
+    let token = unsafe { rex::SharedRef::from_retained(object) }.unwrap();
+    Handles::get().hold(Some(&token)).unwrap();
+    assert_eq!(Handles::get().held_token().unwrap().map(|r| r.as_ptr()), Some(token.as_ptr()));
+    let seen = rex::Closure::new(|held: rex::SharedRef| format!("{:p}", held.as_ptr()));
+    assert_eq!(Handles::get().with_token("any", &seen).unwrap(), format!("{:p}", token.as_ptr()));
+    assert_eq!(Handles::get().make_token("a").unwrap_err().code, "ERR_REX_NOT_MOCKED");
+    // Events carry one too.
+    let heard = Arc::new(Mutex::new(None));
+    let sink = heard.clone();
+    let subscription = Handles::get().on_token(move |payload| *sink.lock().unwrap() = payload.ok()).unwrap();
+    Handles::get().emit_token(token.clone());
+    drop(subscription);
+    assert_eq!(heard.lock().unwrap().as_ref().map(|r| r.as_ptr()), Some(token.as_ptr()));
+}

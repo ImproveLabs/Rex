@@ -108,7 +108,7 @@ public final class Handles {
     try make()?.ref.name ?? "null"
   }
 
-  @Rex func emitToken(name: String) {
+  @Rex func announceToken(name: String) {
     onToken(SharedRef(Token(name: name)))
   }
 

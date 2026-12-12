@@ -114,7 +114,7 @@ fn checks() {
     let (first, second) = (heard.clone(), heard.clone());
     let a = m.on_token(move |token| first.lock().unwrap().push(token.unwrap())).unwrap();
     let b = m.on_token(move |token| second.lock().unwrap().push(token.unwrap())).unwrap();
-    m.emit_token("event").unwrap();
+    m.announce_token("event").unwrap();
     drop((a, b));
     assert_eq!(heard.lock().unwrap().len(), 2);
     assert!(alive("event"), "the listeners' references keep the payload");

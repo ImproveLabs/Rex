@@ -209,9 +209,9 @@ fn a_rust_declared_record_round_trips_through_swift() {
   fs.writeFileSync(inventoryTestPath, originals.get(inventoryTestPath));
 
   // 6. The mocks crate's manifest and generated file.
-  const scan = must(path.join(rexApple, '.build/debug/rex-apple-scan'), [path.join(fixture, 'Shapes.swift'), path.join(fixture, 'MainThread.swift')]);
+  const scan = must(path.join(rexApple, '.build/debug/rex-apple-scan'), [path.join(fixture, 'Shapes.swift'), path.join(fixture, 'MainThread.swift'), path.join(fixture, 'Handles.swift')]);
   if (scan !== fs.readFileSync(path.join(mocks, 'swift.rex.json'), 'utf8')) {
-    throw new Error('rust/rex-apple-mocks/swift.rex.json is not a fresh scan of Shapes.swift and MainThread.swift: scan them again into it');
+    throw new Error('rust/rex-apple-mocks/swift.rex.json is not a fresh scan of Shapes.swift, MainThread.swift and Handles.swift: scan them again into it');
   }
   must('cargo', ['build'], { cwd: mocks, env: { ...process.env, REX_CHECK: '1' } });
   console.log('6. rust/rex-apple-mocks: its manifest is a fresh scan of the Swift it mocks, and its generated file is current — passed');

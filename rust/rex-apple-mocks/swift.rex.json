@@ -5,6 +5,403 @@
   "exports": {
     "modules": [
       {
+        "name": "Handles",
+        "jsName": "Handles",
+        "file": "Handles.swift",
+        "functions": [
+          {
+            "name": "makeToken",
+            "jsName": "makeToken",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "sharedRef",
+              "name": "Token"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 0
+            }
+          },
+          {
+            "name": "maybeToken",
+            "jsName": "maybeToken",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "Token"
+              }
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 1
+            }
+          },
+          {
+            "name": "makeStranger",
+            "jsName": "makeStranger",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "sharedRef",
+              "name": "Stranger"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 2
+            }
+          },
+          {
+            "name": "tokenName",
+            "jsName": "tokenName",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "token",
+                "label": "_",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "sharedRef",
+                    "name": "Token"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 3
+            }
+          },
+          {
+            "name": "isAlive",
+            "jsName": "isAlive",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Bool"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 5
+            }
+          },
+          {
+            "name": "hold",
+            "jsName": "hold",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "token",
+                "label": "_",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "sharedRef",
+                    "name": "Token"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 6
+            }
+          },
+          {
+            "name": "heldToken",
+            "jsName": "heldToken",
+            "async": false,
+            "throws": false,
+            "parameters": [],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "Token"
+              }
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 7
+            }
+          },
+          {
+            "name": "isHeld",
+            "jsName": "isHeld",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "token",
+                "label": "_",
+                "type": {
+                  "kind": "sharedRef",
+                  "name": "Token"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Bool"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 9
+            }
+          },
+          {
+            "name": "withToken",
+            "jsName": "withToken",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              },
+              {
+                "name": "use",
+                "label": "use",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": true,
+                  "parameters": [
+                    {
+                      "kind": "sharedRef",
+                      "name": "Token"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 10
+            }
+          },
+          {
+            "name": "fromClosure",
+            "jsName": "fromClosure",
+            "async": false,
+            "throws": true,
+            "parameters": [
+              {
+                "name": "make",
+                "label": "make",
+                "type": {
+                  "kind": "function",
+                  "async": false,
+                  "throws": true,
+                  "parameters": [],
+                  "returns": {
+                    "kind": "optional",
+                    "wrapped": {
+                      "kind": "sharedRef",
+                      "name": "Token"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 11
+            }
+          },
+          {
+            "name": "announceToken",
+            "jsName": "announceToken",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "name",
+                "label": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "rex": {
+              "abi": "buffer",
+              "index": 12
+            }
+          },
+          {
+            "name": "nameLater",
+            "jsName": "nameLater",
+            "async": true,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "token",
+                "label": "_",
+                "type": {
+                  "kind": "sharedRef",
+                  "name": "Token"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "async",
+              "index": 13
+            }
+          },
+          {
+            "name": "nameOnMain",
+            "jsName": "nameOnMain",
+            "async": false,
+            "throws": false,
+            "parameters": [
+              {
+                "name": "token",
+                "label": "_",
+                "type": {
+                  "kind": "sharedRef",
+                  "name": "Token"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "abi": "buffer",
+              "index": 14,
+              "isolation": "MainActor"
+            }
+          }
+        ],
+        "properties": [
+          {
+            "name": "describedCount",
+            "jsName": "describedCount",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "getter": {
+                "abi": "direct",
+                "index": 4,
+                "throws": false
+              }
+            }
+          },
+          {
+            "name": "current",
+            "jsName": "current",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "Token"
+              }
+            },
+            "rex": {
+              "getter": {
+                "abi": "buffer",
+                "index": 8,
+                "throws": false
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "name": "onToken",
+            "jsName": "token",
+            "payload": {
+              "kind": "sharedRef",
+              "name": "Token"
+            },
+            "rex": {}
+          }
+        ],
+        "rex": {
+          "symbol": "rex_apple_Handles_vtable",
+          "signature": "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];announceToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)",
+          "javaScriptOnly": []
+        }
+      },
+      {
         "name": "MainThread",
         "jsName": "MainThread",
         "file": "MainThread.swift",

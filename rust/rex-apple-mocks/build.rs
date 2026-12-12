@@ -1,5 +1,5 @@
-//! Generates `src/generated.rs` from `swift.rex.json`: the manifest of two of the Swift fixture's modules
-//! (`rex-apple/Sources/RexAppleFixture/Shapes.swift` and `MainThread.swift`), checked in, so this crate needs no Swift
+//! Generates `src/generated.rs` from `swift.rex.json`: the manifest of three of the Swift fixture's modules
+//! (`rex-apple/Sources/RexAppleFixture/Shapes.swift`, `MainThread.swift` and `Handles.swift`), checked in, so this crate needs no Swift
 //! toolchain. `rex-apple/scripts/check-generation.mjs` checks it against a fresh scan. With `REX_CHECK=1`, a generated
 //! file that is out of date fails the build instead of being rewritten.
 use std::path::PathBuf;

@@ -1102,7 +1102,7 @@ rex::on_apple! {
 
     impl Handles {
         /// The Swift module's signature, which the vtable must report (the drift check).
-        pub const SIGNATURE: &'static str = "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];emitToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)";
+        pub const SIGNATURE: &'static str = "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];announceToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)";
     }
 
     rex::apple_native! {
@@ -1168,8 +1168,8 @@ rex::on_apple! {
             fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
                 Err(rex::mock::not_mocked(Handles::NAME, "fromClosure"))
             }
-            fn emit_token(&self, name: &str) -> rex::Result<()> {
-                Err(rex::mock::not_mocked(Handles::NAME, "emitToken"))
+            fn announce_token(&self, name: &str) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Handles::NAME, "announceToken"))
             }
             fn name_later(&self, token: &rex::SharedRef) -> rex::AsyncCall<String> {
                 rex::AsyncCall::ready(Err(rex::mock::not_mocked(Handles::NAME, "nameLater")))
@@ -1343,16 +1343,16 @@ rex::on_apple! {
             }
         }
 
-        /// `emitToken`.
-        pub fn emit_token(&self, name: &str) -> rex::Result<()> {
+        /// `announceToken`.
+        pub fn announce_token(&self, name: &str) -> rex::Result<()> {
             rex::apple_native! {
                 let mut arguments = rex::Writer::new();
                 rex::Encode::encode(&name, &mut arguments);
                 return self.inner.module.call(12, &arguments);
             }
             rex::apple_mock! {
-                let mock = self.inner.mock.get(Self::NAME, "emitToken")?;
-                return mock.emit_token(name);
+                let mock = self.inner.mock.get(Self::NAME, "announceToken")?;
+                return mock.announce_token(name);
             }
         }
 

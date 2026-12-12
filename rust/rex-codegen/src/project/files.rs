@@ -42,11 +42,12 @@ fn kotlin_type_placements(project: &Project) -> Result<BTreeMap<String, String>,
 /// The files of `generated/`, by their path inside it.
 pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     let projects = types::projects_in_scope(project)?;
+    let native_types: BTreeMap<_, _> = projects.iter().map(|(&root, project)| (root, native_types(project))).collect();
     let layouts = projects
         .values()
         .map(|owner| kotlin_type_placements(owner).map(|packages| (owner.root.as_path(), packages)))
         .collect::<Result<BTreeMap<_, _>, _>>()?;
-    types::check_type_collisions(&projects, &layouts)?;
+    types::check_type_collisions(&projects, &layouts, &native_types)?;
     let selected = types::selected_dependencies(project)?;
     let dependencies: Vec<_> = selected.iter().map(|(owner, declarations)| (declarations, &layouts[owner])).collect();
     let kotlin_package = project.kotlin_package.clone().unwrap_or_default();
@@ -67,13 +68,11 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     out.insert("rex.json".to_string(), crate::rex_json::file(&krate, &header));
     let mut callbacks = Callbacks::default();
     let mut bodies = Vec::new();
-    let mut swift = project.output_dirs.contains_key("swift");
     for module in &project.declarations.modules {
         if module.kotlin_package().is_some() {
             bodies.push((module, spec::kotlin_spec(&krate, module, &mut callbacks)?));
         }
         if module.swift.is_some() {
-            swift = true;
             out.insert(format!("swift/{}Spec.swift", module.name), spec::swift_spec(&krate, module));
         }
     }
@@ -127,26 +126,60 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     for (path, text) in crate::typescript::files(&krate, &header, &types) {
         out.insert(format!("typescript/{path}"), text);
     }
-    if !project.declarations.types.is_empty() {
+    let (android, apple) = &native_types[project.root.as_path()];
+    if !android.is_empty() || !apple.is_empty() {
         let own_header = |text: String| match text.split_once('\n') {
             Some((_, rest)) => format!("// {header}\n{rest}"),
             None => text,
         };
-        if !bodies.is_empty() || project.kotlin_package.is_some() {
-            let packages: BTreeSet<String> =
-                project.declarations.types.iter().map(|t| placed[t.name()].clone()).collect();
-            for package in packages {
-                out.insert(
-                    format!("kotlin/{}/Types.kt", package.replace('.', "/")),
-                    own_header(types.kotlin_in(&package, &kotlin_package)?),
-                );
-            }
+        let packages: BTreeSet<_> = android.iter().map(|name| &placed[name]).collect();
+        for package in packages {
+            out.insert(
+                format!("kotlin/{}/Types.kt", package.replace('.', "/")),
+                own_header(types.kotlin_in(package, &kotlin_package, android)?),
+            );
         }
-        if swift {
-            out.insert("swift/Types.swift".to_string(), own_header(types.swift()?));
+        if !apple.is_empty() {
+            out.insert("swift/Types.swift".to_string(), own_header(types.swift(apple)?));
         }
     }
     Ok(out)
+}
+
+/// Types each platform needs, including types inside a member's records, unions and closures.
+fn native_types(project: &Project) -> (BTreeSet<String>, BTreeSet<String>) {
+    let declarations = &project.declarations;
+    let mut android = BTreeSet::new();
+    let mut apple = BTreeSet::new();
+    if declarations.modules.is_empty() {
+        let all = || declarations.types.iter().map(|ty| ty.name().to_string());
+        if project.kotlin_package.is_some() {
+            android.extend(all());
+        }
+        if project.output_dirs.contains_key("swift") {
+            apple.extend(all());
+        }
+    }
+    for module in &declarations.modules {
+        for member in &module.members {
+            if module.kotlin.is_some() && member.on_android() {
+                reach_member(declarations, member, &mut android);
+            }
+            if module.swift.is_some() && member.on_apple() {
+                reach_member(declarations, member, &mut apple);
+            }
+        }
+    }
+    (android, apple)
+}
+
+fn reach_member(declarations: &Declarations, member: &rex_decl::Member, used: &mut BTreeSet<String>) {
+    let mut named = Vec::new();
+    member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
+    names(&member.returns, &mut named);
+    for name in named {
+        reached(declarations, &name, used);
+    }
 }
 
 /// The declared types inside `name`, itself included, of this crate's declarations.
@@ -174,12 +207,7 @@ fn type_packages(declarations: &Declarations) -> BTreeMap<String, BTreeSet<Strin
         let Some(package) = module.kotlin_package() else { continue };
         let mut used = BTreeSet::new();
         for member in module.members.iter().filter(|m| m.on_android()) {
-            let mut named = Vec::new();
-            member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
-            names(&member.returns, &mut named);
-            for name in named {
-                reached(declarations, &name, &mut used);
-            }
+            reach_member(declarations, member, &mut used);
         }
         for name in used {
             out.entry(name).or_default().insert(package.to_string());

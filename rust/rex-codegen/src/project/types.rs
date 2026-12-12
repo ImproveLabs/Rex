@@ -4,7 +4,7 @@ use super::Project;
 use crate::coded;
 use rex_decl::codes::{DUPLICATE_TYPE, UNKNOWN_TYPE};
 use rex_decl::{Declarations, RustType, TypeRef};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The names a member's type uses.
@@ -86,16 +86,21 @@ fn swift_type_scope(project: &Project) -> Option<PathBuf> {
 pub(super) fn check_type_collisions(
     projects: &BTreeMap<&Path, &Project>,
     layouts: &BTreeMap<&Path, BTreeMap<String, String>>,
+    native_types: &BTreeMap<&Path, (BTreeSet<String>, BTreeSet<String>)>,
 ) -> Result<(), String> {
     let mut emitted = BTreeMap::new();
     for (root, project) in projects {
         let swift = swift_type_scope(project);
+        let (android, apple) = &native_types[root];
         for ty in &project.declarations.types {
             let name = ty.name();
             let package = &layouts[root][name];
             let scopes = [
-                (!package.is_empty()).then(|| format!("Kotlin package `{package}`")),
-                swift.as_ref().map(|path| format!("Swift module at `{}`", path.display())),
+                (android.contains(name) && !package.is_empty()).then(|| format!("Kotlin package `{package}`")),
+                swift
+                    .as_ref()
+                    .filter(|_| apple.contains(name))
+                    .map(|path| format!("Swift module at `{}`", path.display())),
             ];
             for scope in scopes.into_iter().flatten() {
                 if let Some(previous) = emitted.insert((scope.clone(), name), project.name.as_str()) {

@@ -763,7 +763,8 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
 - `kotlin-dir`, `swift-dir`, `typescript-dir` and `kotlin-package` in `[package.metadata.rex]` of the crate's
   `Cargo.toml` move the output where a build system needs it (REX.md 6.2).
 - **Types.** Records, enums and unions declared in Rust (`#[derive(rex::Record)]`, `rex::Enum`, `rex::Union`) are the
-  source for every language: field types are those of section 4, and anything else (`usize`, a generic, a type from
+  source for every language. Kotlin and Swift emit the types their members or events reach, including through
+  nested types and closures. A types-only crate exports its types through `kotlin-package` or `swift-dir`. Field types are those of section 4, and anything else (`usize`, a generic, a type from
   a crate that is not a Rex crate) is an error naming the field. A field `weight_kg` is `weightKg` in Kotlin and Swift;
   an enum crosses by its camel-cased case name (Kotlin `OPEN_CONNECTION("openConnection")`). A union variant with
   two or more fields carries them as a record named after the variant, so no other type may have that name.

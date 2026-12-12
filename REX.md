@@ -559,10 +559,13 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   in different SwiftPM targets are declared in different crates, one `swift-dir` each. Crates can share a directory when their generated filenames are distinct. A collision names both crates and the destination (`REX0404`). The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
   crate. A declarations-only crate can set `swift-dir` to generate Swift types without declaring a Swift module.
+- A record, enum or union is emitted on a native platform when a member or event on that platform reaches it,
+  including through other types or closures. A crate without modules exports all its types to the configured
+  `kotlin-package` and `swift-dir`.
 - A Spec goes in its implementing class's package. A type, and a closure's `fun interface`, goes in the package of
   the Kotlin modules whose members reach it (through records and unions too); one that modules of several packages
   reach goes in the package `kotlin-package` names in `[package.metadata.rex]` (an error naming it and the packages
-  when that key is unset), and so does one no module reaches (by default, the first module's package). A Spec imports
+  when that key is unset). A Spec imports
   only what it uses from other packages. Swift has one module per target, so its `Types.swift` is not split.
 - Generated files are committed so that a checkout builds with no Rust toolchain on the Kotlin or Swift side, and so
   that a change to a declaration shows its effect on every language in review.

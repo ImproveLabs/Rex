@@ -565,3 +565,40 @@ fn shared_output_cleans_only_the_owners_files_and_refuses_collisions() {
     project::generate(&left, true).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn platform_types_follow_transitive_member_usage() {
+    let dir = scratch("platform-types");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+        #[derive(rex::Record)]
+        pub struct Activity { id: rex::ActivityId }
+        #[derive(rex::Record)]
+        pub struct Activities { values: Vec<Activity> }
+        #[derive(rex::Record)]
+        pub struct Snapshot { when: rex::Date }
+        #[derive(rex::Record)]
+        pub struct Shared { count: i32 }
+        #[rex::module(kotlin = "doors.Door", swift = "Door")]
+        pub trait Door {
+            #[rex(android)]
+            fn activities(&self) -> Activities;
+            #[rex(apple)]
+            fn snapshot(&self) -> Snapshot;
+            fn shared(&self) -> Shared;
+        }
+    "#,
+    );
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let kotlin = &files["kotlin/doors/Types.kt"];
+    assert!(
+        kotlin.contains("class Activity(") && kotlin.contains("class Activities(") && kotlin.contains("class Shared(")
+    );
+    assert!(!kotlin.contains("Snapshot"));
+    let swift = &files["swift/Types.swift"];
+    assert!(swift.contains("struct Snapshot") && swift.contains("struct Shared"));
+    assert!(!swift.contains("Activity"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -82,7 +82,8 @@ fun <T : Any> Module.perActivity(
 
 /**
  * The process's activities as Rex sees them: lifecycle callbacks registered once, at Application start
- * ([install], which `RexAndroidContext` calls), ids handed out in creation order, the activity in front,
+ * ([install], which `RexAndroidContext` calls), ids handed out in creation order (from the start of an
+ * activity's `onCreate` on Android 10 and later, from `super.onCreate` before that), the activity in front,
  * and [PerActivity] listeners, each first replayed the activities already alive.
  */
 object RexActivities : Application.ActivityLifecycleCallbacks {
@@ -114,9 +115,7 @@ object RexActivities : Application.ActivityLifecycleCallbacks {
    * An activity created before [install] (Rex started from inside an activity): tracked from now on,
    * as if Rex had seen it created.
    */
-  fun adopt(activity: Activity) {
-    if (id(activity) == null) onActivityCreated(activity, null)
-  }
+  fun adopt(activity: Activity) = track(activity)
 
   val currentActivity: Activity? get() = front?.get()
 
@@ -138,8 +137,19 @@ object RexActivities : Application.ActivityLifecycleCallbacks {
     }
   }
 
-  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+  /**
+   * Android 10 and later call this before the activity's own `onCreate`, so the activity has its id for
+   * everything `onCreate` does, including what runs ahead of `super.onCreate`.
+   */
+  override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) = track(activity)
+
+  /** Before Android 10 the first Rex hears of an activity is here, from inside `super.onCreate`. */
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = track(activity)
+
+  /** Gives [activity] its id and tells the listeners, once: a second call for a tracked activity does nothing. */
+  private fun track(activity: Activity) {
     synchronized(live) {
+      if (live.values.any { it.get() === activity }) return
       val id = nextId++
       live[id] = WeakReference(activity)
       each { it.created(id, activity) }

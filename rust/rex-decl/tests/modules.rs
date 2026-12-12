@@ -167,7 +167,6 @@ fn every_code_is_raised_at_the_declaration() {
         (codes::SHARED_REF_POSITION, module_error("    fn f(&self) -> Vec<rex::SharedRef>;")),
         (codes::TYPE_SHAPE, error("#[derive(rex::Record)]\npub struct R(i32);")),
         (codes::NO_FORM, error("#[derive(rex::Record)]\npub struct R { n: usize }")),
-        (codes::CONDITIONAL, error("#[cfg(test)]\n#[derive(rex::Record)]\npub struct R { n: i32 }")),
     ];
     for (code, message) in cases {
         assert!(message.contains(&format!("[{code}]")), "expected {code}: {message}");
@@ -192,6 +191,14 @@ fn every_code_is_raised_at_the_declaration() {
         module_error("    fn f(&self, s: String);"),
         "3:20: [REX0203] `M::f`: a parameter takes `String` borrowed\n= help: write `&str`"
     );
+}
+
+#[test]
+fn records_under_a_cfg_gate_are_deferred() {
+    let declarations =
+        read_file("#[cfg(any(feature = \"extra\", test))]\n#[derive(rex::Record)]\npub struct R { n: i32 }").unwrap();
+    assert!(declarations.types.is_empty());
+    assert_eq!(declarations.conditional_types["R"].diagnostic.code, codes::CONDITIONAL);
 }
 
 #[test]

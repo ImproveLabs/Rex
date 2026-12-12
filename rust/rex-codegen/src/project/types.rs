@@ -117,6 +117,7 @@ pub(super) fn check_type_collisions(
     Ok(())
 }
 
+#[derive(Clone)]
 struct TypeSelection<'a> {
     root: &'a Project,
     owners: BTreeMap<String, &'a Project>,
@@ -129,6 +130,9 @@ impl<'a> TypeSelection<'a> {
         name: &str,
         imports: Option<&rex_decl::TypeImports>,
     ) -> Result<&'a Project, String> {
+        let has_name = |project: &Project| {
+            project.declarations.find(name).is_some() || project.declarations.conditional_types.contains_key(name)
+        };
         let unknown = || {
             coded(
                 UNKNOWN_TYPE,
@@ -143,15 +147,13 @@ impl<'a> TypeSelection<'a> {
             return scope
                 .dependencies
                 .iter()
-                .find(|dependency| {
-                    Some(&dependency.root) == path.as_ref() && dependency.declarations.find(name).is_some()
-                })
+                .find(|dependency| Some(&dependency.root) == path.as_ref() && has_name(dependency))
                 .ok_or_else(unknown);
         }
-        if scope.declarations.find(name).is_some() {
+        if has_name(scope) {
             return Ok(scope);
         }
-        let mut matches = scope.dependencies.iter().filter(|dep| dep.declarations.find(name).is_some());
+        let mut matches = scope.dependencies.iter().filter(|dep| has_name(dep));
         let owner = matches.next().ok_or_else(unknown)?;
         if let Some(other) = matches.next() {
             return Err(coded(
@@ -170,11 +172,11 @@ impl<'a> TypeSelection<'a> {
         site: &str,
         name: &str,
         imports: Option<&rex_decl::TypeImports>,
-    ) -> Result<(), String> {
+    ) -> Result<Option<String>, String> {
         let owner = Self::owner(scope, site, name, imports)?;
         if let Some(first) = self.owners.get(name) {
             if first.root == owner.root {
-                return Ok(());
+                return Ok(None);
             }
             return Err(coded(
                 DUPLICATE_TYPE,
@@ -186,17 +188,22 @@ impl<'a> TypeSelection<'a> {
                 "give one of the referenced types a distinct Rex name",
             ));
         }
+        let Some(declaration) = owner.declarations.find(name) else {
+            let conditional = &owner.declarations.conditional_types[name];
+            return Ok(Some(conditional.diagnostic.in_file(conditional.file.as_deref().unwrap_or("src"))));
+        };
         self.owners.insert(name.to_string(), owner);
-        let declaration = owner.declarations.find(name).expect("resolved the owner");
         let imports = owner.declarations.type_imports.get(declaration.name());
         for (field, shape) in type_fields(declaration) {
             let mut nested = Vec::new();
             shape.names(&mut nested);
             for name in nested {
-                self.require(owner, &field, &name, imports)?;
+                if let Some(conditional) = self.require(owner, &field, &name, imports)? {
+                    return Ok(Some(conditional));
+                }
             }
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -216,11 +223,13 @@ fn type_fields(ty: &RustType) -> Vec<(String, &rex_decl::Shape)> {
     }
 }
 
-pub(super) fn selected_dependencies(project: &Project) -> Result<Vec<(&Path, Declarations)>, String> {
+pub(super) struct SelectedTypes<'a> {
+    pub(super) dependencies: Vec<(&'a Path, Declarations)>,
+    pub(super) omitted: BTreeSet<String>,
+}
+
+pub(super) fn select_types(project: &Project) -> Result<SelectedTypes<'_>, String> {
     let mut selection = TypeSelection { root: project, owners: BTreeMap::new() };
-    for ty in &project.declarations.types {
-        selection.require(project, ty.name(), ty.name(), None)?;
-    }
     for module in &project.declarations.modules {
         for member in &module.members {
             let mut named = Vec::new();
@@ -228,8 +237,21 @@ pub(super) fn selected_dependencies(project: &Project) -> Result<Vec<(&Path, Dec
             names(&member.returns, &mut named);
             let site = format!("{}::{}", module.name, member.name);
             for name in named {
-                selection.require(project, &site, &name, project.declarations.module_imports.get(&module.name))?;
+                if let Some(conditional) =
+                    selection.require(project, &site, &name, project.declarations.module_imports.get(&module.name))?
+                {
+                    return Err(conditional);
+                }
             }
+        }
+    }
+    let mut omitted = BTreeSet::new();
+    for ty in &project.declarations.types {
+        let mut candidate = selection.clone();
+        if candidate.require(project, ty.name(), ty.name(), None)?.is_some() {
+            omitted.insert(ty.name().to_string());
+        } else {
+            selection = candidate;
         }
     }
 
@@ -237,7 +259,7 @@ pub(super) fn selected_dependencies(project: &Project) -> Result<Vec<(&Path, Dec
     for owner in selection.owners.values().filter(|owner| owner.root != project.root) {
         by_owner.insert(owner.root.as_path(), *owner);
     }
-    Ok(by_owner
+    let dependencies = by_owner
         .into_iter()
         .map(|(path, owner)| {
             let types: Vec<_> = owner
@@ -259,5 +281,6 @@ pub(super) fn selected_dependencies(project: &Project) -> Result<Vec<(&Path, Dec
                 .collect();
             (path, Declarations { types, docs, ..Declarations::default() })
         })
-        .collect())
+        .collect();
+    Ok(SelectedTypes { dependencies, omitted })
 }

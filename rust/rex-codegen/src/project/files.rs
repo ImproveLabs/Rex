@@ -42,21 +42,28 @@ fn kotlin_type_placements(project: &Project) -> Result<BTreeMap<String, String>,
 /// The files of `generated/`, by their path inside it.
 pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     let projects = types::projects_in_scope(project)?;
-    let native_types: BTreeMap<_, _> = projects.iter().map(|(&root, project)| (root, native_types(project))).collect();
+    let selected = types::select_types(project)?;
+    let mut native_types: BTreeMap<_, _> =
+        projects.iter().map(|(&root, project)| (root, native_types(project))).collect();
+    let (android, apple) = native_types.get_mut(project.root.as_path()).unwrap();
+    android.retain(|name| !selected.omitted.contains(name));
+    apple.retain(|name| !selected.omitted.contains(name));
     let layouts = projects
         .values()
         .map(|owner| kotlin_type_placements(owner).map(|packages| (owner.root.as_path(), packages)))
         .collect::<Result<BTreeMap<_, _>, _>>()?;
     types::check_type_collisions(&projects, &layouts, &native_types)?;
-    let selected = types::selected_dependencies(project)?;
-    let dependencies: Vec<_> = selected.iter().map(|(owner, declarations)| (declarations, &layouts[owner])).collect();
+    let dependencies: Vec<_> =
+        selected.dependencies.iter().map(|(owner, declarations)| (declarations, &layouts[owner])).collect();
+    let mut own = project.declarations.clone();
+    own.types.retain(|ty| !selected.omitted.contains(ty.name()));
     let kotlin_package = project.kotlin_package.clone().unwrap_or_default();
-    let mut types = RustTypes::from_declarations(&project.declarations, &dependencies);
-    check_javascript_unions(&project.declarations, &types)?;
+    let mut types = RustTypes::from_declarations(&own, &dependencies);
+    check_javascript_unions(&own, &types)?;
     let unplaced = BTreeMap::new();
     let krate = Crate {
         name: &project.name,
-        declarations: &project.declarations,
+        declarations: &own,
         files: &project.files,
         kotlin_types_package: &kotlin_package,
         dependencies: &dependencies,

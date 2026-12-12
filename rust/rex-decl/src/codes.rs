@@ -43,7 +43,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (ATTRIBUTE, "An attribute or attribute argument Rex does not know, or a value it does not take."),
     (EVENT_SHAPE, "An event (`#[rex(event)]`) has no receiver, at most one payload parameter, and no result."),
-    (CONDITIONAL, "A conditional Rex declaration or attribute: declare it unconditionally. Target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member."),
+    (CONDITIONAL, "A conditional Rex declaration or attribute, including a cfg-gated type a member uses: declare it unconditionally. Target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member."),
     (
         MACRO_EXPANSION,
         "A declaration another macro produced: the generator reads source files, so write the declaration out.",

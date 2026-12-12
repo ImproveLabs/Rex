@@ -1,4 +1,3 @@
-use rex_decl::RustType;
 use std::path::Path;
 use syn::ext::IdentExt;
 
@@ -23,19 +22,14 @@ pub(super) fn walk(
     let directory = if owns_directory { parent.to_path_buf() } else { file.with_extension("") };
     let conditional =
         conditional.or_else(|| rex_decl::conditional_attribute(&parsed.attrs).map(|attr| (attr, relative.as_str())));
-    let declarations = rex_decl::read_file(&source).map_err(|e| e.in_file(&relative))?;
+    let mut declarations = rex_decl::read_source(&parsed, conditional.map(|(attr, _)| attr)).map_err(|e| {
+        e.in_file(conditional.filter(|_| e.code == rex_decl::codes::CONDITIONAL).map_or(&relative, |(_, file)| file))
+    })?;
     for module in &declarations.modules {
         project.files.insert(module.name.clone(), relative.clone());
     }
-    if let Some((attr, parent)) = conditional {
-        let declaration = declarations
-            .types
-            .first()
-            .map(RustType::name)
-            .or_else(|| declarations.modules.first().map(|module| module.name.as_str()));
-        if let Some(name) = declaration {
-            return Err(rex_decl::conditional(attr).within(name).in_file(parent));
-        }
+    for ty in declarations.conditional_types.values_mut() {
+        ty.file = Some(conditional.map_or(relative.as_str(), |(_, file)| file).to_string());
     }
     project.type_files.extend(declarations.types.iter().map(|_| relative.clone()));
     project.declarations.extend(declarations);

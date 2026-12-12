@@ -26,6 +26,14 @@ pub struct Project {
     pub output_dirs: BTreeMap<String, String>,
 }
 
+impl Project {
+    fn has_declarations(&self) -> bool {
+        !self.declarations.types.is_empty()
+            || !self.declarations.modules.is_empty()
+            || !self.declarations.conditional_types.is_empty()
+    }
+}
+
 /// The keys `[package.metadata.rex]` may hold, each a string.
 const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir"];
 
@@ -155,7 +163,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Proje
         project.kotlin_package =
             project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));
     }
-    if root_project || !project.declarations.types.is_empty() || !project.declarations.modules.is_empty() {
+    if root_project || project.has_declarations() {
         ancestors.push(manifest_path);
         let mut seen = std::collections::BTreeSet::new();
         for dependency in package["dependencies"].as_array().into_iter().flatten() {
@@ -178,7 +186,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Proje
                 continue;
             }
             let read = read_with(&path.join("Cargo.toml"), ancestors)?;
-            if !read.declarations.types.is_empty() || !read.declarations.modules.is_empty() {
+            if read.has_declarations() {
                 project.dependencies.push(read);
             }
         }

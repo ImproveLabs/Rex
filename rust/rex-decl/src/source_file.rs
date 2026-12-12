@@ -1,6 +1,7 @@
+use crate::types::{derive_in, read_type_input, type_input};
 use crate::{
-    conditional, conditional_attribute, conditional_contains, docs_of, read_args, read_module, read_types,
-    Declarations, Result, RustType, TypeImports,
+    conditional, conditional_attribute, conditional_contains, derived, docs_of, read_args, read_module,
+    ConditionalType, Declarations, Result, TypeImports,
 };
 
 /// Whether a trait is a module declaration: it carries `#[rex::module]` (or `#[module]`, imported).
@@ -15,16 +16,13 @@ fn is_module_attribute(meta: &syn::Meta) -> bool {
 
 /// Reads one source file's declarations, and those of its inline `mod` blocks.
 pub fn read_file(source: &str) -> Result<Declarations> {
-    let file = syn::parse_file(source)?;
+    read_source(&syn::parse_file(source)?, None)
+}
+
+/// Reads an already parsed file with the cfg gate inherited from its module, if any.
+pub fn read_source(file: &syn::File, parent: Option<&syn::Attribute>) -> Result<Declarations> {
     let mut out = Declarations::default();
-    read_items(&file.items, &mut out)?;
-    if let Some(attr) = conditional_attribute(&file.attrs) {
-        let name =
-            out.types.first().map(RustType::name).or_else(|| out.modules.first().map(|module| module.name.as_str()));
-        if let Some(name) = name {
-            return Err(conditional(attr).within(name));
-        }
-    }
+    read_items(&file.items, &mut out, parent.or_else(|| conditional_attribute(&file.attrs)), "")?;
     Ok(out)
 }
 
@@ -54,15 +52,29 @@ fn type_imports(items: &[syn::Item]) -> TypeImports {
     imports
 }
 
-fn read_items(items: &[syn::Item], out: &mut Declarations) -> Result<()> {
+fn read_items(
+    items: &[syn::Item],
+    out: &mut Declarations,
+    parent: Option<&syn::Attribute>,
+    prefix: &str,
+) -> Result<()> {
     let imports = type_imports(items);
-    let types = read_types(items)?;
-    if !imports.is_empty() {
-        for ty in &types {
-            out.type_imports.insert(ty.name().to_string(), imports.clone());
+    for input in items.iter().filter_map(type_input) {
+        let gate = parent.or_else(|| input.attrs.iter().find(|attr| attr.path().is_ident("cfg")));
+        if let Some(gate) = gate.filter(|_| {
+            derived(&input.attrs).is_some()
+                || conditional_contains(&input.attrs, |meta| derive_in(meta).is_some()).is_some()
+        }) {
+            let name = input.ident.to_string();
+            let diagnostic = conditional(gate).within(format!("{prefix}{name}"));
+            out.conditional_types.insert(name, ConditionalType { diagnostic, file: None });
+        } else if let Some(ty) = read_type_input(&input)? {
+            if !imports.is_empty() {
+                out.type_imports.insert(ty.name().to_string(), imports.clone());
+            }
+            out.types.push(ty);
         }
     }
-    out.types.extend(types);
     out.docs.extend(docs_of(items));
     for item in items {
         match item {
@@ -71,6 +83,9 @@ fn read_items(items: &[syn::Item], out: &mut Declarations) -> Result<()> {
                     return Err(conditional(attr).within(item.ident.to_string()));
                 }
                 if let Some(attr) = module_attribute(item) {
+                    if let Some(gate) = parent {
+                        return Err(conditional(gate).within(format!("{prefix}{}", item.ident)));
+                    }
                     let args = match &attr.meta {
                         syn::Meta::List(list) => read_args(list.tokens.clone())?,
                         _ => Vec::new(),
@@ -87,18 +102,12 @@ fn read_items(items: &[syn::Item], out: &mut Declarations) -> Result<()> {
                     continue;
                 }
                 if let Some((_, items)) = &module.content {
-                    let (types, modules) = (out.types.len(), out.modules.len());
-                    read_items(items, out)?;
-                    if let Some(attr) = conditional_attribute(&module.attrs) {
-                        let declaration = out
-                            .types
-                            .get(types)
-                            .map(RustType::name)
-                            .or_else(|| out.modules.get(modules).map(|module| module.name.as_str()));
-                        if let Some(name) = declaration {
-                            return Err(conditional(attr).within(format!("{}::{name}", module.ident)));
-                        }
-                    }
+                    read_items(
+                        items,
+                        out,
+                        parent.or_else(|| conditional_attribute(&module.attrs)),
+                        &format!("{prefix}{}::", module.ident),
+                    )?;
                 }
             }
             _ => {}

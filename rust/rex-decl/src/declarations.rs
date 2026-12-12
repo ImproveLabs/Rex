@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
-use crate::{ModuleDecl, RustType};
+use crate::{Diagnostic, ModuleDecl, RustType};
 
 /// A direct Rust import from an external crate, by the imported type name.
 pub type TypeImports = BTreeMap<String, String>;
 
 /// What Rust source declares: its types, their doc comments, and its modules.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Declarations {
     pub types: Vec<RustType>,
     /// Doc comments by [`docs_of`](crate::docs_of)'s keys.
@@ -14,6 +14,14 @@ pub struct Declarations {
     pub modules: Vec<ModuleDecl>,
     pub type_imports: BTreeMap<String, TypeImports>,
     pub module_imports: BTreeMap<String, TypeImports>,
+    /// Types under a cfg gate, which are errors only when a member reaches them.
+    pub conditional_types: BTreeMap<String, ConditionalType>,
+}
+
+#[derive(Clone)]
+pub struct ConditionalType {
+    pub diagnostic: Diagnostic,
+    pub file: Option<String>,
 }
 
 impl Declarations {
@@ -24,6 +32,7 @@ impl Declarations {
         self.modules.extend(other.modules);
         self.type_imports.extend(other.type_imports);
         self.module_imports.extend(other.module_imports);
+        self.conditional_types.extend(other.conditional_types);
     }
 
     /// The declared type named `name`.

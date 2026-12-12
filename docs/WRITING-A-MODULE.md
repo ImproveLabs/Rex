@@ -771,6 +771,8 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
 - Rex follows Rust's module paths, including `#[path]`, and skips `#[cfg(test)]` modules.
 - `kotlin-dir`, `swift-dir`, `typescript-dir` and `kotlin-package` in `[package.metadata.rex]` of the crate's
   `Cargo.toml` move the output where a build system needs it (REX.md 6.2).
+- A type behind `#[cfg(...)]` is ignored until a module member or event reaches it, directly or through
+  another type. If it does, make the type unconditional (`REX0105`).
 - **Types.** Records, enums and unions declared in Rust (`#[derive(rex::Record)]`, `rex::Enum`, `rex::Union`) are the
   source for every language. Kotlin and Swift emit the types their members or events reach, including through
   nested types and closures. A types-only crate exports its types through `kotlin-package` or `swift-dir`. Field types are those of section 4, and anything else (`usize`, a generic, a type from

@@ -103,20 +103,27 @@ pub(crate) fn derive_in(meta: &syn::Meta) -> Option<Derive> {
 /// The types of one file's items that carry a Rex derive, in order.
 pub fn read_types(items: &[Item]) -> Result<Vec<RustType>> {
     let mut types = Vec::new();
-    for item in items {
-        let (attrs, input): (&[syn::Attribute], syn::DeriveInput) = match item {
-            Item::Struct(item) => (&item.attrs, item.clone().into()),
-            Item::Enum(item) => (&item.attrs, item.clone().into()),
-            _ => continue,
-        };
-        if let Some(attr) = crate::conditional_contains(attrs, |meta| derive_in(meta).is_some()) {
-            return Err(crate::conditional(attr).within(input.ident.to_string()));
-        }
-        if let Some(derive) = derived(attrs) {
-            types.push(read_type(&input, derive)?);
+    for input in items.iter().filter_map(type_input) {
+        if let Some(ty) = read_type_input(&input)? {
+            types.push(ty);
         }
     }
     Ok(types)
+}
+
+pub(crate) fn type_input(item: &Item) -> Option<syn::DeriveInput> {
+    match item {
+        Item::Struct(item) => Some(item.clone().into()),
+        Item::Enum(item) => Some(item.clone().into()),
+        _ => None,
+    }
+}
+
+pub(crate) fn read_type_input(input: &syn::DeriveInput) -> Result<Option<RustType>> {
+    if let Some(attr) = crate::conditional_contains(&input.attrs, |meta| derive_in(meta).is_some()) {
+        return Err(crate::conditional(attr).within(input.ident.to_string()));
+    }
+    derived(&input.attrs).map(|derive| read_type(input, derive)).transpose()
 }
 
 /// One type as its derive declares it: what `#[derive(rex::Record)]` and its siblings read.

@@ -517,7 +517,8 @@ pub trait Media {
   `@RexModule`").
 - **Conditional declarations.** Rex reports `REX0105` if `#[cfg]` or `#[cfg_attr]` can change a Rex declaration,
   its attributes, fields, or cases. This includes a Rex derive or module attribute inside `#[cfg_attr]`. The
-  generator does not select Cargo features. Use `#[rex(android)]` and `#[rex(apple)]` to target individual members.
+  generator ignores a type behind a `cfg` gate unless a declared member or event reaches it. This also excludes
+  an otherwise-unused type that contains it. The generator does not select Cargo features. Use `#[rex(android)]` and `#[rex(apple)]` to target individual members.
 
 ## 6. What Rex generates
 
@@ -762,7 +763,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0102` | macro | a member's shape: `&self`, no body, no generics, not `unsafe`, `const` or variadic |
 | `REX0103` | macro | an attribute Rex does not know, or one in the wrong place |
 | `REX0104` | macro | an event's shape: no receiver, at most one payload, no result, not a property or `async` |
-| `REX0105` | macro, generator | a conditional declaration or attribute |
+| `REX0105` | macro, generator | a conditional declaration or attribute, including a cfg-gated type reached by a member |
 | `REX0106` | macro | a declaration another macro produced, which the generator cannot see |
 | `REX0107` | macro | more parameters than a platform call takes, for a member or a closure |
 | `REX0108` | macro | a property's shape: no parameters, not `async`, returns its value; a settable one is `#[rex(get, set)]` |

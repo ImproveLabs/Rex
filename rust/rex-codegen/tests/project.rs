@@ -404,7 +404,8 @@ fn conditional_rex_attributes_and_unresolved_nested_fields_are_errors() {
         ("#[cfg_attr(feature = \"x\", rex::module(swift = \"Door\"))] pub trait Door { fn open(&self); }", "Door"),
         ("#[rex::module(swift = \"Door\")] pub trait Door { #[cfg_attr(feature = \"x\", rex(get))] fn open(&self) -> bool; }", "Door::open"),
         ("#[derive(rex::Record)] pub struct Frame { #[cfg(feature = \"x\")] width: i32 }", "Frame.width"),
-        ("#[cfg(feature = \"x\")] mod hidden { #[derive(rex::Enum)] pub enum Mode { Ready } }", "hidden::Mode"),
+        ("#[cfg(feature = \"x\")] mod hidden { #[derive(rex::Enum)] pub enum Mode { Ready } }
+           #[rex::module(swift = \"Door\")] pub trait Door { fn mode(&self) -> Mode; }", "hidden::Mode"),
     ] {
         let manifest = door(&dir, "", source);
         let error = project::generate(&manifest, false).unwrap_err();
@@ -679,5 +680,36 @@ fn module_files_follow_rust_paths_and_skip_test_modules() {
         assert_eq!(project.files[name], format!("src/{path}"));
     }
     assert!(!project.files.contains_key("Ignored"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn conditional_types_are_ignored_until_a_member_reaches_them() {
+    let dir = scratch("conditional-type-usage");
+    let fixture = dir.join("door/src/records.rs");
+    write(
+        &fixture,
+        r#"
+        #[cfg(any(feature = "extra", test))]
+        #[derive(rex::Record)]
+        pub struct Gated { value: i32 }
+
+        #[derive(rex::Record)]
+        pub struct Wrapper { entries: Vec<Gated> }
+    "#,
+    );
+    let source = r#"
+        mod records;
+        #[rex::module(swift = "Door")]
+        pub trait Door { fn open(&self) -> bool; }
+    "#;
+    let manifest = door(&dir, "", source);
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files.values().all(|text| !text.contains("Gated") && !text.contains("Wrapper")));
+    for result in ["Gated", "Wrapper"] {
+        let manifest = door(&dir, "", &source.replace("-> bool", &format!("-> {result}")));
+        let error = project::generate(&manifest, false).unwrap_err();
+        assert!(error.contains("REX0105") && error.contains("Gated") && error.contains("src/records.rs:2:"), "{error}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

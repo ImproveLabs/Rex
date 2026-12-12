@@ -639,6 +639,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             };
             quote! {
                 #doc
+                #[inline]
                 pub fn #method(&self, #(#parameters),*) -> #returns {
                     #body
                 }
@@ -670,6 +671,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             });
             quote! {
                 #doc
+                #[inline]
                 pub fn #method(&self) -> rex::Result<#result> {
                     #body
                 }

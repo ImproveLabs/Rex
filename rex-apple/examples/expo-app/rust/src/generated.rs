@@ -135,9 +135,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| Spike { inner: SpikeInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } })))
             }
 
-            /// Makes `mock` answer every call of `Spike` in this process, in place of the one before.
-            pub fn mock(mock: impl SpikeMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Spike` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Spike::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl SpikeMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_pinged])
             }
 
             /// Sends `pinged` to its Rust listeners on this thread, as the Swift module would.
@@ -406,9 +409,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| SpikeLegacy { inner: SpikeLegacyInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } })))
             }
 
-            /// Makes `mock` answer every call of `SpikeLegacy` in this process, in place of the one before.
-            pub fn mock(mock: impl SpikeLegacyMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `SpikeLegacy` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = SpikeLegacy::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl SpikeLegacyMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_pinged])
             }
 
             /// Sends `pinged` to its Rust listeners on this thread, as the Swift module would.

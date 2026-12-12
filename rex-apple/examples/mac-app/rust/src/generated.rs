@@ -106,9 +106,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| AppInfo { inner: AppInfoInner { mock: rex::mock::Slot::new() } })))
             }
 
-            /// Makes `mock` answer every call of `AppInfo` in this process, in place of the one before.
-            pub fn mock(mock: impl AppInfoMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `AppInfo` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = AppInfo::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl AppInfoMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
             }
         }
     }
@@ -228,9 +231,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| Counter { inner: CounterInner { mock: rex::mock::Slot::new(), event_ticked: rex::mock::Listeners::new() } })))
             }
 
-            /// Makes `mock` answer every call of `Counter` in this process, in place of the one before.
-            pub fn mock(mock: impl CounterMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Counter` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Counter::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl CounterMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_ticked])
             }
 
             /// Sends `ticked` to its Rust listeners on this thread, as the Swift module would.
@@ -414,9 +420,12 @@ rex::on_apple! {
                 Ok(rex::Bound::from(MODULE.get_or_init(|| Unused { inner: UnusedInner { mock: rex::mock::Slot::new() } })))
             }
 
-            /// Makes `mock` answer every call of `Unused` in this process, in place of the one before.
-            pub fn mock(mock: impl UnusedMock) {
-                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            /// Makes `mock` answer every call of `Unused` until the returned guard drops, which puts back the mock before and
+            /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Unused::mock(...);`. Tests that
+            /// install mocks run one at a time ([`rex::mock::Mocked`]).
+            pub fn mock(mock: impl UnusedMock) -> rex::mock::Mocked {
+                let module = Self::get();
+                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
             }
         }
     }

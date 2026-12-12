@@ -122,6 +122,24 @@ fn rex_json_holds_each_member_s_text_and_the_fingerprint_the_specs_pin() {
 }
 
 #[test]
+fn a_field_named_as_a_swift_contextual_keyword_passes_and_a_hard_keyword_fails() {
+    let dir = scratch("swift-names");
+    let record = |fields: &str| {
+        format!(
+            "#[derive(rex::Record)]\npub struct Latch {{\n{fields}}}\n\n\
+             #[rex::module(swift = \"Door\")]\npub trait Door {{\n    fn latch(&self) -> Latch;\n}}\n"
+        )
+    };
+    let manifest = door(&dir, "", &record("    pub open: bool,\n    pub some: bool,\n    pub any: bool,\n"));
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["swift/Types.swift"].contains("var open: Bool"), "{}", files["swift/Types.swift"]);
+    let manifest = door(&dir, "", &record("    pub internal: bool,\n"));
+    let error = project::files(&project::read(&manifest).unwrap()).unwrap_err();
+    assert!(error.contains("`Latch.internal`: `internal` is a Swift keyword"), "{error}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn typescript_leaves_out_what_javascript_cannot_call_or_carry() {
     let dir = scratch("typescript");
     write(

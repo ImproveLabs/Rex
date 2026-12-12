@@ -129,10 +129,11 @@ impl RustTypes {
         Ok(())
     }
 
-    /// Swift names that would need backticks, which the manifest would then carry: rename them in Rust.
+    /// Swift names that would need backticks in the generated Swift: rename them in Rust. Only Swift's hard keywords
+    /// are refused, by `rex-decl`'s list, as the macros refuse a member's name; `open` or `any` is a legal name.
     fn check_swift_names(&self) -> Result<(), String> {
         let check = |what: String, swift: String| {
-            if SWIFT_KEYWORDS.contains(&swift.as_str()) {
+            if rex_decl::names::SWIFT_KEYWORDS.contains(&swift.as_str()) {
                 Err(crate::coded(RESERVED_NAME, &what, format!("`{swift}` is a Swift keyword"), "rename it"))
             } else {
                 Ok(())
@@ -641,63 +642,6 @@ fn screaming_snake(name: &str) -> String {
     }
     out
 }
-
-const SWIFT_KEYWORDS: &[&str] = &[
-    "associatedtype",
-    "class",
-    "deinit",
-    "enum",
-    "extension",
-    "fileprivate",
-    "func",
-    "import",
-    "init",
-    "inout",
-    "internal",
-    "let",
-    "operator",
-    "private",
-    "protocol",
-    "public",
-    "rethrows",
-    "static",
-    "struct",
-    "subscript",
-    "typealias",
-    "var",
-    "break",
-    "case",
-    "continue",
-    "default",
-    "defer",
-    "do",
-    "else",
-    "fallthrough",
-    "for",
-    "guard",
-    "if",
-    "in",
-    "repeat",
-    "return",
-    "switch",
-    "where",
-    "while",
-    "as",
-    "catch",
-    "false",
-    "is",
-    "nil",
-    "super",
-    "self",
-    "Self",
-    "throw",
-    "throws",
-    "true",
-    "try",
-    "Any",
-    "some",
-    "any",
-];
 
 fn swift_scalar(rust: &str) -> &'static str {
     match rust {

@@ -847,7 +847,9 @@ hand in the form of Appendix A, and take the generator's output as soon as S0 em
 the equivalent `#[rex::module]` trait and type derives, since that generator already knew every member. The class
 then extends its Spec, its members gain `override` and lose their annotations, and its events move to the Spec. The
 compiler lists what is left. Modules are converted in one pass, not kept running on the old shape meanwhile. The tool
-is not part of Rex's shipped surface.
+is not part of Rex's shipped surface: it was `rex-convert` in `rust/rex-codegen`, and S5 removed it with the manifest
+generator, so a module still class-first is converted with `cargo run -p rex-codegen --bin rex-convert` at revision
+`f5ac3ccf`, the last that has it.
 
 ## 14. Risks and open questions
 

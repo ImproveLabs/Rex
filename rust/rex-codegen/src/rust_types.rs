@@ -1,8 +1,7 @@
-//! Types that Rust declares and Swift or Kotlin use: a crate's records, enums and unions, written once in Rust, become
-//! the Swift a module uses (`@RexRecord` structs, `RexEnum` enums, `@RexUnion` enums), the Kotlin (`@Record` classes,
-//! `Enumerable` enums, `@Union` sealed interfaces) and the Rust codec impls of the same declarations, so the sides
-//! read and write the same bytes. The module bindings then use the Rust types as
-//! declared ([`crate::Options::rust_types`]) instead of declaring their own.
+//! Types that Rust declares and Swift or Kotlin use: a crate's records, enums and unions (REX.md section 5.4),
+//! written once in Rust, become the Swift a module uses (`@RexRecord` structs, `RexEnum` enums, `@RexUnion` enums)
+//! and the Kotlin (`@Record` classes, `Enumerable` enums, `@Union` sealed interfaces), which read and write the same
+//! bytes as the Rust codec the derives expand to.
 //!
 //! What a declaration may be: a `pub struct` with named fields (a record), a `pub enum` whose variants carry nothing
 //! (an enum, crossing by its Swift case name), or a `pub enum` whose variants carry values (a union: a variant with no
@@ -11,28 +10,15 @@
 //! `Option<T>`, `HashMap<String, T>`, `rex::Url`, `rex::Date` and the other declared types. Anything else is an
 //! error naming the type and the field.
 
-use crate::model::{Enum, Field, Manifest, Platform, Record, Ty, Union};
 use rex_decl::codes::{DUPLICATE_TYPE, RESERVED_NAME, UNKNOWN_TYPE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 pub use rex_decl::{CaseStyle, RustType, Shape, UnionCase};
 
-/// One file of Rust-declared types, for [`RustTypes::parse_files`].
-pub struct TypesFile<'a> {
-    /// What errors call the file, such as its path on disk.
-    pub name: &'a str,
-    /// The module path that reaches its types in the declaring crate (`crate::geometry`).
-    pub path: &'a str,
-    pub source: &'a str,
-}
-
 /// The types a Rust source file declares, in order, or those of several files ([`RustTypes::parse_files`]).
 pub struct RustTypes {
     pub types: Vec<RustType>,
-    /// The module path that reaches each type, when the types come from several files; `None` for the types of one
-    /// file, which the caller places ([`crate::Declared::path`], [`RustTypes::rust_impls`]).
-    paths: Vec<Option<String>>,
     /// The doc comments of the declarations, by [`RustTypes::doc`]'s keys.
     docs: BTreeMap<String, String>,
     /// For each type another crate owns ([`RustTypes::parse_files_using`]), the Kotlin package that crate writes it in:
@@ -50,91 +36,6 @@ impl RustTypes {
         self.docs.get(key).map(String::as_str)
     }
 
-    /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
-    pub fn parse(source: &str) -> Result<RustTypes, String> {
-        let (types, docs) = Self::read(source).map_err(|e| e.to_string())?;
-        let parsed = RustTypes {
-            paths: vec![None; types.len()],
-            elsewhere: vec![None; types.len()],
-            types,
-            docs,
-            placed: BTreeMap::new(),
-        };
-        parsed.check_names()?;
-        parsed.check_swift_names()?;
-        Ok(parsed)
-    }
-
-    /// Reads several files of shared types as one set, each with the module path that reaches its types: a type may use
-    /// one another file declares, and generation imports each type from its own file's path. Two declarations of one
-    /// name, in one file or two, are an error naming both files.
-    pub fn parse_files(files: &[TypesFile<'_>]) -> Result<RustTypes, String> {
-        let mut types = Vec::new();
-        let mut paths = Vec::new();
-        // A doc comment's key starts with its type's name, which no two files share.
-        let mut docs = BTreeMap::new();
-        let mut declared: BTreeMap<String, &TypesFile<'_>> = BTreeMap::new();
-        for file in files {
-            let (read, file_docs) = Self::read(file.source).map_err(|e| e.in_file(file.name))?;
-            docs.extend(file_docs);
-            for ty in read {
-                let mut names = vec![ty.name().to_string()];
-                if let RustType::Union { cases, .. } = &ty {
-                    names.extend(cases.iter().filter(|c| c.values.len() > 1).map(|c| c.name.clone()));
-                }
-                for name in names {
-                    let Some(first) = declared.insert(name.clone(), file) else { continue };
-                    let help = "rename one: Swift, Kotlin and the bindings need one type per name, and a union case \
-                                with two or more values is a record of the case's name";
-                    return Err(if first.name == file.name {
-                        format!(
-                            "{}: {}",
-                            file.name,
-                            crate::coded(DUPLICATE_TYPE, &name, "two declarations name it", help)
-                        )
-                    } else {
-                        let message = format!(
-                            "it is declared in {} ({}) and in {} ({})",
-                            first.name, first.path, file.name, file.path
-                        );
-                        crate::coded(DUPLICATE_TYPE, &name, message, help)
-                    });
-                }
-                types.push(ty);
-                paths.push(Some(file.path.to_string()));
-            }
-        }
-        let parsed = RustTypes { elsewhere: vec![None; types.len()], types, paths, docs, placed: BTreeMap::new() };
-        let name = |e: String| if let [file] = files { format!("{}: {e}", file.name) } else { e };
-        parsed.check_names().map_err(name)?;
-        parsed.check_swift_names().map_err(name)?;
-        Ok(parsed)
-    }
-
-    /// [`RustTypes::parse_files`] for this crate's files (`own`) and files of types another crate owns (`used`, each
-    /// with the module path that reaches its types from this crate, `shared::types`, and the Kotlin package the owning
-    /// crate writes them in). This crate's types may use those, and its modules may take them; the bindings import
-    /// them from their path. Swift, Kotlin and codec impls are written for `own` only: the owning crate writes them for
-    /// the others, once, however many crates use them. Two declarations of one name are an error, own or used.
-    pub fn parse_files_using(own: &[TypesFile<'_>], used: &[(TypesFile<'_>, &str)]) -> Result<RustTypes, String> {
-        let files: Vec<TypesFile<'_>> = own
-            .iter()
-            .chain(used.iter().map(|(file, _)| file))
-            .map(|file| TypesFile { name: file.name, path: file.path, source: file.source })
-            .collect();
-        let mut parsed = RustTypes::parse_files(&files)?;
-        // `parse_files` keeps each file's types together, in the order of the files.
-        let mut index = 0;
-        for (file, package) in own.iter().map(|f| (f, None)).chain(used.iter().map(|(f, p)| (f, Some(*p)))) {
-            let count = Self::read(file.source).map(|(types, _)| types.len()).unwrap_or(0);
-            for slot in &mut parsed.elsewhere[index..index + count] {
-                *slot = package.map(str::to_string);
-            }
-            index += count;
-        }
-        Ok(parsed)
-    }
-
     /// The types of a crate's declarations (`own`), which this crate writes, and those of the Rex crates it uses, each
     /// with the Kotlin package that crate writes them in.
     pub fn from_declarations(
@@ -149,7 +50,7 @@ impl RustTypes {
             docs.extend(declarations.docs.clone());
             elsewhere.extend(declarations.types.iter().map(|_| Some(package.to_string())));
         }
-        let parsed = RustTypes { paths: vec![None; types.len()], elsewhere, types, docs, placed: BTreeMap::new() };
+        let parsed = RustTypes { elsewhere, types, docs, placed: BTreeMap::new() };
         parsed.check_names()?;
         parsed.check_swift_names()?;
         Ok(parsed)
@@ -161,11 +62,6 @@ impl RustTypes {
         self.placed = placed;
     }
 
-    /// The packages this crate writes types in, besides `default`.
-    pub fn packages(&self) -> BTreeSet<String> {
-        self.placed.values().cloned().collect()
-    }
-
     /// Whether the Kotlin of `ty` goes in `package`.
     fn writes_in(&self, ty: &RustType, package: &str, default: &str) -> bool {
         self.writes(ty) && self.placed.get(ty.name()).map_or(default, String::as_str) == package
@@ -175,43 +71,6 @@ impl RustTypes {
     fn writes(&self, ty: &RustType) -> bool {
         let index = self.types.iter().position(|t| t.name() == ty.name()).expect("a declared type");
         self.elsewhere[index].is_none()
-    }
-
-    /// The module path that reaches a declared type, when the types come from several files.
-    pub fn path_of(&self, name: &str) -> Option<&str> {
-        let index = self.types.iter().position(|t| t.name() == name)?;
-        self.paths.get(index)?.as_deref()
-    }
-
-    /// The `pub struct` and `pub enum` declarations of one source file, unchecked, and their doc comments.
-    fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), rex_decl::Diagnostic> {
-        let mut file = syn::parse_file(source)?;
-        // A file of types none of which carries a Rex derive was written before derives (a build script's): its public
-        // structs are records, its enums of unit variants enums, and its other enums unions, as they were then.
-        let any = file.items.iter().any(|item| match item {
-            syn::Item::Struct(s) => rex_decl::derived(&s.attrs).is_some(),
-            syn::Item::Enum(e) => rex_decl::derived(&e.attrs).is_some(),
-            _ => false,
-        });
-        if !any {
-            for item in &mut file.items {
-                match item {
-                    syn::Item::Struct(s) if matches!(s.vis, syn::Visibility::Public(_)) => {
-                        s.attrs.push(syn::parse_quote!(#[derive(rex::Record)]))
-                    }
-                    syn::Item::Enum(e) if matches!(e.vis, syn::Visibility::Public(_)) => {
-                        if e.variants.iter().all(|v| matches!(v.fields, syn::Fields::Unit)) {
-                            e.attrs.push(syn::parse_quote!(#[derive(rex::Enum)]))
-                        } else {
-                            e.attrs.push(syn::parse_quote!(#[derive(rex::Union)]))
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        let types = rex_decl::read_types(&file.items)?;
-        Ok((types, rex_decl::docs_of(&file.items)))
     }
 
     /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
@@ -256,15 +115,10 @@ impl RustTypes {
             }
             for name in named {
                 if !self.types.iter().any(|t| t.name() == name) {
-                    let these = if self.paths.iter().flatten().collect::<BTreeSet<_>>().len() > 1 {
-                        "none of the files declares"
-                    } else {
-                        "this file doesn't declare"
-                    };
                     return Err(crate::coded(
                         UNKNOWN_TYPE,
                         ty.name(),
-                        format!("it uses `{name}`, which {these}"),
+                        format!("it uses `{name}`, which no declaration of the crate or its Rex dependencies names"),
                         format!(
                             "declare `{name}` with a Rex derive, in this crate or a Rex crate it depends on by path"
                         ),
@@ -309,138 +163,6 @@ impl RustTypes {
             }
         }
         Ok(())
-    }
-
-    /// The declarations as the Apple manifest of their Swift describes them, to compare with the manifest the Swift
-    /// module's scan wrote.
-    pub(crate) fn manifest(&self) -> Manifest {
-        let mut manifest =
-            Manifest { platform: Platform::Apple, modules: vec![], records: vec![], enums: vec![], unions: vec![] };
-        for ty in &self.types {
-            match ty {
-                RustType::Record { name, fields } => manifest.records.push(Record {
-                    name: name.clone(),
-                    file: None,
-                    fields: fields
-                        .iter()
-                        .map(|(field, shape)| Field {
-                            name: lower_camel(field),
-                            ty: self.ty(shape),
-                            optional_on_wire: false,
-                        })
-                        .collect(),
-                }),
-                RustType::Enum { name, cases } => manifest.enums.push(Enum {
-                    name: name.clone(),
-                    raw: Ty::String,
-                    cases: cases.iter().map(|c| (lower_camel_ident(c), lower_camel_ident(c))).collect(),
-                }),
-                RustType::Union { name, cases } => {
-                    let mut members = Vec::new();
-                    for case in cases {
-                        let swift_case = lower_camel_ident(&case.name);
-                        let ty = match case.values.len() {
-                            0 => None,
-                            1 => Some(self.ty(&case.values[0].1)),
-                            _ => {
-                                manifest.records.push(Record {
-                                    name: case.name.clone(),
-                                    file: None,
-                                    fields: case
-                                        .values
-                                        .iter()
-                                        .map(|(field, shape)| Field {
-                                            name: lower_camel(field),
-                                            ty: self.ty(shape),
-                                            optional_on_wire: false,
-                                        })
-                                        .collect(),
-                                });
-                                Some(Ty::Record(case.name.clone()))
-                            }
-                        };
-                        members.push((swift_case, ty));
-                    }
-                    manifest.unions.push(Union { name: name.clone(), members });
-                }
-            }
-        }
-        manifest
-    }
-
-    /// The declarations as `platform`'s manifest describes them: on Android, where Kotlin has no unsigned integers,
-    /// a `u8` or `u16` is the `Int` and a `u32` the `Long` that the generated Kotlin holds it in.
-    pub(crate) fn manifest_on(&self, platform: Platform) -> Manifest {
-        let mut manifest = self.manifest();
-        if platform == Platform::Android {
-            fn widen(ty: &mut Ty) {
-                match ty {
-                    Ty::U8 | Ty::U16 => *ty = Ty::I32,
-                    Ty::U32 => *ty = Ty::I64,
-                    Ty::Optional(inner) | Ty::List(inner) | Ty::Map(inner) => widen(inner),
-                    _ => {}
-                }
-            }
-            manifest.records.iter_mut().flat_map(|r| &mut r.fields).for_each(|f| widen(&mut f.ty));
-            manifest.unions.iter_mut().flat_map(|u| &mut u.members).filter_map(|(_, ty)| ty.as_mut()).for_each(widen);
-        }
-        manifest
-    }
-
-    /// The declarations as the compiler plugin's Android manifest names them, for the Kotlin it generates from them
-    /// ([`crate::kotlin_binding`]): [`RustTypes::manifest_on`] Android, with Kotlin's union tags: a case without a value
-    /// by its `@Tag` (`room`), a case with values by its class, the Rust variant (`Window`).
-    pub fn kotlin_manifest(&self) -> Manifest {
-        let mut manifest = self.manifest_on(Platform::Android);
-        let unions = self.types.iter().filter_map(|t| match t {
-            RustType::Union { cases, .. } => Some(cases),
-            _ => None,
-        });
-        for (union, cases) in manifest.unions.iter_mut().zip(unions) {
-            for ((member, _), case) in union.members.iter_mut().zip(cases) {
-                if !case.values.is_empty() {
-                    *member = case.name.clone();
-                }
-            }
-        }
-        manifest
-    }
-
-    /// The manifest type of a field shape.
-    pub(crate) fn ty(&self, shape: &Shape) -> Ty {
-        match shape {
-            Shape::Activity => Ty::Activity,
-            Shape::Scalar(rust) => match *rust {
-                "bool" => Ty::Bool,
-                "i8" => Ty::I8,
-                "i16" => Ty::I16,
-                "i32" => Ty::I32,
-                "i64" => Ty::I64,
-                "u8" => Ty::U8,
-                "u16" => Ty::U16,
-                "u32" => Ty::U32,
-                "u64" => Ty::U64,
-                "f32" => Ty::F32,
-                _ => Ty::F64,
-            },
-            Shape::String => Ty::String,
-            Shape::Data => Ty::Bytes,
-            Shape::Url => Ty::Url,
-            Shape::Date => Ty::Date,
-            Shape::Optional(inner) => Ty::Optional(Box::new(self.ty(inner))),
-            Shape::Array(inner) => Ty::List(Box::new(self.ty(inner))),
-            Shape::Dictionary(inner) => Ty::Map(Box::new(self.ty(inner))),
-            Shape::Named(name) => self.named(name),
-        }
-    }
-
-    /// The manifest type of a declared name.
-    pub(crate) fn named(&self, name: &str) -> Ty {
-        match self.find(name) {
-            Some(RustType::Enum { .. }) => Ty::Enum(name.into()),
-            Some(RustType::Union { .. }) => Ty::Union(name.into()),
-            _ => Ty::Record(name.into()),
-        }
     }
 
     fn find(&self, name: &str) -> Option<&RustType> {
@@ -579,15 +301,6 @@ impl RustTypes {
                 None => return Err(format!("{name} is not declared")),
             },
         })
-    }
-
-    /// The Kotlin declarations, one file in `package`: `@Record` data classes, `Enumerable` enums crossing by the same
-    /// raw names as Swift's cases, and `@Union` sealed interfaces (a tag is a `@Tag` object, one value a value class, two
-    /// or more a `@Record` class named after the case). Kotlin has no unsigned integers, URL or date that cross to
-    /// Rust: those are errors naming the field. A union JavaScript can't tell the cases of apart (see
-    /// [`RustTypes::javascript_ambiguity`]) is a Rex `@RexUnion` instead, which only Kotlin and Rust pass.
-    pub fn kotlin(&self, package: &str) -> Result<String, String> {
-        self.kotlin_in(package, package)
     }
 
     /// [`RustTypes::kotlin`] of the types placed in `package` ([`RustTypes::place`]), where the unplaced ones go to
@@ -883,96 +596,6 @@ impl RustTypes {
         }
         Ok(())
     }
-
-    /// The Rust codec impls of the declarations (`rex::Encode`, `rex::Decode`), for a file in the declaring crate that
-    /// reaches the types at `path` (`crate::types`), or for types read from several files, at each file's own path.
-    pub fn rust_impls(&self, path: &str) -> String {
-        let mut out = String::from("// Generated by rex-codegen from the Rust declarations. Don't edit.\n");
-        writeln!(out, "#![cfg_attr(rustfmt, rustfmt::skip)]\n#![allow(clippy::all, unused_imports)]").unwrap();
-        let mut imported = Vec::new();
-        for each in self.paths.iter().map(|p| p.as_deref().unwrap_or(path)).chain(self.paths.is_empty().then_some(path))
-        {
-            if !imported.contains(&each) {
-                imported.push(each);
-                writeln!(out, "use {each}::*;").unwrap();
-            }
-        }
-        for ty in self.types.iter().filter(|t| self.writes(t)) {
-            match ty {
-                RustType::Record { name, fields } => {
-                    let encode: String =
-                        fields.iter().map(|(f, _)| format!("        rex::Encode::encode(&self.{f}, out);\n")).collect();
-                    let decode: String = fields
-                        .iter()
-                        .map(|(f, _)| format!("            {f}: rex::Decode::decode(input)?,\n"))
-                        .collect();
-                    writeln!(
-                        out,
-                        "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n{encode}    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        Ok({name} {{\n{decode}        }})\n    }}\n}}"
-                    )
-                    .unwrap();
-                }
-                RustType::Enum { name, cases } => {
-                    let encode: String = cases
-                        .iter()
-                        .map(|c| format!("            {name}::{c} => {:?},\n", lower_camel_ident(c)))
-                        .collect();
-                    let decode: String = cases
-                        .iter()
-                        .map(|c| format!("            {:?} => Ok({name}::{c}),\n", lower_camel_ident(c)))
-                        .collect();
-                    writeln!(
-                        out,
-                        "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n        let raw: &str = match self {{\n{encode}        }};\n        rex::Encode::encode(&raw, out);\n    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        let raw = <String as rex::Decode>::decode(input)?;\n        match raw.as_str() {{\n{decode}            other => Err(rex::Error::new(\"ERR_REX_DECODE\", format!(\"{{other:?}} is not a {name}\"))),\n        }}\n    }}\n}}"
-                    )
-                    .unwrap();
-                }
-                RustType::Union { name, cases } => {
-                    let mut encode = String::new();
-                    let mut decode = String::new();
-                    for (index, case) in cases.iter().enumerate() {
-                        let variant = &case.name;
-                        match case.style {
-                            CaseStyle::Unit => {
-                                writeln!(encode, "            {name}::{variant} => out.put_i32({index}),").unwrap();
-                                writeln!(decode, "            {index} => Ok({name}::{variant}),").unwrap();
-                            }
-                            CaseStyle::Tuple => {
-                                writeln!(encode, "            {name}::{variant}(value) => {{\n                out.put_i32({index});\n                rex::Encode::encode(value, out);\n            }}").unwrap();
-                                writeln!(
-                                    decode,
-                                    "            {index} => Ok({name}::{variant}(rex::Decode::decode(input)?)),"
-                                )
-                                .unwrap();
-                            }
-                            CaseStyle::Named => {
-                                let names: Vec<&str> = case.values.iter().map(|(f, _)| f.as_str()).collect();
-                                let writes: String = names
-                                    .iter()
-                                    .map(|f| format!("                rex::Encode::encode({f}, out);\n"))
-                                    .collect();
-                                writeln!(encode, "            {name}::{variant} {{ {} }} => {{\n                out.put_i32({index});\n{writes}            }}", names.join(", ")).unwrap();
-                                let reads: Vec<String> =
-                                    names.iter().map(|f| format!("{f}: rex::Decode::decode(input)?")).collect();
-                                writeln!(
-                                    decode,
-                                    "            {index} => Ok({name}::{variant} {{ {} }}),",
-                                    reads.join(", ")
-                                )
-                                .unwrap();
-                            }
-                        }
-                    }
-                    writeln!(
-                        out,
-                        "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n        match self {{\n{encode}        }}\n    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        match <i32 as rex::Decode>::decode(input)? {{\n{decode}            other => Err(rex::Error::new(\"ERR_REX_DECODE\", format!(\"{{other}} is not a {name} case\"))),\n        }}\n    }}\n}}"
-                    )
-                    .unwrap();
-                }
-            }
-        }
-        out
-    }
 }
 
 /// Kotlin's hard keywords, which a property can't be named without backticks.
@@ -1094,7 +717,19 @@ fn swift_scalar(rust: &str) -> &'static str {
 
 /// `pinch_strength` -> `pinchStrength`.
 fn lower_camel(name: &str) -> String {
-    crate::lower_camel(name)
+    let mut out = String::new();
+    let mut upper = false;
+    for character in name.chars() {
+        if character == '_' {
+            upper = true;
+        } else if upper {
+            out.extend(character.to_uppercase());
+            upper = false;
+        } else {
+            out.push(character);
+        }
+    }
+    out
 }
 
 /// A Rust variant (`OnBattery`) as a Swift case (`onBattery`).

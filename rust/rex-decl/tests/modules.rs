@@ -222,3 +222,45 @@ fn a_union_case_with_one_named_value_crosses_as_that_value() {
         "(Knock(Once:bool|Twice:Twice{first:i32,second:i32}|Gone:tag))->()"
     );
 }
+
+#[test]
+fn a_closure_takes_at_most_eight_arguments() {
+    let closure = |count: usize| {
+        let types = vec!["i32"; count].join(", ");
+        format!("    fn f(&self, c: &rex::Closure<({types}), ()>);")
+    };
+    read_file(&format!("#[rex::module(kotlin = \"a.M\")]\npub trait M {{\n{}\n}}\n", closure(8))).unwrap();
+    let nine = module_error(&closure(9));
+    assert!(nine.contains("[REX0107] `M::f`: a closure takes at most 8 arguments"), "{nine}");
+}
+
+#[test]
+fn a_property_and_a_function_of_one_javascript_name_fail() {
+    let both = module_error(
+        "    #[rex(get)]\n    fn current(&self) -> i32;\n    #[rex(name = \"current\")]\n    fn token(&self);",
+    );
+    assert!(both.contains("[REX0302] `M::token`"), "{both}");
+}
+
+#[test]
+fn a_member_named_as_a_derived_method_fails() {
+    // A property's setter, an event's subscription and a mock's emitter are methods of the Rust caller API too.
+    let setter = module_error("    #[rex(get, set)]\n    fn last(&self) -> i32;\n    fn set_last(&self, n: i32);");
+    assert!(setter.contains("[REX0302]") && setter.contains("set_last"), "{setter}");
+    let subscription = module_error("    #[rex(event)]\n    fn drawn(n: i32);\n    fn on_drawn(&self);");
+    assert!(subscription.contains("[REX0302]") && subscription.contains("on_drawn"), "{subscription}");
+    let emitter = module_error("    #[rex(event)]\n    fn drawn(n: i32);\n    fn emit_drawn(&self);");
+    assert!(emitter.contains("[REX0302]") && emitter.contains("emit_drawn"), "{emitter}");
+}
+
+#[test]
+fn a_union_that_holds_itself_is_named_inside_itself() {
+    let source =
+        "#[derive(rex::Union)]\npub enum Json { Null, Number(f64), Items(Vec<Json>), Fields(HashMap<String, Json>) }\n";
+    let declarations = read_file(source).unwrap();
+    let find = |name: &str| declarations.find(name);
+    assert_eq!(
+        rex_decl::canonical::type_text(&TypeRef::Named("Json".into()), &find),
+        "Json(Null:tag|Number:f64|Items:[Json]|Fields:{string:Json})"
+    );
+}

@@ -469,7 +469,10 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
             }
         }
     }
-    let mut out = format!("// {}\nimport Foundation\nimport RexCore\n#if REX_NODE\nimport RexNodeAPI\n#endif\n\n", krate.header(module));
+    let mut out = format!(
+        "// {}\nimport Foundation\nimport RexCore\n#if REX_NODE\nimport RexNodeAPI\n#endif\n\n",
+        krate.header(module)
+    );
     out.push_str(&swift_doc(module.doc.as_deref(), ""));
     writeln!(out, "@RexSpec(\n  name: \"{}\",", module.js_name).unwrap();
     if let Some(class) = &module.swift {

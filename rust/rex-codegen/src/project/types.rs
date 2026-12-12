@@ -1,11 +1,22 @@
-//! Resolves each type to its declaring crate before pinning its layout or emitting its name.
-
-use super::{names, Project};
+use super::Project;
 use crate::coded;
 use rex_decl::codes::{DUPLICATE_TYPE, UNKNOWN_TYPE};
-use rex_decl::{Declarations, RustType};
+use rex_decl::{Declarations, RustType, TypeRef};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+/// The names a member's type uses.
+pub(super) fn names(ty: &TypeRef, out: &mut Vec<String>) {
+    match ty {
+        TypeRef::Named(name) => out.push(name.clone()),
+        TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Map(inner) => names(inner, out),
+        TypeRef::Closure { parameters, result, .. } => {
+            parameters.iter().for_each(|p| names(p, out));
+            names(result, out);
+        }
+        _ => {}
+    }
+}
 
 pub(super) fn projects_in_scope(project: &Project) -> Result<BTreeMap<&Path, &Project>, String> {
     fn add<'a>(project: &'a Project, projects: &mut BTreeMap<&'a Path, &'a Project>) -> Result<(), String> {

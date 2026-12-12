@@ -275,6 +275,35 @@ drop(subscription); // removes the handler; no call starts after this
 - The start and stop hooks follow one listener count shared by Rust and JavaScript: start on its first listener,
   stop when the last leaves, whatever the order.
 - A payload that fails to decode reaches the handler as an `Err`.
+- `@RustOnly` (Android) keeps an event from JavaScript: only Rust hears it (section 4, unions).
+
+To hear several events of a module, implement its `<Module>Events` trait, which has one method per event that does
+nothing until implemented, and subscribe it once with `subscribe_all`. The one subscription removes them all when
+dropped:
+
+```rust
+struct Watcher;
+
+impl ClipboardEvents for Watcher {
+    fn changed(&self, item: ClipItem) {
+        println!("{}", item.text);
+    }
+    // `cleared` and the rest keep their defaults, which do nothing.
+    fn failed(&self, event: &'static str, error: rex::Error) {
+        eprintln!("{event}: {error}");
+    }
+}
+
+let subscription = Clipboard::get().subscribe_all(Watcher)?;
+```
+
+- A method takes the payload itself (none for a `Unit` payload); a payload that fails to decode goes to `failed`
+  with the event's name instead.
+- The trait has the events every platform of the module declares, so the same code subscribes on each. It works on
+  mocks too (section 13).
+- Where a generated type is already named `<Module>Events`, the trait is `<Module>EventHandlers`; where an event is
+  named `failed`, the error method is `event_failed`; where a member is named `subscribe_all`, the method is
+  `subscribe_all_events`.
 
 ## 7. Closures
 
@@ -605,6 +634,7 @@ What is generated, per module:
 - one method per `@Rex` member, in snake case: `rex::Result<T>` for sync members, `rex::AsyncCall<T>` for async ones;
 - a getter `x()` per property, and `set_x(value)` where the Kotlin module has a setter;
 - `on_<event>(handler) -> rex::Result<rex::Subscription>` per event;
+- `<Module>Events` and `subscribe_all(events) -> rex::Result<rex::Subscription>`, when the module has events (section 6);
 - one Rust type per record, enum and union;
 - `<Module>Mock`, `<Module>::mock` and `emit_<event>` where the module is a mock (see "Tests without Swift or
   Kotlin");

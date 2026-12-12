@@ -818,6 +818,45 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Every event of [`Clipboard`], one method each, which does nothing until implemented. Subscribe an implementation
+    /// to all of them with [`Clipboard::subscribe_all`]: each method runs on the thread that sends its event.
+    pub trait ClipboardEvents: Send + Sync + 'static {
+        /// Event `changed`.
+        fn changed(&self, payload: ClipboardChange) {
+            let _ = payload;
+        }
+        /// Event `cleared`.
+        fn cleared(&self) {}
+        /// An event whose payload failed to decode, named by its JavaScript name.
+        fn failed(&self, event: &'static str, error: rex::Error) {
+            let _ = (event, error);
+        }
+    }
+
+    impl Clipboard {
+        /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+        pub fn subscribe_all(&self, events: impl ClipboardEvents) -> rex::Result<rex::Subscription> {
+            let events = std::sync::Arc::new(events);
+            let subscriptions = vec![
+                {
+                    let events = events.clone();
+                    self.on_changed(move |payload| match payload {
+                        Ok(payload) => events.changed(payload),
+                        Err(error) => events.failed("changed", error),
+                    })?
+                },
+                {
+                    let events = events.clone();
+                    self.on_cleared(move |payload| match payload {
+                        Ok(()) => events.cleared(),
+                        Err(error) => events.failed("cleared", error),
+                    })?
+                },
+            ];
+            Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+        }
+    }
+
     impl Clipboard {
         /// `add`.
         pub fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
@@ -1176,6 +1215,36 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Every event of [`Inventory`], one method each, which does nothing until implemented. Subscribe an implementation
+    /// to all of them with [`Inventory::subscribe_all`]: each method runs on the thread that sends its event.
+    pub trait InventoryEvents: Send + Sync + 'static {
+        /// Event `changed`.
+        fn changed(&self, payload: Change) {
+            let _ = payload;
+        }
+        /// An event whose payload failed to decode, named by its JavaScript name.
+        fn failed(&self, event: &'static str, error: rex::Error) {
+            let _ = (event, error);
+        }
+    }
+
+    impl Inventory {
+        /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+        pub fn subscribe_all(&self, events: impl InventoryEvents) -> rex::Result<rex::Subscription> {
+            let events = std::sync::Arc::new(events);
+            let subscriptions = vec![
+                {
+                    let events = events.clone();
+                    self.on_changed(move |payload| match payload {
+                        Ok(payload) => events.changed(payload),
+                        Err(error) => events.failed("changed", error),
+                    })?
+                },
+            ];
+            Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+        }
+    }
+
     impl Inventory {
         /// `apply`.
         pub fn apply(&self, change: &Change) -> rex::Result<Stock> {
@@ -2069,6 +2138,36 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Every event of [`Shapes`], one method each, which does nothing until implemented. Subscribe an implementation
+    /// to all of them with [`Shapes::subscribe_all`]: each method runs on the thread that sends its event.
+    pub trait ShapesEvents: Send + Sync + 'static {
+        /// Event `drawn`.
+        fn drawn(&self, payload: Shape) {
+            let _ = payload;
+        }
+        /// An event whose payload failed to decode, named by its JavaScript name.
+        fn failed(&self, event: &'static str, error: rex::Error) {
+            let _ = (event, error);
+        }
+    }
+
+    impl Shapes {
+        /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+        pub fn subscribe_all(&self, events: impl ShapesEvents) -> rex::Result<rex::Subscription> {
+            let events = std::sync::Arc::new(events);
+            let subscriptions = vec![
+                {
+                    let events = events.clone();
+                    self.on_drawn(move |payload| match payload {
+                        Ok(payload) => events.drawn(payload),
+                        Err(error) => events.failed("drawn", error),
+                    })?
+                },
+            ];
+            Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+        }
+    }
+
     impl Shapes {
         /// `describe`.
         pub fn describe(&self, shape: &Shape) -> rex::Result<String> {

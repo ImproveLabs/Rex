@@ -51,6 +51,7 @@ class JavaScriptAndRustTest {
     assertFalse("FAILED" in report, report)
     assertEquals(7, report.lines().count { it.endsWith(": ok") }, report)
     assertTrue("last cleared: Ok(None)" in report, report)
+    assertTrue("subscribe_all heard: [Count(9)]" in report, report)
     runtime().use { js ->
       assertEquals("1", js.text("expo.modules.Changes.seen()"))
       for (member in listOf("echo", "relay", "announce", "last")) {

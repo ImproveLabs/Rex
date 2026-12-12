@@ -57,6 +57,20 @@ pub fn report(host: &rex::android::Host) -> String {
             let _ = writeln!(out, "  echo {echoed:?} relay {relayed:?} last {last:?} heard {heard:?}");
         }
     }
+    // Every event at once, through the events trait: one subscription, dropped once.
+    struct Heard(Arc<Mutex<Vec<Change>>>);
+    impl crate::generated::ChangesEvents for Heard {
+        fn change(&self, change: Change) {
+            self.0.lock().unwrap().push(change);
+        }
+    }
+    let all = Arc::new(Mutex::new(Vec::new()));
+    let subscribed = changes.subscribe_all(Heard(all.clone())).expect("subscribe all");
+    changes.announce(&Change::Count(9)).expect("announce");
+    drop(subscribed);
+    changes.announce(&Change::Count(10)).expect("announce");
+    let _ = writeln!(out, "subscribe_all heard: {:?}", all.lock().unwrap());
+
     changes.set_last(None).expect("clear last");
     let _ = writeln!(out, "last cleared: {:?}", changes.last().map_err(|e| e.code));
     drop(subscription);

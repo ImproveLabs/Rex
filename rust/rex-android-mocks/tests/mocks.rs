@@ -53,6 +53,14 @@ impl RexTestMock for FakeRexTest {
     }
 }
 
+struct Ticks(Arc<Mutex<Vec<i32>>>);
+
+impl RexTestEvents for Ticks {
+    fn tick(&self, tick: Tick) {
+        self.0.lock().unwrap().push(tick.count);
+    }
+}
+
 struct FakeServices;
 
 impl ActivityServicesMock for FakeServices {
@@ -113,6 +121,16 @@ fn the_crate_runs_against_mocks_of_its_kotlin_modules() {
     drop(subscription);
     RexTest::get().emit_tick(3).unwrap();
     assert_eq!(count.load(Ordering::SeqCst), 2);
+
+    // Every event at once: one implementation of the events trait, one subscription. It implements only `tick`.
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let all = RexTest::get().subscribe_all(Ticks(heard.clone())).unwrap();
+    RexTest::get().emit_tick(4).unwrap();
+    RexTest::get().emit_tick_event(Tick { count: 5, label: "direct".into(), at: None });
+    assert_eq!(*heard.lock().unwrap(), vec![4, 5]);
+    drop(all);
+    RexTest::get().emit_tick(6).unwrap();
+    assert_eq!(*heard.lock().unwrap(), vec![4, 5]);
 
     // Activity ids, which exist on every backend, and the error a gone activity gives.
     assert_eq!(describe_activities().unwrap_err().code, "ERR_REX_NOT_MOCKED");

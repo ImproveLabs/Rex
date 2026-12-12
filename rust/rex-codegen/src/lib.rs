@@ -542,7 +542,36 @@ impl<'a> Generator<'a> {
             place(&mut shared, &mut only, members.iter().map(|(p, _)| *p).collect(), on, text);
         }
 
+        // Every event at once: a trait of defaulted methods and one subscription for them all. Only the events of every
+        // platform of the module, so the same code subscribes on each.
+        let common: Vec<&Event> = events
+            .iter()
+            .filter(|(_, members)| platforms.iter().all(|p| members.iter().any(|(q, _)| q == p)))
+            .map(|(_, members)| members[0].1)
+            .collect();
+        let events_trait = if common.is_empty() {
+            String::new()
+        } else {
+            {
+                // The method's name, unless a member has it.
+                let members: Vec<String> = sides
+                    .iter()
+                    .flat_map(|(_, m)| {
+                        m.functions.iter().map(|f| snake_bare(&f.js_name)).chain(
+                            m.properties
+                                .iter()
+                                .flat_map(|p| [snake_bare(&p.js_name), format!("set_{}", snake_bare(&p.js_name))]),
+                        )
+                    })
+                    .collect();
+                let subscribe =
+                    if members.iter().any(|m| m == "subscribe_all") { "subscribe_all_events" } else { "subscribe_all" };
+                self.events_trait(&name, &common, subscribe)?
+            }
+        };
+
         let mut members = String::new();
+        members.push_str(&events_trait);
         if !shared.is_empty() {
             writeln!(members, "\nimpl {name} {{{shared}}}").unwrap();
         }
@@ -555,6 +584,65 @@ impl<'a> Generator<'a> {
             out.push_str(&members);
             Ok(())
         })
+    }
+
+    /// `<Module>Events`, a trait with one method per event that does nothing until implemented, and
+    /// `<Module>::subscribe_all`, which subscribes an implementation to every event and returns one guard. The trait
+    /// is `<Module>EventHandlers` where a type of the manifests is already named `<Module>Events`. The method is
+    /// `subscribe_all_events` where a member is named `subscribe_all`.
+    fn events_trait(&self, name: &str, events: &[&Event], subscribe: &str) -> Result<String, String> {
+        let taken = |candidate: &str| {
+            self.records.contains_key(candidate)
+                || self.enums.contains_key(candidate)
+                || self.unions.contains_key(candidate)
+                || self
+                    .manifests
+                    .iter()
+                    .any(|m| m.modules.iter().any(|module| rust_type_name(&module.js_name) == candidate))
+        };
+        let trait_name =
+            if taken(&format!("{name}Events")) { format!("{name}EventHandlers") } else { format!("{name}Events") };
+        let methods: Vec<String> = events.iter().map(|e| snake(&e.js_name)).collect();
+        let failed = if methods.iter().any(|m| m == "failed") { "event_failed" } else { "failed" };
+        let mut out = String::new();
+        writeln!(out, "\n/// Every event of [`{name}`], one method each, which does nothing until implemented. Subscribe an implementation\n/// to all of them with [`{name}::{subscribe}`]: each method runs on the thread that sends its event.").unwrap();
+        writeln!(out, "pub trait {trait_name}: Send + Sync + 'static {{").unwrap();
+        for (event, method) in events.iter().zip(&methods) {
+            let payload = owned(&event.payload)?;
+            writeln!(out, "    /// Event `{}`.", event.js_name).unwrap();
+            if payload == "()" {
+                writeln!(out, "    fn {method}(&self) {{}}").unwrap();
+            } else {
+                writeln!(out, "    fn {method}(&self, payload: {payload}) {{\n        let _ = payload;\n    }}")
+                    .unwrap();
+            }
+        }
+        writeln!(out, "    /// An event whose payload failed to decode, named by its JavaScript name.").unwrap();
+        writeln!(out, "    fn {failed}(&self, event: &'static str, error: rex::Error) {{\n        let _ = (event, error);\n    }}\n}}").unwrap();
+        writeln!(out, "\nimpl {name} {{").unwrap();
+        writeln!(out, "    /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.").unwrap();
+        writeln!(out, "    pub fn {subscribe}(&self, events: impl {trait_name}) -> rex::Result<rex::Subscription> {{")
+            .unwrap();
+        writeln!(out, "        let events = std::sync::Arc::new(events);").unwrap();
+        writeln!(out, "        let subscriptions = vec![").unwrap();
+        for (event, method) in events.iter().zip(&methods) {
+            let call = if owned(&event.payload)? == "()" {
+                format!("events.{method}()")
+            } else {
+                format!("events.{method}(payload)")
+            };
+            let ok = if owned(&event.payload)? == "()" { "Ok(())" } else { "Ok(payload)" };
+            writeln!(
+                out,
+                "            {{\n                let events = events.clone();\n                self.on_{}(move |payload| match payload {{\n                    {ok} => {call},\n                    Err(error) => events.{failed}({:?}, error),\n                }})?\n            }},",
+                snake_bare(&event.js_name),
+                event.js_name
+            )
+            .unwrap();
+        }
+        writeln!(out, "        ];").unwrap();
+        writeln!(out, "        Ok(rex::Subscription::from_fn(move || drop(subscriptions)))\n    }}\n}}").unwrap();
+        Ok(out)
     }
 
     fn apple_binding(&self, out: &mut String, name: &str, module: &Module) -> Result<(), String> {

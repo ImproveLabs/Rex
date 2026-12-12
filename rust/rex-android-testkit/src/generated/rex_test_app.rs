@@ -435,6 +435,36 @@ rex::kotlin_mock! {
     }
 }
 
+/// Every event of [`Changes`], one method each, which does nothing until implemented. Subscribe an implementation
+/// to all of them with [`Changes::subscribe_all`]: each method runs on the thread that sends its event.
+pub trait ChangesEvents: Send + Sync + 'static {
+    /// Event `change`.
+    fn change(&self, payload: Change) {
+        let _ = payload;
+    }
+    /// An event whose payload failed to decode, named by its JavaScript name.
+    fn failed(&self, event: &'static str, error: rex::Error) {
+        let _ = (event, error);
+    }
+}
+
+impl Changes {
+    /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+    pub fn subscribe_all(&self, events: impl ChangesEvents) -> rex::Result<rex::Subscription> {
+        let events = std::sync::Arc::new(events);
+        let subscriptions = vec![
+            {
+                let events = events.clone();
+                self.on_change(move |payload| match payload {
+                    Ok(payload) => events.change(payload),
+                    Err(error) => events.failed("change", error),
+                })?
+            },
+        ];
+        Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+    }
+}
+
 impl Changes {
     /// `echo`.
     pub fn echo(&self, change: &Change) -> rex::Result<Change> {
@@ -1674,6 +1704,47 @@ rex::kotlin_mock! {
         pub fn emit_token_event(&self, payload: rex::SharedRef) {
             self.inner.event_token.emit(payload);
         }
+    }
+}
+
+/// Every event of [`RexTest`], one method each, which does nothing until implemented. Subscribe an implementation
+/// to all of them with [`RexTest::subscribe_all`]: each method runs on the thread that sends its event.
+pub trait RexTestEvents: Send + Sync + 'static {
+    /// Event `tick`.
+    fn tick(&self, payload: Tick) {
+        let _ = payload;
+    }
+    /// Event `token`.
+    fn token(&self, payload: rex::SharedRef) {
+        let _ = payload;
+    }
+    /// An event whose payload failed to decode, named by its JavaScript name.
+    fn failed(&self, event: &'static str, error: rex::Error) {
+        let _ = (event, error);
+    }
+}
+
+impl RexTest {
+    /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+    pub fn subscribe_all(&self, events: impl RexTestEvents) -> rex::Result<rex::Subscription> {
+        let events = std::sync::Arc::new(events);
+        let subscriptions = vec![
+            {
+                let events = events.clone();
+                self.on_tick(move |payload| match payload {
+                    Ok(payload) => events.tick(payload),
+                    Err(error) => events.failed("tick", error),
+                })?
+            },
+            {
+                let events = events.clone();
+                self.on_token(move |payload| match payload {
+                    Ok(payload) => events.token(payload),
+                    Err(error) => events.failed("token", error),
+                })?
+            },
+        ];
+        Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
     }
 }
 

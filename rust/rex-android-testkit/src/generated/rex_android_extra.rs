@@ -163,6 +163,36 @@ rex::kotlin_mock! {
     }
 }
 
+/// Every event of [`ActivityServices`], one method each, which does nothing until implemented. Subscribe an implementation
+/// to all of them with [`ActivityServices::subscribe_all`]: each method runs on the thread that sends its event.
+pub trait ActivityServicesEvents: Send + Sync + 'static {
+    /// Event `activityChange`.
+    fn activity_change(&self, payload: ActivityChange) {
+        let _ = payload;
+    }
+    /// An event whose payload failed to decode, named by its JavaScript name.
+    fn failed(&self, event: &'static str, error: rex::Error) {
+        let _ = (event, error);
+    }
+}
+
+impl ActivityServices {
+    /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+    pub fn subscribe_all(&self, events: impl ActivityServicesEvents) -> rex::Result<rex::Subscription> {
+        let events = std::sync::Arc::new(events);
+        let subscriptions = vec![
+            {
+                let events = events.clone();
+                self.on_activity_change(move |payload| match payload {
+                    Ok(payload) => events.activity_change(payload),
+                    Err(error) => events.failed("activityChange", error),
+                })?
+            },
+        ];
+        Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+    }
+}
+
 impl ActivityServices {
     /// `activities`.
     pub fn activities(&self) -> rex::Result<Vec<rex::ActivityId>> {

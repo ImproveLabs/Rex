@@ -131,7 +131,11 @@ impl HandlesMock for FakeHandles {
 
 #[link(name = "CoreFoundation", kind = "framework")]
 extern "C" {
-    fn CFStringCreateWithCString(allocator: *const std::ffi::c_void, text: *const i8, encoding: u32) -> *mut std::ffi::c_void;
+    fn CFStringCreateWithCString(
+        allocator: *const std::ffi::c_void,
+        text: *const i8,
+        encoding: u32,
+    ) -> *mut std::ffi::c_void;
 }
 
 #[test]

@@ -57,24 +57,11 @@ class ExpoModulesV2GradlePlugin : KotlinCompilerPluginSupportPlugin {
       .packageName
       .map { packageName -> listOf(SubpluginOption(key = PACKAGE_NAME_OPTION, value = packageName)) }
       .orElse(emptyList())
-    // Rex: the compile-time manifest of the Rex members (`build/generated/expo-modules-v2/rex/<compile task>/rex.json`).
-    // A Rust crate's build script turns it into the crate's bindings with rex-codegen (rust/rex-codegen), the one
-    // generator for Apple and Android.
-    val taskName = kotlinCompilation.compileKotlinTaskName
-    val rexDir = project.layout.buildDirectory.dir("generated/expo-modules-v2/rex/$taskName")
-    val rexOptions = extension.rexManifest.zip(rexDir) { enabled, dir ->
-      if (enabled && !kotlinCompilation.name.contains("test", ignoreCase = true)) {
-        listOf(SubpluginOption(key = REX_MANIFEST_OPTION, value = dir.file("rex.json").asFile.path))
-      } else {
-        emptyList()
-      }
-    }
-    return packageOptions.zip(typegen.optionsFor(kotlinCompilation)) { a, b -> a + b }.zip(rexOptions) { a, b -> a + b }
+    return packageOptions.zip(typegen.optionsFor(kotlinCompilation)) { a, b -> a + b }
   }
 
   private companion object {
     // MUST stay in sync with `ExpoModulesV2CommandLineProcessor.PACKAGE_NAME_OPTION`.
     const val PACKAGE_NAME_OPTION = "packageName"
-    const val REX_MANIFEST_OPTION = "rexManifestOutput"
   }
 }

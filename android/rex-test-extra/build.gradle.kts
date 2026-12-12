@@ -31,10 +31,3 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
   compilerOptions.javaParameters.set(true)
   compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:packageName=rex-test-extra")
 }
-
-// Rex: the compile-time manifest of this compilation's @RexModule classes.
-tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
-  val output = layout.buildDirectory.file("rex/rex-test-extra.rex.json")
-  compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:rexManifestOutput=${output.get().asFile.path}")
-  outputs.file(output)
-}

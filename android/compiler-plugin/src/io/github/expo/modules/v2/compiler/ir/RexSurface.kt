@@ -1,7 +1,6 @@
 package io.github.expo.modules.v2.compiler.ir
 
 import io.github.expo.modules.v2.compiler.Identifiers
-import java.io.File
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -32,50 +31,26 @@ import org.jetbrains.kotlin.ir.util.properties
  * For each member it settles the JNI [shape][RexMemberEntry.shape] (from the same transport plans the
  * trampolines are generated from, checked against the shape the Spec pins), the canonical
  * [signature][RexMemberEntry.signature] with every record, enum and union spelled out, and takes the
- * [fingerprint][RexMemberEntry.fingerprint] the Spec pins. Two things are made from the same entries, so
- * they cannot disagree:
- *
- * - the table each module's generated `rex$ExpoModulesV2()` returns, which the runtime reads instead
- *   of annotations or reflection, and against which it checks the Rust bindings at bind time;
- * - the manifest (Expo's `scan-exports` JSON shape) written to `rexManifestOutput`, which the Rust
- *   bindings are generated from.
+ * [fingerprint][RexMemberEntry.fingerprint] the Spec pins. The entries are the table each module's generated
+ * `rex$ExpoModulesV2()` returns, which the runtime reads instead of annotations or reflection, and against which it
+ * checks the Rust bindings at bind time.
  */
 internal class RexSurface(
   /** Reports a binding the plugin cannot make as written: a Spec member without its pins, or pinned to another shape. */
   private val report: (String) -> Unit,
 ) {
-  private val modules = mutableListOf<Map<String, Any?>>()
-  private val records = LinkedHashMap<String, Map<String, Any?>>()
-  private val enums = LinkedHashMap<String, Map<String, Any?>>()
-  private val unions = LinkedHashMap<String, Map<String, Any?>>()
-
   /**
-   * The entries of [moduleClass]'s Rust-callable members and events (those its generated Spec declares), also
-   * recorded for the manifest. Each carries the fingerprint the Spec pins; its shape is derived here, from the same
+   * The entries of [moduleClass]'s Rust-callable members and events (those its generated Spec declares). Each carries the fingerprint the Spec pins; its shape is derived here, from the same
    * plans the trampolines are generated from, and must equal the pinned one (`REX_SPEC_TRANSPORT`).
    */
   fun describe(moduleClass: IrClass, jsName: String, exported: List<Exported>): List<RexMemberEntry> {
     val entries = mutableListOf<RexMemberEntry>()
-    val functions = mutableListOf<Map<String, Any?>>()
-    val properties = mutableListOf<Map<String, Any?>>()
-    val events = mutableListOf<Map<String, Any?>>()
 
     for (export in exported) {
       when (export) {
         is ExportedFunction -> {
           val spec = export.spec ?: continue
-          val entry = functionEntry(export, pin(spec, "${jsName}.${export.jsName}"), "${jsName}.${export.jsName}")
-          entries += entry
-          functions += mapOf(
-            "name" to export.function.name.asString(),
-            "jsName" to export.jsName,
-            "async" to export.isAsync,
-            "parameters" to export.function.parameters
-              .filter { it.kind == IrParameterKind.Regular }
-              .zip(export.arguments) { parameter, plan -> mapOf("name" to parameter.name.asString(), "type" to node(plan.type)) },
-            "returns" to export.result.type.takeUnless { it.isUnitType() }?.let(::node),
-            "rex" to entry.json(),
-          )
+          entries += functionEntry(export, pin(spec, "${jsName}.${export.jsName}"), "${jsName}.${export.jsName}")
         }
 
         is ExportedProperty -> {
@@ -98,57 +73,19 @@ internal class RexSurface(
             )
           }
           setter?.let { entries += it }
-          properties += mapOf(
-            "name" to export.property.name.asString(),
-            "jsName" to export.jsName,
-            "type" to node(export.getterPlan.type),
-            "rex" to mapOf("getter" to getter.json(), "setter" to setter?.json()),
-          )
         }
 
         is ExportedEvent -> {
           if (!export.rex) continue
-          val entry = RexMemberEntry(
+          entries += RexMemberEntry(
             "event", export.jsName, "", canonical(export.payload.type),
             pin(export.property, "${jsName}.${export.jsName}").fingerprint,
-          )
-          entries += entry
-          events += mapOf(
-            "name" to export.property.name.asString(),
-            "jsName" to export.jsName,
-            "payload" to export.payload.type.takeUnless { it.isUnitType() }?.let(::node),
-            "rex" to entry.json(),
           )
         }
       }
     }
 
-    modules += mapOf(
-      "name" to moduleClass.name.asString(),
-      "jsName" to jsName,
-      "file" to moduleClass.kotlinFqName.asString(),
-      "functions" to functions,
-      "properties" to properties,
-      "events" to events,
-    )
     return entries
-  }
-
-  /** The manifest of everything [describe] saw, written to [output]. */
-  fun write(output: File) {
-    val document = mapOf(
-      "schemaVersion" to 13,
-      "producer" to "rex (expo-modules-v2 compiler plugin)",
-      "platform" to "android",
-      "exports" to mapOf(
-        "modules" to modules,
-        "records" to records.values.toList(),
-        "enums" to enums.values.toList(),
-        "unions" to unions.values.toList(),
-      ),
-    )
-    output.parentFile?.mkdirs()
-    output.writeText(RexJson.write(document) + "\n")
   }
 
   // --- Shapes ------------------------------------------------------------------------------------
@@ -311,88 +248,8 @@ internal class RexSurface(
     ((type as? IrSimpleType)?.arguments?.getOrNull(index) as? IrTypeProjection)?.type
       ?: error("Rex: ${type.classFqName} has no type argument $index")
 
-  // --- Manifest type nodes ---------------------------------------------------------------------------
-
-  private fun node(type: IrType): Map<String, Any?> {
-    if (type.isMarkedNullable()) return mapOf("kind" to "optional", "wrapped" to node(type.makeNotNull()))
-    val fqName = type.classFqName?.asString()
-    val owner = type.classOrNull?.owner
-    return when {
-      fqName in SIMPLE_NAMES && fqName !in PRIMITIVE_ARRAYS ->
-        mapOf("kind" to "primitive", "name" to SIMPLE_NAMES.getValue(fqName!!))
-      fqName in PRIMITIVE_ARRAYS ->
-        mapOf("kind" to "array", "native" to true, "element" to mapOf("kind" to "primitive", "name" to PRIMITIVE_ARRAYS.getValue(fqName!!)))
-      fqName in LIST_NAMES || fqName in SET_NAMES || fqName == "kotlin.Array" ->
-        mapOf("kind" to "array", "element" to node(argument(type, 0)))
-      fqName in MAP_NAMES -> mapOf("kind" to "dictionary", "key" to node(argument(type, 0)), "value" to node(argument(type, 1)))
-      fqName == Identifiers.FqNames.PROMISE.asString() -> mapOf("kind" to "promise", "wrapped" to node(argument(type, 0)))
-      fqName != null && FunctionTypes.isFunctionLike(type) -> {
-        val (parameters, result) = FunctionTypes.parametersAndResult(type)!!
-        mapOf(
-          "kind" to "function",
-          "suspend" to FunctionTypes.isSuspendLike(type),
-          "parameters" to parameters.map(::node),
-          "returns" to node(result),
-        )
-      }
-      fqName == REX_BUFFER -> mapOf("kind" to "buffer")
-      fqName == SHARED_REF -> mapOf("kind" to "sharedRef", "name" to carriedClass(type))
-      owner == null -> mapOf("kind" to "unknown", "name" to fqName)
-      owner.hasAnnotation(Identifiers.FqNames.RECORD_ANNOTATION) -> ref(owner, "record").also { record(owner) }
-      owner.kind == ClassKind.ENUM_CLASS -> ref(owner, "enum").also { enum(owner) }
-      owner.isUnionDeclaration() -> ref(owner, "union").also { union(owner) }
-      else -> mapOf("kind" to "unknown", "name" to fqName)
-    }
-  }
-
   /** The class a `SharedRef<T>` carries: `T`'s full name. */
   private fun carriedClass(type: IrType): String = argument(type, 0).classFqName?.asString() ?: "?"
-
-  private fun ref(owner: IrClass, refKind: String) =
-    mapOf("kind" to "ref", "name" to owner.name.asString(), "refKind" to refKind)
-
-  private fun record(owner: IrClass) {
-    val key = owner.kotlinFqName.asString()
-    if (key in records) return
-    records[key] = emptyMap() // reserves the slot: a record may refer to itself
-    records[key] = mapOf(
-      "name" to owner.name.asString(),
-      "file" to key,
-      "properties" to recordFields(owner).map { field ->
-        mapOf("name" to field.name, "type" to node(field.type), "required" to !field.optional)
-      },
-    )
-  }
-
-  private fun enum(owner: IrClass) {
-    val key = owner.kotlinFqName.asString()
-    if (key in enums) return
-    val (rawType, cases) = enumCases(owner)
-    enums[key] = mapOf(
-      "name" to owner.name.asString(),
-      "file" to key,
-      "rawType" to mapOf("kind" to "primitive", "name" to rawType),
-      "cases" to cases.map { (name, raw) -> mapOf("name" to name, "rawValue" to if (rawType == "Int") raw.toInt() else raw) },
-    )
-  }
-
-  private fun union(owner: IrClass) {
-    val key = owner.kotlinFqName.asString()
-    if (key in unions) return
-    unorderedVariant(owner)?.let { variant ->
-      error(
-        "Rex: the union $key comes from another compilation and declares its variant ${variant.name} outside it, so " +
-          "the order its codec gives the cases is unknown here: declare the variants inside the union",
-      )
-    }
-    unions[key] = emptyMap()
-    unions[key] = mapOf(
-      "name" to owner.name.asString(),
-      "file" to key,
-      "sameBridge" to false,
-      "members" to unionVariants(owner).map { variant -> mapOf("name" to variant.tag, "type" to variant.valueType?.let(::node)) },
-    )
-  }
 
   // --- Records and enums, read as the codecs read them ---------------------------------------------
 
@@ -462,8 +319,8 @@ internal class RexSurface(
 
 /**
  * One Rust-callable member or event as the plugin stamps it: one line of `rex$ExpoModulesV2()`'s table. The
- * [fingerprint] is the one the Spec pins; the [signature] is the plugin's own canonical text, kept for the manifest
- * and for drift messages.
+ * [fingerprint] is the one the Spec pins; the [signature] is the plugin's own canonical text, kept for drift
+ * messages.
  */
 internal class RexMemberEntry(
   val kind: String,
@@ -477,8 +334,6 @@ internal class RexMemberEntry(
   val descriptor: String = jniDescriptor(shape)
 
   fun line(): String = listOf(kind, jsName, shape, descriptor, fingerprint, signature).joinToString("\t")
-
-  fun json(): Map<String, Any?> = mapOf("shape" to shape, "signature" to signature, "fingerprint" to fingerprint)
 }
 
 /**
@@ -528,62 +383,3 @@ internal fun jniDescriptor(shape: String): String {
 
 /** The JVM type of a platform-object slot (`P`): the erased `SharedRef`, whatever it carries. */
 private const val SHARED_REF_DESCRIPTOR = "Lio/github/expo/modules/v2/SharedRef;"
-
-/** Just enough JSON for the manifest, with sorted-free, insertion-ordered objects and 2-space indents. */
-internal object RexJson {
-  fun write(value: Any?): String = StringBuilder().also { write(it, value, 0) }.toString()
-
-  private fun write(out: StringBuilder, value: Any?, indent: Int) {
-    when (value) {
-      null -> out.append("null")
-      is String -> string(out, value)
-      is Number, is Boolean -> out.append(value)
-      is Map<*, *> -> {
-        val entries = value.entries.filter { it.value != null }
-        if (entries.isEmpty()) {
-          out.append("{}")
-          return
-        }
-        out.append("{\n")
-        entries.forEachIndexed { index, (key, item) ->
-          out.append("  ".repeat(indent + 1))
-          string(out, key.toString())
-          out.append(": ")
-          write(out, item, indent + 1)
-          if (index < entries.size - 1) out.append(',')
-          out.append('\n')
-        }
-        out.append("  ".repeat(indent)).append('}')
-      }
-      is List<*> -> {
-        if (value.isEmpty()) {
-          out.append("[]")
-          return
-        }
-        out.append("[\n")
-        value.forEachIndexed { index, item ->
-          out.append("  ".repeat(indent + 1))
-          write(out, item, indent + 1)
-          if (index < value.size - 1) out.append(',')
-          out.append('\n')
-        }
-        out.append("  ".repeat(indent)).append(']')
-      }
-      else -> string(out, value.toString())
-    }
-  }
-
-  private fun string(out: StringBuilder, value: String) {
-    out.append('"')
-    for (char in value) {
-      when (char) {
-        '"' -> out.append("\\\"")
-        '\\' -> out.append("\\\\")
-        '\n' -> out.append("\\n")
-        '\t' -> out.append("\\t")
-        else -> if (char < ' ') out.append("\\u%04x".format(char.code)) else out.append(char)
-      }
-    }
-    out.append('"')
-  }
-}

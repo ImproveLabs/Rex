@@ -93,7 +93,8 @@ val cargoBuildAndroid by tasks.registering(Exec::class) {
     File(ndkDir, "toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang").path,
   )
   inputs.dir(rustDir.dir("rex/src"))
-  inputs.dir(rustDir.dir("rex-codegen/src"))
+  inputs.dir(rustDir.dir("rex-macros/src"))
+  inputs.dir(rustDir.dir("rex-decl/src"))
   inputs.dir(testkitDir.dir("src"))
   inputs.dir(rustDir.dir("rex-buffer/src"))
   inputs.dir(rustDir.dir("rex-shared-types/src"))

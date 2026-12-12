@@ -23,24 +23,14 @@ val rustTarget = rustDir.dir("rex-android-testkit/target")
 val sharedLibrarySuffix = if (System.getProperty("os.name").startsWith("Mac")) ".dylib" else ".so"
 val testkit = rustTarget.file("release/librex_android_testkit$sharedLibrarySuffix")
 
-// The Rex manifests the compiler plugin writes: this project's and rex-test-extra's main compilations.
-val rexManifest = layout.buildDirectory.file("rex/rex-test.rex.json")
-val rexManifests = listOf(rexManifest, project(":rex-test-extra").layout.buildDirectory.file("rex/rex-test-extra.rex.json"))
-val rexManifestsPath = rexManifests.joinToString(File.pathSeparator) { it.get().asFile.path }
-// The Android library's (android.* bodies): compiled only when :react is configured (no -PskipReact).
-val withAndroid = !providers.gradleProperty("skipReact").isPresent
-val androidManifest = rootProject.layout.projectDirectory.file("rex-android-extra/build/rex/rex-android-extra.rex.json")
-
-
 // The Rust side: the rex crate (Android backend) and the test kit cdylib the JVM tests load.
 val cargoBuild by tasks.registering(Exec::class) {
   workingDir = rustDir.dir("rex-android-testkit").asFile
   commandLine("cargo", "build", "--release", "--offline")
   environment("CARGO_TARGET_DIR", rustTarget.asFile.path)
-  // The checked-in bindings must be what rex-codegen makes of the checked-in manifests (REX_REGENERATE=1 rewrites them).
-  environment("REX_CHECK", if (System.getenv("REX_REGENERATE") == "1") "0" else "1")
   inputs.dir(rustDir.dir("rex/src"))
-  inputs.dir(rustDir.dir("rex-codegen/src"))
+  inputs.dir(rustDir.dir("rex-macros/src"))
+  inputs.dir(rustDir.dir("rex-decl/src"))
   inputs.dir(rustDir.dir("rex-android-testkit"))
   inputs.dir(rustDir.dir("rex-buffer"))
   inputs.dir(rustDir.dir("rex-shared-types/src"))
@@ -67,13 +57,6 @@ tasks.named<Test>("test") {
   systemProperty("java.library.path", nativeLibsPath)
   systemProperty("rex.testkit", testkit.asFile.path)
   systemProperty("rex.root", rootProject.layout.projectDirectory.dir("..").asFile.path)
-  systemProperty("rex.manifests", rexManifestsPath)
-  dependsOn(":rex-test-extra:compileKotlin")
-  if (withAndroid) {
-    dependsOn(":rex-android-extra:compileDebugKotlin")
-    systemProperty("rex.androidManifest", androidManifest.asFile.path)
-  }
-  environment("REX_REGENERATE", System.getenv("REX_REGENERATE") ?: "")
   // One JVM per test class: what a process loads (JSI or not) is part of what is tested.
   forkEvery = 1
   maxHeapSize = "512m"
@@ -93,26 +76,9 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
   compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:packageName=rex-test")
 }
 
-// Merges those manifests into the checked-in ones, which the test kit's build script generates its Rust bindings from.
-val mergeRexManifests by tasks.registering(JavaExec::class) {
-  dependsOn(":api:copyNativeLibs")
-  classpath = sourceSets["main"].runtimeClasspath
-  mainClass.set("rex.test.GenerateBindings")
-  dependsOn("compileKotlin", ":rex-test-extra:compileKotlin")
-  systemProperty("rex.manifests", rexManifestsPath)
-  if (withAndroid) {
-    dependsOn(":rex-android-extra:compileDebugKotlin")
-    systemProperty("rex.androidManifest", androidManifest.asFile.path)
-  }
-  args(rootProject.layout.projectDirectory.dir("..").asFile.path)
-  systemProperty("java.library.path", nativeLibsPath)
-}
-
-// The compiler plugin's own report (Expo's feat/typegen POC), for comparison with the Rex manifest.
+// The compiler plugin's own report (Expo's feat/typegen POC).
 tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
   compilerOptions.freeCompilerArgs.addAll(
     "-P", "plugin:io.github.expo.modules.v2.compiler:typegenOutput=${layout.buildDirectory.file("typegen/exports.json").get().asFile.path}",
-    "-P", "plugin:io.github.expo.modules.v2.compiler:rexManifestOutput=${rexManifest.get().asFile.path}",
   )
-  outputs.file(rexManifest)
 }

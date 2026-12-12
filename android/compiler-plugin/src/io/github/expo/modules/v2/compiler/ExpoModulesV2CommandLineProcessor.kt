@@ -14,9 +14,6 @@ object ExpoModulesV2ConfigurationKeys {
    * `typegen/ExportedSurface.kt` for what the file holds.
    */
   val TYPEGEN_OUTPUT: CompilerConfigurationKey<String> = CompilerConfigurationKey.create("typegen output")
-
-  /** Rex: where to write the compilation's Rex manifest (the `@Rex` surface for Rust), or absent. */
-  val REX_MANIFEST_OUTPUT: CompilerConfigurationKey<String> = CompilerConfigurationKey.create("rex manifest output")
 }
 
 @Suppress("unused")
@@ -25,7 +22,7 @@ class ExpoModulesV2CommandLineProcessor : CommandLineProcessor {
     get() = BuildConfig.KOTLIN_PLUGIN_ID
 
   override val pluginOptions: Collection<CliOption>
-    get() = listOf(PACKAGE_NAME_OPTION, TYPEGEN_OUTPUT_OPTION, REX_MANIFEST_OUTPUT_OPTION)
+    get() = listOf(PACKAGE_NAME_OPTION, TYPEGEN_OUTPUT_OPTION)
 
   override fun processOption(
     option: AbstractCliOption,
@@ -38,7 +35,6 @@ class ExpoModulesV2CommandLineProcessor : CommandLineProcessor {
       }
 
       TYPEGEN_OUTPUT_OPTION.optionName -> configuration.put(ExpoModulesV2ConfigurationKeys.TYPEGEN_OUTPUT, value)
-      REX_MANIFEST_OUTPUT_OPTION.optionName -> configuration.put(ExpoModulesV2ConfigurationKeys.REX_MANIFEST_OUTPUT, value)
       else -> error("Unexpected config option: '${option.optionName}'")
     }
   }
@@ -68,14 +64,6 @@ class ExpoModulesV2CommandLineProcessor : CommandLineProcessor {
       optionName = "typegenOutput",
       valueDescription = "<path>",
       description = "Write the JavaScript surface of the compilation to this file, for typegen",
-      required = false,
-      allowMultipleOccurrences = false,
-    )
-
-    val REX_MANIFEST_OUTPUT_OPTION = CliOption(
-      optionName = "rexManifestOutput",
-      valueDescription = "<path>",
-      description = "Rex: write the @Rex surface of the compilation's @RexModule classes to this file",
       required = false,
       allowMultipleOccurrences = false,
     )

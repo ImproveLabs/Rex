@@ -23,12 +23,6 @@ open class ExpoModulesV2GradleExtension @Inject constructor(objectFactory: Objec
     }
 
   fun typegen(action: Action<ExpoModulesV2TypegenOptions>) = action.execute(typegen)
-
-  /**
-   * Rex: whether each non-test Kotlin compilation writes the module surface Rust binds to, to
-   * `build/generated/expo-modules-v2/rex/<compile task>/rex.json`. The Rust bindings generator reads it.
-   */
-  val rexManifest: Property<Boolean> = objectFactory.property(Boolean::class.java).convention(false)
 }
 
 /**

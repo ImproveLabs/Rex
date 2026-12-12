@@ -16,8 +16,6 @@ class ExpoModulesV2IrGenerationExtension(
   private val messages: MessageCollector = MessageCollector.NONE,
   /** Where to write the surface for typegen, or null to write none. */
   private val typegenOutput: File? = null,
-  /** Rex: where to write the @Rex manifest, or null to write none. */
-  private val rexManifestOutput: File? = null,
 ) : IrGenerationExtension {
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
     val symbols = SymbolFinder(pluginContext)
@@ -37,7 +35,6 @@ class ExpoModulesV2IrGenerationExtension(
       ExpoSharedObjectIrTransformer(pluginContext, symbols, poet)
     )
     visitors.forEach(moduleFragment::acceptChildrenVoid)
-    rexManifestOutput?.let(rex::write)
 
     val transformers = listOf(
       PropsDiffIrTransformer(pluginContext),

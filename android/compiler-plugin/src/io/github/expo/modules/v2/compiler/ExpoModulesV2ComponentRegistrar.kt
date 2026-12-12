@@ -23,7 +23,6 @@ class ExpoModulesV2ComponentRegistrar : ExpoCompilerPluginRegistrar() {
     val hints = ModuleHintScanner { configuration.jvmClasspathRoots }
     val messages = configuration.get(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
     val typegenOutput = configuration.get(ExpoModulesV2ConfigurationKeys.TYPEGEN_OUTPUT)?.let(::File)
-    val rexManifestOutput = configuration.get(ExpoModulesV2ConfigurationKeys.REX_MANIFEST_OUTPUT)?.let(::File)
-    IrGenerationExtension.registerExtension(ExpoModulesV2IrGenerationExtension(hints, packageName, messages, typegenOutput, rexManifestOutput))
+    IrGenerationExtension.registerExtension(ExpoModulesV2IrGenerationExtension(hints, packageName, messages, typegenOutput))
   }
 }

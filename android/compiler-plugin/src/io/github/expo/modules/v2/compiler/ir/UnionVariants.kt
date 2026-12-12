@@ -83,8 +83,8 @@ internal fun unionVariants(unionClass: IrClass): List<UnionVariant> =
  * The order a union's codec lists its variants in: the order they are declared. In the compilation that declares the
  * union, that is the source order (by file name, not path: the frontend checks the same order, and only knows the
  * name). A union another compilation declared has no source here, and its sealed subclasses come back by name; its
- * nested classes keep their declared order, so a variant declared inside the union is placed by that (and the manifest
- * refuses one declared outside it: [unorderedVariant]).
+ * nested classes keep their declared order, so a variant declared inside the union is placed by that. (The unions
+ * rex-codegen generates declare their variants inside.)
  */
 private fun declarationOrder(unionClass: IrClass): Comparator<IrClass> {
   if (unionClass.fileOrNull != null && unionClass.startOffset >= 0) {
@@ -92,14 +92,4 @@ private fun declarationOrder(unionClass: IrClass): Comparator<IrClass> {
   }
   val nested = unionClass.declarations.filterIsInstance<IrClass>().map { it.name }
   return compareBy { variant -> nested.indexOf(variant.name).takeIf { it >= 0 } ?: Int.MAX_VALUE }
-}
-
-/**
- * A variant of a union another compilation declared whose place in the codec's order is unknown here: one declared
- * outside the union. Null when the order is known.
- */
-internal fun unorderedVariant(unionClass: IrClass): IrClass? {
-  if (unionClass.fileOrNull != null && unionClass.startOffset >= 0) return null
-  val nested = unionClass.declarations.filterIsInstance<IrClass>().map { it.name }.toSet()
-  return unionClass.sealedSubclasses.map { it.owner }.firstOrNull { it.name !in nested }
 }

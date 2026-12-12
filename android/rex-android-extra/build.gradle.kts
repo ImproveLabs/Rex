@@ -48,10 +48,3 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
   compilerOptions.javaParameters.set(true)
   compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:packageName=rex-android-extra")
 }
-
-// Rex: the compile-time manifest of this library's @RexModule classes. The Rust bindings for Uptime
-// come from it (rex-test's GeneratedBindingsTest checks them); no Android runtime is needed to make them.
-val rexManifest = layout.buildDirectory.file("rex/rex-android-extra.rex.json")
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { it.name == "compileDebugKotlin" }.configureEach {
-  compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:rexManifestOutput=${rexManifest.get().asFile.path}")
-}

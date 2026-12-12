@@ -1,6 +1,7 @@
 package io.github.expo.modules.v2.react
 
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.turbomodule.core.interfaces.CallInvokerHolder
 import io.github.expo.kolibri.CalledFromNative
 import io.github.expo.modules.v2.ExpoContext
 import io.github.expo.kolibri.NativePointer
@@ -41,7 +42,8 @@ class ReactRuntime private constructor(
   globalName: String,
 ) : JavaScriptRuntime(
   asyncContext,
-  NativePointer(nativeCreate(jsRuntimePointer, context.moduleRegistry, asyncContext, globalName)),
+  NativePointer(nativeCreate(jsRuntimePointer, context.moduleRegistry, asyncContext, globalName,
+    requireNotNull(reactContext.getJSCallInvokerHolder()))),
   context,
   ownsContext,
 ) {
@@ -122,6 +124,7 @@ class ReactRuntime private constructor(
       registry: ModuleRegistry,
       asyncContext: AsyncContext,
       globalName: String,
+      invoker: CallInvokerHolder,
     ): Long
   }
 }

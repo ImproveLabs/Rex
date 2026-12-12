@@ -23,6 +23,7 @@ namespace expo::modules::v2::jsi {
     );
 
     ~ModulesHostObject() override;
+    ::rex::js::Modules& rustModules() { return rustModules_; }
 
     facebook::jsi::Value get(
       facebook::jsi::Runtime& rt,

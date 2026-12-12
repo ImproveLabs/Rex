@@ -41,6 +41,9 @@ namespace expo::modules::v2::jsi {
   }
 
   JavaScriptRuntime::~JavaScriptRuntime() {
+    if (modules_) {
+      modules_->rustModules().close(*runtime_);
+    }
     // Before the async state goes: every event listener this runtime holds dies with it, and Kotlin
     // hears about each one through the context the async state still owns, so an event whose last
     // observer was this runtime fires its stop hook.

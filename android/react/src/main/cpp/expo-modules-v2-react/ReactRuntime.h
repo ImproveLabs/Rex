@@ -31,7 +31,8 @@ namespace expo::modules::v2::react {
       jlong runtimePointer,
       jobject registry,
       jobject asyncContext,
-      jstring globalName
+      jstring globalName,
+      jobject invoker
     );
 
     /**
@@ -43,7 +44,8 @@ namespace expo::modules::v2::react {
       jlong runtimePointer,
       jobject registry,
       jobject asyncContext,
-      jstring globalName
+      jstring globalName,
+      jobject invoker
     );
   };
 } // namespace expo::modules::v2::react

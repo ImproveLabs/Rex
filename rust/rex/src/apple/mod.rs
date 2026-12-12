@@ -54,6 +54,7 @@ impl RexBuf {
 }
 
 impl Drop for RexBuf {
+    #[inline]
     fn drop(&mut self) {
         if !self.ptr.is_null() {
             unsafe { free(self.ptr as *mut c_void) };

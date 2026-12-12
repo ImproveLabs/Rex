@@ -50,6 +50,9 @@ fn main() {
     bench("property: ready -> Bool [direct]", || {
         black_box(clipboard.ready().unwrap());
     });
+    bench("async: clear() [async]", || {
+        rex::block_on(clipboard.clear()).unwrap();
+    });
 
     // Swift calling a Rust closure: one member call runs the closure CLOSURE_CALLS times, so the member call and the
     // closure's setup (encoding it, Swift wrapping it) spread across the calls.

@@ -37,11 +37,17 @@ data class Prompt(
 
 @Record
 data class Sizes(
+  /** A `u8` in Rust: 0 to 255. Rust refuses another value (`ERR_REX_DECODE`). */
   val small: Int,
+  /** A `u16` in Rust: 0 to 65535. Rust refuses another value (`ERR_REX_DECODE`). */
   val medium: Int,
+  /** A `u32` in Rust: 0 to 4294967295. Rust refuses another value (`ERR_REX_DECODE`). */
   val large: Long,
+  /** A `u16` in Rust: 0 to 65535. Rust refuses another value (`ERR_REX_DECODE`). */
   val maybe: Int?,
+  /** A `u32` in Rust: 0 to 4294967295. Rust refuses another value (`ERR_REX_DECODE`). */
   val many: List<Long>,
+  /** A `u8` in Rust: 0 to 255. Rust refuses another value (`ERR_REX_DECODE`). */
   val named: Map<String, Int>,
 )
 

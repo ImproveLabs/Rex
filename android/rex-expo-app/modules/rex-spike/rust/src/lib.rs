@@ -1,16 +1,12 @@
-//! The spike module's Rust side. Everything it calls comes from `bindings`, generated at build time
-//! from the module's compile-time manifest. JNI is spoken by hand (a few JNIEnv functions).
+//! The spike module's Rust side. Everything it calls comes from its declaration (`declared.rs`), which
+//! `#[rex::module]` expands into the caller API. JNI is spoken by hand (a few JNIEnv functions).
 
-#[allow(clippy::all, dead_code, unused, non_snake_case, non_camel_case_types)]
-pub mod bindings {
-    include!(concat!(env!("OUT_DIR"), "/rex_bindings.rs"));
-}
 
-/// The module, declared in Rust: `generated/kotlin` holds its Kotlin Spec and records.
-#[allow(dead_code)]
+/// The module, declared in Rust: `#[rex::module]` expands its caller API here, and `generated/kotlin` holds its Kotlin
+/// Spec and records.
 mod declared;
 
-use bindings::{Ping, Point, RexSpike};
+use declared::{Ping, Point, RexSpike};
 use rex::android::Host;
 use rex::{Closure, Result, Subscription};
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -101,7 +97,7 @@ jni!(Java_dev_rexspike_module_RexSpikeRust_pings0(env) -> JString {
 
 jni!(Java_dev_rexspike_module_RexSpikeRust_ping(env, api: i64, h: i64, count: i32) -> JString {
     let host = host(api, h);
-    show(RexSpike::bind(&host).and_then(|m| m.emit_ping(count, "rust")))
+    show(RexSpike::bind(&host).and_then(|m| m.send_ping(count, "rust")))
 });
 
 jni!(Java_dev_rexspike_module_RexSpikeRust_readNote(env, api: i64, h: i64) -> JString {

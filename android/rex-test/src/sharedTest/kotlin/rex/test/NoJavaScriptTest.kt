@@ -52,7 +52,7 @@ class NoJavaScriptTest {
     assertEquals("\"fast:#7\"", report["describeIndex"])
     assertEquals("\"slow:(1.0,2.0)\"", report["describeAt"])
     assertEquals("\"fast:none\"", report["describeNone"])
-    assertEquals("Index(4) At(At { x: 3.0, y: -3.0 }) None", report["pick"])
+    assertEquals("Index(4) At { x: 3.0, y: -3.0 } None", report["pick"])
     assertEquals("0", report["counterBefore"])
     assertEquals("41", report["counterAfter"])
     assertEquals("\"Rex\"", report["title"])

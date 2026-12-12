@@ -856,7 +856,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>})->Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>}",
-              "fingerprint": "1d09dce4cbf5367b"
+              "fingerprint": "10c69401e97a0397"
             }
           },
           {
@@ -872,7 +872,7 @@
             "rex": {
               "shape": "()b",
               "signature": "()->Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>}",
-              "fingerprint": "fb335be119dca14e"
+              "fingerprint": "c2087cc75bde4fca"
             }
           },
           {

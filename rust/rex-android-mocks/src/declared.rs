@@ -30,12 +30,12 @@ pub struct Prompt {
 
 #[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct Sizes {
-    pub small: i32,
-    pub medium: i32,
-    pub large: i64,
-    pub maybe: Option<i32>,
-    pub many: Vec<i64>,
-    pub named: std::collections::HashMap<String, i32>,
+    pub small: u8,
+    pub medium: u16,
+    pub large: u32,
+    pub maybe: Option<u16>,
+    pub many: Vec<u32>,
+    pub named: std::collections::HashMap<String, u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, rex::Record)]

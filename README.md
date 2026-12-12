@@ -149,6 +149,8 @@ Rex's Android fork is published under the Maven group `dev.improve.rex` with Exp
 - [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a module to calls from Rust and Bun.
 - [docs/INTEGRATING.md](docs/INTEGRATING.md): consuming Rex in an app.
 - [DESIGN.md](DESIGN.md): the architecture, and every place Rex departs from Expo and why.
+- [REX.md](REX.md): the design spec for the next shape of Rex, where a module is declared in Rust and Kotlin and
+  Swift implement a generated Spec. Not implemented yet.
 - [UPSTREAM.md](UPSTREAM.md): the pinned Expo versions, Rex's changes inside Expo's trees, and how to merge upstream.
 - [docs/STATUS.md](docs/STATUS.md): what is verified, and how.
 - [PLAN.md](PLAN.md): future work.

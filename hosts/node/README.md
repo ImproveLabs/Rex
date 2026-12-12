@@ -103,7 +103,7 @@ main run loop or pump the main queue (`bench/pump.ts` does it through `bun:ffi`)
 
 ## Typed loaders
 
-`rex-node-types <manifest> --out <file.ts> --library <path> [--relative package|module] [--runtime <specifier>]`
+`rex-node-types <manifest> --out <file.ts> --library <path> [--relative package|module|import] [--runtime <specifier>]`
 writes:
 
 - the record interfaces (as returned, and `…Input` as passed);
@@ -113,7 +113,10 @@ writes:
 - a lazy loader (`loadX()`) that embeds each class and its signature, so it needs no manifest at run time.
 
 `--relative package` (the default) resolves the library path from the package root, `--relative module` from the
-generated file.
+generated file. With `--relative import`, `--library` is a module specifier: the loader imports its default export (a
+path or a file URL) and opens that, so a bundler that emits the library as an asset and resolves the import to the
+asset's location decides where the file goes. Declare the specifier's type for TypeScript (for example
+`declare module "*.node" { const file: string; export default file; }`).
 
 ## Building and testing
 

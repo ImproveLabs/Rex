@@ -13,14 +13,14 @@ export const rexNodeTypesCommand = defineCommand({
     relative: {
       type: "string",
       default: "package",
-      description: "What the library path is relative to: 'package' (the package root, or the host's import.meta.resolvePackageFile) or 'module' (the generated file)",
+      description: "What the library path is relative to: 'package' (the package root, or the host's import.meta.resolvePackageFile), 'module' (the generated file), or 'import' (--library is a module specifier whose default export is the path, as a bundler's asset import)",
     },
     runtime: { type: "string", default: "@improvelabs/rex", description: "The runtime's import specifier" },
   },
   async run({ args }) {
     const base = args.relative;
-    if (base !== "package" && base !== "module") {
-      console.error(`rex-node-types: --relative must be 'package' or 'module', not '${base}'`);
+    if (base !== "package" && base !== "module" && base !== "import") {
+      console.error(`rex-node-types: --relative must be 'package', 'module' or 'import', not '${base}'`);
       process.exitCode = 2;
       return;
     }

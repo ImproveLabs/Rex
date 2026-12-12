@@ -118,10 +118,14 @@ export function readManifest(document: Json): Manifest {
   };
 }
 
-/** Where the loader finds a file: relative to the package root (from source and from a bundle) or to the generated file. */
+/**
+ * Where the loader finds a file: relative to the package root (from source and from a bundle), relative to the
+ * generated file, or as the default export of a module (`import`: `path` is the specifier, and that module exports
+ * the file's path or file URL, as a bundler's asset import does).
+ */
 export interface Location {
   path: string;
-  base: "package" | "module";
+  base: "package" | "module" | "import";
 }
 
 export interface GenerateOptions {
@@ -210,6 +214,7 @@ function topLevel(text: string, separator: string): number {
 const identifier = (name: string) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name));
 
 function locate(location: Location, variable: string): string {
+  if (location.base === "import") return "libraryFile";
   return location.base === "module"
     ? `fileURLToPath(new URL(${JSON.stringify(location.path)}, import.meta.url))`
     : `resolve(${variable}, ${JSON.stringify(location.path)})`;
@@ -230,6 +235,7 @@ export function generate(options: GenerateOptions): string {
   const usesModule = runtimeFiles.some((l) => l?.base === "module");
   if (usesPackage) line(`import { join as resolve } from "node:path";`);
   if (usesModule) line(`import { fileURLToPath } from "node:url";`);
+  if (options.library.base === "import") line(`import libraryFile from ${JSON.stringify(options.library.path)};`);
   line();
   line("export type { RexCallOptions, RexModule };");
 

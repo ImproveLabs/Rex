@@ -3,8 +3,10 @@
 // compile), and run those calls through the generated loader.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { generate } from "../src/typegen.ts";
 import { loadEverything, loadCounter, type Shape } from "./generated/fixture.ts";
 
@@ -39,6 +41,28 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.match(source, /cleared: \(\) => void;/);
     assert.match(source, /pick\(delayMs: number \| bigint, options\?: RexCallOptions\): Promise<string>;/);
     assert.match(source, /resolvePackageFile/);
+  },
+
+  "with an import location, the loader opens the path the imported module exports": async () => {
+    const directory = mkdtempSync(join(tmpdir(), "rex-typegen-import-"));
+    try {
+      const library = join(root, "__tests__/fixtures/libRexNodeFixture.dylib");
+      // What a bundler's asset import resolves to: a module whose default export is the file's location.
+      writeFileSync(join(directory, "library.ts"), `export default ${JSON.stringify(pathToFileURL(library).href)};\n`);
+      const source = generate({
+        manifest: manifest("libRexNodeFixture"),
+        library: { path: "./library.ts", base: "import" },
+        runtime: pathToFileURL(join(root, "src/index.ts")).href,
+      });
+      assert.match(source, /^import libraryFile from "\.\/library\.ts";$/m);
+      assert.match(source, /loadRexLibrary\(libraryFile, \{/);
+      assert.doesNotMatch(source, /packageRoot|fileURLToPath/);
+      writeFileSync(join(directory, "loader.ts"), source);
+      const loader = await import(pathToFileURL(join(directory, "loader.ts")).href);
+      assert.equal(loader.loadEverything().add(2, 3), 5);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   },
 
   "the generated types typecheck, and wrong calls do not": () => {

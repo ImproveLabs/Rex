@@ -10,30 +10,30 @@ import RexNodeAPI
 /// itself otherwise; Rust's generated API offers its async form first.
 /// (`tests/main_actor.rs`, a test binary whose main thread runs the main queue; hosts/node `__tests__/cases.ts`.)
 @RexModule
-public final class MainThread {
+public final class MainThread: MainThreadSpec {
   @MainActor private var title = "untitled"
 
-  @MainActor @Rex func isMainThread() async -> Bool {
+  @MainActor public func isMainThread() async -> Bool {
     pthread_main_np() != 0
   }
 
-  @MainActor @Rex func setTitle(_ title: String) async -> String {
+  @MainActor public func setTitle(title: String) async -> String {
     let old = self.title
     self.title = title
     return old
   }
 
-  @MainActor @Rex func currentTitle() async -> String {
+  @MainActor public func currentTitle() async -> String {
     title
   }
 
-  @MainActor @Rex func titleLength() async throws -> Int {
+  @MainActor public func titleLength() async throws -> Int {
     try await Task.sleep(nanoseconds: 1_000_000)
     return title.count
   }
 
   /// Synchronous and on the main actor.
-  @MainActor @Rex func peekTitle() -> String {
+  @MainActor public func peekTitle() -> String {
     title
   }
 
@@ -41,7 +41,7 @@ public final class MainThread {
   /// that wait on a semaphore until one doesn't start within 200 ms, and returns how many are blocked. While it holds,
   /// work that goes through the global executor can't run, so a `@MainActor` member that still completes went
   /// straight to the main actor.
-  @Rex func occupyCooperativePool() -> Int {
+  public func occupyCooperativePool() -> Int {
     var blocked = 0
     while blocked < 256 {
       let started = DispatchSemaphore(value: 0)
@@ -56,7 +56,7 @@ public final class MainThread {
   }
 
   /// Lets the tasks of `occupyCooperativePool` finish (and the one still queued behind them).
-  @Rex func releaseCooperativePool(_ blocked: Int) {
+  public func releaseCooperativePool(blocked: Int) {
     for _ in 0...blocked { MainThread.poolGate.signal() }
   }
 

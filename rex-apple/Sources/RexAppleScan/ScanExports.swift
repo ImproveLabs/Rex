@@ -92,9 +92,12 @@ struct ScanExportsWriter {
   func module(_ module: RexModuleModel, file: String?) throws -> JSON {
     var functions: [JSON] = []
     var properties: [JSON] = []
-    for member in module.members {
+    // What JavaScript sees: the Bun and Node host reads this manifest. A property's setter has no Node half yet.
+    for member in module.members where !member.rustOnly && member.kind != .setter && !module.rustOnly {
       let where_ = "\(module.className).\(member.swiftName)"
-      var rex: [(String, JSON)] = [("abi", .string(member.abi.rawValue)), ("index", .number(member.index))]
+      var rex: [(String, JSON)] = [
+        ("abi", .string(member.abi.rawValue)), ("index", .number(member.index)), ("fingerprint", .string(String(member.fingerprint, radix: 16))),
+      ]
       if let isolation = member.isolation { rex.append(("isolation", .string(isolation))) }
       switch member.kind {
       case .getter:
@@ -106,6 +109,8 @@ struct ScanExportsWriter {
             ("rex", .object([("getter", .object(rex + [("throws", .bool(member.isThrowing))]))])),
           ])
         )
+      case .setter:
+        continue
       case .function:
         var fields: [(String, JSON)] = [
           ("name", .string(member.swiftName)),
@@ -119,7 +124,7 @@ struct ScanExportsWriter {
         functions.append(.object(fields))
       }
     }
-    let events: [JSON] = try module.events.map { event in
+    let events: [JSON] = try module.events.filter { !$0.rustOnly && !module.rustOnly }.map { event in
       var fields: [(String, JSON)] = [("name", .string(event.property)), ("jsName", .string(event.name))]
       if let payload = event.payloadType { fields.append(("payload", try type(payload, "\(module.className).\(event.property)"))) }
       fields.append(("rex", .object([])))
@@ -136,7 +141,7 @@ struct ScanExportsWriter {
         .object([
           ("symbol", .string("rex_apple_\(module.className)_vtable")),
           ("signature", .string(module.signature)),
-          ("javaScriptOnly", .array(module.javaScriptOnly.map(JSON.string))),
+          ("spec", .string(module.spec)),
         ])
       ),
     ]

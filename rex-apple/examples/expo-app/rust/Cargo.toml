@@ -12,8 +12,9 @@ crate-type = ["staticlib"]
 [dependencies]
 rex = { path = "../../../../rust/rex" }
 
-[build-dependencies]
-rex-codegen = { path = "../../../../rust/rex-codegen" }
+# The Specs and types land beside the module's Swift sources.
+[package.metadata.rex]
+swift-dir = "../module/ios/Rex"
 
 [profile.release]
 lto = true

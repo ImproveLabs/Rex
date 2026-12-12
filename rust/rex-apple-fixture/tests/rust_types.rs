@@ -1,6 +1,6 @@
-//! Types that Rust declares (`src/inventory_types.rs`) cross to the Swift `Inventory` module, which uses their generated
-//! Swift, and back: the generated bindings take and return the Rust types as declared.
-use rex_apple_fixture::inventory_types::{Change, Condition, Item, Location, Review, Stock};
+//! Types that Rust declares (`src/declared.rs`) cross to the Swift `Inventory` module, which uses their generated Swift,
+//! and back: the bindings take and return the Rust types as declared.
+use rex_apple_fixture::{Change, Condition, Item, Location, Review, Stock};
 use rex_apple_fixture::Inventory;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -38,7 +38,7 @@ fn rust_declared_types_cross_both_ways() -> rex::Result<()> {
     assert_eq!(inventory.condition(1)?, Some(Condition::NeedsRepair));
     assert_eq!(inventory.condition(9)?, None);
 
-    let stock = inventory.apply(&Change::Removed { id: 1 })?;
+    let stock = inventory.apply(&Change::Removed(1))?;
     assert_eq!(stock.items.iter().map(|i| i.id).collect::<Vec<_>>(), [2]);
     let stock = inventory.apply(&Change::Cleared)?;
     assert!(stock.items.is_empty() && stock.by_aisle.is_empty());
@@ -49,7 +49,7 @@ fn rust_declared_types_cross_both_ways() -> rex::Result<()> {
     let full = Stock {
         items: vec![item(7, "C"), Item { location: None, photo: vec![], ..item(8, "") }],
         by_aisle: HashMap::from([("C".to_string(), vec![7, 8])]),
-        last_change: Some(Change::Removed { id: 3 }),
+        last_change: Some(Change::Removed(3)),
         weight_kg: 12.5,
         reviews: vec![],
     };

@@ -6,9 +6,9 @@ import RexNodeAPI
 import Synchronization
 
 /// The module of `rust/rex-apple-fixture/tests/rust_types.rs`: it passes types that Rust declares
-/// (`InventoryTypes.swift`, generated from `rust/rex-apple-fixture/src/inventory_types.rs`).
+/// (`rust/rex-apple-fixture/src/declared.rs`).
 @RexModule
-public final class Inventory {
+public final class Inventory: InventorySpec {
   nonisolated private struct State: Sendable {
     var items: [Item] = []
     var last: Change? = nil
@@ -17,7 +17,7 @@ public final class Inventory {
 
   private let state = Mutex(State())
 
-  @Rex func apply(_ change: Change) -> Stock {
+  public func apply(change: Change) -> Stock {
     let stock = state.withLock { state -> Stock in
       switch change {
       case .added(let item):
@@ -43,15 +43,13 @@ public final class Inventory {
     return stock
   }
 
-  @Rex func condition(of id: Int) -> Condition? {
+  public func condition(id: Int) -> Condition? {
     state.withLock { state in state.items.first { $0.id == id }?.condition }
   }
 
-  @Rex func echo(_ stock: Stock) -> Stock {
+  public func echo(stock: Stock) -> Stock {
     stock
   }
-
-  @Event var changed: (Change) -> Void
 
   private static func stock(of state: State) -> Stock {
     var byAisle: [String: [Int]] = [:]

@@ -10,7 +10,7 @@ fn every_shape() -> Vec<Shape> {
         Shape::Empty,
         Shape::Circle(2.5),
         Shape::Dot(a.clone()),
-        Shape::Segment(Segment { from: a.clone(), to: b.clone() }),
+        Shape::Segment { from: a.clone(), to: b.clone() },
         Shape::Polygon(vec![a, b]),
         Shape::Nested(Length::Points(12.0)),
         Shape::Nested(Length::Named("large".into())),

@@ -41,6 +41,53 @@ public struct RexRewrite {
     }
   }
 
+  /// Rewrites a Spec protocol as the `@ExpoModule` class whose `@JS` members are its requirements, for Expo's macro
+  /// code to bind: `@RexSpec(…)` becomes `@ExpoModule("<name>")`, `protocol` becomes `final class` without the
+  /// refined protocols, each requirement JavaScript calls gets `@JS` and a body, a sync `@MainActor` one is `async`
+  /// to Expo (as Rex's sync main-actor members are: DESIGN.md, "Apple: main-actor members"), and the events, their
+  /// hooks and the `rustOnly` members are left out.
+  public static func spec(_ protocolDecl: ProtocolDeclSyntax, model: RexModuleModel) -> RexRewrite {
+    var edits: [Edit] = []
+    let base = protocolDecl.position.utf8Offset
+    func replace(_ node: some SyntaxProtocol, with text: String) {
+      let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
+      edits.append(Edit(start: start - base, length: node.endPositionBeforeTrailingTrivia.utf8Offset - start, replacement: text))
+    }
+    func insert(_ text: String, at position: AbsolutePosition) {
+      edits.append(Edit(start: position.utf8Offset - base, length: 0, replacement: text))
+    }
+    if let attribute = attribute(named: "RexSpec", of: protocolDecl) {
+      replace(attribute, with: "@ExpoModule(\(StringLiteralExprSyntax(content: model.name).description))")
+    }
+    replace(protocolDecl.protocolKeyword, with: "final class")
+    if let inheritance = protocolDecl.inheritanceClause {
+      replace(inheritance, with: "")
+    }
+    let javaScript = Set(model.members.filter { !$0.rustOnly }.map(\.name))
+    for item in protocolDecl.memberBlock.members {
+      let decl = item.decl
+      guard let name = memberName(decl), javaScript.contains(name) else {
+        replace(item, with: "")
+        continue
+      }
+      insert("@JS ", at: decl.positionAfterSkippingLeadingTrivia)
+      if let function = decl.as(FunctionDeclSyntax.self) {
+        if function.signature.effectSpecifiers?.asyncSpecifier == nil, attribute(named: "MainActor", of: function) != nil {
+          insert(" async", at: function.signature.parameterClause.endPositionBeforeTrailingTrivia)
+        }
+        insert(" { fatalError() }", at: function.endPositionBeforeTrailingTrivia)
+      } else if let variable = decl.as(VariableDeclSyntax.self) {
+        for binding in variable.bindings {
+          guard let accessors = binding.accessorBlock else { continue }
+          replace(accessors, with: hasSetter(binding) ? "{ get { fatalError() } set { fatalError() } }" : "{ fatalError() }")
+        }
+      }
+    }
+    return RexRewrite(original: Syntax(protocolDecl), edits: edits) {
+      Syntax(Parser.parse(source: $0).statements.first!.item.as(DeclSyntax.self)!.as(ClassDeclSyntax.self)!)
+    }
+  }
+
   /// Rewrites a type declaration, renaming its own attributes (for example `RexRecord` to `Record`).
   public static func type(_ decl: some DeclGroupSyntax, renaming names: [String: String]) -> RexRewrite {
     var edits: [Edit] = []

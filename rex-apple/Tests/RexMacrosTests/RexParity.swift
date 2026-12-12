@@ -17,7 +17,8 @@ let expoSpecs: [String: MacroSpec] = Dictionary(
 let rexExpoSpecs: [String: MacroSpec] = expoSpecs.merging(
   [
     "RexModule": MacroSpec(type: RexExpoModuleMacro.self, conformances: ["AnyModule", "Sendable", "RexModule"]),
-    "Rex": MacroSpec(type: RexExpoMemberMacro.self),
+    "Rex": MacroSpec(type: RexMemberMacro.self),
+    "RexSpec": MacroSpec(type: RexExpoSpecMacro.self),
     "RexRecord": MacroSpec(type: RexExpoRecordMacro.self, conformances: ["Record", "RexEncodable", "RexDecodable", "Sendable"]),
     "RexUnion": MacroSpec(
       type: RexExpoUnionMacro.self,
@@ -31,7 +32,7 @@ let rexExpoSpecs: [String: MacroSpec] = expoSpecs.merging(
 let rexOnlySpecs: [String: MacroSpec] = [
   "RexModule": MacroSpec(type: RexModuleMacro.self, conformances: ["Sendable", "RexModule"]),
   "Rex": MacroSpec(type: RexMemberMacro.self),
-  "Event": MacroSpec(type: RexEventMacro.self),
+  "RexSpec": MacroSpec(type: RexSpecMacro.self),
   "RexRecord": MacroSpec(type: RexRecordMacro.self, conformances: ["RexEncodable", "RexDecodable", "Sendable"]),
   "RexUnion": MacroSpec(type: RexUnionMacro.self, conformances: ["RexEncodable", "RexDecodable", "Sendable"]),
 ]

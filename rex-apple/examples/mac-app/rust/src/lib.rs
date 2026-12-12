@@ -1,11 +1,10 @@
-//! The Rust half of the Mac example. Swift's `main` calls `mac_app_rust_run`, which binds the Rex
-//! modules of the executable (`AppInfo`) and of the library target (`Counter`) through the
-//! generated code and calls them: sync members, a record event and an async member. The vtables
-//! are found through the static `extern "C"` references in `generated.rs`, which the linker
-//! resolves; nothing is looked up by name at run time.
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-mod generated;
-pub use generated::*;
+//! The Rust half of the Mac example. Swift's `main` calls `mac_app_rust_run`, which calls the Rex modules of the
+//! executable (`AppInfo`, declared in `app-info`) and of the library target (`Counter`, declared in `declared.rs`):
+//! sync members, a record event and an async member. The vtables are found through the static `extern "C"`
+//! references that `#[rex::module]` generates, which the linker resolves; nothing is looked up by name at run time.
+mod declared;
+pub use declared::*;
+use mac_app_info::AppInfo;
 
 use std::future::Future;
 use std::pin::pin;
@@ -68,7 +67,6 @@ fn run() -> Result<(), String> {
     let settled = block_on(counter.settle(5)).map_err(|error| error.to_string())?;
     println!("rust: Counter.settle (async) = {settled}");
     check(settled == "settled at 15", "Counter.settle")?;
-    println!("rust: generated MODULES = {MODULES:?}");
     Ok(())
 }
 

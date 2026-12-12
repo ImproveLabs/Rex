@@ -1,0 +1,16 @@
+[package]
+name = "rex-node-bench"
+version = "0.1.0"
+description = "The declaration of the Node benchmark module (bench/rex/Sources/BenchRex)"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Declarations only: `rex-codegen generate` writes their Swift Specs and types into the Swift target.
+[workspace]
+
+[dependencies]
+rex = { path = "../../../../../rust/rex" }
+
+[package.metadata.rex]
+swift-dir = "../Sources/BenchRex/Rex"

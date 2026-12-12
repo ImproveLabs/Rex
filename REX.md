@@ -521,7 +521,9 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   directory order.
 - Where a build system needs the files elsewhere (a Gradle source set, a SwiftPM target's directory), each language's
   output directory can be set in `[package.metadata.rex]` of the crate's `Cargo.toml`: `kotlin-dir`, `swift-dir` and
-  `typescript-dir`, relative to the crate. Only files whose first line says Rex wrote them are removed from those directories. The default needs no
+  `typescript-dir`, relative to the crate. Only files whose first line says Rex wrote them are removed from those directories. A
+  Swift Spec names its implementing class, so it compiles only in the target that has the class: modules implemented
+  in different SwiftPM targets are declared in different crates, one `swift-dir` each, and two crates never share one. The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
   crate.
 - A Spec goes in its implementing class's package. A type, and a closure's `fun interface`, goes in the package of
@@ -559,8 +561,10 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   class today: the Rust half (the vtable and one C thunk per member, calling the requirement through the instance),
   the Node half under `REX_NODE`, and Expo's JavaScript half, by running Expo's own macro implementation over the
   requirements as it runs today over a class.
-- The implementing class conforms to the Spec and carries `@RexModule`, which now only registers the class, checks
-  that it is `final` and `Sendable` as required, and expands any extra `@JS` members through Expo's macro as before.
+- The implementing class conforms to the Spec and carries `@RexModule`, which registers the class, exports its
+  vtable symbol and expands any extra `@JS` members through Expo's macro as before. The Spec makes the class
+  `Sendable`; a `Module` subclass is accepted (`public class X: Module, XSpec`). A class with no Spec, and a
+  hand-written `@Rex` member or `@Event` property, are errors that say to declare the member in Rust.
 - Requirements isolated with `#[rex(main_actor)]` are `@MainActor` in the protocol, with the behaviour of
   DESIGN.md's "Apple: main-actor members".
 
@@ -906,7 +910,11 @@ nonisolated public protocol CounterSpec: RexModuleSpec {
 - One attribute carries every binding detail, as arguments keyed by requirement name. A settable property pins its
   getter under its name and its setter under `set:<name>`. Requirements carry no
   attribute of Rex's, only `@MainActor` on an isolated member. `rustOnlyModule: true` marks a Rust-only module.
+- The protocol is `nonisolated`: in a target built with `-default-isolation MainActor` it would otherwise be
+  main-actor-isolated, and so would every implementing class and its conformances.
 - A member's parameters are labeled with their names; an event takes its payload unlabeled.
+- A property is `{ get }` or `{ get set }` and cannot throw: a failing getter is not expressible in Swift, so a
+  member that can fail is a function.
 - The macro implements every requirement named in `events` (the emit function) and gives the `…Observed` and
   `…Unobserved` requirements of an `observed` event empty default implementations.
 - From the requirements the macro generates the Rust half, the Node half under `REX_NODE`, and Expo's JavaScript
@@ -931,7 +939,7 @@ typedef struct rex_vtable {
   uint32_t abi_version;     // 2
   uint32_t count;
   const char *signature;    // interim, for the Node host; removed with the scanned manifest
-  const void *instance;
+  const void *(*instance)(void); // the module's one instance, created on first call
   const rex_member *members; // in the Spec's requirement order, Rust-only members included, events last
 } rex_vtable;
 ```
@@ -942,4 +950,7 @@ typedef struct rex_vtable {
   `R f(const void *instance, A..., rex_buf *error)`. On failure the thunk writes the error into `*error`, encoded as
   the `buffer` convention encodes one, and returns zero; Rust checks `error.ptr`. Measured, a direct call through a
   Spec costs 1.2 ns against 0.9 ns for a class-first member that could not throw.
+- `abi` is `REX_ABI_DIRECT` (0), `REX_ABI_BUFFER` (1) or `REX_ABI_ASYNC` (2), or-ed with `REX_ABI_MAIN_ACTOR`
+  (0x100) for a `@MainActor` member; `kind` is `REX_MEMBER_FUNCTION` (0), `GETTER` (1), `SETTER` (2) or `EVENT` (3).
+- A setter takes the new value as its one argument, in the convention the value's type calls for, as a function would.
 - The `buffer` and `async` conventions are DESIGN.md's.

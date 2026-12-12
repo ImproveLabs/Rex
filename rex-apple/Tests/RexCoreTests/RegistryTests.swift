@@ -7,15 +7,21 @@ import Testing
 /// How many times `SlowStart.init` ran in this process.
 nonisolated let slowStartInits = Atomic<Int>(0)
 
+/// The Spec `rex-codegen` would write for `#[rex::module(swift = "SlowStart")] trait SlowStart { fn ping(&self) -> i64; }`.
+@RexSpec(name: "SlowStart", implementation: SlowStart.self, fingerprints: ["ping": "0000000000000001"], events: [], observed: [], rustOnly: [])
+nonisolated public protocol SlowStartSpec: RexModuleSpec {
+  func ping() throws -> Int
+}
+
 /// A module whose `init` takes long enough for threads that ask for it at once to overlap.
 @RexModule
-public final class SlowStart {
+public final class SlowStart: SlowStartSpec {
   public init() {
     slowStartInits.add(1, ordering: .sequentiallyConsistent)
     Thread.sleep(forTimeInterval: 0.05)
   }
 
-  @Rex func ping() -> Int { 1 }
+  public func ping() -> Int { 1 }
 }
 
 @Suite("RexRegistry")

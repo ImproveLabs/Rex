@@ -1,0 +1,411 @@
+import ExpoModulesMacrosCore
+import SwiftDiagnostics
+import SwiftIfConfig
+import SwiftSyntax
+import SwiftSyntaxBuilder
+import SwiftSyntaxMacros
+
+// `@RexSpec` binds a Spec: the protocol Rex generates from a module declared in Rust (REX.md, Appendix A). A macro sees
+// only the declaration it is attached to; attached to the protocol it sees every requirement, and from them it writes
+//
+// - an extension of the protocol: the module's name and vtable, the emit function of each event, the empty defaults of
+//   the `observed` events' hooks, and with Expo the JavaScript half (`_rexDecorateSpec`, Expo's own expansion of the
+//   requirements);
+// - a peer enum `_rexSpec_<Spec>`: the vtable, with one C thunk per member that calls the requirement on the instance of
+//   `implementation` (a C thunk can't be generic, so it names the class: REX.md, Appendix A), through a generic helper
+//   per member that the compiler specializes for that class;
+// - without Expo, the Node half under `REX_NODE`: a peer `rex_node_<Class>_definition`.
+
+/// `@RexSpec` in a build with expo-modules-core.
+public struct RexExpoSpecMacro {}
+
+/// `@RexSpec` in a build without expo-modules-core.
+public struct RexSpecMacro {}
+
+/// A Spec as the macro reads it.
+struct RexSpec {
+  let declaration: ProtocolDeclSyntax
+  let arguments: RexSpecArguments
+  let model: RexModuleModel
+
+  var namespace: String { "_rexSpec_" + model.spec }
+
+  /// Reads the protocol and its attribute, reporting what can't be bound. Nil when the attribute can't be read.
+  init?(_ node: AttributeSyntax, _ declaration: some SyntaxProtocol, in context: some MacroExpansionContext) {
+    guard let protocolDecl = declaration.as(ProtocolDeclSyntax.self) else {
+      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("@RexSpec is attached to a generated Spec protocol", id: "rexspec-not-protocol")))
+      return nil
+    }
+    guard let arguments = RexSpecArguments(node) else {
+      context.diagnose(
+        Diagnostic(
+          node: node,
+          message: RexDiagnostic(
+            "@RexSpec takes name: \"…\", implementation: <Class>.self, fingerprints: [\"member\": \"<16 hex digits>\"], and the lists events, observed and rustOnly, each written out as rex-codegen writes them",
+            id: "rexspec-arguments"
+          )
+        )
+      )
+      return nil
+    }
+    var reader = RexModelReader()
+    self.declaration = protocolDecl
+    self.arguments = arguments
+    self.model = reader.spec(protocolDecl, arguments: arguments)
+    diagnose(reader.issues, in: context)
+  }
+
+  /// The members JavaScript sees.
+  var javaScriptMembers: [RexMemberModel] {
+    model.rustOnly ? [] : model.members.filter { !$0.rustOnly }
+  }
+}
+
+// MARK: - Extension role
+
+extension RexSpecMacro: ExtensionMacro {
+  public static func expansion(
+    of node: AttributeSyntax,
+    attachedTo declaration: some DeclGroupSyntax,
+    providingExtensionsOf type: some TypeSyntaxProtocol,
+    conformingTo protocols: [TypeSyntax],
+    in context: some MacroExpansionContext
+  ) throws -> [ExtensionDeclSyntax] {
+    guard let spec = RexSpec(node, declaration, in: context) else { return [] }
+    return [specExtension(spec, type: type, javaScript: [])]
+  }
+}
+
+extension RexExpoSpecMacro: ExtensionMacro {
+  public static func expansion(
+    of node: AttributeSyntax,
+    attachedTo declaration: some DeclGroupSyntax,
+    providingExtensionsOf type: some TypeSyntaxProtocol,
+    conformingTo protocols: [TypeSyntax],
+    in context: some MacroExpansionContext
+  ) throws -> [ExtensionDeclSyntax] {
+    // Diagnostics come from the peer role, so each is reported once.
+    guard let spec = RexSpec(node, declaration, in: RexSilentContext(base: context)) else { return [] }
+    return [specExtension(spec, type: type, javaScript: try javaScriptHalf(of: spec, in: context))]
+  }
+}
+
+/// The extension of the Spec: name, vtable, events, and the JavaScript half given.
+private func specExtension(_ spec: RexSpec, type: some TypeSyntaxProtocol, javaScript: [DeclSyntax]) -> ExtensionDeclSyntax {
+  let model = spec.model
+  var members: [String] = [
+    "nonisolated public static var _rexName: String { \(stringLiteral(model.name)) }",
+    "nonisolated public static var _rexVTable: RexVTable { \(spec.namespace).vtable }",
+  ]
+  for item in spec.declaration.memberBlock.members {
+    guard let function = item.decl.as(FunctionDeclSyntax.self) else { continue }
+    let name = function.name.text
+    if let event = model.events.first(where: { $0.name == name }) {
+      let parameter = function.signature.parameterClause.parameters.first
+      let argument = parameter.map { ($0.secondName ?? $0.firstName).text }
+      let javaScript = !event.rustOnly && !model.rustOnly
+      let body = argument.map { "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)), \($0))" }
+        ?? "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)))"
+      members.append("nonisolated public func \(name)\(function.signature.parameterClause.trimmedDescription) {\n\(body)\n}")
+    }
+  }
+  let observed = model.events.filter(\.observed)
+  for event in observed {
+    members.append("nonisolated public func \(event.name)Observed() {}")
+    members.append("nonisolated public func \(event.name)Unobserved() {}")
+  }
+  if !observed.isEmpty {
+    let cases = observed.map { event in
+      "case \(stringLiteral(event.name)): if isListening { \(event.name)Observed() } else { \(event.name)Unobserved() }"
+    }
+    members.append(
+      """
+      nonisolated public func _rexListening(event: String, _ isListening: Bool) {
+        switch event {
+        \(cases.joined(separator: "\n"))
+        default: break
+        }
+      }
+      """
+    )
+  }
+  let text = (members + javaScript.map(\.description)).joined(separator: "\n\n")
+  return DeclSyntax("extension \(type.trimmed) {\n\(raw: text)\n}").cast(ExtensionDeclSyntax.self)
+}
+
+// MARK: - Peer role
+
+extension RexSpecMacro: PeerMacro {
+  public static func expansion(
+    of node: AttributeSyntax,
+    providingPeersOf declaration: some DeclSyntaxProtocol,
+    in context: some MacroExpansionContext
+  ) throws -> [DeclSyntax] {
+    guard let spec = RexSpec(node, declaration, in: RexSilentContext(base: context)) else { return [] }
+    return [rustHalf(of: spec)] + (spec.model.rustOnly ? [] : [rexNodeDefinition(of: spec)])
+  }
+}
+
+extension RexExpoSpecMacro: PeerMacro {
+  public static func expansion(
+    of node: AttributeSyntax,
+    providingPeersOf declaration: some DeclSyntaxProtocol,
+    in context: some MacroExpansionContext
+  ) throws -> [DeclSyntax] {
+    guard let spec = RexSpec(node, declaration, in: context) else { return [] }
+    return [rustHalf(of: spec)]
+  }
+}
+
+/// The Rust half: the vtable, its thunks, and one generic helper per member that calls the requirement.
+func rustHalf(of spec: RexSpec) -> DeclSyntax {
+  let model = spec.model
+  let className = model.className
+  var entries = model.members.map { member -> String in
+    let kind = member.kind == .getter ? "getter" : member.kind == .setter ? "setter" : "function"
+    return ".\(kind)(\(stringLiteral(member.name)), \(hex(member.fingerprint)), \(member.abiFlags), \(thunk(for: member, spec: spec)))"
+  }
+  entries += model.events.map { ".event(\(stringLiteral($0.name)), \(hex($0.fingerprint)))" }
+  let entriesList = entries.isEmpty ? "[]" : "[\n\(entries.joined(separator: ",\n"))\n]"
+  let helpers = model.members.map { helper(for: $0, spec: spec) }
+  return """
+    /// The binding of `\(raw: model.spec)` for Rust (REX.md, Appendix B).
+    nonisolated enum \(raw: spec.namespace) {
+      static let vtable = RexVTable(
+        signature: \(literal: model.signature),
+        layouts: \(raw: layoutsList(of: model)),
+        instance: { _rexInstancePointer(\(raw: className).self) },
+        members: \(raw: entriesList)
+      )
+
+    \(raw: helpers.joined(separator: "\n\n"))
+    }
+    """
+}
+
+private func hex(_ value: UInt64) -> String {
+  let digits = String(value, radix: 16)
+  return "0x" + String(repeating: "0", count: 16 - digits.count) + digits
+}
+
+/// The layouts of the records and enums that the members and events use, which RexCore adds to the signature.
+private func layoutsList(of model: RexModuleModel) -> String {
+  var types: [String] = []
+  for member in model.members {
+    // A closure parameter contributes the types of its own parameters and result.
+    let parameterTypes = member.parameters.flatMap { parameter in
+      parameter.closure.map { $0.parameters + [$0.returnType].compactMap { $0 } } ?? [parameter.type]
+    }
+    for type in parameterTypes + [member.returnType].compactMap({ $0 }) where !types.contains(type) {
+      types.append(type)
+    }
+  }
+  for type in model.events.compactMap(\.payloadType) where !types.contains(type) {
+    types.append(type)
+  }
+  return "[" + types.map { "_rexLayoutOf((\($0)).self)" }.joined(separator: ", ") + "]"
+}
+
+/// `m<index>`: calls the requirement on any implementation of the Spec. The thunk calls it with the concrete class, so
+/// the compiler specializes it into a direct call, and the call resolves to the requirement whatever the
+/// implementation's own spelling (a method that doesn't throw, a stored property).
+private func helper(for member: RexMemberModel, spec: RexSpec) -> String {
+  let parameters = member.parameters.enumerated().map { index, parameter in
+    "_ a\(index): \(parameter.closure.map { "@escaping " + $0.swiftType } ?? parameter.type)"
+  }
+  let signature = (["_ m: M"] + parameters).joined(separator: ", ")
+  let effects = (member.isAsync ? " async" : "") + " throws"
+  let result = member.returnType.map { " -> \($0)" } ?? ""
+  let prefix = (member.isThrowing ? "try " : "") + (member.isAsync ? "await " : "")
+  let body: String
+  switch member.kind {
+  case .getter:
+    body = "\(prefix)m.\(member.swiftName)"
+  case .setter:
+    body = "m.\(member.swiftName) = a0"
+  case .function:
+    let arguments = member.parameters.enumerated().map { index, parameter in
+      (parameter.label.map { "\($0): " } ?? "") + "a\(index)"
+    }.joined(separator: ", ")
+    body = "\(prefix)m.\(member.swiftName)(\(arguments))"
+  }
+  let isolation = member.isolation.map { "@\($0) " } ?? ""
+  return "@inline(__always) \(isolation)static func m\(member.index)<M: \(spec.model.spec)>(\(signature))\(effects)\(result) {\n\(member.kind == .setter || member.returnType == nil ? "" : "return ")\(body)\n}"
+}
+
+/// The types a Rust closure takes and returns as one 64-bit slot (`RexSlot`).
+private let slotTypes: Set<String> = ["Bool", "Int32", "Int", "Int64", "Float", "Double", "Swift.Bool", "Swift.Int32",
+  "Swift.Int", "Swift.Int64", "Swift.Float", "Swift.Double"]
+
+private func isSlotType(_ type: String) -> Bool {
+  slotTypes.contains(String(type.filter { !$0.isWhitespace }))
+}
+
+/// The statements that decode argument `index` from `reader` into `a<index>`: the value, or for a closure parameter
+/// the Rust closure and the Swift closure that calls it inline on the calling thread.
+func decodeStatements(for parameter: RexParameterModel, index: Int) -> (declaration: String, assignment: String) {
+  guard let closure = parameter.closure else {
+    return ("let a\(index): \(parameter.type)", "a\(index) = \(decodeExpression(parameter.type))")
+  }
+  let names = closure.parameters.indices.map { "p\($0)" }
+  let header = names.isEmpty ? "{ @Sendable in" : "{ @Sendable \(names.joined(separator: ", ")) in"
+  let arguments = names.joined(separator: ", ")
+  // A sync closure of primitives only calls Rust with its values in 64-bit slots: nothing encoded or allocated.
+  let primitive = !closure.isAsync && closure.parameters.allSatisfy(isSlotType)
+    && (closure.returnType.map(isSlotType) ?? true)
+  let invoke = closure.isAsync
+    ? "await f\(index).callAsync(\(arguments))"
+    : "f\(index).\(primitive ? "callSlots" : "call")(\(arguments))"
+  let call = "try \(invoke)"
+  let body: String
+  switch (closure.returnType, closure.isThrowing) {
+  // A platform object Rust returns is read through its box (`_RexRef`), which adopts it and checks its class.
+  case (.some(let type), _) where sharedRefType(of: type) != nil:
+    let shared = sharedRefType(of: type)!
+    body = "return (\(call) as \(shared.optional ? "_RexOptionalRef" : "_RexRef")<\(shared.element)>).value"
+  case (.some, _): body = "return \(call)"
+  case (nil, true): body = "let _: RexVoid = \(call)"
+  // A closure that can't throw ignores a failure of the Rust closure.
+  case (nil, false): body = "let _: RexVoid? = try? \(invoke)"
+  }
+  return (
+    "let a\(index): \(closure.swiftType)",
+    "let f\(index) = try RexRustFunction(rexFrom: &reader)\na\(index) = \(header)\n\(body)\n}"
+  )
+}
+
+/// The `@convention(c)` thunk of a member, as a raw pointer for the vtable.
+func thunk(for member: RexMemberModel, spec: RexSpec) -> String {
+  let className = spec.model.className
+  let selfExpression = "_rexSelf(s, as: \(className).self)"
+  func makeCall(on receiver: String) -> String {
+    let arguments = ([receiver] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", ")
+    return "\(spec.namespace).m\(member.index)(\(arguments))"
+  }
+  let mainSync = member.isolation == "MainActor" && !member.isAsync
+  // A sync `@MainActor` member runs in place on the main thread and fails elsewhere (`_rexOnMain`). Its captures
+  // cross into the main-actor closure in a `_RexUnchecked` box: `_rexOnMain` runs the closure at once, on this thread.
+  let captured = (["module"] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", ")
+  let call = mainSync
+    ? "_rexOnMain(\(stringLiteral(className + "." + member.name))) { let (\(captured)) = _rexCaptured.value; return try \(makeCall(on: "module")) }"
+    : makeCall(on: selfExpression)
+
+  switch member.abi {
+  case .direct:
+    let parameterTypes = member.parameters.map(\.type)
+    let cParameters = (["UnsafeRawPointer"] + parameterTypes + ["UnsafeMutablePointer<rex_buf>"]).joined(separator: ", ")
+    let closureParameters = (["s"] + member.parameters.indices.map { "a\($0)" } + ["e"]).joined(separator: ", ")
+    let returnType = member.returnType ?? "Void"
+    return """
+      unsafeBitCast(
+        { (\(closureParameters)) in _rexDirect(e) { try \(call) } } as @convention(c) (\(cParameters)) -> \(returnType),
+        to: UnsafeRawPointer.self
+      )
+      """
+  case .buffer:
+    let decodes = member.parameters.enumerated().map { index, parameter in
+      guard parameter.closure != nil else { return "let a\(index): \(parameter.type) = \(decodeExpression(parameter.type))" }
+      let statements = decodeStatements(for: parameter, index: index)
+      return "\(statements.declaration)\n\(statements.assignment)"
+    } + (mainSync ? ["let _rexCaptured = _RexUnchecked((\(([selfExpression] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", "))))"] : [])
+    let body: String
+    if member.returnType == nil {
+      body = (decodes + ["try \(call)", "return RexVoid()"]).joined(separator: "\n")
+    } else {
+      body = (decodes + ["return try \(call)"]).joined(separator: "\n")
+    }
+    return """
+      unsafeBitCast(
+        { (s, args, count, out) in
+          _rexCall(out) {
+            var reader = RexReader(args, count)
+            \(body)
+          }
+        } as @convention(c) (UnsafeRawPointer, UnsafeRawPointer?, Int, UnsafeMutablePointer<rex_buf>) -> Int32,
+        to: UnsafeRawPointer.self
+      )
+      """
+  case .async:
+    let moduleCall = makeCall(on: "module")
+    // A member isolated to a global actor (`@MainActor`) is awaited from the task, which hops to the actor.
+    // A platform object leaves the task in a `_RexUnchecked` box too; Rust adopts the retain it gives on completion.
+    let boxesResult = member.returnType.map { sharedRefType(of: $0) != nil } ?? false
+    let result = member.returnType == nil
+      ? "try await \(moduleCall)\nreturn RexVoid()"
+      : boxesResult
+        ? "return _RexUnchecked(try await \(moduleCall))"
+        : "return try await \(moduleCall)"
+    let declarations = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).declaration }
+    let assignments = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).assignment }
+    // A platform object crosses into the task in a `_RexUnchecked` box: Expo's `SharedRef` isn't `Sendable`, and the
+    // task is the only holder of this reference.
+    let boxed = member.parameters.indices.filter { sharedRefType(of: member.parameters[$0].type) != nil }
+    let boxes = boxed.map { "let a\($0)Box = _RexUnchecked(a\($0))" }
+    let unboxes = boxed.map { "let a\($0) = a\($0)Box.value" }
+    let decodeBlock = declarations.isEmpty
+      ? ""
+      : """
+        \(declarations.joined(separator: "\n"))
+        do {
+          var reader = RexReader(args, count)
+          \(assignments.joined(separator: "\n"))
+        } catch {
+          return _rexFailDecoding(error, context: context, complete: complete)
+        }\(boxes.map { "\n\($0)" }.joined())
+        """
+    let onMain = member.isolation == "MainActor"
+    return """
+      unsafeBitCast(
+        { (s, args, count, context, complete) in
+          let module = \(selfExpression)
+          \(decodeBlock)
+          return \(onMain ? "_rexStartAsyncOnMain" : "_rexStartAsync")(context: context, complete: complete) {\(onMain ? " @MainActor in" : "")
+            \((unboxes + [result]).joined(separator: "\n"))
+          }
+        } as @convention(c) (UnsafeRawPointer, UnsafeRawPointer?, Int, UnsafeMutableRawPointer?, rex_complete_fn) -> UnsafeMutableRawPointer?,
+        to: UnsafeRawPointer.self
+      )
+      """
+  }
+}
+
+// MARK: - Expo's JavaScript half
+
+/// `_rexDecorateSpec`: Expo's `_decorateModule`, computed by `ExpoModuleMacro` itself over the requirements rewritten
+/// as the `@JS` members of an `@ExpoModule` class (`RexRewrite.spec`), so the binding is Expo's code.
+func javaScriptHalf(of spec: RexSpec, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+  guard !spec.model.rustOnly, !spec.javaScriptMembers.isEmpty else { return [] }
+  let rewrite = RexRewrite.spec(spec.declaration, model: spec.model)
+  let mapped = RexMappedContext(base: context, rewrites: [rewrite])
+  let rewrittenClass = rewrite.rewritten.as(ClassDeclSyntax.self)!
+  let expoAttribute = attribute(named: "ExpoModule", of: rewrittenClass)!
+  let expo = try ExpoModuleMacro.expansion(of: expoAttribute, providingMembersOf: rewrittenClass, conformingTo: [], in: mapped)
+  var result: [DeclSyntax] = []
+  for decl in expo {
+    if let function = decl.as(FunctionDeclSyntax.self), function.name.text == "_decorateModule" {
+      result.append(DeclSyntax(function.with(\.name, .identifier("_rexDecorateSpec"))))
+    } else if let function = decl.as(FunctionDeclSyntax.self), function.name.text == "_assertTypesConformance" {
+      result.append(DeclSyntax(function.with(\.name, .identifier("_rexAssertSpecTypes"))))
+    }
+  }
+  return result
+}
+
+// MARK: - Support
+
+func stringLiteral(_ text: String) -> String {
+  StringLiteralExprSyntax(content: text).description
+}
+
+/// A context that drops diagnostics, for the role that reads a Spec a second time.
+final class RexSilentContext<Base: MacroExpansionContext>: MacroExpansionContext {
+  let base: Base
+  init(base: Base) { self.base = base }
+  func makeUniqueName(_ name: String) -> TokenSyntax { base.makeUniqueName(name) }
+  func diagnose(_ diagnostic: Diagnostic) {}
+  func location(of node: some SyntaxProtocol, at position: PositionInSyntaxNode, filePathMode: SourceLocationFilePathMode) -> AbstractSourceLocation? {
+    base.location(of: node, at: position, filePathMode: filePathMode)
+  }
+  var lexicalContext: [Syntax] { base.lexicalContext }
+  var buildConfiguration: (any BuildConfiguration)? { base.buildConfiguration }
+}

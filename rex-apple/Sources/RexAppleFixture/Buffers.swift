@@ -9,7 +9,7 @@ import Synchronization
 /// and hands to Rust once, the per-frame exchange through generated views or a snapshot, and the members
 /// the call-scoped, lifetime and drift scenarios call. The Apple twin of Android's `BufferModule`.
 @RexModule
-public final class RexBuffers: @unchecked Sendable {
+public final class RexBuffers: RexBuffersSpec, @unchecked Sendable {
   private let state = Mutex(State())
 
   nonisolated private struct State: @unchecked Sendable {
@@ -34,7 +34,7 @@ public final class RexBuffers: @unchecked Sendable {
   }
 
   /// The frame buffer: handed to Rust once (Rust takes a reference to it).
-  @Rex func frame() throws -> RexBuffer {
+  public func frame() throws -> RexBuffer {
     guard let frame = state.withLock({ $0.frame }) else {
       throw RexBufferError(code: RexBuffer.errClosed, message: "the frame buffer was forgotten")
     }
@@ -43,17 +43,17 @@ public final class RexBuffers: @unchecked Sendable {
 
   /// One frame from Swift's side: checks the commands Rust wrote for `tick - 1`, then writes the input for
   /// `tick`, through generated views.
-  @Rex func exchange(_ tick: Int32) {
+  public func exchange(tick: Int32) {
     guard let view else { return }
     if tick > 1 && view.seq == UInt32(tick - 1) { check(view, tick - 1) }
     FrameInput.write(view, Int(tick))
     view.seq = UInt32(tick)
   }
 
-  @Rex func resetChecks() { state.withLock { $0.checked = 0; $0.errors = 0; $0.firstError = "" } }
-  @Rex func checked() -> Int { state.withLock { $0.checked } }
-  @Rex func errors() -> Int { state.withLock { $0.errors } }
-  @Rex func firstError() -> String { state.withLock { $0.firstError } }
+  public func resetChecks() { state.withLock { $0.checked = 0; $0.errors = 0; $0.firstError = "" } }
+  public func checked() -> Int { state.withLock { $0.checked } }
+  public func errors() -> Int { state.withLock { $0.errors } }
+  public func firstError() -> String { state.withLock { $0.firstError } }
 
   private func check(_ view: FrameView, _ tick: Int32) {
     if let problem = FrameInput.problem(view, Int(tick)) {
@@ -68,7 +68,7 @@ public final class RexBuffers: @unchecked Sendable {
 
   /// The Swift-driven loop: `frames` frames, each Swift writing the input (views, or a snapshot), one plain C
   /// call into Rust (`step(context)`), then Swift checking Rust's outputs. Returns the errors.
-  @Rex func swiftDriven(_ frames: Int, from start: Int, step: UInt64, context: UInt64, snapshot: Bool) -> Int {
+  public func swiftDriven(frames: Int, start: Int, step: UInt64, context: UInt64, snapshot: Bool) -> Int {
     guard let view else { return -1 }
     let step = unsafeBitCast(UInt(step), to: (@convention(c) (UnsafeMutableRawPointer?) -> Void).self)
     let context = UnsafeMutableRawPointer(bitPattern: UInt(context))
@@ -96,7 +96,7 @@ public final class RexBuffers: @unchecked Sendable {
   }
 
   /// The no-call mode: Swift publishes each frame with a Release store of `seq` and waits for Rust's `ack`.
-  @Rex func noCall(_ buffer: RexBuffer, frames: Int, from start: Int) throws -> Int {
+  public func noCall(buffer: RexBuffer, frames: Int, start: Int) throws -> Int {
     let view = try FrameView(buffer)
     var errors = 0
     for tick in start..<start + frames {
@@ -111,14 +111,14 @@ public final class RexBuffers: @unchecked Sendable {
   // MARK: Call-scoped
 
   /// Writes `value` at `offset` and returns the same buffer; records the address Swift sees.
-  @Rex func touch(_ buffer: RexBuffer, offset: Int, value: UInt8) throws -> RexBuffer {
+  public func touch(buffer: RexBuffer, offset: Int, value: UInt8) throws -> RexBuffer {
     state.withLock { $0.lastAddress = Int(bitPattern: buffer.baseAddress) }
     buffer.baseAddress.storeBytes(of: value, toByteOffset: offset, as: UInt8.self)
     return buffer
   }
 
   /// The sum of the bytes at every `stride`th offset: proves Swift reads what Rust wrote.
-  @Rex func sum(_ buffer: RexBuffer, stride: Int) throws -> Int {
+  public func sum(buffer: RexBuffer, stride: Int) throws -> Int {
     var sum = 0
     var offset = 0
     while offset < buffer.count {
@@ -128,18 +128,18 @@ public final class RexBuffers: @unchecked Sendable {
     return sum
   }
 
-  @Rex func lastAddress() -> Int { state.withLock { $0.lastAddress } }
+  public func lastAddress() -> Int { state.withLock { $0.lastAddress } }
   /// Takes a buffer and hands it straight back.
-  @Rex func echo(_ buffer: RexBuffer) throws -> RexBuffer { buffer }
+  public func echo(buffer: RexBuffer) throws -> RexBuffer { buffer }
   /// The copying path beside `echo`: Data in, the same Data out (one copy each way).
-  @Rex func echoBytes(_ data: Data) -> Data { data }
+  public func echoBytes(data: Data) -> Data { data }
   /// Takes a buffer and does nothing: the cost of handing one over.
-  @Rex func take(_ buffer: RexBuffer) throws {}
+  public func take(buffer: RexBuffer) throws {}
   /// The floor beside `take`: a call with one Int.
-  @Rex func nop(_ value: Int32) {}
+  public func nop(value: Int32) {}
 
   /// An async member taking a buffer: the async path, which refuses a closed buffer too.
-  @Rex func sumLater(_ buffer: RexBuffer) async throws -> Int {
+  public func sumLater(buffer: RexBuffer) async throws -> Int {
     await Task.yield()
     var sum = 0
     for i in 0..<Swift.min(buffer.count, 64) { sum += Int(buffer.baseAddress.load(fromByteOffset: i, as: UInt8.self)) }
@@ -147,7 +147,7 @@ public final class RexBuffers: @unchecked Sendable {
   }
 
   /// The copying frame: Rust's commands arrive as bytes, the input goes back as bytes.
-  @Rex func exchangeBytes(_ commands: Data, tick: Int32) -> Data {
+  public func exchangeBytes(commands: Data, tick: Int32) -> Data {
     guard let view else { return commands }
     commands.withUnsafeBytes { bytes in
       let count = Swift.min(64, Swift.max(0, bytes.count - 576))
@@ -160,10 +160,10 @@ public final class RexBuffers: @unchecked Sendable {
   // MARK: Lifetime
 
   /// Retires the frame buffer (Rust may still hold it).
-  @Rex func closeFrame() { state.withLock { $0.frame?.close() } }
+  public func closeFrame() { state.withLock { $0.frame?.close() } }
 
   /// A new frame buffer, replacing the old one.
-  @Rex func freshFrame() -> RexBuffer {
+  public func freshFrame() -> RexBuffer {
     let buffer = RexBuffer(count: FrameView.bytes)
     view = try! FrameView(buffer)
     state.withLock { $0.frame = buffer; $0.weak = buffer }
@@ -172,13 +172,13 @@ public final class RexBuffers: @unchecked Sendable {
 
   /// `freshFrame` as an async member's result, after a suspension: Rust adopts the reference it carries when the call
   /// completes, so Rust holds it as it holds a synchronous result.
-  @Rex func frameLater() async -> RexBuffer {
+  public func frameLater() async -> RexBuffer {
     await Task.yield()
     return freshFrame()
   }
 
   /// A closed buffer as an async result: it arrives closed, as from a synchronous member.
-  @Rex func closedLater() async -> RexBuffer {
+  public func closedLater() async -> RexBuffer {
     await Task.yield()
     let buffer = RexBuffer(count: 8)
     buffer.close()
@@ -186,19 +186,19 @@ public final class RexBuffers: @unchecked Sendable {
   }
 
   /// Swift lets go of every reference to the frame buffer.
-  @Rex func forgetFrame() {
+  public func forgetFrame() {
     view = nil
     state.withLock { $0.frame = nil }
   }
 
   /// Whether the last frame buffer's Swift object is gone (ARC: at once, when its last reference goes).
-  @Rex func frameReleased() -> Bool { state.withLock { $0.weak == nil } }
+  public func frameReleased() -> Bool { state.withLock { $0.weak == nil } }
 
   /// Blocks alive in the process (RexCoreC's count).
-  @Rex func liveBlocks() -> Int { Int(rex_buffer_live_blocks()) }
+  public func liveBlocks() -> Int { Int(rex_buffer_live_blocks()) }
 
   /// Whether Swift can make a view of `buffer` after closing it, or the error code it gets.
-  @Rex func viewStatus(_ buffer: RexBuffer) throws -> String {
+  public func viewStatus(buffer: RexBuffer) throws -> String {
     buffer.close()
     do { _ = try FrameView(buffer); return "ok" } catch { return (error as? RexBufferError)?.code ?? "\(error)" }
   }
@@ -206,12 +206,12 @@ public final class RexBuffers: @unchecked Sendable {
   // MARK: Drift
 
   /// A view from a stale generated layout: "ok", or the error it raised.
-  @Rex func staleView(_ buffer: RexBuffer) throws -> String {
+  public func staleView(buffer: RexBuffer) throws -> String {
     do { _ = try WristV0View(buffer); return "ok" } catch { return Self.describe(error) }
   }
 
   /// A view from the current generated layout.
-  @Rex func wristView(_ buffer: RexBuffer) throws -> String {
+  public func wristView(buffer: RexBuffer) throws -> String {
     do { _ = try WristView(buffer); return "ok" } catch { return Self.describe(error) }
   }
 
@@ -223,7 +223,7 @@ public final class RexBuffers: @unchecked Sendable {
   // MARK: Snapshot phase checks
 
   /// Every phase error of a snapshot, as `key=value` lines; `step` and `context` run Rust's half of a frame.
-  @Rex func phaseChecks(step: UInt64, context: UInt64) -> String {
+  public func phaseChecks(step: UInt64, context: UInt64) -> String {
     let step = unsafeBitCast(UInt(step), to: (@convention(c) (UnsafeMutableRawPointer?) -> Void).self)
     let context = UnsafeMutableRawPointer(bitPattern: UInt(context))
     guard let view else { return "no frame" }
@@ -274,7 +274,7 @@ public final class RexBuffers: @unchecked Sendable {
   // MARK: Benchmark (Swift's side)
 
   /// Swift-side costs over `n` operations each, as `key=value` lines of ns per operation.
-  @Rex func benchSwift(_ n: Int) -> String {
+  public func benchSwift(n: Int) -> String {
     let view = FrameView.allocate()
     let snap = view.snapshot(check: false)
     try! snap.load()

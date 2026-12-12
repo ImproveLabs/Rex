@@ -4,65 +4,6 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-/// `@Rex` in a build with expo-modules-core: Expo's `@JS`, run by `JSMacro` itself on the member with
-/// `@Rex` spelled `@JS` and inside its class with `@RexModule` spelled `@ExpoModule`. The Rust entry is
-/// emitted by `@RexModule`.
-public struct RexExpoMemberMacro: PeerMacro {
-  public static func expansion(
-    of node: AttributeSyntax,
-    providingPeersOf declaration: some DeclSyntaxProtocol,
-    in context: some MacroExpansionContext
-  ) throws -> [DeclSyntax] {
-    let rewrite = RexRewrite.member(declaration)
-    let mapped = RexMappedContext(
-      base: context,
-      rewrites: [rewrite],
-      lexicalContext: expoLexicalContext(context.lexicalContext)
-    )
-    let member = rewrite.rewritten.as(DeclSyntax.self)!
-    guard let attribute = attribute(named: "JS", of: member) else {
-      return []
-    }
-    return try JSMacro.expansion(of: attribute, providingPeersOf: member, in: mapped)
-  }
-}
-
-/// `@Rex` in a build without expo-modules-core: a marker that `@RexModule` reads.
-public struct RexMemberMacro: PeerMacro {
-  public static func expansion(
-    of node: AttributeSyntax,
-    providingPeersOf declaration: some DeclSyntaxProtocol,
-    in context: some MacroExpansionContext
-  ) throws -> [DeclSyntax] {
-    return []
-  }
-}
-
-/// `@Event` in a build without expo-modules-core: Expo's `EventMacro` with its JavaScript
-/// conformance assertion turned into a `RexEncodable` one. The getter it emits sends through
-/// `self._eventDispatcher`, which `@RexModule` points at the module's `RexEventDispatcher`.
-public struct RexEventMacro: AccessorMacro, PeerMacro {
-  public static func expansion(
-    of node: AttributeSyntax,
-    providingAccessorsOf declaration: some DeclSyntaxProtocol,
-    in context: some MacroExpansionContext
-  ) throws -> [AccessorDeclSyntax] {
-    return try EventMacro.expansion(of: node, providingAccessorsOf: declaration, in: context).map {
-      replacingJavaScriptConformances(in: $0)
-    }
-  }
-
-  public static func expansion(
-    of node: AttributeSyntax,
-    providingPeersOf declaration: some DeclSyntaxProtocol,
-    in context: some MacroExpansionContext
-  ) throws -> [DeclSyntax] {
-    return try EventMacro.expansion(of: node, providingPeersOf: declaration, in: context).map {
-      replacingJavaScriptConformances(in: $0)
-    }
-  }
-}
-
 private final class JavaScriptConformanceRewriter: SyntaxRewriter {
     override func visit(_ token: TokenSyntax) -> TokenSyntax {
       if case .identifier(let name) = token.tokenKind, name == "JavaScriptEncodable" || name == "JavaScriptDecodable" {

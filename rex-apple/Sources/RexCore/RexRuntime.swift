@@ -7,27 +7,17 @@ import ExpoModulesCore
 
 // MARK: - Modules
 
-/// A class that `@RexModule` turns into a module that Rust calls through its vtable. The macro
-/// supplies every requirement; the lifecycle hooks have no-op defaults that the module overrides by
-/// declaring them, as in Expo (`didStartListening(event:)` and `didStopListening(event:)`).
+/// A class that `@RexModule` turns into a module that Rust calls through its vtable. Its Spec (`RexModuleSpec`,
+/// expanded by `@RexSpec`) supplies the members Rust and JavaScript call and the events; `@RexModule` supplies the
+/// instance's storage and registration.
 #if canImport(ExpoModulesCore)
-/// With Expo, the listener hooks are `AnyModule`'s (Expo's own requirements and defaults), so a module
-/// that doesn't declare them has one default, not two.
-public typealias _RexListenerHooks = AnyModule
+/// With Expo, a module is an Expo module.
+public typealias _RexModuleBase = AnyModule
 #else
-/// Expo's listener hooks, for builds without Expo.
-public protocol _RexListenerHooks: AnyObject {
-  func didStartListening(event: String)
-  func didStopListening(event: String)
-}
-
-extension _RexListenerHooks {
-  public func didStartListening(event: String) {}
-  public func didStopListening(event: String) {}
-}
+public typealias _RexModuleBase = AnyObject
 #endif
 
-public protocol RexModule: _RexListenerHooks, Sendable {
+public protocol RexModule: _RexModuleBase, Sendable {
   /// The module name, the same as the JavaScript name of an Expo module (`_jsName`).
   static var _rexName: String { get }
   /// The table of C entry points that the module's `rex_apple_<Name>_vtable` symbol returns.
@@ -44,11 +34,39 @@ public protocol RexModule: _RexListenerHooks, Sendable {
 
   /// Connects what the module needs once it exists: for a subclass of Expo's `Module`, its event dispatcher.
   func _rexConnect()
+
+  /// Runs the listener hooks of an `observed` event (`<event>Observed()`, `<event>Unobserved()`) when the listeners
+  /// of every host together start or stop. `@RexSpec` implements it.
+  func _rexListening(event: String, _ isListening: Bool)
 }
 
 extension RexModule {
   public func didCreate() {}
   public func _rexConnect() {}
+  public func _rexListening(event: String, _ isListening: Bool) {}
+}
+
+/// The protocol a Spec refines: a module declared in Rust (REX.md, section 6.4). `@RexSpec`, attached to the
+/// generated protocol, implements its events and binds its members for Rust, JavaScript, and Bun and Node; the
+/// implementing class is `@RexModule public final class X: XSpec`.
+public protocol RexModuleSpec: RexModule {
+  #if canImport(ExpoModulesCore)
+  /// Binds the Spec's members into the module's JavaScript object (Expo's expansion of the requirements). The class's
+  /// `_decorateModule` calls it before binding its own `@JS` members.
+  @JavaScriptActor
+  func _rexDecorateSpec(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws
+  #endif
+}
+
+#if canImport(ExpoModulesCore)
+extension RexModuleSpec {
+  /// A Rust-only module binds nothing.
+  @JavaScriptActor
+  public func _rexDecorateSpec(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+#endif
+
+extension RexModule {
 
   /// Whether the module is a subclass of Expo's `Module` (`BaseModule`).
   var _rexIsExpoModuleSubclass: Bool {
@@ -115,41 +133,94 @@ public final class RexRegistry: Sendable {
   }
 }
 
-/// The vtable of a module, kept for the process. The macro builds it from one `@convention(c)` thunk
-/// per `@Rex` member.
+/// The vtable of a module (REX.md, Appendix B), kept for the process. `@RexSpec` builds it from one
+/// `@convention(c)` thunk per member of the Spec, each with the fingerprint the Spec pins, and one entry per event.
 public final class RexVTable: @unchecked Sendable {
+  /// One member of the table.
+  public struct Member {
+    public let name: String
+    public let fingerprint: UInt64
+    public let entry: UnsafeRawPointer?
+    public let kind: Int32
+    public let abi: Int32
+
+    public init(_ name: String, fingerprint: UInt64, entry: UnsafeRawPointer?, kind: Int32, abi: Int32) {
+      self.name = name
+      self.fingerprint = fingerprint
+      self.entry = entry
+      self.kind = kind
+      self.abi = abi
+    }
+
+    public static func function(_ name: String, _ fingerprint: UInt64, _ abi: Int32, _ entry: UnsafeRawPointer) -> Member {
+      Member(name, fingerprint: fingerprint, entry: entry, kind: Int32(REX_MEMBER_FUNCTION), abi: abi)
+    }
+
+    public static func getter(_ name: String, _ fingerprint: UInt64, _ abi: Int32, _ entry: UnsafeRawPointer) -> Member {
+      Member(name, fingerprint: fingerprint, entry: entry, kind: Int32(REX_MEMBER_GETTER), abi: abi)
+    }
+
+    public static func setter(_ name: String, _ fingerprint: UInt64, _ abi: Int32, _ entry: UnsafeRawPointer) -> Member {
+      Member("set:" + name, fingerprint: fingerprint, entry: entry, kind: Int32(REX_MEMBER_SETTER), abi: abi)
+    }
+
+    public static func event(_ name: String, _ fingerprint: UInt64) -> Member {
+      Member(name, fingerprint: fingerprint, entry: nil, kind: Int32(REX_MEMBER_EVENT), abi: 0)
+    }
+  }
+
   /// The signature of the members and events, then the layout of each record and enum they use, sorted: `;layout record
-  /// Name{field:Type,...}` and `;layout enum Name:Raw{raw|...}`. The scanner writes the same for Rust (`fullSignature`).
+  /// Name{field:Type,...}` and `;layout enum Name:Raw{raw|...}`. The scanner writes the same for the Bun and Node host
+  /// (`fullSignature`).
   public static func fullSignature(_ signature: StaticString, _ layouts: [[String]]) -> String {
     let unique = Set(layouts.joined()).sorted()
     return ([signature.description] + unique.map { "layout \($0)" }).joined(separator: ";")
   }
 
   public let table: UnsafeMutablePointer<rex_vtable>
+  public let members: [Member]
 
   public init(
     signature: StaticString,
     layouts: [[String]] = [],
     instance: @convention(c) () -> UnsafeRawPointer?,
-    entries: [UnsafeRawPointer]
+    members: [Member]
   ) {
-    let storage = UnsafeMutablePointer<UnsafeRawPointer?>.allocate(capacity: Swift.max(entries.count, 1))
-    for (index, entry) in entries.enumerated() {
-      storage[index] = entry
+    self.members = members
+    let storage = UnsafeMutablePointer<rex_member>.allocate(capacity: Swift.max(members.count, 1))
+    for (index, member) in members.enumerated() {
+      storage.advanced(by: index).initialize(
+        to: rex_member(
+          name: UnsafePointer(strdup(member.name)!),
+          fingerprint: member.fingerprint,
+          entry: member.entry,
+          kind: UInt32(member.kind),
+          abi: UInt32(member.abi)
+        )
+      )
     }
     table = .allocate(capacity: 1)
     table.initialize(
       to: rex_vtable(
-        abi_version: 1,
-        count: UInt32(entries.count),
+        abi_version: UInt32(REX_VTABLE_ABI_VERSION),
+        count: UInt32(members.count),
         signature: UnsafePointer(strdup(RexVTable.fullSignature(signature, layouts))!),
         instance: instance,
-        entries: UnsafePointer(storage)
+        members: UnsafePointer(storage)
       )
     )
   }
 
   public var pointer: UnsafeRawPointer { UnsafeRawPointer(table) }
+
+  /// The thunk of the member named `name` (`set:<name>` for a setter), for tests that call through the table as Rust
+  /// does.
+  public func entry(_ name: String) -> UnsafeRawPointer? {
+    members.first { $0.name == name && $0.kind != Int32(REX_MEMBER_EVENT) }?.entry
+  }
+
+  /// The instance the table's `instance` function returns.
+  public var instance: UnsafeRawPointer { table.pointee.instance()! }
 }
 
 @inlinable
@@ -213,6 +284,54 @@ public func _rexCall<R: RexEncodable>(
     writer.finish(into: out)
     return error is RexDecodeError ? Int32(REX_DECODE_ERROR) : Int32(REX_ERROR)
   }
+}
+
+/// A scalar the direct convention passes as a C value, with the zero a failed call returns.
+public protocol _RexDirectValue {
+  static var _rexZero: Self { get }
+}
+
+extension Bool: _RexDirectValue { @inlinable public static var _rexZero: Bool { false } }
+extension Int: _RexDirectValue { @inlinable public static var _rexZero: Int { 0 } }
+extension Int8: _RexDirectValue { @inlinable public static var _rexZero: Int8 { 0 } }
+extension Int16: _RexDirectValue { @inlinable public static var _rexZero: Int16 { 0 } }
+extension Int32: _RexDirectValue { @inlinable public static var _rexZero: Int32 { 0 } }
+extension Int64: _RexDirectValue { @inlinable public static var _rexZero: Int64 { 0 } }
+extension UInt: _RexDirectValue { @inlinable public static var _rexZero: UInt { 0 } }
+extension UInt8: _RexDirectValue { @inlinable public static var _rexZero: UInt8 { 0 } }
+extension UInt16: _RexDirectValue { @inlinable public static var _rexZero: UInt16 { 0 } }
+extension UInt32: _RexDirectValue { @inlinable public static var _rexZero: UInt32 { 0 } }
+extension UInt64: _RexDirectValue { @inlinable public static var _rexZero: UInt64 { 0 } }
+extension Float: _RexDirectValue { @inlinable public static var _rexZero: Float { 0 } }
+extension Double: _RexDirectValue { @inlinable public static var _rexZero: Double { 0 } }
+
+/// The body of a direct thunk: the result, or on failure zero with the error written into `error` (REX.md, Appendix B).
+@inlinable @inline(__always)
+public func _rexDirect<R: _RexDirectValue>(_ out: UnsafeMutablePointer<rex_buf>, _ body: () throws -> R) -> R {
+  do {
+    return try body()
+  } catch {
+    _rexDirectFailed(error, into: out)
+    return R._rexZero
+  }
+}
+
+/// `_rexDirect` for a member that returns nothing.
+@inlinable @inline(__always)
+public func _rexDirect(_ out: UnsafeMutablePointer<rex_buf>, _ body: () throws -> Void) {
+  do {
+    try body()
+  } catch {
+    _rexDirectFailed(error, into: out)
+  }
+}
+
+/// Writes the error of a failed direct call, as the buffer convention encodes one.
+@inline(never)
+public func _rexDirectFailed(_ error: any Error, into out: UnsafeMutablePointer<rex_buf>) {
+  var writer = RexWriter()
+  _rexEncodeError(error, into: &writer)
+  writer.finish(into: out)
 }
 
 /// The handle of a running async call, which Rust cancels when it drops the future.
@@ -311,6 +430,11 @@ public func _rexOnMain<R>(_ member: StaticString, _ body: @MainActor () throws -
 public struct _RexUnchecked<Value>: @unchecked Sendable {
   public let value: Value
   @inlinable public init(_ value: Value) { self.value = value }
+  /// The value, handed over: the box held the only reference the caller keeps.
+  @inlinable public func take() -> sending Value {
+    nonisolated(unsafe) let value = value
+    return value
+  }
 }
 
 /// An async member's platform-object result leaves its task in the box (Expo's `SharedRef` isn't `Sendable`), encoded
@@ -348,13 +472,13 @@ public func rex_apple_buf_free(_ pointer: UnsafeMutablePointer<UInt8>?) {
 
 // MARK: - Events
 
-/// The listeners of a module's events. `@Event` sends through it (its expansion calls
-/// `self._eventDispatcher._dispatch`, which `@RexModule` points here), and it delivers each event to
+/// The listeners of a module's events. A Spec's emit functions send through it (`@RexSpec`
+/// implements each as `_rexEvents._emit`), and it delivers each event to
 /// the Rust subscribers and, when Expo is linked, to JavaScript.
 ///
 /// It keeps the one listener count per event that decides the module's hooks: the first listener
-/// from either host calls `didStartListening(event:)`, and the last one to leave calls
-/// `didStopListening(event:)`. JavaScript's listeners are reported into it by the Expo adapter;
+/// from either host calls the Spec's `<event>Observed()`, and the last one to leave its
+/// `<event>Unobserved()` (through `_rexListening`). JavaScript's listeners are reported into it by the Expo adapter;
 /// Expo never calls the module's hooks directly.
 public final class RexEventDispatcher: @unchecked Sendable {
   /// A Rust listener. Delivery runs outside the dispatcher's lock (a listener may subscribe, unsubscribe or emit),
@@ -410,8 +534,8 @@ public final class RexEventDispatcher: @unchecked Sendable {
   }
 
   public let module: String
-  /// Runs the listening hooks when the listeners of both hosts together start or stop. By default it calls the
-  /// owner's `didStartListening(event:)` and `didStopListening(event:)`; a subclass of Expo's `Module` also runs its
+  /// Runs the listening hooks when the listeners of both hosts together start or stop. It calls the owner's
+  /// `_rexListening(event:_:)`; a subclass of Expo's `Module` also runs its
   /// `OnStartObserving` and `OnStopObserving` definitions (`_rexConnectExpoEvents`).
   var hookRunner: (@Sendable (_ event: String, _ isListening: Bool) -> Void)?
   /// Serializes the listener changes with their hooks, so a start is never reported after the stop
@@ -494,14 +618,9 @@ public final class RexEventDispatcher: @unchecked Sendable {
     let started = before == 0 && entry.total > 0
     let stopped = before > 0 && entry.total == 0
     guard started || stopped else { return false }
-    guard runsHooks else { return true }
-    if let hookRunner {
-      hookRunner(event, started)
-    } else if started {
-      owner?.didStartListening(event: event)
-    } else {
-      owner?.didStopListening(event: event)
-    }
+    // The Spec's hooks run here in every case; with `runsHooks` false the caller runs Expo's own.
+    owner?._rexListening(event: event, started)
+    if runsHooks { hookRunner?(event, started) }
     return true
   }
 
@@ -520,41 +639,31 @@ public final class RexEventDispatcher: @unchecked Sendable {
     free(out.ptr)
   }
 
-  // The methods that the `@Event` expansion calls. Without Expo, each sends to Rust only.
+  // The emit functions of a Spec's events (`@RexSpec`) call these.
 
-  public func _dispatch(_ event: String) {
+  /// Sends an event without a payload to Rust and JavaScript.
+  public func _emit(_ event: String) {
     deliverToRust(event) { _ in }
     _dispatchToJavaScript(event)
   }
 
-  public func _dispatch<Payload: RexEncodable & _RexJavaScriptPayload>(_ event: String, _ payload: sending Payload) {
+  /// Sends an event to Rust and JavaScript. The payload is the emit function's argument, which JavaScript's dispatcher
+  /// takes over: the caller handed it to the event.
+  public func _emit<Payload: RexEncodable & _RexJavaScriptPayload>(_ event: String, _ payload: Payload) {
     deliverToRust(event) { payload.rexEncode(into: &$0) }
-    _dispatchToJavaScript(event, payload)
+    _dispatchToJavaScript(event, _RexUnchecked(payload).take())
   }
 
-  public func _dispatchInline(_ event: String) {
-    _dispatch(event)
+  /// Sends a Rust-only event (`rustOnly`) without a payload.
+  public func _emitToRust(_ event: String) {
+    deliverToRust(event) { _ in }
   }
 
-  public func _dispatchInline<Payload: RexEncodable & _RexJavaScriptPayload>(
-    _ event: String,
-    _ payload: consuming sending Payload
-  ) {
-    _dispatch(event, payload)
+  /// Sends a Rust-only event (`rustOnly`).
+  public func _emitToRust<Payload: RexEncodable>(_ event: String, _ payload: Payload) {
+    deliverToRust(event) { payload.rexEncode(into: &$0) }
   }
 
-  @available(*, noasync)
-  public func _dispatchBlocking(_ event: String) {
-    _dispatch(event)
-  }
-
-  @available(*, noasync)
-  public func _dispatchBlocking<Payload: RexEncodable & _RexJavaScriptPayload>(
-    _ event: String,
-    _ payload: consuming sending Payload
-  ) {
-    _dispatch(event, payload)
-  }
 }
 
 // MARK: - C entry points shared by every module

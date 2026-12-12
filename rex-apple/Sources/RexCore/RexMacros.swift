@@ -8,9 +8,25 @@
 // expansion and `@JS` members use come with it.
 @_exported import ExpoModulesCore
 
-/// `@ExpoModule`, plus a vtable that Rust calls. Members marked `@Rex` are bound into the module's
-/// JavaScript object exactly as `@JS` members, and into the vtable. Members marked `@JS` stay
-/// JavaScript only.
+/// Binds a Spec: the protocol Rex generates from a module declared in Rust (REX.md, Appendix A). It implements the
+/// events (the emit functions and the listener hooks' defaults) and generates, from the requirements, the Rust half
+/// (the vtable and one C thunk per member, calling `implementation`), Expo's JavaScript half (Expo's own expansion of
+/// the requirements, without the `rustOnly` ones) and, without Expo, the Bun and Node half under `REX_NODE`.
+@attached(extension, names: arbitrary)
+@attached(peer, names: prefixed(_rexSpec_), prefixed(_rexNode_))
+public macro RexSpec(
+  name: String,
+  implementation: AnyObject.Type,
+  fingerprints: [String: String],
+  events: [String] = [],
+  observed: [String] = [],
+  rustOnly: [String] = [],
+  rustOnlyModule: Bool = false
+) = #externalMacro(module: "RexMacros", type: "RexExpoSpecMacro")
+
+/// The class that implements a Spec: `@RexModule public final class X: XSpec`. It is an Expo module whose JavaScript
+/// object binds the Spec's members and then the class's own `@JS` members, registered with Rex so that Rust and every
+/// JavaScript runtime share its one instance.
 @attached(
   member,
   names: named(_jsName),
@@ -20,32 +36,24 @@
   named(init),
   named(_decorateModule),
   named(_assertTypesConformance),
-  named(_rexName),
-  named(_rexVTable),
   named(_rexEvents),
-  named(_eventDispatcher),
   named(_rexAttach),
   named(_RexExpoModule),
   named(_rexCreate),
   named(_rexConnect)
 )
 @attached(memberAttribute)
-@attached(extension, conformances: AnyModule, Sendable, RexModule, RexExpoAttachable, _SharedInstanceModule)
+@attached(extension, conformances: AnyModule, Sendable, RexExpoAttachable, _SharedInstanceModule)
 @attached(peer, names: prefixed(_rexVTable_))
 public macro RexModule(
-  _ name: String? = nil,
   classes: [Any.Type] = [],
   views: [Any.Type] = []
 ) = #externalMacro(module: "RexMacros", type: "RexExpoModuleMacro")
 
-/// `@JS`, plus an entry in the module's Rust vtable.
-@attached(peer, names: arbitrary)
-public macro Rex(_ jsName: String? = nil, _ options: JSOptions...) =
-  #externalMacro(module: "RexMacros", type: "RexExpoMemberMacro")
-
-@attached(peer, names: arbitrary)
-public macro Rex(_ options: JSOptions...) =
-  #externalMacro(module: "RexMacros", type: "RexExpoMemberMacro")
+/// Not a Rex attribute any more: a member Rust calls is declared in Rust, and its Spec's requirement is implemented
+/// here. The macro reports that.
+@attached(peer)
+public macro Rex(_ arguments: Any...) = #externalMacro(module: "RexMacros", type: "RexMemberMacro")
 
 /// `@Record`, plus the binary encoding that Rust reads and writes.
 @attached(
@@ -82,23 +90,32 @@ public macro RexUnion() = #externalMacro(module: "RexMacros", type: "RexExpoUnio
 
 #else
 
-@attached(
-  member,
-  names: named(init),
-  named(_rexName),
-  named(_rexVTable),
-  named(_rexEvents),
-  named(_eventDispatcher),
-  named(_rexCreate)
-)
-@attached(memberAttribute)
-@attached(extension, conformances: Sendable, RexModule)
-// spike/node-host: the implementation adds the Node half (RexNodeMacros.swift), a peer named `_rexNode_<Class>`.
-@attached(peer, names: prefixed(_rexVTable_), prefixed(_rexNode_))
-public macro RexModule(_ name: String? = nil) = #externalMacro(module: "RexMacros", type: "RexNodeModuleMacro")
+/// Binds a Spec: the protocol Rex generates from a module declared in Rust (REX.md, Appendix A). It implements the
+/// events (the emit functions and the listener hooks' defaults) and generates, from the requirements, the Rust half
+/// (the vtable and one C thunk per member, calling `implementation`), Expo's JavaScript half (Expo's own expansion of
+/// the requirements, without the `rustOnly` ones) and, without Expo, the Bun and Node half under `REX_NODE`.
+@attached(extension, names: arbitrary)
+@attached(peer, names: prefixed(_rexSpec_), prefixed(_rexNode_))
+public macro RexSpec(
+  name: String,
+  implementation: AnyObject.Type,
+  fingerprints: [String: String],
+  events: [String] = [],
+  observed: [String] = [],
+  rustOnly: [String] = [],
+  rustOnlyModule: Bool = false
+) = #externalMacro(module: "RexMacros", type: "RexSpecMacro")
 
-@attached(peer, names: arbitrary)
-public macro Rex(_ jsName: String? = nil) = #externalMacro(module: "RexMacros", type: "RexMemberMacro")
+/// The class that implements a Spec: `@RexModule public final class X: XSpec`, registered with Rex.
+@attached(member, names: named(init), named(_rexEvents), named(_rexCreate))
+@attached(extension, conformances: Sendable)
+@attached(peer, names: prefixed(_rexVTable_))
+public macro RexModule() = #externalMacro(module: "RexMacros", type: "RexModuleMacro")
+
+/// Not a Rex attribute any more: a member Rust calls is declared in Rust, and its Spec's requirement is implemented
+/// here. The macro reports that.
+@attached(peer)
+public macro Rex(_ arguments: Any...) = #externalMacro(module: "RexMacros", type: "RexMemberMacro")
 
 @attached(member, names: named(init), named(rexEncode), named(_rexLayout))
 // spike/node-host: the implementation adds the Node half's conformance (RexNodeMacros.swift).

@@ -9,10 +9,12 @@ publish.workspace = true
 [dependencies]
 rex = { path = "../rex" }
 
-[build-dependencies]
-rex-codegen = { path = "../rex-codegen" }
+[package.metadata.rex]
+# The Swift Specs and types land in the Swift target that implements them.
+swift-dir = "../../rex-apple/Sources/RexAppleFixture/rex-apple-fixture"
 
 [dev-dependencies]
+rex-apple-fixture-expo = { path = "expo" }
 futures-executor = "0.3"
 rex-counter = { path = "../rex-counter" }
 

@@ -6,15 +6,13 @@ import SwiftSyntaxMacros
 public let rexProvidedMacros: [String: Macro.Type] = [
   "RexExpoModuleMacro": RexExpoModuleMacro.self,
   "RexModuleMacro": RexModuleMacro.self,
-  "RexExpoMemberMacro": RexExpoMemberMacro.self,
   "RexMemberMacro": RexMemberMacro.self,
-  "RexEventMacro": RexEventMacro.self,
   "RexExpoRecordMacro": RexExpoRecordMacro.self,
   "RexRecordMacro": RexRecordMacro.self,
   "RexExpoUnionMacro": RexExpoUnionMacro.self,
   "RexUnionMacro": RexUnionMacro.self,
-  // spike/node-host: the Node half.
-  "RexNodeModuleMacro": RexNodeModuleMacro.self,
+  "RexSpecMacro": RexSpecMacro.self,
+  "RexExpoSpecMacro": RexExpoSpecMacro.self,
   "RexNodeRecordMacro": RexNodeRecordMacro.self,
 ]
 

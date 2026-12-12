@@ -1,19 +1,12 @@
 import RexCore
 import Synchronization
 
-/// The payload of `Counter.ticked`.
-@RexRecord
-nonisolated public struct Tick {
-  var value: Int = 0
-  var label: String = ""
-}
-
-/// A Rex module in a library target. Rust calls it through the generated `Counter` type.
+/// A Rex module in a library target. Rust calls it through the `Counter` that `#[rex::module]` generates.
 @RexModule
-public final class Counter {
+public final class Counter: CounterSpec {
   private let value = Mutex(0)
 
-  @Rex public func increment(by amount: Int) -> Int {
+  public func increment(amount: Int) -> Int {
     let now = value.withLock { value -> Int in
       value += amount
       return value
@@ -22,18 +15,16 @@ public final class Counter {
     return now
   }
 
-  @Rex public func current() -> Int {
+  public func current() -> Int {
     value.withLock { $0 }
   }
 
-  @Rex public func describe(prefix: String) -> String {
+  public func describe(prefix: String) -> String {
     "\(prefix)\(current())"
   }
 
-  @Rex public func settle(afterMs delay: Int) async throws -> String {
-    try await Task.sleep(for: .milliseconds(delay))
+  public func settle(delayMs: Int) async throws -> String {
+    try await Task.sleep(for: .milliseconds(delayMs))
     return "settled at \(current())"
   }
-
-  @Event var ticked: (Tick) -> Void
 }

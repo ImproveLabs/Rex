@@ -1,10 +1,11 @@
-// A `@RexModule` that subclasses Expo's `Module`, as most existing Expo modules do: only the attribute differs from
-// an `@ExpoModule` class. Built only by `check-expo.mjs` (with expo-modules-core); `tests/expo_subclass.rs` drives it.
+// A module that subclasses Expo's `Module`, as most existing Expo modules do, implementing the Spec generated from
+// `rust/rex-apple-fixture/expo`. Built only by `check-expo.mjs` (with expo-modules-core); `tests/expo_subclass.rs`
+// drives it.
 import RexCore
 import Synchronization
 
 @RexModule
-public class Counter: Module {
+public class Counter: Module, CounterSpec {
   private let state = Mutex(State())
 
   struct State {
@@ -12,9 +13,7 @@ public class Counter: Module {
     var hooks: [String] = []
   }
 
-  @Event var changed: (Int) -> Void
-
-  @Rex func increment(by amount: Int) -> Int {
+  public func increment(amount: Int) -> Int {
     let value = state.withLock { state in
       state.value += amount
       return state.value
@@ -23,20 +22,20 @@ public class Counter: Module {
     return value
   }
 
-  @Rex func value() -> Int {
+  public func value() -> Int {
     state.withLock { $0.value }
   }
 
-  @Rex func hooks() -> [String] {
+  public func hooks() -> [String] {
     state.withLock { $0.hooks }
   }
 
-  @Rex func clearHooks() {
+  public func clearHooks() {
     state.withLock { $0.hooks.removeAll() }
   }
 
   /// Whether Expo attached an app context to the instance (`BaseModule.appContext`).
-  @Rex func hasAppContext() -> Bool {
+  public func hasAppContext() -> Bool {
     appContext != nil
   }
 

@@ -1,14 +1,10 @@
 diff -ru a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift b/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift
 --- a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift	2026-12-11 12:00:51
 +++ b/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift	2026-12-11 12:01:17
-@@ -30,6 +30,14 @@
+@@ -30,6 +30,10 @@
  
    public var onEventSent: (([String: Any]) -> Void)?
  
-+  /// Rex: also gives each event of the module to another host, with a pointer to the payload for the call. Set it
-+  /// before the first event.
-+  public var _forward: (@Sendable (_ event: String, _ payload: UnsafeRawPointer) -> Void)?
-+
 +  /// Rex: called when the listeners of the main runtime start or stop listening to an event. It returns whether the
 +  /// listening hooks of the module run, so another host that listens too can count its own listeners.
 +  public var _listening: (@Sendable (_ event: String, _ isListening: Bool) -> Bool)?
@@ -16,47 +12,7 @@ diff -ru a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift b/ios/ExpoModul
    /// What the events of a module or a shared object go to. Core sets it when the module or the shared object gets its
    /// JavaScript object and clears it when they part. Use it only under the lock of this dispatcher (`withLock`).
    private var target: EventTarget? = nil
-@@ -95,6 +103,9 @@
-     // Inlinable, so `P` and the scheduled closure specialize in the caller's module. Unspecialized, the payload is
-     // boxed and `P.encode` goes through the witness table on every event. The non-generic parts are calls into this
-     // module.
-+    if let forward = _forward {  // Rex
-+      withUnsafePointer(to: payload) { forward(event, UnsafeRawPointer($0)) }
-+    }
-     guard let target = eventTarget(forEvent: event) else {
-       return
-     }
-@@ -127,6 +138,9 @@
-     encode: @escaping @JavaScriptActor @Sendable (P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws
-       -> Void
-   ) {
-+    if let forward = _forward {  // Rex
-+      withUnsafePointer(to: payload) { forward(event, UnsafeRawPointer($0)) }
-+    }
-     guard let target = eventTarget(forEvent: event) else {
-       return
-     }
-@@ -184,6 +198,9 @@
-     encode: @escaping @JavaScriptActor @Sendable (consuming P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
-       throws -> Void
-   ) {
-+    if let forward = _forward {  // Rex
-+      withUnsafePointer(to: payload) { forward(event, UnsafeRawPointer($0)) }
-+    }
-     guard let target = eventTarget(forEvent: event) else {
-       return
-     }
-@@ -245,6 +262,9 @@
-     encode: @escaping @JavaScriptActor @Sendable (consuming P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
-       throws -> Void
-   ) {
-+    if let forward = _forward {  // Rex
-+      withUnsafePointer(to: payload) { forward(event, UnsafeRawPointer($0)) }
-+    }
-     guard let target = eventTarget(forEvent: event) else {
-       return
-     }
-@@ -363,6 +383,16 @@
+@@ -363,6 +367,16 @@
      }
      // The old target can be deallocated here, so it is released after the lock is unlocked.
      _ = consume oldTarget

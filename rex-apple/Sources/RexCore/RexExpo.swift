@@ -82,44 +82,22 @@ extension RexModule where Self: BaseModule & AnyModule {
     return module
   }
 
-  /// Connects the module's Expo event dispatcher to Rex: each event also goes to the Rust listeners (`forward`, which
-  /// the macro writes from the module's `@Event` properties), and the listening hooks run when the listeners of both
-  /// hosts together start or stop.
-  public func _rexConnectExpoEvents(_ forward: @escaping @Sendable (Self, String, UnsafeRawPointer) -> Void) {
+  /// Connects the module's Expo event dispatcher to Rex: the Spec's events reach JavaScript through it, and the
+  /// listening hooks run when the listeners of both hosts together start or stop.
+  public func _rexConnectExpoEvents() {
     let events = _rexEvents
     let dispatcher = _eventDispatcher
-    dispatcher._forward = { [unowned self] event, payload in
-      forward(self, event, payload)
-    }
+    events.bindJavaScript(dispatcher)
     // A change of JavaScript's listeners: Expo runs the hooks when the total started or stopped.
     dispatcher._listening = { event, isListening in
       events.javaScriptListening(event: event, isListening, runsHooks: false)
     }
     // A change of Rust's listeners: run Expo's hooks as JavaScript's listeners would, or only the module's own
     // when no app context has bound it.
-    events.hookRunner = { [unowned self] event, isListening in
-      if !dispatcher._runListeningHooks(event: event, isListening: isListening) {
-        if isListening {
-          self.didStartListening(event: event)
-        } else {
-          self.didStopListening(event: event)
-        }
-      }
+    events.hookRunner = { event, isListening in
+      _ = dispatcher._runListeningHooks(event: event, isListening: isListening)
     }
   }
-}
-
-/// Sends the payload of an event of a `Module` subclass to the Rust listeners.
-public func _rexForwardEvent<P: RexEncodable>(_ events: RexEventDispatcher, _ event: String, _ payload: UnsafeRawPointer, as type: P.Type) {
-  events.deliverToRust(event) { payload.assumingMemoryBound(to: P.self).pointee.rexEncode(into: &$0) }
-}
-
-/// A payload without a Rust encoding goes to JavaScript only.
-public func _rexForwardEvent<P: ~Copyable>(_ events: RexEventDispatcher, _ event: String, _ payload: UnsafeRawPointer, as type: P.Type) {}
-
-/// An event without a payload.
-public func _rexForwardEvent(_ events: RexEventDispatcher, _ event: String) {
-  events.deliverToRust(event) { _ in }
 }
 
 extension RexEventDispatcher {
@@ -145,21 +123,6 @@ extension RexEventDispatcher {
 
   func _dispatchToJavaScript<Payload: JavaScriptEncodable>(_ event: String, _ payload: sending Payload) {
     javaScriptDispatcher?._dispatch(event, payload)
-  }
-
-  // Payloads that only JavaScript can receive (a tuple or a free-form value, which `@Event` encodes
-  // with a closure, or a type without a Rust encoding) go to JavaScript only.
-
-  public func _dispatch<Payload: JavaScriptEncodable>(_ event: String, _ payload: sending Payload) {
-    _dispatchToJavaScript(event, payload)
-  }
-
-  public func _dispatch<Payload>(
-    _ event: String,
-    _ payload: sending Payload,
-    encode: @escaping @Sendable @JavaScriptActor (Payload, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
-  ) {
-    javaScriptDispatcher?._dispatch(event, payload, encode: encode)
   }
 }
 

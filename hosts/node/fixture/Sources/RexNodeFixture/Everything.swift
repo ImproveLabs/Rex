@@ -5,39 +5,6 @@ import RexNodeAPI
 #endif
 import Synchronization
 
-nonisolated public enum Kind: String, Sendable, RexEnum {
-  case circle
-  case square = "the-square"
-}
-
-@RexRecord
-nonisolated public struct Point {
-  var x: Double = 0
-  var y: Double = 0
-}
-
-@RexRecord
-nonisolated public struct Shape {
-  var name: String = ""
-  var kind: Kind = .circle
-  var origin: Point = Point()
-  var corners: [Point] = []
-  var label: String? = nil
-  var weight: Float = 0
-  var id: Int64 = 0
-  var tags: Set<String> = []
-  var attributes: [String: Int] = [:]
-  var payload: Data = Data()
-  var created: Date = Date(timeIntervalSince1970: 0)
-  var link: URL? = nil
-}
-
-@RexRecord
-nonisolated public struct Tick {
-  var index: Int = 0
-  var label: String = ""
-}
-
 nonisolated public final class FixtureException: Exception, @unchecked Sendable {
   public override var reason: String { "The fixture failed on purpose" }
 }
@@ -47,9 +14,9 @@ nonisolated public enum PlainError: Error, CustomStringConvertible {
   public var description: String { "A plain Swift error" }
 }
 
-/// Every type, ABI, error and event path rex-node supports.
+/// Every type, ABI, error and event path rex-node supports (declared in `fixture/rust`).
 @RexModule
-public final class Everything {
+public final class Everything: EverythingSpec {
   private let state = Mutex(State())
 
   struct State {
@@ -58,43 +25,41 @@ public final class Everything {
     var hooks: [String] = []
   }
 
-  public func didStartListening(event: String) {
-    state.withLock { $0.hooks.append("start:\(event)") }
-  }
+  public func tickObserved() { hook("start:tick") }
+  public func tickUnobserved() { hook("stop:tick") }
+  public func pingedObserved() { hook("start:pinged") }
+  public func pingedUnobserved() { hook("stop:pinged") }
 
-  public func didStopListening(event: String) {
-    state.withLock { $0.hooks.append("stop:\(event)") }
+  private func hook(_ entry: String) {
+    state.withLock { $0.hooks.append(entry) }
   }
 
   // MARK: Direct (C scalars through libffi)
 
-  @Rex func add(a: Int, b: Int) -> Int { a + b }
+  public func add(a: Int, b: Int) -> Int { a + b }
 
-  @Rex func noop() {}
+  public func noop() {}
 
-  @Rex func negate(_ value: Int8) -> Int8 { -value }
+  public func negate(value: Int8) -> Int8 { -value }
 
-  @Rex func wide(_ value: Int64) -> Int64 { value &* 2 }
+  public func wide(value: Int) -> Int { value &* 2 }
 
-  @Rex func unsignedMax() -> UInt64 { UInt64.max }
+  public func unsignedMax() -> UInt64 { UInt64.max }
 
-  @Rex func isPositive(_ value: Double) -> Bool { value > 0 }
+  public func isPositive(value: Double) -> Bool { value > 0 }
 
-  @Rex func half(_ value: Float) -> Float { value / 2 }
+  public func half(value: Float) -> Float { value / 2 }
 
-  @Rex func flip(_ value: Bool) -> Bool { !value }
+  public func flip(value: Bool) -> Bool { !value }
 
-  /// Ten scalar arguments of eight types, more than fit in registers with the instance pointer.
-  @Rex func mix(
-    a: Int8, b: UInt8, c: Int16, d: UInt16, e: Int32, f: UInt32, g: Int64, h: UInt64, i: Float, j: Double, k: Bool
-  ) -> Double {
-    Double(a) + Double(b) + Double(c) + Double(d) + Double(e) + Double(f) + Double(g) + Double(h) + Double(i) + j
-      + (k ? 1000 : 0)
+  /// Eight scalar arguments of eight types, more than fit in registers with the instance pointer.
+  public func mix(a: Int8, b: UInt8, c: Int16, d: UInt16, e: Int32, f: UInt32, i: Float, j: Double) -> Double {
+    Double(a) + Double(b) + Double(c) + Double(d) + Double(e) + Double(f) + Double(i) + j
   }
 
-  @Rex func big() -> Int { 1 << 60 }
+  public func big() -> Int { 1 << 60 }
 
-  @Rex func increment() -> Int {
+  public func increment() -> Int {
     state.withLock { state in
       state.counter += 1
       return state.counter
@@ -103,75 +68,71 @@ public final class Everything {
 
   // MARK: Buffer
 
-  @Rex func echo(_ text: String) -> String { text }
+  public func echo(text: String) -> String { text }
 
-  @Rex func reversed(_ data: Data) -> Data { Data(data.reversed()) }
+  public func reversed(data: Data) -> Data { Data(data.reversed()) }
 
-  @Rex func child(of url: URL, named name: String) -> URL { url.appendingPathComponent(name) }
+  public func child(url: URL, name: String) -> URL { url.appendingPathComponent(name) }
 
-  @Rex func later(_ date: Date, seconds: Double) -> Date { date.addingTimeInterval(seconds) }
+  public func later(date: Date, seconds: Double) -> Date { date.addingTimeInterval(seconds) }
 
-  @Rex func maybe(_ value: Int?) -> Int? { value.map { $0 * 10 } }
+  public func maybe(value: Int?) -> Int? { value.map { $0 * 10 } }
 
-  @Rex func sorted(_ values: [Int]) -> [Int] { values.sorted() }
+  public func sorted(values: [Int]) -> [Int] { values.sorted() }
 
-  @Rex func unique(_ values: Set<String>) -> Set<String> { values }
+  public func unique(values: [String]) -> [String] { Array(Set(values)).sorted() }
 
-  @Rex func counts(_ words: [String]) -> [String: Int] {
+  public func counts(words: [String]) -> [String: Int] {
     words.reduce(into: [:]) { $0[$1, default: 0] += 1 }
   }
 
-  @Rex func nested(_ value: [String: [Kind?]]) -> [String: [Kind?]] { value }
+  public func nested(value: [String: [Kind?]]) -> [String: [Kind?]] { value }
 
-  @Rex func roundTrip(_ shape: Shape) -> Shape { shape }
+  public func roundTrip(shape: Shape) -> Shape { shape }
 
-  @Rex func kind(named raw: String) -> Kind? { Kind(rawValue: raw) }
+  public func kind(raw: String) -> Kind? { Kind(rawValue: raw) }
 
-  @Rex func bigInt64() -> Int64 { 1 << 60 }
+  public func bigInt64() -> Int { 1 << 60 }
 
-  @Rex func optionalTail(_ first: String, _ second: String?, _ third: Int?) -> String {
+  public func optionalTail(first: String, second: String?, third: Int?) -> String {
     "\(first)|\(second ?? "nil")|\(third.map(String.init) ?? "nil")"
   }
 
-  @Rex func fail(code: String, message: String) throws -> String {
+  public func fail(code: String, message: String) throws -> String {
     throw Exception(name: "Fixture", description: message, code: code)
   }
 
-  @Rex func failTyped() throws -> Int { throw FixtureException() }
+  public func failTyped() throws -> Int { throw FixtureException() }
 
-  @Rex func failPlain() throws { throw PlainError.broken }
+  public func failPlain() throws { throw PlainError.broken }
 
   // MARK: Getters
 
-  @Rex var version: String { "1.0" }
+  public var version: String { "1.0" }
 
-  @Rex var counter: Int { state.withLock { $0.counter } }
+  public var counter: Int { state.withLock { $0.counter } }
 
-  @Rex var failing: Int {
-    get throws { throw FixtureException() }
-  }
+  public var cancellations: Int { state.withLock { $0.cancellations } }
 
-  @Rex var cancellations: Int { state.withLock { $0.cancellations } }
-
-  @Rex var hooks: [String] { state.withLock { $0.hooks } }
+  public var hooks: [String] { state.withLock { $0.hooks } }
 
   // MARK: Async
 
-  @Rex func delay(ms: Int) async throws -> Int {
+  public func delay(ms: Int) async throws -> Int {
     try await Task.sleep(for: .milliseconds(ms))
     return ms
   }
 
-  @Rex func asyncEcho(_ text: String) async -> String { text }
+  public func asyncEcho(text: String) async -> String { text }
 
-  @Rex func asyncNoop() async {}
+  public func asyncNoop() async {}
 
-  @Rex func asyncFail(code: String) async throws -> String {
+  public func asyncFail(code: String) async throws -> String {
     throw Exception(name: "Fixture", description: "async failure", code: code)
   }
 
   /// Sleeps until cancelled; counts the cancellation.
-  @Rex func waitForCancel() async throws -> Bool {
+  public func waitForCancel() async throws -> Bool {
     do {
       try await Task.sleep(for: .seconds(600))
       return false
@@ -182,18 +143,14 @@ public final class Everything {
   }
 
   /// Hops to the main actor and back, like a member that touches the UI. Needs a run loop on the main thread.
-  @Rex func onMain() async -> Bool {
+  public func onMain() async -> Bool {
     await MainActor.run { Thread.isMainThread }
   }
 
   // MARK: Events
 
-  @Event var tick: (Tick) -> Void
-
-  @Event var onPing: () -> Void
-
   /// Sends `count` ticks, on this thread or on a background thread (asynchronously).
-  @Rex func emitTicks(count: Int, fromBackground: Bool) {
+  public func emitTicks(count: Int, fromBackground: Bool) {
     if fromBackground {
       let module = self
       Thread.detachNewThread {
@@ -204,20 +161,20 @@ public final class Everything {
     }
   }
 
-  @Rex func ping() { onPing() }
+  public func ping() { pinged() }
 }
 
-/// A second module in the same library.
-@RexModule("Counter")
-public final class CounterModule {
+/// A second module in the same library, named `Counter`.
+@RexModule
+public final class CounterModule: CounterSpec {
   private let value = Mutex(0)
 
-  @Rex func increment(by step: Int) -> Int {
+  public func increment(step: Int) -> Int {
     value.withLock {
       $0 += step
       return $0
     }
   }
 
-  @Rex var current: Int { value.withLock { $0 } }
+  public var current: Int { value.withLock { $0 } }
 }

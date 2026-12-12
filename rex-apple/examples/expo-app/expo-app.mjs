@@ -7,8 +7,7 @@
 //
 // What it does, in order:
 //  1. Builds Rex's fork of expo-modules-macros (`apple/`, the macro plugin and the `scan-packages`
-//     scanner in one binary), Rex's macro plugin (`RexMacros`) and the manifest scanner
-//     (`rex-apple-scan`), all in release for the host.
+//     scanner in one binary) and Rex's macro plugin (`RexMacros`), in release for the host.
 //  2. Creates the app (package.json, `expo prebuild`), unless it exists. Precompiled Expo modules are
 //     turned off, so expo-modules-core builds from the patched source.
 //  3. Puts Rex's macros binary where expo-modules-macros keeps its own (`apple/ExpoModulesMacros`):
@@ -82,10 +81,8 @@ fs.mkdirSync(work, { recursive: true });
 // 1. Host tools.
 run('swift', ['build', '-c', 'release', '--product', 'ExpoModulesMacrosTool'], { cwd: apple });
 run('swift', ['build', '-c', 'release', '--target', 'RexCore'], { cwd: rexApple });
-run('swift', ['build', '-c', 'release', '--product', 'rex-apple-scan'], { cwd: rexApple });
 const macrosTool = path.join(apple, '.build/release/ExpoModulesMacrosTool');
 const rexMacros = path.join(rexApple, '.build/release/RexMacros');
-const scanner = path.join(rexApple, '.build/release/rex-apple-scan');
 
 // 2. The app.
 if (!fs.existsSync(path.join(appDir, 'package.json'))) {
@@ -151,7 +148,7 @@ for (const file of ['include/rex_apple.h', 'include/rex_buffers.h', 'rex_buffers
 }
 copy(rexMacros, path.join(moduleDir, 'ios/bin/RexMacros'));
 run('cargo', ['build', '--release', '--target', 'aarch64-apple-ios-sim', '--manifest-path', path.join(here, 'rust/Cargo.toml')], {
-  env: { ...process.env, CARGO_TARGET_DIR: cargoTarget, REX_APPLE_SCAN: scanner },
+  env: { ...process.env, CARGO_TARGET_DIR: cargoTarget },
 });
 const staticLibrary = path.join(cargoTarget, 'aarch64-apple-ios-sim/release/librex_spike.a');
 copy(staticLibrary, path.join(moduleDir, 'ios/rust/librex_spike.a'));
@@ -224,7 +221,7 @@ const report = {
   linked: referenced.filter((symbol) => mapHas(live, symbol)),
   deadStripped: referenced.filter((symbol) => mapHas(dead, symbol)),
   namedInStrippedBinary: referenced.filter((symbol) => binarySymbols.includes(symbol)),
-  // Unbound (module/ios/NotForRust) is a Rex module that Rust leaves out: its vtable must be gone.
+  // Unbound is a Rex module that Rust leaves out: its vtable must be gone.
   unreferencedVtableLinked: mapHas(live, '_rex_apple_Unbound_vtable'),
   unreferencedVtableDeadStripped: mapHas(dead, '_rex_apple_Unbound_vtable'),
   rustImportsDlsym: output('nm', ['-u', staticLibrary]).includes('_dlsym'),

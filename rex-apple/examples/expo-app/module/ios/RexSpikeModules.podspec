@@ -15,7 +15,7 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   s.dependency 'RexCore'
 
-  s.source_files = '*.swift', 'NotForRust/*.swift'
+  s.source_files = '*.swift', 'Rex/*.swift'
   s.preserve_paths = 'RexCoreC/**', 'bin/**', 'rust/**'
   # The Rust staticlib (rex-spike, aarch64-apple-ios-sim). The app links it with `-l`, so the linker
   # takes only what the app reaches, and dead stripping applies to it as to the rest.

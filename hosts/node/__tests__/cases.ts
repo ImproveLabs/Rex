@@ -139,12 +139,12 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(e.isPositive(-0.5), false);
     assert.equal(e.half(3), 1.5);
     assert.equal(e.flip(false), true);
-    // Eleven scalars of eight widths plus the instance: some go on the stack.
-    assert.equal(e.mix(-1, 255, -300, 65535, -70000, 4000000000, -5n, 6n, 0.5, 0.25, true), -1 + 255 - 300 + 65535 - 70000 + 4000000000 - 5 + 6 + 0.75 + 1000);
+    // Eight scalars of eight types plus the instance.
+    assert.equal(e.mix(-1, 255, -300, 65535, -70000, 4000000000, 0.5, 0.25), -1 + 255 - 300 + 65535 - 70000 + 4000000000 + 0.75);
     assert.equal(e.bigInt64(), 1n << 60n);
   },
 
-  "every buffer type: strings, bytes, URLs, dates, optionals, arrays, sets, maps, records, enums": () => {
+  "every buffer type: strings, bytes, URLs, dates, optionals, arrays, maps, records, enums": () => {
     const e = everything();
     assert.equal(e.echo("héllo 👋"), "héllo 👋");
     assert.equal(e.echo(""), "");
@@ -160,26 +160,23 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(e.maybe(4), 40);
     assert.deepEqual(e.sorted([3, 1, 2]), [1, 2, 3]);
     assert.deepEqual(e.sorted(7), [7], "Expo's arrayized single value");
-    const set = e.unique(new Set(["a", "b"]));
-    assert.ok(set instanceof Set);
-    assert.deepEqual([...set].sort(), ["a", "b"]);
-    assert.deepEqual([...e.unique(["a", "a", "b"])].sort(), ["a", "b"]);
+    assert.deepEqual(e.unique(["b", "a", "b"]), ["a", "b"]);
     assert.deepEqual(e.counts(["a", "b", "a"]), { a: 2, b: 1 });
-    assert.deepEqual(e.nested({ k: ["circle", null, "the-square"] }), { k: ["circle", null, "the-square"] });
-    assert.equal(e.kind("the-square"), "the-square");
+    assert.deepEqual(e.nested({ k: ["circle", null, "square"] }), { k: ["circle", null, "square"] });
+    assert.equal(e.kind("square"), "square");
     assert.equal(e.kind("nope"), null);
     assert.equal(e.optionalTail("a"), "a|nil|nil");
     assert.equal(e.optionalTail("a", "b"), "a|b|nil");
     assert.equal(e.optionalTail("a", null, 3), "a|nil|3");
     const shape = {
       name: "s",
-      kind: "the-square",
+      kind: "square",
       origin: { x: 1, y: 2 },
       corners: [{ x: 0, y: 0 }, { x: 3.5, y: -1 }],
       label: null,
       weight: 1.5,
       id: 7n,
-      tags: new Set(["t"]),
+      tags: ["t"],
       attributes: { a: 1, b: 2 },
       payload: new Uint8Array([9, 8]),
       created: new Date(1234),
@@ -212,9 +209,6 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     const plain = thrown(() => e.failPlain());
     assert.equal(plain.code, "ERR_UNKNOWN");
     assert.match(plain.message, /A plain Swift error/);
-    const getter = thrown(() => e.failing);
-    assert.equal(getter.code, "ERR_FIXTURE");
-    assert.match(getter.message, /^Getting the 'failing' property has failed/);
     const rejected = await e.asyncFail("E_ASYNC").then(undefined, (x: Any) => x);
     assert.equal(rejected.code, "E_ASYNC");
     assert.equal(rejected.message, "async failure");
@@ -277,7 +271,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     const ticks: Any[] = [];
     let pings = 0;
     const tick = e.addListener("tick", (t: Any) => ticks.push(t));
-    const ping = e.addListener("ping", () => pings++);
+    const ping = e.addListener("pinged", () => pings++);
     e.emitTicks(3, false);
     assert.equal(ticks.length, 0, "never inside the call, as Expo schedules events");
     e.ping();

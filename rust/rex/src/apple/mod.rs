@@ -12,7 +12,7 @@ pub mod buffer;
 mod closures;
 mod shared_ref;
 pub use buffer::RexBuffer;
-pub use closures::{set_spawner, AsyncClosure, Closure, Task, REX_DROPPED};
+pub use closures::{set_spawner, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, Task, REX_DROPPED};
 pub use shared_ref::{lend, SharedRef, SharedRefArg};
 
 use crate::codec::{decode_all, Decode, Reader, Writer};

@@ -347,8 +347,8 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
   panic becomes `ERR_REX_PANIC`.
 - On Android, `Closure::new` uses the current host (`new_in(&host, …)` takes one explicitly), and `detach()` hands
   ownership to Kotlin: the Rust box is dropped when the collector frees the last lambda. On Apple, and in mocks,
-  `detach()` leaves it unrevoked to whoever holds it (Swift, or nobody in a mock), so code that hands a Kotlin
-  module a closure for good compiles and runs the same on a Mac against its mock.
+  `detach()` leaves it unrevoked to whoever holds it (Swift, or a mock's `HeldClosure`, section 13), so code
+  that hands a module a closure for good compiles and runs the same on a Mac against its mock.
 - On Apple, an async closure's future runs on a spawner (`rex::apple::set_spawner`; the default is a thread per
   call). On Android it is polled once inline and then by whichever thread wakes it.
 - A Swift closure parameter that returns a value must be `throws`. Optional closures, closures inside other types,
@@ -782,6 +782,29 @@ fn titles() {
   A synchronous `@MainActor` member is one method that answers both `name()` and `name_now()`.
 - The mock calls a closure parameter as the module would, with `closure.call((a, b))` (`AsyncClosure::call` returns
   its future). `revoke()` revokes one as dropping it does. With mocks, `rex::Closure::new` needs no Rex host.
+- To keep a closure past the call, as a module keeps a tap handler or a decoder, the mock stores
+  `closure.hold()`: a `rex::HeldClosure` (`rex::HeldAsyncClosure` for an `AsyncClosure`), the reference Swift or
+  Kotlin would hold. It is `Clone + Send + Sync`; `held.call((a, b))` runs the closure on any thread, later, with
+  typed arguments and result. It sees what the platform sees: once the owner drops or revokes its `Closure`, a call
+  fails with `ERR_REX_CLOSURE_DROPPED` (`is_revoked()` says so); after the owner's `detach()`, the closure lives
+  until the last `HeldClosure` is dropped, which drops the Rust function as the platform letting go does. `hold`
+  and `detach` are the two halves: the module's reference and the owner giving up its own.
+
+  ```rust
+  impl RexTestMock for FakeKeys {
+      fn on_key(&self, handler: &rex::Closure<(KeyEvent,), bool>) -> rex::Result<()> {
+          *self.handler.lock().unwrap() = Some(handler.hold()); // kept; the call returns
+          Ok(())
+      }
+      fn press_key(&self, code: i32) -> rex::Result<bool> {
+          let handler = self.handler.lock().unwrap().clone().unwrap();
+          std::thread::spawn(move || handler.call((KeyEvent { code, name: "a".into() },))).join().unwrap()
+      }
+  }
+  ```
+
+  The mock calls a held closure outside its own locks, as above (clone it out first): the closure may call the
+  module again.
 - `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a Kotlin
   module that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
 - A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its

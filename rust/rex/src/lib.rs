@@ -36,7 +36,7 @@ pub use rex_buffer;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub mod apple;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
-pub use apple::{AsyncCall, AsyncClosure, Closure, RexBuffer, SharedRef, Subscription};
+pub use apple::{AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription};
 
 /// Mocks of modules, for tests with no Swift or Kotlin built: of every module with the `mock` feature, and of Kotlin
 /// modules wherever Kotlin can't run (the Apple backend).
@@ -46,7 +46,9 @@ pub mod mock;
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 pub mod android;
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
-pub use android::{AsyncCall, AsyncClosure, Closure, RexBuffer, SharedRef, Subscription};
+pub use android::{
+    AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
+};
 
 /// What a generated `Module::get()` returns: on Apple the module itself, bound once for the process (`&'static`); on
 /// Android the module bound to the current host, which a host change replaces (`Arc`). Both dereference to the

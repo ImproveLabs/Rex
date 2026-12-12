@@ -175,19 +175,59 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
 impl<A, R> Closure<A, R> {
     /// Leaves the closure to Kotlin: it stays callable until Kotlin drops the last lambda made from
     /// it, then it is dropped (on the thread that let go last, such as the collector's).
+    /// In a `mock` build, where Kotlin holds nothing, it stays callable for every [`HeldClosure`] a mock keeps.
     pub fn detach(self) {
         if let Some(native) = self.native {
             unsafe { (native.api.closure_release)(native.raw, 0) };
-            // Not revoked: Kotlin's lambdas keep calling the body, which librex-core's context owns now.
-            let this = std::mem::ManuallyDrop::new(self);
-            drop(unsafe { std::ptr::read(&this.body) });
         }
+        // Not revoked: Kotlin's lambdas (or a mock's held references) keep calling the body, which
+        // librex-core's context and the holders own now.
+        let this = std::mem::ManuallyDrop::new(self);
+        drop(unsafe { std::ptr::read(&this.body) });
     }
 
     /// Revokes the closure now, as dropping it does: a later call from Kotlin or Rust fails with
     /// `ERR_REX_CLOSURE_DROPPED`.
     pub fn revoke(&self) {
         self.body.revoke();
+    }
+
+    /// A reference to the closure as Kotlin holds one: what a mock keeps to call the closure later, from
+    /// any thread, after the member that received it returned. See [`HeldClosure`].
+    pub fn hold(&self) -> HeldClosure<A, R> {
+        HeldClosure { body: self.body.clone() }
+    }
+}
+
+/// What a module holds of a [`Closure`] it received, as a value a test can keep: [`Closure::hold`] makes
+/// one, and a mock stores it to call the closure later, on any thread, as Kotlin would after the member
+/// returned.
+///
+/// It sees what Kotlin sees. While the owner keeps the `Closure`, [`HeldClosure::call`] runs it. Once the
+/// owner drops or revokes it, a call fails with `ERR_REX_CLOSURE_DROPPED`. After [`Closure::detach`] it
+/// stays callable until the last holder lets go: dropping every `HeldClosure` (and every lambda Kotlin
+/// holds) drops the Rust function, as the collector freeing the last lambda does. Each clone is one more
+/// holder.
+pub struct HeldClosure<A, R> {
+    body: Arc<Body<SyncBody<A, R>>>,
+}
+
+impl<A, R> HeldClosure<A, R> {
+    /// Calls the closure with its arguments as a tuple, on this thread: its result, or
+    /// `ERR_REX_CLOSURE_DROPPED` once its owner dropped or revoked it.
+    pub fn call(&self, arguments: A) -> Result<R> {
+        (self.body.live()?)(arguments)
+    }
+
+    /// Whether the owner dropped or revoked the closure, so every call fails.
+    pub fn is_revoked(&self) -> bool {
+        self.body.live().is_err()
+    }
+}
+
+impl<A, R> Clone for HeldClosure<A, R> {
+    fn clone(&self) -> Self {
+        HeldClosure { body: self.body.clone() }
     }
 }
 
@@ -472,14 +512,47 @@ impl<A, R> AsyncClosure<A, R> {
     pub fn detach(self) {
         if let Some(native) = self.native {
             unsafe { (native.api.closure_release)(native.raw, 0) };
-            let this = std::mem::ManuallyDrop::new(self);
-            drop(unsafe { std::ptr::read(&this.body) });
         }
+        let this = std::mem::ManuallyDrop::new(self);
+        drop(unsafe { std::ptr::read(&this.body) });
     }
 
     /// As [`Closure::revoke`].
     pub fn revoke(&self) {
         self.body.revoke();
+    }
+
+    /// As [`Closure::hold`]: see [`HeldAsyncClosure`].
+    pub fn hold(&self) -> HeldAsyncClosure<A, R> {
+        HeldAsyncClosure { body: self.body.clone() }
+    }
+}
+
+/// What a module holds of an [`AsyncClosure`], as [`HeldClosure`] is for a [`Closure`]:
+/// [`AsyncClosure::hold`] makes one, with the same lifetime rules.
+pub struct HeldAsyncClosure<A, R> {
+    body: Arc<Body<AsyncBody<A, R>>>,
+}
+
+impl<A, R: Send + 'static> HeldAsyncClosure<A, R> {
+    /// Starts the closure with its arguments as a tuple: its future, or `ERR_REX_CLOSURE_DROPPED` once
+    /// its owner dropped or revoked it.
+    pub fn call(&self, arguments: A) -> BoxFuture<R> {
+        match self.body.live() {
+            Ok(function) => function(arguments),
+            Err(error) => Box::pin(std::future::ready(Err(error))),
+        }
+    }
+
+    /// Whether the owner dropped or revoked the closure, so every call fails.
+    pub fn is_revoked(&self) -> bool {
+        self.body.live().is_err()
+    }
+}
+
+impl<A, R> Clone for HeldAsyncClosure<A, R> {
+    fn clone(&self) -> Self {
+        HeldAsyncClosure { body: self.body.clone() }
     }
 }
 

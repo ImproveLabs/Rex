@@ -22,7 +22,7 @@ use std::task::{Context, Poll, Waker};
 use crate::codec::{Decode, Encode, Reader, Writer};
 use crate::{Error, Result};
 pub use buffer::RexBuffer;
-pub use closure::{pending_async_calls, AsyncClosure, Closure, ClosureArg};
+pub use closure::{pending_async_calls, AsyncClosure, Closure, ClosureArg, HeldAsyncClosure, HeldClosure};
 pub use shared_ref::{SharedRef, SharedRefArg};
 use sys::{rex_api, rex_bytes, rex_error, rex_function, rex_jvalue, rex_module, rex_result};
 

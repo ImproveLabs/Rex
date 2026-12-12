@@ -62,18 +62,19 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
     /// Calls the closure from Rust, as the module would (a mock module calls the closures it is given so): its
     /// result, or `ERR_REX_CLOSURE_DROPPED` once its owner dropped or revoked it.
     pub fn call(&self, arguments: A) -> Result<R> {
-        match self.slot.current() {
-            Some(body) => body(arguments),
-            None => Err(Error::with_kind(
-                ErrorKind::ClosureDropped,
-                "ERR_REX_CLOSURE_DROPPED",
-                "the Rust closure was dropped by its owner",
-            )),
-        }
+        call_slot(&self.slot, arguments)
     }
 
     fn from_body(body: SyncBody<A, R>) -> Self {
         Closure { slot: Arc::new(Slot { body: Mutex::new(Some(body)) }), _types: PhantomData }
+    }
+}
+
+impl<A, R> Closure<A, R> {
+    /// A reference to the closure as the module holds one: what a mock keeps to call the closure later, from any
+    /// thread, after the member that received it returned. See [`HeldClosure`].
+    pub fn hold(&self) -> HeldClosure<A, R> {
+        HeldClosure { slot: self.slot.clone() }
     }
 
     /// Revokes the closure now, as dropping it does.
@@ -95,6 +96,48 @@ impl<A, R> Drop for Closure<A, R> {
     fn drop(&mut self) {
         // Swift may keep calling; the slot stays (it holds an Arc) and answers "dropped".
         self.slot.body.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    }
+}
+
+fn closure_dropped() -> Error {
+    Error::with_kind(ErrorKind::ClosureDropped, "ERR_REX_CLOSURE_DROPPED", "the Rust closure was dropped by its owner")
+}
+
+/// Calls the body outside the slot's lock, so the closure may install, revoke or call closures itself.
+fn call_slot<A, R>(slot: &Slot<SyncBody<A, R>>, arguments: A) -> Result<R> {
+    match slot.current() {
+        Some(body) => body(arguments),
+        None => Err(closure_dropped()),
+    }
+}
+
+/// What a module holds of a [`Closure`] it received, as a value a test can keep: [`Closure::hold`] makes one, and a
+/// mock stores it to call the closure later, on any thread, as Swift or Kotlin would after the member returned.
+///
+/// It sees what the module sees. While the owner keeps the `Closure`, [`HeldClosure::call`] runs it. Once the owner
+/// drops or revokes it, a call fails with `ERR_REX_CLOSURE_DROPPED`. After [`Closure::detach`] the closure stays
+/// callable until the last holder lets go: dropping every `HeldClosure` (and every reference a module holds) drops the
+/// Rust function, as the platform letting go of it does. Clone it freely; each clone is one more holder.
+pub struct HeldClosure<A, R> {
+    slot: Arc<Slot<SyncBody<A, R>>>,
+}
+
+impl<A, R> HeldClosure<A, R> {
+    /// Calls the closure with its arguments as a tuple, on this thread: its result, or `ERR_REX_CLOSURE_DROPPED` once
+    /// its owner dropped or revoked it.
+    pub fn call(&self, arguments: A) -> Result<R> {
+        call_slot(&self.slot, arguments)
+    }
+
+    /// Whether the owner dropped or revoked the closure, so every call fails.
+    pub fn is_revoked(&self) -> bool {
+        self.slot.current().is_none()
+    }
+}
+
+impl<A, R> Clone for HeldClosure<A, R> {
+    fn clone(&self) -> Self {
+        HeldClosure { slot: self.slot.clone() }
     }
 }
 
@@ -206,20 +249,52 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
     /// Calls the closure from Rust, as the module would: its future, or `ERR_REX_CLOSURE_DROPPED` once its owner
     /// dropped or revoked it.
     pub fn call(&self, arguments: A) -> BoxFuture<R> {
-        match self.slot.current() {
-            Some(body) => body(arguments),
-            None => Box::pin(std::future::ready(Err(Error::with_kind(
-                ErrorKind::ClosureDropped,
-                "ERR_REX_CLOSURE_DROPPED",
-                "the Rust closure was dropped by its owner",
-            )))),
-        }
+        start_slot(&self.slot, arguments)
+    }
+}
+
+impl<A, R> AsyncClosure<A, R> {
+    /// A reference to the closure as the module holds one, as [`Closure::hold`]: see [`HeldAsyncClosure`].
+    pub fn hold(&self) -> HeldAsyncClosure<A, R> {
+        HeldAsyncClosure { slot: self.slot.clone() }
     }
 }
 
 impl<A, R> Drop for AsyncClosure<A, R> {
     fn drop(&mut self) {
         self.slot.body.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    }
+}
+
+fn start_slot<A, R: Send + 'static>(slot: &Slot<AsyncBody<A, R>>, arguments: A) -> BoxFuture<R> {
+    match slot.current() {
+        Some(body) => body(arguments),
+        None => Box::pin(std::future::ready(Err(closure_dropped()))),
+    }
+}
+
+/// What a module holds of an [`AsyncClosure`], as [`HeldClosure`] is for a [`Closure`]: [`AsyncClosure::hold`] makes
+/// one, with the same lifetime rules.
+pub struct HeldAsyncClosure<A, R> {
+    slot: Arc<Slot<AsyncBody<A, R>>>,
+}
+
+impl<A, R: Send + 'static> HeldAsyncClosure<A, R> {
+    /// Starts the closure with its arguments as a tuple: its future, or `ERR_REX_CLOSURE_DROPPED` once its owner
+    /// dropped or revoked it.
+    pub fn call(&self, arguments: A) -> BoxFuture<R> {
+        start_slot(&self.slot, arguments)
+    }
+
+    /// Whether the owner dropped or revoked the closure, so every call fails.
+    pub fn is_revoked(&self) -> bool {
+        self.slot.current().is_none()
+    }
+}
+
+impl<A, R> Clone for HeldAsyncClosure<A, R> {
+    fn clone(&self) -> Self {
+        HeldAsyncClosure { slot: self.slot.clone() }
     }
 }
 

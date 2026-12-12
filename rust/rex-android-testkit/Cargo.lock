@@ -97,7 +97,6 @@ name = "rex-shared-types"
 version = "0.1.0"
 dependencies = [
  "rex",
- "rex-codegen",
 ]
 
 [[package]]

@@ -8,7 +8,7 @@ import dev.improve.rex.RexClosureCalls
 import dev.improve.rex.RexHost
 
 /**
- * Rust futures behind Kotlin `suspend (A) -> R` and `(A) -> Promise<R>` parameters, and Kotlin
+ * Rust futures behind Kotlin closure parameters whose method is `suspend`, and Kotlin
  * `Promise<T>` results awaited from Rust: success ready and late, errors, cancellation from each
  * side, the closure dropped while a call is pending, and values over 256 KiB. Runs on the desktop
  * JVM and on ART.
@@ -45,11 +45,11 @@ class AsyncClosureTest {
     assertEquals("()", line("onAsync:"))
     assertEquals("started=true result=\"50\"", line("dropped while pending:"))
     assertEquals("\"error ERR_REX_CLOSURE_DROPPED: the Rust closure behind this lambda was dropped\"", line("after drop:"))
-    // Promise<Int> results.
+    // A suspend function that delays and may throw.
     assertEquals("12", line("tripleLater:"))
     assertEquals("Err(E_NEGATIVE)", line("tripleLater rejects:"))
     assertEquals("6", line("after abandoning one:"))
-    // (Int) -> Promise<Int> given a Rust async closure; the module returns the promise to Rust.
+    // A suspend closure type given a Rust async closure; the module awaits it for Rust.
     assertEquals("7", line("relay now:"))
     assertEquals("14", line("relay later:"))
     assertEquals("Err(E_ASYNC)", line("relay error:"))

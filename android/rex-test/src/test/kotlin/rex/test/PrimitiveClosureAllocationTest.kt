@@ -6,9 +6,10 @@ import kotlin.test.assertTrue
 import dev.improve.rex.RexHost
 
 /**
- * A Rust closure behind a primitive `fun interface` allocates nothing per call on the JVM, where the same closure
- * behind a lambda `(Int) -> Int` boxes its argument and result: `IntToInt`, `Action` (nothing in or out) and `Ready`
- * (nothing in, a `Boolean` out). The ART suite asserts the same on a device (`ArtBenchmarkTest`).
+ * A Rust closure behind a primitive `fun interface` (the generated closure types of `onInt` and `onPrimitive`
+ * `(Int) -> Int`, `onAction` `() -> Unit` and `onReady` `() -> Boolean`) allocates nothing per call on the JVM, where
+ * one that takes a record (`onKey`, `(KeyEvent) -> Boolean`) goes through the buffer. The ART suite asserts the same
+ * on a device (`ArtBenchmarkTest`).
  */
 class PrimitiveClosureAllocationTest {
   @Test
@@ -23,18 +24,21 @@ class PrimitiveClosureAllocationTest {
         ClosureBench.loop(handlers, kind, n)
         return (threads.getThreadAllocatedBytes(Thread.currentThread().id) - before).toDouble() / n
       }
+      val int = bytesPerCall(0)
       val primitive = bytesPerCall(3)
       val action = bytesPerCall(4)
       val ready = bytesPerCall(5)
-      val boxed = bytesPerCall(0)
+      val boxed = bytesPerCall(1)
       println(
-        "REX-BENCH closure alloc: primitive IntToInt %.2f B/call, Action ()->Unit %.2f B/call, Ready ()->Boolean %.2f B/call, lambda (Int)->Int %.2f B/call"
-          .format(primitive, action, ready, boxed),
+        ("REX-BENCH closure alloc: onInt (Int)->Int %.2f B/call, onPrimitive (Int)->Int %.2f B/call, ()->Unit %.2f B/call, " +
+          "()->Boolean %.2f B/call, onKey (KeyEvent)->Boolean %.2f B/call")
+          .format(int, primitive, action, ready, boxed),
       )
       // Below one byte a call: a stray allocation of the measuring itself, never one per call.
+      assertTrue(int < 1.0, "the onInt path allocated $int bytes per call")
       assertTrue(primitive < 1.0, "the primitive path allocated $primitive bytes per call")
-      assertTrue(action < 1.0, "the Action path allocated $action bytes per call")
-      assertTrue(ready < 1.0, "the Ready path allocated $ready bytes per call")
+      assertTrue(action < 1.0, "the () -> Unit path allocated $action bytes per call")
+      assertTrue(ready < 1.0, "the () -> Boolean path allocated $ready bytes per call")
       assertTrue(boxed >= 16.0, "the boxed path allocated only $boxed bytes per call: the measure is broken")
     }
   }

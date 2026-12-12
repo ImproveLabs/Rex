@@ -63,8 +63,8 @@ class ArtBenchmarkTest {
         Series("rust->kotlin frame() -> RexBuffer") { n -> RustKit.loop(host, 5, n) },
         Series("rust->kotlin frame() + view per call") { n -> RustKit.loop(host, 6, n) },
         Series("floor: raw JNI call returning a buffer") { n -> RustKit.rawBufferFloor(n) },
-        Series("kotlin->rust closure (Int)->Int") { n -> ClosureBench.loop(handlers, 0, n) },
-        Series("kotlin->rust primitive IntToInt") { n -> ClosureBench.loop(handlers, 3, n) },
+        Series("kotlin->rust primitive onInt (Int)->Int") { n -> ClosureBench.loop(handlers, 0, n) },
+        Series("kotlin->rust primitive onPrimitive (Int)->Int") { n -> ClosureBench.loop(handlers, 3, n) },
         Series("kotlin->rust primitive Action ()->Unit") { n -> ClosureBench.loop(handlers, 4, n) },
         Series("kotlin->rust primitive Ready ()->Boolean") { n -> ClosureBench.loop(handlers, 5, n) },
         Series("kotlin->rust closure (KeyEvent)->Boolean") { n -> ClosureBench.loop(handlers, 1, n) },
@@ -92,13 +92,16 @@ class ArtBenchmarkTest {
       all.forEach(::report)
       // A primitive `fun interface` boxes nothing: its arguments start at 4096, past the JVM's cache of small Integers;
       // one with nothing in and nothing or a Boolean out allocates nothing either.
-      val primitive = all.single { it.name == "kotlin->rust primitive IntToInt" }
+      val primitive = all.single { it.name == "kotlin->rust primitive onPrimitive (Int)->Int" }
       assertTrue(primitive.bytesPerCall < 1.0, "the primitive closure path allocated ${primitive.bytesPerCall} bytes per call")
-      for (name in listOf("kotlin->rust primitive Action ()->Unit", "kotlin->rust primitive Ready ()->Boolean")) {
+      for (name in listOf(
+        "kotlin->rust primitive onInt (Int)->Int", "kotlin->rust primitive Action ()->Unit",
+        "kotlin->rust primitive Ready ()->Boolean",
+      )) {
         val bytes = all.single { it.name == name }.bytesPerCall
         assertTrue(bytes < 1.0, "$name allocated $bytes bytes per call")
       }
-      assertTrue(all.single { it.name == "kotlin->rust closure (Int)->Int" }.bytesPerCall >= 16.0, "the boxed path allocated nothing: the measure is broken")
+      assertTrue(all.single { it.name == "kotlin->rust closure (KeyEvent)->Boolean" }.bytesPerCall >= 16.0, "the boxed path allocated nothing: the measure is broken")
       assertTrue(all.all { it.nanos.size == ROUNDS })
     }
   }

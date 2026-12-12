@@ -1,17 +1,10 @@
 package rex.test
 
-import io.github.expo.modules.v2.Enumerable
-import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.JavaScriptThrowable
-import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.Record
-import io.github.expo.modules.v2.Tag
-import io.github.expo.modules.v2.Union
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
-import io.github.expo.modules.v2.async.Promise
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,40 +12,10 @@ import dev.improve.rex.RexCallException
 import kotlinx.coroutines.delay
 import io.github.expo.modules.v2.module
 import rex.extra.ClipboardModule
-import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
 import dev.improve.rex.RexSharedRef
 import io.github.expo.modules.v2.SharedRef
 import java.lang.ref.WeakReference
-
-@Record
-data class Point(val x: Double, val y: Double)
-
-@Record
-data class Tick(val count: Int, val label: String, val at: Point?)
-
-@Record
-data class KeyEvent(val code: Int, val name: String)
-
-@Record
-class Blob(val name: String, val data: ByteArray)
-
-enum class Mode(val value: String) : Enumerable {
-  FAST("fast"),
-  SLOW("slow"),
-}
-
-@Union
-sealed interface Target {
-  @JvmInline
-  value class Index(val value: Int) : Target
-
-  @Record
-  data class At(val x: Double, val y: Double) : Target
-
-  @Tag("none")
-  data object Nowhere : Target
-}
 
 class RexTestError(override val code: String, message: String) : JavaScriptThrowable(message)
 
@@ -104,11 +67,11 @@ class RexTestModule : RexTestSpec() {
   override fun describe(mode: Mode, target: Target): String = when (target) {
     is Target.Index -> "${mode.value}:#${target.value}"
     is Target.At -> "${mode.value}:(${target.x},${target.y})"
-    Target.Nowhere -> "${mode.value}:none"
+    Target.None -> "${mode.value}:none"
   }
 
   override fun pick(index: Int): Target = when {
-    index < 0 -> Target.Nowhere
+    index < 0 -> Target.None
     index % 2 == 0 -> Target.Index(index)
     else -> Target.At(index.toDouble(), -index.toDouble())
   }
@@ -142,14 +105,13 @@ class RexTestModule : RexTestSpec() {
 
   // --- Async: Promise results and async closures ------------------------------------------------
 
-  override fun tripleLater(x: Int, delayMs: Long): Promise<Int> = Promise { resolve, reject ->
-    Thread {
-      Thread.sleep(delayMs)
-      if (x < 0) reject(RexTestError("E_NEGATIVE", "negative $x")) else resolve(x * 3)
-    }.start()
+  override suspend fun tripleLater(x: Int, delayMs: Long): Int {
+    delay(delayMs)
+    if (x < 0) throw RexTestError("E_NEGATIVE", "negative $x")
+    return x * 3
   }
 
-  override suspend fun awaitClosure(f: suspend (Int) -> Int, x: Int, timeoutMs: Long): String = try {
+  override suspend fun awaitClosure(f: RexTestAwaitClosureF, x: Int, timeoutMs: Long): String = try {
     val value = if (timeoutMs > 0) withTimeoutOrNull(timeoutMs) { f(x) } else f(x)
     value?.toString() ?: "timeout"
   } catch (e: RexCallException) {
@@ -158,20 +120,20 @@ class RexTestModule : RexTestSpec() {
     "cancelled: ${e.message}"
   }
 
-  override fun relay(f: (Int) -> Promise<Int>, x: Int): Promise<Int> = f(x)
+  override suspend fun relay(f: RexTestAwaitClosureF, x: Int): Int = f(x)
 
   /** Keeps a suspend lambda to call later, as a long-lived handler would. */
-  var asyncHandler: (suspend (Int) -> Int)? = null
+  var asyncHandler: RexTestAwaitClosureF? = null
 
-  override fun onAsync(handler: suspend (Int) -> Int) {
+  override fun onAsync(handler: RexTestAwaitClosureF) {
     asyncHandler = handler
   }
 
   override suspend fun callAsyncHandler(x: Int): String = awaitClosure(checkNotNull(asyncHandler), x, 0)
 
-  override suspend fun awaitText(f: suspend (String) -> String, text: String): Int = f(text).length
+  override suspend fun awaitText(f: RexTestAwaitTextF, text: String): Int = f(text).length
 
-  override fun textLength(f: (String) -> Int, text: String): Int = f(text)
+  override fun textLength(f: RexTestTextLengthF, text: String): Int = f(text)
 
   // --- Primitive arrays as top-level arguments ----------------------------------------------------
 
@@ -205,7 +167,7 @@ class RexTestModule : RexTestSpec() {
   // --- Function-typed parameters: a JavaScript function, or a Rust closure (the same lambda type) ----
 
   @Volatile
-  var keyHandler: ((KeyEvent) -> Boolean)? = null
+  var keyHandler: RexTestOnKeyHandler? = null
 
   /** Stores the handler, as a real `onKey` would; it is invoked later, from any thread. */
   // --- Bytes, string maps, and values over the 256 KiB buffer -----------------------------------
@@ -224,7 +186,7 @@ class RexTestModule : RexTestSpec() {
 
   override fun manyPoints(count: Int): List<Point> = List(count) { Point(it.toDouble(), -it.toDouble()) }
 
-  override fun onKey(handler: (KeyEvent) -> Boolean) {
+  override fun onKey(handler: RexTestOnKeyHandler) {
     keyHandler = handler
   }
 
@@ -246,56 +208,62 @@ class RexTestModule : RexTestSpec() {
   }
 
   @Volatile
-  var intHandler: ((Int) -> Int)? = null
+  var intHandler: RexTestOnIntHandler? = null
 
-  override fun onInt(handler: (Int) -> Int) {
+  override fun onInt(handler: RexTestOnIntHandler) {
     intHandler = handler
   }
 
   @Volatile
-  var primitiveHandler: IntToInt? = null
+  var primitiveHandler: RexTestOnIntHandler? = null
 
-  override fun onPrimitive(handler: IntToInt) {
+  override fun onPrimitive(handler: RexTestOnIntHandler) {
     primitiveHandler = handler
   }
 
   @Volatile
-  var actionHandler: Action? = null
+  var actionHandler: RexTestOnActionHandler? = null
 
-  override fun onAction(handler: Action) {
+  override fun onAction(handler: RexTestOnActionHandler) {
     actionHandler = handler
   }
 
   @Volatile
-  var readyHandler: Ready? = null
+  var readyHandler: RexTestOnReadyHandler? = null
 
-  override fun onReady(handler: Ready) {
+  override fun onReady(handler: RexTestOnReadyHandler) {
     readyHandler = handler
   }
 
   override fun pressPrimitive(code: Int): Int = primitiveHandler?.invoke(code) ?: -1
 
-  override fun primitives(f: IntToInt, mix: Mix, action: Action, floatOf: FloatOf, test: Test): String {
-    action.run()
+  override fun primitives(
+    f: RexTestOnIntHandler,
+    mix: RexTestPrimitivesMix,
+    action: RexTestOnActionHandler,
+    floatOf: RexTestPrimitivesFloatOf,
+    test: RexTestPrimitivesTest,
+  ): String {
+    action()
     return listOf(
       f.invoke(f.invoke(-21)),
       mix.invoke(-3, Long.MIN_VALUE + 1, -1.5f, 2.25, true),
-      floatOf.of(-(1L shl 40)),
-      test.test(-0.0),
-      test.test(Double.NaN),
+      floatOf(-(1L shl 40)),
+      test(-0.0),
+      test(Double.NaN),
     ).joinToString(" ")
   }
 
-  override fun twice(f: (Int) -> Int, x: Int): Int = f(f(x))
+  override fun twice(f: RexTestOnIntHandler, x: Int): Int = f(f(x))
 
-  override fun mapPoints(points: List<Point>, transform: (Point) -> Point): List<Point> = points.map(transform)
+  override fun mapPoints(points: List<Point>, transform: RexTestMapPointsTransform): List<Point> = points.map { transform(it) }
 
-  override fun each(labels: List<String>, visit: (Int, String) -> Unit): Int {
+  override fun each(labels: List<String>, visit: RexTestEachVisit): Int {
     labels.forEachIndexed { index, label -> visit(index, label) }
     return labels.size
   }
 
-  override fun spread(join: (Int, Long, Double, Boolean, String, Float, List<Int>, Point) -> String): String =
+  override fun spread(join: RexTestSpreadJoin): String =
     join(1, 2L, 3.5, true, "five", 6.5f, listOf(7), Point(8.0, 9.0))
 
   // --- JavaScript-only: a JSI handle, so it stays @JS; it still runs on the same instance --------
@@ -309,9 +277,9 @@ class RexTestModule : RexTestSpec() {
   // Capabilities a consumer needs that had no test (CoexistenceTest): a union and a ByteArray through a closure, and
   // blocking calls on one instance from two threads at once.
 
-  override fun mapTarget(target: Target, transform: (Target) -> Target): Target = transform(target)
+  override fun mapTarget(target: Target, transform: RexTestMapTargetTransform): Target = transform(target)
 
-  override fun mapBytes(bytes: ByteArray, transform: (ByteArray) -> ByteArray): ByteArray = transform(bytes)
+  override fun mapBytes(bytes: ByteArray, transform: RexTestMapBytesTransform): ByteArray = transform(bytes)
 
   override fun failNow(code: String): Int = throw RexTestError(code, "failed now with $code")
 
@@ -334,9 +302,9 @@ class RexTestModule : RexTestSpec() {
 
   override fun tokenName(token: SharedRef<Token>?): String = token?.ref?.name ?: "none"
 
-  override fun withToken(name: String, use: (SharedRef<Token>) -> String): String = use(RexSharedRef(Token(name)))
+  override fun withToken(name: String, use: RexTestWithTokenUse): String = use(RexSharedRef(Token(name)))
 
-  override fun fromClosure(make: () -> SharedRef<Any>?): String = make()?.ref?.let { "${it.javaClass.simpleName}:$it" } ?: "null"
+  override fun fromClosure(make: RexTestFromClosureMake): String = make()?.ref?.let { "${it.javaClass.simpleName}:$it" } ?: "null"
 
   override fun emitToken(name: String) {
     onToken(RexSharedRef(Token(name)))

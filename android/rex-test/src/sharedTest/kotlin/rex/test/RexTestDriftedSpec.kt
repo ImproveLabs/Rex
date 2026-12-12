@@ -1,5 +1,6 @@
 // Written by hand in the form rex-codegen generates (REX.md, Appendix A): the Spec of a declaration that changed
-// after the Rust bindings of `RexTest` were built, which DriftTest binds those bindings against.
+// after the Rust bindings of `RexTest` were built, which DriftTest binds those bindings against. A member whose
+// declaration is unchanged keeps the fingerprint RexTestSpec pins; a changed one has a new one.
 package rex.test
 
 import dev.improve.rex.Rex
@@ -18,7 +19,7 @@ abstract class RexTestDriftedSpec : Module() {
   abstract fun add(a: Int, b: Double): Int
 
   /** Unchanged. */
-  @Rex @RexPin(fingerprint = "4b037871b43a8789", shape = "(DD)D")
+  @Rex @RexPin(fingerprint = "dba93b11ebe824ad", shape = "(DD)D")
   abstract fun scale(x: Double, by: Double): Double
 
   /** The record grew a field: same shape (b)b, different buffer layout. */

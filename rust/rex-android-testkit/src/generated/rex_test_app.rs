@@ -284,7 +284,7 @@ rex::kotlin_native! {
     impl Adder {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0"),
+            (rex::android::Kind::Function, "add", "(II)I#25fd7a39db4873e3"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -307,7 +307,7 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Adder {
                 inner: AdderInner {
-                    f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0")?,
+                    f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#25fd7a39db4873e3")?,
                     module,
                 },
             })
@@ -404,23 +404,23 @@ rex::kotlin_native! {
     impl Changes {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "echo", "(b)b#c435253e1edc2796"),
-            (rex::android::Kind::Function, "relay", "(bf)b#d7b39626ed268872"),
-            (rex::android::Kind::Function, "announce", "(b)V#1a92b7abd7619df9"),
-            (rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08"),
-            (rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8"),
-            (rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103"),
-            (rex::android::Kind::Function, "sizes", "(b)b#3321343c41f3920c"),
-            (rex::android::Kind::Function, "pastSizes", "()b#58a8afe15348555f"),
-            (rex::android::Kind::Function, "seen", "()I#b6b685a084509a00"),
-            (rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a"),
-            (rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0"),
+            (rex::android::Kind::Function, "echo", "(b)b#902516fc0090c999"),
+            (rex::android::Kind::Function, "relay", "(bf)b#503666fddcf770c7"),
+            (rex::android::Kind::Function, "announce", "(b)V#37f9863f8f38fd22"),
+            (rex::android::Kind::Function, "aim", "(b)b#a04397ce1dc42c8d"),
+            (rex::android::Kind::Function, "place", "(b)b#64e24a0c7bcff1ad"),
+            (rex::android::Kind::Function, "reanchor", "(bf)b#b56437147a3ab85c"),
+            (rex::android::Kind::Function, "sizes", "(b)b#1d09dce4cbf5367b"),
+            (rex::android::Kind::Function, "pastSizes", "()b#fb335be119dca14e"),
+            (rex::android::Kind::Function, "seen", "()I#15e78c52179a5869"),
+            (rex::android::Kind::Getter, "last", "()b#6fd4410d95e8ffee"),
+            (rex::android::Kind::Setter, "last", "(b)V#c4de66d41c700f7b"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
         pub const EVENTS: &'static [(&'static str, &'static str)] = &[
-            ("change", "122d7ffe1eef26b0"),
-            ("placed", "f25c57999a0cc725"),
+            ("change", "b2e64399cff8e0d1"),
+            ("placed", "4a83dc0853885ab7"),
         ];
 
         /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
@@ -439,17 +439,17 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Changes {
                 inner: ChangesInner {
-                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#c435253e1edc2796")?,
-                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#d7b39626ed268872")?,
-                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#1a92b7abd7619df9")?,
-                    f_aim: module.bind(rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08")?,
-                    f_place: module.bind(rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8")?,
-                    f_reanchor: module.bind(rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103")?,
-                    f_sizes: module.bind(rex::android::Kind::Function, "sizes", "(b)b#3321343c41f3920c")?,
-                    f_past_sizes: module.bind(rex::android::Kind::Function, "pastSizes", "()b#58a8afe15348555f")?,
-                    f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#b6b685a084509a00")?,
-                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a")?,
-                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0")?,
+                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#902516fc0090c999")?,
+                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#503666fddcf770c7")?,
+                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#37f9863f8f38fd22")?,
+                    f_aim: module.bind(rex::android::Kind::Function, "aim", "(b)b#a04397ce1dc42c8d")?,
+                    f_place: module.bind(rex::android::Kind::Function, "place", "(b)b#64e24a0c7bcff1ad")?,
+                    f_reanchor: module.bind(rex::android::Kind::Function, "reanchor", "(bf)b#b56437147a3ab85c")?,
+                    f_sizes: module.bind(rex::android::Kind::Function, "sizes", "(b)b#1d09dce4cbf5367b")?,
+                    f_past_sizes: module.bind(rex::android::Kind::Function, "pastSizes", "()b#fb335be119dca14e")?,
+                    f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#15e78c52179a5869")?,
+                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#6fd4410d95e8ffee")?,
+                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#c4de66d41c700f7b")?,
                     module,
                 },
             })
@@ -711,7 +711,7 @@ impl Changes {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_change<F: Fn(rex::Result<Change>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<Change, F>("change", "122d7ffe1eef26b0", handler);
+            return self.inner.module.subscribe::<Change, F>("change", "b2e64399cff8e0d1", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_change.subscribe(handler));
@@ -722,7 +722,7 @@ impl Changes {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_placed<F: Fn(rex::Result<Placement>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<Placement, F>("placed", "f25c57999a0cc725", handler);
+            return self.inner.module.subscribe::<Placement, F>("placed", "4a83dc0853885ab7", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_placed.subscribe(handler));
@@ -760,8 +760,8 @@ rex::kotlin_native! {
     impl Clipboard {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "write", "(b)V#9e64626da4582e49"),
-            (rex::android::Kind::Function, "read", "()S#1e5c2dbfbeb5543c"),
+            (rex::android::Kind::Function, "write", "(b)V#72cd3d4469fe65b1"),
+            (rex::android::Kind::Function, "read", "()S#204ba11d407bb18c"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -784,8 +784,8 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Clipboard {
                 inner: ClipboardInner {
-                    f_write: module.bind(rex::android::Kind::Function, "write", "(b)V#9e64626da4582e49")?,
-                    f_read: module.bind(rex::android::Kind::Function, "read", "()S#1e5c2dbfbeb5543c")?,
+                    f_write: module.bind(rex::android::Kind::Function, "write", "(b)V#72cd3d4469fe65b1")?,
+                    f_read: module.bind(rex::android::Kind::Function, "read", "()S#204ba11d407bb18c")?,
                     module,
                 },
             })
@@ -888,8 +888,8 @@ rex::kotlin_native! {
     impl Placements {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb"),
-            (rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25"),
+            (rex::android::Kind::Function, "nudge", "(bD)b#d376cd02a77cab3d"),
+            (rex::android::Kind::Function, "anchors", "()b#067ff5d4e4df8738"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -912,8 +912,8 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Placements {
                 inner: PlacementsInner {
-                    f_nudge: module.bind(rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb")?,
-                    f_anchors: module.bind(rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25")?,
+                    f_nudge: module.bind(rex::android::Kind::Function, "nudge", "(bD)b#d376cd02a77cab3d")?,
+                    f_anchors: module.bind(rex::android::Kind::Function, "anchors", "()b#067ff5d4e4df8738")?,
                     module,
                 },
             })
@@ -1040,32 +1040,32 @@ rex::kotlin_native! {
     impl RexBuffers {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "frame", "()X#6868b10082375f77"),
-            (rex::android::Kind::Function, "exchange", "(I)V#a2cf72fd08dcde78"),
-            (rex::android::Kind::Function, "allocatedBytes", "()J#f6d0ea7c36c2ddce"),
-            (rex::android::Kind::Function, "resetChecks", "()V#c107dd62c1a8612a"),
-            (rex::android::Kind::Function, "checked", "()I#b6b685a084509a00"),
-            (rex::android::Kind::Function, "errors", "()I#b6b685a084509a00"),
-            (rex::android::Kind::Function, "firstError", "()S#1e5c2dbfbeb5543c"),
-            (rex::android::Kind::Function, "touch", "(XII)X#19a6bca9a01087a6"),
-            (rex::android::Kind::Function, "sum", "(XI)J#98ce5e99fbcfd249"),
-            (rex::android::Kind::Function, "lastAddress", "()J#f6d0ea7c36c2ddce"),
-            (rex::android::Kind::Function, "echo", "(X)X#24ab102cfcacafc8"),
-            (rex::android::Kind::Function, "echoBytes", "(B)B#c46af9f088492440"),
-            (rex::android::Kind::Function, "take", "(X)V#f8f9709f33899b27"),
-            (rex::android::Kind::Function, "sumLater", "a(X)b#48df034224200e1d"),
-            (rex::android::Kind::Function, "nop", "(I)V#a2cf72fd08dcde78"),
-            (rex::android::Kind::Function, "exchangeBytes", "(BI)B#d25d07699670069a"),
-            (rex::android::Kind::Function, "closeFrame", "()V#c107dd62c1a8612a"),
-            (rex::android::Kind::Function, "freshFrame", "()X#6868b10082375f77"),
-            (rex::android::Kind::Function, "frameLater", "a()b#25580cf16a0a65ea"),
-            (rex::android::Kind::Function, "frameNow", "a()b#25580cf16a0a65ea"),
-            (rex::android::Kind::Function, "closedLater", "a()b#25580cf16a0a65ea"),
-            (rex::android::Kind::Function, "forgetFrame", "()V#c107dd62c1a8612a"),
-            (rex::android::Kind::Function, "frameCollected", "()Z#52a533aeba98addc"),
-            (rex::android::Kind::Function, "viewStatus", "(X)S#745bf24eda2c0ecb"),
-            (rex::android::Kind::Function, "staleView", "(X)S#745bf24eda2c0ecb"),
-            (rex::android::Kind::Function, "wristView", "(X)S#745bf24eda2c0ecb"),
+            (rex::android::Kind::Function, "frame", "()X#2883a5e18b32eda7"),
+            (rex::android::Kind::Function, "exchange", "(I)V#c8cab405413aad82"),
+            (rex::android::Kind::Function, "allocatedBytes", "()J#15f1a05217a2ceea"),
+            (rex::android::Kind::Function, "resetChecks", "()V#cbb5c99de7cd13d6"),
+            (rex::android::Kind::Function, "checked", "()I#15e78c52179a5869"),
+            (rex::android::Kind::Function, "errors", "()I#15e78c52179a5869"),
+            (rex::android::Kind::Function, "firstError", "()S#204ba11d407bb18c"),
+            (rex::android::Kind::Function, "touch", "(XII)X#83a9e94a7e579829"),
+            (rex::android::Kind::Function, "sum", "(XI)J#cfaf9874f07ca442"),
+            (rex::android::Kind::Function, "lastAddress", "()J#15f1a05217a2ceea"),
+            (rex::android::Kind::Function, "echo", "(X)X#f9e1829b6751854d"),
+            (rex::android::Kind::Function, "echoBytes", "(B)B#e21a5c116e1e13e5"),
+            (rex::android::Kind::Function, "take", "(X)V#e8c0ff3cb399d5cc"),
+            (rex::android::Kind::Function, "sumLater", "a(X)b#806308002ad2acb3"),
+            (rex::android::Kind::Function, "nop", "(I)V#c8cab405413aad82"),
+            (rex::android::Kind::Function, "exchangeBytes", "(BI)B#9061f9459e0f505b"),
+            (rex::android::Kind::Function, "closeFrame", "()V#cbb5c99de7cd13d6"),
+            (rex::android::Kind::Function, "freshFrame", "()X#2883a5e18b32eda7"),
+            (rex::android::Kind::Function, "frameLater", "a()b#975e93dd19a5f33f"),
+            (rex::android::Kind::Function, "frameNow", "a()b#975e93dd19a5f33f"),
+            (rex::android::Kind::Function, "closedLater", "a()b#975e93dd19a5f33f"),
+            (rex::android::Kind::Function, "forgetFrame", "()V#cbb5c99de7cd13d6"),
+            (rex::android::Kind::Function, "frameCollected", "()Z#1dc38455397a9071"),
+            (rex::android::Kind::Function, "viewStatus", "(X)S#a087d4e008400262"),
+            (rex::android::Kind::Function, "staleView", "(X)S#a087d4e008400262"),
+            (rex::android::Kind::Function, "wristView", "(X)S#a087d4e008400262"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -1088,32 +1088,32 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(RexBuffers {
                 inner: RexBuffersInner {
-                    f_frame: module.bind(rex::android::Kind::Function, "frame", "()X#6868b10082375f77")?,
-                    f_exchange: module.bind(rex::android::Kind::Function, "exchange", "(I)V#a2cf72fd08dcde78")?,
-                    f_allocated_bytes: module.bind(rex::android::Kind::Function, "allocatedBytes", "()J#f6d0ea7c36c2ddce")?,
-                    f_reset_checks: module.bind(rex::android::Kind::Function, "resetChecks", "()V#c107dd62c1a8612a")?,
-                    f_checked: module.bind(rex::android::Kind::Function, "checked", "()I#b6b685a084509a00")?,
-                    f_errors: module.bind(rex::android::Kind::Function, "errors", "()I#b6b685a084509a00")?,
-                    f_first_error: module.bind(rex::android::Kind::Function, "firstError", "()S#1e5c2dbfbeb5543c")?,
-                    f_touch: module.bind(rex::android::Kind::Function, "touch", "(XII)X#19a6bca9a01087a6")?,
-                    f_sum: module.bind(rex::android::Kind::Function, "sum", "(XI)J#98ce5e99fbcfd249")?,
-                    f_last_address: module.bind(rex::android::Kind::Function, "lastAddress", "()J#f6d0ea7c36c2ddce")?,
-                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(X)X#24ab102cfcacafc8")?,
-                    f_echo_bytes: module.bind(rex::android::Kind::Function, "echoBytes", "(B)B#c46af9f088492440")?,
-                    f_take: module.bind(rex::android::Kind::Function, "take", "(X)V#f8f9709f33899b27")?,
-                    f_sum_later: module.bind(rex::android::Kind::Function, "sumLater", "a(X)b#48df034224200e1d")?,
-                    f_nop: module.bind(rex::android::Kind::Function, "nop", "(I)V#a2cf72fd08dcde78")?,
-                    f_exchange_bytes: module.bind(rex::android::Kind::Function, "exchangeBytes", "(BI)B#d25d07699670069a")?,
-                    f_close_frame: module.bind(rex::android::Kind::Function, "closeFrame", "()V#c107dd62c1a8612a")?,
-                    f_fresh_frame: module.bind(rex::android::Kind::Function, "freshFrame", "()X#6868b10082375f77")?,
-                    f_frame_later: module.bind(rex::android::Kind::Function, "frameLater", "a()b#25580cf16a0a65ea")?,
-                    f_frame_now: module.bind(rex::android::Kind::Function, "frameNow", "a()b#25580cf16a0a65ea")?,
-                    f_closed_later: module.bind(rex::android::Kind::Function, "closedLater", "a()b#25580cf16a0a65ea")?,
-                    f_forget_frame: module.bind(rex::android::Kind::Function, "forgetFrame", "()V#c107dd62c1a8612a")?,
-                    f_frame_collected: module.bind(rex::android::Kind::Function, "frameCollected", "()Z#52a533aeba98addc")?,
-                    f_view_status: module.bind(rex::android::Kind::Function, "viewStatus", "(X)S#745bf24eda2c0ecb")?,
-                    f_stale_view: module.bind(rex::android::Kind::Function, "staleView", "(X)S#745bf24eda2c0ecb")?,
-                    f_wrist_view: module.bind(rex::android::Kind::Function, "wristView", "(X)S#745bf24eda2c0ecb")?,
+                    f_frame: module.bind(rex::android::Kind::Function, "frame", "()X#2883a5e18b32eda7")?,
+                    f_exchange: module.bind(rex::android::Kind::Function, "exchange", "(I)V#c8cab405413aad82")?,
+                    f_allocated_bytes: module.bind(rex::android::Kind::Function, "allocatedBytes", "()J#15f1a05217a2ceea")?,
+                    f_reset_checks: module.bind(rex::android::Kind::Function, "resetChecks", "()V#cbb5c99de7cd13d6")?,
+                    f_checked: module.bind(rex::android::Kind::Function, "checked", "()I#15e78c52179a5869")?,
+                    f_errors: module.bind(rex::android::Kind::Function, "errors", "()I#15e78c52179a5869")?,
+                    f_first_error: module.bind(rex::android::Kind::Function, "firstError", "()S#204ba11d407bb18c")?,
+                    f_touch: module.bind(rex::android::Kind::Function, "touch", "(XII)X#83a9e94a7e579829")?,
+                    f_sum: module.bind(rex::android::Kind::Function, "sum", "(XI)J#cfaf9874f07ca442")?,
+                    f_last_address: module.bind(rex::android::Kind::Function, "lastAddress", "()J#15f1a05217a2ceea")?,
+                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(X)X#f9e1829b6751854d")?,
+                    f_echo_bytes: module.bind(rex::android::Kind::Function, "echoBytes", "(B)B#e21a5c116e1e13e5")?,
+                    f_take: module.bind(rex::android::Kind::Function, "take", "(X)V#e8c0ff3cb399d5cc")?,
+                    f_sum_later: module.bind(rex::android::Kind::Function, "sumLater", "a(X)b#806308002ad2acb3")?,
+                    f_nop: module.bind(rex::android::Kind::Function, "nop", "(I)V#c8cab405413aad82")?,
+                    f_exchange_bytes: module.bind(rex::android::Kind::Function, "exchangeBytes", "(BI)B#9061f9459e0f505b")?,
+                    f_close_frame: module.bind(rex::android::Kind::Function, "closeFrame", "()V#cbb5c99de7cd13d6")?,
+                    f_fresh_frame: module.bind(rex::android::Kind::Function, "freshFrame", "()X#2883a5e18b32eda7")?,
+                    f_frame_later: module.bind(rex::android::Kind::Function, "frameLater", "a()b#975e93dd19a5f33f")?,
+                    f_frame_now: module.bind(rex::android::Kind::Function, "frameNow", "a()b#975e93dd19a5f33f")?,
+                    f_closed_later: module.bind(rex::android::Kind::Function, "closedLater", "a()b#975e93dd19a5f33f")?,
+                    f_forget_frame: module.bind(rex::android::Kind::Function, "forgetFrame", "()V#cbb5c99de7cd13d6")?,
+                    f_frame_collected: module.bind(rex::android::Kind::Function, "frameCollected", "()Z#1dc38455397a9071")?,
+                    f_view_status: module.bind(rex::android::Kind::Function, "viewStatus", "(X)S#a087d4e008400262")?,
+                    f_stale_view: module.bind(rex::android::Kind::Function, "staleView", "(X)S#a087d4e008400262")?,
+                    f_wrist_view: module.bind(rex::android::Kind::Function, "wristView", "(X)S#a087d4e008400262")?,
                     module,
                 },
             })
@@ -1651,81 +1651,81 @@ rex::kotlin_native! {
     impl RexTest {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0"),
-            (rex::android::Kind::Function, "scale", "(DD)D#4b037871b43a8789"),
-            (rex::android::Kind::Function, "isEven", "(J)Z#bc32822ea79e4da6"),
-            (rex::android::Kind::Function, "greet", "(b)S#a3ccacfd4996e9c7"),
-            (rex::android::Kind::Function, "maybeGreet", "(b)S#8de2ab711aea3a91"),
-            (rex::android::Kind::Function, "centroid", "(b)b#863c7cb4b20d2d56"),
-            (rex::android::Kind::Function, "describe", "(bb)S#b24db9e46b34ed5a"),
-            (rex::android::Kind::Function, "pick", "(I)b#9e323179a0c03ef0"),
-            (rex::android::Kind::Function, "doubleLater", "a(IJ)b#d76d826379d80c2c"),
-            (rex::android::Kind::Function, "fail", "a(b)b#857b94a483db6e11"),
-            (rex::android::Kind::Function, "hang", "a()b#7f98a274462576e6"),
-            (rex::android::Kind::Function, "tripleLater", "a(IJ)b#d76d826379d80c2c"),
-            (rex::android::Kind::Function, "awaitClosure", "a(fIJ)b#d804e365e360ea60"),
-            (rex::android::Kind::Function, "relay", "a(fI)b#0d743c7dd87216db"),
-            (rex::android::Kind::Function, "onAsync", "(f)V#d34a829130970432"),
-            (rex::android::Kind::Function, "callAsyncHandler", "a(I)b#7fb46a9b12c041e6"),
-            (rex::android::Kind::Function, "awaitText", "a(fb)b#4b308a8a1269520f"),
-            (rex::android::Kind::Function, "textLength", "(fb)I#46e61b7bda226e4d"),
-            (rex::android::Kind::Function, "sumInts", "(N)J#76420a18229d3b70"),
-            (rex::android::Kind::Function, "sumLongs", "(G)J#831485a7f107aba8"),
-            (rex::android::Kind::Function, "sumFloats", "(R)D#922da48be52e278e"),
-            (rex::android::Kind::Function, "sumDoubles", "(U)D#ce9894e6c42c1c80"),
-            (rex::android::Kind::Function, "countTrue", "(O)I#dc0681bd769dbd6e"),
-            (rex::android::Kind::Function, "scaleAll", "(bUI)S#a23c74a60be88b54"),
-            (rex::android::Kind::Function, "emitTick", "(I)V#a2cf72fd08dcde78"),
-            (rex::android::Kind::Function, "echoTick", "(b)b#4bf5430d09d97004"),
-            (rex::android::Kind::Function, "threadName", "()S#1e5c2dbfbeb5543c"),
-            (rex::android::Kind::Function, "clipboardText", "()S#4bf5bfd10e1dc119"),
-            (rex::android::Kind::Function, "checksum", "(B)J#6ba5b8d00207b1f7"),
-            (rex::android::Kind::Function, "reversedBytes", "(B)B#c46af9f088492440"),
-            (rex::android::Kind::Function, "blobSize", "(b)I#8de3cc85cdd9ccea"),
-            (rex::android::Kind::Function, "makeBlob", "(bI)b#3ad26e15b3eaae89"),
-            (rex::android::Kind::Function, "totals", "(b)b#a3d33c7d2d247aac"),
-            (rex::android::Kind::Function, "pointCount", "(bb)S#9048c08916abcb28"),
-            (rex::android::Kind::Function, "manyPoints", "(I)b#baa5e91c0c2649f3"),
-            (rex::android::Kind::Function, "onKey", "(f)V#51ecae147ecb09dd"),
-            (rex::android::Kind::Function, "pressKey", "(I)Z#0d17ad5fb194371a"),
-            (rex::android::Kind::Function, "pressKeyOnThread", "(I)S#851c578872df8448"),
-            (rex::android::Kind::Function, "forgetKeyHandler", "()V#c107dd62c1a8612a"),
-            (rex::android::Kind::Function, "onInt", "(f)V#d69c0c7bcbe9d33e"),
-            (rex::android::Kind::Function, "onPrimitive", "(f)V#d69c0c7bcbe9d33e"),
-            (rex::android::Kind::Function, "onAction", "(f)V#e9b42daaf47b0db8"),
-            (rex::android::Kind::Function, "onReady", "(f)V#cca8643b56d656a2"),
-            (rex::android::Kind::Function, "pressPrimitive", "(I)I#82ba1d112ad22fb8"),
-            (rex::android::Kind::Function, "primitives", "(fffff)S#35c4694f4bca7ffe"),
-            (rex::android::Kind::Function, "twice", "(fI)I#96d599fe4f282570"),
-            (rex::android::Kind::Function, "mapPoints", "(bf)b#7e076367210fae06"),
-            (rex::android::Kind::Function, "each", "(bf)I#600c6f67d99d5c8d"),
-            (rex::android::Kind::Function, "spread", "(f)S#c24655c0244dabd8"),
-            (rex::android::Kind::Function, "mapTarget", "(bf)b#bfc129ddc98f4110"),
-            (rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e"),
-            (rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd"),
-            (rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd"),
-            (rex::android::Kind::Function, "makeToken", "(b)P#25057cb7bbe3e123"),
-            (rex::android::Kind::Function, "tokenLater", "a(b)b#0d32acacf69235d4"),
-            (rex::android::Kind::Function, "maybeToken", "(b)P#ab1f1b649382c319"),
-            (rex::android::Kind::Function, "tokenName", "(P)S#179d5aec405f32ad"),
-            (rex::android::Kind::Function, "withToken", "(bf)S#2c38cc6995059d88"),
-            (rex::android::Kind::Function, "fromClosure", "(f)S#41c74fe837250e1c"),
-            (rex::android::Kind::Function, "emitToken", "(b)V#9e64626da4582e49"),
-            (rex::android::Kind::Function, "hold", "(P)V#6ec831b5309eb5e8"),
-            (rex::android::Kind::Function, "held", "()P#3c3d80588e004bee"),
-            (rex::android::Kind::Function, "describeObject", "(P)S#69b97dbb560d5d31"),
-            (rex::android::Kind::Function, "blockFor", "(I)I#82ba1d112ad22fb8"),
-            (rex::android::Kind::Getter, "counter", "()I#b6b685a084509a00"),
-            (rex::android::Kind::Setter, "counter", "(I)V#a2cf72fd08dcde78"),
-            (rex::android::Kind::Getter, "title", "()S#1e5c2dbfbeb5543c"),
-            (rex::android::Kind::Getter, "currentToken", "()P#247fcdd8f84a1cc3"),
-            (rex::android::Kind::Setter, "currentToken", "(P)V#cbccae09fa4e112b"),
+            (rex::android::Kind::Function, "add", "(II)I#25fd7a39db4873e3"),
+            (rex::android::Kind::Function, "scale", "(DD)D#dba93b11ebe824ad"),
+            (rex::android::Kind::Function, "isEven", "(J)Z#43343267ee12f90c"),
+            (rex::android::Kind::Function, "greet", "(b)S#2123e67055ed68cf"),
+            (rex::android::Kind::Function, "maybeGreet", "(b)S#92dec1841784dc19"),
+            (rex::android::Kind::Function, "centroid", "(b)b#a6b67014694cb71d"),
+            (rex::android::Kind::Function, "describe", "(bb)S#073a4066c6012c31"),
+            (rex::android::Kind::Function, "pick", "(I)b#6ff06f321bc36d60"),
+            (rex::android::Kind::Function, "doubleLater", "a(IJ)b#0f5887c00943a7ac"),
+            (rex::android::Kind::Function, "fail", "a(b)b#64d62127b3a5e938"),
+            (rex::android::Kind::Function, "hang", "a()b#28521a4eb0feaa81"),
+            (rex::android::Kind::Function, "tripleLater", "a(IJ)b#0f5887c00943a7ac"),
+            (rex::android::Kind::Function, "awaitClosure", "a(fIJ)b#16eeedf22f3a7ded"),
+            (rex::android::Kind::Function, "relay", "a(fI)b#285372454cf2eab7"),
+            (rex::android::Kind::Function, "onAsync", "(f)V#1ef1839d292ef36e"),
+            (rex::android::Kind::Function, "callAsyncHandler", "a(I)b#7cf9d0b3c0dfcf78"),
+            (rex::android::Kind::Function, "awaitText", "a(fb)b#8e625d20a1d0d7b0"),
+            (rex::android::Kind::Function, "textLength", "(fb)I#428bee70ca56e2ed"),
+            (rex::android::Kind::Function, "sumInts", "(N)J#fb9bcb7fc45a2368"),
+            (rex::android::Kind::Function, "sumLongs", "(G)J#f556b8635cd6910d"),
+            (rex::android::Kind::Function, "sumFloats", "(R)D#59ecbe518799df5e"),
+            (rex::android::Kind::Function, "sumDoubles", "(U)D#ef1d8e84211bfe5b"),
+            (rex::android::Kind::Function, "countTrue", "(O)I#ae84d6bae919dbc5"),
+            (rex::android::Kind::Function, "scaleAll", "(bUI)S#a28152640c7e1857"),
+            (rex::android::Kind::Function, "emitTick", "(I)V#c8cab405413aad82"),
+            (rex::android::Kind::Function, "echoTick", "(b)b#bf64251f2a0ff3bd"),
+            (rex::android::Kind::Function, "threadName", "()S#204ba11d407bb18c"),
+            (rex::android::Kind::Function, "clipboardText", "()S#5c3477b4922ef329"),
+            (rex::android::Kind::Function, "checksum", "(B)J#cf15c40f14919e57"),
+            (rex::android::Kind::Function, "reversedBytes", "(B)B#e21a5c116e1e13e5"),
+            (rex::android::Kind::Function, "blobSize", "(b)I#37b70b19204b498b"),
+            (rex::android::Kind::Function, "makeBlob", "(bI)b#007f75c7cac16876"),
+            (rex::android::Kind::Function, "totals", "(b)b#d0585c9df219f6c1"),
+            (rex::android::Kind::Function, "pointCount", "(bb)S#f55a419fd43c963a"),
+            (rex::android::Kind::Function, "manyPoints", "(I)b#e17df390862cdf8e"),
+            (rex::android::Kind::Function, "onKey", "(f)V#e920edb5ced5b7a6"),
+            (rex::android::Kind::Function, "pressKey", "(I)Z#0fc25e8df1617d55"),
+            (rex::android::Kind::Function, "pressKeyOnThread", "(I)S#6ca0c288db2f2f80"),
+            (rex::android::Kind::Function, "forgetKeyHandler", "()V#cbb5c99de7cd13d6"),
+            (rex::android::Kind::Function, "onInt", "(f)V#fcbf4f48fd8d8502"),
+            (rex::android::Kind::Function, "onPrimitive", "(f)V#fcbf4f48fd8d8502"),
+            (rex::android::Kind::Function, "onAction", "(f)V#08363f264366861b"),
+            (rex::android::Kind::Function, "onReady", "(f)V#9815c15d7b11f80a"),
+            (rex::android::Kind::Function, "pressPrimitive", "(I)I#8c5845ef0b64766d"),
+            (rex::android::Kind::Function, "primitives", "(fffff)S#f5a9bae42d77f1a1"),
+            (rex::android::Kind::Function, "twice", "(fI)I#5668fd2ffd0cca63"),
+            (rex::android::Kind::Function, "mapPoints", "(bf)b#c119ab1dc61ebb91"),
+            (rex::android::Kind::Function, "each", "(bf)I#acc93169fcf8773c"),
+            (rex::android::Kind::Function, "spread", "(f)S#135e5af055f75c79"),
+            (rex::android::Kind::Function, "mapTarget", "(bf)b#f183717d90cad1b1"),
+            (rex::android::Kind::Function, "mapBytes", "(Bf)B#f5dae356ee1c3b39"),
+            (rex::android::Kind::Function, "failNow", "(b)I#eff7853ee6a2b5e0"),
+            (rex::android::Kind::Function, "failPlain", "(b)I#eff7853ee6a2b5e0"),
+            (rex::android::Kind::Function, "makeToken", "(b)P#8f25183eaf5bf7ef"),
+            (rex::android::Kind::Function, "tokenLater", "a(b)b#7ab284272ef4dcb7"),
+            (rex::android::Kind::Function, "maybeToken", "(b)P#a0e821151fb0233b"),
+            (rex::android::Kind::Function, "tokenName", "(P)S#0ba371ebbb44c45a"),
+            (rex::android::Kind::Function, "withToken", "(bf)S#1218740a3c5faab5"),
+            (rex::android::Kind::Function, "fromClosure", "(f)S#93037f78617605fa"),
+            (rex::android::Kind::Function, "emitToken", "(b)V#72cd3d4469fe65b1"),
+            (rex::android::Kind::Function, "hold", "(P)V#d476bee3c4eade04"),
+            (rex::android::Kind::Function, "held", "()P#fc4e66cd7eb0f9ab"),
+            (rex::android::Kind::Function, "describeObject", "(P)S#3fd9a5d6cd1003fd"),
+            (rex::android::Kind::Function, "blockFor", "(I)I#8c5845ef0b64766d"),
+            (rex::android::Kind::Getter, "counter", "()I#15e78c52179a5869"),
+            (rex::android::Kind::Setter, "counter", "(I)V#c8cab405413aad82"),
+            (rex::android::Kind::Getter, "title", "()S#204ba11d407bb18c"),
+            (rex::android::Kind::Getter, "currentToken", "()P#fc4e66cd7eb0f9ab"),
+            (rex::android::Kind::Setter, "currentToken", "(P)V#d476bee3c4eade04"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
         pub const EVENTS: &'static [(&'static str, &'static str)] = &[
-            ("tick", "209b22071e999b1c"),
-            ("token", "3bbd0fc056ca1487"),
+            ("tick", "f95dbbfdb16c7da1"),
+            ("token", "89e9c01960f4c582"),
         ];
 
         /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
@@ -1744,75 +1744,75 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(RexTest {
                 inner: RexTestInner {
-                    f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0")?,
-                    f_scale: module.bind(rex::android::Kind::Function, "scale", "(DD)D#4b037871b43a8789")?,
-                    f_is_even: module.bind(rex::android::Kind::Function, "isEven", "(J)Z#bc32822ea79e4da6")?,
-                    f_greet: module.bind(rex::android::Kind::Function, "greet", "(b)S#a3ccacfd4996e9c7")?,
-                    f_maybe_greet: module.bind(rex::android::Kind::Function, "maybeGreet", "(b)S#8de2ab711aea3a91")?,
-                    f_centroid: module.bind(rex::android::Kind::Function, "centroid", "(b)b#863c7cb4b20d2d56")?,
-                    f_describe: module.bind(rex::android::Kind::Function, "describe", "(bb)S#b24db9e46b34ed5a")?,
-                    f_pick: module.bind(rex::android::Kind::Function, "pick", "(I)b#9e323179a0c03ef0")?,
-                    f_double_later: module.bind(rex::android::Kind::Function, "doubleLater", "a(IJ)b#d76d826379d80c2c")?,
-                    f_fail: module.bind(rex::android::Kind::Function, "fail", "a(b)b#857b94a483db6e11")?,
-                    f_hang: module.bind(rex::android::Kind::Function, "hang", "a()b#7f98a274462576e6")?,
-                    f_triple_later: module.bind(rex::android::Kind::Function, "tripleLater", "a(IJ)b#d76d826379d80c2c")?,
-                    f_await_closure: module.bind(rex::android::Kind::Function, "awaitClosure", "a(fIJ)b#d804e365e360ea60")?,
-                    f_relay: module.bind(rex::android::Kind::Function, "relay", "a(fI)b#0d743c7dd87216db")?,
-                    f_on_async: module.bind(rex::android::Kind::Function, "onAsync", "(f)V#d34a829130970432")?,
-                    f_call_async_handler: module.bind(rex::android::Kind::Function, "callAsyncHandler", "a(I)b#7fb46a9b12c041e6")?,
-                    f_await_text: module.bind(rex::android::Kind::Function, "awaitText", "a(fb)b#4b308a8a1269520f")?,
-                    f_text_length: module.bind(rex::android::Kind::Function, "textLength", "(fb)I#46e61b7bda226e4d")?,
-                    f_sum_ints: module.bind(rex::android::Kind::Function, "sumInts", "(N)J#76420a18229d3b70")?,
-                    f_sum_longs: module.bind(rex::android::Kind::Function, "sumLongs", "(G)J#831485a7f107aba8")?,
-                    f_sum_floats: module.bind(rex::android::Kind::Function, "sumFloats", "(R)D#922da48be52e278e")?,
-                    f_sum_doubles: module.bind(rex::android::Kind::Function, "sumDoubles", "(U)D#ce9894e6c42c1c80")?,
-                    f_count_true: module.bind(rex::android::Kind::Function, "countTrue", "(O)I#dc0681bd769dbd6e")?,
-                    f_scale_all: module.bind(rex::android::Kind::Function, "scaleAll", "(bUI)S#a23c74a60be88b54")?,
-                    f_emit_tick: module.bind(rex::android::Kind::Function, "emitTick", "(I)V#a2cf72fd08dcde78")?,
-                    f_echo_tick: module.bind(rex::android::Kind::Function, "echoTick", "(b)b#4bf5430d09d97004")?,
-                    f_thread_name: module.bind(rex::android::Kind::Function, "threadName", "()S#1e5c2dbfbeb5543c")?,
-                    f_clipboard_text: module.bind(rex::android::Kind::Function, "clipboardText", "()S#4bf5bfd10e1dc119")?,
-                    f_checksum: module.bind(rex::android::Kind::Function, "checksum", "(B)J#6ba5b8d00207b1f7")?,
-                    f_reversed_bytes: module.bind(rex::android::Kind::Function, "reversedBytes", "(B)B#c46af9f088492440")?,
-                    f_blob_size: module.bind(rex::android::Kind::Function, "blobSize", "(b)I#8de3cc85cdd9ccea")?,
-                    f_make_blob: module.bind(rex::android::Kind::Function, "makeBlob", "(bI)b#3ad26e15b3eaae89")?,
-                    f_totals: module.bind(rex::android::Kind::Function, "totals", "(b)b#a3d33c7d2d247aac")?,
-                    f_point_count: module.bind(rex::android::Kind::Function, "pointCount", "(bb)S#9048c08916abcb28")?,
-                    f_many_points: module.bind(rex::android::Kind::Function, "manyPoints", "(I)b#baa5e91c0c2649f3")?,
-                    f_on_key: module.bind(rex::android::Kind::Function, "onKey", "(f)V#51ecae147ecb09dd")?,
-                    f_press_key: module.bind(rex::android::Kind::Function, "pressKey", "(I)Z#0d17ad5fb194371a")?,
-                    f_press_key_on_thread: module.bind(rex::android::Kind::Function, "pressKeyOnThread", "(I)S#851c578872df8448")?,
-                    f_forget_key_handler: module.bind(rex::android::Kind::Function, "forgetKeyHandler", "()V#c107dd62c1a8612a")?,
-                    f_on_int: module.bind(rex::android::Kind::Function, "onInt", "(f)V#d69c0c7bcbe9d33e")?,
-                    f_on_primitive: module.bind(rex::android::Kind::Function, "onPrimitive", "(f)V#d69c0c7bcbe9d33e")?,
-                    f_on_action: module.bind(rex::android::Kind::Function, "onAction", "(f)V#e9b42daaf47b0db8")?,
-                    f_on_ready: module.bind(rex::android::Kind::Function, "onReady", "(f)V#cca8643b56d656a2")?,
-                    f_press_primitive: module.bind(rex::android::Kind::Function, "pressPrimitive", "(I)I#82ba1d112ad22fb8")?,
-                    f_primitives: module.bind(rex::android::Kind::Function, "primitives", "(fffff)S#35c4694f4bca7ffe")?,
-                    f_twice: module.bind(rex::android::Kind::Function, "twice", "(fI)I#96d599fe4f282570")?,
-                    f_map_points: module.bind(rex::android::Kind::Function, "mapPoints", "(bf)b#7e076367210fae06")?,
-                    f_each: module.bind(rex::android::Kind::Function, "each", "(bf)I#600c6f67d99d5c8d")?,
-                    f_spread: module.bind(rex::android::Kind::Function, "spread", "(f)S#c24655c0244dabd8")?,
-                    f_map_target: module.bind(rex::android::Kind::Function, "mapTarget", "(bf)b#bfc129ddc98f4110")?,
-                    f_map_bytes: module.bind(rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e")?,
-                    f_fail_now: module.bind(rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd")?,
-                    f_fail_plain: module.bind(rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd")?,
-                    f_make_token: module.bind(rex::android::Kind::Function, "makeToken", "(b)P#25057cb7bbe3e123")?,
-                    f_token_later: module.bind(rex::android::Kind::Function, "tokenLater", "a(b)b#0d32acacf69235d4")?,
-                    f_maybe_token: module.bind(rex::android::Kind::Function, "maybeToken", "(b)P#ab1f1b649382c319")?,
-                    f_token_name: module.bind(rex::android::Kind::Function, "tokenName", "(P)S#179d5aec405f32ad")?,
-                    f_with_token: module.bind(rex::android::Kind::Function, "withToken", "(bf)S#2c38cc6995059d88")?,
-                    f_from_closure: module.bind(rex::android::Kind::Function, "fromClosure", "(f)S#41c74fe837250e1c")?,
-                    f_emit_token: module.bind(rex::android::Kind::Function, "emitToken", "(b)V#9e64626da4582e49")?,
-                    f_hold: module.bind(rex::android::Kind::Function, "hold", "(P)V#6ec831b5309eb5e8")?,
-                    f_held: module.bind(rex::android::Kind::Function, "held", "()P#3c3d80588e004bee")?,
-                    f_describe_object: module.bind(rex::android::Kind::Function, "describeObject", "(P)S#69b97dbb560d5d31")?,
-                    f_block_for: module.bind(rex::android::Kind::Function, "blockFor", "(I)I#82ba1d112ad22fb8")?,
-                    get_counter: module.bind(rex::android::Kind::Getter, "counter", "()I#b6b685a084509a00")?,
-                    set_counter: module.bind(rex::android::Kind::Setter, "counter", "(I)V#a2cf72fd08dcde78")?,
-                    get_title: module.bind(rex::android::Kind::Getter, "title", "()S#1e5c2dbfbeb5543c")?,
-                    get_current_token: module.bind(rex::android::Kind::Getter, "currentToken", "()P#247fcdd8f84a1cc3")?,
-                    set_current_token: module.bind(rex::android::Kind::Setter, "currentToken", "(P)V#cbccae09fa4e112b")?,
+                    f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#25fd7a39db4873e3")?,
+                    f_scale: module.bind(rex::android::Kind::Function, "scale", "(DD)D#dba93b11ebe824ad")?,
+                    f_is_even: module.bind(rex::android::Kind::Function, "isEven", "(J)Z#43343267ee12f90c")?,
+                    f_greet: module.bind(rex::android::Kind::Function, "greet", "(b)S#2123e67055ed68cf")?,
+                    f_maybe_greet: module.bind(rex::android::Kind::Function, "maybeGreet", "(b)S#92dec1841784dc19")?,
+                    f_centroid: module.bind(rex::android::Kind::Function, "centroid", "(b)b#a6b67014694cb71d")?,
+                    f_describe: module.bind(rex::android::Kind::Function, "describe", "(bb)S#073a4066c6012c31")?,
+                    f_pick: module.bind(rex::android::Kind::Function, "pick", "(I)b#6ff06f321bc36d60")?,
+                    f_double_later: module.bind(rex::android::Kind::Function, "doubleLater", "a(IJ)b#0f5887c00943a7ac")?,
+                    f_fail: module.bind(rex::android::Kind::Function, "fail", "a(b)b#64d62127b3a5e938")?,
+                    f_hang: module.bind(rex::android::Kind::Function, "hang", "a()b#28521a4eb0feaa81")?,
+                    f_triple_later: module.bind(rex::android::Kind::Function, "tripleLater", "a(IJ)b#0f5887c00943a7ac")?,
+                    f_await_closure: module.bind(rex::android::Kind::Function, "awaitClosure", "a(fIJ)b#16eeedf22f3a7ded")?,
+                    f_relay: module.bind(rex::android::Kind::Function, "relay", "a(fI)b#285372454cf2eab7")?,
+                    f_on_async: module.bind(rex::android::Kind::Function, "onAsync", "(f)V#1ef1839d292ef36e")?,
+                    f_call_async_handler: module.bind(rex::android::Kind::Function, "callAsyncHandler", "a(I)b#7cf9d0b3c0dfcf78")?,
+                    f_await_text: module.bind(rex::android::Kind::Function, "awaitText", "a(fb)b#8e625d20a1d0d7b0")?,
+                    f_text_length: module.bind(rex::android::Kind::Function, "textLength", "(fb)I#428bee70ca56e2ed")?,
+                    f_sum_ints: module.bind(rex::android::Kind::Function, "sumInts", "(N)J#fb9bcb7fc45a2368")?,
+                    f_sum_longs: module.bind(rex::android::Kind::Function, "sumLongs", "(G)J#f556b8635cd6910d")?,
+                    f_sum_floats: module.bind(rex::android::Kind::Function, "sumFloats", "(R)D#59ecbe518799df5e")?,
+                    f_sum_doubles: module.bind(rex::android::Kind::Function, "sumDoubles", "(U)D#ef1d8e84211bfe5b")?,
+                    f_count_true: module.bind(rex::android::Kind::Function, "countTrue", "(O)I#ae84d6bae919dbc5")?,
+                    f_scale_all: module.bind(rex::android::Kind::Function, "scaleAll", "(bUI)S#a28152640c7e1857")?,
+                    f_emit_tick: module.bind(rex::android::Kind::Function, "emitTick", "(I)V#c8cab405413aad82")?,
+                    f_echo_tick: module.bind(rex::android::Kind::Function, "echoTick", "(b)b#bf64251f2a0ff3bd")?,
+                    f_thread_name: module.bind(rex::android::Kind::Function, "threadName", "()S#204ba11d407bb18c")?,
+                    f_clipboard_text: module.bind(rex::android::Kind::Function, "clipboardText", "()S#5c3477b4922ef329")?,
+                    f_checksum: module.bind(rex::android::Kind::Function, "checksum", "(B)J#cf15c40f14919e57")?,
+                    f_reversed_bytes: module.bind(rex::android::Kind::Function, "reversedBytes", "(B)B#e21a5c116e1e13e5")?,
+                    f_blob_size: module.bind(rex::android::Kind::Function, "blobSize", "(b)I#37b70b19204b498b")?,
+                    f_make_blob: module.bind(rex::android::Kind::Function, "makeBlob", "(bI)b#007f75c7cac16876")?,
+                    f_totals: module.bind(rex::android::Kind::Function, "totals", "(b)b#d0585c9df219f6c1")?,
+                    f_point_count: module.bind(rex::android::Kind::Function, "pointCount", "(bb)S#f55a419fd43c963a")?,
+                    f_many_points: module.bind(rex::android::Kind::Function, "manyPoints", "(I)b#e17df390862cdf8e")?,
+                    f_on_key: module.bind(rex::android::Kind::Function, "onKey", "(f)V#e920edb5ced5b7a6")?,
+                    f_press_key: module.bind(rex::android::Kind::Function, "pressKey", "(I)Z#0fc25e8df1617d55")?,
+                    f_press_key_on_thread: module.bind(rex::android::Kind::Function, "pressKeyOnThread", "(I)S#6ca0c288db2f2f80")?,
+                    f_forget_key_handler: module.bind(rex::android::Kind::Function, "forgetKeyHandler", "()V#cbb5c99de7cd13d6")?,
+                    f_on_int: module.bind(rex::android::Kind::Function, "onInt", "(f)V#fcbf4f48fd8d8502")?,
+                    f_on_primitive: module.bind(rex::android::Kind::Function, "onPrimitive", "(f)V#fcbf4f48fd8d8502")?,
+                    f_on_action: module.bind(rex::android::Kind::Function, "onAction", "(f)V#08363f264366861b")?,
+                    f_on_ready: module.bind(rex::android::Kind::Function, "onReady", "(f)V#9815c15d7b11f80a")?,
+                    f_press_primitive: module.bind(rex::android::Kind::Function, "pressPrimitive", "(I)I#8c5845ef0b64766d")?,
+                    f_primitives: module.bind(rex::android::Kind::Function, "primitives", "(fffff)S#f5a9bae42d77f1a1")?,
+                    f_twice: module.bind(rex::android::Kind::Function, "twice", "(fI)I#5668fd2ffd0cca63")?,
+                    f_map_points: module.bind(rex::android::Kind::Function, "mapPoints", "(bf)b#c119ab1dc61ebb91")?,
+                    f_each: module.bind(rex::android::Kind::Function, "each", "(bf)I#acc93169fcf8773c")?,
+                    f_spread: module.bind(rex::android::Kind::Function, "spread", "(f)S#135e5af055f75c79")?,
+                    f_map_target: module.bind(rex::android::Kind::Function, "mapTarget", "(bf)b#f183717d90cad1b1")?,
+                    f_map_bytes: module.bind(rex::android::Kind::Function, "mapBytes", "(Bf)B#f5dae356ee1c3b39")?,
+                    f_fail_now: module.bind(rex::android::Kind::Function, "failNow", "(b)I#eff7853ee6a2b5e0")?,
+                    f_fail_plain: module.bind(rex::android::Kind::Function, "failPlain", "(b)I#eff7853ee6a2b5e0")?,
+                    f_make_token: module.bind(rex::android::Kind::Function, "makeToken", "(b)P#8f25183eaf5bf7ef")?,
+                    f_token_later: module.bind(rex::android::Kind::Function, "tokenLater", "a(b)b#7ab284272ef4dcb7")?,
+                    f_maybe_token: module.bind(rex::android::Kind::Function, "maybeToken", "(b)P#a0e821151fb0233b")?,
+                    f_token_name: module.bind(rex::android::Kind::Function, "tokenName", "(P)S#0ba371ebbb44c45a")?,
+                    f_with_token: module.bind(rex::android::Kind::Function, "withToken", "(bf)S#1218740a3c5faab5")?,
+                    f_from_closure: module.bind(rex::android::Kind::Function, "fromClosure", "(f)S#93037f78617605fa")?,
+                    f_emit_token: module.bind(rex::android::Kind::Function, "emitToken", "(b)V#72cd3d4469fe65b1")?,
+                    f_hold: module.bind(rex::android::Kind::Function, "hold", "(P)V#d476bee3c4eade04")?,
+                    f_held: module.bind(rex::android::Kind::Function, "held", "()P#fc4e66cd7eb0f9ab")?,
+                    f_describe_object: module.bind(rex::android::Kind::Function, "describeObject", "(P)S#3fd9a5d6cd1003fd")?,
+                    f_block_for: module.bind(rex::android::Kind::Function, "blockFor", "(I)I#8c5845ef0b64766d")?,
+                    get_counter: module.bind(rex::android::Kind::Getter, "counter", "()I#15e78c52179a5869")?,
+                    set_counter: module.bind(rex::android::Kind::Setter, "counter", "(I)V#c8cab405413aad82")?,
+                    get_title: module.bind(rex::android::Kind::Getter, "title", "()S#204ba11d407bb18c")?,
+                    get_current_token: module.bind(rex::android::Kind::Getter, "currentToken", "()P#fc4e66cd7eb0f9ab")?,
+                    set_current_token: module.bind(rex::android::Kind::Setter, "currentToken", "(P)V#d476bee3c4eade04")?,
                     module,
                 },
             })
@@ -2959,7 +2959,7 @@ impl RexTest {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_tick<F: Fn(rex::Result<Tick>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<Tick, F>("tick", "209b22071e999b1c", handler);
+            return self.inner.module.subscribe::<Tick, F>("tick", "f95dbbfdb16c7da1", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_tick.subscribe(handler));
@@ -2970,7 +2970,7 @@ impl RexTest {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_token<F: Fn(rex::Result<rex::SharedRef>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<rex::SharedRef, F>("token", "3bbd0fc056ca1487", handler);
+            return self.inner.module.subscribe::<rex::SharedRef, F>("token", "89e9c01960f4c582", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_token.subscribe(handler));

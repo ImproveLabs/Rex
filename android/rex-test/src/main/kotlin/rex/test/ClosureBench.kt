@@ -3,19 +3,19 @@ package rex.test
 import dev.improve.rex.RexHost
 
 /**
- * Kotlin calling a Rust closure through what a module holds: a lambda `(Int) -> Int` (boxed, the generic path),
- * a record in with a Boolean out, `(KeyEvent) -> Boolean`, and the primitive `fun interface`s `IntToInt`, `Action`
- * (nothing in or out) and `Ready` (a `Boolean` out), the slot path with nothing boxed; next to the floor, a static
- * native method `(I)I` into the same Rust library. Arguments start at 4096, outside the JVM's cache of small
- * `Integer`s, so a boxing path allocates on every call.
+ * Kotlin calling a Rust closure through the generated closure `fun interface`s a module holds: `onInt`'s and
+ * `onPrimitive`'s `(Int) -> Int` (two handlers of one type), `onAction`'s `() -> Unit` and `onReady`'s
+ * `() -> Boolean`, the slot path with nothing boxed; a record in with a Boolean out, `onKey`'s `(KeyEvent) -> Boolean`,
+ * the boxed path; next to the floor, a static native method `(I)I` into the same Rust library. Arguments start at
+ * 4096, outside the JVM's cache of small `Integer`s, so a boxing path allocates on every call.
  */
 object ClosureBench {
   class Handlers(
-    val key: (KeyEvent) -> Boolean,
-    val int: (Int) -> Int,
-    val primitive: IntToInt,
-    val action: Action,
-    val ready: Ready,
+    val key: RexTestOnKeyHandler,
+    val int: RexTestOnIntHandler,
+    val primitive: RexTestOnIntHandler,
+    val action: RexTestOnActionHandler,
+    val ready: RexTestOnReadyHandler,
   )
 
   fun install(host: RexHost): Handlers {
@@ -31,8 +31,8 @@ object ClosureBench {
   }
 
   /**
-   * Runs [iterations] calls of kind 0 (int lambda), 1 (key), 2 (raw native floor), 3 (`IntToInt`), 4 (`Action`) or
-   * 5 (`Ready`).
+   * Runs [iterations] calls of kind 0 (`onInt`), 1 (`onKey`), 2 (raw native floor), 3 (`onPrimitive`), 4
+   * (`onAction`) or 5 (`onReady`).
    */
   fun loop(handlers: Handlers, kind: Int, iterations: Int): Long {
     var sink = 0L
@@ -40,9 +40,9 @@ object ClosureBench {
     when (kind) {
       0 -> for (i in 0 until iterations) sink += handlers.int(4096 + i)
       1 -> for (i in 0 until iterations) if (handlers.key(event)) sink++
-      3 -> for (i in 0 until iterations) sink += handlers.primitive.invoke(4096 + i)
-      4 -> for (i in 0 until iterations) handlers.action.run()
-      5 -> for (i in 0 until iterations) if (handlers.ready.ready()) sink++
+      3 -> for (i in 0 until iterations) sink += handlers.primitive(4096 + i)
+      4 -> for (i in 0 until iterations) handlers.action()
+      5 -> for (i in 0 until iterations) if (handlers.ready()) sink++
       else -> for (i in 0 until iterations) sink += RustKit.rawEcho(4096 + i)
     }
     return sink
@@ -50,8 +50,8 @@ object ClosureBench {
 
   fun run(handlers: Handlers, iterations: Int): String {
     val names = listOf(
-      "int (Int)->Int", "key (KeyEvent)->Boolean", "floor static native (I)I", "primitive IntToInt",
-      "primitive Action ()->Unit", "primitive Ready ()->Boolean",
+      "int (Int)->Int", "key (KeyEvent)->Boolean", "floor static native (I)I", "primitive (Int)->Int",
+      "primitive ()->Unit", "primitive ()->Boolean",
     )
     return names.indices.joinToString(" ") { kind ->
       loop(handlers, kind, iterations / 10) // warm up

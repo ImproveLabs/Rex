@@ -7,6 +7,8 @@ plugins {
   id("org.jetbrains.kotlin.android")
 }
 
+val rustDir = rootProject.layout.projectDirectory.dir("../rust")
+
 android {
   namespace = "dev.improve.rex.extra"
   compileSdk = 36
@@ -18,9 +20,10 @@ android {
   sourceSets {
     named("main") {
       kotlin.directories += rootProject.layout.projectDirectory.dir("rex-test-extra/src/main/kotlin").asFile.path
-      kotlin.directories += rootProject.layout.projectDirectory.dir("rex-test-extra/src/spec/kotlin").asFile.path
-      // The hand-written Specs (REX.md, Appendix A), until rex-codegen generates them.
-      kotlin.directories += "src/spec/kotlin"
+      // rex-codegen's Specs for both (from rex-android-mocks), and the shared types (from rex-shared-types).
+      kotlin.directories += rustDir.dir("rex-android-mocks/generated/kotlin/rex/extra").asFile.path
+      kotlin.directories += rustDir.dir("rex-android-mocks/generated/kotlin/dev/improve/rex/extra").asFile.path
+      kotlin.directories += rustDir.dir("rex-shared-types/generated/kotlin").asFile.path
     }
   }
 }

@@ -100,7 +100,7 @@ rex::on_android! {
         impl Adder {
             /// What every member was generated against: (kind, name, `shape#fingerprint`).
             pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-                (rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0"),
+                (rex::android::Kind::Function, "add", "(II)I#25fd7a39db4873e3"),
             ];
 
             /// What every event payload was generated against: (event, fingerprint).
@@ -123,7 +123,7 @@ rex::on_android! {
                 let module = host.module(name)?;
                 Ok(Adder {
                     inner: AdderInner {
-                        f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0")?,
+                        f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#25fd7a39db4873e3")?,
                         module,
                     },
                 })

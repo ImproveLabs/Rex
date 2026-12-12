@@ -6,7 +6,7 @@ import dev.improve.rex.RexHost
  * Two-level re-entrancy started by Kotlin, as a key event reaches a Rust key handler: Kotlin calls the Rust closure
  * the module stored; inside it Rust calls a `@Rex` member; that member, on the same thread, makes Kotlin call the
  * same closure again; then both return. Once with a plain closure (`(KeyEvent) -> Boolean`) and once with a primitive
- * `fun interface` (`IntToInt`, called with nothing boxed). The Rust half is `installReentrant` in the test kit.
+ * `fun interface` (`onPrimitive`'s `(Int) -> Int`, called with nothing boxed). The Rust half is `installReentrant` in the test kit.
  */
 object Reentrancy {
   /**

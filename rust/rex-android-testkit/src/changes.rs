@@ -1,14 +1,15 @@
-//! A type that Rust declares and the Kotlin `Changes` module uses. The build script writes its Kotlin
-//! (`android/rex-test/src/main/kotlin/rex/test/Changes.kt`) and its Rust codec (`changes_rex.rs`) from this file
-//! (`rex_codegen::sync_kotlin_types`), and the generated bindings use it as it is. JavaScript can't tell its cases
-//! apart (two with the same fields, two carrying an `i32` or the same record, an optional single value), so its Kotlin is a
-//! `@RexUnion`, and the members and event that use it are `@RustOnly`.
+//! Types that Rust declares and the Kotlin `Changes` module uses. Their Kotlin is rex-codegen's, from
+//! rex-android-mocks' declarations of the same types (`rust/rex-android-mocks/generated/kotlin/rex/test/Types.kt`);
+//! the build script writes their Rust codec (`changes_rex.rs`) from this file, and the generated bindings use them as
+//! they are. JavaScript can't tell their cases apart (two with the same fields, two carrying an `i32` or the same
+//! record, an optional single value), so their Kotlin is a `@RexUnion`, and the members and event that use them are
+//! `@RustOnly`.
 
 use rex_shared_types::types::{Anchor, Placement};
 use std::collections::HashMap;
 
 /// What happened to a window. Its doc comments carry over into the Kotlin.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Union)]
 pub enum Change {
     /// A window opened.
     Opened {
@@ -50,13 +51,13 @@ pub enum Change {
 }
 
 /// A window's identity, which two cases of `Change` carry.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct WindowId {
     pub value: i32,
 }
 
 /// An answer: a union that `Change` and `Prompt` hold.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Union)]
 pub enum Consent {
     Granted,
     Denied { reason: String, retry: bool },
@@ -64,7 +65,7 @@ pub enum Consent {
 }
 
 /// A question and the answer so far: a record holding a union, optional or not.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct Prompt {
     pub question: String,
     pub consent: Consent,
@@ -73,7 +74,7 @@ pub struct Prompt {
 }
 
 /// Unsigned integers, which Kotlin and JavaScript hold in an `Int` (`u8`, `u16`) or a `Long` (`u32`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct Sizes {
     pub small: u8,
     pub medium: u16,

@@ -5,8 +5,17 @@ plugins {
 }
 
 sourceSets {
-  // src/spec/kotlin: the hand-written Specs (REX.md, Appendix A), until rex-codegen generates them.
-  main { java.setSrcDirs(listOf("src/main/kotlin", "src/spec/kotlin")) }
+  // The rex.extra Specs rex-codegen generates from rex-android-mocks' declarations, and the shared types it
+  // generates from rex-shared-types'.
+  main {
+    java.setSrcDirs(
+      listOf(
+        "src/main/kotlin",
+        "../../rust/rex-android-mocks/generated/kotlin/rex/extra",
+        "../../rust/rex-shared-types/generated/kotlin",
+      ),
+    )
+  }
 }
 
 dependencies {

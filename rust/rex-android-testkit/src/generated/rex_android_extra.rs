@@ -85,16 +85,16 @@ rex::kotlin_native! {
     impl ActivityServices {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "activities", "()b#7532dd20ea550a9e"),
-            (rex::android::Kind::Function, "describe", "(b)S#8160df788d4199ba"),
-            (rex::android::Kind::Function, "environment", "()S#1e5c2dbfbeb5543c"),
-            (rex::android::Kind::Function, "front", "()S#1e5c2dbfbeb5543c"),
-            (rex::android::Kind::Function, "reactPackage", "()S#1e5c2dbfbeb5543c"),
+            (rex::android::Kind::Function, "activities", "()b#126ed4e70791823a"),
+            (rex::android::Kind::Function, "describe", "(b)S#403254f590af7b23"),
+            (rex::android::Kind::Function, "environment", "()S#204ba11d407bb18c"),
+            (rex::android::Kind::Function, "front", "()S#204ba11d407bb18c"),
+            (rex::android::Kind::Function, "reactPackage", "()S#204ba11d407bb18c"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
         pub const EVENTS: &'static [(&'static str, &'static str)] = &[
-            ("activityChange", "2f5e04b81f64694d"),
+            ("activityChange", "83138330236499ec"),
         ];
 
         /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
@@ -113,11 +113,11 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(ActivityServices {
                 inner: ActivityServicesInner {
-                    f_activities: module.bind(rex::android::Kind::Function, "activities", "()b#7532dd20ea550a9e")?,
-                    f_describe: module.bind(rex::android::Kind::Function, "describe", "(b)S#8160df788d4199ba")?,
-                    f_environment: module.bind(rex::android::Kind::Function, "environment", "()S#1e5c2dbfbeb5543c")?,
-                    f_front: module.bind(rex::android::Kind::Function, "front", "()S#1e5c2dbfbeb5543c")?,
-                    f_react_package: module.bind(rex::android::Kind::Function, "reactPackage", "()S#1e5c2dbfbeb5543c")?,
+                    f_activities: module.bind(rex::android::Kind::Function, "activities", "()b#126ed4e70791823a")?,
+                    f_describe: module.bind(rex::android::Kind::Function, "describe", "(b)S#403254f590af7b23")?,
+                    f_environment: module.bind(rex::android::Kind::Function, "environment", "()S#204ba11d407bb18c")?,
+                    f_front: module.bind(rex::android::Kind::Function, "front", "()S#204ba11d407bb18c")?,
+                    f_react_package: module.bind(rex::android::Kind::Function, "reactPackage", "()S#204ba11d407bb18c")?,
                     module,
                 },
             })
@@ -274,7 +274,7 @@ impl ActivityServices {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_activity_change<F: Fn(rex::Result<ActivityChange>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<ActivityChange, F>("activityChange", "2f5e04b81f64694d", handler);
+            return self.inner.module.subscribe::<ActivityChange, F>("activityChange", "83138330236499ec", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_activity_change.subscribe(handler));
@@ -312,8 +312,8 @@ rex::kotlin_native! {
     impl Clipboard {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "write", "(b)V#9e64626da4582e49"),
-            (rex::android::Kind::Function, "read", "()S#1e5c2dbfbeb5543c"),
+            (rex::android::Kind::Function, "write", "(b)V#72cd3d4469fe65b1"),
+            (rex::android::Kind::Function, "read", "()S#204ba11d407bb18c"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -336,8 +336,8 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Clipboard {
                 inner: ClipboardInner {
-                    f_write: module.bind(rex::android::Kind::Function, "write", "(b)V#9e64626da4582e49")?,
-                    f_read: module.bind(rex::android::Kind::Function, "read", "()S#1e5c2dbfbeb5543c")?,
+                    f_write: module.bind(rex::android::Kind::Function, "write", "(b)V#72cd3d4469fe65b1")?,
+                    f_read: module.bind(rex::android::Kind::Function, "read", "()S#204ba11d407bb18c")?,
                     module,
                 },
             })
@@ -440,8 +440,8 @@ rex::kotlin_native! {
     impl Placements {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb"),
-            (rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25"),
+            (rex::android::Kind::Function, "nudge", "(bD)b#d376cd02a77cab3d"),
+            (rex::android::Kind::Function, "anchors", "()b#067ff5d4e4df8738"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -464,8 +464,8 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Placements {
                 inner: PlacementsInner {
-                    f_nudge: module.bind(rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb")?,
-                    f_anchors: module.bind(rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25")?,
+                    f_nudge: module.bind(rex::android::Kind::Function, "nudge", "(bD)b#d376cd02a77cab3d")?,
+                    f_anchors: module.bind(rex::android::Kind::Function, "anchors", "()b#067ff5d4e4df8738")?,
                     module,
                 },
             })
@@ -568,8 +568,8 @@ rex::kotlin_native! {
     impl Uptime {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "uptimeMillis", "()J#f6d0ea7c36c2ddce"),
-            (rex::android::Kind::Function, "length", "(b)D#4ff3a46f522e6057"),
+            (rex::android::Kind::Function, "uptimeMillis", "()J#15f1a05217a2ceea"),
+            (rex::android::Kind::Function, "length", "(b)D#83a5fe7280406087"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -592,8 +592,8 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Uptime {
                 inner: UptimeInner {
-                    f_uptime_millis: module.bind(rex::android::Kind::Function, "uptimeMillis", "()J#f6d0ea7c36c2ddce")?,
-                    f_length: module.bind(rex::android::Kind::Function, "length", "(b)D#4ff3a46f522e6057")?,
+                    f_uptime_millis: module.bind(rex::android::Kind::Function, "uptimeMillis", "()J#15f1a05217a2ceea")?,
+                    f_length: module.bind(rex::android::Kind::Function, "length", "(b)D#83a5fe7280406087")?,
                     module,
                 },
             })

@@ -25,7 +25,7 @@
             "rex": {
               "shape": "(b)V",
               "signature": "(String)->Unit",
-              "fingerprint": "9e64626da4582e49"
+              "fingerprint": "72cd3d4469fe65b1"
             }
           },
           {
@@ -40,7 +40,7 @@
             "rex": {
               "shape": "()S",
               "signature": "()->String",
-              "fingerprint": "1e5c2dbfbeb5543c"
+              "fingerprint": "204ba11d407bb18c"
             }
           }
         ],
@@ -81,7 +81,7 @@
             "rex": {
               "shape": "(bD)b",
               "signature": "(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})},Double)->Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
-              "fingerprint": "1e18e3af938b23cb"
+              "fingerprint": "d376cd02a77cab3d"
             }
           },
           {
@@ -100,7 +100,7 @@
             "rex": {
               "shape": "()b",
               "signature": "()->List<Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})>",
-              "fingerprint": "381ad7520f413c25"
+              "fingerprint": "067ff5d4e4df8738"
             }
           }
         ],
@@ -139,7 +139,7 @@
             "rex": {
               "shape": "(II)I",
               "signature": "(Int,Int)->Int",
-              "fingerprint": "52b26b5978e441b0"
+              "fingerprint": "25fd7a39db4873e3"
             }
           }
         ],
@@ -162,7 +162,7 @@
             "rex": {
               "shape": "()X",
               "signature": "()->RexBuffer",
-              "fingerprint": "6868b10082375f77"
+              "fingerprint": "2883a5e18b32eda7"
             }
           },
           {
@@ -181,7 +181,7 @@
             "rex": {
               "shape": "(I)V",
               "signature": "(Int)->Unit",
-              "fingerprint": "a2cf72fd08dcde78"
+              "fingerprint": "c8cab405413aad82"
             }
           },
           {
@@ -196,7 +196,7 @@
             "rex": {
               "shape": "()J",
               "signature": "()->Long",
-              "fingerprint": "f6d0ea7c36c2ddce"
+              "fingerprint": "15f1a05217a2ceea"
             }
           },
           {
@@ -207,7 +207,7 @@
             "rex": {
               "shape": "()V",
               "signature": "()->Unit",
-              "fingerprint": "c107dd62c1a8612a"
+              "fingerprint": "cbb5c99de7cd13d6"
             }
           },
           {
@@ -222,7 +222,7 @@
             "rex": {
               "shape": "()I",
               "signature": "()->Int",
-              "fingerprint": "b6b685a084509a00"
+              "fingerprint": "15e78c52179a5869"
             }
           },
           {
@@ -237,7 +237,7 @@
             "rex": {
               "shape": "()I",
               "signature": "()->Int",
-              "fingerprint": "b6b685a084509a00"
+              "fingerprint": "15e78c52179a5869"
             }
           },
           {
@@ -252,7 +252,7 @@
             "rex": {
               "shape": "()S",
               "signature": "()->String",
-              "fingerprint": "1e5c2dbfbeb5543c"
+              "fingerprint": "204ba11d407bb18c"
             }
           },
           {
@@ -287,7 +287,7 @@
             "rex": {
               "shape": "(XII)X",
               "signature": "(RexBuffer,Int,Int)->RexBuffer",
-              "fingerprint": "19a6bca9a01087a6"
+              "fingerprint": "83a9e94a7e579829"
             }
           },
           {
@@ -316,7 +316,7 @@
             "rex": {
               "shape": "(XI)J",
               "signature": "(RexBuffer,Int)->Long",
-              "fingerprint": "98ce5e99fbcfd249"
+              "fingerprint": "cfaf9874f07ca442"
             }
           },
           {
@@ -331,7 +331,7 @@
             "rex": {
               "shape": "()J",
               "signature": "()->Long",
-              "fingerprint": "f6d0ea7c36c2ddce"
+              "fingerprint": "15f1a05217a2ceea"
             }
           },
           {
@@ -352,7 +352,7 @@
             "rex": {
               "shape": "(X)X",
               "signature": "(RexBuffer)->RexBuffer",
-              "fingerprint": "24ab102cfcacafc8"
+              "fingerprint": "f9e1829b6751854d"
             }
           },
           {
@@ -383,7 +383,7 @@
             "rex": {
               "shape": "(B)B",
               "signature": "(ByteArray)->ByteArray",
-              "fingerprint": "c46af9f088492440"
+              "fingerprint": "e21a5c116e1e13e5"
             }
           },
           {
@@ -401,7 +401,7 @@
             "rex": {
               "shape": "(X)V",
               "signature": "(RexBuffer)->Unit",
-              "fingerprint": "f8f9709f33899b27"
+              "fingerprint": "e8c0ff3cb399d5cc"
             }
           },
           {
@@ -423,7 +423,7 @@
             "rex": {
               "shape": "a(X)b",
               "signature": "async (RexBuffer)->Int",
-              "fingerprint": "48df034224200e1d"
+              "fingerprint": "806308002ad2acb3"
             }
           },
           {
@@ -442,7 +442,7 @@
             "rex": {
               "shape": "(I)V",
               "signature": "(Int)->Unit",
-              "fingerprint": "a2cf72fd08dcde78"
+              "fingerprint": "c8cab405413aad82"
             }
           },
           {
@@ -480,7 +480,7 @@
             "rex": {
               "shape": "(BI)B",
               "signature": "(ByteArray,Int)->ByteArray",
-              "fingerprint": "d25d07699670069a"
+              "fingerprint": "9061f9459e0f505b"
             }
           },
           {
@@ -491,7 +491,7 @@
             "rex": {
               "shape": "()V",
               "signature": "()->Unit",
-              "fingerprint": "c107dd62c1a8612a"
+              "fingerprint": "cbb5c99de7cd13d6"
             }
           },
           {
@@ -505,7 +505,7 @@
             "rex": {
               "shape": "()X",
               "signature": "()->RexBuffer",
-              "fingerprint": "6868b10082375f77"
+              "fingerprint": "2883a5e18b32eda7"
             }
           },
           {
@@ -519,7 +519,7 @@
             "rex": {
               "shape": "a()b",
               "signature": "async ()->RexBuffer",
-              "fingerprint": "25580cf16a0a65ea"
+              "fingerprint": "975e93dd19a5f33f"
             }
           },
           {
@@ -533,7 +533,7 @@
             "rex": {
               "shape": "a()b",
               "signature": "async ()->RexBuffer",
-              "fingerprint": "25580cf16a0a65ea"
+              "fingerprint": "975e93dd19a5f33f"
             }
           },
           {
@@ -547,7 +547,7 @@
             "rex": {
               "shape": "a()b",
               "signature": "async ()->RexBuffer",
-              "fingerprint": "25580cf16a0a65ea"
+              "fingerprint": "975e93dd19a5f33f"
             }
           },
           {
@@ -558,7 +558,7 @@
             "rex": {
               "shape": "()V",
               "signature": "()->Unit",
-              "fingerprint": "c107dd62c1a8612a"
+              "fingerprint": "cbb5c99de7cd13d6"
             }
           },
           {
@@ -573,7 +573,7 @@
             "rex": {
               "shape": "()Z",
               "signature": "()->Boolean",
-              "fingerprint": "52a533aeba98addc"
+              "fingerprint": "1dc38455397a9071"
             }
           },
           {
@@ -595,7 +595,7 @@
             "rex": {
               "shape": "(X)S",
               "signature": "(RexBuffer)->String",
-              "fingerprint": "745bf24eda2c0ecb"
+              "fingerprint": "a087d4e008400262"
             }
           },
           {
@@ -617,7 +617,7 @@
             "rex": {
               "shape": "(X)S",
               "signature": "(RexBuffer)->String",
-              "fingerprint": "745bf24eda2c0ecb"
+              "fingerprint": "a087d4e008400262"
             }
           },
           {
@@ -639,7 +639,7 @@
             "rex": {
               "shape": "(X)S",
               "signature": "(RexBuffer)->String",
-              "fingerprint": "745bf24eda2c0ecb"
+              "fingerprint": "a087d4e008400262"
             }
           }
         ],
@@ -673,7 +673,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)",
-              "fingerprint": "c435253e1edc2796"
+              "fingerprint": "902516fc0090c999"
             }
           },
           {
@@ -717,7 +717,7 @@
             "rex": {
               "shape": "(bf)b",
               "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag),fn(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)",
-              "fingerprint": "d7b39626ed268872"
+              "fingerprint": "503666fddcf770c7"
             }
           },
           {
@@ -737,7 +737,7 @@
             "rex": {
               "shape": "(b)V",
               "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Unit",
-              "fingerprint": "1a92b7abd7619df9"
+              "fingerprint": "37f9863f8f38fd22"
             }
           },
           {
@@ -761,8 +761,8 @@
             },
             "rex": {
               "shape": "(b)b",
-              "signature": "(Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|Away:tag))->Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|Away:tag)",
-              "fingerprint": "9773b8b85c25fe08"
+              "signature": "(Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|away:tag))->Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|away:tag)",
+              "fingerprint": "a04397ce1dc42c8d"
             }
           },
           {
@@ -787,7 +787,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})})->Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
-              "fingerprint": "68c8e3d860c253d8"
+              "fingerprint": "64e24a0c7bcff1ad"
             }
           },
           {
@@ -831,7 +831,7 @@
             "rex": {
               "shape": "(bf)b",
               "signature": "(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})},fn(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})})->Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}))->Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
-              "fingerprint": "2b902b4decf11103"
+              "fingerprint": "b56437147a3ab85c"
             }
           },
           {
@@ -856,7 +856,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>})->Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>}",
-              "fingerprint": "3321343c41f3920c"
+              "fingerprint": "1d09dce4cbf5367b"
             }
           },
           {
@@ -872,7 +872,7 @@
             "rex": {
               "shape": "()b",
               "signature": "()->Sizes{small:Int,medium:Int,large:Long,maybe:Int?,many:List<Long>,named:Map<String,Int>}",
-              "fingerprint": "58a8afe15348555f"
+              "fingerprint": "fb335be119dca14e"
             }
           },
           {
@@ -887,7 +887,7 @@
             "rex": {
               "shape": "()I",
               "signature": "()->Int",
-              "fingerprint": "b6b685a084509a00"
+              "fingerprint": "15e78c52179a5869"
             }
           }
         ],
@@ -907,12 +907,12 @@
               "getter": {
                 "shape": "()b",
                 "signature": "()->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)?",
-                "fingerprint": "1ebc4da24059859a"
+                "fingerprint": "6fd4410d95e8ffee"
               },
               "setter": {
                 "shape": "(b)V",
                 "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)?)->Unit",
-                "fingerprint": "08e26a7b3f9020e0"
+                "fingerprint": "c4de66d41c700f7b"
               }
             }
           }
@@ -929,7 +929,7 @@
             "rex": {
               "shape": "",
               "signature": "Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)",
-              "fingerprint": "122d7ffe1eef26b0"
+              "fingerprint": "b2e64399cff8e0d1"
             }
           },
           {
@@ -943,7 +943,7 @@
             "rex": {
               "shape": "",
               "signature": "Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
-              "fingerprint": "f25c57999a0cc725"
+              "fingerprint": "4a83dc0853885ab7"
             }
           }
         ]
@@ -980,7 +980,7 @@
             "rex": {
               "shape": "(II)I",
               "signature": "(Int,Int)->Int",
-              "fingerprint": "52b26b5978e441b0"
+              "fingerprint": "25fd7a39db4873e3"
             }
           },
           {
@@ -1010,7 +1010,7 @@
             "rex": {
               "shape": "(DD)D",
               "signature": "(Double,Double)->Double",
-              "fingerprint": "4b037871b43a8789"
+              "fingerprint": "dba93b11ebe824ad"
             }
           },
           {
@@ -1033,7 +1033,7 @@
             "rex": {
               "shape": "(J)Z",
               "signature": "(Long)->Boolean",
-              "fingerprint": "bc32822ea79e4da6"
+              "fingerprint": "43343267ee12f90c"
             }
           },
           {
@@ -1056,7 +1056,7 @@
             "rex": {
               "shape": "(b)S",
               "signature": "(String)->String",
-              "fingerprint": "a3ccacfd4996e9c7"
+              "fingerprint": "2123e67055ed68cf"
             }
           },
           {
@@ -1085,7 +1085,7 @@
             "rex": {
               "shape": "(b)S",
               "signature": "(String?)->String?",
-              "fingerprint": "8de2ab711aea3a91"
+              "fingerprint": "92dec1841784dc19"
             }
           },
           {
@@ -1113,7 +1113,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(List<Point{x:Double,y:Double}>)->Point{x:Double,y:Double}",
-              "fingerprint": "863c7cb4b20d2d56"
+              "fingerprint": "a6b67014694cb71d"
             }
           },
           {
@@ -1145,7 +1145,7 @@
             "rex": {
               "shape": "(bb)S",
               "signature": "(Mode{fast|slow},Target(Index:Int|At:At{x:Double,y:Double}|none:tag))->String",
-              "fingerprint": "b24db9e46b34ed5a"
+              "fingerprint": "073a4066c6012c31"
             }
           },
           {
@@ -1169,7 +1169,7 @@
             "rex": {
               "shape": "(I)b",
               "signature": "(Int)->Target(Index:Int|At:At{x:Double,y:Double}|none:tag)",
-              "fingerprint": "9e323179a0c03ef0"
+              "fingerprint": "6ff06f321bc36d60"
             }
           },
           {
@@ -1199,7 +1199,7 @@
             "rex": {
               "shape": "a(IJ)b",
               "signature": "async (Int,Long)->Int",
-              "fingerprint": "d76d826379d80c2c"
+              "fingerprint": "0f5887c00943a7ac"
             }
           },
           {
@@ -1222,7 +1222,7 @@
             "rex": {
               "shape": "a(b)b",
               "signature": "async (String)->Int",
-              "fingerprint": "857b94a483db6e11"
+              "fingerprint": "64d62127b3a5e938"
             }
           },
           {
@@ -1237,7 +1237,7 @@
             "rex": {
               "shape": "a()b",
               "signature": "async ()->Int",
-              "fingerprint": "7f98a274462576e6"
+              "fingerprint": "28521a4eb0feaa81"
             }
           },
           {
@@ -1267,7 +1267,7 @@
             "rex": {
               "shape": "a(IJ)b",
               "signature": "async (Int,Long)->Int",
-              "fingerprint": "d76d826379d80c2c"
+              "fingerprint": "0f5887c00943a7ac"
             }
           },
           {
@@ -1314,7 +1314,7 @@
             "rex": {
               "shape": "a(fIJ)b",
               "signature": "async (suspend fn(Int)->Int,Int,Long)->String",
-              "fingerprint": "d804e365e360ea60"
+              "fingerprint": "16eeedf22f3a7ded"
             }
           },
           {
@@ -1326,7 +1326,7 @@
                 "name": "f",
                 "type": {
                   "kind": "function",
-                  "suspend": false,
+                  "suspend": true,
                   "parameters": [
                     {
                       "kind": "primitive",
@@ -1334,11 +1334,8 @@
                     }
                   ],
                   "returns": {
-                    "kind": "promise",
-                    "wrapped": {
-                      "kind": "primitive",
-                      "name": "Int"
-                    }
+                    "kind": "primitive",
+                    "name": "Int"
                   }
                 }
               },
@@ -1356,8 +1353,8 @@
             },
             "rex": {
               "shape": "a(fI)b",
-              "signature": "async (fn(Int)->Promise<Int>,Int)->Int",
-              "fingerprint": "0d743c7dd87216db"
+              "signature": "async (suspend fn(Int)->Int,Int)->Int",
+              "fingerprint": "285372454cf2eab7"
             }
           },
           {
@@ -1386,7 +1383,7 @@
             "rex": {
               "shape": "(f)V",
               "signature": "(suspend fn(Int)->Int)->Unit",
-              "fingerprint": "d34a829130970432"
+              "fingerprint": "1ef1839d292ef36e"
             }
           },
           {
@@ -1409,7 +1406,7 @@
             "rex": {
               "shape": "a(I)b",
               "signature": "async (Int)->String",
-              "fingerprint": "7fb46a9b12c041e6"
+              "fingerprint": "7cf9d0b3c0dfcf78"
             }
           },
           {
@@ -1449,7 +1446,7 @@
             "rex": {
               "shape": "a(fb)b",
               "signature": "async (suspend fn(String)->String,String)->Int",
-              "fingerprint": "4b308a8a1269520f"
+              "fingerprint": "8e625d20a1d0d7b0"
             }
           },
           {
@@ -1489,7 +1486,7 @@
             "rex": {
               "shape": "(fb)I",
               "signature": "(fn(String)->Int,String)->Int",
-              "fingerprint": "46e61b7bda226e4d"
+              "fingerprint": "428bee70ca56e2ed"
             }
           },
           {
@@ -1516,7 +1513,7 @@
             "rex": {
               "shape": "(N)J",
               "signature": "(IntArray)->Long",
-              "fingerprint": "76420a18229d3b70"
+              "fingerprint": "fb9bcb7fc45a2368"
             }
           },
           {
@@ -1543,7 +1540,7 @@
             "rex": {
               "shape": "(G)J",
               "signature": "(LongArray)->Long",
-              "fingerprint": "831485a7f107aba8"
+              "fingerprint": "f556b8635cd6910d"
             }
           },
           {
@@ -1570,7 +1567,7 @@
             "rex": {
               "shape": "(R)D",
               "signature": "(FloatArray)->Double",
-              "fingerprint": "922da48be52e278e"
+              "fingerprint": "59ecbe518799df5e"
             }
           },
           {
@@ -1597,7 +1594,7 @@
             "rex": {
               "shape": "(U)D",
               "signature": "(DoubleArray)->Double",
-              "fingerprint": "ce9894e6c42c1c80"
+              "fingerprint": "ef1d8e84211bfe5b"
             }
           },
           {
@@ -1624,7 +1621,7 @@
             "rex": {
               "shape": "(O)I",
               "signature": "(BooleanArray)->Int",
-              "fingerprint": "dc0681bd769dbd6e"
+              "fingerprint": "ae84d6bae919dbc5"
             }
           },
           {
@@ -1665,7 +1662,7 @@
             "rex": {
               "shape": "(bUI)S",
               "signature": "(String,DoubleArray,Int)->String",
-              "fingerprint": "a23c74a60be88b54"
+              "fingerprint": "a28152640c7e1857"
             }
           },
           {
@@ -1684,7 +1681,7 @@
             "rex": {
               "shape": "(I)V",
               "signature": "(Int)->Unit",
-              "fingerprint": "a2cf72fd08dcde78"
+              "fingerprint": "c8cab405413aad82"
             }
           },
           {
@@ -1709,7 +1706,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(Tick{count:Int,label:String,at:Point{x:Double,y:Double}?})->Tick{count:Int,label:String,at:Point{x:Double,y:Double}?}",
-              "fingerprint": "4bf5430d09d97004"
+              "fingerprint": "bf64251f2a0ff3bd"
             }
           },
           {
@@ -1724,7 +1721,7 @@
             "rex": {
               "shape": "()S",
               "signature": "()->String",
-              "fingerprint": "1e5c2dbfbeb5543c"
+              "fingerprint": "204ba11d407bb18c"
             }
           },
           {
@@ -1742,7 +1739,7 @@
             "rex": {
               "shape": "()S",
               "signature": "()->String?",
-              "fingerprint": "4bf5bfd10e1dc119"
+              "fingerprint": "5c3477b4922ef329"
             }
           },
           {
@@ -1769,7 +1766,7 @@
             "rex": {
               "shape": "(B)J",
               "signature": "(ByteArray)->Long",
-              "fingerprint": "6ba5b8d00207b1f7"
+              "fingerprint": "cf15c40f14919e57"
             }
           },
           {
@@ -1800,7 +1797,7 @@
             "rex": {
               "shape": "(B)B",
               "signature": "(ByteArray)->ByteArray",
-              "fingerprint": "c46af9f088492440"
+              "fingerprint": "e21a5c116e1e13e5"
             }
           },
           {
@@ -1824,7 +1821,7 @@
             "rex": {
               "shape": "(b)I",
               "signature": "(Blob{name:String,data:ByteArray})->Int",
-              "fingerprint": "8de3cc85cdd9ccea"
+              "fingerprint": "37b70b19204b498b"
             }
           },
           {
@@ -1855,7 +1852,7 @@
             "rex": {
               "shape": "(bI)b",
               "signature": "(String,Int)->Blob{name:String,data:ByteArray}",
-              "fingerprint": "3ad26e15b3eaae89"
+              "fingerprint": "007f75c7cac16876"
             }
           },
           {
@@ -1895,7 +1892,7 @@
             "rex": {
               "shape": "(b)b",
               "signature": "(Map<String,List<Int>>)->Map<String,Int>",
-              "fingerprint": "a3d33c7d2d247aac"
+              "fingerprint": "d0585c9df219f6c1"
             }
           },
           {
@@ -1929,7 +1926,7 @@
             "rex": {
               "shape": "(bb)S",
               "signature": "(List<Point{x:Double,y:Double}>,String)->String",
-              "fingerprint": "9048c08916abcb28"
+              "fingerprint": "f55a419fd43c963a"
             }
           },
           {
@@ -1956,7 +1953,7 @@
             "rex": {
               "shape": "(I)b",
               "signature": "(Int)->List<Point{x:Double,y:Double}>",
-              "fingerprint": "baa5e91c0c2649f3"
+              "fingerprint": "e17df390862cdf8e"
             }
           },
           {
@@ -1986,7 +1983,7 @@
             "rex": {
               "shape": "(f)V",
               "signature": "(fn(KeyEvent{code:Int,name:String})->Boolean)->Unit",
-              "fingerprint": "51ecae147ecb09dd"
+              "fingerprint": "e920edb5ced5b7a6"
             }
           },
           {
@@ -2009,7 +2006,7 @@
             "rex": {
               "shape": "(I)Z",
               "signature": "(Int)->Boolean",
-              "fingerprint": "0d17ad5fb194371a"
+              "fingerprint": "0fc25e8df1617d55"
             }
           },
           {
@@ -2032,7 +2029,7 @@
             "rex": {
               "shape": "(I)S",
               "signature": "(Int)->String",
-              "fingerprint": "851c578872df8448"
+              "fingerprint": "6ca0c288db2f2f80"
             }
           },
           {
@@ -2043,7 +2040,7 @@
             "rex": {
               "shape": "()V",
               "signature": "()->Unit",
-              "fingerprint": "c107dd62c1a8612a"
+              "fingerprint": "cbb5c99de7cd13d6"
             }
           },
           {
@@ -2072,7 +2069,7 @@
             "rex": {
               "shape": "(f)V",
               "signature": "(fn(Int)->Int)->Unit",
-              "fingerprint": "d69c0c7bcbe9d33e"
+              "fingerprint": "fcbf4f48fd8d8502"
             }
           },
           {
@@ -2101,7 +2098,7 @@
             "rex": {
               "shape": "(f)V",
               "signature": "(fn(Int)->Int)->Unit",
-              "fingerprint": "d69c0c7bcbe9d33e"
+              "fingerprint": "fcbf4f48fd8d8502"
             }
           },
           {
@@ -2125,7 +2122,7 @@
             "rex": {
               "shape": "(f)V",
               "signature": "(fn()->Unit)->Unit",
-              "fingerprint": "e9b42daaf47b0db8"
+              "fingerprint": "08363f264366861b"
             }
           },
           {
@@ -2149,7 +2146,7 @@
             "rex": {
               "shape": "(f)V",
               "signature": "(fn()->Boolean)->Unit",
-              "fingerprint": "cca8643b56d656a2"
+              "fingerprint": "9815c15d7b11f80a"
             }
           },
           {
@@ -2172,7 +2169,7 @@
             "rex": {
               "shape": "(I)I",
               "signature": "(Int)->Int",
-              "fingerprint": "82ba1d112ad22fb8"
+              "fingerprint": "8c5845ef0b64766d"
             }
           },
           {
@@ -2284,7 +2281,7 @@
             "rex": {
               "shape": "(fffff)S",
               "signature": "(fn(Int)->Int,fn(Int,Long,Float,Double,Boolean)->Double,fn()->Unit,fn(Long)->Float,fn(Double)->Boolean)->String",
-              "fingerprint": "35c4694f4bca7ffe"
+              "fingerprint": "f5a9bae42d77f1a1"
             }
           },
           {
@@ -2324,7 +2321,7 @@
             "rex": {
               "shape": "(fI)I",
               "signature": "(fn(Int)->Int,Int)->Int",
-              "fingerprint": "96d599fe4f282570"
+              "fingerprint": "5668fd2ffd0cca63"
             }
           },
           {
@@ -2374,7 +2371,7 @@
             "rex": {
               "shape": "(bf)b",
               "signature": "(List<Point{x:Double,y:Double}>,fn(Point{x:Double,y:Double})->Point{x:Double,y:Double})->List<Point{x:Double,y:Double}>",
-              "fingerprint": "7e076367210fae06"
+              "fingerprint": "c119ab1dc61ebb91"
             }
           },
           {
@@ -2421,7 +2418,7 @@
             "rex": {
               "shape": "(bf)I",
               "signature": "(List<String>,fn(Int,String)->Unit)->Int",
-              "fingerprint": "600c6f67d99d5c8d"
+              "fingerprint": "acc93169fcf8773c"
             }
           },
           {
@@ -2486,7 +2483,7 @@
             "rex": {
               "shape": "(f)S",
               "signature": "(fn(Int,Long,Double,Boolean,String,Float,List<Int>,Point{x:Double,y:Double})->String)->String",
-              "fingerprint": "c24655c0244dabd8"
+              "fingerprint": "135e5af055f75c79"
             }
           },
           {
@@ -2530,7 +2527,7 @@
             "rex": {
               "shape": "(bf)b",
               "signature": "(Target(Index:Int|At:At{x:Double,y:Double}|none:tag),fn(Target(Index:Int|At:At{x:Double,y:Double}|none:tag))->Target(Index:Int|At:At{x:Double,y:Double}|none:tag))->Target(Index:Int|At:At{x:Double,y:Double}|none:tag)",
-              "fingerprint": "bfc129ddc98f4110"
+              "fingerprint": "f183717d90cad1b1"
             }
           },
           {
@@ -2586,7 +2583,7 @@
             "rex": {
               "shape": "(Bf)B",
               "signature": "(ByteArray,fn(ByteArray)->ByteArray)->ByteArray",
-              "fingerprint": "4859ef981519d32e"
+              "fingerprint": "f5dae356ee1c3b39"
             }
           },
           {
@@ -2609,7 +2606,7 @@
             "rex": {
               "shape": "(b)I",
               "signature": "(String)->Int",
-              "fingerprint": "d7c17842d6bb1ccd"
+              "fingerprint": "eff7853ee6a2b5e0"
             }
           },
           {
@@ -2632,7 +2629,7 @@
             "rex": {
               "shape": "(b)I",
               "signature": "(String)->Int",
-              "fingerprint": "d7c17842d6bb1ccd"
+              "fingerprint": "eff7853ee6a2b5e0"
             }
           },
           {
@@ -2655,7 +2652,7 @@
             "rex": {
               "shape": "(b)P",
               "signature": "(String)->SharedRef<rex.test.Token>",
-              "fingerprint": "25057cb7bbe3e123"
+              "fingerprint": "8f25183eaf5bf7ef"
             }
           },
           {
@@ -2678,7 +2675,7 @@
             "rex": {
               "shape": "a(b)b",
               "signature": "async (String)->SharedRef<rex.test.Token>",
-              "fingerprint": "0d32acacf69235d4"
+              "fingerprint": "7ab284272ef4dcb7"
             }
           },
           {
@@ -2707,7 +2704,7 @@
             "rex": {
               "shape": "(b)P",
               "signature": "(String?)->SharedRef<rex.test.Token>?",
-              "fingerprint": "ab1f1b649382c319"
+              "fingerprint": "a0e821151fb0233b"
             }
           },
           {
@@ -2733,7 +2730,7 @@
             "rex": {
               "shape": "(P)S",
               "signature": "(SharedRef<rex.test.Token>?)->String",
-              "fingerprint": "179d5aec405f32ad"
+              "fingerprint": "0ba371ebbb44c45a"
             }
           },
           {
@@ -2773,7 +2770,7 @@
             "rex": {
               "shape": "(bf)S",
               "signature": "(String,fn(SharedRef<rex.test.Token>)->String)->String",
-              "fingerprint": "2c38cc6995059d88"
+              "fingerprint": "1218740a3c5faab5"
             }
           },
           {
@@ -2804,7 +2801,7 @@
             "rex": {
               "shape": "(f)S",
               "signature": "(fn()->SharedRef<kotlin.Any>?)->String",
-              "fingerprint": "41c74fe837250e1c"
+              "fingerprint": "93037f78617605fa"
             }
           },
           {
@@ -2823,7 +2820,7 @@
             "rex": {
               "shape": "(b)V",
               "signature": "(String)->Unit",
-              "fingerprint": "9e64626da4582e49"
+              "fingerprint": "72cd3d4469fe65b1"
             }
           },
           {
@@ -2845,7 +2842,7 @@
             "rex": {
               "shape": "(P)V",
               "signature": "(SharedRef<kotlin.Any>?)->Unit",
-              "fingerprint": "6ec831b5309eb5e8"
+              "fingerprint": "d476bee3c4eade04"
             }
           },
           {
@@ -2863,7 +2860,7 @@
             "rex": {
               "shape": "()P",
               "signature": "()->SharedRef<kotlin.Any>?",
-              "fingerprint": "3c3d80588e004bee"
+              "fingerprint": "fc4e66cd7eb0f9ab"
             }
           },
           {
@@ -2886,7 +2883,7 @@
             "rex": {
               "shape": "(P)S",
               "signature": "(SharedRef<kotlin.Any>)->String",
-              "fingerprint": "69b97dbb560d5d31"
+              "fingerprint": "3fd9a5d6cd1003fd"
             }
           },
           {
@@ -2909,7 +2906,7 @@
             "rex": {
               "shape": "(I)I",
               "signature": "(Int)->Int",
-              "fingerprint": "82ba1d112ad22fb8"
+              "fingerprint": "8c5845ef0b64766d"
             }
           }
         ],
@@ -2925,12 +2922,12 @@
               "getter": {
                 "shape": "()I",
                 "signature": "()->Int",
-                "fingerprint": "b6b685a084509a00"
+                "fingerprint": "15e78c52179a5869"
               },
               "setter": {
                 "shape": "(I)V",
                 "signature": "(Int)->Unit",
-                "fingerprint": "a2cf72fd08dcde78"
+                "fingerprint": "c8cab405413aad82"
               }
             }
           },
@@ -2945,7 +2942,7 @@
               "getter": {
                 "shape": "()S",
                 "signature": "()->String",
-                "fingerprint": "1e5c2dbfbeb5543c"
+                "fingerprint": "204ba11d407bb18c"
               }
             }
           },
@@ -2963,12 +2960,12 @@
               "getter": {
                 "shape": "()P",
                 "signature": "()->SharedRef<rex.test.Token>?",
-                "fingerprint": "247fcdd8f84a1cc3"
+                "fingerprint": "fc4e66cd7eb0f9ab"
               },
               "setter": {
                 "shape": "(P)V",
                 "signature": "(SharedRef<rex.test.Token>?)->Unit",
-                "fingerprint": "cbccae09fa4e112b"
+                "fingerprint": "d476bee3c4eade04"
               }
             }
           }
@@ -2985,7 +2982,7 @@
             "rex": {
               "shape": "",
               "signature": "Tick{count:Int,label:String,at:Point{x:Double,y:Double}?}",
-              "fingerprint": "209b22071e999b1c"
+              "fingerprint": "f95dbbfdb16c7da1"
             }
           },
           {
@@ -2998,7 +2995,7 @@
             "rex": {
               "shape": "",
               "signature": "SharedRef<rex.test.Token>",
-              "fingerprint": "3bbd0fc056ca1487"
+              "fingerprint": "89e9c01960f4c582"
             }
           }
         ]
@@ -3513,7 +3510,7 @@
             }
           },
           {
-            "name": "Away"
+            "name": "away"
           }
         ]
       },

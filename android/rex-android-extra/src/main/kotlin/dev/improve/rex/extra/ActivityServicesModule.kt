@@ -3,7 +3,6 @@ package dev.improve.rex.extra
 import android.app.Activity
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.react.androidContext
 import io.github.expo.modules.v2.react.currentActivity
 import io.github.expo.modules.v2.react.reactContext
@@ -13,9 +12,6 @@ import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
 import dev.improve.rex.perActivity
 import dev.improve.rex.requireCurrentActivity
-
-@Record
-data class ActivityChange(val activity: ActivityId, val state: String)
 
 /**
  * A per-activity service, as the smallest model: ONE app-wide instance (Rust and every

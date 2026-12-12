@@ -100,6 +100,29 @@ impl rex::Decode for Point {
     }
 }
 
+/// Kotlin record `rex.test.Reach.Span`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Span {
+    pub from: i32,
+    pub to: i32,
+}
+
+impl rex::Encode for Span {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.from, out);
+        rex::Encode::encode(&self.to, out);
+    }
+}
+
+impl rex::Decode for Span {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Span {
+            from: rex::Decode::decode(input)?,
+            to: rex::Decode::decode(input)?,
+        })
+    }
+}
+
 /// Kotlin record `rex.test.Tick`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Tick {
@@ -216,6 +239,41 @@ impl rex::Decode for Aim {
             1 => Ok(Aim::Toward(rex::Decode::decode(input)?)),
             2 => Ok(Aim::Away),
             other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Aim member"))),
+        }
+    }
+}
+
+/// Union `Reach`: an i32 member index, then that member's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Reach {
+    Nowhere,
+    Start(bool),
+    Span(Span),
+}
+
+impl rex::Encode for Reach {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Reach::Nowhere => out.put_i32(0),
+            Reach::Start(value) => {
+                out.put_i32(1);
+                rex::Encode::encode(value, out)
+            }
+            Reach::Span(value) => {
+                out.put_i32(2);
+                rex::Encode::encode(value, out)
+            }
+        }
+    }
+}
+
+impl rex::Decode for Reach {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match input.i32()? {
+            0 => Ok(Reach::Nowhere),
+            1 => Ok(Reach::Start(rex::Decode::decode(input)?)),
+            2 => Ok(Reach::Span(rex::Decode::decode(input)?)),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Reach member"))),
         }
     }
 }
@@ -982,6 +1040,116 @@ impl Placements {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "anchors")?;
             return mock.anchors();
+        }
+    }
+}
+
+/// Module `Reaches`: Kotlin `rex.test.ReachModule`.
+pub struct Reaches {
+    inner: ReachesInner,
+}
+
+impl Reaches {
+    pub const NAME: &'static str = "Reaches";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Reaches> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
+    #[doc(hidden)]
+    pub struct ReachesInner {
+        module: rex::android::Module,
+        f_widen: rex::android::Function,
+    }
+
+    impl Reaches {
+        /// What every member was generated against: (kind, name, `shape#fingerprint`).
+        pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
+            (rex::android::Kind::Function, "widen", "(b)b#51bdb49eb078db3b"),
+        ];
+
+        /// What every event payload was generated against: (event, fingerprint).
+        pub const EVENTS: &'static [(&'static str, &'static str)] = &[
+        ];
+
+        /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
+        /// Fails while no `RexHost` is started.
+        pub fn try_get() -> rex::Result<rex::Bound<Reaches>> {
+            static MODULE: rex::android::HostCache<Reaches> = rex::android::HostCache::new();
+            MODULE.get(Self::bind).map(rex::Bound::from)
+        }
+
+        pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
+            Self::bind_as(host, Self::NAME)
+        }
+
+        /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
+        pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
+            let module = host.module(name)?;
+            Ok(Reaches {
+                inner: ReachesInner {
+                    f_widen: module.bind(rex::android::Kind::Function, "widen", "(b)b#51bdb49eb078db3b")?,
+                    module,
+                },
+            })
+        }
+
+        /// The bound Kotlin module, for the runtime's generic calls.
+        pub fn raw(&self) -> &rex::android::Module {
+            &self.inner.module
+        }
+    }
+}
+
+rex::kotlin_mock! {
+    /// `Reaches` as a test implements it (`Reaches::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait ReachesMock: Send + Sync + 'static {
+        /// `widen`.
+        fn widen(&self, reach: &Reach) -> rex::Result<Reach> {
+            Err(rex::mock::not_mocked(Reaches::NAME, "widen"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct ReachesInner {
+        mock: rex::mock::Slot<dyn ReachesMock>,
+    }
+
+    impl Reaches {
+        /// The module, which answers with the mock a test installed (`Reaches::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Reaches>> {
+            static MODULE: rex::mock::Instance<Reaches> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Reaches { inner: ReachesInner { mock: rex::mock::Slot::new() } }))
+        }
+
+        /// Makes `mock` answer every call of `Reaches` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Reaches::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl ReachesMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
+        }
+    }
+}
+
+impl Reaches {
+    /// `widen`.
+    pub fn widen(&self, reach: &Reach) -> rex::Result<Reach> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_widen).arg(&reach).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "widen")?;
+            return mock.widen(reach);
         }
     }
 }
@@ -2979,7 +3147,7 @@ impl RexTest {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "Changes", "Clipboard", "Placements", "RexBuffers", "RexTest"];
+pub const MODULES: &[&str] = &["Adder", "Changes", "Clipboard", "Placements", "Reaches", "RexBuffers", "RexTest"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
@@ -2987,6 +3155,7 @@ pub fn bind_all() -> rex::Result<()> {
     rex::on_android! { Changes::try_get()?; }
     rex::on_android! { Clipboard::try_get()?; }
     rex::on_android! { Placements::try_get()?; }
+    rex::on_android! { Reaches::try_get()?; }
     rex::on_android! { RexBuffers::try_get()?; }
     rex::on_android! { RexTest::try_get()?; }
     Ok(())

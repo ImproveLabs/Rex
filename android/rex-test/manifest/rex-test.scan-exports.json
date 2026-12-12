@@ -949,6 +949,40 @@
         ]
       },
       {
+        "name": "ReachModule",
+        "jsName": "Reaches",
+        "file": "rex.test.ReachModule",
+        "functions": [
+          {
+            "name": "widen",
+            "jsName": "widen",
+            "async": false,
+            "parameters": [
+              {
+                "name": "reach",
+                "type": {
+                  "kind": "ref",
+                  "name": "Reach",
+                  "refKind": "union"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Reach",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Reach(nowhere:tag|Start:Boolean|Span:Span{from:Int,to:Int}))->Reach(nowhere:tag|Start:Boolean|Span:Span{from:Int,to:Int})",
+              "fingerprint": "51bdb49eb078db3b"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      },
+      {
         "name": "RexTestModule",
         "jsName": "RexTest",
         "file": "rex.test.RexTestModule",
@@ -3305,6 +3339,28 @@
         ]
       },
       {
+        "name": "Span",
+        "file": "rex.test.Reach.Span",
+        "properties": [
+          {
+            "name": "from",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "to",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
         "name": "Sizes",
         "file": "rex.test.Sizes",
         "properties": [
@@ -3647,6 +3703,31 @@
             "type": {
               "kind": "primitive",
               "name": "Int"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Reach",
+        "file": "rex.test.Reach",
+        "sameBridge": false,
+        "members": [
+          {
+            "name": "nowhere"
+          },
+          {
+            "name": "Start",
+            "type": {
+              "kind": "primitive",
+              "name": "Boolean"
+            }
+          },
+          {
+            "name": "Span",
+            "type": {
+              "kind": "ref",
+              "name": "Span",
+              "refKind": "record"
             }
           }
         ]

@@ -3,7 +3,6 @@
 //! JNI is spoken by hand (three functions of the JNIEnv table): no external crates.
 
 pub mod changes;
-mod changes_rex;
 
 #[path = "generated/rex_test_app.rs"]
 #[allow(dead_code, unused, non_snake_case, clippy::all)]

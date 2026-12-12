@@ -593,28 +593,39 @@ fn check_names(module: &ModuleDecl) -> Result<()> {
             ));
         }
         js.push((member.js_name.clone(), member.span));
-        if KOTLIN_KEYWORDS.contains(&member.js_name.as_str()) || SWIFT_KEYWORDS.contains(&member.js_name.as_str()) {
+        if let Some(language) = keyword_in(module, &member.js_name) {
             return Err(Diagnostic::new(
                 codes::RESERVED_NAME,
                 member.span,
-                format!("`{}` is a Kotlin or Swift keyword", member.js_name),
+                format!("`{}` is a {language} keyword", member.js_name),
             )
             .help(format!("#[rex(name = \"{}Value\")]", member.js_name)));
         }
         for parameter in &member.parameters {
-            if KOTLIN_KEYWORDS.contains(&parameter.js_name.as_str())
-                || SWIFT_KEYWORDS.contains(&parameter.js_name.as_str())
-            {
+            if let Some(language) = keyword_in(module, &parameter.js_name) {
                 return Err(Diagnostic::new(
                     codes::RESERVED_NAME,
                     parameter.span,
-                    format!("`{}` is a Kotlin or Swift keyword", parameter.js_name),
+                    format!("`{}` is a {language} keyword", parameter.js_name),
                 )
                 .help("rename the parameter"));
             }
         }
     }
     Ok(())
+}
+
+/// The language among those implementing `module` in which `name` is a hard keyword, one no identifier may be without
+/// backticks. A module with no implementation yet is held to both languages.
+fn keyword_in(module: &ModuleDecl, name: &str) -> Option<&'static str> {
+    let unimplemented = module.kotlin.is_none() && module.swift.is_none();
+    if (module.kotlin.is_some() || unimplemented) && KOTLIN_KEYWORDS.contains(&name) {
+        return Some("Kotlin");
+    }
+    if (module.swift.is_some() || unimplemented) && SWIFT_KEYWORDS.contains(&name) {
+        return Some("Swift");
+    }
+    None
 }
 
 /// `rex::Result<T>` as `T`; any other type as itself.

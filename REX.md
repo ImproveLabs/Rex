@@ -612,7 +612,7 @@ rex-codegen explain  REX0210                                             print a
   model, the checks and the canonical text). A declaration cannot mean one thing to `rustc` and another to the
   generator.
 - **Types from other crates** are resolved through the crate's path dependencies that are Rex crates, by reading
-  their declarations the same way.
+  their declarations the same way. A path dependency with no library, or a proc-macro crate, holds none and is skipped.
 - **Declarations must be written out.** A declaration produced by another macro is invisible to the generator. The
   macros detect this case when they can (an expansion with no source file) and report `REX0106`.
 - **Where it runs.** By hand; from Rex's Gradle plugin (`generateRex` before Kotlin compilation, `checkRex` in
@@ -655,7 +655,8 @@ error[REX0203]: a parameter takes `String` borrowed
 Names are checked at the declaration too: the reserved names of the generated API (`get`, `try_get`, `bind`,
 `bind_as`, `raw`, `mock`), two members that would share a generated name (`REX0302`), an event and a member with one
 JavaScript name, the event-emitter names a module object has on Bun and Node (`ERR_REX_RESERVED_NAME` today), and
-Kotlin and Swift keywords, for which the fix is `#[rex(name = "…")]`.
+the hard keywords of each language the module is implemented in (`REX0303`), for which the fix is `#[rex(name = "…")]`.
+Modifier and contextual keywords (`open`, `data`, `value`, `override`, `final`, `get`, `set`, …) are legal names.
 
 ## 9. Implementations
 

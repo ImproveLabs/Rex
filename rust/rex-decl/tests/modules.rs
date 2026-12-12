@@ -173,3 +173,22 @@ fn every_code_is_raised_at_the_declaration() {
         "3:20: [REX0203] a parameter takes `String` borrowed\n= help: write `&str`"
     );
 }
+
+#[test]
+fn only_hard_keywords_of_the_implementing_languages_are_refused() {
+    // Modifier and contextual keywords are legal member and parameter names in Kotlin and Swift.
+    let door = "#[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn open(&self, open: bool, data: i32, value: i32, inner: bool, r#override: bool, r#final: bool) -> bool;\n    fn final_state(&self, get: i32, set: i32) -> i32;\n}\n";
+    let declarations = read_file(door).unwrap();
+    assert_eq!(declarations.modules[0].members[0].js_name, "open");
+    // A hard keyword of a language the module is not implemented in is a legal name (`internal` is one of Swift's).
+    read_file("#[rex::module(kotlin = \"a.M\")]\npub trait M {\n    fn init(&self, repeat: i32, internal: bool);\n}\n").unwrap();
+    read_file("#[rex::module(swift = \"M\")]\npub trait M {\n    fn when(&self, val: i32);\n}\n").unwrap();
+    // A hard keyword of an implementing language is not.
+    let swift = error("#[rex::module(kotlin = \"a.M\", swift = \"M\")]\npub trait M {\n    fn init(&self);\n}\n");
+    assert!(swift.contains("[REX0303] `init` is a Swift keyword"), "{swift}");
+    let kotlin = error("#[rex::module(swift = \"M\", kotlin = \"a.M\")]\npub trait M {\n    fn f(&self, val: i32);\n}\n");
+    assert!(kotlin.contains("[REX0303] `val` is a Kotlin keyword"), "{kotlin}");
+    // A module with no implementation yet is held to both.
+    let both = error("#[rex::module]\npub trait M {\n    fn f(&self, repeat: i32);\n}\n");
+    assert!(both.contains("`repeat` is a Swift keyword"), "{both}");
+}

@@ -7,3 +7,6 @@ license = "MIT"
 
 [dependencies]
 
+[dev-dependencies]
+# Only to test that the keyword lists are the declaration reader's.
+rex-decl = { path = "../rex-decl" }

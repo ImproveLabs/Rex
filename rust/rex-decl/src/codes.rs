@@ -8,6 +8,7 @@ pub const MEMBER_SHAPE: &str = "REX0102";
 pub const ATTRIBUTE: &str = "REX0103";
 pub const EVENT_SHAPE: &str = "REX0104";
 pub const CONDITIONAL: &str = "REX0105";
+pub const MACRO_EXPANSION: &str = "REX0106";
 pub const ARITY: &str = "REX0107";
 pub const PROPERTY_SHAPE: &str = "REX0108";
 pub const TYPE_SHAPE: &str = "REX0109";
@@ -21,10 +22,15 @@ pub const CLOSURE_POSITION: &str = "REX0206";
 pub const MAP_KEY: &str = "REX0207";
 pub const NO_KOTLIN_SLOT: &str = "REX0209";
 pub const JAVASCRIPT_UNION: &str = "REX0210";
+pub const SHARED_REF_POSITION: &str = "REX0220";
 
 pub const DUPLICATE_TYPE: &str = "REX0301";
 pub const DUPLICATE_MEMBER: &str = "REX0302";
 pub const RESERVED_NAME: &str = "REX0303";
+
+pub const SHARED_PACKAGE: &str = "REX0401";
+pub const STALE: &str = "REX0402";
+pub const PACKAGE: &str = "REX0403";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
@@ -37,6 +43,10 @@ pub const ALL: &[(&str, &str)] = &[
     (ATTRIBUTE, "An attribute or attribute argument Rex does not know, or a value it does not take."),
     (EVENT_SHAPE, "An event (`#[rex(event)]`) has no receiver, at most one payload parameter, and no result."),
     (CONDITIONAL, "A declaration under `#[cfg]`: target a platform with `#[rex(android)]` or `#[rex(apple)]`."),
+    (
+        MACRO_EXPANSION,
+        "A declaration another macro produced: the generator reads source files, so write the declaration out.",
+    ),
     (ARITY, "A member takes at most 8 parameters and a closure at most 8 arguments: past that, declare a record."),
     (PROPERTY_SHAPE, "A property (`#[rex(get)]`) takes no parameters, returns its value, and is not async."),
     (TYPE_SHAPE, "A record has named fields, an enum unit variants, and neither is generic."),
@@ -49,9 +59,25 @@ pub const ALL: &[(&str, &str)] = &[
     (MAP_KEY, "A map's keys are strings."),
     (NO_KOTLIN_SLOT, "An optional `rex::RexBuffer` has no Kotlin slot Rust can fill: pass an empty buffer for none."),
     (JAVASCRIPT_UNION, "A member JavaScript calls reaches a union JavaScript cannot tell the cases of apart."),
+    (
+        SHARED_REF_POSITION,
+        "A `rex::SharedRef` is a member's parameter or result, or an optional one: never inside another type, and \
+         only a synchronous closure takes or returns one.",
+    ),
     (DUPLICATE_TYPE, "Two declared types in one crate share a name: Kotlin, Swift and TypeScript have no paths."),
     (DUPLICATE_MEMBER, "Two members or events of a module would share a name in Rust, Kotlin, Swift or JavaScript."),
     (RESERVED_NAME, "A name the generated API uses itself, or a keyword: rename it with `#[rex(name = \"...\")]`."),
+    (
+        SHARED_PACKAGE,
+        "Kotlin modules of several packages reach one type or closure: name the package it goes to with \
+         `kotlin-package` in `[package.metadata.rex]`.",
+    ),
+    (STALE, "`generated/` is not what the declarations produce: run `rex-codegen generate` and commit the result."),
+    (
+        PACKAGE,
+        "The crate cannot be read: `cargo metadata` fails, it has no library target, or `[package.metadata.rex]` \
+         holds a key or value Rex does not know.",
+    ),
 ];
 
 /// The description of `code`.

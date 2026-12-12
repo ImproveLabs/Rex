@@ -159,18 +159,34 @@ fn every_code_is_raised_at_the_declaration() {
         ),
         (codes::RESERVED_NAME, module_error("    fn get(&self);")),
         (codes::RESERVED_NAME, module_error("    fn when(&self);")),
+        (codes::SHARED_REF_POSITION, module_error("    fn f(&self, r: &[rex::SharedRef]);")),
+        (codes::SHARED_REF_POSITION, module_error("    fn f(&self) -> Vec<rex::SharedRef>;")),
+        (codes::TYPE_SHAPE, error("#[derive(rex::Record)]\npub struct R(i32);")),
+        (codes::NO_FORM, error("#[derive(rex::Record)]\npub struct R { n: usize }")),
+        (codes::CONDITIONAL, error("#[cfg(test)]\n#[derive(rex::Record)]\npub struct R { n: i32 }")),
     ];
     for (code, message) in cases {
         assert!(message.contains(&format!("[{code}]")), "expected {code}: {message}");
         assert!(rex_decl::codes::describe(code).is_some(), "{code} has no description");
+        if *code != codes::SYNTAX {
+            // Every diagnostic names the declaration (and the member) and says what to write instead.
+            assert!(message.contains("] `M") || message.contains("] `R") || message.contains("] `E"), "{message}");
+            assert!(message.contains("\n= help: "), "no help: {message}");
+        }
     }
     assert_eq!(
         module_error("    fn f(&mut self);"),
-        "3:10: [REX0102] `f` takes `&self`: a module is shared, so a member never takes it by value or `&mut`"
+        "3:10: [REX0102] `M::f`: a member takes `&self`: a module is shared, so a member never takes it by value or \
+         `&mut`\n= help: write `&self`"
+    );
+    assert_eq!(
+        error("#[derive(rex::Union)]\npub enum U { A { n: usize } }"),
+        "2:21: [REX0201] `U::A.n`: `usize` has no Swift form\n= help: use a fixed-width integer (`i32`, `u64`, ...) \
+         or a `String`"
     );
     assert_eq!(
         module_error("    fn f(&self, s: String);"),
-        "3:20: [REX0203] a parameter takes `String` borrowed\n= help: write `&str`"
+        "3:20: [REX0203] `M::f`: a parameter takes `String` borrowed\n= help: write `&str`"
     );
 }
 
@@ -181,13 +197,15 @@ fn only_hard_keywords_of_the_implementing_languages_are_refused() {
     let declarations = read_file(door).unwrap();
     assert_eq!(declarations.modules[0].members[0].js_name, "open");
     // A hard keyword of a language the module is not implemented in is a legal name (`internal` is one of Swift's).
-    read_file("#[rex::module(kotlin = \"a.M\")]\npub trait M {\n    fn init(&self, repeat: i32, internal: bool);\n}\n").unwrap();
+    read_file("#[rex::module(kotlin = \"a.M\")]\npub trait M {\n    fn init(&self, repeat: i32, internal: bool);\n}\n")
+        .unwrap();
     read_file("#[rex::module(swift = \"M\")]\npub trait M {\n    fn when(&self, val: i32);\n}\n").unwrap();
     // A hard keyword of an implementing language is not.
     let swift = error("#[rex::module(kotlin = \"a.M\", swift = \"M\")]\npub trait M {\n    fn init(&self);\n}\n");
-    assert!(swift.contains("[REX0303] `init` is a Swift keyword"), "{swift}");
-    let kotlin = error("#[rex::module(swift = \"M\", kotlin = \"a.M\")]\npub trait M {\n    fn f(&self, val: i32);\n}\n");
-    assert!(kotlin.contains("[REX0303] `val` is a Kotlin keyword"), "{kotlin}");
+    assert!(swift.contains("[REX0303] `M::init`: `init` is a Swift keyword"), "{swift}");
+    let kotlin =
+        error("#[rex::module(swift = \"M\", kotlin = \"a.M\")]\npub trait M {\n    fn f(&self, val: i32);\n}\n");
+    assert!(kotlin.contains("[REX0303] `M::f`: the parameter `val` is a Kotlin keyword"), "{kotlin}");
     // A module with no implementation yet is held to both.
     let both = error("#[rex::module]\npub trait M {\n    fn f(&self, repeat: i32);\n}\n");
     assert!(both.contains("`repeat` is a Swift keyword"), "{both}");

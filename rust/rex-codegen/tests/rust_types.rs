@@ -75,3 +75,77 @@ fn the_bindings_use_the_rust_types_and_check_them_against_the_swift() {
         "{error}"
     );
 }
+
+/// The inventory types in two files: `Item`, `Location` and `Condition` in one, and `Change` and `Stock`, which use
+/// them, in the other.
+fn two_files() -> (String, String) {
+    let split = INVENTORY.find("/// A union of every kind of variant").unwrap();
+    (INVENTORY[..split].to_string(), format!("use std::collections::HashMap;\n{}", &INVENTORY[split..]))
+}
+
+#[test]
+fn several_files_of_rust_declarations_are_one_set() {
+    let (items, changes) = two_files();
+    let file = |name, path, source| rex_codegen::TypesFile { name, path, source };
+    let types = RustTypes::parse_files(&[
+        file("items.rs", "crate::items", &items),
+        file("changes.rs", "crate::changes", &changes),
+    ])
+    .unwrap();
+    // The same types as one file, and the same Swift: a type may use one another file declares.
+    assert_eq!(types.names(), RustTypes::parse(INVENTORY).unwrap().names());
+    assert_eq!(types.swift().unwrap(), RustTypes::parse(INVENTORY).unwrap().swift().unwrap());
+    assert_eq!(types.path_of("Stock"), Some("crate::changes"));
+    let rust = types.rust_impls("crate");
+    assert!(rust.contains("use crate::items::*;\nuse crate::changes::*;\n"), "{rust}");
+    assert!(!rust.contains("use crate::*;"), "{rust}");
+
+    // The bindings import each type from its own file's module.
+    let declared = rex_codegen::Declared { path: "", types: &types };
+    let generated = rex_codegen::generate_with(&[INVENTORY_SCAN], None, Some(&declared)).unwrap();
+    assert!(
+        generated.contains(
+            "#[allow(unused_imports)]\nuse crate::items::{Item, Location, Condition};\n#[allow(unused_imports)]\nuse crate::changes::{Change, Stock};"
+        ),
+        "{generated}"
+    );
+    let edited = changes.replace("pub weight_kg: f64,", "pub weight_kg: f32,");
+    let types = RustTypes::parse_files(&[
+        file("items.rs", "crate::items", &items),
+        file("changes.rs", "crate::changes", &edited),
+    ])
+    .unwrap();
+    let declared = rex_codegen::Declared { path: "", types: &types };
+    let error = rex_codegen::generate_with(&[INVENTORY_SCAN], None, Some(&declared)).unwrap_err();
+    assert!(error.contains("the Swift declaration differs from the Rust one in crate::changes"), "{error}");
+
+    // One file alone writes what `parse` writes.
+    let one = RustTypes::parse_files(&[file("inventory.rs", "crate::inventory_types", INVENTORY)]).unwrap();
+    assert_eq!(one.rust_impls("ignored"), RustTypes::parse(INVENTORY).unwrap().rust_impls("crate::inventory_types"));
+}
+
+#[test]
+fn a_name_two_files_declare_is_an_error_naming_both() {
+    let (items, _) = two_files();
+    let file = |name, path, source| rex_codegen::TypesFile { name, path, source };
+    let error = |files: &[rex_codegen::TypesFile<'_>]| RustTypes::parse_files(files).err().expect("an error");
+    assert_eq!(
+        error(&[
+            file("items.rs", "crate::items", &items),
+            file("more.rs", "crate::more", "pub struct Location { pub aisle: String }"),
+        ]),
+        "Location is declared in items.rs (crate::items) and in more.rs (crate::more): Swift, Kotlin and the bindings need one type per name, so rename one (a union case with two or more values is a record of the case's name)"
+    );
+    // A union case's record counts as a name.
+    assert!(error(&[
+        file("a.rs", "crate::a", "pub enum E { Moved { a: i32, b: i32 } }"),
+        file("b.rs", "crate::b", "pub struct Moved { pub x: i32 }"),
+    ])
+    .starts_with("Moved is declared in a.rs (crate::a) and in b.rs (crate::b)"));
+    // A type no file declares.
+    assert_eq!(
+        error(&[file("a.rs", "crate::a", "pub struct A { pub b: B }"), file("c.rs", "crate::c", "pub struct C {}")]),
+        "A uses B, which none of the files declares"
+    );
+    assert_eq!(error(&[file("a.rs", "crate::a", "pub struct A {")]).split(':').next(), Some("a.rs"));
+}

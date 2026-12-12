@@ -19,7 +19,7 @@
 pub mod model;
 
 mod rust_types;
-pub use rust_types::{RustType, RustTypes};
+pub use rust_types::{RustType, RustTypes, TypesFile};
 
 use model::{Binding, Enum, Event, Field, Function, Manifest, Module, Platform, Property, Record, Ty, Union};
 use std::collections::{BTreeMap, HashMap};
@@ -36,9 +36,9 @@ pub fn generate_modules(manifests: &[&str], only: Option<&[&str]>) -> Result<Str
     generate_with(manifests, only, None)
 }
 
-/// Records, enums and unions that Rust declares ([`RustTypes`], reachable at `path`, such as `crate::types`): the
-/// bindings use them as declared instead of declaring their own, after checking that the manifest's Swift types
-/// match them field for field.
+/// Records, enums and unions that Rust declares ([`RustTypes`], reachable at `path`, such as `crate::types`, or each at
+/// its own file's path when read with [`RustTypes::parse_files`]): the bindings use them as declared instead of
+/// declaring their own, after checking that the manifest's Swift types match them field for field.
 pub struct Declared<'a> {
     pub path: &'a str,
     pub types: &'a RustTypes,
@@ -122,6 +122,52 @@ pub fn sync_kotlin_types(
     let generated = types.kotlin(package).map_err(|e| format!("{}: {e}", source.display()))?;
     write_generated(generated, kotlin, check)?;
     write_generated(types.rust_impls(path), rust, check)?;
+    Ok(types)
+}
+
+/// Reads several files of Rust declarations as one set ([`RustTypes::parse_files`]): each file is the module path that
+/// reaches its types (`crate::geometry`).
+pub fn read_rust_types(sources: &[(&std::path::Path, &str)]) -> Result<RustTypes, String> {
+    let texts = sources
+        .iter()
+        .map(|(source, _)| std::fs::read_to_string(source).map_err(|e| format!("{}: {e}", source.display())))
+        .collect::<Result<Vec<_>, _>>()?;
+    let names: Vec<String> = sources.iter().map(|(source, _)| source.display().to_string()).collect();
+    let files: Vec<TypesFile<'_>> = sources
+        .iter()
+        .zip(&texts)
+        .zip(&names)
+        .map(|(((_, path), source), name)| TypesFile { name, path, source })
+        .collect();
+    RustTypes::parse_files(&files)
+}
+
+/// [`sync_rust_types`] for declarations in several files, each with the module path that reaches its types: writes one
+/// Swift file and one file of Rust codec impls for them all. A type may use one another file declares; two of one name
+/// are an error naming both files. Returns the declarations, for [`sync_with`].
+pub fn sync_rust_types_files(
+    sources: &[(&std::path::Path, &str)],
+    swift: &std::path::Path,
+    rust: &std::path::Path,
+    check: bool,
+) -> Result<RustTypes, String> {
+    let types = read_rust_types(sources)?;
+    write_generated(types.swift()?, swift, check)?;
+    write_generated(types.rust_impls("crate"), rust, check)?;
+    Ok(types)
+}
+
+/// [`sync_kotlin_types`] for declarations in several files ([`sync_rust_types_files`]).
+pub fn sync_kotlin_types_files(
+    sources: &[(&std::path::Path, &str)],
+    kotlin: &std::path::Path,
+    package: &str,
+    rust: &std::path::Path,
+    check: bool,
+) -> Result<RustTypes, String> {
+    let types = read_rust_types(sources)?;
+    write_generated(types.kotlin(package)?, kotlin, check)?;
+    write_generated(types.rust_impls("crate"), rust, check)?;
     Ok(types)
 }
 
@@ -300,7 +346,7 @@ impl<'a> Generator<'a> {
                     return Err(format!(
                         "{name}: the {} declaration differs from the Rust one in {}: {} {actual}, Rust {expected}; generate the {} from the Rust declarations again (rex-codegen swift-types)",
                         platform.language(),
-                        declared.path,
+                        declared.types.path_of(&name).unwrap_or(declared.path),
                         platform.language(),
                         platform.language()
                     ));
@@ -308,16 +354,18 @@ impl<'a> Generator<'a> {
             }
             names.push(name);
         }
-        let imported: Vec<&str> =
-            declared.types.types.iter().map(RustType::name).filter(|name| names.iter().any(|n| n == name)).collect();
-        if !imported.is_empty() {
-            writeln!(
-                out,
-                "\n// Declared in Rust: the bindings use them as they are.\n#[allow(unused_imports)]\nuse {}::{{{}}};",
-                declared.path,
-                imported.join(", ")
-            )
-            .unwrap();
+        // Imported from the path of each one's file, in the order the files first declare them.
+        let mut imported: Vec<(&str, Vec<&str>)> = Vec::new();
+        for name in declared.types.types.iter().map(RustType::name).filter(|name| names.iter().any(|n| n == name)) {
+            let path = declared.types.path_of(name).unwrap_or(declared.path);
+            match imported.iter_mut().find(|(p, _)| *p == path) {
+                Some((_, list)) => list.push(name),
+                None => imported.push((path, vec![name])),
+            }
+        }
+        for (index, (path, list)) in imported.iter().enumerate() {
+            let heading = if index == 0 { "\n// Declared in Rust: the bindings use them as they are.\n" } else { "" };
+            writeln!(out, "{heading}#[allow(unused_imports)]\nuse {path}::{{{}}};", list.join(", ")).unwrap();
         }
         Ok(names)
     }

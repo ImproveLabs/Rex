@@ -12,7 +12,7 @@
 //! error naming the type and the field.
 
 use crate::model::{Enum, Field, Manifest, Platform, Record, Ty, Union};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use syn::{Fields, GenericArgument, Item, PathArguments, Type, Visibility};
 
@@ -61,14 +61,76 @@ impl RustType {
     }
 }
 
-/// The types a Rust source file declares, in order.
+/// One file of Rust-declared types, for [`RustTypes::parse_files`].
+pub struct TypesFile<'a> {
+    /// What errors call the file, such as its path on disk.
+    pub name: &'a str,
+    /// The module path that reaches its types in the declaring crate (`crate::geometry`).
+    pub path: &'a str,
+    pub source: &'a str,
+}
+
+/// The types a Rust source file declares, in order, or those of several files ([`RustTypes::parse_files`]).
 pub struct RustTypes {
     pub types: Vec<RustType>,
+    /// The module path that reaches each type, when the types come from several files; `None` for the types of one
+    /// file, which the caller places ([`crate::Declared::path`], [`RustTypes::rust_impls`]).
+    paths: Vec<Option<String>>,
 }
 
 impl RustTypes {
     /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
     pub fn parse(source: &str) -> Result<RustTypes, String> {
+        let types = Self::read(source)?;
+        let parsed = RustTypes { paths: vec![None; types.len()], types };
+        parsed.check_names()?;
+        parsed.check_swift_names()?;
+        Ok(parsed)
+    }
+
+    /// Reads several files of shared types as one set, each with the module path that reaches its types: a type may use
+    /// one another file declares, and generation imports each type from its own file's path. Two declarations of one
+    /// name, in one file or two, are an error naming both files.
+    pub fn parse_files(files: &[TypesFile<'_>]) -> Result<RustTypes, String> {
+        let mut types = Vec::new();
+        let mut paths = Vec::new();
+        let mut declared: BTreeMap<String, &TypesFile<'_>> = BTreeMap::new();
+        for file in files {
+            for ty in Self::read(file.source).map_err(|e| format!("{}: {e}", file.name))? {
+                let mut names = vec![ty.name().to_string()];
+                if let RustType::Union { cases, .. } = &ty {
+                    names.extend(cases.iter().filter(|c| c.values.len() > 1).map(|c| c.name.clone()));
+                }
+                for name in names {
+                    let Some(first) = declared.insert(name.clone(), file) else { continue };
+                    return Err(if first.name == file.name {
+                        format!("{}: two declarations name {name} (a union case with two or more values is a record of the case's name)", file.name)
+                    } else {
+                        format!(
+                            "{name} is declared in {} ({}) and in {} ({}): Swift, Kotlin and the bindings need one type per name, so rename one (a union case with two or more values is a record of the case's name)",
+                            first.name, first.path, file.name, file.path
+                        )
+                    });
+                }
+                types.push(ty);
+                paths.push(Some(file.path.to_string()));
+            }
+        }
+        let parsed = RustTypes { types, paths };
+        let name = |e: String| if let [file] = files { format!("{}: {e}", file.name) } else { e };
+        parsed.check_names().map_err(name)?;
+        parsed.check_swift_names().map_err(name)?;
+        Ok(parsed)
+    }
+
+    /// The module path that reaches a declared type, when the types come from several files.
+    pub fn path_of(&self, name: &str) -> Option<&str> {
+        let index = self.types.iter().position(|t| t.name() == name)?;
+        self.paths.get(index)?.as_deref()
+    }
+
+    /// The `pub struct` and `pub enum` declarations of one source file, unchecked.
+    fn read(source: &str) -> Result<Vec<RustType>, String> {
         let file = syn::parse_file(source).map_err(|e| format!("not Rust: {e}"))?;
         let mut types = Vec::new();
         for item in &file.items {
@@ -142,10 +204,7 @@ impl RustTypes {
                 _ => {}
             }
         }
-        let parsed = RustTypes { types };
-        parsed.check_names()?;
-        parsed.check_swift_names()?;
-        Ok(parsed)
+        Ok(types)
     }
 
     /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
@@ -181,7 +240,12 @@ impl RustTypes {
             }
             for name in named {
                 if !self.types.iter().any(|t| t.name() == name) {
-                    return Err(format!("{} uses {name}, which this file doesn't declare", ty.name()));
+                    let these = if self.paths.iter().flatten().collect::<BTreeSet<_>>().len() > 1 {
+                        "none of the files declares"
+                    } else {
+                        "this file doesn't declare"
+                    };
+                    return Err(format!("{} uses {name}, which {these}", ty.name()));
                 }
             }
         }
@@ -587,11 +651,18 @@ impl RustTypes {
     }
 
     /// The Rust codec impls of the declarations (`rex::Encode`, `rex::Decode`), for a file in the declaring crate that
-    /// reaches the types at `path` (`crate::types`).
+    /// reaches the types at `path` (`crate::types`), or for types read from several files, at each file's own path.
     pub fn rust_impls(&self, path: &str) -> String {
         let mut out = String::from("// Generated by rex-codegen from the Rust declarations. Don't edit.\n");
-        writeln!(out, "#![cfg_attr(rustfmt, rustfmt::skip)]\n#![allow(clippy::all, unused_imports)]\nuse {path}::*;")
-            .unwrap();
+        writeln!(out, "#![cfg_attr(rustfmt, rustfmt::skip)]\n#![allow(clippy::all, unused_imports)]").unwrap();
+        let mut imported = Vec::new();
+        for each in self.paths.iter().map(|p| p.as_deref().unwrap_or(path)).chain(self.paths.is_empty().then_some(path))
+        {
+            if !imported.contains(&each) {
+                imported.push(each);
+                writeln!(out, "use {each}::*;").unwrap();
+            }
+        }
         for ty in &self.types {
             match ty {
                 RustType::Record { name, fields } => {

@@ -2,8 +2,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use rex_decl::names::{lower_camel, raw_value, upper_camel};
-use rex_decl::rust_module::rust_module_fingerprint;
-use rex_decl::{tagged_case_fields, RustModuleDecl, RustType, Shape, TypeRef, UnionCase};
+use rex_decl::{tagged_case_fields, RustFunction, RustModuleDecl, RustType, Shape, TypeRef, UnionCase};
 
 use super::module_files::{doc, i64_shape, parameter_name, shape, ts_type, I64_NOTE};
 use crate::project::RustExports;
@@ -50,18 +49,7 @@ pub(crate) fn module_file(
             notes.push(format!("@throws An Error with a `{alias}` code."));
         }
         body.push_str(&doc("  ", function.doc.as_deref(), &notes));
-        let parameters = function
-            .parameters
-            .iter()
-            .enumerate()
-            .map(|(index, parameter)| {
-                let optional = if index >= function.min_arity() { "?" } else { "" };
-                let ty = ts_type(&parameter.ty, &mut used, Some(inputs));
-                format!("{}{optional}: {ty}", parameter_name(&parameter.js_name))
-            })
-            .collect::<Vec<_>>();
-        let result = ts_type(&function.returns, &mut used, None);
-        writeln!(body, "  {}({}): {result};", property(&function.js_name), parameters.join(", ")).unwrap();
+        writeln!(body, "  {};", method(function, &mut used, Some(inputs))).unwrap();
     }
     body.push_str("};\n\n");
     if !codes.is_empty() {
@@ -70,9 +58,24 @@ pub(crate) fn module_file(
     }
 
     let registry = literal(&module.js_name);
-    let fingerprint = format!("{:016x}", rust_module_fingerprint(module));
+    let fingerprint = format!("{:016x}", exports.fingerprint(&module.name));
     let members = module.functions.iter().map(|f| literal(&f.js_name)).collect::<Vec<_>>().join(", ");
-    writeln!(body, "const native = (globalThis as {{ expo?: {{ modules?: Record<string, Record<string, unknown>> }} }}).expo?.modules?.[{registry}];").unwrap();
+    let objects = &exports.lifetimes.dependencies[&*module.name].1;
+    let expectation =
+        if objects.is_empty() { "" } else { " & { __rexExpect?: (members: Record<string, string[]>) => void }" };
+    writeln!(body, "const native = (globalThis as {{ expo?: {{ modules?: Record<string, Record<string, unknown>{expectation}> }} }}).expo?.modules?.[{registry}];").unwrap();
+    if !objects.is_empty() {
+        let members: std::collections::BTreeMap<_, Vec<_>> = objects
+            .iter()
+            .map(|&name| (name, exports.lifetimes.objects[name].functions.iter().map(|f| &f.js_name).collect()))
+            .collect();
+        writeln!(
+            body,
+            "if (native?.__rexFingerprint !== \"{fingerprint}\") native?.__rexExpect?.({});",
+            serde_json::to_string(&members).unwrap()
+        )
+        .unwrap();
+    }
     writeln!(body, "export const {name} = (native?.__rexFingerprint === \"{fingerprint}\"").unwrap();
     writeln!(body, "  ? native\n  : Object.fromEntries([{members}].map((member) => {{").unwrap();
     body.push_str("    const entry = native && Object.prototype.hasOwnProperty.call(native, member) ? native[member] : undefined;\n");
@@ -97,17 +100,90 @@ pub(crate) fn module_file(
     out
 }
 
+fn parameters(function: &RustFunction, used: &mut BTreeSet<String>, inputs: Option<&str>) -> String {
+    let mut options = "options".to_string();
+    let mut parameters = function
+        .parameters
+        .iter()
+        .enumerate()
+        .map(|(index, parameter)| {
+            let optional = if index >= function.min_arity() { "?" } else { "" };
+            let ty = ts_type(&parameter.ty, used, inputs);
+            format!("{}{optional}: {ty}", parameter_name(&parameter.js_name))
+        })
+        .collect::<Vec<_>>();
+    if function.is_async {
+        // Give the synthetic parameter the conventional name where the Rust names allow it.
+        while function.parameters.iter().any(|p| parameter_name(&p.js_name) == options) {
+            options.push('_');
+        }
+        parameters.push(format!("{options}?: {{ signal?: AbortSignal }}"));
+    }
+    parameters.join(", ")
+}
+
+fn method(function: &RustFunction, used: &mut BTreeSet<String>, inputs: Option<&str>) -> String {
+    let result = ts_type(&function.returns, used, None);
+    let name = property(&function.js_name);
+    if function.is_getter {
+        return format!("readonly {name}: {result}");
+    }
+    let result = if function.is_async { format!("Promise<{result}>") } else { result };
+    format!("{name}({}): {result}", parameters(function, used, inputs))
+}
+
+pub(crate) fn lifetime_types(out: &mut String, exports: &RustExports<'_>, inputs: &str) {
+    let mut ignored = BTreeSet::new();
+    for (name, object) in &exports.lifetimes.objects {
+        out.push('\n');
+        out.push_str(&doc("", object.doc.as_deref(), &[]));
+        writeln!(out, "export interface {name} extends Disposable {{").unwrap();
+        for function in &object.functions {
+            let notes = exports
+                .errors(name, &function.name)
+                .map(|errors| {
+                    let codes = errors.variants.iter().map(|variant| literal(&variant.code)).collect::<Vec<_>>();
+                    format!("@throws An Error with one of these codes: {}.", codes.join(", "))
+                })
+                .into_iter()
+                .collect::<Vec<_>>();
+            out.push_str(&doc("  ", function.doc.as_deref(), &notes));
+            writeln!(out, "  {};", method(function, &mut ignored, Some(inputs))).unwrap();
+        }
+        out.push_str("  dispose(): void;\n}\n");
+    }
+    for (name, listener) in &exports.lifetimes.listeners {
+        out.push('\n');
+        out.push_str(&doc("", listener.doc.as_deref(), &[]));
+        if let [function] = listener.functions.as_slice() {
+            out.push_str(&doc("", function.doc.as_deref(), &[]));
+            writeln!(out, "export type {name} = ({}) => void;", parameters(function, &mut ignored, None)).unwrap();
+        } else {
+            writeln!(out, "export interface {name} {{").unwrap();
+            for function in &listener.functions {
+                out.push_str(&doc("  ", function.doc.as_deref(), &[]));
+                writeln!(out, "  {};", method(function, &mut ignored, None)).unwrap();
+            }
+            out.push_str("}\n");
+        }
+    }
+}
+
 pub(crate) fn input_types(
     out: &mut String,
     krate: &Crate<'_>,
     types: &RustTypes,
     inputs: &BTreeSet<String>,
     namespace: &str,
+    exports: &RustExports<'_>,
 ) -> Result<(), String> {
-    if inputs.is_empty() {
+    if inputs.is_empty() && exports.lifetimes.objects.is_empty() && exports.lifetimes.listeners.is_empty() {
         return Ok(());
     }
     let mut body = String::new();
+    for name in exports.lifetimes.objects.keys().chain(exports.lifetimes.listeners.keys()) {
+        writeln!(body, "export type {name} = import(\"./types.gen\").{name};").unwrap();
+    }
     for ty in types.types.iter().filter(|ty| inputs.contains(ty.name())) {
         let name = ty.name();
         match ty {

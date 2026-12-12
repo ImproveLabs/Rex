@@ -37,8 +37,8 @@ pub fn rust_module_fingerprint(module: &RustModuleDecl) -> u64 {
     fingerprint_bits(&rust_module_text(module))
 }
 
-/// Adds the canonical fingerprints of resolved object and listener types to a module signature.
-/// Pass each reachable object or listener once, by declaration name.
+/// Mixes each transitively reachable object's base impl fingerprint and listener's signature fingerprint
+/// into the module's base fingerprint, once per Rust declaration name, sorted by that name.
 pub fn extend_rust_fingerprint(base: u64, dependencies: &[(&str, u64)]) -> u64 {
     if dependencies.is_empty() {
         return base;

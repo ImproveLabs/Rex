@@ -43,6 +43,8 @@ impl Project {
         !self.declarations.types.is_empty()
             || !self.declarations.modules.is_empty()
             || !self.declarations.rust_modules.is_empty()
+            || !self.declarations.rust_objects.is_empty()
+            || !self.declarations.rust_listeners.is_empty()
             || !self.declarations.error_codes.is_empty()
             || !self.declarations.conditional_types.is_empty()
     }

@@ -43,9 +43,11 @@ pub const CONSTANT_ATTRIBUTE: &str = "REX0112";
 pub const CONSTANT_EXPRESSION: &str = "REX0216";
 pub const CONSTANT_OVERFLOW: &str = "REX0217";
 pub const CONSTANT_REPRESENTATION: &str = "REX0218";
+pub const LIFETIME_POSITION: &str = "REX0219";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
+    (LIFETIME_POSITION, "Use Arc<Object> in supported containers and pass each listener as a direct Box<dyn Listener> or Arc<dyn Listener> parameter."),
     (CONSTANT_ATTRIBUTE, "A public constant lists one or more of typescript, kotlin and swift."),
     (CONSTANT_EXPRESSION, "A constant uses an unsupported value, reference or expression."),
     (CONSTANT_OVERFLOW, "A numeric constant overflows its Rust type or uses invalid arithmetic."),
@@ -66,8 +68,8 @@ pub const ALL: &[(&str, &str)] = &[
     (ARITY, "A member takes at most 8 parameters and a closure at most 8 arguments: past that, declare a record."),
     (PROPERTY_SHAPE, "A property (`#[rex(get)]`) takes no parameters, returns its value, and is not async."),
     (TYPE_SHAPE, "A record has named fields, an enum unit variants, and neither is generic."),
-    (RUST_MODULE, "A Rust-implemented module is an inherent impl of a concrete named type."),
-    (RUST_FUNCTION, "A Rust export is a synchronous, safe associated function with named parameters and concrete types."),
+    (RUST_MODULE, "A Rust-implemented module or object is an inherent impl of a concrete named type."),
+    (RUST_FUNCTION, "Use safe Rust exports with named parameters and concrete types. Object and synchronous listener methods take &self."),
     (RUST_RESULT, "A fallible Rust export declares `Result<T, E>`, with a named `E` that implements `rex::ErrorCodes`."),
     (UNION_TAG, "Set a union's JavaScript discriminator with one non-empty `#[rex(tag = \"kind\")]` on the enum."),
     (TAGGED_CASE, "A tagged union case has named fields or carries one record, and cannot reuse the tag as a field name."),

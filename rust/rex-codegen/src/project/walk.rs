@@ -29,8 +29,11 @@ pub(super) fn walk(
     for module in &declarations.modules {
         project.files.insert(module.name.clone(), relative.clone());
     }
-    for module in &declarations.rust_modules {
+    for module in declarations.rust_modules.iter().chain(&declarations.rust_objects) {
         project.files.insert(module.name.clone(), relative.clone());
+    }
+    for listener in &declarations.rust_listeners {
+        project.files.insert(listener.name.clone(), relative.clone());
     }
     for ty in declarations.conditional_types.values_mut() {
         ty.file = Some(conditional.map_or(relative.as_str(), |(_, file)| file).to_string());

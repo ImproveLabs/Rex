@@ -17,12 +17,14 @@ fn same_texts(name: &str, manifests: &[&str]) -> usize {
     let project = project::read(&crate_dir(name).join("Cargo.toml")).unwrap();
     let dependencies: Vec<_> =
         project.dependencies.iter().map(|d| (&d.declarations, d.kotlin_package.as_deref().unwrap_or(""))).collect();
+    let placed = std::collections::BTreeMap::new();
     let krate = Crate {
         name: &project.name,
         declarations: &project.declarations,
         files: &project.files,
         kotlin_types_package: project.kotlin_package.as_deref().unwrap_or(""),
         dependencies: &dependencies,
+        placed: &placed,
     };
     let mut compared = 0;
     for path in manifests {

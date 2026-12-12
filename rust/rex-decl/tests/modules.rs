@@ -192,3 +192,15 @@ fn only_hard_keywords_of_the_implementing_languages_are_refused() {
     let both = error("#[rex::module]\npub trait M {\n    fn f(&self, repeat: i32);\n}\n");
     assert!(both.contains("`repeat` is a Swift keyword"), "{both}");
 }
+
+#[test]
+fn a_union_case_with_one_named_value_crosses_as_that_value() {
+    // REX.md 5.4: only a case with two or more values is a record named after the case.
+    let source = "#[derive(rex::Union)]\npub enum Knock { Once { loud: bool }, Twice { first: i32, second: i32 }, Gone }\n\n#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn knock(&self, knock: &Knock);\n}\n";
+    let declarations = read_file(source).unwrap();
+    let find = |name: &str| declarations.find(name);
+    assert_eq!(
+        member_text(&declarations.modules[0].members[0], &find),
+        "(Knock(Once:bool|Twice:Twice{first:i32,second:i32}|Gone:tag))->()"
+    );
+}

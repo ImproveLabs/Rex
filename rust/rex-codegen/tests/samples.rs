@@ -92,3 +92,15 @@ fn generated_folders_are_current() {
         project::generate(&crate_dir(name).join("Cargo.toml"), true).unwrap();
     }
 }
+
+/// A union case of one named value crosses as that value (REX.md 5.4), in both samples' declarations: no class-first
+/// member reaches one, so its text is pinned here.
+#[test]
+fn a_case_of_one_named_value_is_that_value() {
+    for name in ["rex-android-mocks", "rex-apple-mocks"] {
+        let project = project::read(&crate_dir(name).join("Cargo.toml")).unwrap();
+        let find = |n: &str| project.declarations.find(n);
+        let text = rex_decl::canonical::type_text(&rex_decl::TypeRef::Named("Reach".into()), &find);
+        assert_eq!(text, "Reach(Nowhere:tag|Start:bool|Span:Span{from:i32,to:i32})", "{name}");
+    }
+}

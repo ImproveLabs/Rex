@@ -1,17 +1,10 @@
 //! Code that calls Kotlin Rex modules, and its tests with mocks (`tests/mocks.rs`), which run with `cargo test` on a
-//! machine with no JVM: on the Apple backend (a Mac) a Kotlin module's generated API is its mock, feature or not, and
+//! machine with no JVM: on the Apple backend (a Mac) a Kotlin module's API is its mock, feature or not, and
 //! `rex`'s `mock` feature makes every module a mock on the Android backend too. Nothing here is written for tests.
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-mod generated {
-    pub mod extra;
-    pub mod rex_test;
-}
-pub use generated::extra::{ActivityServices, ActivityServicesMock, Clipboard as ExtraClipboard};
-pub use generated::rex_test::*;
-
-/// The modules above, declared in Rust: `generated/` holds their Kotlin Specs and types.
-#[allow(dead_code)]
+/// The modules, declared in Rust: `#[rex::module]` expands each into its caller API and mock, and `generated/` holds
+/// their Kotlin Specs and types.
 mod declared;
+pub use declared::*;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;

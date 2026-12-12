@@ -311,6 +311,7 @@ pub fn activity(change: ActivityChange) -> Result<()> {
 }
 
 /// [`crate::on_activity`] under mocks: the activities alive now first, then each one [`activity`] reports.
+#[cfg_attr(not(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm")))), allow(dead_code))]
 pub(crate) fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<Subscription> {
     let state = activities();
     let listener = Arc::new(listener);

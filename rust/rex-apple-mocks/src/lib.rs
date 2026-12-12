@@ -1,13 +1,10 @@
 //! Code that calls Swift Rex modules, and its tests with mocks (`tests/mocks.rs`), which run with `cargo test` on a
-//! machine where the Swift half was never built: `rex`'s `mock` feature makes each generated module call a Rust
+//! machine where the Swift half was never built: `rex`'s `mock` feature makes each declared module call a Rust
 //! `<Module>Mock` instead of its vtable, so nothing links Swift.
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-mod generated;
-pub use generated::*;
-
-/// The modules above, declared in Rust: `generated/` holds their Swift Specs and types.
-#[allow(dead_code)]
+/// The modules, declared in Rust: `#[rex::module]` expands each into its caller API and mock, and `generated/` holds
+/// their Swift Specs and types.
 mod declared;
+pub use declared::*;
 
 /// Describes each shape through the Swift module.
 pub fn describe_all(shapes: &[Shape]) -> rex::Result<Vec<String>> {

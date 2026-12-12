@@ -10,8 +10,8 @@ publish = false
 # `mock`: the generated API calls `<Module>Mock` implementations instead of the Swift modules, and links no Swift.
 rex = { path = "../rex", features = ["mock"] }
 
-[build-dependencies]
-rex-codegen = { path = "../rex-codegen" }
+[dev-dependencies]
+rex-decl = { path = "../rex-decl" }
 
 # Its own workspace root: `rex` with `mock` would otherwise switch the Swift fixture in rust/ to mocks too.
 [workspace]

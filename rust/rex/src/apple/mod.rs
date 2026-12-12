@@ -61,14 +61,67 @@ impl Drop for RexBuf {
     }
 }
 
-/// `rex_vtable` of `rex_apple.h`.
+/// `rex_vtable` of `rex_apple.h` (REX.md, Appendix B).
 #[repr(C)]
 pub struct VTable {
     pub abi_version: u32,
     pub count: u32,
+    /// Interim, for the Bun and Node host; Rust reads the members.
     pub signature: *const c_char,
     pub instance: extern "C" fn() -> *const c_void,
-    pub entries: *const *const c_void,
+    pub members: *const MemberEntry,
+}
+
+/// `rex_member` of `rex_apple.h`: one member of a module, as its Spec declares it.
+#[repr(C)]
+pub struct MemberEntry {
+    pub name: *const c_char,
+    pub fingerprint: u64,
+    pub entry: *const c_void,
+    pub kind: u32,
+    pub abi: u32,
+}
+
+/// The vtable version this crate speaks.
+pub const ABI_VERSION: u32 = 2;
+
+/// What a member is (`rex_member.kind`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Kind {
+    Function = 0,
+    Getter = 1,
+    Setter = 2,
+    Event = 3,
+}
+
+/// How a member's thunk is called (`rex_member.abi`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Abi {
+    /// Scalars as C values, and a last `rex_buf *error`.
+    Direct = 0,
+    /// Arguments and result encoded.
+    Buffer = 1,
+    Async = 2,
+}
+
+/// `rex_member.abi`'s flag for a member isolated to the main actor.
+pub const MAIN_ACTOR: u32 = 0x100;
+
+/// A bound member's thunk, which a call casts to its convention.
+#[derive(Clone, Copy)]
+pub struct Entry(*const c_void);
+
+// A thunk is a function pointer, callable from any thread.
+unsafe impl Send for Entry {}
+unsafe impl Sync for Entry {}
+
+impl Entry {
+    #[inline]
+    pub fn get(self) -> *const c_void {
+        self.0
+    }
 }
 
 pub const REX_OK: i32 = 0;
@@ -150,6 +203,7 @@ fn error_from_status(status: i32, bytes: &[u8]) -> Error {
 pub struct Module {
     vtable: &'static VTable,
     instance: *const c_void,
+    name: &'static str,
 }
 
 // The instance is a Swift class instance that the registry keeps for the process, and every `@Rex`
@@ -158,23 +212,53 @@ unsafe impl Send for Module {}
 unsafe impl Sync for Module {}
 
 impl Module {
-    /// Binds a module: checks its vtable against the signature that the Rust code was generated
-    /// from, then asks the Rex registry for the instance (creating it if this is the first use).
+    /// Binds a module: checks its vtable's version, then asks the Rex registry for the instance (creating it if this is
+    /// the first use). Each member is bound after, by name ([`Module::member`]).
     ///
     /// # Safety
     /// `vtable` must be what a `rex_apple_<Class>_vtable` symbol returned.
-    pub unsafe fn bind(vtable: *const VTable, module: &str, expected: &str) -> Result<Module> {
+    pub unsafe fn bind(vtable: *const VTable, module: &'static str) -> Result<Module> {
         let vtable = &*vtable;
-        let error = |message: String| Error::drift(format!("Rex module '{module}': {message}"));
-        if vtable.abi_version != 1 {
-            return Err(error(format!("ABI version {} (this crate speaks 1)", vtable.abi_version)));
-        }
-        let actual = CStr::from_ptr(vtable.signature).to_string_lossy();
-        if actual != expected {
-            return Err(error(signature_difference(expected, &actual)));
+        if vtable.abi_version != ABI_VERSION {
+            return Err(Error::drift(format!(
+                "Rex module '{module}': vtable version {} (this crate speaks {ABI_VERSION}): rebuild the Swift side",
+                vtable.abi_version
+            )));
         }
         let instance = (vtable.instance)();
-        Ok(Module { vtable, instance })
+        Ok(Module { vtable, instance, name: module })
+    }
+
+    /// Binds one member: the one named `name` of `kind`, whose fingerprint must be that of `text`, the canonical text
+    /// this Rust code was compiled from, and whose convention `abi`. Else `ERR_REX_NO_MEMBER` or `ERR_REX_DRIFT`,
+    /// naming the member.
+    pub fn member(&self, name: &str, kind: Kind, text: &str, abi: Option<(Abi, bool)>) -> Result<Entry> {
+        let members = unsafe { std::slice::from_raw_parts(self.vtable.members, self.vtable.count as usize) };
+        let found = members.iter().find(|m| unsafe { CStr::from_ptr(m.name) }.to_bytes() == name.as_bytes());
+        let Some(found) = found.filter(|m| m.kind == kind as u32) else {
+            return Err(Error::new(
+                "ERR_REX_NO_MEMBER",
+                format!("the Swift module '{}' has no {kind:?} '{name}': rebuild it from the declaration", self.name),
+            ));
+        };
+        let expected = crate::wire::fingerprint(text);
+        if found.fingerprint != expected {
+            return Err(Error::drift(format!(
+                "'{}.{name}' was declared differently when the Swift side was built (fingerprint {:016x}; this Rust 
+                 code has {expected:016x}, of `{text}`): build both from one revision of the declaration",
+                self.name, found.fingerprint
+            )));
+        }
+        if let Some((abi, main_actor)) = abi {
+            let wanted = abi as u32 | if main_actor { MAIN_ACTOR } else { 0 };
+            if found.abi != wanted {
+                return Err(Error::drift(format!(
+                    "'{}.{name}': the Swift thunk's convention is {:#x}, this Rust code calls {wanted:#x}",
+                    self.name, found.abi
+                )));
+            }
+        }
+        Ok(Entry(found.entry))
     }
 
     #[inline]
@@ -182,16 +266,20 @@ impl Module {
         self.instance
     }
 
+    /// The result of a direct call: `Err` with what the thunk wrote into `error`, if it wrote anything.
     #[inline]
-    pub fn entry(&self, index: usize) -> *const c_void {
-        debug_assert!(index < self.vtable.count as usize);
-        unsafe { *self.vtable.entries.add(index) }
+    pub fn direct<R>(value: R, error: RexBuf) -> Result<R> {
+        if error.ptr.is_null() {
+            Ok(value)
+        } else {
+            Err(error_from_status(REX_ERROR, error.as_slice()))
+        }
     }
 
     /// Calls a buffer thunk with encoded arguments and decodes its result.
     #[inline]
-    pub fn call<R: Decode>(&self, index: usize, arguments: &Writer) -> Result<R> {
-        let thunk: BufferThunk = unsafe { std::mem::transmute(self.entry(index)) };
+    pub fn call<R: Decode>(&self, entry: Entry, arguments: &Writer) -> Result<R> {
+        let thunk: BufferThunk = unsafe { std::mem::transmute(entry.get()) };
         let mut out = RexBuf::empty();
         let bytes = arguments.bytes();
         let status = thunk(self.instance, bytes.as_ptr(), bytes.len(), &mut out);
@@ -203,34 +291,34 @@ impl Module {
 
     /// Calls a buffer thunk whose result is a platform object (`SharedRef<T>`), which Swift gives with a retain that
     /// the returned [`SharedRef`] adopts.
-    pub fn call_shared_ref(&self, index: usize, arguments: &Writer) -> Result<SharedRef> {
-        self.call::<shared_ref::Given>(index, arguments).map(|given| given.0)
+    pub fn call_shared_ref(&self, entry: Entry, arguments: &Writer) -> Result<SharedRef> {
+        self.call::<shared_ref::Given>(entry, arguments).map(|given| given.0)
     }
 
     /// [`Module::call_shared_ref`] for an optional result (`SharedRef<T>?`).
-    pub fn call_opt_shared_ref(&self, index: usize, arguments: &Writer) -> Result<Option<SharedRef>> {
-        self.call::<shared_ref::GivenOptional>(index, arguments).map(|given| given.0)
+    pub fn call_opt_shared_ref(&self, entry: Entry, arguments: &Writer) -> Result<Option<SharedRef>> {
+        self.call::<shared_ref::GivenOptional>(entry, arguments).map(|given| given.0)
     }
 
     /// Starts an async member. The call starts now, like a JavaScript promise; dropping the future
     /// before it completes cancels the Swift task.
-    pub fn call_async<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
-        self.start_async(index, arguments, decode_all::<R>)
+    pub fn call_async<R: Decode>(&self, entry: Entry, arguments: &Writer) -> AsyncCall<R> {
+        self.start_async(entry, arguments, decode_all::<R>)
     }
 
     /// [`Module::call_async`] for a member whose result is a platform object (`SharedRef<T>`), which Swift gives with
     /// a retain that the result adopts.
-    pub fn call_async_shared_ref(&self, index: usize, arguments: &Writer) -> AsyncCall<SharedRef> {
-        self.start_async(index, arguments, |bytes| decode_all::<shared_ref::Given>(bytes).map(|given| given.0))
+    pub fn call_async_shared_ref(&self, entry: Entry, arguments: &Writer) -> AsyncCall<SharedRef> {
+        self.start_async(entry, arguments, |bytes| decode_all::<shared_ref::Given>(bytes).map(|given| given.0))
     }
 
     /// [`Module::call_async_shared_ref`] for an optional result (`SharedRef<T>?`).
-    pub fn call_async_opt_shared_ref(&self, index: usize, arguments: &Writer) -> AsyncCall<Option<SharedRef>> {
-        self.start_async(index, arguments, |bytes| decode_all::<shared_ref::GivenOptional>(bytes).map(|given| given.0))
+    pub fn call_async_opt_shared_ref(&self, entry: Entry, arguments: &Writer) -> AsyncCall<Option<SharedRef>> {
+        self.start_async(entry, arguments, |bytes| decode_all::<shared_ref::GivenOptional>(bytes).map(|given| given.0))
     }
 
-    fn start_async<R>(&self, index: usize, arguments: &Writer, decode: fn(&[u8]) -> Result<R>) -> AsyncCall<R> {
-        let thunk: AsyncThunk = unsafe { std::mem::transmute(self.entry(index)) };
+    fn start_async<R>(&self, entry: Entry, arguments: &Writer, decode: fn(&[u8]) -> Result<R>) -> AsyncCall<R> {
+        let thunk: AsyncThunk = unsafe { std::mem::transmute(entry.get()) };
         let shared = Shared::new(decode);
         let context = Arc::into_raw(shared.clone()) as *mut c_void;
         let bytes = arguments.bytes();
@@ -241,46 +329,46 @@ impl Module {
     /// Calls a buffer thunk on the main queue and resolves with its result: the async form of a synchronous
     /// `@MainActor` member. It runs when the main thread next drains its queue (its run loop, or `dispatch_main`); the
     /// thunk then finds itself on the main thread. Dropping the future first doesn't stop the call.
-    pub fn call_on_main<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
-        self.call_on_main_keeping(index, arguments, Vec::new())
+    pub fn call_on_main<R: Decode>(&self, entry: Entry, arguments: &Writer) -> AsyncCall<R> {
+        self.call_on_main_keeping(entry, arguments, Vec::new())
     }
 
     /// [`Module::call_on_main`] for arguments that lend platform objects ([`lend`]): `kept` holds a retain of each
     /// until the member has run, since the call outlives the caller's borrow.
     pub fn call_on_main_keeping<R: Decode>(
         &self,
-        index: usize,
+        entry: Entry,
         arguments: &Writer,
         kept: Vec<Option<SharedRef>>,
     ) -> AsyncCall<R> {
-        self.on_main(index, arguments, kept, decode_all::<R>)
+        self.on_main(entry, arguments, kept, decode_all::<R>)
     }
 
     /// [`Module::call_on_main_keeping`] for a member whose result is a platform object (`SharedRef<T>`).
     pub fn call_on_main_shared_ref(
         &self,
-        index: usize,
+        entry: Entry,
         arguments: &Writer,
         kept: Vec<Option<SharedRef>>,
     ) -> AsyncCall<SharedRef> {
-        self.on_main(index, arguments, kept, |bytes| decode_all::<shared_ref::Given>(bytes).map(|given| given.0))
+        self.on_main(entry, arguments, kept, |bytes| decode_all::<shared_ref::Given>(bytes).map(|given| given.0))
     }
 
     /// [`Module::call_on_main_shared_ref`] for an optional result (`SharedRef<T>?`).
     pub fn call_on_main_opt_shared_ref(
         &self,
-        index: usize,
+        entry: Entry,
         arguments: &Writer,
         kept: Vec<Option<SharedRef>>,
     ) -> AsyncCall<Option<SharedRef>> {
-        self.on_main(index, arguments, kept, |bytes| {
+        self.on_main(entry, arguments, kept, |bytes| {
             decode_all::<shared_ref::GivenOptional>(bytes).map(|given| given.0)
         })
     }
 
     fn on_main<R>(
         &self,
-        index: usize,
+        entry: Entry,
         arguments: &Writer,
         kept: Vec<Option<SharedRef>>,
         decode: fn(&[u8]) -> Result<R>,
@@ -308,7 +396,7 @@ impl Module {
         let shared = Shared::new(decode);
         let job = Box::new(Job {
             complete: complete::<R>,
-            thunk: unsafe { std::mem::transmute::<*const c_void, BufferThunk>(self.entry(index)) },
+            thunk: unsafe { std::mem::transmute::<*const c_void, BufferThunk>(entry.get()) },
             instance: self.instance as usize,
             arguments: arguments.bytes().to_vec(),
             context: Arc::into_raw(shared.clone()) as *mut c_void,
@@ -336,26 +424,6 @@ impl Module {
         let remove = move || unsafe { rex_apple_event_unsubscribe(instance as *const c_void, token) };
         Subscription { on_drop: Some(Box::new(remove)) }
     }
-}
-
-/// The first member whose signature differs, for the bind error.
-fn signature_difference(expected: &str, actual: &str) -> String {
-    let expected_parts: Vec<&str> = expected.split(';').collect();
-    let actual_parts: Vec<&str> = actual.split(';').collect();
-    for index in 0..expected_parts.len().max(actual_parts.len()) {
-        match (expected_parts.get(index), actual_parts.get(index)) {
-            (Some(e), Some(a)) if e == a => continue,
-            (Some(e), Some(a)) => {
-                return format!(
-                    "the Swift member '{a}' differs from '{e}', which this Rust code was generated from; regenerate the bindings"
-                )
-            }
-            (Some(e), None) => return format!("the Swift module has no member '{e}'; regenerate the bindings"),
-            (None, Some(a)) => return format!("the Swift module has a member '{a}' that this Rust code lacks; regenerate the bindings"),
-            (None, None) => break,
-        }
-    }
-    "the signatures differ".into()
 }
 
 extern "C" fn deliver(context: *mut c_void, ptr: *const u8, len: usize) {

@@ -1,5 +1,6 @@
 use rex_decl::RustType;
 use std::path::Path;
+use syn::ext::IdentExt;
 
 use super::Project;
 
@@ -15,7 +16,11 @@ pub(super) fn walk(
     let source = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let relative = file.strip_prefix(root).unwrap_or(file).display().to_string();
     let parsed = syn::parse_file(&source).map_err(|e| rex_decl::Diagnostic::from(e).in_file(&relative))?;
-    let directory = if owns_directory { file.parent().unwrap().to_path_buf() } else { file.with_extension("") };
+    if rex_decl::test_only(&parsed.attrs) {
+        return Ok(());
+    }
+    let parent = file.parent().unwrap();
+    let directory = if owns_directory { parent.to_path_buf() } else { file.with_extension("") };
     let conditional =
         conditional.or_else(|| rex_decl::conditional_attribute(&parsed.attrs).map(|attr| (attr, relative.as_str())));
     let declarations = rex_decl::read_file(&source).map_err(|e| e.in_file(&relative))?;
@@ -34,12 +39,13 @@ pub(super) fn walk(
     }
     project.type_files.extend(declarations.types.iter().map(|_| relative.clone()));
     project.declarations.extend(declarations);
-    walk_items(&parsed.items, &directory, root, &relative, project, conditional)
+    walk_items(&parsed.items, &directory, parent, root, &relative, project, conditional)
 }
 
 fn walk_items(
     items: &[syn::Item],
     directory: &Path,
+    path_base: &Path,
     root: &Path,
     relative: &str,
     project: &mut Project,
@@ -47,6 +53,9 @@ fn walk_items(
 ) -> Result<(), String> {
     for item in items {
         let syn::Item::Mod(module) = item else { continue };
+        if rex_decl::test_only(&module.attrs) {
+            continue;
+        }
         let explicit = module.attrs.iter().find(|a| a.path().is_ident("path")).and_then(|a| match &a.meta {
             syn::Meta::NameValue(nv) => match &nv.value {
                 syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(s), .. }) => Some(s.value()),
@@ -54,19 +63,31 @@ fn walk_items(
             },
             _ => None,
         });
-        let name = module.ident.to_string();
+        let name = module.ident.unraw().to_string();
         let conditional =
             conditional.or_else(|| rex_decl::conditional_attribute(&module.attrs).map(|attr| (attr, relative)));
         match &module.content {
-            // Inline modules were read with their file; their `mod` files are in a directory of their name.
-            Some((_, items)) => walk_items(items, &directory.join(&name), root, relative, project, conditional)?,
+            Some((_, items)) => {
+                let subdirectory = explicit.map_or_else(|| directory.join(&name), |path| path_base.join(path));
+                walk_items(items, &subdirectory, &subdirectory, root, relative, project, conditional)?;
+            }
             None => {
                 if let Some(path) = explicit {
-                    walk(&directory.join(path), true, root, project, conditional)?;
-                } else if directory.join(format!("{name}.rs")).exists() {
-                    walk(&directory.join(format!("{name}.rs")), false, root, project, conditional)?;
+                    walk(&path_base.join(path), true, root, project, conditional)?;
                 } else {
-                    walk(&directory.join(&name).join("mod.rs"), true, root, project, conditional)?;
+                    let flat = directory.join(format!("{name}.rs"));
+                    let nested = directory.join(&name).join("mod.rs");
+                    match (flat.is_file(), nested.is_file()) {
+                        (true, true) => {
+                            return Err(format!(
+                                "{relative}: module `{name}` has two files, `{}` and `{}`",
+                                flat.display(),
+                                nested.display()
+                            ))
+                        }
+                        (true, false) => walk(&flat, false, root, project, conditional)?,
+                        _ => walk(&nested, true, root, project, conditional)?,
+                    }
                 }
             }
         }

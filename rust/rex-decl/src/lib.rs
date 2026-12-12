@@ -17,7 +17,7 @@ mod ty;
 mod types;
 
 pub(crate) use conditional::conditional_contains;
-pub use conditional::{conditional, conditional_attribute};
+pub use conditional::{conditional, conditional_attribute, test_only};
 pub use declarations::{Declarations, TypeImports};
 pub use diagnostic::{Diagnostic, Result};
 pub use module::{

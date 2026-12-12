@@ -2,6 +2,13 @@ use crate::codes;
 use crate::diagnostic::Diagnostic;
 use crate::types;
 
+/// A module compiled only by the Rust test harness.
+pub fn test_only(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("cfg") && attr.parse_args::<syn::Path>().is_ok_and(|predicate| predicate.is_ident("test"))
+    })
+}
+
 /// Finds a conditional attribute that can change the declaration Rex sees.
 pub fn conditional_attribute(attrs: &[syn::Attribute]) -> Option<&syn::Attribute> {
     attrs.iter().find(|attr| attr.path().is_ident("cfg")).or_else(|| {

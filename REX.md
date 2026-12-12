@@ -695,7 +695,7 @@ rex-codegen explain  REX0210                                             print a
 ```
 
 - **Finding declarations.** The generator asks `cargo metadata` for the package's library target and walks its
-  module tree from the root file, following `mod` items (inline, in files, and with `#[path]`). It collects every
+  module tree from the root file, following Rust's path rules for inline modules, module files and `#[path]`. It skips `#[cfg(test)]` modules and collects every
   `#[rex::module]` and `#[rex::object]` trait, every type with a Rex derive, and every buffer layout. It reads
   source text with `syn`; it does not compile the crate, so it works on a crate that does not build yet.
 - **One reader.** The macros and the generator parse a declaration with the same crate (`rex-decl`: the parser, the

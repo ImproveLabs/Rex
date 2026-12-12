@@ -627,3 +627,48 @@ fn callback_names_follow_signatures_instead_of_member_order() {
     assert!(after["swift/DoorSpec.swift"].contains("@escaping @Sendable (Int32) throws -> Bool"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn module_files_follow_rust_paths_and_skip_test_modules() {
+    let dir = scratch("rust-module-path");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+        mod ordinary;
+        #[path = "elsewhere/entry.rs"] mod renamed;
+        #[cfg(test)] mod no_test_file;
+        #[cfg(test)] mod inline_test {
+            #[rex::module(swift = "Ignored")] pub trait Ignored { fn foo(&self); }
+            mod also_missing;
+        }
+    "#,
+    );
+    let src = dir.join("door/src");
+    write(
+        &src.join("ordinary.rs"),
+        r#"
+        #[path = "sibling.rs"] mod sibling;
+        mod inline { #[path = "child.rs"] mod child; }
+        #[path = "redirected"] mod special { mod nested; }
+    "#,
+    );
+    let declarations = [
+        ("sibling.rs", "Sibling"),
+        ("ordinary/inline/child.rs", "Child"),
+        ("redirected/nested.rs", "Nested"),
+        ("elsewhere/child.rs", "RenamedChild"),
+        ("folder/mod.rs", "Folder"),
+    ];
+    for (path, name) in declarations {
+        write(&src.join(path), &format!("#[rex::module(swift = \"{name}\")] pub trait {name} {{ fn open(&self); }}"));
+    }
+    write(&src.join("elsewhere/entry.rs"), "mod child; #[cfg(test)] mod tests;");
+    write(&src.join("sibling.rs"), "#[rex::module(swift = \"Sibling\")] pub trait Sibling { fn open(&self); } #[path = \"folder/mod.rs\"] mod folder;");
+    let project = project::read(&manifest).unwrap();
+    for (path, name) in declarations {
+        assert_eq!(project.files[name], format!("src/{path}"));
+    }
+    assert!(!project.files.contains_key("Ignored"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

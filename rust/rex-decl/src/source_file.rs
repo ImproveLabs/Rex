@@ -83,6 +83,9 @@ fn read_items(items: &[syn::Item], out: &mut Declarations) -> Result<()> {
                 }
             }
             syn::Item::Mod(module) => {
+                if crate::test_only(&module.attrs) {
+                    continue;
+                }
                 if let Some((_, items)) = &module.content {
                     let (types, modules) = (out.types.len(), out.modules.len());
                     read_items(items, out)?;

@@ -761,6 +761,7 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
   more when the generated header names the current crate. Crates can share an output directory. If they
   need the same file, Rex reports `REX0404` with both crates before writing. `check` writes nothing and fails naming each stale file and the declarations that changed it, so CI catches a
   declaration that changed without regenerating. Every file is byte-for-byte reproducible.
+- Rex follows Rust's module paths, including `#[path]`, and skips `#[cfg(test)]` modules.
 - `kotlin-dir`, `swift-dir`, `typescript-dir` and `kotlin-package` in `[package.metadata.rex]` of the crate's
   `Cargo.toml` move the output where a build system needs it (REX.md 6.2).
 - **Types.** Records, enums and unions declared in Rust (`#[derive(rex::Record)]`, `rex::Enum`, `rex::Union`) are the

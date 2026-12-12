@@ -110,7 +110,7 @@ class ClipboardModule : Module() {
 - A Kotlin `var` gives Rust a getter and a setter (`counter()`, `set_counter(value)`).
 - `@Rex(name = "…")` renames a member for JavaScript.
 
-The two declarations above produce the same Rust API, because they agree type for type: see section 10.
+The two declarations above produce the same Rust API, because they agree type for type: see section 12.
 
 ## 3. `@Rex` and `@JS`
 
@@ -147,6 +147,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | | `@Union sealed interface` with `@Tag` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
 | | `ActivityId` | `rex::android::ActivityId` (section 10) |
+| | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
 
 Notes:
 
@@ -154,7 +155,7 @@ Notes:
 - A Kotlin record field with a default crosses with a presence byte, so Rust sees it as `Option<T>`.
 - Unions (`@Union` with `@Tag`) exist on Android only. On Apple, enums with associated values are not mapped yet.
 - Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
-- `ByteArray`, primitive arrays and `RexBuffer` ride their own JNI slot on Android, with no size limit. Other values
+- `ByteArray`, primitive arrays, `RexBuffer` and `SharedRef` ride their own JNI slot on Android, with no size limit. Other values
   use the thread's 256 KiB buffer, and larger ones Expo's overflow route.
 
 ## 5. Async members and errors
@@ -190,6 +191,11 @@ Every call, sync or async, returns `rex::Result`. A `rex::Error` carries the cod
 `CodedError`'s or `Exception`'s code, a Kotlin `JavaScriptThrowable`'s code, otherwise the error's type name), the
 message, and a `kind`: `Thrown`, `Cancelled`, `Decode`, `Drift`, `ClosureDropped`, `Panic` or `ActivityGone`. Its
 `Display` is `CODE: message`.
+
+Match on codes you chose. A Kotlin exception with no code reaches Rust under its class name
+(`java.lang.IllegalStateException`), and R8 renames an app's own classes in a release build: give every error Rust
+matches a code, with a `JavaScriptThrowable` subclass as above or `RexCallException(code, message)`. A Rust closure
+that fails (`Closure::try_new_in`) throws its `rex::Error`'s code into Kotlin the same way.
 
 ## 6. Events and their hooks
 
@@ -420,7 +426,46 @@ let _activities = rex::android::on_activity(|change| match change {
 The activities alive now are reported `Created` first, before `on_activity` returns. If Rex is started after an
 activity exists, call `RexActivities.adopt(activity)` for it.
 
-## 11. Generating the Rust API
+## 11. Platform objects (`SharedRef<T>`)
+
+A platform object (an Android `Surface`, a `Bitmap`, a `HardwareBuffer`, or a class of your own) crosses as Expo's
+`SharedRef<T>`. Rust gets a reference to the object the `SharedRef` carries, and does with it what JNI or the NDK
+allows. Rex knows nothing about the object's type.
+
+```kotlin
+@Rex fun attach(target: SharedRef<Surface>?) { … }             // Rust hands Kotlin an object, or null
+@Rex fun output(): SharedRef<Surface> = RexSharedRef(surface)   // Kotlin hands Rust one
+@Rex fun onTarget(handler: (SharedRef<Surface>?) -> Unit) { … }  // a closure's argument or result
+@Event val onFrame = event<SharedRef<HardwareBuffer>>()         // an event payload
+```
+
+```rust
+let surface: rex::SharedRef = module.output()?;
+let env = rex::android::env()?; // the calling thread's JNIEnv, attached if it was not
+let window = unsafe { ANativeWindow_fromSurface(env as _, surface.as_raw() as _) };
+
+let back = unsafe { rex::SharedRef::from_local(ANativeWindow_toSurface(env as _, window) as _) }?;
+module.attach(Some(&back))?; // Kotlin gets a RexSharedRef carrying that Surface
+```
+
+- **Declare `SharedRef<T>` itself**, nullable or not, never a subclass: Rex makes a `RexSharedRef` when Rust hands an
+  object over. Return any `SharedRef` from Kotlin; `RexSharedRef(value)` is the plain one.
+- **Where.** A member's parameter, a non-suspend member's result, a property, an event payload, and a parameter or
+  result of a non-suspend closure. Not inside a record, list or map, not as an async result, and not in a suspend or
+  `Promise` closure: those positions stay `@JS` only, and the compiler says so.
+- **Ownership.** A `rex::SharedRef` owns one JNI global reference to the object: the object lives while it does,
+  `Clone` takes another, `Drop` deletes it, on any thread. A closure argument or event payload is lent for the call:
+  Rex took its own reference for you, so keep the `rex::SharedRef` as long as you like.
+- **Using it.** `as_raw()` is the `jobject`, valid on every thread while the `SharedRef` lives; use it with
+  `rex::android::env()`. `SharedRef::from_raw` takes a reference to a local or global reference you have;
+  `from_local` also deletes the local one, which a thread with no Java frame must do.
+- **The wrong class.** An object that is not a `T` for a `SharedRef<T>` parameter fails the call with
+  `java.lang.IllegalArgumentException` before the member runs.
+- **JavaScript.** The same members work from JavaScript, where a `RexSharedRef` is Expo's `SharedRef`.
+- **Apple.** `rex::SharedRef` exists (one retain of the object, `as_ptr()`), but no Swift member hands one to Rust yet
+  (see DESIGN.md, "Platform objects").
+
+## 12. Generating the Rust API
 
 `rex-codegen` reads manifests in Expo's `scan-exports` format (schema version 13) with Rex's `rex` blocks, and writes
 one Rust file. Where the manifests come from:
@@ -472,7 +517,7 @@ What is generated, per module:
 - one Rust type per record, enum and union;
 - `MODULES` and `bind_all()`, which binds every module once.
 
-## 12. Calling from Rust
+## 13. Calling from Rust
 
 ```rust
 let clipboard = Clipboard::try_get()?;   // rex::Bound<Clipboard>
@@ -497,7 +542,7 @@ for the current host on every `get()`. Start Rex first (`RexAndroidContext.start
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
 
-## 13. Calling from Bun or Node
+## 14. Calling from Bun or Node
 
 On macOS a Swift module library can also be a Node-API add-on. Build the module's target with the `REX_NODE`
 compilation condition and a dependency on the `RexNodeAPI` product, and import it in each module file:
@@ -539,7 +584,7 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
   and a loader that embeds the signatures instead.
 - Members that take closures or `RexBuffer`s throw `ERR_REX_NOT_ON_NODE` on this path.
 
-## 14. Reserved names
+## 15. Reserved names
 
 Each module object in Bun and Node gets Expo's listener surface: `addListener`, `removeListener`,
 `removeAllListeners`, `listenerCount` and `emit`. A `@Rex` member with one of those names would be lost, so loading

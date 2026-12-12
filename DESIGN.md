@@ -98,13 +98,13 @@ its trampolines.
 
 - **Types** are `primitive`, `optional`, `array`, `dictionary` (string keys), `ref` (with `refKind`: record, enum or
   union) and Rex's `function` (a closure parameter), `buffer` (a `RexBuffer`) and `sharedRef` (a platform object,
-  `name` its class). Records list their fields in wire order; enums their raw type and
-  cases; unions their members.
+  `name` its class). Records list their fields in wire order; enums their raw type and cases; unions their members.
 - **The canonical signature** (`rex.signature`) is the text both platforms compare: scalars by width (`bool`, `i8` to
   `i64`, `u8` to `u64`, `f32`, `f64`; Swift `Int` and Kotlin `Long` are both `i64`), `string`, `bytes`, `T?`, `[T]`,
   `{string:T}`, records `Name{field:T,...}`, enums `Name{raw|raw}`, unions `Name(Member:T|Tag:tag)`, closures
-  `fn(A,B)->R` (`async fn` for an async one), platform objects `ref`, async members `async (A)->R`. It has no `throws`, since every Rust call
-  returns a `Result`, and no transport details (ABI, vtable index), so those never decide whether two platforms agree.
+  `fn(A,B)->R` (`async fn` for an async one), platform objects `ref`, async members `async (A)->R`. It has no
+  `throws`, since every Rust call returns a `Result`, and no transport details (ABI, vtable index), so those never
+  decide whether two platforms agree.
   Record layouts are inlined, so a changed field changes the text.
 - **Text** crosses as Expo's format does: ASCII bytes, or UTF-16LE when a string has a non-ASCII character. Non-ASCII
   text therefore costs a transcoding each way on Apple; bulk text belongs in bytes or a `RexBuffer`.

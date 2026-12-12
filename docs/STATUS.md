@@ -14,12 +14,13 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 
 | Suite | Status | Command and place | Result |
 | --- | --- | --- | --- |
-| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 39, compiler-plugin 75, api 213, test-app 364: all pass |
-| Android, ART device suite (`android/rex-device`) | VERIFIED BY RUNNING | `am instrument` of the debug APKs (`connectedAndroidTest` equivalent); Android emulator, API 36 (shared, through a lease) | 31 tests pass, rerun on the final tree |
-| — coexistence with JNA and jni-rs (`CoexistenceTest`) | VERIFIED BY RUNNING | as above | 6/6: JNA and jni-rs attach/detach cycles on Rex's threads; a union and a `ByteArray` through closures; two-level re-entrancy; a `@Rex` call from a thread Rust did not spawn; two blocking calls on one instance from two threads |
+| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 43, compiler-plugin 75, api 213, test-app 364: all pass |
+| Android, ART device suite (`android/rex-device`) | VERIFIED BY RUNNING | `am instrument` of the debug APKs (`connectedAndroidTest` equivalent); Android emulator, API 36 (shared, through a lease) | 36 tests pass, rerun on the final tree |
+| — coexistence with JNA and jni-rs (`CoexistenceTest`) | VERIFIED BY RUNNING | as above | 8/8: JNA and jni-rs attach/detach cycles on Rex's threads; a union and a `ByteArray` through closures; two-level re-entrancy, and one stored closure re-entering itself four frames deep; a `@Rex` call from a thread Rust did not spawn; two blocking calls on one instance from two threads; Kotlin errors reaching Rust with their codes (coded, plain, through a closure) |
+| — platform objects (`SharedRefTest`, `SharedRefSurfaceTest`) | VERIFIED BY RUNNING | as above | 3/3: a `SharedRef<T>` both ways through members, closures, a property and an event; the wrong class refused; Rust's reference keeping the object alive; a `Surface` to `ANativeWindow` on a Rust thread and back |
 | — activity lifecycle (`ActivityScopedTest`) | VERIFIED BY RUNNING | as above | passes, including Rust's own `rex::android::on_activity` |
 | Expo 59 Android app (`android/rex-expo-app`) | VERIFIED BY RUNNING | `android/rex-expo-app/run-tests.sh`; Android emulator, API 36 (shared, through a lease) | debug: 9 tests pass; release with R8: 9 tests pass |
-| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 8, rex-codegen 2; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift |
+| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 9, rex-codegen 2; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift |
 | Rust, Android backend on a JVM | VERIFIED BY RUNNING | `cargo test -p rex --features jvm`; macOS host, desktop JVM | 10 tests pass |
 | Rust formatting | VERIFIED BY RUNNING | `cargo fmt --all --check` in every crate; macOS host | clean |
 | Bun and Node host (`hosts/node`) | VERIFIED BY RUNNING | `bun run test` in `hosts/node`; macOS host | Bun 25 pass, Node 24 pass, including two main-actor cases |
@@ -43,6 +44,8 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Drift detected at bind, naming the member | VERIFIED BY RUNNING | macOS host; desktop JVM |
 | Android host lookup by Rust, rebinding after a host restart | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Coexistence with JNA and jni-rs (no cached `JNIEnv`) | VERIFIED BY RUNNING | desktop JVM; Android emulator |
+| Kotlin exceptions reach Rust as `rex::Error` with the thrown code (sync, async, through a closure) | VERIFIED BY RUNNING | desktop JVM; Android emulator (`CoexistenceTest`, `NoJavaScriptTest`) |
+| A stored closure re-entering itself through a `` member, four frames deep | VERIFIED BY RUNNING | desktop JVM; Android emulator (`CoexistenceTest`) |
 | Activity lifecycle in Kotlin (`perActivity`) and in Rust (`on_activity`) | VERIFIED BY RUNNING | Android emulator |
 | `RexBuffer` between Kotlin and Rust, views and snapshots | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | `RexBuffer` between Swift and Rust, views and snapshots | VERIFIED BY RUNNING | macOS host |
@@ -61,7 +64,10 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Android ABIs other than arm64-v8a | NOT DONE | the example apps build arm64-v8a only |
 | Primitive closures without boxing | NOT DONE | |
 | Extern types in the generator | NOT DONE | |
-| `Surface` / `ANativeWindow` values | NOT DONE | |
+| Platform objects (`SharedRef<T>`) between Kotlin and Rust, both ways: members, closures, properties, events | VERIFIED BY RUNNING | desktop JVM; Android emulator (`SharedRefTest`) |
+| A `Surface` through `SharedRef` into `ANativeWindow` and back | VERIFIED BY RUNNING | Android emulator (`SharedRefSurfaceTest`) |
+| Platform objects on Apple: Rust's `rex::SharedRef` | VERIFIED BY RUNNING | macOS host (`cargo test`: retain counts and the codec) |
+| Platform objects on Apple: Swift's half (`` with `SharedRef<T>`) | NOT DONE | designed in DESIGN.md, "Platform objects" |
 | Views under `@RexModule` callable from Rust | NOT DONE | |
 | Rex in a second Android process | NOT DONE | |
 | Data-carrying Swift enums | NOT DONE | |

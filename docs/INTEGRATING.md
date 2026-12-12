@@ -70,7 +70,7 @@ rules of its own for Rex.
 ## 3. Rust crates and the Swift package
 
 **Rust**: depend on the crates by path. A crate that calls modules depends on `rex`, and generates its API with
-`rex-codegen` in its build script ([WRITING-A-MODULE.md](WRITING-A-MODULE.md), section 11):
+`rex-codegen` in its build script ([WRITING-A-MODULE.md](WRITING-A-MODULE.md), section 12):
 
 ```toml
 [dependencies]

@@ -59,14 +59,15 @@ codec = "crate::codecs::Vec2Codec"   # implements rex::Encode + rex::Decode for 
   generated record; the mapping replaces only the Rust type, never the check.
 - Opt-in per record, never inferred; a mapped record has no generated struct.
 
-### Surface and ANativeWindow
+### Platform objects on Apple (Swift's half)
 
-A `Surface` parameter today is a JavaScript-only type. Rust code that renders needs an `ANativeWindow`. Design: a
-runtime type `RexNativeWindow` (shape code, manifest kind `nativeWindow`), which Kotlin passes as an
-`android.view.Surface`, and which `librex-core` converts with `ANativeWindow_fromSurface` on the calling thread, handing
-Rust an owned `rex::android::NativeWindow` (released with `ANativeWindow_release` on drop). The reverse (Rust giving
-Kotlin a `Surface`) is not needed yet. On Apple the counterpart would be a `CAMetalLayer` or `IOSurface` handle; the
-generator keeps the type Android-only until one exists.
+Android passes platform objects as `SharedRef<T>` (DESIGN.md, "Platform objects"; done). On Apple, Rust's half exists
+(`rex::SharedRef`, one retain of the object) and the design is fixed: a `@Rex` member declaring Expo's
+`SharedRef<PointerType>` crosses as the carried `pointer`, +0 as an argument and +1 as a result
+(`Unmanaged.passRetained`), in the member's buffer as an `i64`; Rust's codec already reads and writes that. Missing: the
+`@Rex` macro accepting `SharedRef<T>` in signatures (it rejects shared objects today), the generated thunks' wrapping of
+a received pointer in a `SharedRef` subclass, `kind: sharedRef` in the Swift manifest, and a test with an `IOSurface` or
+`CAMetalLayer`.
 
 ### JavaScript access to buffer memory
 

@@ -32,6 +32,22 @@ pub unsafe extern "C" fn rex_spike_free(string: *mut c_char) {
 /// The members that every spike module has (`Spike`, and the `Module` subclass), by module name.
 macro_rules! spike_modules {
     ($($name:literal => $module:ty),* $(,)?) => {
+        fn early_report() -> rex::Result<String> {
+            let names = [$($name),*];
+            let parts = [$({
+                let module = <$module>::try_get()?;
+                format!(
+                    "{}{{instance={} creations={} add={} echo={}}}",
+                    $name,
+                    module.instance_id()?,
+                    module.creations()?,
+                    module.add(40, 2)?,
+                    module.echo("from rust")?,
+                )
+            }),*];
+            Ok(format!("modules={} {}", names.join(","), parts.join(" ")))
+        }
+
         fn call(module: &str, member: &str) -> String {
             match module {
                 $($name => {
@@ -88,29 +104,10 @@ spike_modules! {
     "SpikeLegacy" => SpikeLegacy,
 }
 
-/// Runs before React Native starts: binds every module of the manifest (creating each instance in
-/// the Rex registry) and calls the spike module.
+/// Calls the declared spike modules before React Native starts and reports their instances and results.
 #[no_mangle]
 pub extern "C" fn rex_spike_early() -> *mut c_char {
-    let report = match bind_all() {
-        Err(error) => format!("bind failed: {error}"),
-        Ok(()) => {
-            let parts: Vec<String> = MODULES
-                .iter()
-                .map(|module| {
-                    format!(
-                        "{module}{{instance={} creations={} add={} echo={}}}",
-                        call(module, "instanceId"),
-                        call(module, "creations"),
-                        call(module, "add"),
-                        call(module, "echo")
-                    )
-                })
-                .collect();
-            format!("modules={} {}", MODULES.join(","), parts.join(" "))
-        }
-    };
-    give(report)
+    give(early_report().unwrap_or_else(|error| format!("early call failed: {error}")))
 }
 
 #[no_mangle]

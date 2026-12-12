@@ -327,7 +327,8 @@ Every type that crosses implements `rex::Wire`, either built in or by a derive. 
 | `bool` | `Boolean` | `Bool` | `boolean` |
 | `i32` | `Int` | `Int32` | `number` |
 | `i64` | `Long` | `Int` | `number` (exact to 2^53) |
-| `i8`, `i16`, `u8`, `u16` | `Int`, range-checked | `Int8`, `Int16`, `UInt8`, `UInt16` | `number` |
+| `u8`, `u16` | `Int`, range-checked | `UInt8`, `UInt16` | `number` |
+| `i8`, `i16` | error on a module with a Kotlin implementation (`REX0203`): use `i32` | `Int8`, `Int16` | `number` |
 | `u32` | `Long`, range-checked | `UInt32` | `number` |
 | `u64` | error on a module with a Kotlin implementation (`REX0204`): use `i64` | `UInt64` | `bigint` |
 | `f32`, `f64` | `Float`, `Double` | `Float`, `Double` | `number` |
@@ -667,10 +668,11 @@ generation, the rule belongs to the declaration, and it is a function of the dec
 
 | Declared type | Android | Apple |
 | --- | --- | --- |
-| `bool`, integers, floats, `rex::ActivityId` | a JNI slot | a C value when every parameter and the result are scalars (`direct`), else the buffer |
-| `&[u8]`, primitive slices, `rex::RexBuffer`, `rex::SharedRef` as a member's parameter or result | its own JNI slot | the buffer (bytes, or a pointer as an `i64`) |
+| `bool`, integers and floats that are not optional | a JNI slot | a C value when every parameter and the result are scalars (`direct`), else the buffer |
+| bytes, primitive slices as parameters, `rex::RexBuffer`, `rex::SharedRef` as a member's parameter or result | its own JNI slot | the buffer (bytes, or a pointer as an `i64`) |
 | a closure | an object slot | a context pointer and a function pointer |
-| everything else (strings, records, enums, unions, lists, maps, optionals of them) | the thread's binary buffer | the buffer |
+| a `String` result | a JNI string | the buffer |
+| everything else (string parameters, `rex::ActivityId`, optional scalars, records, enums, unions, lists, maps) | the thread's binary buffer | the buffer |
 | `async fn` | Expo's suspend trampoline | the `async` ABI |
 
 The macro applies the rule to the syntax of each parameter, the generator applies it to the model and **pins the
@@ -805,17 +807,17 @@ This appendix fixes that text. A change here changes all three together.
 ```kotlin
 @RexSpec(name = "Counter")                                   // rustOnly = true for a Rust-only module
 abstract class CounterSpec : Module() {
-  @Rex @RexPin(fingerprint = "51c3a9e07d2f4b16", shape = "…")
+  @Rex @RexPin(fingerprint = "51c3a9e07d2f4b16", shape = "(II)I")
   abstract fun add(a: Int, b: Int): Int
 
-  @Rex @RustOnly @RexPin(fingerprint = "…", shape = "…")
+  @Rex @RustOnly @RexPin(fingerprint = "…", shape = "(b)V")
   abstract fun apply(change: Change)
 
-  @Rex @RexPin(fingerprint = "…", shape = "…")
+  @Rex @RexPin(fingerprint = "…", shape = "a(J)b")
   abstract suspend fun settle(delayMs: Long): Long
 
-  @Rex @RexPin(fingerprint = "…", shape = "…")
-  abstract val count: Long                                    // `abstract var` for a settable property
+  @Rex @get:RexPin(fingerprint = "…", shape = "()J")           // a settable property is `abstract var`, and adds
+  abstract val count: Long                                    // @set:RexPin(fingerprint = "…", shape = "(J)V")
 
   @Event @RexPin(fingerprint = "…")
   val onTicked: Event<Tick> = event()
@@ -830,11 +832,17 @@ abstract class CounterSpec : Module() {
 
 - `@RexSpec` marks a generated Spec; its `name` is the module's JavaScript and registry name. The implementing class
   is `@RexModule class X : XSpec()` and takes its name from the Spec.
-- `@RexPin.fingerprint` is the member's fingerprint (section 10.3) as 16 lowercase hexadecimal digits. The plugin
-  stamps it into the member table as given; it computes no fingerprint of its own.
-- `@RexPin.shape` is the member's transport in the plugin's own shape notation. The plugin derives the shape from the
-  Kotlin types, as it does today, and fails the build when the two differ (`REX_SPEC_TRANSPORT`). Events have no
-  shape.
+- `@RexPin.fingerprint` is the member's fingerprint (section 10.3): the FNV-1a 64 of its canonical text (`(i32,i32)->i32`;
+  for an event its payload's text, or `()`), as 16 lowercase hexadecimal digits. No Kotlin name and no shape enters
+  it. The plugin stamps it into the member table as given; it computes no fingerprint of its own.
+- `@RexPin.shape` is the member's transport: `(` argument codes `)` result code, with an `a` in front for a suspend
+  member. Arguments: `Z` Boolean, `I` Int, `J` Long, `F` Float, `D` Double, `b` the thread's buffer, `B` ByteArray,
+  `N` `G` `R` `U` `O` Int-, Long-, Float-, Double- and BooleanArray, `X` RexBuffer, `P` SharedRef, `f` a closure.
+  Results: the scalars, `V` Unit, `S` String, `b`, `B`, `X`, `P`; a suspend member's result is `V` or `b`. The plugin
+  derives the shape from the Kotlin types, as it does today, and fails the build when the two differ
+  (`REX_SPEC_TRANSPORT`).
+- A property is two bound members, a getter `()T` and a setter `(T)V`, each pinned on its own accessor
+  (`@get:RexPin`, `@set:RexPin`). An event has a fingerprint and no shape.
 - `@Rex`, `@RustOnly` and `@Event` keep their meaning. `@Rex` and `@RexPin` appear only in generated Specs: written
   in any other class they are an error (`REX_MEMBER_OUTSIDE_SPEC`).
 - The plugin resolves each override in the implementing class to the Spec member it implements, and generates the

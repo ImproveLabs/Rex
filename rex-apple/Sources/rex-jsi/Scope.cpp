@@ -9,7 +9,6 @@ void Scope::close() {
   for (auto& [id, p] : promises) p.detach(rt);
   promises.clear();
   promiseConstructor.reset();
-  executor.reset();
   for (auto& [ptr, w] : wrappers)
     if (auto state = w.state.lock()) state->object.reset();
   wrappers.clear();

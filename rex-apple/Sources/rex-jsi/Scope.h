@@ -37,10 +37,7 @@ struct Scope : std::enable_shared_from_this<Scope> {
   decltype(Host::report) report;
   bool closed = false;
   uint64_t next = 1;
-  // The Promise constructor calls its executor synchronously. Reuse one function
-  // per runtime instead of allocating a host function for each invocation.
-  uint64_t constructing = 0;
-  std::optional<jsi::Function> promiseConstructor, executor;
+  std::optional<jsi::Function> promiseConstructor;
   std::unordered_map<uint64_t, Callback> listeners;
   std::unordered_map<uint64_t, Deferred> promises;
   std::unordered_map<void*, Wrapper> wrappers;

@@ -62,11 +62,12 @@ for source in test drift; do
   bun build "$source.js" --target=browser --outfile="$out/$source.js"
   "$hermesc" -O -emit-binary -out "$out/$source.hbc" "$out/$source.js"
 done
-for source in bench lifetimes gate; do
+for source in bench lifetimes gate reentrancy; do
   "$hermesc" -O -emit-binary -out "$out/$source.hbc" "$source.js"
 done
 if [[ ${1:-desktop} != android ]]; then
   "$out/rex" "$out/test.hbc" --reload
   "$out/rex" "$out/drift.hbc" --reload
   "$out/rex" "$out/gate.hbc" --gate
+  "$out/rex" "$out/reentrancy.hbc" --async
 fi

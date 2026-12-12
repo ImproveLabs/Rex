@@ -32,34 +32,37 @@ void Scope::abort(uint64_t id) {
 }
 Value Scope::begin(const RexJsMember* member, RexJsCall& call) {
   auto id = call.target = next++;
-  if (!executor) {
+  if (!promiseConstructor) {
     promiseConstructor.emplace(rt.global().getPropertyAsFunction(rt, "Promise"));
-    executor.emplace(Function::createFromHostFunction(
-        rt, PropNameID::forAscii(rt, "deferred"), 2,
-        [weak = weak_from_this()](Runtime& rt, const Value&, const Value* args, size_t n) {
-          if (auto s = weak.lock(); s && !s->closed && s->constructing && n >= 2) {
-            auto& deferred = s->promises.at(s->constructing);
-            deferred.resolve.emplace(args[0].asObject(rt).asFunction(rt));
-            deferred.reject.emplace(args[1].asObject(rt).asFunction(rt));
-          }
-          return Value::undefined();
-        }));
   }
+  auto executor = Function::createFromHostFunction(
+      rt, PropNameID::forAscii(rt, "deferred"), 2,
+      [weak = weak_from_this(), id](Runtime& rt, const Value&, const Value* args, size_t n) {
+        if (auto s = weak.lock(); s && !s->closed && n >= 2) {
+          auto it = s->promises.find(id);
+          if (it != s->promises.end()) {
+            auto& deferred = it->second;
+            if (deferred.resolve) throw JSError(rt, "Promise executor already initialized");
+            auto resolve = args[0].asObject(rt).asFunction(rt);
+            auto reject = args[1].asObject(rt).asFunction(rt);
+            deferred.resolve.emplace(std::move(resolve));
+            deferred.reject.emplace(std::move(reject));
+          }
+        }
+        return Value::undefined();
+      });
   // With no signal to inspect, let the worker poll while JSI constructs
   // the promise. Delivery always waits for a later JavaScript turn.
   auto& deferred = promises.try_emplace(id).first->second;
   const bool options = call.count > member->arity && !call.args[member->arity].isUndefined();
   auto result = !options && queue->schedule ? member->invoke(&api, &call) : nullptr;
-  auto previous = std::exchange(constructing, id);
   Value promise;
   try {
-    promise = promiseConstructor->callAsConstructor(rt, *executor);
+    promise = promiseConstructor->callAsConstructor(rt, std::move(executor));
   } catch (...) {
-    constructing = previous;
     promises.erase(id);
     throw;
   }
-  constructing = previous;
   if (!deferred.resolve || !deferred.reject) {
     promises.erase(id);
     throw JSError(rt, "Promise did not initialize");

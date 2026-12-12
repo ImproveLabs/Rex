@@ -1,12 +1,14 @@
 # Plan
 
-Work not done yet, as designs. [docs/STATUS.md](docs/STATUS.md) lists what is done and how it was checked.
+Work not done yet, as designs. [docs/STATUS.md](docs/STATUS.md) lists what is done and how it was checked. The
+stages still ahead in [REX.md](REX.md) section 13 (S6 errors, S7 closures, S8 objects) are specified there; this file
+holds the rest, and the detail of S7's record closure arguments.
 
 ## Android
 
 Records as closure arguments without boxing, for closures called every frame at 120 Hz.
 
-### Record closure arguments
+### Record closure arguments (REX.md stage S7)
 
 **Today.** A closure of primitives only crosses without boxing: a Kotlin `fun interface` of `Int`, `Long`, `Float`,
 `Double` and `Boolean` calls Rust with 64-bit slots (0 bytes a call; WRITING-A-MODULE.md, section 7). A closure that
@@ -18,25 +20,27 @@ records written into the thread's binary buffer by their generated codec and the
 native method `(RustFunction, pointer, slots..., length)`, no `Any?` and no boxed result. The Rust side decodes the
 records as a closure does today; only the Kotlin side of the call changes.
 
-### Extern types in the generator
+### Extern types in the caller API
 
-An opt-in mapping that lets the generated Rust API use a type the app already has, instead of the generated struct:
+An opt-in mapping that lets Rust's caller API use a type the app already has instead of the declared struct, as an
+attribute on the declaration (not yet in REX.md section 5):
 
-```toml
-# rex-codegen.toml, beside the build script; read by rex_codegen::sync and the CLI's --config
-[extern.Point]                       # the record's manifest name
-rust = "glam::Vec2"                  # the Rust type used in the API
-codec = "crate::codecs::Vec2Codec"   # implements rex::Encode + rex::Decode for the manifest's layout
+```rust
+#[derive(rex::Record)]
+#[rex(extern = "glam::Vec2", codec = "crate::codecs::Vec2Codec")]
+pub struct Point {
+    pub x: f32,
+    pub y: f32,
+}
 ```
 
-- **Codec requirement.** The generator does not know the Rust type's layout, so the mapping names a codec type that
-  implements `rex::Encode` and `rex::Decode` for the record's wire layout (fields in manifest order, Expo's binary
-  format). The generator emits a compile-time assertion that the codec's declared canonical text
-  (`const CANONICAL: &str`) equals the manifest's, so a record that changes fails to build rather than misreads.
-- **Both-platform agreement.** An extern mapping applies to a record by name on both platforms. Generation still
-  compares the Apple and Android canonical texts of the record first and fails on a mismatch, exactly as for a
-  generated record; the mapping replaces only the Rust type, never the check.
-- Opt-in per record, never inferred; a mapped record has no generated struct.
+- **Codec requirement.** The macro does not know the Rust type's layout, so the mapping names a codec type that
+  implements `rex::Encode` and `rex::Decode` for the record's wire layout (fields in declaration order, Expo's binary
+  format). The macro emits a compile-time assertion that the codec's declared canonical text (`const CANONICAL: &str`)
+  equals the record's, so a record that changes fails to build rather than misreads.
+- **The platforms are unchanged.** Kotlin, Swift and TypeScript see the declared record; the mapping replaces only
+  the Rust type in the caller API and the mock.
+- Opt-in per record, never inferred.
 
 ### Platform objects on Bun and Node
 
@@ -55,9 +59,9 @@ instead of copying. Both wait for Expo; Rex will not add its own JavaScript mech
 
 ### Views under `@RexModule`
 
-`@RexModule(views = …)` is accepted and passed through to Expo, but a view's props and functions are JavaScript-only.
-Design: `@Rex` on a view function exposes it to Rust with the view's tag as the first argument, resolved on the main
-thread; view props stay JavaScript-only. Not started on either platform.
+An implementing class may declare views as an Expo module does, but a view's props and functions are JavaScript-only.
+Design: a view function declared in the module's trait is exposed to Rust with the view's tag as the first argument,
+resolved on the main thread; view props stay JavaScript-only. Not started on either platform.
 
 ### A second Android process
 

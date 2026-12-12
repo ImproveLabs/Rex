@@ -128,11 +128,11 @@ that subclass Expo's `Module`. See [UPSTREAM.md](../UPSTREAM.md) for what each p
 Rex adds nothing to the app's list of modules: Expo's autolinking finds Rex modules as it finds Expo modules.
 
 - **Android.** A module package applies `expo-module-gradle-plugin` with `expoModule { v2 true }`, as any Expo
-  Modules 2.0 package, and turns on `expoModulesV2.rexManifest` when Rust calls it
+  Modules 2.0 package, and compiles its crate's `generated/kotlin` with the module
   ([WRITING-A-MODULE.md](WRITING-A-MODULE.md), section 2). The compiler plugin
   generates the module list (`ExpoModulesV2ModuleList`, Expo's `discoveredExpoModules()`), which
-  `RexAndroidContext.start` takes. A package with a Rust crate runs cargo from Gradle per variant, after
-  `compile<Variant>Kotlin` (which writes the manifest), and adds the `.so` to the variant's `jniLibs`; see
+  `RexAndroidContext.start` takes. A package with a Rust crate runs cargo from Gradle per variant, before
+  `merge<Variant>JniLibFolders`, and adds the `.so` to the variant's `jniLibs`; see
   `android/rex-expo-app/modules/rex-spike/android/build.gradle`.
 - **iOS.** Expo's autolinking runs the expo-modules-macros binary to scan Swift sources. Replace
   `node_modules/expo-modules-macros/apple/ExpoModulesMacros` with Rex's build of it (`swift build -c release

@@ -80,8 +80,8 @@ file is touched.
 | Area | Change |
 | --- | --- |
 | `api` | `ExpoContext.sharesModules` and `ModuleRegistry` (a module owned by Rex's context stays bound there); `Module.rex$ExpoModulesV2()` (the stamped member table); `AsyncContext`, `PromiseHandle` (Rust awaits `suspend` and `Promise` results); `FunctionConverter` (a `ForeignFunction` supplies the lambda); `Event` (Rust subscribers count as observers); `ExpectedType.cpp` (a function slot is an `Object`); `SharedRefConverter` (a platform object crosses the binary buffer as a JNI global-reference handle, lent or given, instead of failing); `CMakeLists.txt`, `build.gradle.kts` (`librex-core`, the Kolibri patch). |
-| `compiler-plugin` | 14 source files: `@RexModule` and `@Rex` treated as `@ExpoModule` and `@JS`, Rex's checks, the member table, the compile-time manifest (`rexManifestOutput`). Also the `moduleFunctions` box test and the two compat `GenerateTests.kt`. |
-| `gradle-plugin` | `expoModulesV2 { rexManifest = true }`, which passes the manifest path to the compiler plugin. |
+| `compiler-plugin` | 14 source files: `@RexModule` and a `@RexSpec`'s members treated as `@ExpoModule` and `@JS`, Rex's checks, the member table Rust binds against. Also the `moduleFunctions` box test and the two compat `GenerateTests.kt`. |
+| `gradle-plugin` | No Rex option: the `rexManifest` option went with the class-first path (REX.md section 13, S5). The typegen extension and task are carried from upstream's typegen work. |
 | `react` | `ExpoModulesV2React` loads the JSI bridge itself (Kolibri lives in `librex-core`); `ReactRuntime.attach` takes any `ExpoContext`; `ReactExpoContext` implements `AndroidExpoContext`; `ReactContextExtensions`; `consumer-rules.pro` (keeps `dev.improve.rex.**`, `@RexModule` members and `SharedRef.getRef` for R8); `CMakeLists.txt` (`librex-core`). |
 | Root | `build.gradle.kts` (group `dev.improve.rex`, the `rexMavenRepo` repository), `settings.gradle.kts` (Rex's projects), `gradle/libs.versions.toml` (`0.3.2-rex.1`). |
 | `README.md` | The typegen section, carried from upstream's typegen work. |

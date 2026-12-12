@@ -1,86 +1,92 @@
 # Rex
 
-Rex is a fork of Expo Modules 2.0. You write one Swift or Kotlin module class, as you would write an Expo module, and
-call it from:
+Rex is a module system for Expo apps, built on a fork of Expo Modules 2.0. A native module is declared once, in Rust,
+as a `#[rex::module]` trait, and Kotlin and Swift implement it. From the declaration:
 
-- TypeScript on Hermes, through Expo, exactly as an Expo module;
-- TypeScript on Bun or Node, through a Node-API half that the Swift macros generate (Apple only);
-- Rust, with no JavaScript engine in the process, through a typed API generated from the module's manifest.
+- the macro expands Rust's typed caller API and its mock in place;
+- `rex-codegen` writes, into the crate's committed `generated/` folder, a Kotlin and a Swift **Spec** (an Expo module
+  with the bodies left out), the types, the TypeScript types, and the list of modules to register;
+- the Kotlin and Swift classes implement their Spec, and each compiler holds them to it: a missing member, or one of
+  the wrong type, does not compile.
 
-`@RexModule` is a superset of Expo's `@ExpoModule`. Members marked `@Rex` are callable from JavaScript and from Rust;
-members marked `@JS` stay JavaScript-only, as in Expo. Shared logic lives in Rust; the Kotlin and Swift classes may
-hold platform state.
+The one instance of each module is called from TypeScript on Hermes, through Expo, exactly as an Expo module; from
+TypeScript on Bun or Node, through a generated Node-API half (Apple only); and from Rust, with no JavaScript engine in
+the process. [REX.md](REX.md) is the specification: the declaration language, what is generated, the generator, its
+diagnostics and the runtime contract.
 
 The first consumer is VRCode, a spatial terminal app.
 
 ## Example
 
-The same module, declared once per platform:
+The declaration, in Rust:
 
-```swift
-import RexCore
-import Synchronization
-
-@RexRecord
-public struct Tick {
-  var count: Int = 0
-  var label: String = ""
+```rust
+/// One change of the count.
+#[derive(Debug, Clone, PartialEq, rex::Record)]
+pub struct Tick {
+    pub count: i64,
+    pub label: String,
 }
 
-@RexModule
-public final class Counter {
-  private let count = Mutex(0)
+/// A counter the platform keeps.
+#[rex::module(kotlin = "dev.example.counter.CounterModule", swift = "Counter")]
+pub trait Counter {
+    /// Adds two numbers.
+    fn add(&self, a: i32, b: i32) -> i32;
 
-  @Rex func add(a: Int32, b: Int32) -> Int32 { a &+ b }
+    /// Adds `step` to the count, reports it through `ticked`, and returns the new count.
+    fn increment(&self, step: i64) -> i64;
 
-  @Rex func increment(by step: Int) -> Int {
-    let value = count.withLock { $0 += step; return $0 }
-    ticked(Tick(count: value, label: "increment"))
-    return value
-  }
+    /// The count once `delay_ms` milliseconds have passed.
+    async fn settle(&self, delay_ms: i64) -> i64;
 
-  @Rex func settle(delayMs: Int) async throws -> Int {
-    try await Task.sleep(for: .milliseconds(delayMs))
-    return count.withLock { $0 }
-  }
-
-  @Event var ticked: (Tick) -> Void
+    /// Sent after every increment.
+    #[rex(event)]
+    fn ticked(tick: Tick);
 }
 ```
 
+`rex-codegen generate` writes `CounterSpec.kt`, `CounterSpec.swift` and `Tick` for each platform. The implementations
+are plain overrides and conformances:
+
 ```kotlin
-import dev.improve.rex.Rex
-import dev.improve.rex.RexModule
-import io.github.expo.modules.v2.Event
-import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.Record
-import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.delay
-
-@Record
-data class Tick(val count: Long, val label: String)
-
-@RexModule(name = "Counter")
-class CounterModule : Module() {
+@RexModule
+class CounterModule : CounterSpec() {
   private val count = AtomicLong()
 
-  @Event
-  val onTicked = event<Tick>()
+  override fun add(a: Int, b: Int): Int = a + b
 
-  @Rex fun add(a: Int, b: Int): Int = a + b
-
-  @Rex fun increment(step: Long): Long =
+  override fun increment(step: Long): Long =
     count.addAndGet(step).also { onTicked.emit(Tick(it, "increment")) }
 
-  @Rex suspend fun settle(delayMs: Long): Long {
+  override suspend fun settle(delayMs: Long): Long {
     delay(delayMs)
     return count.get()
   }
 }
 ```
 
-One Rust call site compiles for both platforms. `rex-codegen` reads both manifests, checks that the two declarations
-agree (Swift `Int` and Kotlin `Long` are both `i64`), and writes one struct:
+```swift
+@RexModule
+public final class Counter: CounterSpec {
+  private let count = Mutex(0)
+
+  public func add(a: Int32, b: Int32) -> Int32 { a &+ b }
+
+  public func increment(step: Int) -> Int {
+    let value = count.withLock { $0 += step; return $0 }
+    ticked(Tick(count: value, label: "increment"))
+    return value
+  }
+
+  public func settle(delayMs: Int) async throws -> Int {
+    try await Task.sleep(for: .milliseconds(delayMs))
+    return count.withLock { $0 }
+  }
+}
+```
+
+One Rust call site compiles for both platforms, with nothing generated for Rust:
 
 ```rust
 fn run() -> rex::Result<()> {
@@ -99,23 +105,20 @@ fn run() -> rex::Result<()> {
 }
 ```
 
-From TypeScript the module is an ordinary Expo module object:
+From TypeScript the module is an ordinary Expo module object, typed by the generated `Counter.ts`:
 
 ```ts
 // Hermes, through Expo
 import { requireNativeModule } from "expo";
-const counter = requireNativeModule("Counter");
-
-// Bun or Node, through the generated Node half (macOS)
-import { loadRexLibrary } from "@improvelabs/rex";
-const counter = loadRexLibrary("./libCounter.dylib").module("Counter");
+import { Counter, type CounterModule } from "./generated/typescript/Counter";
+const counter = requireNativeModule<CounterModule>(Counter.name);
 
 counter.addListener("ticked", (tick) => console.log(tick.count));
 await counter.settle(10);
 ```
 
-`rust/rex-counter` is the smallest real instance of this: `Adder::try_get()?.add(1, 2)`, against a Swift `Adder` and a
-Kotlin `AdderModule`, compiled for both targets from one generated file.
+`rust/rex-counter` is the smallest real instance: `Adder::try_get()?.add(1, 2)`, against a Swift `Adder` and a Kotlin
+`AdderModule` that implement the Spec generated from one declaration.
 
 ## Layout
 
@@ -125,9 +128,11 @@ Kotlin `AdderModule`, compiled for both targets from one generated file.
 | `android/` | Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android), imported with history (K2 compiler plugin, runtime, Gradle plugin). Rex's Android code is in `dev.improve.rex` inside it, and `android/api/src/main/cpp/rex/` holds `librex-core`, the C ABI Rust calls. |
 | `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `rex-apple-scan` manifest scanner (for Bun and Node), the `RexNodeAPI` Node half, examples and check scripts. |
 | `rust/rex` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
-| `rust/rex-codegen` | Reads the Apple and Android manifests and writes one typed Rust API. Library and CLI. |
+| `rust/rex-decl`, `rust/rex-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rex::module]` and the type derives. |
+| `rust/rex-android-mocks`, `rust/rex-apple-mocks`, `rust/rex-shared-types` | Sample declarations with their committed `generated/` folders; Rex's own Kotlin and Swift test modules implement them. |
+| `rust/rex-codegen` | The generator: reads a crate's declarations and writes or checks its `generated/` folder (`generate`, `check`, `explain`). Library and CLI. |
 | `rust/rex-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |
-| `rust/rex-counter` | One call site, both platforms. |
+| `rust/rex-counter` | One declaration, one call site, both platforms. |
 | `rust/rex-apple-fixture`, `rust/rex-android-testkit` | The Rust end-to-end tests for each platform. |
 | `hosts/node/` | `@improvelabs/rex`: loads a Swift Rex library in Bun or Node, and generates TypeScript types. |
 
@@ -146,11 +151,10 @@ Rex's Android fork is published under the Maven group `dev.improve.rex` with Exp
 
 ## Documentation
 
-- [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a module to calls from Rust and Bun.
+- [REX.md](REX.md): the specification. The other documents point at it rather than repeat it.
+- [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a declaration to calls from Rust and Bun.
 - [docs/INTEGRATING.md](docs/INTEGRATING.md): consuming Rex in an app.
-- [DESIGN.md](DESIGN.md): the architecture, and every place Rex departs from Expo and why.
-- [REX.md](REX.md): the design spec for the next shape of Rex, where a module is declared in Rust and Kotlin and
-  Swift implement a generated Spec. Not implemented yet.
+- [DESIGN.md](DESIGN.md): the runtime, and every place Rex departs from Expo and why.
 - [UPSTREAM.md](UPSTREAM.md): the pinned Expo versions, Rex's changes inside Expo's trees, and how to merge upstream.
 - [docs/STATUS.md](docs/STATUS.md): what is verified, and how.
 - [PLAN.md](PLAN.md): future work.

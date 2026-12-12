@@ -1,8 +1,9 @@
 # Rex design spec: modules declared in Rust
 
-**Status: design. Not implemented yet.** [DESIGN.md](DESIGN.md) describes what ships today, where the Kotlin or Swift
-class is the source of a module's shape. This document specifies the next shape of Rex and replaces DESIGN.md's
-"manifest" and "codegen" sections once its stages land (section 13).
+**Status: stages S0 to S4 have landed; S5 is done on Android and in the generator and under way on Apple; S6 to S8
+are not started (section 13).** This document is the contract for a module's shape: the declaration language, what is
+generated from it and the checks. [DESIGN.md](DESIGN.md) describes the runtime beneath it and points here for the
+rest.
 
 ## 1. Summary
 

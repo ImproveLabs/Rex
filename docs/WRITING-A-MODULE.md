@@ -173,7 +173,7 @@ class ClipboardModule : ClipboardSpec() {
 | --- | --- | --- |
 | JavaScript (Hermes through Expo) | yes, Expo's own binding | yes |
 | Bun and Node (Apple) | yes | no |
-| Rust | yes | no: it is left out of the manifest, so the generated API has no method for it |
+| Rust | yes | no: only the declaration's members are, so the expanded API has no method for it |
 | Types | only types that have a Rust form | any Expo type, including `JavaScriptValue` |
 | Threads | callable from any thread | Expo's rules (`JavaScriptActor` on Apple) |
 
@@ -211,7 +211,7 @@ Notes:
 - Unsigned integers on Android: Kotlin's `UByte`, `UShort`, `UInt` and `ULong` don't cross (they are value classes),
   and a `@Rex` member that takes or returns one, in a list, map or lambda too, is a compile error that names the
   signed type to take instead (`REX_UNSIGNED_INTEGER`). Where Rust needs the value unsigned, declare the record or
-  union in Rust ("Types that Rust declares", section 12) with `u8`, `u16` or `u32` fields: the generated Kotlin
+  union in Rust (sections 4 and 12) with `u8`, `u16` or `u32` fields: the generated Kotlin
   holds a `u8` or `u16` in an `Int` and a `u32` in a `Long`, which hold every value, with the range in the field's
   KDoc, and Rust's codec refuses a value outside it from Kotlin or JavaScript with `ERR_REX_DECODE` ("256 is out
   of range for a Rust u8"). A `u64` field has no Kotlin form and is an error at generation: use `i64`, or a
@@ -733,165 +733,51 @@ module.attach(Some(&layer))?;                 // lent for the call: Swift retain
 - **Mocks.** With the `mock` feature, a test makes the objects itself (any Objective-C or Core Foundation object); no
   Swift is linked.
 
-## 12. Generating the Rust API
+## 12. Generating the platform code
 
-A module implemented in Kotlin needs none of this section: its Rust API is `#[rex::module]`'s expansion of the
-declaration (section 2), and its Kotlin is `rex-codegen generate`'s. What follows is the manifest path, which Apple
-modules use until they are declared in Rust too.
+The Rust declaration is the only source. Rust's caller API is `#[rex::module]`'s expansion of it, in place, with
+nothing checked in; Kotlin, Swift and TypeScript are written by `rex-codegen` into the crate's `generated/` folder,
+which is committed. [REX.md](../REX.md) section 6 says what each file holds and section 7 how the generator runs.
 
-`rex-codegen` reads manifests in Expo's `scan-exports` format (schema version 13) with Rex's `rex` blocks, and writes
-one Rust file. Where the manifests come from:
-
-- **Apple**: none. A Swift module's Rust API comes from its Rust declaration (`#[rex::module]`, section 1), and
-  its Spec from `rex-codegen generate`. `rex-apple-scan <source dir>...` still prints a library's manifest for Bun and
-  Node (section 14).
-- **Android**: with `rexManifest = true`, each Kotlin compilation writes
-  `build/generated/expo-modules-v2/rex/<compile task>/rex.json`.
-
-A crate's build script generates and checks the file:
-
-```rust
-// build.rs
-fn main() {
-    let manifest = std::fs::read_to_string(std::env::var("REX_MANIFEST").unwrap()).unwrap();
-    let check = std::env::var("REX_CHECK").is_ok_and(|v| v == "1");
-    let out = std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("src/generated.rs");
-    match rex_codegen::sync(&[&manifest], &out, check) {
-        Ok(true) => println!("cargo:warning=regenerated src/generated.rs"),
-        Ok(false) => {}
-        Err(error) => panic!("{error}"),
-    }
-}
+```sh
+cd rust
+cargo run -p rex-codegen --bin rex-codegen -- generate --manifest-path <crate>/Cargo.toml
+cargo run -p rex-codegen --bin rex-codegen -- check --manifest-path <crate>/Cargo.toml   # in CI
+cargo run -p rex-codegen --bin rex-codegen -- explain <code>                             # e.g. REX0401
 ```
 
-```rust
-// src/lib.rs
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-mod generated;
-pub use generated::Clipboard;
-```
+- `generate` writes `generated/` (Specs, `Types.kt`/`Types.swift`, `Callbacks.kt`, the registration lists
+  `<Crate>Modules.kt`/`.swift`, TypeScript and `rex.json`) and removes generated files that no declaration writes any
+  more. `check` writes nothing and fails naming each stale file and the declarations that changed it, so CI catches a
+  declaration that changed without regenerating. Every file is byte-for-byte reproducible.
+- `kotlin-dir`, `swift-dir`, `typescript-dir` and `kotlin-package` in `[package.metadata.rex]` of the crate's
+  `Cargo.toml` move the output where a build system needs it (REX.md 6.2).
+- **Types.** Records, enums and unions declared in Rust (`#[derive(rex::Record)]`, `rex::Enum`, `rex::Union`) are the
+  source for every language: field types are those of section 4, and anything else (`usize`, a generic, a type from
+  a crate that is not a Rex crate) is an error naming the field. A field `weight_kg` is `weightKg` in Kotlin and Swift;
+  an enum crosses by its camel-cased case name (Kotlin `OPEN_CONNECTION("openConnection")`). A union variant with
+  two or more fields carries them as a record named after the variant, so no other type may have that name.
+- **Kotlin.** A record is an `@Record` data class, an enum an `Enumerable` enum, and a union an `@Union` sealed
+  interface (a `@Tag` object, a value class, or an `@Record` class named after the case). A `u8` or `u16` field is a
+  Kotlin `Int` and a `u32` a `Long` (section 4); a `u64`, `rex::Url` or `rex::Date` has no Kotlin form and is an error
+  naming the field. A union JavaScript can't tell the cases of apart (a case whose single value is optional, or one an
+  earlier case takes every value of) is a `@RexUnion` instead, with a comment saying why: the members and events that
+  use it must be `#[rex(rust_only)]` (section 4), or the cases changed so that JavaScript tells them apart.
+- **Doc comments** (`///`) on the declarations, their members, fields and cases become KDoc, Swift `///` comments and
+  TSDoc.
+- **Types another crate owns.** A crate uses another Rex crate's types through a path dependency in its `Cargo.toml`;
+  the generator reads the owner's declarations, and the user writes no Kotlin or Swift for them: the owner's
+  `generated/` holds one class per type, however many crates use it. In Gradle, the using module's project depends on
+  the project that compiles the owner's `generated/kotlin`.
 
-- `sync` writes the file when it differs. With `check` it writes nothing and fails instead, so CI catches a module
-  that changed without regenerating. The file is compared byte for byte, and it starts with
-  `#![cfg_attr(rustfmt, rustfmt::skip)]` so `cargo fmt` leaves it alone.
-- For a module on both platforms, give both manifests: `rex_codegen::generate_modules(&[&apple, &android],
-  Some(&["Adder"]))`, then `rex_codegen::write_generated(text, &out, check)`. A member or type the two platforms
-  declare differently fails generation, naming both declarations. A member on one platform only is generated inside
-  that platform's `rex::on_apple!` or `rex::on_android!` block.
-- The CLI does the same: `rex-codegen [--apple <manifest>] [--android <manifest>] [--module <Name>]... --out
-  <file.rs> [--check]`. `rex-codegen swift-record <Name> <field:RustType>...` prints the Swift `@RexRecord` for a
-  record declared in Rust.
+What `#[rex::module]` expands to, per module (REX.md 6.1):
 
-### Types that Rust declares
-
-Records, enums and unions that Rust code already has can be the source: Rex writes their Swift and their Rust codec,
-and the bindings use the Rust types as they are. Put them in one file of `pub` declarations:
-
-```rust
-// src/types.rs
-#[derive(Debug, Clone, PartialEq)]
-pub struct Location { pub aisle: String, pub shelf: i32 }
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Condition { New, Used, NeedsRepair }        // Swift: RexEnum, case needsRepair = "needsRepair"
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Change {                                     // Swift: @RexUnion
-    Removed { id: i64 },                              // case removed(id: Int)
-    Moved { id: i64, to: Location },                  // case moved(id: Int, to: Location), the record Moved
-    Cleared,                                          // case cleared
-}
-```
-
-```rust
-// build.rs, before building the Swift package
-let check = std::env::var("REX_CHECK").is_ok_and(|v| v == "1");
-let types = rex_codegen::sync_rust_types(
-    &crate_dir.join("src/types.rs"),
-    &swift_sources.join("Types.swift"),   // generated Swift, checked in beside the module
-    &crate_dir.join("src/types_rex.rs"),  // rex::Encode and rex::Decode for the declarations
-    "crate::types",
-    check,
-)?;
-// …then build and scan the Swift, and generate the bindings with the declared types:
-rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path: "crate::types", types: &types })?;
-```
-
-- Field types: `bool`, `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `String`, `Vec<u8>` (Swift `Data`), `Vec<T>`,
-  `Option<T>`, `HashMap<String, T>`, `rex::Url`, `rex::Date`, and the file's other types. Anything else
-  (`usize`, a generic, a type from elsewhere) is an error naming the field.
-- Names: a field `weight_kg` is `weightKg` in Swift; an enum crosses by its Swift case name. A union variant with
-  two or more fields carries them as a record named after the variant, so no other type may have that name. Rust has
-  no such record (it is the variant's fields), so a Swift member can't take or return it alone.
-- The generated bindings `use` the declared types. Generation fails when the Swift a scan read no longer matches the
-  Rust declaration (a Swift file edited by hand, or not generated again), naming both.
-- `Types.swift` is regenerated whenever the Rust file changes; with `check` a stale one fails the build.
-- The CLI: `rex-codegen swift-types <types.rs> --swift <out.swift> --rust <out.rs> --path crate::types [--check]`,
-  and `--rust-types <types.rs> --rust-path crate::types` when generating the bindings.
-- **Several files.** Types may be spread over files, each with the module path that reaches its types:
-  `rex_codegen::sync_rust_types_files(&[(Path::new("src/geometry.rs"), "crate::geometry"), (Path::new("src/scene.rs"),
-  "crate::scene")], swift, rust, check)` writes one Swift file and one codec file for them all, and a type may use one
-  another file declares. Pass what it returns as `Declared { path: "", types: &types }`; the bindings import each type
-  from its own module. Two declarations of one name, in any of the files, are an error naming both files. On the
-  command line, name each file's path after it: `rex-codegen swift-types src/geometry.rs=crate::geometry
-  src/scene.rs=crate::scene --swift <out.swift> --rust <out.rs>`, and
-  `--rust-types src/geometry.rs=crate::geometry --rust-types src/scene.rs=crate::scene` for the bindings.
-  `sync_kotlin_types_files` and `kotlin-types` take the files the same way.
-- **Kotlin** is generated the same way, as one file in the module's package that the module compiles with:
-  `rex_codegen::sync_kotlin_types(source, kotlin, package, rust, path, check)`, or
-  `rex-codegen kotlin-types <types.rs> --kotlin <Types.kt> --package <package> --rust <out.rs> --path crate::types
-  [--check]`. A record is an `@Record` data class, an enum an `Enumerable` enum crossing by the same raw names as
-  Swift's cases (`OPEN_CONNECTION("openConnection")`), and a union an `@Union` sealed interface (a `@Tag` object, a
-  value class, or an `@Record` class named after the case). A `u8` or `u16` field is a Kotlin `Int` and a `u32` a
-  `Long` (section 4); a `u64`, `rex::Url` or `rex::Date` has no Kotlin form, so those are errors naming the field. A union JavaScript can't tell the cases of apart
-  (a case whose single value is optional, or one an earlier case takes every value of: two cases carrying the same
-  fields, two carrying an `i32` or the same record, a `String` before a tag, a case holding another union) is a
-  `@RexUnion` instead, with a comment saying why and what to do. The comment is not an error: the members and events
-  that use the union must be `@RustOnly` (section 4), or the cases changed so that JavaScript tells them apart.
-  Compile the module, then generate its bindings with `--rust-types`: the check above runs against the Kotlin
-  manifest too. Doc comments (`///`) on the declarations, their fields and their cases become KDoc on the Kotlin (a
-  single value's doc as `@property`) and `///` comments on the Swift (a union case's values as `- name: doc` lines
-  under the case's).
-- **Types another crate owns.** One crate declares the types and writes their Kotlin (or Swift) and codec, once, with
-  `sync_kotlin_types` as above; any number of other crates use them in their modules' members, events and closures
-  and in their own declarations. The owning crate writes the Kotlin into a Gradle project that the using modules'
-  projects depend on, so there is one Kotlin class per type, however many modules use it. A using crate names the
-  owner's file, the path it reaches the types at, and their Kotlin package, and writes nothing for them:
-
-  ```rust
-  // build.rs of the using crate (Cargo.toml: shared-types = { path = "../shared-types" })
-  let shared = crate_dir.join("../shared-types/src/types.rs");
-  let used = [rex_codegen::UsedTypes { source: &shared, path: "shared_types::types", kotlin_package: "app.shared" }];
-  let types = rex_codegen::sync_kotlin_types_using(
-      &[(&crate_dir.join("src/changes.rs"), "crate::changes")], // this crate's own declarations, which may use them
-      &used, &kotlin_out, "app.changes", &crate_dir.join("src/changes_rex.rs"), check,
-  )?;
-  rex_codegen::sync_with(&[&manifest], &generated, check, &rex_codegen::Declared { path: "", types: &types })?;
-  ```
-
-  The Kotlin of `changes.rs` imports `app.shared.Placement`; the generated bindings `use shared_types::types::{...}`
-  and declare no type of their own for them. With no declarations of its own, a crate passes
-  `rex_codegen::read_rust_types_using(&[], &used)?` to `Declared` instead. `sync_rust_types_using` does the same for
-  Swift, whose used types must be in the same Swift module. On the command line: `kotlin-types ... --uses
-  ../shared-types/src/types.rs=shared_types::types@app.shared` (`swift-types` without `@package`), and
-  `--rust-types ../shared-types/src/types.rs=shared_types::types` for the bindings. Declare a shared union's cases
-  inside it: a Kotlin compilation that uses a union another one declared learns its case order from the nested
-  classes, and its manifest refuses a union whose cases are declared outside it.
-
-What is generated, per module:
-
-- a struct named by the module's JavaScript name, with `get()` and `try_get()`;
-- one method per `@Rex` member, in snake case: `rex::Result<T>` for sync members, `rex::AsyncCall<T>` for async ones;
-- a getter `x()` per property, and `set_x(value)` where the Kotlin module has a setter;
+- a struct with the trait's name, with `get()` and `try_get()` (and on Android `bind`, `bind_as` and `raw`);
+- one method per member: `rex::Result<T>` for sync members, `rex::AsyncCall<T>` for async ones;
+- a getter `x()` per property, and `set_x(value)` where the declaration has a setter;
 - `on_<event>(handler) -> rex::Result<rex::Subscription>` per event;
 - `<Module>Events` and `subscribe_all(events) -> rex::Result<rex::Subscription>`, when the module has events (section 6);
-- one Rust type per record, enum and union;
-- `<Module>Mock`, `<Module>::mock` and `emit_<event>` where the module is a mock (see "Tests without Swift or
-  Kotlin");
-- `MODULES` and `bind_all()`, which binds every module once.
-
-A Kotlin module and its types are generated for every host, not only Android: where Kotlin can't run they are its
-mock. A Swift module stays Apple-only (`rex::on_apple!`).
+- `<Module>Mock`, `<Module>::mock` and `emit_<event>` for mocks (see "Tests without Swift or Kotlin").
 
 ## 13. Calling from Rust
 

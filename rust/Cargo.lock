@@ -95,6 +95,9 @@ dependencies = [
 [[package]]
 name = "rex-buffer"
 version = "0.1.0"
+dependencies = [
+ "rex-decl",
+]
 
 [[package]]
 name = "rex-codegen"

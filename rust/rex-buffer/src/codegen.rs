@@ -56,6 +56,7 @@ fn doc_lines(out: &mut String, indent: &str, marker: &str, doc: &str) {
 
 // --- Kotlin ----------------------------------------------------------------------------------------
 
+/// Kotlin's hard keywords: `rex-decl`'s list (`names::KOTLIN_KEYWORDS`).
 const KOTLIN_KEYWORDS: &[&str] = &[
     "as",
     "break",
@@ -242,51 +243,61 @@ fn kotlin_view(out: &mut String, desc: &'static LayoutDesc) {
 
 // --- Swift -----------------------------------------------------------------------------------------
 
+/// Swift's hard keywords, which a field name is backticked out of: `rex-decl`'s list (`names::SWIFT_KEYWORDS`), so a
+/// name means the same to a buffer layout as to a declaration. Contextual keywords (`open`, `final`, `get`, ...) are
+/// legal names and stay bare.
 const SWIFT_KEYWORDS: &[&str] = &[
-    "as",
+    "associatedtype",
+    "class",
+    "deinit",
+    "enum",
+    "extension",
+    "fileprivate",
+    "func",
+    "import",
+    "init",
+    "inout",
+    "internal",
+    "let",
+    "operator",
+    "private",
+    "protocol",
+    "public",
+    "rethrows",
+    "static",
+    "struct",
+    "subscript",
+    "typealias",
+    "var",
     "break",
     "case",
-    "class",
     "continue",
     "default",
     "defer",
     "do",
     "else",
-    "enum",
-    "extension",
     "fallthrough",
-    "false",
     "for",
-    "func",
     "guard",
     "if",
-    "import",
     "in",
-    "init",
-    "inout",
-    "internal",
-    "is",
-    "let",
-    "nil",
-    "operator",
-    "private",
-    "protocol",
-    "public",
     "repeat",
     "return",
-    "self",
-    "static",
-    "struct",
-    "subscript",
-    "super",
     "switch",
+    "where",
+    "while",
+    "as",
+    "catch",
+    "false",
+    "is",
+    "nil",
+    "super",
+    "self",
+    "Self",
     "throw",
     "throws",
     "true",
     "try",
-    "var",
-    "where",
-    "while",
 ];
 
 fn swift_name(name: &str) -> String {
@@ -834,5 +845,21 @@ fn swift_snapshot_put(kind: &Kind, at: &str, value: &str) -> String {
     match kind {
         Kind::Bool => format!("snapshot.set(UInt8({value} ? 1 : 0), at: {at})"),
         _ => format!("snapshot.set({value}, at: {at})"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keywords_are_the_declaration_reader_s() {
+        assert_eq!(SWIFT_KEYWORDS, rex_decl::names::SWIFT_KEYWORDS);
+        assert_eq!(KOTLIN_KEYWORDS, rex_decl::names::KOTLIN_KEYWORDS);
+        // Only hard keywords are escaped: `open` is a legal Swift name, `internal` and `deinit` are not.
+        assert_eq!(swift_name("open"), "open");
+        assert_eq!(swift_name("internal"), "`internal`");
+        assert_eq!(swift_name("deinit"), "`deinit`");
+        assert_eq!(kotlin_name("open"), "open");
     }
 }

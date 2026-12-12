@@ -342,7 +342,7 @@ Every type that crosses implements `rex::Wire`, either built in or by a derive. 
 | `i32` | `Int` | `Int32` | `number` |
 | `i64` | `Long` | `Int` | `number` (exact to 2^53) |
 | `u8`, `u16` | `Int`, range-checked | `UInt8`, `UInt16` | `number` |
-| `i8`, `i16` | error on a module with a Kotlin implementation (`REX0203`): use `i32` | `Int8`, `Int16` | `number` |
+| `i8`, `i16` | error on a module with a Kotlin implementation (`REX0204`): use `i32` | `Int8`, `Int16` | `number` |
 | `u32` | `Long`, range-checked | `UInt32` | `number` |
 | `u64` | error on a module with a Kotlin implementation (`REX0204`): use `i64` | `UInt64` | `bigint` |
 | `f32`, `f64` | `Float`, `Double` | `Float`, `Double` | `number` |
@@ -648,7 +648,10 @@ rex-codegen explain  REX0210                                             print a
   `check`); from a SwiftPM or Xcode build step; and in CI as `rex-codegen check`. None of these needs the other
   platform's toolchain. Budget: 100 ms for a crate of 20 modules on a laptop, so it can run on every build.
 - **Staleness is one command.** `check` compares every file byte for byte and lists the files that differ and the
-  declarations that changed them.
+  declarations that changed them (`REX0402`): the modules, members and types named on a line that differs.
+- **`--package`** picks a member of the workspace `--manifest-path` names; without it, the manifest is the crate's.
+- **`[package.metadata.rex]`** holds `kotlin-package`, `kotlin-dir`, `swift-dir` and `typescript-dir`, each a
+  string; another key, or a value that is not a string, is an error (`REX0403`).
 
 ## 8. Diagnostics
 
@@ -657,7 +660,7 @@ so the macros put the code first in the message and the help after it; rex-codeg
 form:
 
 ```text
-error: [REX0203] a parameter takes `String` borrowed
+error: [REX0203] `Counter::greet`: a parameter takes `String` borrowed
        = help: write `&str`
   --> src/counter.rs:3:20
    |
@@ -666,16 +669,48 @@ error: [REX0203] a parameter takes `String` borrowed
 ```
 
 ```text
-error[REX0203]: a parameter takes `String` borrowed
+error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
   --> src/counter.rs:3:20
    = help: write `&str`
 ```
 
+- Every error names what it is about first, as written in Rust: `` `Module` ``, `` `Module::member` ``,
+  `` `Type` ``, `` `Type.field` `` or `` `Type::Case` ``, and for the crate's own problems the crate or its manifest.
+  Every error but a syntax error (`REX0100`) ends with a help line that says what to write instead.
 - Checks that need one declaration only run in the macro, so `cargo check` and the editor show them as typed.
   Checks that need the whole crate (duplicate type names, an unknown type, a union's JavaScript rules across files)
   run in the generator, which prints the same form with the same codes.
 - Every code has a description (`rex-codegen explain`). Codes are stable: `REX01xx` declaration structure, `REX02xx`
   types, `REX03xx` names, `REX04xx` generated-output and configuration problems.
+
+| Code | Raised by | Meaning |
+| --- | --- | --- |
+| `REX0100` | macro, generator | the source does not parse |
+| `REX0101` | macro | a module trait is generic, has a supertrait, or declares something other than methods |
+| `REX0102` | macro | a member's shape: `&self`, no body, no generics, not `unsafe`, `const` or variadic |
+| `REX0103` | macro | an attribute Rex does not know, or one in the wrong place |
+| `REX0104` | macro | an event's shape: no receiver, at most one payload, no result, not a property or `async` |
+| `REX0105` | macro | a declaration under `#[cfg]` |
+| `REX0106` | macro | a declaration another macro produced, which the generator cannot see |
+| `REX0107` | macro | more parameters than a platform call takes, for a member or a closure |
+| `REX0108` | macro | a property's shape: no parameters, not `async`, returns its value; a settable one is `#[rex(get, set)]` |
+| `REX0109` | macro | a declared type's shape: a record is a struct with named fields, an enum's variants are units |
+| `REX0201` | macro | a type with no Kotlin, Swift or JavaScript form |
+| `REX0202` | macro, generator | an unknown type: a path Rex does not know, or a name no Rex crate declares |
+| `REX0203` | macro | borrowing: a parameter is borrowed (`&str`, `&[T]`, `&T`), anything else owned |
+| `REX0204` | macro | `i8`, `i16` or `u64` on a module with a Kotlin implementation |
+| `REX0205` | macro | `rex::Url` or `rex::Date` on a module with a Kotlin implementation |
+| `REX0206` | macro | a closure outside a member's parameter |
+| `REX0207` | macro | a map whose keys are not strings |
+| `REX0209` | macro | an optional `rex::RexBuffer` on a module with a Kotlin implementation |
+| `REX0210` | generator | a member JavaScript calls reaches a union JavaScript cannot tell the cases of apart |
+| `REX0220` | macro | a `rex::SharedRef` inside another type, or in an async closure |
+| `REX0301` | generator | two types of one name in a crate and its Rex dependencies |
+| `REX0302` | macro | two members that would share a generated name |
+| `REX0303` | macro, generator | a reserved name or a hard keyword of an implementing language |
+| `REX0401` | generator | a type or closure Kotlin modules of several packages use, with `kotlin-package` unset |
+| `REX0402` | generator (`check`) | `generated/` differs from what the declarations produce |
+| `REX0403` | generator | the package cannot be read: `cargo metadata` fails, no library, an unknown setting |
 - The platform compilers keep the errors that are theirs: a missing or mistyped override is Kotlin's or Swift's own
   error, pointing at the implementing class.
 - Run-time codes keep their `ERR_REX_*` names (DESIGN.md). The ones a declaration can now rule out at compile time

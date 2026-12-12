@@ -1,5 +1,6 @@
-//! rex-codegen generate [--manifest-path <Cargo.toml>]
-//! rex-codegen check [--manifest-path <Cargo.toml>]
+//! rex-codegen generate [--manifest-path <Cargo.toml>] [--package <name>]
+//! rex-codegen check [--manifest-path <Cargo.toml>] [--package <name>]
+//! rex-codegen explain <REXnnnn>
 //! rex-codegen [--apple <manifest.json>] [--android <manifest.json>] [--module <JsName>]... --out <file.rs> [--check]
 //!             [--rust-types <types.rs>[=<crate::types>]]... [--rust-path <crate::types>]
 //! rex-codegen swift-record <Name> <field:RustType>...
@@ -7,6 +8,10 @@
 //!             [--uses <types.rs>=<other::types>]... [--check]
 //! rex-codegen kotlin-types <types.rs>[=<crate::types>]... --kotlin <out.kt> --package <package> --rust <out.rs> [--path <crate::types>]
 //!             [--uses <types.rs>=<other::types>@<kotlin.package>]... [--check]
+//!
+//! `generate` writes the crate's `generated/` folder from its declarations (REX.md section 7); `check` writes nothing
+//! and fails naming the files that differ and the declarations that changed them. `--package` picks a member of the
+//! workspace `--manifest-path` names. `explain` prints what an error code means and how to fix it.
 //!
 //! Writes the typed Rust API of the modules in the manifests to `--out`: give the Apple manifest (`rex-apple-scan`),
 //! the Android one (Android's compiler plugin), or both for one API over both platforms. With `--check`, writes
@@ -22,12 +27,19 @@
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let Some(command @ ("generate" | "check")) = arguments.first().map(String::as_str) {
-        let manifest = match arguments.iter().position(|a| a == "--manifest-path") {
-            Some(index) => std::path::PathBuf::from(
-                arguments.get(index + 1).unwrap_or_else(|| fail(2, "--manifest-path <Cargo.toml>")),
-            ),
-            None => std::path::PathBuf::from("Cargo.toml"),
-        };
+        let usage = "usage: rex-codegen generate|check [--manifest-path <Cargo.toml>] [--package <name>]";
+        let (mut manifest, mut package) = (std::path::PathBuf::from("Cargo.toml"), None);
+        let mut rest = arguments.iter().skip(1);
+        while let Some(argument) = rest.next() {
+            match argument.as_str() {
+                "--manifest-path" => manifest = rest.next().unwrap_or_else(|| fail(2, usage)).into(),
+                "--package" | "-p" => package = Some(rest.next().unwrap_or_else(|| fail(2, usage))),
+                _ => fail(2, usage),
+            }
+        }
+        if let Some(package) = package {
+            manifest = rex_codegen::project::manifest_of(&manifest, package).unwrap_or_else(|error| fail(1, &error));
+        }
         match rex_codegen::project::generate(&manifest, command == "check") {
             Ok(changed) => {
                 for path in changed {
@@ -37,6 +49,14 @@ fn main() {
             }
             Err(error) => fail(1, &error),
         }
+    }
+    if arguments.first().map(String::as_str) == Some("explain") {
+        let [_, code] = arguments.as_slice() else { fail(2, "usage: rex-codegen explain <REXnnnn>") };
+        match rex_decl::codes::describe(&code.to_uppercase()) {
+            Some(description) => println!("{}: {description}", code.to_uppercase()),
+            None => fail(1, &format!("{code} is not a Rex error code: they run REX0100 to REX0403")),
+        }
+        return;
     }
     if arguments.first().map(String::as_str) == Some("swift-record") {
         let [_, name, fields @ ..] = arguments.as_slice() else {
@@ -235,7 +255,11 @@ fn sources_with_paths<'a>(
 }
 
 fn fail(code: i32, message: &str) -> ! {
-    eprintln!("rex-codegen: {message}");
+    // An error with a code is already in rustc's form.
+    match message.contains("error[REX") {
+        true => eprintln!("{message}"),
+        false => eprintln!("rex-codegen: {message}"),
+    }
     std::process::exit(code)
 }
 

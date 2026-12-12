@@ -12,6 +12,7 @@
 //! error naming the type and the field.
 
 use crate::model::{Enum, Field, Manifest, Platform, Record, Ty, Union};
+use rex_decl::codes::{DUPLICATE_TYPE, RESERVED_NAME, UNKNOWN_TYPE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
@@ -83,13 +84,20 @@ impl RustTypes {
                 }
                 for name in names {
                     let Some(first) = declared.insert(name.clone(), file) else { continue };
+                    let help = "rename one: Swift, Kotlin and the bindings need one type per name, and a union case \
+                                with two or more values is a record of the case's name";
                     return Err(if first.name == file.name {
-                        format!("{}: two declarations name {name} (a union case with two or more values is a record of the case's name)", file.name)
-                    } else {
                         format!(
-                            "{name} is declared in {} ({}) and in {} ({}): Swift, Kotlin and the bindings need one type per name, so rename one (a union case with two or more values is a record of the case's name)",
-                            first.name, first.path, file.name, file.path
+                            "{}: {}",
+                            file.name,
+                            crate::coded(DUPLICATE_TYPE, &name, "two declarations name it", help)
                         )
+                    } else {
+                        let message = format!(
+                            "it is declared in {} ({}) and in {} ({})",
+                            first.name, first.path, file.name, file.path
+                        );
+                        crate::coded(DUPLICATE_TYPE, &name, message, help)
                     });
                 }
                 types.push(ty);
@@ -208,6 +216,11 @@ impl RustTypes {
 
     /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
     /// values (named after the case). The module bindings use these as declared.
+    /// Whether a type of this name is declared, here or in a dependency.
+    pub fn declares(&self, name: &str) -> bool {
+        self.types.iter().any(|t| t.name() == name)
+    }
+
     pub fn names(&self) -> Vec<String> {
         let mut names = Vec::new();
         for ty in &self.types {
@@ -223,8 +236,12 @@ impl RustTypes {
         let mut seen = BTreeMap::new();
         for name in self.names() {
             if seen.insert(name.clone(), ()).is_some() {
-                return Err(format!(
-                    "two declarations name {name} (a union case with two or more values is a record of the case's name)"
+                return Err(crate::coded(
+                    DUPLICATE_TYPE,
+                    &name,
+                    "two declarations name it",
+                    "rename one: a union case with two or more values is a record of the case's name, and a type of a \
+                     dependency counts too",
                 ));
             }
         }
@@ -244,7 +261,14 @@ impl RustTypes {
                     } else {
                         "this file doesn't declare"
                     };
-                    return Err(format!("{} uses {name}, which {these}", ty.name()));
+                    return Err(crate::coded(
+                        UNKNOWN_TYPE,
+                        ty.name(),
+                        format!("it uses `{name}`, which {these}"),
+                        format!(
+                            "declare `{name}` with a Rex derive, in this crate or a Rex crate it depends on by path"
+                        ),
+                    ));
                 }
             }
         }
@@ -255,7 +279,7 @@ impl RustTypes {
     fn check_swift_names(&self) -> Result<(), String> {
         let check = |what: String, swift: String| {
             if SWIFT_KEYWORDS.contains(&swift.as_str()) {
-                Err(format!("{what} is `{swift}` in Swift, a keyword: rename it"))
+                Err(crate::coded(RESERVED_NAME, &what, format!("`{swift}` is a Swift keyword"), "rename it"))
             } else {
                 Ok(())
             }

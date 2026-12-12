@@ -35,7 +35,7 @@ fn a_path_dependency_that_is_a_proc_macro_crate_is_skipped() {
     assert!(project.dependencies.is_empty());
     // The crate itself still needs a library.
     let error = project::read(&dir.join("door-derive/Cargo.toml")).err().unwrap();
-    assert!(error.ends_with("no library target"), "{error}");
+    assert!(error.contains("error[REX0403]") && error.contains("no library target"), "{error}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -191,5 +191,90 @@ export type Hinge = {
 };
 "#
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A crate named `door` in `dir` with `metadata` under `[package.metadata.rex]` and `source` as its library.
+fn door(dir: &Path, metadata: &str, source: &str) -> PathBuf {
+    let manifest = dir.join("door/Cargo.toml");
+    write(
+        &manifest,
+        &format!(
+            "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\n{metadata}\n\n\
+             [workspace]\n"
+        ),
+    );
+    write(&dir.join("door/src/lib.rs"), source);
+    manifest
+}
+
+#[test]
+fn the_generator_s_own_checks_name_the_declaration_and_the_fix() {
+    let dir = scratch("generator-diagnostics");
+    let error = |metadata: &str, source: &str| {
+        let manifest = door(&dir, metadata, source);
+        project::read(&manifest).and_then(|p| project::files(&p)).err().unwrap_or_else(|| panic!("no error: {source}"))
+    };
+    let hinge = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";
+    let cases = [
+        (
+            "REX0202",
+            "`Door::open`",
+            error("", "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self) -> Option<Hinge>;\n}\n"),
+        ),
+        (
+            "REX0202",
+            "`Frame`",
+            error("", "#[derive(rex::Record)]\npub struct Frame {\n    pub hinge: Hinge,\n}\n"),
+        ),
+        (
+            "REX0301",
+            "`Hinge`",
+            error("", &format!("{hinge}\nmod more {{\n#[derive(rex::Enum)]\npub enum Hinge {{ Left }}\n}}\n")),
+        ),
+        (
+            "REX0401",
+            "`Hinge`",
+            error(
+                "",
+                &format!(
+                    "{hinge}\n#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {{\n    fn open(&self, h: &Hinge);\n}}\n\n\
+                     #[rex::module(kotlin = \"b.BellModule\")]\npub trait Bell {{\n    fn ring(&self, h: &Hinge);\n}}\n"
+                ),
+            ),
+        ),
+        ("REX0403", "[package.metadata.rex]`", error("kotlin-pakage = \"a\"", hinge)),
+        ("REX0403", "[package.metadata.rex]`", error("kotlin-dir = 1", hinge)),
+    ];
+    for (code, place, message) in cases {
+        assert!(message.starts_with(&format!("error[{code}]: ")), "expected {code}: {message}");
+        assert!(message.contains(place), "expected {place}: {message}");
+        assert!(message.contains("\n   = help: "), "no help: {message}");
+        assert!(rex_decl::codes::describe(code).is_some(), "{code} has no description");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn check_names_the_stale_files_and_the_declarations_that_changed_them() {
+    let dir = scratch("stale");
+    let manifest =
+        door(&dir, "", "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self) -> bool;\n}\n");
+    project::generate(&manifest, false).unwrap();
+    project::generate(&manifest, true).unwrap();
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self, wide: bool) -> bool;\n}\n",
+    );
+    let error = project::generate(&manifest, true).err().unwrap();
+    assert!(error.starts_with("error[REX0402]: `door`: "), "{error}");
+    assert!(error.contains("\n  generated/kotlin/a/DoorSpec.kt (Door::open)\n"), "{error}");
+    assert!(error.contains("\n   = help: run `rex-codegen generate"), "{error}");
+    // `--package` finds a member of the workspace its manifest names.
+    assert_eq!(
+        project::manifest_of(&manifest, "door").unwrap().canonicalize().unwrap(),
+        manifest.canonicalize().unwrap()
+    );
+    assert!(project::manifest_of(&manifest, "bell").unwrap_err().contains("error[REX0403]"));
     let _ = std::fs::remove_dir_all(&dir);
 }

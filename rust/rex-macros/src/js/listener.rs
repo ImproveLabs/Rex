@@ -20,12 +20,12 @@ pub fn listener(item: &ItemTrait, decl: &rex_decl::ListenerDecl) -> TokenStream 
             let ty = &p.rust_ty;
             parameters.push(quote!(#arg:#ty));
             if matches!(ty, Type::Reference(_)) {
-                captures.push(quote!(let #arg=::std::borrow::ToOwned::to_owned(#arg);));
+                captures.push(quote!(let #arg=::rex::js::Snapshot::snapshot(#arg);));
             } else if let Type::Path(t) = ty {
                 if t.path.segments.last().unwrap().ident == "Option" && matches!(p.ty, rex_decl::TypeRef::Optional(_)) {
                     if let syn::PathArguments::AngleBracketed(args) = &t.path.segments.last().unwrap().arguments {
                         if matches!(args.args.first(), Some(syn::GenericArgument::Type(Type::Reference(_)))) {
-                            captures.push(quote!(let #arg=#arg.map(::std::borrow::ToOwned::to_owned);));
+                            captures.push(quote!(let #arg=#arg.map(::rex::js::Snapshot::snapshot);));
                         }
                     }
                 }

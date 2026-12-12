@@ -106,7 +106,8 @@ pub fn conversions(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream
         _ => unreachable!("checked by read_type"),
     };
     let visit = super::dependencies::value(input);
-    Ok(quote! { #visit
+    let snapshot = super::snapshot::snapshot(input);
+    Ok(quote! { #visit #snapshot
         impl ::rex::js::FromJs for #name{
             fn from_js(value: ::rex::js::Value<'_>)->::rex::Result<Self>{#read}
         }

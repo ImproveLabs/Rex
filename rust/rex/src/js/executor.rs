@@ -34,3 +34,23 @@ pub(super) fn spawn(task: Task) {
         Box::new(|task| EXECUTOR.spawn(task).detach())
     })(task)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn installs_one_external_spawner() {
+        let (send, recv) = std::sync::mpsc::channel();
+        let caller = std::thread::current().id();
+        set_executor(|task| {
+            std::thread::spawn(move || futures_lite::future::block_on(task));
+        })
+        .unwrap();
+        assert!(set_executor(drop).is_err());
+        spawn(Box::pin(async move {
+            send.send(std::thread::current().id()).unwrap();
+        }));
+        assert_ne!(caller, recv.recv_timeout(std::time::Duration::from_secs(10)).unwrap());
+    }
+}

@@ -32,6 +32,8 @@ mod backend_macros;
 mod bound;
 mod closure;
 pub mod codec;
+#[doc(hidden)]
+pub mod fields;
 mod error;
 mod error_codes;
 mod executor;

@@ -34,7 +34,7 @@ unsafe impl Sync for Target {}
 
 impl Target {
     pub(super) fn new(c: Call<'_>, ptr: Raw) -> Option<Self> {
-        (!ptr.is_null()).then_some(Self { ptr, post: c.api.post, release: c.api.release })
+        (!ptr.is_null()).then(|| Self { ptr, post: c.api.post, release: c.api.release })
     }
 
     pub(super) fn send<F>(&self, method: u32, f: F)

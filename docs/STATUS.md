@@ -38,6 +38,8 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Rust → Kotlin sync calls, properties, records, enums, unions, lists, maps, byte and primitive arrays | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Rust → Kotlin `suspend` and `Promise` members, with cancellation on drop | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Rust → Swift sync, `async throws`, properties, records, enums | VERIFIED BY RUNNING | macOS host |
+| Rust → Swift unions (`@RexUnion`: tags, one value, labeled values as a record) as arguments, results, arrays, optionals, closure values, event payloads and async results; one Rust enum for a Swift and a Kotlin union that agree | VERIFIED BY RUNNING | macOS host (`cargo test -p rex-apple-fixture --test unions --test drift`, `cargo test -p rex-codegen --test unions`) |
+| A `@RexUnion` whose every case carries one value, in JavaScript (Expo's `@Union`) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`); no JavaScript engine has run it. Any other `@RexUnion` throws `ERR_REX_NOT_IN_JAVASCRIPT` there |
 | Events from Kotlin and Swift to Rust, with start and stop hooks shared with JavaScript | VERIFIED BY RUNNING | macOS host; desktop JVM; Android emulator (Expo app) |
 | Closures in both directions, sync and async | VERIFIED BY RUNNING | macOS host; desktop JVM; Android emulator |
 | One instance shared by Rust and Hermes in an Expo 59 app | VERIFIED BY RUNNING | Android emulator (debug and R8 release); iOS simulator |
@@ -53,7 +55,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Sync `@MainActor @Rex` members: in place on the main thread, `ERR_REX_NOT_MAIN_THREAD` elsewhere, Rust `name()` and `name_now()` | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
 | A sync `@MainActor @Rex` member's JavaScript half under Expo (a promise that hops to the main actor) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`, both isolation modes); no JavaScript engine has called it |
 | Bun and Node: sync, async with `AbortSignal`, records, events, reserved names | VERIFIED BY RUNNING | macOS host |
-| Bun and Node: closures and `RexBuffer` parameters | NOT DONE | such members throw `ERR_REX_NOT_ON_NODE` |
+| Bun and Node: closures, `RexBuffer` and `@RexUnion` parameters | NOT DONE | such members throw `ERR_REX_NOT_ON_NODE` |
 | TypeScript types for the Node half (`rex-node-types`) | VERIFIED BY RUNNING | macOS host (`bun run test`) |
 | Rust API generated from both platforms' manifests, `--check` byte for byte | VERIFIED BY RUNNING | macOS host (`rust/rex-counter`, `check-generation.mjs`) |
 | Kotlin manifest written at compile time | VERIFIED BY RUNNING | desktop JVM (compiler-plugin tests); Android emulator (Expo app build) |
@@ -65,7 +67,6 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | `Surface` / `ANativeWindow` values | NOT DONE | |
 | Views under `@RexModule` callable from Rust | NOT DONE | |
 | Rex in a second Android process | NOT DONE | |
-| Data-carrying Swift enums | NOT DONE | |
 | Rust test mocks without Swift | NOT DONE | |
 | A module target in Swift 5 language mode (RexCore and the macros stay in Swift 6 mode) | VERIFIED BY RUNNING | macOS host (`check-swift5.mjs`); not with expo-modules-core or the Node half |
 

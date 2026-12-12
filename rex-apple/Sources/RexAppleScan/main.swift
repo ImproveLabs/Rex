@@ -5,7 +5,7 @@ import SwiftSyntax
 
 // rex-apple-scan <path>... [--output <file>]
 //
-// Writes the Rex manifest of the `@RexModule` classes, `@RexRecord` structs and `RexEnum` enums in
+// Writes the Rex manifest of the `@RexModule` classes, `@RexRecord` structs, `RexEnum` and `@RexUnion` enums in
 // the given Swift files and directories: Expo's scan-exports JSON with Rex's `rex` blocks (ScanExports.swift), the
 // input of Rust's code generator (`rex-codegen`) and of the Node typings (`rex-node-types`).
 // It reads the model with the same code as the macros (`RexModelReader`), so the order of the
@@ -52,7 +52,8 @@ var failed = false
 var declaredIn: [String: String] = [:]
 for file in files {
   let source = try String(contentsOfFile: file, encoding: .utf8)
-  guard source.contains("@RexModule") || source.contains("@RexRecord") || source.contains("RexEnum") else {
+  guard source.contains("@RexModule") || source.contains("@RexRecord") || source.contains("RexEnum") || source.contains("@RexUnion")
+  else {
     continue
   }
   let tree = Parser.parse(source: source)
@@ -75,6 +76,14 @@ for file in files {
       }
       manifest.records.append(recordModel(structDecl))
       declaredIn[structDecl.name.text] = (file as NSString).lastPathComponent
+    } else if let enumDecl = decl.as(EnumDeclSyntax.self), isRexUnion(enumDecl) {
+      let (model, issues) = unionModel(enumDecl)
+      for issue in issues {
+        FileHandle.standardError.write(Data("rex-apple-scan: \(file): \(issue.message)\n".utf8))
+        failed = true
+      }
+      manifest.unions.append(model)
+      declaredIn[model.name] = (file as NSString).lastPathComponent
     } else if let enumDecl = decl.as(EnumDeclSyntax.self), let model = enumModel(enumDecl) {
       manifest.enums.append(model)
       declaredIn[model.name] = (file as NSString).lastPathComponent
@@ -82,10 +91,31 @@ for file in files {
   }
 }
 
-// The signature that Rust checks at bind includes the layouts of the records and enums, which only the whole
+// The signature that Rust checks at bind includes the layouts of the records, enums and unions, which only the whole
 // manifest knows (the vtable gets them from the types' `_rexLayout`).
 for index in manifest.modules.indices {
-  manifest.modules[index].signature = fullSignature(of: manifest.modules[index], records: manifest.records, enums: manifest.enums)
+  manifest.modules[index].signature = fullSignature(
+    of: manifest.modules[index],
+    records: manifest.records,
+    enums: manifest.enums,
+    unions: manifest.unions
+  )
+}
+
+// Every type of the manifest has its own name: Rust generates one type per name. That includes the record a union case
+// with two or more values carries, named after the case.
+var typeNames: [String: String] = [:]
+let declared = manifest.records.map { ($0.name, "the record \($0.name)") } + manifest.enums.map { ($0.name, "the enum \($0.name)") }
+  + manifest.unions.map { ($0.name, "the union \($0.name)") }
+  + manifest.unions.flatMap { union in
+    union.cases.compactMap { unionCase in unionCase.recordName.map { ($0, "the record of \(union.name).\(unionCase.name)") } }
+  }
+for (name, what) in declared {
+  if let other = typeNames[name] {
+    FileHandle.standardError.write(Data("rex-apple-scan: \(what) and \(other) are both named \(name): Rust needs one type per name; rename one\n".utf8))
+    failed = true
+  }
+  typeNames[name] = what
 }
 
 let document: JSON

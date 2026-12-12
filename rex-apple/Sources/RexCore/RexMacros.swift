@@ -64,6 +64,22 @@ public macro Rex(_ options: JSOptions...) =
 @attached(extension, conformances: Record, RexEncodable, RexDecodable, Sendable)
 public macro RexRecord() = #externalMacro(module: "RexMacros", type: "RexExpoRecordMacro")
 
+/// `@Union`, plus the binary encoding that Rust reads and writes (an Int32 case index, then the case's value).
+@attached(
+  member,
+  names: named(_assertTypesConformance),
+  named(decodableKinds),
+  named(decode),
+  named(encode),
+  named(`as`),
+  named(_payloadTypeName),
+  named(init),
+  named(rexEncode),
+  named(_rexLayout)
+)
+@attached(extension, conformances: JavaScriptDecodable, JavaScriptEncodable, RexEncodable, RexDecodable, Sendable)
+public macro RexUnion() = #externalMacro(module: "RexMacros", type: "RexExpoUnionMacro")
+
 #else
 
 @attached(
@@ -92,5 +108,16 @@ public macro Rex(_ jsName: String? = nil) = #externalMacro(module: "RexMacros", 
   names: named(init), named(_rexNodeDecode), named(_rexNodeEncode)
 )
 public macro RexRecord() = #externalMacro(module: "RexMacros", type: "RexNodeRecordMacro")
+
+/// An enum whose cases may carry values, crossing to Rust as an Int32 case index, then the case's values: a tag carries
+/// none, `case circle(Double)` its one value, `case segment(from: Point, to: Point)` its labeled values as a record's
+/// fields. Bun and Node can't pass one yet (`ERR_REX_NOT_ON_NODE`).
+@attached(member, names: named(init), named(rexEncode), named(_rexLayout))
+@attached(
+  extension,
+  conformances: RexEncodable, RexDecodable, Sendable, RexNodeRepresentable,
+  names: named(_rexNodeDecode), named(_rexNodeEncode)
+)
+public macro RexUnion() = #externalMacro(module: "RexMacros", type: "RexUnionMacro")
 
 #endif

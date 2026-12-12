@@ -11,6 +11,8 @@ public let rexProvidedMacros: [String: Macro.Type] = [
   "RexEventMacro": RexEventMacro.self,
   "RexExpoRecordMacro": RexExpoRecordMacro.self,
   "RexRecordMacro": RexRecordMacro.self,
+  "RexExpoUnionMacro": RexExpoUnionMacro.self,
+  "RexUnionMacro": RexUnionMacro.self,
   // spike/node-host: the Node half.
   "RexNodeModuleMacro": RexNodeModuleMacro.self,
   "RexNodeRecordMacro": RexNodeRecordMacro.self,

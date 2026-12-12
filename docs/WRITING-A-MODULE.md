@@ -149,7 +149,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | `[String: V]` | `Map<String, V>` | `HashMap<String, V>` |
 | `@RexRecord struct` | `@Record class` | a struct (`Debug, Clone, PartialEq`, plus `Default` from Swift) |
 | `RexEnum` (raw `String` or integer) | `enum class … : Enumerable` | an enum with `raw_value()`, passed by value |
-| | `@Union sealed interface` with `@Tag` | an enum |
+| `@RexUnion enum` | `@Union sealed interface` with `@Tag` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
 | | `ActivityId` | `rex::android::ActivityId` (section 10) |
 
@@ -157,7 +157,16 @@ Notes:
 
 - Rust keeps each platform's exact width: Swift `Int` and Kotlin `Long` are both `i64`.
 - A Kotlin record field with a default crosses with a presence byte, so Rust sees it as `Option<T>`.
-- Unions (`@Union` with `@Tag`) exist on Android only. On Apple, enums with associated values are not mapped yet.
+- A union crosses as an `i32` case index, then the case's values. On Apple, mark the enum `@RexUnion`. A case is a
+  tag (`case empty`), carries one value (`case circle(radius: Double)`), or carries two or more labeled values
+  (`case segment(from: Point, to: Point)`), which cross as the fields of a record named after the case (`Segment`),
+  as a Kotlin `data class` variant carries its record. Rust gets one variant per case, named in PascalCase. A Swift
+  and a Kotlin union of the same name generate one Rust enum when their cases and values agree (Swift's case `at`
+  and Kotlin's class `At` are one member); otherwise generation fails naming both. A case can't carry a closure
+  or unlabeled values (`case pair(Int, Int)`), and the union can't be generic.
+- With expo-modules-core, a `@RexUnion` whose every case carries one value is also Expo's `@Union`, so JavaScript
+  can pass it. JavaScript can't pass any other `@RexUnion` yet (`ERR_REX_NOT_IN_JAVASCRIPT`), nor can Bun and Node
+  (`ERR_REX_NOT_ON_NODE`); Rust can.
 - Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
 - `ByteArray`, primitive arrays and `RexBuffer` ride their own JNI slot on Android, with no size limit. Other values
   use the thread's 256 KiB buffer, and larger ones Expo's overflow route.

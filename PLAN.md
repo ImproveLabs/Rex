@@ -116,12 +116,11 @@ Swift marks public symbols, including the `@_cdecl` vtables, as not dead-strippa
 (`OTHER_SWIFT_FLAGS`). To do: set it from the RexCore podspec and document it for SwiftPM, or emit the vtables so
 they need no flag.
 
-### Data-carrying enums
+### Swift unions in JavaScript, Bun and Node
 
-The Apple manifest has no unions: only a `RexEnum`, which crosses as its raw value, maps to Rust, so a Swift `enum`
-with associated values has no Rex form. Design:
-map it to the same manifest union kind Android's `@Union` uses (a member index, then the payload), so one Rust enum
-serves both platforms, and support it in the Node half's conversions.
+A `@RexUnion` with a tag or a case of two or more values has no JavaScript form under Expo (`ERR_REX_NOT_IN_JAVASCRIPT`),
+and the Node half passes no union (`ERR_REX_NOT_ON_NODE`). To do: Android's JavaScript shape (a tag as its name, one
+value as itself, a record case as an object) in both, and union types in `rex-node-types`.
 
 ### Swift records generated from Rust
 

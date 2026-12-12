@@ -11,6 +11,7 @@ public struct RexManifest: Codable, Sendable {
   public var modules: [RexModuleModel] = []
   public var records: [RexRecordModel] = []
   public var enums: [RexEnumModel] = []
+  public var unions: [RexUnionModel] = []
 
   public init() {}
 }
@@ -100,10 +101,21 @@ public struct RexRecordModel: Codable, Sendable {
     public var name: String
     public var type: String
     public var hasDefault: Bool
+
+    public init(name: String, type: String, hasDefault: Bool) {
+      self.name = name
+      self.type = type
+      self.hasDefault = hasDefault
+    }
   }
 
   public var name: String
   public var fields: [Field]
+
+  public init(name: String, fields: [Field]) {
+    self.name = name
+    self.fields = fields
+  }
 }
 
 public struct RexEnumModel: Codable, Sendable {
@@ -111,6 +123,46 @@ public struct RexEnumModel: Codable, Sendable {
   public var rawType: String
   public var cases: [String]
   public var rawValues: [String]
+}
+
+/// A `@RexUnion` enum: a Swift enum whose cases may carry values, crossing as Android's `@Union` does (an Int32 case
+/// index, then the case's values).
+public struct RexUnionModel: Codable, Sendable {
+  public struct Value: Codable, Sendable {
+    public var label: String?
+    public var type: String
+
+    public init(label: String?, type: String) {
+      self.label = label
+      self.type = type
+    }
+  }
+
+  public struct Case: Codable, Sendable {
+    public var name: String
+    /// None for a tag, one for a case that carries a value, two or more (all labeled) for a case that carries a
+    /// record's worth of fields.
+    public var values: [Value]
+
+    public init(name: String, values: [Value]) {
+      self.name = name
+      self.values = values
+    }
+
+    /// The record a case with two or more values carries, named after the case (`segment` -> `Segment`), as Android
+    /// names the record of a `data class` variant after the class.
+    public var recordName: String? {
+      values.count > 1 ? name.prefix(1).uppercased() + name.dropFirst() : nil
+    }
+  }
+
+  public var name: String
+  public var cases: [Case]
+
+  public init(name: String, cases: [Case]) {
+    self.name = name
+    self.cases = cases
+  }
 }
 
 // MARK: - Reading the model
@@ -351,9 +403,29 @@ public func layout(of enumModel: RexEnumModel) -> String {
   "enum \(enumModel.name):\(enumModel.rawType){" + enumModel.rawValues.joined(separator: "|") + "}"
 }
 
+/// The layout of a union, as its `_rexLayout` reports it: `union Name{tag|case:Type|case(label:Type,...)}`. A case's
+/// one value is unlabeled in the layout (its label doesn't cross); the values of a record case keep their labels.
+public func layout(of union: RexUnionModel) -> String {
+  "union \(union.name){" + union.cases.map(caseLayout).joined(separator: "|") + "}"
+}
+
+func caseLayout(_ unionCase: RexUnionModel.Case) -> String {
+  switch unionCase.values.count {
+  case 0: return unionCase.name
+  case 1: return "\(unionCase.name):\(unionCase.values[0].type)"
+  default:
+    return unionCase.name + "(" + unionCase.values.map { "\($0.label ?? "_"):\($0.type)" }.joined(separator: ",") + ")"
+  }
+}
+
 /// The full signature of a module, as its vtable reports it: the members and events (`signature(of:)`), then the
 /// layout of each record and enum of the manifest that they use, directly or inside another, sorted.
-public func fullSignature(of module: RexModuleModel, records: [RexRecordModel], enums: [RexEnumModel]) -> String {
+public func fullSignature(
+  of module: RexModuleModel,
+  records: [RexRecordModel],
+  enums: [RexEnumModel],
+  unions: [RexUnionModel] = []
+) -> String {
   var layouts: Set<String> = []
   var visited: Set<String> = []
   func visit(_ type: String) {
@@ -363,6 +435,9 @@ public func fullSignature(of module: RexModuleModel, records: [RexRecordModel], 
         record.fields.forEach { visit($0.type) }
       } else if let enumModel = enums.first(where: { $0.name == name }) {
         layouts.insert(layout(of: enumModel))
+      } else if let union = unions.first(where: { $0.name == name }) {
+        layouts.insert(layout(of: union))
+        union.cases.flatMap(\.values).forEach { visit($0.type) }
       }
     }
   }
@@ -643,4 +718,75 @@ public func untypedRecordFields(_ structDecl: StructDeclSyntax) -> [(name: Strin
 
 public func untypedRecordFieldMessage(_ name: String, record: String) -> String {
   "@RexRecord '\(record)': the field '\(name)' has no type annotation, so it can't cross to Rust or Node. Write its type out (for example 'var \(name): Bool = false')"
+}
+
+// MARK: - Unions
+
+/// Whether an enum is marked `@RexUnion`.
+public func isRexUnion(_ enumDecl: EnumDeclSyntax) -> Bool {
+  attribute(named: "RexUnion", of: enumDecl) != nil
+}
+
+/// A `@RexUnion` that can't cross to Rust: the node, and why.
+public struct RexUnionIssue {
+  public var node: Syntax
+  public var message: String
+  public var id: String
+}
+
+/// The union of a `@RexUnion` enum, and what keeps it from crossing (each case is a tag, carries one value, or carries
+/// two or more labeled values, which cross as a record's fields).
+public func unionModel(_ enumDecl: EnumDeclSyntax) -> (model: RexUnionModel, issues: [RexUnionIssue]) {
+  let name = enumDecl.name.text
+  var issues: [RexUnionIssue] = []
+  if let generics = enumDecl.genericParameterClause {
+    issues.append(
+      RexUnionIssue(
+        node: Syntax(generics),
+        message: "@RexUnion '\(name)' can't be generic: its Rust type is the same in every build",
+        id: "rex-union-generic"
+      )
+    )
+  }
+  var cases: [RexUnionModel.Case] = []
+  for item in enumDecl.memberBlock.members {
+    guard let caseDecl = item.decl.as(EnumCaseDeclSyntax.self) else { continue }
+    for element in caseDecl.elements {
+      let caseName = element.name.text
+      let parameters = Array(element.parameterClause?.parameters ?? [])
+      var values: [RexUnionModel.Value] = []
+      for parameter in parameters {
+        if containsClosure(parameter.type) {
+          issues.append(
+            RexUnionIssue(
+              node: Syntax(parameter.type),
+              message: "@RexUnion case '\(caseName)' can't carry a closure: a union's values cross to Rust as data",
+              id: "rex-union-closure"
+            )
+          )
+        } else if let (node, typeName) = firstJavaScriptOnlyType(in: parameter.type) {
+          issues.append(
+            RexUnionIssue(
+              node: Syntax(node),
+              message: "@RexUnion case '\(caseName)' carries '\(typeName)', which has no Rust form",
+              id: "rex-union-javascript-only"
+            )
+          )
+        }
+        values.append(RexUnionModel.Value(label: parameter.firstName?.text, type: parameter.type.trimmedDescription))
+      }
+      if values.count > 1, values.contains(where: { $0.label == nil || $0.label == "_" }) {
+        issues.append(
+          RexUnionIssue(
+            node: Syntax(element),
+            message:
+              "@RexUnion case '\(caseName)' carries \(values.count) values without a label on each: label them (`case \(caseName)(x: Int, y: Int)`), so they cross as the fields of a record, or carry one @RexRecord",
+            id: "rex-union-unlabeled-values"
+          )
+        )
+      }
+      cases.append(RexUnionModel.Case(name: caseName, values: values))
+    }
+  }
+  return (RexUnionModel(name: name, cases: cases), issues)
 }

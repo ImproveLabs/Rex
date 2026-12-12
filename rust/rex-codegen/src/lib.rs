@@ -1013,7 +1013,8 @@ fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Ve
                     if index > 0 {
                         out.push('|');
                     }
-                    out.push_str(member);
+                    // By the Rust variant's name: Swift's case `at` and Kotlin's class `At` are one member.
+                    out.push_str(&pascal(member));
                     out.push(':');
                     match ty {
                         Some(ty) => write_canonical(out, ty, manifest, open),

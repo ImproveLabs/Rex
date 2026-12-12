@@ -284,7 +284,8 @@ Rex makes the two platforms look the same where they are the same, and does not 
 - **Main-actor members are Apple-only**: a generated method documents its isolation, and a sync `@MainActor` member
   has the extra `_now` form.
 - **The buffer snapshot rule** differs by platform, as above.
-- **Unions** (`@Union`) are Android-only; Swift enums with associated values are not mapped.
+- **Unions**: a Swift `@RexUnion` and a Kotlin `@Union` map to the same Rust enum. JavaScript passes a Swift union
+  only when its every case carries one value (Expo's `@Union`); Bun and Node pass none yet.
 - **Properties**: Rust can set a Kotlin `var` but only read a Swift property.
 - **Kotlin lambdas box** primitive arguments and results; Swift closures do not.
 

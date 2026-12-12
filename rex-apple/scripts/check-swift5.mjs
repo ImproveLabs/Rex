@@ -3,7 +3,7 @@
 // macros themselves in Swift 6 mode as SwiftPM builds a dependency:
 //
 // 1. Builds the fixture library (`Sources/RexAppleFixture`, every kind of member: sync, async, throwing, records,
-//    enums, events, closures, `@MainActor`, buffers) in Swift 5 mode, failing on any warning in its sources.
+//    enums, unions, events, closures, `@MainActor`, buffers) in Swift 5 mode, failing on any warning in its sources.
 // 2. Runs every Rust end-to-end test of `rust/rex-apple-fixture` against that build; `tests/language_mode.rs`
 //    checks that the library it called really was built in Swift 5 mode.
 // 3. Runs the Mac example (`check-mac-app.mjs`: a Swift executable that owns `main`, a library target, a Rust

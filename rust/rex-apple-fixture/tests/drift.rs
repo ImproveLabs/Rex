@@ -22,3 +22,14 @@ fn a_changed_member_fails_to_bind() {
         "{error}"
     );
 }
+
+#[test]
+fn a_changed_union_fails_to_bind() {
+    extern "C" {
+        fn rex_apple_Shapes_vtable() -> *const rex::apple::VTable;
+    }
+    let stale = rex_apple_fixture::Shapes::SIGNATURE.replace("|circle:Double|", "|circle:Float|");
+    assert_ne!(stale, rex_apple_fixture::Shapes::SIGNATURE);
+    let error = unsafe { rex::apple::Module::bind(rex_apple_Shapes_vtable(), "Shapes", &stale) }.err().unwrap();
+    assert!(error.to_string().contains("union Shape{empty|circle:Double|"), "{error}");
+}

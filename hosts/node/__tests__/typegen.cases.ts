@@ -39,6 +39,8 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.match(source, /cleared: \(\) => void;/);
     assert.match(source, /pick\(delayMs: number \| bigint, options\?: RexCallOptions\): Promise<string>;/);
     assert.match(source, /resolvePackageFile/);
+    // A @RexUnion has no Node form yet: its type admits no value, so a call that passes one doesn't compile.
+    assert.match(source, /export type Shape = never;/);
   },
 
   "the generated types typecheck, and wrong calls do not": () => {

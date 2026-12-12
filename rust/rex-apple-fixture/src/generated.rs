@@ -59,6 +59,56 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Swift record `Shapes.swift`.
+    #[derive(Debug, Clone, PartialEq, Default)]
+    pub struct Point {
+        pub x: f64,
+        pub y: f64,
+    }
+
+    impl rex::Encode for Point {
+        fn encode(&self, out: &mut rex::Writer) {
+            rex::Encode::encode(&self.x, out);
+            rex::Encode::encode(&self.y, out);
+        }
+    }
+
+    impl rex::Decode for Point {
+        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+            Ok(Point {
+                x: rex::Decode::decode(input)?,
+                y: rex::Decode::decode(input)?,
+            })
+        }
+    }
+}
+
+rex::on_apple! {
+    /// Swift record `Shapes.swift`.
+    #[derive(Debug, Clone, PartialEq, Default)]
+    pub struct Segment {
+        pub from: Point,
+        pub to: Point,
+    }
+
+    impl rex::Encode for Segment {
+        fn encode(&self, out: &mut rex::Writer) {
+            rex::Encode::encode(&self.from, out);
+            rex::Encode::encode(&self.to, out);
+        }
+    }
+
+    impl rex::Decode for Segment {
+        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+            Ok(Segment {
+                from: rex::Decode::decode(input)?,
+                to: rex::Decode::decode(input)?,
+            })
+        }
+    }
+}
+
+rex::on_apple! {
     /// Enum `ClipFormat`, crossing as its raw value.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub enum ClipFormat {
@@ -88,6 +138,95 @@ rex::on_apple! {
                 "plain" => Ok(ClipFormat::Plain),
                 "rich-text" => Ok(ClipFormat::Rich),
                 other => Err(rex::Error::new("ERR_REX_DECODE", format!("'{other}' is not a ClipFormat"))),
+            }
+        }
+    }
+}
+
+rex::on_apple! {
+    /// Union `Length`: an i32 member index, then that member's value.
+    #[derive(Debug, Clone, PartialEq)]
+    pub enum Length {
+        Points(f64),
+        Named(String),
+    }
+
+    impl rex::Encode for Length {
+        fn encode(&self, out: &mut rex::Writer) {
+            match self {
+                Length::Points(value) => {
+                    out.put_i32(0);
+                    rex::Encode::encode(value, out)
+                }
+                Length::Named(value) => {
+                    out.put_i32(1);
+                    rex::Encode::encode(value, out)
+                }
+            }
+        }
+    }
+
+    impl rex::Decode for Length {
+        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+            match input.i32()? {
+                0 => Ok(Length::Points(rex::Decode::decode(input)?)),
+                1 => Ok(Length::Named(rex::Decode::decode(input)?)),
+                other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Length member"))),
+            }
+        }
+    }
+}
+
+rex::on_apple! {
+    /// Union `Shape`: an i32 member index, then that member's value.
+    #[derive(Debug, Clone, PartialEq)]
+    pub enum Shape {
+        Empty,
+        Circle(f64),
+        Dot(Point),
+        Segment(Segment),
+        Polygon(Vec<Point>),
+        Nested(Length),
+    }
+
+    impl rex::Encode for Shape {
+        fn encode(&self, out: &mut rex::Writer) {
+            match self {
+                Shape::Empty => out.put_i32(0),
+                Shape::Circle(value) => {
+                    out.put_i32(1);
+                    rex::Encode::encode(value, out)
+                }
+                Shape::Dot(value) => {
+                    out.put_i32(2);
+                    rex::Encode::encode(value, out)
+                }
+                Shape::Segment(value) => {
+                    out.put_i32(3);
+                    rex::Encode::encode(value, out)
+                }
+                Shape::Polygon(value) => {
+                    out.put_i32(4);
+                    rex::Encode::encode(value, out)
+                }
+                Shape::Nested(value) => {
+                    out.put_i32(5);
+                    rex::Encode::encode(value, out)
+                }
+            }
+        }
+    }
+
+    impl rex::Decode for Shape {
+        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+            match input.i32()? {
+                0 => Ok(Shape::Empty),
+                1 => Ok(Shape::Circle(rex::Decode::decode(input)?)),
+                2 => Ok(Shape::Dot(rex::Decode::decode(input)?)),
+                3 => Ok(Shape::Segment(rex::Decode::decode(input)?)),
+                4 => Ok(Shape::Polygon(rex::Decode::decode(input)?)),
+                5 => Ok(Shape::Nested(rex::Decode::decode(input)?)),
+                other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Shape member"))),
             }
         }
     }
@@ -876,8 +1015,118 @@ rex::on_apple! {
     }
 }
 
+rex::on_apple! {
+    /// Module `Shapes`: Swift `Shapes.swift`.
+    pub struct Shapes {
+        inner: ShapesInner,
+    }
+
+    impl Shapes {
+        pub const NAME: &'static str = "Shapes";
+
+        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+        /// `RexHost` is started; `try_get` returns the error instead.
+        pub fn get() -> rex::Bound<Shapes> {
+            match Self::try_get() {
+                Ok(module) => module,
+                Err(error) => panic!("{error}"),
+            }
+        }
+    }
+
+    extern "C" {
+        fn rex_apple_Shapes_vtable() -> *const rex::apple::VTable;
+    }
+
+    #[doc(hidden)]
+    pub struct ShapesInner {
+        module: rex::apple::Module,
+    }
+
+    impl Shapes {
+        /// The Swift module's signature, which the vtable must report (the drift check).
+        pub const SIGNATURE: &'static str = "rex1;Shapes;describe(_:Shape)->String[buffer];roundTrip(_:Shape)->Shape[buffer];all(_:[Shape])->[Shape][buffer];first(of:[Shape])->Shape?[buffer];transform(_:Shape,with:(Shape) throws->Shape) throws->Shape[buffer];later(_:Shape) async->Shape[async];announce(_:Shape)->()[buffer];event drawn(Shape);layout record Point{x:Double,y:Double};layout union Length{points:Double|named:String};layout union Shape{empty|circle:Double|dot:Point|segment(from:Point,to:Point)|polygon:[Point]|nested:Length}";
+
+        pub fn try_get() -> rex::Result<rex::Bound<Shapes>> {
+            static MODULE: std::sync::OnceLock<rex::Result<Shapes>> = std::sync::OnceLock::new();
+            MODULE
+                .get_or_init(|| unsafe {
+                    rex::apple::Module::bind(rex_apple_Shapes_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Shapes { inner: ShapesInner { module } })
+                })
+                .as_ref()
+                .map_err(Clone::clone)
+        }
+
+        /// The bound Swift module, for the runtime's generic calls.
+        pub fn raw(&self) -> &rex::apple::Module {
+            &self.inner.module
+        }
+    }
+}
+
+rex::on_apple! {
+    impl Shapes {
+        /// `describe`.
+        pub fn describe(&self, shape: &Shape) -> rex::Result<String> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shape, &mut arguments);
+            return self.inner.module.call(0, &arguments);
+        }
+
+        /// `roundTrip`.
+        pub fn round_trip(&self, shape: &Shape) -> rex::Result<Shape> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shape, &mut arguments);
+            return self.inner.module.call(1, &arguments);
+        }
+
+        /// `all`.
+        pub fn all(&self, shapes: &[Shape]) -> rex::Result<Vec<Shape>> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shapes, &mut arguments);
+            return self.inner.module.call(2, &arguments);
+        }
+
+        /// `first`.
+        pub fn first(&self, shapes: &[Shape]) -> rex::Result<Option<Shape>> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shapes, &mut arguments);
+            return self.inner.module.call(3, &arguments);
+        }
+
+        /// `transform`.
+        pub fn transform(&self, shape: &Shape, change: &rex::Closure<(Shape,), Shape>) -> rex::Result<Shape> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shape, &mut arguments);
+            rex::Encode::encode(&change, &mut arguments);
+            return self.inner.module.call(4, &arguments);
+        }
+
+        /// `later` (async: the call starts now; dropping the future cancels it).
+        pub fn later(&self, shape: &Shape) -> rex::AsyncCall<Shape> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shape, &mut arguments);
+            return self.inner.module.call_async(5, &arguments);
+        }
+
+        /// `announce`.
+        pub fn announce(&self, shape: &Shape) -> rex::Result<()> {
+            let mut arguments = rex::Writer::new();
+            rex::Encode::encode(&shape, &mut arguments);
+            return self.inner.module.call(6, &arguments);
+        }
+
+        /// Event `drawn`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+        /// Dropping the subscription removes the handler; no call starts after that.
+        pub fn on_drawn<F: Fn(rex::Result<Shape>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+            return Ok(self.inner.module.subscribe::<Shape, F>("drawn", handler));
+        }
+    }
+}
+
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "MainThread", "RexBuffers"];
+pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "MainThread", "RexBuffers", "Shapes"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
@@ -887,5 +1136,6 @@ pub fn bind_all() -> rex::Result<()> {
     rex::on_apple! { Clipboard::try_get()?; }
     rex::on_apple! { MainThread::try_get()?; }
     rex::on_apple! { RexBuffers::try_get()?; }
+    rex::on_apple! { Shapes::try_get()?; }
     Ok(())
 }

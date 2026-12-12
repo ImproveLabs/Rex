@@ -213,4 +213,17 @@ func diagnoseUntypedFields(_ structDecl: StructDeclSyntax, in context: some Macr
       )
     )
   }
+  // A platform object crosses to Rust only by itself (DESIGN.md, "Platform objects").
+  for field in recordModel(structDecl).fields {
+    guard let node = firstSharedRef(in: TypeSyntax(stringLiteral: field.type)) else { continue }
+    context.diagnose(
+      Diagnostic(
+        node: structDecl.name,
+        message: RexDiagnostic(
+          "@RexRecord '\(structDecl.name.text)': the field '\(field.name)' is a '\(node.trimmedDescription)', which can't cross to Rust inside a record: pass the platform object by itself, as a parameter, result or payload",
+          id: "rex-record-shared-ref"
+        )
+      )
+    )
+  }
 }

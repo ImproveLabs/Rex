@@ -1,5 +1,6 @@
 import SwiftDiagnostics
 import SwiftSyntax
+import SwiftSyntaxBuilder
 
 // The Rust-facing description of a module, record or enum, read from the syntax tree. The macro
 // builds the vtable from it and the scanner (`rex-apple-scan`) writes it as the manifest that the
@@ -179,7 +180,7 @@ public let javaScriptOnlyTypeNames: Set<String> = [
   "JavaScriptTypedArray", "JavaScriptArrayBuffer", "JavaScriptBigInt", "JavaScriptSymbol", "JavaScriptWeakObject",
   "JavaScriptBorrowedValue", "JavaScriptValuesBuffer", "JavaScriptCallback", "JavaScriptPromise", "JSValue",
   "AppContext", "Promise", "Either", "TypedArray", "ArrayBuffer", "NativeArrayBuffer", "JavaScriptRef",
-  "UIView", "View", "AnyNativeView", "SharedRef",
+  "UIView", "View", "AnyNativeView",
 ]
 
 public enum RexMemberIssue {
@@ -193,6 +194,9 @@ public enum RexMemberIssue {
   case isolatedToActor(AttributeSyntax)
   case insideIfConfig(AttributeSyntax)
   case setter(Syntax)
+  /// A `SharedRef` where it can't cross: anywhere but at the top of a parameter, a synchronous result or property, a
+  /// synchronous closure's parameter or result, or an event's payload.
+  case sharedRefPosition(TypeSyntax)
 }
 
 public struct RexModelReader {
@@ -228,6 +232,9 @@ public struct RexModelReader {
         javaScriptOnly.append(name)
       }
       if let varDecl = decl.as(VariableDeclSyntax.self), let event = eventModel(varDecl) {
+        if let payload = eventPayloadType(varDecl), !checkSharedRefs(payload, allowed: true) {
+          continue
+        }
         events.append(event)
         continue
       }
@@ -267,7 +274,9 @@ public struct RexModelReader {
             // A closure parameter: Rust passes a closure. Its own parameters and result cross like any value.
             var closureTypes = closure.parameters.map(\.type)
             closureTypes.append(closure.returnClause.type)
-            guard checkTypes(closureTypes) else {
+            // A platform object crosses a sync closure only: an async one could leave a written reference unread.
+            let closureIsAsync = closure.effectSpecifiers?.asyncSpecifier != nil
+            guard checkTypes(closureTypes), closureTypes.allSatisfy({ checkSharedRefs($0, allowed: !closureIsAsync) }) else {
               closureFailed = true
               break
             }
@@ -291,11 +300,15 @@ public struct RexModelReader {
           parameters.append(model)
         }
         if closureFailed { continue }
+        guard types.allSatisfy({ checkSharedRefs($0, allowed: true) }) else { continue }
         let returnType = funcDecl.signature.returnClause.map(\.type)
         if let returnType { types.append(returnType) }
         guard checkTypes(types) else { continue }
         let effects = funcDecl.signature.effectSpecifiers
         let isAsync = effects?.asyncSpecifier != nil
+        // A platform object is a result only of a member Rust calls in place: an async one, or the async form Rust gets
+        // of a sync `@MainActor` one, could leave the reference Swift gave unread.
+        if let returnType, !checkSharedRefs(returnType, allowed: !isAsync && isolation == nil) { continue }
         let isThrowing = effects?.throwsClause != nil
         // A sync member of another global actor would need a blocking hop. A sync `@MainActor` one runs in place
         // when its caller is on the main thread (Bun and Node, or Rust there), and fails naming itself otherwise;
@@ -333,6 +346,7 @@ public struct RexModelReader {
           }
           guard checkTypes([type]) else { continue }
           let getterEffects = getterEffects(binding)
+          guard checkSharedRefs(type, allowed: !getterEffects.isAsync) else { continue }
           members.append(
             RexMemberModel(
               kind: .getter,
@@ -379,6 +393,80 @@ public struct RexModelReader {
     }
     return true
   }
+
+  /// Whether the `SharedRef`s in `type` may cross: only one at its top (`SharedRef<T>` or `SharedRef<T>?`), and only
+  /// where `allowed`. Reports the first that may not.
+  mutating func checkSharedRefs(_ type: TypeSyntax, allowed: Bool) -> Bool {
+    guard let found = firstSharedRef(in: type) else { return true }
+    if allowed, let top = sharedRefType(type), firstSharedRef(in: top.element) == nil {
+      return true
+    }
+    issues.append(.sharedRefPosition(found))
+    return false
+  }
+}
+
+// MARK: - Platform objects
+
+/// The class of a `SharedRef<T>` or `SharedRef<T>?` (also `Optional<SharedRef<T>>`, a module-qualified `SharedRef`),
+/// and whether it is optional; `nil` for any other type.
+public func sharedRefType(_ type: TypeSyntax) -> (element: TypeSyntax, optional: Bool)? {
+  var type = type
+  var optional = false
+  if let wrapped = type.as(OptionalTypeSyntax.self) {
+    type = wrapped.wrappedType
+    optional = true
+  } else if let wrapped = type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
+    type = wrapped.wrappedType
+    optional = true
+  } else if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Optional",
+    let argument = identifier.genericArgumentClause?.arguments.first, identifier.genericArgumentClause?.arguments.count == 1,
+    case .type(let wrapped) = argument.argument
+  {
+    type = wrapped
+    optional = true
+  }
+  let arguments: GenericArgumentClauseSyntax?
+  if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "SharedRef" {
+    arguments = identifier.genericArgumentClause
+  } else if let member = type.as(MemberTypeSyntax.self), member.name.text == "SharedRef" {
+    arguments = member.genericArgumentClause
+  } else {
+    return nil
+  }
+  guard let arguments, arguments.arguments.count == 1, case .type(let element) = arguments.arguments.first!.argument else {
+    return nil
+  }
+  return (element, optional)
+}
+
+/// `sharedRefType` of a type as written: the class's spelling, and whether it is optional.
+public func sharedRefType(of text: String) -> (element: String, optional: Bool)? {
+  sharedRefType(TypeSyntax(stringLiteral: text)).map { ($0.element.trimmedDescription, $0.optional) }
+}
+
+func firstSharedRef(in type: TypeSyntax) -> TypeSyntax? {
+  final class Finder: SyntaxVisitor {
+    var found: TypeSyntax?
+    override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+      if found == nil, node.name.text == "SharedRef" { found = TypeSyntax(node) }
+      return .visitChildren
+    }
+    override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+      if found == nil, node.name.text == "SharedRef" { found = TypeSyntax(node) }
+      return .visitChildren
+    }
+  }
+  let finder = Finder(viewMode: .sourceAccurate)
+  finder.walk(type)
+  return finder.found
+}
+
+/// The expression that decodes a value of `type` (as written) from `reader`: `_rexDecode`, or for a platform object
+/// the box that reads one (`_RexRef`, `_RexOptionalRef`).
+func decodeExpression(_ type: String) -> String {
+  guard let shared = sharedRefType(of: type) else { return "try _rexDecode(&reader)" }
+  return "(try _rexDecode(&reader) as \(shared.optional ? "_RexOptionalRef" : "_RexRef")<\(shared.element)>).value"
 }
 
 func abi(parameters: [String], returnType: String?, isAsync: Bool, isThrowing: Bool) -> RexABI {
@@ -610,23 +698,28 @@ func eventModel(_ varDecl: VariableDeclSyntax) -> RexEventModel? {
   else {
     return nil
   }
-  var functionType = binding.typeAnnotation?.type.as(FunctionTypeSyntax.self)
-  if functionType == nil, let attributed = binding.typeAnnotation?.type.as(AttributedTypeSyntax.self) {
-    functionType = attributed.baseType.as(FunctionTypeSyntax.self)
-  }
-  let payload = functionType?.parameters.first.map { parameter -> String in
-    var type = parameter.type
-    if let attributed = type.as(AttributedTypeSyntax.self) {
-      type = attributed.baseType
-    }
-    return type.trimmedDescription
-  }
+  let payload = eventPayloadType(varDecl)?.trimmedDescription
   let property = identifier.identifier.text
   return RexEventModel(
     property: property,
     name: stringArgument(of: attribute) ?? defaultEventName(for: property),
     payloadType: payload
   )
+}
+
+/// The payload type of an `@Event` property (`(Payload) -> Void`), if it has one.
+func eventPayloadType(_ varDecl: VariableDeclSyntax) -> TypeSyntax? {
+  guard let binding = varDecl.bindings.first else { return nil }
+  var functionType = binding.typeAnnotation?.type.as(FunctionTypeSyntax.self)
+  if functionType == nil, let attributed = binding.typeAnnotation?.type.as(AttributedTypeSyntax.self) {
+    functionType = attributed.baseType.as(FunctionTypeSyntax.self)
+  }
+  return functionType?.parameters.first.map { parameter -> TypeSyntax in
+    if let attributed = parameter.type.as(AttributedTypeSyntax.self) {
+      return attributed.baseType
+    }
+    return parameter.type
+  }
 }
 
 /// Expo's default event name (`EventMacro.swift`, `defaultEventName(for:)`): `onStatusChange` →
@@ -770,6 +863,14 @@ public func unionModel(_ enumDecl: EnumDeclSyntax) -> (model: RexUnionModel, iss
               node: Syntax(node),
               message: "@RexUnion case '\(caseName)' carries '\(typeName)', which has no Rust form",
               id: "rex-union-javascript-only"
+            )
+          )
+        } else if let node = firstSharedRef(in: parameter.type) {
+          issues.append(
+            RexUnionIssue(
+              node: Syntax(node),
+              message: "@RexUnion case '\(caseName)' can't carry a SharedRef: a platform object crosses to Rust only by itself, as a parameter, result or payload",
+              id: "rex-union-shared-ref"
             )
           )
         }

@@ -79,7 +79,8 @@ extension RexNodeModuleMacro: PeerMacro {
 func rexNodeDefinition(of model: RexModuleModel) -> DeclSyntax {
   let className = model.className
   let members = model.members.compactMap { rexNodeMember($0, className: model.className) }
-  let events = model.events.map { event in
+  // An event whose payload is a platform object has no Node form yet: JavaScript on Bun and Node doesn't hear it.
+  let events = model.events.filter { !($0.payloadType?.contains("SharedRef") ?? false) }.map { event in
     event.payloadType.map { ".payload(\(stringLiteral(event.name)), (\($0)).self)" } ?? ".bare(\(stringLiteral(event.name)))"
   }
   let membersList = members.isEmpty ? "[]" : "[\n\(members.joined(separator: ",\n"))\n]"
@@ -110,8 +111,10 @@ private func rexNodeMember(_ member: RexMemberModel, className: String) -> Strin
   // The Node half doesn't pass closures or buffers yet (PLAN.md). The member still exists, so that a module with
   // such members builds as an add-on, and calling it says why it can't run.
   let types = member.parameters.map(\.type) + [member.returnType ?? ""]
-  if member.parameters.contains(where: { $0.closure != nil }) || types.contains(where: { $0.contains("RexBuffer") }) {
-    let message = stringLiteral("'\(member.name)' takes or returns a closure or a RexBuffer, which Rex's Node half can't pass yet")
+  if member.parameters.contains(where: { $0.closure != nil })
+    || types.contains(where: { $0.contains("RexBuffer") || $0.contains("SharedRef") })
+  {
+    let message = stringLiteral("'\(member.name)' takes or returns a closure, a RexBuffer or a SharedRef, which Rex's Node half can't pass yet")
     let stub = "{ _ in throw RexNodeError(.type, code: \"ERR_REX_NOT_ON_NODE\", \(message)) }"
     return member.kind == .getter
       ? ".getter(\(name)) \(stub)"

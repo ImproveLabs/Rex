@@ -267,6 +267,8 @@ func diagnose(_ issues: [RexMemberIssue], in context: some MacroExpansionContext
       context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A @Rex member can't be declared inside '#if': Rust's API is the same in every build. Only @JS members may be inside '#if canImport(ExpoModulesCore)'", id: "rex-in-if-config")))
     case .setter(let node):
       context.diagnose(Diagnostic(node: node, message: RexDiagnostic("Rust can only read a @Rex property", id: "rex-setter", severity: .warning)))
+    case .sharedRefPosition(let type):
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A SharedRef crosses to Rust only by itself, optional or not: as a parameter, a synchronous result or property, a synchronous closure's parameter or result, or an event's payload. Not inside another type, not as the result of an async or @MainActor member, and not through an async closure, which could leave the reference unread. Mark the member @JS to keep it JavaScript only", id: "rex-shared-ref-position")))
     }
   }
 }
@@ -430,7 +432,7 @@ private func declaresInit(_ classDecl: ClassDeclSyntax) -> Bool {
 /// the Rust closure and the Swift closure that calls it inline on the calling thread.
 func decodeStatements(for parameter: RexParameterModel, index: Int) -> (declaration: String, assignment: String) {
   guard let closure = parameter.closure else {
-    return ("let a\(index): \(parameter.type)", "a\(index) = try _rexDecode(&reader)")
+    return ("let a\(index): \(parameter.type)", "a\(index) = \(decodeExpression(parameter.type))")
   }
   let names = closure.parameters.indices.map { "p\($0)" }
   let header = names.isEmpty ? "{ @Sendable in" : "{ @Sendable \(names.joined(separator: ", ")) in"
@@ -439,6 +441,10 @@ func decodeStatements(for parameter: RexParameterModel, index: Int) -> (declarat
   let call = "try \(invoke)"
   let body: String
   switch (closure.returnType, closure.isThrowing) {
+  // A platform object Rust returns is read through its box (`_RexRef`), which adopts it and checks its class.
+  case (.some(let type), _) where sharedRefType(of: type) != nil:
+    let shared = sharedRefType(of: type)!
+    body = "return (\(call) as \(shared.optional ? "_RexOptionalRef" : "_RexRef")<\(shared.element)>).value"
   case (.some, _): body = "return \(call)"
   case (nil, true): body = "let _: RexVoid = \(call)"
   // A closure that can't throw ignores a failure of the Rust closure.
@@ -489,7 +495,7 @@ func thunk(for member: RexMemberModel, className: String) -> String {
       """
   case .buffer:
     let decodes = member.parameters.enumerated().map { index, parameter in
-      guard parameter.closure != nil else { return "let a\(index): \(parameter.type) = try _rexDecode(&reader)" }
+      guard parameter.closure != nil else { return "let a\(index): \(parameter.type) = \(decodeExpression(parameter.type))" }
       let statements = decodeStatements(for: parameter, index: index)
       return "\(statements.declaration)\n\(statements.assignment)"
     } + (mainSync ? ["let _rexCaptured = _RexUnchecked((\(([selfExpression] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", "))))"] : [])

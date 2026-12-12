@@ -296,6 +296,14 @@ struct TypeParser {
     name = String(name.split(separator: ".").last ?? Substring(name))
     guard position < characters.count, characters[position] == "<" else { return writer.named(name) }
     position += 1
+    // A platform object: Expo's `SharedRef<T>`, by the class it carries, as Android's compiler plugin writes it.
+    if name == "SharedRef" {
+      let start = position
+      _ = try parse(writer)
+      let element = String(characters[start..<position])
+      try expect(">")
+      return .object([("kind", .string("sharedRef")), ("name", .string(element))])
+    }
     let first = try parse(writer)
     var second: JSON?
     if position < characters.count, characters[position] == "," {

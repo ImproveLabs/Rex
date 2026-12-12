@@ -1,0 +1,199 @@
+#include "Bytes.h"
+#include "Call.h"
+#include "Registry.h"
+
+namespace rex::js {
+using namespace facebook::jsi;
+namespace {
+using Handle = RexJsHandle;
+using Span = RexJsSpan;
+using Call = RexJsCall;
+
+// A getter, proxy, allocation, or other runtime operation can throw. Preserve the original
+// exception for the host function, returning an ordinary failure through Rust.
+template <auto function, typename R, typename... A>
+constexpr auto guard(R (*)(Call*, A...)) {
+  return +[](Call* c, A... args) noexcept -> R {
+    try {
+      return function(c, args...);
+    } catch (...) {
+      if (!c->exception) c->exception = std::current_exception();
+      return R();
+    }
+  };
+}
+template <auto fn>
+constexpr auto safe = guard<fn>(fn);
+
+Handle argument(Call* c, size_t i) { return i < c->count ? &c->args[i] : c->keep(Value::undefined()); }
+uint8_t kind(Call*, Handle h) {
+  const auto& v = value(h);
+  if (v.isUndefined()) return 0;
+  if (v.isNull()) return 1;
+  if (v.isBool()) return 2;
+  if (v.isNumber()) return 3;
+  if (v.isString()) return 4;
+  if (v.isBigInt()) return 5;
+  if (v.isObject()) return 6;
+  return 7;
+}
+bool number(Call*, Handle h, double* result) {
+  if (!value(h).isNumber()) return false;
+  *result = value(h).getNumber();
+  return true;
+}
+bool boolean(Call*, Handle h, bool* result) {
+  if (!value(h).isBool()) return false;
+  *result = value(h).getBool();
+  return true;
+}
+bool bigint(Call* c, Handle h, uint64_t* result) {
+  if (!value(h).isBigInt()) return false;
+  auto n = value(h).getBigInt(c->rt);
+  if (!n.isUint64(c->rt)) return false;
+  *result = n.getUint64(c->rt);
+  return true;
+}
+bool string(Call* c, Handle h, Span* out) {
+  if (!value(h).isString()) return false;
+  auto s = value(h).getString(c->rt);
+  auto& storage = c->scratch;
+  storage.clear();
+  bool ascii = true;
+  auto copy = [&](bool narrow, const void* data, size_t count) {
+    ascii &= narrow;
+    if (ascii) storage.append(static_cast<const char*>(data), count);
+  };
+  s.getStringData(c->rt, copy);
+  if (!ascii) storage = s.utf8(c->rt);
+  *out = {reinterpret_cast<const uint8_t*>(storage.data()), storage.size()};
+  return true;
+}
+bool date(Call* c, Handle h, double* result) {
+  if (!value(h).isObject()) return false;
+  auto& rt = c->rt;
+  auto obj = value(h).getObject(rt);
+  if (!obj.instanceOf(rt, rt.global().getPropertyAsFunction(rt, "Date"))) return false;
+  *result = obj.getPropertyAsFunction(rt, "getTime").callWithThis(rt, obj).asNumber();
+  return true;
+}
+bool object(Call* c, Handle h) {
+  if (!value(h).isObject()) return false;
+  auto obj = value(h).getObject(c->rt);
+  return !obj.isArray(c->rt) && !obj.isFunction(c->rt);
+}
+bool length(Call* c, Handle h, size_t* len) {
+  if (!value(h).isObject()) return false;
+  auto array = value(h).getObject(c->rt);
+  if (!array.isArray(c->rt)) return false;
+  *len = std::move(array).getArray(c->rt).size(c->rt);
+  return true;
+}
+bool numbers(Call* c, Handle h, double* dest, size_t len) {
+  auto array = value(h).getObject(c->rt).getArray(c->rt);
+  for (size_t i = 0; i < len; ++i) {
+    auto item = array.getValueAtIndex(c->rt, i);
+    if (!item.isNumber()) return false;
+    dest[i] = item.getNumber();
+  }
+  return true;
+}
+Handle item(Call* c, Handle h, size_t i) {
+  return c->keep(value(h).getObject(c->rt).getArray(c->rt).getValueAtIndex(c->rt, i));
+}
+size_t intern(Call*, Span name) { return Keys::intern(name); }
+Handle get(Call* c, Handle h, size_t i) {
+  return c->keep(value(h).getObject(c->rt).getProperty(c->rt, c->keys.get(c->rt, i)));
+}
+Handle keys(Call* c, Handle h) {
+  auto& rt = c->rt;
+  return c->keep(
+      rt.global().getPropertyAsObject(rt, "Object").getPropertyAsFunction(rt, "keys").call(rt, value(h)));
+}
+Handle lookup(Call* c, Handle h, Span key) {
+  return c->keep(
+      value(h).getObject(c->rt).getProperty(c->rt, String::createFromUtf8(c->rt, key.data, key.len)));
+}
+
+Handle undefined(Call* c) { return c->keep(Value::undefined()); }
+Handle null_value(Call* c) { return c->keep(Value::null()); }
+Handle make_number(Call* c, double n) { return c->keep(n); }
+Handle make_boolean(Call* c, bool n) { return c->keep(n); }
+Handle make_bigint(Call* c, uint64_t n) { return c->keep(BigInt::fromUint64(c->rt, n)); }
+Handle make_string(Call* c, Span s, bool ascii) {
+  return c->keep(ascii ? String::createFromAscii(c->rt, reinterpret_cast<const char*>(s.data), s.len)
+                       : String::createFromUtf8(c->rt, s.data, s.len));
+}
+Handle make_date(Call* c, double ms) {
+  return c->keep(c->rt.global().getPropertyAsFunction(c->rt, "Date").callAsConstructor(c->rt, ms));
+}
+Handle make_object(Call* c) { return c->keep(Object(c->rt)); }
+Handle make_list(Call* c, size_t len) { return c->keep(Array(c->rt, len)); }
+bool set_item(Call* c, Handle h, size_t i, Handle child) {
+  value(h).getObject(c->rt).getArray(c->rt).setValueAtIndex(c->rt, i, value(child));
+  return true;
+}
+bool set(Call* c, Handle h, size_t i, Handle child) {
+  value(h).getObject(c->rt).setProperty(c->rt, c->keys.get(c->rt, i), value(child));
+  return true;
+}
+bool insert(Call* c, Handle h, Span key, Handle child) {
+  auto& rt = c->rt;
+  // Define an own data property, including when the input has a "__proto__" key.
+  Object descriptor(rt);
+  descriptor.setProperty(rt, "value", value(child));
+  descriptor.setProperty(rt, "writable", true);
+  descriptor.setProperty(rt, "enumerable", true);
+  descriptor.setProperty(rt, "configurable", true);
+  rt.global()
+      .getPropertyAsObject(rt, "Object")
+      .getPropertyAsFunction(rt, "defineProperty")
+      .call(rt, value(h), String::createFromUtf8(rt, key.data, key.len), std::move(descriptor));
+  return true;
+}
+void raise(Call* c, Span code, Span message) {
+  if (c->exception) return;
+  auto& rt = c->rt;
+  auto error = rt.global()
+                   .getPropertyAsFunction(rt, "Error")
+                   .callAsConstructor(rt, String::createFromUtf8(rt, message.data, message.len));
+  error.asObject(rt).setProperty(rt, "code", String::createFromUtf8(rt, code.data, code.len));
+  throw JSError(rt, std::move(error));
+}
+}  // namespace
+
+const RexJsApi api = {
+    .size = sizeof(RexJsApi),
+    .version = REX_JS_VERSION,
+    .argument = safe<argument>,
+    .kind = safe<kind>,
+    .number = safe<number>,
+    .boolean = safe<boolean>,
+    .bigint = safe<bigint>,
+    .string = safe<string>,
+    .date = safe<date>,
+    .bytes = safe<bytes>,
+    .object = safe<object>,
+    .length = safe<length>,
+    .numbers = safe<numbers>,
+    .item = safe<item>,
+    .intern = safe<intern>,
+    .get = safe<get>,
+    .keys = safe<keys>,
+    .lookup = safe<lookup>,
+    .undefined = safe<undefined>,
+    .null_value = safe<null_value>,
+    .make_number = safe<make_number>,
+    .make_boolean = safe<make_boolean>,
+    .make_bigint = safe<make_bigint>,
+    .make_string = safe<make_string>,
+    .make_date = safe<make_date>,
+    .make_bytes = safe<makeBytes>,
+    .make_object = safe<make_object>,
+    .make_list = safe<make_list>,
+    .set_item = safe<set_item>,
+    .set = safe<set>,
+    .insert = safe<insert>,
+    .raise = safe<raise>,
+};
+}  // namespace rex::js

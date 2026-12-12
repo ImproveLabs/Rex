@@ -46,6 +46,7 @@ add_subdirectory(${EXPO_API_CPP_DIR}/expo-jsi expo-jsi-build)
 
 file(GLOB_RECURSE EXPO_MODULES_V2_SOURCES CONFIGURE_DEPENDS
         "${EXPO_API_CPP_DIR}/expo-modules-v2/*.cpp"
+        "${EXPO_API_CPP_DIR}/rex-jsi/*.cpp"
 )
 list(REMOVE_ITEM EXPO_MODULES_V2_SOURCES "${EXPO_API_CPP_DIR}/expo-modules-v2/OnLoad.cpp")
 

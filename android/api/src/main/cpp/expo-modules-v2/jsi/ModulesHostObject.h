@@ -2,6 +2,7 @@
 
 #include <jni.h>
 #include <jsi/jsi.h>
+#include <rex-jsi/Modules.h>
 
 #include <optional>
 #include <string>
@@ -41,6 +42,7 @@ namespace expo::modules::v2::jsi {
   private:
     kolibri::GlobalRef<JModuleRegistry> registry_;
     std::optional<facebook::jsi::Object> hostModules_;
+    ::rex::js::Modules rustModules_;
     std::unordered_map<std::string, facebook::jsi::Object> materialized_;
   };
 } // namespace expo::modules::v2::jsi

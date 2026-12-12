@@ -65,3 +65,6 @@ pub mod android;
 pub use android::{
     AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
 };
+
+#[cfg(feature = "js")]
+pub mod js;

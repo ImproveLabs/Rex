@@ -1,0 +1,22 @@
+#pragma once
+#include <jsi/jsi.h>
+
+#include <vector>
+
+#include "rex_js.h"
+
+namespace rex::js {
+class Keys {
+ public:
+  static size_t intern(RexJsSpan name);
+  const facebook::jsi::PropNameID& get(facebook::jsi::Runtime& rt, size_t index) {
+    if (index < keys_.size() && keys_[index]) return *keys_[index];
+    return resolve(rt, index);
+  }
+
+ private:
+  const facebook::jsi::PropNameID& resolve(facebook::jsi::Runtime&, size_t);
+  // A nested JS call may resize the vector while a property operation is in progress.
+  std::vector<std::unique_ptr<facebook::jsi::PropNameID>> keys_;
+};
+}  // namespace rex::js

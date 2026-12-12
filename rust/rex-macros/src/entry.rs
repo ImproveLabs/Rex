@@ -3,7 +3,7 @@ use crate::module;
 use crate::written_out::written_out;
 use proc_macro::TokenStream;
 
-pub fn attribute(args: TokenStream, item: TokenStream) -> TokenStream {
+pub(super) fn attribute(args: TokenStream, item: TokenStream) -> TokenStream {
     match expand(args.into(), item.into()) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
@@ -22,7 +22,7 @@ fn expand(args: proc_macro2::TokenStream, item: proc_macro2::TokenStream) -> syn
     Ok(module::expand(&item, &decl))
 }
 
-pub fn derive(input: TokenStream, kind: rex_decl::Derive) -> TokenStream {
+pub(super) fn derive(input: TokenStream, kind: rex_decl::Derive) -> TokenStream {
     let input: syn::DeriveInput = match syn::parse(input) {
         Ok(input) => input,
         Err(error) => return error.to_compile_error().into(),

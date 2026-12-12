@@ -3,7 +3,7 @@
 /// and the name of a declaration written out read as themselves. A span with no source text (an IDE's expansion)
 /// tells nothing and passes, and so does a `macro_rules!` template, whose tokens are text in the file that defines it.
 /// `texts` are the source text of the name's and the keyword's spans, each with the text it should be.
-pub fn written_out(name: &syn::Ident, texts: [(Option<String>, String); 2]) -> Result<(), rex_decl::Diagnostic> {
+pub(super) fn written_out(name: &syn::Ident, texts: [(Option<String>, String); 2]) -> Result<(), rex_decl::Diagnostic> {
     let produced = texts.iter().any(|(source, text)| source.as_ref().is_some_and(|source| source != text));
     if !produced {
         return Ok(());

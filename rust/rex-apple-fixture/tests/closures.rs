@@ -99,6 +99,14 @@ fn the_closure_can_call_back_into_the_module() {
 }
 
 #[test]
+fn a_closure_takes_eight_arguments() {
+    let join = Closure::new(|a: i32, b: i64, c: f64, d: bool, e: String, f: f32, g: Vec<i32>, h: Vec<u8>| {
+        format!("{a} {b} {c} {d} {e} {f} {g:?} {h:?}")
+    });
+    assert_eq!(Callbacks::get().spread(&join).unwrap(), "1 2 3.5 true five 6.5 [7] [8, 9]");
+}
+
+#[test]
 fn an_async_closure_is_a_rust_future() {
     let callbacks = Callbacks::get();
     let delayed = AsyncClosure::new(|text: String| async move {

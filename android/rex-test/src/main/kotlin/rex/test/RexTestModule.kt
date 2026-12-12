@@ -323,6 +323,11 @@ class RexTestModule : Module() {
     return labels.size
   }
 
+  /** A closure of eight arguments, the most a lambda parameter takes, of several kinds. */
+  @Rex
+  fun spread(join: (Int, Long, Double, Boolean, String, Float, List<Int>, Point) -> String): String =
+    join(1, 2L, 3.5, true, "five", 6.5f, listOf(7), Point(8.0, 9.0))
+
   // --- JavaScript-only: a JSI handle, so it stays @JS; it still runs on the same instance --------
 
   @JS

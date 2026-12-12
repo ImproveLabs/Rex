@@ -421,6 +421,11 @@ namespace rex::android {
       if (buffered) {
         slots++;
       }
+      // The compiler plugin allows 8 arguments, so 9 slots with the payload length; an async call adds its handle.
+      // A wider shape would overrun the call's slot array: refused at bind, never called.
+      if (slots >= kMaxSlots) {
+        return false;
+      }
       return result != 'L';
     }
 

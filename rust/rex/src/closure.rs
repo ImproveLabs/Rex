@@ -5,11 +5,18 @@
 //! parameter `(A, B) -> R`, and `&rex::AsyncClosure<(A, B), R>` for an `async` Swift closure or a Kotlin `suspend`
 //! lambda (or one returning `Promise<R>`). `Closure::new(|a, b| ...)` builds one from a function that can't fail;
 //! `Closure::try_new(|a, b| -> rex::Result<R> ...)` from one that can.
+//!
+//! A closure takes at most eight arguments ([`MAX_CLOSURE_ARGUMENTS`]), as many as a Kotlin lambda parameter may declare
+//! (Expo's `Trampoline.MAX_ARGUMENTS`). The Swift macro, the Kotlin compiler plugin and rex-codegen refuse a wider
+//! one, each saying to pass a record instead.
 
 use crate::codec::{Decode, Reader};
 use crate::Result;
 use std::future::Future;
 use std::pin::Pin;
+
+/// The most arguments a closure takes: wider ones carry a record instead.
+pub const MAX_CLOSURE_ARGUMENTS: usize = 8;
 
 /// The arguments of a closure, decoded in order from what the module wrote.
 pub trait Args: Sized + Send + 'static {
@@ -66,3 +73,5 @@ arity!(A1, A2, A3);
 arity!(A1, A2, A3, A4);
 arity!(A1, A2, A3, A4, A5);
 arity!(A1, A2, A3, A4, A5, A6);
+arity!(A1, A2, A3, A4, A5, A6, A7);
+arity!(A1, A2, A3, A4, A5, A6, A7, A8);

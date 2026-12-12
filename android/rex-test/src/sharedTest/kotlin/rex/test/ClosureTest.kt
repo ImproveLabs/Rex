@@ -50,6 +50,7 @@ class ClosureTest {
     // A buffered call inside a closure inside a buffered call: both buffers intact.
     assertEquals("[Point { x: 10.0, y: 10.0 }, Point { x: 20.0, y: 30.0 }]", line("mapPoints:"))
     assertEquals("2 [\"0:a\", \"1:b\"]", line("each:"))
+    assertEquals("\"1 2 3.5 true five 6.5 [7] (8, 9)\"", line("spread:"))
     assertEquals("true", line("detached pressKey(9):"))
 
     // A detached closure lives until Kotlin lets go of the lambda; then Rust's box is dropped.

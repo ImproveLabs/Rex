@@ -94,7 +94,7 @@ class JSCheckers(session: FirSession) : FirAdditionalCheckersExtension(session) 
 
         parameters.size > Identifiers.MAX_ARGUMENTS ->
           "declare more than ${Identifiers.MAX_ARGUMENTS} arguments (this one declares " +
-            "${parameters.size})"
+            "${parameters.size}) - pass a @Record that holds them instead"
 
         else -> promiseShape(declaration) ?: functionTypeShape(declaration, session)
       }

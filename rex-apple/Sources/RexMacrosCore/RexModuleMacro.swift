@@ -253,6 +253,8 @@ func diagnose(_ issues: [RexMemberIssue], in context: some MacroExpansionContext
       context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A @Rex member takes a closure only as a parameter, not optional and not inside another type: Rust passes one closure for it. Use an @Event, or mark the member @JS", id: "rex-closure-type")))
     case .closureMustThrow(let type):
       context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A closure parameter of a @Rex member that returns a value must be 'throws': when the Rust closure fails, panics or was dropped, the closure has no value to return", id: "rex-closure-requires-throws")))
+    case .closureTooWide(let type, let count):
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A closure parameter of a @Rex member takes at most \(rexMaxClosureArguments) arguments, as a Rust closure does, and this one takes \(count): pass a @RexRecord that holds them instead", id: "rex-closure-arity")))
     case .generic(let node):
       context.diagnose(Diagnostic(node: node, message: RexDiagnostic("A @Rex member can't be generic", id: "rex-generic")))
     case .staticMember(let node):

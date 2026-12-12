@@ -353,6 +353,11 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
   call). On Android it is polled once inline and then by whichever thread wakes it.
 - A Swift closure parameter that returns a value must be `throws`. Optional closures, closures inside other types,
   and returned closures are compile errors on both platforms.
+- **Arity.** A closure takes at most 8 arguments on both platforms (`rex::MAX_CLOSURE_ARGUMENTS`), and a Kotlin
+  member at most 8 (Expo's `Trampoline.MAX_ARGUMENTS`); a Swift member has no limit. Past that, pass a record that
+  holds the values. Each limit is a compile error, never a runtime one: the Swift macro (`rex-closure-arity`), the
+  Kotlin compiler plugin (`JS_UNSUPPORTED_FUNCTION_SHAPE`, for `@Rex` and `@JS` alike) and rex-codegen each refuse a
+  wider declaration and say to pass a record.
 - On Android every call through a generic Kotlin lambda boxes its primitive arguments and result (32 bytes per call
   for `(Int) -> Int`). See [PLAN.md](../PLAN.md).
 

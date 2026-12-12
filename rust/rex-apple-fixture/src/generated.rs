@@ -457,7 +457,7 @@ rex::on_apple! {
 
     impl Callbacks {
         /// The Swift module's signature, which the vtable must report (the drift check).
-        pub const SIGNATURE: &'static str = "rex1;Callbacks;map(_:[String],with:(String) throws->String) throws->[String][buffer];adjust(_:ClipItem,with:(ClipItem,Int) throws->ClipItem) throws->ClipItem[buffer];count(to:Int,report:(Int)->())->()[buffer];store(_:(String) throws->String)->()[buffer];callStored(_:String) throws->String[buffer];releaseStored()->()[direct];iterate(_:Int,from:Int,step:(Int) throws->Int) throws->Int[buffer];mapAsync(_:String,with:(String) async throws->String) async throws->String[async];twice(_:Int)->Int[direct];layout record ClipItem{text:String,tags:[String],pinned:Bool,score:Double?}";
+        pub const SIGNATURE: &'static str = "rex1;Callbacks;map(_:[String],with:(String) throws->String) throws->[String][buffer];adjust(_:ClipItem,with:(ClipItem,Int) throws->ClipItem) throws->ClipItem[buffer];count(to:Int,report:(Int)->())->()[buffer];store(_:(String) throws->String)->()[buffer];callStored(_:String) throws->String[buffer];releaseStored()->()[direct];iterate(_:Int,from:Int,step:(Int) throws->Int) throws->Int[buffer];mapAsync(_:String,with:(String) async throws->String) async throws->String[async];spread(_:(Int32,Int,Double,Bool,String,Float,[Int32],Data) throws->String) throws->String[buffer];twice(_:Int)->Int[direct];layout record ClipItem{text:String,tags:[String],pinned:Bool,score:Double?}";
     }
 
     rex::apple_native! {
@@ -517,6 +517,9 @@ rex::on_apple! {
             }
             fn map_async(&self, text: &str, transform: &rex::AsyncClosure<(String,), String>) -> rex::AsyncCall<String> {
                 rex::AsyncCall::ready(Err(rex::mock::not_mocked(Callbacks::NAME, "mapAsync")))
+            }
+            fn spread(&self, join: &rex::Closure<(i32, i64, f64, bool, String, f32, Vec<i32>, Vec<u8>), String>) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "spread"))
             }
             fn twice(&self, value: i64) -> rex::Result<i64> {
                 Err(rex::mock::not_mocked(Callbacks::NAME, "twice"))
@@ -656,10 +659,23 @@ rex::on_apple! {
             }
         }
 
+        /// `spread`.
+        pub fn spread(&self, join: &rex::Closure<(i32, i64, f64, bool, String, f32, Vec<i32>, Vec<u8>), String>) -> rex::Result<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&join, &mut arguments);
+                return self.inner.module.call(8, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "spread")?;
+                return mock.spread(join);
+            }
+        }
+
         /// `twice`.
         pub fn twice(&self, value: i64) -> rex::Result<i64> {
             rex::apple_native! {
-                let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(8)) };
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(9)) };
                 return Ok(thunk(self.inner.module.instance(), value));
             }
             rex::apple_mock! {

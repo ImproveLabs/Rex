@@ -1962,6 +1962,71 @@
             }
           },
           {
+            "name": "spread",
+            "jsName": "spread",
+            "async": false,
+            "parameters": [
+              {
+                "name": "join",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Long"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Double"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Boolean"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "String"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Float"
+                    },
+                    {
+                      "kind": "array",
+                      "element": {
+                        "kind": "primitive",
+                        "name": "Int"
+                      }
+                    },
+                    {
+                      "kind": "ref",
+                      "name": "Point",
+                      "refKind": "record"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(f)S",
+              "signature": "(fn(Int,Long,Double,Boolean,String,Float,List<Int>,Point{x:Double,y:Double})->String)->String",
+              "fingerprint": "c24655c0244dabd8"
+            }
+          },
+          {
             "name": "mapTarget",
             "jsName": "mapTarget",
             "async": false,

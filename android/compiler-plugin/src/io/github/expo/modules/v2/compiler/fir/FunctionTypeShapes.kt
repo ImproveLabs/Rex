@@ -43,7 +43,8 @@ internal fun functionTypeShape(declaration: FirFunction, session: FirSession): S
         "take a function type with a receiver - JavaScript passes its arguments by position"
 
       type.typeArguments.size - 1 > Identifiers.MAX_ARGUMENTS ->
-        "take a function type with more than ${Identifiers.MAX_ARGUMENTS} parameters"
+        "take a function type with more than ${Identifiers.MAX_ARGUMENTS} parameters - pass a @Record that " +
+          "holds them instead"
 
       type.typeArguments.any { it.type?.containsLambdaType() == true } ->
         "take a function type that takes or returns another function type"

@@ -292,6 +292,29 @@ struct RexModuleTests {
   }
 
   @Test
+  func `A closure parameter of more than eight arguments is an error that says to pass a record`() {
+    let rex = expand(
+      """
+      @RexModule
+      public final class Wide {
+        @Rex func eight(_ f: (Int, Int, Int, Int, Int, Int, Int, Int) throws -> Int) {}
+        @Rex func nine(_ f: (Int, Int, Int, Int, Int, Int, Int, Int, Int) throws -> Int) {}
+        @Rex func many(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int) -> Int { a }
+      }
+      """,
+      specs: rexOnlySpecs
+    )
+    // A Swift member has no argument limit; a closure has Rust's.
+    #expect(rex.diagnostics.count == 1, "\(rex.diagnostics)")
+    #expect(
+      rex.diagnostics.contains {
+        $0.hasPrefix("4:23 error A closure parameter of a @Rex member takes at most 8 arguments, as a Rust closure does, and this one takes 9: pass a @RexRecord that holds them instead")
+      },
+      "\(rex.diagnostics)"
+    )
+  }
+
+  @Test
   func `Expo's diagnostics on the rewritten class land on the user's source`() {
     // `@JS` on a static member is Expo's diagnostic; `@Rex` and `@JS` share it through the rewrite.
     let rex = expand(

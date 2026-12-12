@@ -1333,6 +1333,7 @@ rex::kotlin_native! {
         f_twice: rex::android::Function,
         f_map_points: rex::android::Function,
         f_each: rex::android::Function,
+        f_spread: rex::android::Function,
         f_map_target: rex::android::Function,
         f_map_bytes: rex::android::Function,
         f_fail_now: rex::android::Function,
@@ -1400,6 +1401,7 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "twice", "(fI)I#96d599fe4f282570"),
             (rex::android::Kind::Function, "mapPoints", "(bf)b#7e076367210fae06"),
             (rex::android::Kind::Function, "each", "(bf)I#600c6f67d99d5c8d"),
+            (rex::android::Kind::Function, "spread", "(f)S#c24655c0244dabd8"),
             (rex::android::Kind::Function, "mapTarget", "(bf)b#bfc129ddc98f4110"),
             (rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e"),
             (rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd"),
@@ -1486,6 +1488,7 @@ rex::kotlin_native! {
                     f_twice: module.bind(rex::android::Kind::Function, "twice", "(fI)I#96d599fe4f282570")?,
                     f_map_points: module.bind(rex::android::Kind::Function, "mapPoints", "(bf)b#7e076367210fae06")?,
                     f_each: module.bind(rex::android::Kind::Function, "each", "(bf)I#600c6f67d99d5c8d")?,
+                    f_spread: module.bind(rex::android::Kind::Function, "spread", "(f)S#c24655c0244dabd8")?,
                     f_map_target: module.bind(rex::android::Kind::Function, "mapTarget", "(bf)b#bfc129ddc98f4110")?,
                     f_map_bytes: module.bind(rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e")?,
                     f_fail_now: module.bind(rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd")?,
@@ -1692,6 +1695,10 @@ rex::kotlin_mock! {
         /// `each`.
         fn each(&self, labels: &[String], visit: &rex::Closure<(i32, String), ()>) -> rex::Result<i32> {
             Err(rex::mock::not_mocked(RexTest::NAME, "each"))
+        }
+        /// `spread`.
+        fn spread(&self, join: &rex::Closure<(i32, i64, f64, bool, String, f32, Vec<i32>, Point), String>) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "spread"))
         }
         /// `mapTarget`.
         fn map_target(&self, target: &Target, transform: &rex::Closure<(Target,), Target>) -> rex::Result<Target> {
@@ -2330,6 +2337,17 @@ impl RexTest {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "each")?;
             return mock.each(labels, visit);
+        }
+    }
+
+    /// `spread`.
+    pub fn spread(&self, join: &rex::Closure<(i32, i64, f64, bool, String, f32, Vec<i32>, Point), String>) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_spread).closure(join).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "spread")?;
+            return mock.spread(join);
         }
     }
 

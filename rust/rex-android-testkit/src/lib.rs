@@ -583,6 +583,12 @@ pub fn closure_report(host: &Host) -> String {
     let labels = vec!["a".to_string(), "b".to_string()];
     let _ = writeln!(out, "each: {} {:?}", show(rex.each(&labels, &visit)), visited.lock().unwrap());
 
+    // 7b. Eight arguments, the most a closure takes.
+    let join = Closure::new_in(host, |a: i32, b: i64, c: f64, d: bool, e: String, f: f32, g: Vec<i32>, h: Point| {
+        format!("{a} {b} {c} {d} {e} {f} {g:?} ({}, {})", h.x, h.y)
+    });
+    let _ = writeln!(out, "spread: {}", show(rex.spread(&join)));
+
     // 8. Detached: Kotlin owns it; it is dropped once Kotlin lets go (checked from Kotlin after GC).
     DETACHED_DROPPED.store(false, Ordering::SeqCst);
     let flag = DropFlag;

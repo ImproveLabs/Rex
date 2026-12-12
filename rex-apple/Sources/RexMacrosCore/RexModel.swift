@@ -183,10 +183,15 @@ public let javaScriptOnlyTypeNames: Set<String> = [
   "UIView", "View", "AnyNativeView",
 ]
 
+/// The most arguments a closure parameter of a `@Rex` member takes: what a Rust closure takes (`rex::MAX_CLOSURE_ARGUMENTS`),
+/// as many as a Kotlin lambda parameter may declare.
+public let rexMaxClosureArguments = 8
+
 public enum RexMemberIssue {
   case javaScriptOnlyType(TypeSyntax, String)
   case closureType(TypeSyntax)
   case closureMustThrow(TypeSyntax)
+  case closureTooWide(TypeSyntax, Int)
   case isolatedProperty(AttributeSyntax)
   case isolatedSync(AttributeSyntax)
   case generic(Syntax)
@@ -272,6 +277,12 @@ public struct RexModelReader {
           )
           if let closure = closureParameterType(parameter.type) {
             // A closure parameter: Rust passes a closure. Its own parameters and result cross like any value.
+            // Rust's closures take at most `rexMaxClosureArguments` (its `Args` tuples, as a Kotlin lambda).
+            if closure.parameters.count > rexMaxClosureArguments {
+              issues.append(.closureTooWide(parameter.type, closure.parameters.count))
+              closureFailed = true
+              break
+            }
             var closureTypes = closure.parameters.map(\.type)
             closureTypes.append(closure.returnClause.type)
             // A platform object crosses a sync closure only: an async one could leave a written reference unread.

@@ -9,6 +9,14 @@
 use serde::Deserialize;
 use std::fmt;
 
+/// The most arguments a closure takes on any platform (`rex::MAX_CLOSURE_ARGUMENTS`, Rust's `Args` tuples), as many
+/// as a Kotlin lambda parameter may declare. The Swift macro and the Kotlin compiler plugin refuse wider ones first.
+pub const MAX_CLOSURE_ARGUMENTS: usize = 8;
+
+/// The most arguments a Kotlin member takes: Expo's `Trampoline.MAX_ARGUMENTS`, which the compiler plugin enforces.
+/// A Swift member has no such limit.
+pub const MAX_KOTLIN_ARGUMENTS: usize = 8;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Platform {
     Apple,
@@ -406,6 +414,13 @@ impl Reader {
                 }
             }
             "function" => {
+                if raw.parameters.len() > MAX_CLOSURE_ARGUMENTS {
+                    return Err(format!(
+                        "a closure takes at most {MAX_CLOSURE_ARGUMENTS} arguments and this one takes {}: pass a \
+                         record that holds them",
+                        raw.parameters.len()
+                    ));
+                }
                 let parameters = raw.parameters.iter().map(|p| self.ty(p)).collect::<Result<Vec<_>, _>>()?;
                 let (result, promise) = match raw.returns.as_deref() {
                     None => (Ty::Unit, false),
@@ -549,6 +564,13 @@ pub fn read(json: &str) -> Result<Manifest, String> {
                 continue;
             };
             let at = |e: String| format!("{}.{}: {e}", module.name, function.name);
+            if reader.platform == Platform::Android && function.parameters.len() > MAX_KOTLIN_ARGUMENTS {
+                return Err(at(format!(
+                    "a Kotlin member takes at most {MAX_KOTLIN_ARGUMENTS} arguments and this one takes {}: pass a \
+                     record that holds them",
+                    function.parameters.len()
+                )));
+            }
             let parameters = function
                 .parameters
                 .iter()

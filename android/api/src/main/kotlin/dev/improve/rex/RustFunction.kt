@@ -5,6 +5,7 @@ import io.github.expo.kolibri.NativeObject
 import io.github.expo.kolibri.NativePointer
 import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.JavaScriptThrowable
+import io.github.expo.modules.v2.args.Trampoline
 import io.github.expo.modules.v2.binary.newSharedView
 import io.github.expo.modules.v2.converters.ForeignFunction
 import io.github.expo.modules.v2.converters.SharedRefConverter
@@ -46,7 +47,11 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
     check(!(signature.isSuspend && signature.returnsPromise)) {
       "a Rust closure for a suspend lambda that returns a Promise is not supported"
     }
-    check(signature.arity <= 4) { "a Rust closure takes at most 4 arguments, this lambda takes ${signature.arity}" }
+    // The compiler plugin refuses a function type of more than Trampoline.MAX_ARGUMENTS parameters, so every lambda
+    // a module can declare has a class below.
+    check(signature.arity <= Trampoline.MAX_ARGUMENTS) {
+      "a Rust closure takes at most ${Trampoline.MAX_ARGUMENTS} arguments, this lambda takes ${signature.arity}"
+    }
     val caller = Caller(this, signature)
     if (signature.isSuspend) {
       return when (signature.arity) {
@@ -54,7 +59,11 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
         1 -> SuspendLambda1(caller)
         2 -> SuspendLambda2(caller)
         3 -> SuspendLambda3(caller)
-        else -> SuspendLambda4(caller)
+        4 -> SuspendLambda4(caller)
+        5 -> SuspendLambda5(caller)
+        6 -> SuspendLambda6(caller)
+        7 -> SuspendLambda7(caller)
+        else -> SuspendLambda8(caller)
       }
     }
     if (signature.returnsPromise) {
@@ -63,7 +72,11 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
         1 -> PromiseLambda1(caller)
         2 -> PromiseLambda2(caller)
         3 -> PromiseLambda3(caller)
-        else -> PromiseLambda4(caller)
+        4 -> PromiseLambda4(caller)
+        5 -> PromiseLambda5(caller)
+        6 -> PromiseLambda6(caller)
+        7 -> PromiseLambda7(caller)
+        else -> PromiseLambda8(caller)
       }
     }
     return when (signature.arity) {
@@ -72,7 +85,10 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
       2 -> Lambda2(caller)
       3 -> Lambda3(caller)
       4 -> Lambda4(caller)
-      else -> error("a Rust closure takes at most 4 arguments, this lambda takes ${signature.arity}")
+      5 -> Lambda5(caller)
+      6 -> Lambda6(caller)
+      7 -> Lambda7(caller)
+      else -> Lambda8(caller)
     }
   }
 
@@ -198,6 +214,25 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
       val block: suspend () -> Any? = { await(args) }
       return block.startCoroutineUninterceptedOrReturn(continuation)
     }
+
+    /**
+     * A sync call with [args] in an array: the path of the wider lambdas (5 to 8 arguments), which allocate the
+     * array; the narrower ones write their parameters directly.
+     */
+    fun call(args: Array<Any?>): Any? {
+      val mark = mark()
+      try {
+        val buffer = begin()
+        try {
+          args.forEachIndexed { index, value -> arg(buffer, index, value) }
+        } catch (_: BufferOverflowException) {
+          return callLarge(args)
+        }
+        return finish(buffer)
+      } finally {
+        release(mark)
+      }
+    }
   }
 
   internal class Lambda0(private val caller: Caller) : Function0<Any?> {
@@ -319,6 +354,76 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
 
   internal class PromiseLambda4(private val caller: Caller) : Function4<Any?, Any?, Any?, Any?, Any?> {
     override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?): Any? = caller.promise(arrayOf(p1, p2, p3, p4))
+  }
+
+  // 5 to 8 arguments, up to Trampoline.MAX_ARGUMENTS: the compiler plugin refuses a wider function type.
+  internal class Lambda5(private val caller: Caller) : Function5<Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?): Any? =
+      caller.call(arrayOf(p1, p2, p3, p4, p5))
+  }
+
+  internal class Lambda6(private val caller: Caller) : Function6<Any?, Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?): Any? =
+      caller.call(arrayOf(p1, p2, p3, p4, p5, p6))
+  }
+
+  internal class Lambda7(private val caller: Caller) : Function7<Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, p7: Any?): Any? =
+      caller.call(arrayOf(p1, p2, p3, p4, p5, p6, p7))
+  }
+
+  internal class Lambda8(private val caller: Caller) :
+    Function8<Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, p7: Any?, p8: Any?): Any? =
+      caller.call(arrayOf(p1, p2, p3, p4, p5, p6, p7, p8))
+  }
+
+  internal class SuspendLambda5(private val caller: Caller) :
+    Function6<Any?, Any?, Any?, Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, c: Continuation<Any?>): Any? =
+      caller.suspending(arrayOf(p1, p2, p3, p4, p5), c)
+  }
+
+  internal class SuspendLambda6(private val caller: Caller) :
+    Function7<Any?, Any?, Any?, Any?, Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, c: Continuation<Any?>): Any? =
+      caller.suspending(arrayOf(p1, p2, p3, p4, p5, p6), c)
+  }
+
+  internal class SuspendLambda7(private val caller: Caller) :
+    Function8<Any?, Any?, Any?, Any?, Any?, Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(
+      p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, p7: Any?, c: Continuation<Any?>,
+    ): Any? = caller.suspending(arrayOf(p1, p2, p3, p4, p5, p6, p7), c)
+  }
+
+  internal class SuspendLambda8(private val caller: Caller) :
+    Function9<Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?, Continuation<Any?>, Any?> {
+    override fun invoke(
+      p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, p7: Any?, p8: Any?, c: Continuation<Any?>,
+    ): Any? = caller.suspending(arrayOf(p1, p2, p3, p4, p5, p6, p7, p8), c)
+  }
+
+  internal class PromiseLambda5(private val caller: Caller) : Function5<Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?): Any? =
+      caller.promise(arrayOf(p1, p2, p3, p4, p5))
+  }
+
+  internal class PromiseLambda6(private val caller: Caller) : Function6<Any?, Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?): Any? =
+      caller.promise(arrayOf(p1, p2, p3, p4, p5, p6))
+  }
+
+  internal class PromiseLambda7(private val caller: Caller) :
+    Function7<Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, p7: Any?): Any? =
+      caller.promise(arrayOf(p1, p2, p3, p4, p5, p6, p7))
+  }
+
+  internal class PromiseLambda8(private val caller: Caller) :
+    Function8<Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?, Any?> {
+    override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?, p5: Any?, p6: Any?, p7: Any?, p8: Any?): Any? =
+      caller.promise(arrayOf(p1, p2, p3, p4, p5, p6, p7, p8))
   }
 
   internal companion object {

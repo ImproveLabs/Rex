@@ -57,6 +57,11 @@ public final class Callbacks {
     try await transform(text) + "!"
   }
 
+  /// A closure of eight arguments, the most a closure parameter takes, of several kinds.
+  @Rex func spread(_ join: (Int32, Int, Double, Bool, String, Float, [Int32], Data) throws -> String) throws -> String {
+    try join(1, 2, 3.5, true, "five", 6.5, [7], Data([8, 9]))
+  }
+
   /// A plain member that the closures call back into.
   @Rex func twice(_ value: Int) -> Int {
     value * 2

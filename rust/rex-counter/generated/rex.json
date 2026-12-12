@@ -36,7 +36,7 @@
         "apple"
       ],
       "rustOnly": false,
-      "source": "src/lib.rs",
+      "source": "src/declared.rs",
       "swift": "Adder"
     }
   ],

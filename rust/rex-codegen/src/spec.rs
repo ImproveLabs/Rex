@@ -23,7 +23,7 @@ pub struct Crate<'a> {
 }
 
 impl Crate<'_> {
-    fn find(&self, name: &str) -> Option<&RustType> {
+    pub(crate) fn find(&self, name: &str) -> Option<&RustType> {
         self.declarations.find(name).or_else(|| self.dependencies.iter().find_map(|(d, _)| d.find(name)))
     }
 

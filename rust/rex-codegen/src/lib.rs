@@ -1539,7 +1539,12 @@ fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Ve
         }
         Ty::Union(name) => {
             out.push_str(name);
+            // A union inside itself (a case holding a list or map of it) by name only, as a record.
+            if open.contains(name) {
+                return;
+            }
             if let Some(union) = manifest.unions.iter().find(|u| u.name == *name) {
+                open.push(name.clone());
                 out.push('(');
                 for (index, (member, ty)) in union.members.iter().enumerate() {
                     if index > 0 {
@@ -1554,6 +1559,7 @@ fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Ve
                     }
                 }
                 out.push(')');
+                open.pop();
             }
         }
     }

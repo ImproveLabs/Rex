@@ -278,7 +278,8 @@ for (const configuration of CONFIGURATIONS) {
     env: { ...process.env, REX_APPLE_FIXTURE_LIB_DIR: linked },
   });
   fs.writeFileSync(path.join(directory, 'cargo-test.log'), output);
-  const results = [...output.matchAll(/Running (tests\/\S+)[\s\S]*?test result: (\w+)\. (\d+) passed; (\d+) failed/g)];
+  // A result belongs to the nearest `Running` line before it: a harness-less test (main_actor) prints none of its own.
+  const results = [...output.matchAll(/Running (tests\/\S+)(?:(?!Running )[\s\S])*?test result: (\w+)\. (\d+) passed; (\d+) failed/g)];
   const expoTests = ['tests/expo_host.rs', 'tests/expo_registration.rs', 'tests/expo_subclass.rs'];
   if (!expoTests.every((test) => results.some((m) => m[1] === test && m[3] === '1' && m[4] === '0'))) {
     throw new Error(`tests/expo_host.rs didn't run against the Expo build:\n${output}`);

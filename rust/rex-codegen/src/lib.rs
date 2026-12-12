@@ -18,6 +18,9 @@
 
 pub mod model;
 
+mod rust_types;
+pub use rust_types::{RustType, RustTypes};
+
 use model::{Binding, Enum, Event, Field, Function, Manifest, Module, Platform, Property, Record, Ty, Union};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
@@ -30,6 +33,23 @@ pub fn generate(manifests: &[&str]) -> Result<String, String> {
 /// The Rust API of the named modules (by JavaScript name) and the types they use: for a crate that calls a few modules
 /// of a larger manifest, such as one shared by both platforms.
 pub fn generate_modules(manifests: &[&str], only: Option<&[&str]>) -> Result<String, String> {
+    generate_with(manifests, only, None)
+}
+
+/// Records, enums and unions that Rust declares ([`RustTypes`], reachable at `path`, such as `crate::types`): the
+/// bindings use them as declared instead of declaring their own, after checking that the manifest's Swift types
+/// match them field for field.
+pub struct Declared<'a> {
+    pub path: &'a str,
+    pub types: &'a RustTypes,
+}
+
+/// [`generate_modules`], with types that Rust declares.
+pub fn generate_with(
+    manifests: &[&str],
+    only: Option<&[&str]>,
+    declared: Option<&Declared<'_>>,
+) -> Result<String, String> {
     let mut manifests = manifests.iter().map(|json| model::read(json)).collect::<Result<Vec<_>, _>>()?;
     if let Some(only) = only {
         for manifest in &mut manifests {
@@ -48,13 +68,42 @@ pub fn generate_modules(manifests: &[&str], only: Option<&[&str]>) -> Result<Str
         }
         seen.push(manifest.platform);
     }
-    Generator::new(&manifests)?.generate()
+    let mut generator = Generator::new(&manifests)?;
+    generator.declared = declared;
+    generator.generate()
 }
 
 /// Writes `path` when it differs from what the manifests generate, or with `check`, fails instead. Returns whether
 /// the file changed.
 pub fn sync(manifests: &[&str], path: &std::path::Path, check: bool) -> Result<bool, String> {
     write_generated(generate(manifests)?, path, check)
+}
+
+/// [`sync`], with types that Rust declares.
+pub fn sync_with(
+    manifests: &[&str],
+    path: &std::path::Path,
+    check: bool,
+    declared: &Declared<'_>,
+) -> Result<bool, String> {
+    write_generated(generate_with(manifests, None, Some(declared))?, path, check)
+}
+
+/// Reads the Rust declarations of shared types in `source` and writes their Swift (`swift`) and their Rust codec impls
+/// (`rust`, a module of the declaring crate that reaches the types at `path`), each only when it differs, or with
+/// `check`, fails instead. Returns the declarations, for [`sync_with`].
+pub fn sync_rust_types(
+    source: &std::path::Path,
+    swift: &std::path::Path,
+    rust: &std::path::Path,
+    path: &str,
+    check: bool,
+) -> Result<RustTypes, String> {
+    let text = std::fs::read_to_string(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    let types = RustTypes::parse(&text).map_err(|e| format!("{}: {e}", source.display()))?;
+    write_generated(types.swift()?, swift, check)?;
+    write_generated(types.rust_impls(path), rust, check)?;
+    Ok(types)
 }
 
 /// Writes generated code to `path` when it differs, or with `check`, fails instead. Returns whether the file changed.
@@ -94,6 +143,8 @@ struct Generator<'a> {
     unions: BTreeMap<String, (&'a Union, Vec<Platform>)>,
     /// Each platform's records, for the canonical text.
     by_platform: HashMap<Platform, &'a Manifest>,
+    /// Types that Rust declares, which the bindings use instead of declaring.
+    declared: Option<&'a Declared<'a>>,
 }
 
 impl<'a> Generator<'a> {
@@ -104,6 +155,7 @@ impl<'a> Generator<'a> {
             enums: BTreeMap::new(),
             unions: BTreeMap::new(),
             by_platform: manifests.iter().map(|m| (m.platform, m)).collect(),
+            declared: None,
         };
         // Records, enums and unions with one name on both platforms must cross alike.
         for manifest in manifests {
@@ -160,13 +212,14 @@ impl<'a> Generator<'a> {
         // Its layout is the generator's: `cargo fmt` leaves it alone, so the byte-for-byte check in `sync` holds.
         writeln!(out, "#![cfg_attr(rustfmt, rustfmt::skip)]").unwrap();
 
-        for (record, platforms) in self.records.values() {
+        let declared = self.use_declared(&mut out)?;
+        for (record, platforms) in self.records.values().filter(|(r, _)| !declared.contains(&r.name)) {
             self.gated(&mut out, On::of(platforms), |out| self.record(out, record, platforms[0]))?;
         }
-        for (enumeration, platforms) in self.enums.values() {
+        for (enumeration, platforms) in self.enums.values().filter(|(e, _)| !declared.contains(&e.name)) {
             self.gated(&mut out, On::of(platforms), |out| self.enumeration(out, enumeration))?;
         }
-        for (union, platforms) in self.unions.values() {
+        for (union, platforms) in self.unions.values().filter(|(u, _)| !declared.contains(&u.name)) {
             self.gated(&mut out, On::of(platforms), |out| self.union(out, union))?;
         }
 
@@ -197,6 +250,57 @@ impl<'a> Generator<'a> {
         }
         writeln!(out, "    Ok(())\n}}").unwrap();
         Ok(out)
+    }
+
+    /// The types of the manifests that Rust declares: checked against their declarations, then imported. Returns their
+    /// names, which generation then skips. A union case's record (`Moved` of `Moved { id, to }`) is skipped but not
+    /// imported: in Rust it is the variant's fields.
+    fn use_declared(&self, out: &mut String) -> Result<Vec<String>, String> {
+        let Some(declared) = self.declared else { return Ok(Vec::new()) };
+        let rust = declared.types.manifest();
+        let mut names = Vec::new();
+        for name in declared.types.names() {
+            let platforms: Vec<Platform> = [
+                self.records.get(&name).map(|(_, p)| p),
+                self.enums.get(&name).map(|(_, p)| p),
+                self.unions.get(&name).map(|(_, p)| p),
+            ]
+            .into_iter()
+            .flatten()
+            .flatten()
+            .copied()
+            .collect();
+            if platforms.is_empty() {
+                continue;
+            }
+            let ty = declared.types.named(&name);
+            let expected = canonical(&ty, &rust);
+            for platform in platforms {
+                let actual = canonical(&ty, self.by_platform[&platform]);
+                if actual != expected {
+                    return Err(format!(
+                        "{name}: the {} declaration differs from the Rust one in {}: {} {actual}, Rust {expected}; generate the {} from the Rust declarations again (rex-codegen swift-types)",
+                        platform.language(),
+                        declared.path,
+                        platform.language(),
+                        platform.language()
+                    ));
+                }
+            }
+            names.push(name);
+        }
+        let imported: Vec<&str> =
+            declared.types.types.iter().map(RustType::name).filter(|name| names.iter().any(|n| n == name)).collect();
+        if !imported.is_empty() {
+            writeln!(
+                out,
+                "\n// Declared in Rust: the bindings use them as they are.\n#[allow(unused_imports)]\nuse {}::{{{}}};",
+                declared.path,
+                imported.join(", ")
+            )
+            .unwrap();
+        }
+        Ok(names)
     }
 
     /// Writes items, inside the platform's gate when only one platform has them.

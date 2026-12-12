@@ -477,6 +477,54 @@ pub use generated::Clipboard;
   <file.rs> [--check]`. `rex-codegen swift-record <Name> <field:RustType>...` prints the Swift `@RexRecord` for a
   record declared in Rust.
 
+### Types that Rust declares (Apple)
+
+Records, enums and unions that Rust code already has can be the source: Rex writes their Swift and their Rust codec,
+and the bindings use the Rust types as they are. Put them in one file of `pub` declarations:
+
+```rust
+// src/types.rs
+#[derive(Debug, Clone, PartialEq)]
+pub struct Location { pub aisle: String, pub shelf: i32 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Condition { New, Used, NeedsRepair }        // Swift: RexEnum, case needsRepair = "needsRepair"
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Change {                                     // Swift: @RexUnion
+    Removed { id: i64 },                              // case removed(id: Int)
+    Moved { id: i64, to: Location },                  // case moved(id: Int, to: Location), the record Moved
+    Cleared,                                          // case cleared
+}
+```
+
+```rust
+// build.rs, before building the Swift package
+let check = std::env::var("REX_CHECK").is_ok_and(|v| v == "1");
+let types = rex_codegen::sync_rust_types(
+    &crate_dir.join("src/types.rs"),
+    &swift_sources.join("Types.swift"),   // generated Swift, checked in beside the module
+    &crate_dir.join("src/types_rex.rs"),  // rex::Encode and rex::Decode for the declarations
+    "crate::types",
+    check,
+)?;
+// …then build and scan the Swift, and generate the bindings with the declared types:
+rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path: "crate::types", types: &types })?;
+```
+
+- Field types: `bool`, `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `String`, `Vec<u8>` (Swift `Data`), `Vec<T>`,
+  `Option<T>`, `HashMap<String, T>`, `rex::Url`, `rex::Date`, and the file's other types. Anything else
+  (`usize`, a generic, a type from elsewhere) is an error naming the field.
+- Names: a field `weight_kg` is `weightKg` in Swift; an enum crosses by its Swift case name. A union variant with
+  two or more fields carries them as a record named after the variant, so no other type may have that name. Rust has
+  no such record (it is the variant's fields), so a Swift member can't take or return it alone.
+- The generated bindings `use` the declared types. Generation fails when the Swift a scan read no longer matches the
+  Rust declaration (a Swift file edited by hand, or not generated again), naming both.
+- `Types.swift` is regenerated whenever the Rust file changes; with `check` a stale one fails the build.
+- The CLI: `rex-codegen swift-types <types.rs> --swift <out.swift> --rust <out.rs> --path crate::types [--check]`,
+  and `--rust-types <types.rs> --rust-path crate::types` when generating the bindings.
+- Kotlin isn't generated from Rust declarations yet.
+
 What is generated, per module:
 
 - a struct named by the module's JavaScript name, with `get()` and `try_get()`;

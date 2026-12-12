@@ -75,7 +75,83 @@ extension UInt8: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
   }
 }
 
+extension Int8: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
 
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Int8 {
+    guard let number = value.number else { throw DecodingError() }
+    return Int8(number)
+  }
+
+  public static func encode(_ value: Int8, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
+}
+
+extension Int16: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Int16 {
+    guard let number = value.number else { throw DecodingError() }
+    return Int16(number)
+  }
+
+  public static func encode(_ value: Int16, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
+}
+
+extension Int64: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Int64 {
+    guard let number = value.number else { throw DecodingError() }
+    return Int64(number)
+  }
+
+  public static func encode(_ value: Int64, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
+}
+
+extension UInt: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> UInt {
+    guard let number = value.number else { throw DecodingError() }
+    return UInt(number)
+  }
+
+  public static func encode(_ value: UInt, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
+}
+
+extension UInt16: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> UInt16 {
+    guard let number = value.number else { throw DecodingError() }
+    return UInt16(number)
+  }
+
+  public static func encode(_ value: UInt16, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
+}
+
+extension UInt32: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds { .number }
+
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> UInt32 {
+    guard let number = value.number else { throw DecodingError() }
+    return UInt32(number)
+  }
+
+  public static func encode(_ value: UInt32, into slot: borrowing JavaScriptValue.Slot, in runtime: borrowing JavaScriptRuntime) throws {
+    slot.emplaceStorage(.number(Double(value)))
+  }
+}
 
 extension UInt64: AnyArgument, JavaScriptEncodable, JavaScriptDecodable {
   public static var decodableKinds: JavaScriptValueKinds { .number }

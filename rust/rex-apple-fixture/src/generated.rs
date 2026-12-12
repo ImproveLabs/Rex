@@ -2,6 +2,10 @@
 // Include it in a module that allows what generated code does: #[allow(dead_code, unused, non_snake_case, clippy::all)].
 #![cfg_attr(rustfmt, rustfmt::skip)]
 
+// Declared in Rust: the bindings use them as they are.
+#[allow(unused_imports)]
+use crate::inventory_types::{Item, Location, Condition, Change, Stock};
+
 rex::on_apple! {
     /// Swift record `Clipboard.swift`.
     #[derive(Debug, Clone, PartialEq, Default)]
@@ -1077,6 +1081,155 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Module `Inventory`: Swift `Inventory.swift`.
+    pub struct Inventory {
+        inner: InventoryInner,
+    }
+
+    impl Inventory {
+        pub const NAME: &'static str = "Inventory";
+
+        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+        /// `RexHost` is started; `try_get` returns the error instead.
+        pub fn get() -> rex::Bound<Inventory> {
+            match Self::try_get() {
+                Ok(module) => module,
+                Err(error) => panic!("{error}"),
+            }
+        }
+    }
+
+    impl Inventory {
+        /// The Swift module's signature, which the vtable must report (the drift check).
+        pub const SIGNATURE: &'static str = "rex1;Inventory;apply(_:Change)->Stock[buffer];condition(of:Int)->Condition?[buffer];echo(_:Stock)->Stock[buffer];event changed(Change);layout enum Condition:String{new|used|needsRepair};layout record Item{id:Int,name:String,quantity:UInt32,condition:Condition,tags:[String],location:Location?,photo:Data};layout record Location{aisle:String,shelf:Int32};layout record Stock{items:[Item],byAisle:[String: [Int]],lastChange:Change?,weightKg:Double};layout union Change{added:Item|removed:Int|moved(id:Int,to:Location)|cleared}";
+    }
+
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Inventory_vtable() -> *const rex::apple::VTable;
+        }
+
+        #[doc(hidden)]
+        pub struct InventoryInner {
+            module: rex::apple::Module,
+        }
+
+        impl Inventory {
+            pub fn try_get() -> rex::Result<rex::Bound<Inventory>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Inventory>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Inventory_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Inventory { inner: InventoryInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Inventory` as a test implements it (`Inventory::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait InventoryMock: Send + Sync + 'static {
+            fn apply(&self, change: &Change) -> rex::Result<Stock> {
+                Err(rex::mock::not_mocked(Inventory::NAME, "apply"))
+            }
+            fn condition(&self, id: i64) -> rex::Result<Option<Condition>> {
+                Err(rex::mock::not_mocked(Inventory::NAME, "condition"))
+            }
+            fn echo(&self, stock: &Stock) -> rex::Result<Stock> {
+                Err(rex::mock::not_mocked(Inventory::NAME, "echo"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct InventoryInner {
+            mock: rex::mock::Slot<dyn InventoryMock>,
+            event_changed: rex::mock::Listeners<Change>,
+        }
+
+        impl Inventory {
+            /// The module, which answers with the mock a test installed (`Inventory::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Inventory>> {
+                static MODULE: std::sync::OnceLock<Inventory> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Inventory { inner: InventoryInner { mock: rex::mock::Slot::new(), event_changed: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Inventory` in this process, in place of the one before.
+            pub fn mock(mock: impl InventoryMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `changed` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_changed(&self, payload: Change) {
+                self.inner.event_changed.emit(payload);
+            }
+        }
+    }
+}
+
+rex::on_apple! {
+    impl Inventory {
+        /// `apply`.
+        pub fn apply(&self, change: &Change) -> rex::Result<Stock> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&change, &mut arguments);
+                return self.inner.module.call(0, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "apply")?;
+                return mock.apply(change);
+            }
+        }
+
+        /// `condition`.
+        pub fn condition(&self, id: i64) -> rex::Result<Option<Condition>> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&id, &mut arguments);
+                return self.inner.module.call(1, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "condition")?;
+                return mock.condition(id);
+            }
+        }
+
+        /// `echo`.
+        pub fn echo(&self, stock: &Stock) -> rex::Result<Stock> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&stock, &mut arguments);
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "echo")?;
+                return mock.echo(stock);
+            }
+        }
+
+        /// Event `changed`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+        /// Dropping the subscription removes the handler; no call starts after that.
+        pub fn on_changed<F: Fn(rex::Result<Change>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<Change, F>("changed", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_changed.subscribe(handler));
+            }
+        }
+    }
+}
+
+rex::on_apple! {
     /// Module `MainThread`: Swift `MainThread.swift`.
     pub struct MainThread {
         inner: MainThreadInner,
@@ -2025,7 +2178,7 @@ rex::on_apple! {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "MainThread", "RexBuffers", "Shapes"];
+pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "Inventory", "MainThread", "RexBuffers", "Shapes"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
@@ -2033,6 +2186,7 @@ pub fn bind_all() -> rex::Result<()> {
     rex::on_apple! { BuildInfo::try_get()?; }
     rex::on_apple! { Callbacks::try_get()?; }
     rex::on_apple! { Clipboard::try_get()?; }
+    rex::on_apple! { Inventory::try_get()?; }
     rex::on_apple! { MainThread::try_get()?; }
     rex::on_apple! { RexBuffers::try_get()?; }
     rex::on_apple! { Shapes::try_get()?; }

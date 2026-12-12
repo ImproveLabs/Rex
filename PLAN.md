@@ -122,11 +122,11 @@ A `@RexUnion` with a tag or a case of two or more values has no JavaScript form 
 and the Node half passes no union (`ERR_REX_NOT_ON_NODE`). To do: Android's JavaScript shape (a tag as its name, one
 value as itself, a record case as an object) in both, and union types in `rex-node-types`.
 
-### Swift records generated from Rust
+### Kotlin records generated from Rust
 
-`rex-codegen swift-record <Name> <field:RustType>...` prints a `@RexRecord` for one record. To do: generate every
-record of a Rust crate (as `rex_buffer::codegen` does for layouts), written with `--check`, so a record declared in
-Rust has one source.
+`rex_codegen::sync_rust_types` writes the Swift of records, enums and unions that Rust declares. To do: the same for
+Kotlin (`@Record` classes, `Enumerable` enums, `@Union` sealed interfaces), so a type declared in Rust has one source
+on both platforms.
 
 ## Bun and Node
 

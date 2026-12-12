@@ -1074,7 +1074,7 @@ fn lower_camel(name: &str) -> String {
 }
 
 /// A Rust variant (`OnBattery`) as a Swift case (`onBattery`).
-fn lower_camel_ident(name: &str) -> String {
+pub(crate) fn lower_camel_ident(name: &str) -> String {
     let mut chars = name.chars();
     match chars.next() {
         Some(first) => first.to_lowercase().chain(chars).collect(),

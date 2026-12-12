@@ -245,6 +245,9 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             callbacks.kotlin(&header, package, &imports, &placed),
         );
     }
+    for (path, text) in crate::typescript::files(&krate, &header, &types) {
+        out.insert(format!("typescript/{path}"), text);
+    }
     if !project.declarations.types.is_empty() {
         let own_header = |text: String| match text.split_once('\n') {
             Some((_, rest)) => format!("// {header}\n{rest}"),
@@ -320,38 +323,44 @@ fn type_packages(declarations: &Declarations) -> BTreeMap<String, BTreeSet<Strin
 }
 
 /// REX0210: a member JavaScript calls must not reach a union JavaScript cannot tell the cases of apart.
-fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
-    fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(String, String)> {
-        if open.iter().any(|n| n == name) {
-            return None;
-        }
-        let ty = types.types.iter().find(|t| t.name() == name)?;
-        open.push(name.to_string());
-        let mut inner = Vec::new();
-        let found = match ty {
-            RustType::Union { cases, .. } => match types.javascript_ambiguity(cases) {
-                Some(reason) => Some((name.to_string(), reason)),
-                None => {
-                    cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut inner));
-                    None
-                }
-            },
-            RustType::Record { fields, .. } => {
-                fields.iter().for_each(|(_, s)| s.names(&mut inner));
+/// The union `name` reaches (itself included) that JavaScript cannot tell the cases of apart, and why.
+pub(crate) fn javascript_ambiguity_of(types: &RustTypes, name: &str) -> Option<(String, String)> {
+    ambiguous(types, name, &mut Vec::new())
+}
+
+fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(String, String)> {
+    if open.iter().any(|n| n == name) {
+        return None;
+    }
+    let ty = types.types.iter().find(|t| t.name() == name)?;
+    open.push(name.to_string());
+    let mut inner = Vec::new();
+    let found = match ty {
+        RustType::Union { cases, .. } => match types.javascript_ambiguity(cases) {
+            Some(reason) => Some((name.to_string(), reason)),
+            None => {
+                cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut inner));
                 None
             }
-            RustType::Enum { .. } => None,
-        };
-        let found = found.or_else(|| inner.iter().find_map(|n| ambiguous(types, n, open)));
-        open.pop();
-        found
-    }
+        },
+        RustType::Record { fields, .. } => {
+            fields.iter().for_each(|(_, s)| s.names(&mut inner));
+            None
+        }
+        RustType::Enum { .. } => None,
+    };
+    let found = found.or_else(|| inner.iter().find_map(|n| ambiguous(types, n, open)));
+    open.pop();
+    found
+}
+
+fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
     for module in declarations.modules.iter().filter(|m| !m.rust_only) {
         for member in module.members.iter().filter(|m| !m.rust_only) {
             let mut named = Vec::new();
             member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
             names(&member.returns, &mut named);
-            if let Some((union, reason)) = named.iter().find_map(|n| ambiguous(types, n, &mut Vec::new())) {
+            if let Some((union, reason)) = named.iter().find_map(|n| javascript_ambiguity_of(types, n)) {
                 return Err(format!(
                     "[{}] {}.{} reaches the union {union}, which JavaScript cannot tell the cases of apart ({reason})\n\
                      = help: mark it `#[rex(rust_only)]`, or give the cases values JavaScript tells apart",

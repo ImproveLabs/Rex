@@ -536,7 +536,11 @@ pub fn swift_modules(header: &str, krate: &str, modules: &[&ModuleDecl]) -> Stri
          /// start so that a link with dead stripping keeps every module."
     )
     .unwrap();
-    writeln!(out, "nonisolated public enum {object} {{\n  public static func vtables() -> [UnsafeRawPointer] {{\n    [").unwrap();
+    writeln!(
+        out,
+        "nonisolated public enum {object} {{\n  public static func vtables() -> [UnsafeRawPointer] {{\n    ["
+    )
+    .unwrap();
     for module in modules {
         writeln!(out, "      _rexVTable_{}(),", module.swift.as_deref().unwrap_or_default()).unwrap();
     }

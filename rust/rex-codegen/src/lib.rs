@@ -22,6 +22,7 @@ pub mod project;
 pub mod spec;
 
 mod rust_types;
+mod typescript;
 pub use rust_types::{RustType, RustTypes, TypesFile};
 
 use model::{Binding, Enum, Event, Field, Function, Manifest, Module, Platform, Property, Record, Ty, Union};

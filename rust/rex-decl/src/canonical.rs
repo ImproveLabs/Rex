@@ -125,7 +125,9 @@ fn named(out: &mut String, name: &str, find: Find<'_>, open: &mut Vec<String>) {
                 match case.style {
                     CaseStyle::Unit => out.push_str("tag"),
                     CaseStyle::Tuple => shape(out, &case.values[0].1, find, open),
-                    // A case with named values crosses as a record named after the case.
+                    // A case with one named value crosses as that value, as a tuple case does.
+                    CaseStyle::Named if case.values.len() == 1 => shape(out, &case.values[0].1, find, open),
+                    // A case with two or more named values crosses as a record named after the case.
                     CaseStyle::Named => {
                         out.push_str(&case.name);
                         record_fields(out, &case.values, find, open);

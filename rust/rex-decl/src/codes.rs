@@ -31,6 +31,7 @@ pub const RESERVED_NAME: &str = "REX0303";
 pub const SHARED_PACKAGE: &str = "REX0401";
 pub const STALE: &str = "REX0402";
 pub const PACKAGE: &str = "REX0403";
+pub const OUTPUT_COLLISION: &str = "REX0404";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
@@ -78,6 +79,7 @@ pub const ALL: &[(&str, &str)] = &[
         "The crate cannot be read: `cargo metadata` fails, it has no library target, or `[package.metadata.rex]` \
          holds a key or value Rex does not know.",
     ),
+    (OUTPUT_COLLISION, "Two generated files have the same destination: choose distinct output directories."),
 ];
 
 /// The description of `code`.

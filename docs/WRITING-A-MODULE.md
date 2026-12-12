@@ -757,7 +757,8 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
 
 - `generate` writes `generated/` (Specs, `Types.kt`/`Types.swift`, `Callbacks.kt`, the registration lists
   `<Crate>Modules.kt`/`.swift`, TypeScript and `rex.json`) and removes generated files that no declaration writes any
-  more. `check` writes nothing and fails naming each stale file and the declarations that changed it, so CI catches a
+  more when the generated header names the current crate. Crates can share an output directory. If they
+  need the same file, Rex reports `REX0404` with both crates before writing. `check` writes nothing and fails naming each stale file and the declarations that changed it, so CI catches a
   declaration that changed without regenerating. Every file is byte-for-byte reproducible.
 - `kotlin-dir`, `swift-dir`, `typescript-dir` and `kotlin-package` in `[package.metadata.rex]` of the crate's
   `Cargo.toml` move the output where a build system needs it (REX.md 6.2).

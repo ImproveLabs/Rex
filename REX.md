@@ -554,9 +554,9 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   directory order.
 - Where a build system needs the files elsewhere (a Gradle source set, a SwiftPM target's directory), each language's
   output directory can be set in `[package.metadata.rex]` of the crate's `Cargo.toml`: `kotlin-dir`, `swift-dir` and
-  `typescript-dir`, relative to the crate. Only files whose first line says Rex wrote them are removed from those directories. A
+  `typescript-dir`, relative to the crate. Cleanup removes only stale files whose generated header names the current crate. A
   Swift Spec names its implementing class, so it compiles only in the target that has the class: modules implemented
-  in different SwiftPM targets are declared in different crates, one `swift-dir` each, and two crates never share one. The default needs no
+  in different SwiftPM targets are declared in different crates, one `swift-dir` each. Crates can share a directory when their generated filenames are distinct. A collision names both crates and the destination (`REX0404`). The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
   crate. A declarations-only crate can set `swift-dir` to generate Swift types without declaring a Swift module.
 - A Spec goes in its implementing class's package. A type, and a closure's `fun interface`, goes in the package of
@@ -773,6 +773,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0401` | generator | a type or closure Kotlin modules of several packages use, with `kotlin-package` unset |
 | `REX0402` | generator (`check`) | `generated/` differs from what the declarations produce |
 | `REX0403` | generator | the package cannot be read: `cargo metadata` fails, no library, an unknown setting |
+| `REX0404` | generator | two generated files would occupy the same destination |
 - The platform compilers keep the errors that are theirs: a missing or mistyped override is Kotlin's or Swift's own
   error, pointing at the implementing class.
 - Run-time codes keep their `ERR_REX_*` names (DESIGN.md). The ones a declaration can now rule out at compile time

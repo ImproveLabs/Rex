@@ -522,3 +522,46 @@ fn types_from_distinct_crates_collide_only_in_a_shared_output_namespace() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn shared_output_cleans_only_the_owners_files_and_refuses_collisions() {
+    let dir = scratch("shared-outputs");
+    let metadata =
+        "kotlin-dir = \"../shared/kotlin\"\nswift-dir = \"../shared/swift\"\ntypescript-dir = \"../shared/ts\"";
+    let make = |name: &str, module: &str| {
+        let crate_dir = dir.join(name);
+        let manifest = crate_dir.join("Cargo.toml");
+        write(&manifest, &format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[package.metadata.rex]\n{metadata}\n"
+        ));
+        write(
+            &crate_dir.join("src/lib.rs"),
+            &format!(
+            "#[rex::module(swift = \"{module}\", kotlin = \"shared.{module}\")] pub trait {module} {{ fn run(&self); }}"
+        ),
+        );
+        manifest
+    };
+    let left = make("left", "Left");
+    let right = make("right", "Right");
+    project::generate(&left, false).unwrap();
+    project::generate(&right, false).unwrap();
+    project::generate(&left, true).unwrap();
+    project::generate(&right, true).unwrap();
+    let left_spec = dir.join("shared/swift/LeftSpec.swift");
+    let right_spec = dir.join("shared/swift/RightSpec.swift");
+    let original = std::fs::read_to_string(&left_spec).unwrap();
+    let right = make("right", "Left");
+    for check in [true, false] {
+        let error = project::generate(&right, check).unwrap_err();
+        assert!(error.contains("REX0404") && error.contains("`left`") && error.contains("`right`"), "{error}");
+        assert_eq!(std::fs::read_to_string(&left_spec).unwrap(), original);
+        assert!(right_spec.exists());
+    }
+    let right = make("right", "Door");
+    project::generate(&right, false).unwrap();
+    assert!(!right_spec.exists());
+    assert_eq!(std::fs::read_to_string(left_spec).unwrap(), original);
+    project::generate(&left, true).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}

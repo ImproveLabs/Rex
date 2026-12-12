@@ -1,0 +1,13 @@
+[package]
+name = "rex-shared-types"
+version = "0.1.0"
+description = "Types one crate declares in Rust and another crate's Kotlin module uses: the owner generates their Kotlin and codec"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+rex = { path = "../rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../rex-codegen" }

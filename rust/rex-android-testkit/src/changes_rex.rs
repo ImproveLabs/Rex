@@ -2,6 +2,7 @@
 #![cfg_attr(rustfmt, rustfmt::skip)]
 #![allow(clippy::all, unused_imports)]
 use crate::changes::*;
+use rex_shared_types::types::*;
 
 impl rex::Encode for Change {
     fn encode(&self, out: &mut rex::Writer) {
@@ -52,7 +53,16 @@ impl rex::Encode for Change {
                 out.put_i32(10);
                 rex::Encode::encode(value, out);
             }
-            Change::Closed => out.put_i32(11),
+            Change::Moved(value) => {
+                out.put_i32(11);
+                rex::Encode::encode(value, out);
+            }
+            Change::Docked { to, from } => {
+                out.put_i32(12);
+                rex::Encode::encode(to, out);
+                rex::Encode::encode(from, out);
+            }
+            Change::Closed => out.put_i32(13),
         }
     }
 }
@@ -71,7 +81,9 @@ impl rex::Decode for Change {
             8 => Ok(Change::Resumed { reason: rex::Decode::decode(input)? }),
             9 => Ok(Change::Answered(rex::Decode::decode(input)?)),
             10 => Ok(Change::Asked(rex::Decode::decode(input)?)),
-            11 => Ok(Change::Closed),
+            11 => Ok(Change::Moved(rex::Decode::decode(input)?)),
+            12 => Ok(Change::Docked { to: rex::Decode::decode(input)?, from: rex::Decode::decode(input)? }),
+            13 => Ok(Change::Closed),
             other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Change case"))),
         }
     }

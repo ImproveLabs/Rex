@@ -25,6 +25,29 @@ impl rex::Decode for ActivityChange {
     }
 }
 
+/// Kotlin record `rex.extra.shared.Anchor.Hand`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Hand {
+    pub left: bool,
+    pub offset: f64,
+}
+
+impl rex::Encode for Hand {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.left, out);
+        rex::Encode::encode(&self.offset, out);
+    }
+}
+
+impl rex::Decode for Hand {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Hand {
+            left: rex::Decode::decode(input)?,
+            offset: rex::Decode::decode(input)?,
+        })
+    }
+}
+
 /// Kotlin record `dev.improve.rex.extra.Offset`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Offset {
@@ -45,6 +68,67 @@ impl rex::Decode for Offset {
             dx: rex::Decode::decode(input)?,
             dy: rex::Decode::decode(input)?,
         })
+    }
+}
+
+/// Kotlin record `rex.extra.shared.Placement`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Placement {
+    pub x: f64,
+    pub y: f64,
+    pub anchor: Anchor,
+}
+
+impl rex::Encode for Placement {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.x, out);
+        rex::Encode::encode(&self.y, out);
+        rex::Encode::encode(&self.anchor, out);
+    }
+}
+
+impl rex::Decode for Placement {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Placement {
+            x: rex::Decode::decode(input)?,
+            y: rex::Decode::decode(input)?,
+            anchor: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Union `Anchor`: an i32 member index, then that member's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Anchor {
+    Room,
+    Window(i32),
+    Hand(Hand),
+}
+
+impl rex::Encode for Anchor {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Anchor::Room => out.put_i32(0),
+            Anchor::Window(value) => {
+                out.put_i32(1);
+                rex::Encode::encode(value, out)
+            }
+            Anchor::Hand(value) => {
+                out.put_i32(2);
+                rex::Encode::encode(value, out)
+            }
+        }
+    }
+}
+
+impl rex::Decode for Anchor {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match input.i32()? {
+            0 => Ok(Anchor::Room),
+            1 => Ok(Anchor::Window(rex::Decode::decode(input)?)),
+            2 => Ok(Anchor::Hand(rex::Decode::decode(input)?)),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Anchor member"))),
+        }
     }
 }
 
@@ -406,6 +490,134 @@ impl Clipboard {
     }
 }
 
+/// Module `Placements`: Kotlin `rex.extra.PlacementsModule`.
+pub struct Placements {
+    inner: PlacementsInner,
+}
+
+impl Placements {
+    pub const NAME: &'static str = "Placements";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Placements> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
+    #[doc(hidden)]
+    pub struct PlacementsInner {
+        module: rex::android::Module,
+        f_nudge: rex::android::Function,
+        f_anchors: rex::android::Function,
+    }
+
+    impl Placements {
+        /// What every member was generated against: (kind, name, `shape#fingerprint`).
+        pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
+            (rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb"),
+            (rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25"),
+        ];
+
+        /// What every event payload was generated against: (event, fingerprint).
+        pub const EVENTS: &'static [(&'static str, &'static str)] = &[
+        ];
+
+        /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
+        /// Fails while no `RexHost` is started.
+        pub fn try_get() -> rex::Result<rex::Bound<Placements>> {
+            static MODULE: rex::android::HostCache<Placements> = rex::android::HostCache::new();
+            MODULE.get(Self::bind).map(rex::Bound::from)
+        }
+
+        pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
+            Self::bind_as(host, Self::NAME)
+        }
+
+        /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
+        pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
+            let module = host.module(name)?;
+            Ok(Placements {
+                inner: PlacementsInner {
+                    f_nudge: module.bind(rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb")?,
+                    f_anchors: module.bind(rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25")?,
+                    module,
+                },
+            })
+        }
+
+        /// The bound Kotlin module, for the runtime's generic calls.
+        pub fn raw(&self) -> &rex::android::Module {
+            &self.inner.module
+        }
+    }
+}
+
+rex::kotlin_mock! {
+    /// `Placements` as a test implements it (`Placements::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait PlacementsMock: Send + Sync + 'static {
+        /// `nudge`.
+        fn nudge(&self, placement: &Placement, dx: f64) -> rex::Result<Placement> {
+            Err(rex::mock::not_mocked(Placements::NAME, "nudge"))
+        }
+        /// `anchors`.
+        fn anchors(&self) -> rex::Result<Vec<Anchor>> {
+            Err(rex::mock::not_mocked(Placements::NAME, "anchors"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct PlacementsInner {
+        mock: rex::mock::Slot<dyn PlacementsMock>,
+    }
+
+    impl Placements {
+        /// The module, which answers with the mock a test installed (`Placements::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Placements>> {
+            static MODULE: rex::mock::Instance<Placements> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Placements { inner: PlacementsInner { mock: rex::mock::Slot::new() } }))
+        }
+
+        /// Makes `mock` answer every call of `Placements` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Placements::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl PlacementsMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
+        }
+    }
+}
+
+impl Placements {
+    /// `nudge`.
+    pub fn nudge(&self, placement: &Placement, dx: f64) -> rex::Result<Placement> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_nudge).arg(&placement).double(dx).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "nudge")?;
+            return mock.nudge(placement, dx);
+        }
+    }
+
+    /// `anchors`.
+    pub fn anchors(&self) -> rex::Result<Vec<Anchor>> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_anchors).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "anchors")?;
+            return mock.anchors();
+        }
+    }
+}
+
 /// Module `Uptime`: Kotlin `dev.improve.rex.extra.UptimeModule`.
 pub struct Uptime {
     inner: UptimeInner,
@@ -535,12 +747,13 @@ impl Uptime {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["ActivityServices", "Clipboard", "Uptime"];
+pub const MODULES: &[&str] = &["ActivityServices", "Clipboard", "Placements", "Uptime"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
     rex::on_android! { ActivityServices::try_get()?; }
     rex::on_android! { Clipboard::try_get()?; }
+    rex::on_android! { Placements::try_get()?; }
     rex::on_android! { Uptime::try_get()?; }
     Ok(())
 }

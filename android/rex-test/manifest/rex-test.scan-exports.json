@@ -48,6 +48,66 @@
         "events": []
       },
       {
+        "name": "PlacementsModule",
+        "jsName": "Placements",
+        "file": "rex.extra.PlacementsModule",
+        "functions": [
+          {
+            "name": "nudge",
+            "jsName": "nudge",
+            "async": false,
+            "parameters": [
+              {
+                "name": "placement",
+                "type": {
+                  "kind": "ref",
+                  "name": "Placement",
+                  "refKind": "record"
+                }
+              },
+              {
+                "name": "dx",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Double"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Placement",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(bD)b",
+              "signature": "(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})},Double)->Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
+              "fingerprint": "1e18e3af938b23cb"
+            }
+          },
+          {
+            "name": "anchors",
+            "jsName": "anchors",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "Anchor",
+                "refKind": "union"
+              }
+            },
+            "rex": {
+              "shape": "()b",
+              "signature": "()->List<Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})>",
+              "fingerprint": "381ad7520f413c25"
+            }
+          }
+        ],
+        "properties": [],
+        "events": []
+      },
+      {
         "name": "AdderModule",
         "jsName": "Adder",
         "file": "rex.test.AdderModule",
@@ -612,8 +672,8 @@
             },
             "rex": {
               "shape": "(b)b",
-              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)",
-              "fingerprint": "acb0f99916461e64"
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)",
+              "fingerprint": "c435253e1edc2796"
             }
           },
           {
@@ -656,8 +716,8 @@
             },
             "rex": {
               "shape": "(bf)b",
-              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag),fn(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)",
-              "fingerprint": "a433eed8907daae8"
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag),fn(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)",
+              "fingerprint": "d7b39626ed268872"
             }
           },
           {
@@ -676,8 +736,8 @@
             ],
             "rex": {
               "shape": "(b)V",
-              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Unit",
-              "fingerprint": "e01a000f3bba43b4"
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag))->Unit",
+              "fingerprint": "1a92b7abd7619df9"
             }
           },
           {
@@ -703,6 +763,75 @@
               "shape": "(b)b",
               "signature": "(Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|Away:tag))->Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|Away:tag)",
               "fingerprint": "9773b8b85c25fe08"
+            }
+          },
+          {
+            "name": "place",
+            "jsName": "place",
+            "async": false,
+            "parameters": [
+              {
+                "name": "placement",
+                "type": {
+                  "kind": "ref",
+                  "name": "Placement",
+                  "refKind": "record"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Placement",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})})->Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
+              "fingerprint": "68c8e3d860c253d8"
+            }
+          },
+          {
+            "name": "reanchor",
+            "jsName": "reanchor",
+            "async": false,
+            "parameters": [
+              {
+                "name": "placement",
+                "type": {
+                  "kind": "ref",
+                  "name": "Placement",
+                  "refKind": "record"
+                }
+              },
+              {
+                "name": "through",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "ref",
+                      "name": "Placement",
+                      "refKind": "record"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "ref",
+                    "name": "Anchor",
+                    "refKind": "union"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Placement",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "(bf)b",
+              "signature": "(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})},fn(Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})})->Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}))->Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
+              "fingerprint": "2b902b4decf11103"
             }
           },
           {
@@ -736,13 +865,13 @@
             "rex": {
               "getter": {
                 "shape": "()b",
-                "signature": "()->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)?",
-                "fingerprint": "45ccdfed9f8f1303"
+                "signature": "()->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)?",
+                "fingerprint": "1ebc4da24059859a"
               },
               "setter": {
                 "shape": "(b)V",
-                "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)?)->Unit",
-                "fingerprint": "0c36a1795dd27c57"
+                "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)?)->Unit",
+                "fingerprint": "08e26a7b3f9020e0"
               }
             }
           }
@@ -758,8 +887,22 @@
             },
             "rex": {
               "shape": "",
-              "signature": "Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)",
-              "fingerprint": "7b4276c6c9700aa3"
+              "signature": "Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|Moved:Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}|Docked:Docked{to:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double}),from:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})?}|closed:tag)",
+              "fingerprint": "122d7ffe1eef26b0"
+            }
+          },
+          {
+            "name": "onPlaced",
+            "jsName": "placed",
+            "payload": {
+              "kind": "ref",
+              "name": "Placement",
+              "refKind": "record"
+            },
+            "rex": {
+              "shape": "",
+              "signature": "Placement{x:Double,y:Double,anchor:Anchor(room:tag|Window:Int|Hand:Hand{left:Boolean,offset:Double})}",
+              "fingerprint": "f25c57999a0cc725"
             }
           }
         ]
@@ -2774,6 +2917,59 @@
     ],
     "records": [
       {
+        "name": "Hand",
+        "file": "rex.extra.shared.Anchor.Hand",
+        "properties": [
+          {
+            "name": "left",
+            "type": {
+              "kind": "primitive",
+              "name": "Boolean"
+            },
+            "required": true
+          },
+          {
+            "name": "offset",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Placement",
+        "file": "rex.extra.shared.Placement",
+        "properties": [
+          {
+            "name": "x",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          },
+          {
+            "name": "y",
+            "type": {
+              "kind": "primitive",
+              "name": "Double"
+            },
+            "required": true
+          },
+          {
+            "name": "anchor",
+            "type": {
+              "kind": "ref",
+              "name": "Anchor",
+              "refKind": "union"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
         "name": "Toward",
         "file": "rex.test.Aim.Toward",
         "properties": [
@@ -2832,6 +3028,33 @@
               "element": {
                 "kind": "primitive",
                 "name": "Byte"
+              }
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Docked",
+        "file": "rex.test.Change.Docked",
+        "properties": [
+          {
+            "name": "to",
+            "type": {
+              "kind": "ref",
+              "name": "Anchor",
+              "refKind": "union"
+            },
+            "required": true
+          },
+          {
+            "name": "from",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "ref",
+                "name": "Anchor",
+                "refKind": "union"
               }
             },
             "required": true
@@ -3088,6 +3311,31 @@
     ],
     "unions": [
       {
+        "name": "Anchor",
+        "file": "rex.extra.shared.Anchor",
+        "sameBridge": false,
+        "members": [
+          {
+            "name": "room"
+          },
+          {
+            "name": "Window",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            }
+          },
+          {
+            "name": "Hand",
+            "type": {
+              "kind": "ref",
+              "name": "Hand",
+              "refKind": "record"
+            }
+          }
+        ]
+      },
+      {
         "name": "Aim",
         "file": "rex.test.Aim",
         "sameBridge": false,
@@ -3201,6 +3449,22 @@
             "type": {
               "kind": "ref",
               "name": "Prompt",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Moved",
+            "type": {
+              "kind": "ref",
+              "name": "Placement",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Docked",
+            "type": {
+              "kind": "ref",
+              "name": "Docked",
               "refKind": "record"
             }
           },

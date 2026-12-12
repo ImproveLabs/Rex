@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["rex", "rex-buffer", "rex-codegen", "rex-apple-fixture", "rex-counter"]
+members = ["rex", "rex-buffer", "rex-codegen", "rex-apple-fixture", "rex-counter", "rex-shared-types"]
 # Its own workspace root: it builds `rex` with the `jvm` feature (the Android backend on a desktop JVM), which would
 # otherwise switch the Apple fixture in this workspace to that backend too. `rex-apple-mocks` builds `rex` with `mock`,
 # which would switch the fixture to mocks.

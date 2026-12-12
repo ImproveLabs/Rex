@@ -46,6 +46,7 @@ dependencies = [
  "rex",
  "rex-codegen",
  "rex-counter",
+ "rex-shared-types",
 ]
 
 [[package]]
@@ -64,6 +65,14 @@ dependencies = [
 
 [[package]]
 name = "rex-counter"
+version = "0.1.0"
+dependencies = [
+ "rex",
+ "rex-codegen",
+]
+
+[[package]]
+name = "rex-shared-types"
 version = "0.1.0"
 dependencies = [
  "rex",

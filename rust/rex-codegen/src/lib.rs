@@ -171,6 +171,76 @@ pub fn sync_kotlin_types_files(
     Ok(types)
 }
 
+/// A file of Rust declarations that another crate owns, and this crate's types and modules use: that crate writes
+/// their Swift, Kotlin and codec ([`sync_kotlin_types`], [`sync_rust_types`]) once, and this crate refers to them.
+pub struct UsedTypes<'a> {
+    /// The owning crate's file of declarations.
+    pub source: &'a std::path::Path,
+    /// The Rust path that reaches its types from this crate (`shared_types::types`).
+    pub path: &'a str,
+    /// The Kotlin package the owning crate writes them in; Swift ignores it.
+    pub kotlin_package: &'a str,
+}
+
+/// Reads this crate's files of declarations (`sources`, each with the module path that reaches its types) and the
+/// files of types other crates own that they use ([`RustTypes::parse_files_using`]), as one set for [`sync_with`].
+pub fn read_rust_types_using(
+    sources: &[(&std::path::Path, &str)],
+    used: &[UsedTypes<'_>],
+) -> Result<RustTypes, String> {
+    let read =
+        |source: &std::path::Path| std::fs::read_to_string(source).map_err(|e| format!("{}: {e}", source.display()));
+    let own_texts = sources.iter().map(|(source, _)| read(source)).collect::<Result<Vec<_>, _>>()?;
+    let used_texts = used.iter().map(|u| read(u.source)).collect::<Result<Vec<_>, _>>()?;
+    let own_names: Vec<String> = sources.iter().map(|(source, _)| source.display().to_string()).collect();
+    let used_names: Vec<String> = used.iter().map(|u| u.source.display().to_string()).collect();
+    let own: Vec<TypesFile<'_>> = sources
+        .iter()
+        .zip(&own_texts)
+        .zip(&own_names)
+        .map(|(((_, path), source), name)| TypesFile { name, path, source })
+        .collect();
+    let used: Vec<(TypesFile<'_>, &str)> = used
+        .iter()
+        .zip(&used_texts)
+        .zip(&used_names)
+        .map(|((u, source), name)| (TypesFile { name, path: u.path, source }, u.kotlin_package))
+        .collect();
+    RustTypes::parse_files_using(&own, &used)
+}
+
+/// [`sync_kotlin_types_files`] for declarations that use types other crates own: writes the Kotlin (importing the used
+/// types from their package) and codec impls of `sources` only. Returns all the declarations, for [`sync_with`], whose
+/// bindings import each used type from its path.
+pub fn sync_kotlin_types_using(
+    sources: &[(&std::path::Path, &str)],
+    used: &[UsedTypes<'_>],
+    kotlin: &std::path::Path,
+    package: &str,
+    rust: &std::path::Path,
+    check: bool,
+) -> Result<RustTypes, String> {
+    let types = read_rust_types_using(sources, used)?;
+    write_generated(types.kotlin(package)?, kotlin, check)?;
+    write_generated(types.rust_impls("crate"), rust, check)?;
+    Ok(types)
+}
+
+/// [`sync_rust_types_files`] for declarations that use types other crates own: writes the Swift and codec impls of
+/// `sources` only. The used types' Swift must be in the same Swift module, which the owning crate writes it into.
+pub fn sync_rust_types_using(
+    sources: &[(&std::path::Path, &str)],
+    used: &[UsedTypes<'_>],
+    swift: &std::path::Path,
+    rust: &std::path::Path,
+    check: bool,
+) -> Result<RustTypes, String> {
+    let types = read_rust_types_using(sources, used)?;
+    write_generated(types.swift()?, swift, check)?;
+    write_generated(types.rust_impls("crate"), rust, check)?;
+    Ok(types)
+}
+
 /// Writes generated code to `path` when it differs, or with `check`, fails instead. Returns whether the file changed.
 pub fn write_generated(generated: String, path: &std::path::Path, check: bool) -> Result<bool, String> {
     let current = std::fs::read_to_string(path).unwrap_or_default();
@@ -344,11 +414,12 @@ impl<'a> Generator<'a> {
                 let actual = canonical(&ty, self.by_platform[&platform]);
                 if actual != expected {
                     return Err(format!(
-                        "{name}: the {} declaration differs from the Rust one in {}: {} {actual}, Rust {expected}; generate the {} from the Rust declarations again (rex-codegen swift-types)",
+                        "{name}: the {} declaration differs from the Rust one in {}: {} {actual}, Rust {expected}; generate the {} from the Rust declarations again (rex-codegen {})",
                         platform.language(),
                         declared.types.path_of(&name).unwrap_or(declared.path),
                         platform.language(),
-                        platform.language()
+                        platform.language(),
+                        if platform == Platform::Android { "kotlin-types" } else { "swift-types" }
                     ));
                 }
             }

@@ -5,6 +5,8 @@
 // Declared in Rust: the bindings use them as they are.
 #[allow(unused_imports)]
 use crate::changes::{Change, WindowId, Consent, Prompt};
+#[allow(unused_imports)]
+use rex_shared_types::types::{Placement, Anchor};
 
 /// Kotlin record `rex.test.Target.At`.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -390,6 +392,8 @@ rex::kotlin_native! {
         f_relay: rex::android::Function,
         f_announce: rex::android::Function,
         f_aim: rex::android::Function,
+        f_place: rex::android::Function,
+        f_reanchor: rex::android::Function,
         f_seen: rex::android::Function,
         get_last: rex::android::Function,
         set_last: rex::android::Function,
@@ -398,18 +402,21 @@ rex::kotlin_native! {
     impl Changes {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "echo", "(b)b#acb0f99916461e64"),
-            (rex::android::Kind::Function, "relay", "(bf)b#a433eed8907daae8"),
-            (rex::android::Kind::Function, "announce", "(b)V#e01a000f3bba43b4"),
+            (rex::android::Kind::Function, "echo", "(b)b#c435253e1edc2796"),
+            (rex::android::Kind::Function, "relay", "(bf)b#d7b39626ed268872"),
+            (rex::android::Kind::Function, "announce", "(b)V#1a92b7abd7619df9"),
             (rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08"),
+            (rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8"),
+            (rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103"),
             (rex::android::Kind::Function, "seen", "()I#b6b685a084509a00"),
-            (rex::android::Kind::Getter, "last", "()b#45ccdfed9f8f1303"),
-            (rex::android::Kind::Setter, "last", "(b)V#0c36a1795dd27c57"),
+            (rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a"),
+            (rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
         pub const EVENTS: &'static [(&'static str, &'static str)] = &[
-            ("change", "7b4276c6c9700aa3"),
+            ("change", "122d7ffe1eef26b0"),
+            ("placed", "f25c57999a0cc725"),
         ];
 
         /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
@@ -428,13 +435,15 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Changes {
                 inner: ChangesInner {
-                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#acb0f99916461e64")?,
-                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#a433eed8907daae8")?,
-                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#e01a000f3bba43b4")?,
+                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#c435253e1edc2796")?,
+                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#d7b39626ed268872")?,
+                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#1a92b7abd7619df9")?,
                     f_aim: module.bind(rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08")?,
+                    f_place: module.bind(rex::android::Kind::Function, "place", "(b)b#68c8e3d860c253d8")?,
+                    f_reanchor: module.bind(rex::android::Kind::Function, "reanchor", "(bf)b#2b902b4decf11103")?,
                     f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#b6b685a084509a00")?,
-                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#45ccdfed9f8f1303")?,
-                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#0c36a1795dd27c57")?,
+                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#1ebc4da24059859a")?,
+                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#08e26a7b3f9020e0")?,
                     module,
                 },
             })
@@ -467,6 +476,14 @@ rex::kotlin_mock! {
         fn aim(&self, aim: &Aim) -> rex::Result<Aim> {
             Err(rex::mock::not_mocked(Changes::NAME, "aim"))
         }
+        /// `place`.
+        fn place(&self, placement: &Placement) -> rex::Result<Placement> {
+            Err(rex::mock::not_mocked(Changes::NAME, "place"))
+        }
+        /// `reanchor`.
+        fn reanchor(&self, placement: &Placement, through: &rex::Closure<(Placement,), Anchor>) -> rex::Result<Placement> {
+            Err(rex::mock::not_mocked(Changes::NAME, "reanchor"))
+        }
         /// `seen`.
         fn seen(&self) -> rex::Result<i32> {
             Err(rex::mock::not_mocked(Changes::NAME, "seen"))
@@ -485,13 +502,14 @@ rex::kotlin_mock! {
     pub struct ChangesInner {
         mock: rex::mock::Slot<dyn ChangesMock>,
         event_change: rex::mock::Listeners<Change>,
+        event_placed: rex::mock::Listeners<Placement>,
     }
 
     impl Changes {
         /// The module, which answers with the mock a test installed (`Changes::mock`).
         pub fn try_get() -> rex::Result<rex::Bound<Changes>> {
             static MODULE: rex::mock::Instance<Changes> = rex::mock::Instance::new();
-            Ok(MODULE.get(|| Changes { inner: ChangesInner { mock: rex::mock::Slot::new(), event_change: rex::mock::Listeners::new() } }))
+            Ok(MODULE.get(|| Changes { inner: ChangesInner { mock: rex::mock::Slot::new(), event_change: rex::mock::Listeners::new(), event_placed: rex::mock::Listeners::new() } }))
         }
 
         /// Makes `mock` answer every call of `Changes` until the returned guard drops, which puts back the mock before and
@@ -499,12 +517,17 @@ rex::kotlin_mock! {
         /// install mocks run one at a time ([`rex::mock::Mocked`]).
         pub fn mock(mock: impl ChangesMock) -> rex::mock::Mocked {
             let module = Self::get();
-            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_change])
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[&module.inner.event_change, &module.inner.event_placed])
         }
 
         /// Sends `change` to its Rust listeners on this thread, as the Kotlin module would.
         pub fn emit_change(&self, payload: Change) {
             self.inner.event_change.emit(payload);
+        }
+
+        /// Sends `placed` to its Rust listeners on this thread, as the Kotlin module would.
+        pub fn emit_placed(&self, payload: Placement) {
+            self.inner.event_placed.emit(payload);
         }
     }
 }
@@ -514,6 +537,10 @@ rex::kotlin_mock! {
 pub trait ChangesEvents: Send + Sync + 'static {
     /// Event `change`.
     fn change(&self, payload: Change) {
+        let _ = payload;
+    }
+    /// Event `placed`.
+    fn placed(&self, payload: Placement) {
         let _ = payload;
     }
     /// An event whose payload failed to decode, named by its JavaScript name.
@@ -532,6 +559,13 @@ impl Changes {
                 self.on_change(move |payload| match payload {
                     Ok(payload) => events.change(payload),
                     Err(error) => events.failed("change", error),
+                })?
+            },
+            {
+                let events = events.clone();
+                self.on_placed(move |payload| match payload {
+                    Ok(payload) => events.placed(payload),
+                    Err(error) => events.failed("placed", error),
                 })?
             },
         ];
@@ -584,6 +618,28 @@ impl Changes {
         }
     }
 
+    /// `place`.
+    pub fn place(&self, placement: &Placement) -> rex::Result<Placement> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_place).arg(&placement).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "place")?;
+            return mock.place(placement);
+        }
+    }
+
+    /// `reanchor`.
+    pub fn reanchor(&self, placement: &Placement, through: &rex::Closure<(Placement,), Anchor>) -> rex::Result<Placement> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_reanchor).arg(&placement).closure(through).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "reanchor")?;
+            return mock.reanchor(placement, through);
+        }
+    }
+
     /// `seen`.
     pub fn seen(&self) -> rex::Result<i32> {
         rex::kotlin_native! {
@@ -619,10 +675,21 @@ impl Changes {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_change<F: Fn(rex::Result<Change>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<Change, F>("change", "7b4276c6c9700aa3", handler);
+            return self.inner.module.subscribe::<Change, F>("change", "122d7ffe1eef26b0", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_change.subscribe(handler));
+        }
+    }
+
+    /// Event `placed`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+    /// Dropping the subscription removes the handler; no call starts after that.
+    pub fn on_placed<F: Fn(rex::Result<Placement>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+        rex::kotlin_native! {
+            return self.inner.module.subscribe::<Placement, F>("placed", "f25c57999a0cc725", handler);
+        }
+        rex::kotlin_mock! {
+            return Ok(self.inner.event_placed.subscribe(handler));
         }
     }
 }
@@ -751,6 +818,134 @@ impl Clipboard {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "read")?;
             return mock.read();
+        }
+    }
+}
+
+/// Module `Placements`: Kotlin `rex.extra.PlacementsModule`.
+pub struct Placements {
+    inner: PlacementsInner,
+}
+
+impl Placements {
+    pub const NAME: &'static str = "Placements";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Placements> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
+    #[doc(hidden)]
+    pub struct PlacementsInner {
+        module: rex::android::Module,
+        f_nudge: rex::android::Function,
+        f_anchors: rex::android::Function,
+    }
+
+    impl Placements {
+        /// What every member was generated against: (kind, name, `shape#fingerprint`).
+        pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
+            (rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb"),
+            (rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25"),
+        ];
+
+        /// What every event payload was generated against: (event, fingerprint).
+        pub const EVENTS: &'static [(&'static str, &'static str)] = &[
+        ];
+
+        /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
+        /// Fails while no `RexHost` is started.
+        pub fn try_get() -> rex::Result<rex::Bound<Placements>> {
+            static MODULE: rex::android::HostCache<Placements> = rex::android::HostCache::new();
+            MODULE.get(Self::bind).map(rex::Bound::from)
+        }
+
+        pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
+            Self::bind_as(host, Self::NAME)
+        }
+
+        /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
+        pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
+            let module = host.module(name)?;
+            Ok(Placements {
+                inner: PlacementsInner {
+                    f_nudge: module.bind(rex::android::Kind::Function, "nudge", "(bD)b#1e18e3af938b23cb")?,
+                    f_anchors: module.bind(rex::android::Kind::Function, "anchors", "()b#381ad7520f413c25")?,
+                    module,
+                },
+            })
+        }
+
+        /// The bound Kotlin module, for the runtime's generic calls.
+        pub fn raw(&self) -> &rex::android::Module {
+            &self.inner.module
+        }
+    }
+}
+
+rex::kotlin_mock! {
+    /// `Placements` as a test implements it (`Placements::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait PlacementsMock: Send + Sync + 'static {
+        /// `nudge`.
+        fn nudge(&self, placement: &Placement, dx: f64) -> rex::Result<Placement> {
+            Err(rex::mock::not_mocked(Placements::NAME, "nudge"))
+        }
+        /// `anchors`.
+        fn anchors(&self) -> rex::Result<Vec<Anchor>> {
+            Err(rex::mock::not_mocked(Placements::NAME, "anchors"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct PlacementsInner {
+        mock: rex::mock::Slot<dyn PlacementsMock>,
+    }
+
+    impl Placements {
+        /// The module, which answers with the mock a test installed (`Placements::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Placements>> {
+            static MODULE: rex::mock::Instance<Placements> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Placements { inner: PlacementsInner { mock: rex::mock::Slot::new() } }))
+        }
+
+        /// Makes `mock` answer every call of `Placements` until the returned guard drops, which puts back the mock before and
+        /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Placements::mock(...);`. Tests that
+        /// install mocks run one at a time ([`rex::mock::Mocked`]).
+        pub fn mock(mock: impl PlacementsMock) -> rex::mock::Mocked {
+            let module = Self::get();
+            rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[])
+        }
+    }
+}
+
+impl Placements {
+    /// `nudge`.
+    pub fn nudge(&self, placement: &Placement, dx: f64) -> rex::Result<Placement> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_nudge).arg(&placement).double(dx).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "nudge")?;
+            return mock.nudge(placement, dx);
+        }
+    }
+
+    /// `anchors`.
+    pub fn anchors(&self) -> rex::Result<Vec<Anchor>> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_anchors).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "anchors")?;
+            return mock.anchors();
         }
     }
 }
@@ -2712,13 +2907,14 @@ impl RexTest {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "Changes", "Clipboard", "RexBuffers", "RexTest"];
+pub const MODULES: &[&str] = &["Adder", "Changes", "Clipboard", "Placements", "RexBuffers", "RexTest"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
     rex::on_android! { Adder::try_get()?; }
     rex::on_android! { Changes::try_get()?; }
     rex::on_android! { Clipboard::try_get()?; }
+    rex::on_android! { Placements::try_get()?; }
     rex::on_android! { RexBuffers::try_get()?; }
     rex::on_android! { RexTest::try_get()?; }
     Ok(())

@@ -330,6 +330,12 @@ internal class RexSurface {
   private fun union(owner: IrClass) {
     val key = owner.kotlinFqName.asString()
     if (key in unions) return
+    unorderedVariant(owner)?.let { variant ->
+      error(
+        "Rex: the union $key comes from another compilation and declares its variant ${variant.name} outside it, so " +
+          "the order its codec gives the cases is unknown here: declare the variants inside the union",
+      )
+    }
     unions[key] = emptyMap()
     unions[key] = mapOf(
       "name" to owner.name.asString(),

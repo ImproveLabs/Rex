@@ -42,6 +42,7 @@ val cargoBuild by tasks.registering(Exec::class) {
   inputs.dir(rustDir.dir("rex-codegen/src"))
   inputs.dir(rustDir.dir("rex-android-testkit"))
   inputs.dir(rustDir.dir("rex-buffer"))
+  inputs.dir(rustDir.dir("rex-shared-types/src"))
   outputs.file(testkit)
 }
 

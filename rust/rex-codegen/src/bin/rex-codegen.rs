@@ -1,8 +1,10 @@
 //! rex-codegen [--apple <manifest.json>] [--android <manifest.json>] [--module <JsName>]... --out <file.rs> [--check]
 //!             [--rust-types <types.rs>[=<crate::types>]]... [--rust-path <crate::types>]
 //! rex-codegen swift-record <Name> <field:RustType>...
-//! rex-codegen swift-types <types.rs>[=<crate::types>]... --swift <out.swift> --rust <out.rs> [--path <crate::types>] [--check]
-//! rex-codegen kotlin-types <types.rs>[=<crate::types>]... --kotlin <out.kt> --package <package> --rust <out.rs> [--path <crate::types>] [--check]
+//! rex-codegen swift-types <types.rs>[=<crate::types>]... --swift <out.swift> --rust <out.rs> [--path <crate::types>]
+//!             [--uses <types.rs>=<other::types>]... [--check]
+//! rex-codegen kotlin-types <types.rs>[=<crate::types>]... --kotlin <out.kt> --package <package> --rust <out.rs> [--path <crate::types>]
+//!             [--uses <types.rs>=<other::types>@<kotlin.package>]... [--check]
 //!
 //! Writes the typed Rust API of the modules in the manifests to `--out`: give the Apple manifest (`rex-apple-scan`),
 //! the Android one (Android's compiler plugin), or both for one API over both platforms. With `--check`, writes
@@ -12,7 +14,9 @@
 //! the module generation as `--rust-types`, and the bindings use those types as declared. Each file names the module
 //! path that reaches its types (`types.rs=crate::types`); a single file may take it from `--path` (`--rust-path`)
 //! instead. A type may use one another file declares; two of one name are an error naming both files. `kotlin-types`
-//! does the same for Kotlin, in the module's package.
+//! does the same for Kotlin, in the module's package. `--uses` names a file of types another crate owns (its Rust
+//! path, and for Kotlin the package that crate writes them in): these types may use its types, which get no Swift,
+//! Kotlin or codec here; give it to the module generation as another `--rust-types`.
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.first().map(String::as_str) == Some("swift-record") {
@@ -34,12 +38,14 @@ fn main() {
         return;
     }
     if arguments.first().map(String::as_str) == Some("swift-types") {
-        let usage = "usage: rex-codegen swift-types <types.rs>[=<crate::types>]... --swift <out.swift> --rust <out.rs> [--path <crate::types>] [--check]";
+        let usage = "usage: rex-codegen swift-types <types.rs>[=<crate::types>]... --swift <out.swift> --rust <out.rs> [--path <crate::types>] [--uses <types.rs>=<other::types>]... [--check]";
         let mut rest = arguments.iter().skip(1);
         let (mut sources, mut swift, mut rust, mut path, mut check) = (Vec::new(), None, None, None, false);
+        let mut uses = Vec::new();
         while let Some(argument) = rest.next() {
             match argument.as_str() {
                 "--swift" => swift = rest.next().cloned(),
+                "--uses" => uses.push(rest.next().cloned().unwrap_or_else(|| fail(2, usage))),
                 "--rust" => rust = rest.next().cloned(),
                 "--path" => path = rest.next().cloned(),
                 "--check" => check = true,
@@ -49,6 +55,16 @@ fn main() {
         }
         let (Some(swift), Some(rust)) = (swift, rust) else { fail(2, usage) };
         let result = match single(&sources, path.as_deref()) {
+            _ if !uses.is_empty() => {
+                let used = used_types(&uses, false, usage);
+                rex_codegen::sync_rust_types_using(
+                    &sources_with_paths(&sources, path.as_deref(), usage),
+                    &used.iter().map(UsedFile::as_used).collect::<Vec<_>>(),
+                    std::path::Path::new(&swift),
+                    std::path::Path::new(&rust),
+                    check,
+                )
+            }
             Some((source, path)) => rex_codegen::sync_rust_types(
                 std::path::Path::new(source),
                 std::path::Path::new(&swift),
@@ -69,13 +85,15 @@ fn main() {
         return;
     }
     if arguments.first().map(String::as_str) == Some("kotlin-types") {
-        let usage = "usage: rex-codegen kotlin-types <types.rs>[=<crate::types>]... --kotlin <out.kt> --package <package> --rust <out.rs> [--path <crate::types>] [--check]";
+        let usage = "usage: rex-codegen kotlin-types <types.rs>[=<crate::types>]... --kotlin <out.kt> --package <package> --rust <out.rs> [--path <crate::types>] [--uses <types.rs>=<other::types>@<kotlin.package>]... [--check]";
         let mut rest = arguments.iter().skip(1);
+        let mut uses = Vec::new();
         let mut sources = Vec::new();
         let (mut kotlin, mut package, mut rust, mut path, mut check) = (None, None, None, None, false);
         while let Some(argument) = rest.next() {
             match argument.as_str() {
                 "--kotlin" => kotlin = rest.next().cloned(),
+                "--uses" => uses.push(rest.next().cloned().unwrap_or_else(|| fail(2, usage))),
                 "--package" => package = rest.next().cloned(),
                 "--rust" => rust = rest.next().cloned(),
                 "--path" => path = rest.next().cloned(),
@@ -86,6 +104,17 @@ fn main() {
         }
         let (Some(kotlin), Some(package), Some(rust)) = (kotlin, package, rust) else { fail(2, usage) };
         let result = match single(&sources, path.as_deref()) {
+            _ if !uses.is_empty() => {
+                let used = used_types(&uses, true, usage);
+                rex_codegen::sync_kotlin_types_using(
+                    &sources_with_paths(&sources, path.as_deref(), usage),
+                    &used.iter().map(UsedFile::as_used).collect::<Vec<_>>(),
+                    std::path::Path::new(&kotlin),
+                    &package,
+                    std::path::Path::new(&rust),
+                    check,
+                )
+            }
             Some((source, path)) => rex_codegen::sync_kotlin_types(
                 std::path::Path::new(source),
                 std::path::Path::new(&kotlin),
@@ -189,4 +218,32 @@ fn sources_with_paths<'a>(
 fn fail(code: i32, message: &str) -> ! {
     eprintln!("rex-codegen: {message}");
     std::process::exit(code)
+}
+
+/// A file of types another crate owns (`--uses`).
+struct UsedFile {
+    source: std::path::PathBuf,
+    path: String,
+    kotlin_package: String,
+}
+
+impl UsedFile {
+    fn as_used(&self) -> rex_codegen::UsedTypes<'_> {
+        rex_codegen::UsedTypes { source: &self.source, path: &self.path, kotlin_package: &self.kotlin_package }
+    }
+}
+
+/// `--uses <types.rs>=<other::types>`, with `@<kotlin.package>` for Kotlin.
+fn used_types(uses: &[String], kotlin: bool, usage: &str) -> Vec<UsedFile> {
+    uses.iter()
+        .map(|used| {
+            let (source, rest) = used.split_once('=').unwrap_or_else(|| fail(2, usage));
+            let (path, package) = match rest.split_once('@') {
+                Some((path, package)) => (path, package),
+                None if !kotlin => (rest, ""),
+                None => fail(2, usage),
+            };
+            UsedFile { source: source.into(), path: path.into(), kotlin_package: package.into() }
+        })
+        .collect()
 }

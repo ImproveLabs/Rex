@@ -749,10 +749,36 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
   (a case whose single value is optional, or one an earlier case takes every value of: two cases carrying the same
   fields, two carrying an `i32` or the same record, a `String` before a tag, a case holding another union) is a
   `@RexUnion` instead, with a comment saying why and what to do. The comment is not an error: the members and events
-  that use the union must be `@RustOnly` (section 4), or the cases changed so that JavaScript tells them apart. Compile the module, then generate its
-  bindings with `--rust-types`: the check above runs against the Kotlin manifest too. Doc comments (`///`) on the
-  declarations, their fields and their cases become KDoc on the Kotlin (a single value's doc as `@property`) and `///`
-  comments on the Swift (a union case's values as `- name: doc` lines under the case's).
+  that use the union must be `@RustOnly` (section 4), or the cases changed so that JavaScript tells them apart.
+  Compile the module, then generate its bindings with `--rust-types`: the check above runs against the Kotlin
+  manifest too. Doc comments (`///`) on the declarations, their fields and their cases become KDoc on the Kotlin (a
+  single value's doc as `@property`) and `///` comments on the Swift (a union case's values as `- name: doc` lines
+  under the case's).
+- **Types another crate owns.** One crate declares the types and writes their Kotlin (or Swift) and codec, once, with
+  `sync_kotlin_types` as above; any number of other crates use them in their modules' members, events and closures
+  and in their own declarations. The owning crate writes the Kotlin into a Gradle project that the using modules'
+  projects depend on, so there is one Kotlin class per type, however many modules use it. A using crate names the
+  owner's file, the path it reaches the types at, and their Kotlin package, and writes nothing for them:
+
+  ```rust
+  // build.rs of the using crate (Cargo.toml: shared-types = { path = "../shared-types" })
+  let shared = crate_dir.join("../shared-types/src/types.rs");
+  let used = [rex_codegen::UsedTypes { source: &shared, path: "shared_types::types", kotlin_package: "app.shared" }];
+  let types = rex_codegen::sync_kotlin_types_using(
+      &[(&crate_dir.join("src/changes.rs"), "crate::changes")], // this crate's own declarations, which may use them
+      &used, &kotlin_out, "app.changes", &crate_dir.join("src/changes_rex.rs"), check,
+  )?;
+  rex_codegen::sync_with(&[&manifest], &generated, check, &rex_codegen::Declared { path: "", types: &types })?;
+  ```
+
+  The Kotlin of `changes.rs` imports `app.shared.Placement`; the generated bindings `use shared_types::types::{...}`
+  and declare no type of their own for them. With no declarations of its own, a crate passes
+  `rex_codegen::read_rust_types_using(&[], &used)?` to `Declared` instead. `sync_rust_types_using` does the same for
+  Swift, whose used types must be in the same Swift module. On the command line: `kotlin-types ... --uses
+  ../shared-types/src/types.rs=shared_types::types@app.shared` (`swift-types` without `@package`), and
+  `--rust-types ../shared-types/src/types.rs=shared_types::types` for the bindings. Declare a shared union's cases
+  inside it: a Kotlin compilation that uses a union another one declared learns its case order from the nested
+  classes, and its manifest refuses a union whose cases are declared outside it.
 
 What is generated, per module:
 

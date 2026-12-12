@@ -7,6 +7,8 @@ import dev.improve.rex.RustOnly
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
+import rex.extra.shared.Anchor
+import rex.extra.shared.Placement
 
 /**
  * A union Rust declares (`rust/rex-android-testkit/src/changes.rs`, generated into `Changes.kt` as a `@RexUnion`)
@@ -42,6 +44,21 @@ class ChangesModule : Module() {
   @Rex
   @RustOnly
   fun aim(aim: Aim): Aim = aim
+
+  /** Types another crate declares in Rust (`rust/rex-shared-types`), in a member, a closure and an event. */
+  @Event
+  val onPlaced = event<Placement>()
+
+  @Rex
+  fun place(placement: Placement): Placement {
+    onPlaced(placement)
+    return placement
+  }
+
+  /** Kotlin hands the placement to Rust's closure and returns the anchor it answers. */
+  @Rex
+  fun reanchor(placement: Placement, through: (Placement) -> Anchor): Placement =
+    placement.copy(anchor = through(placement))
 
   /** JavaScript still sees what is not `@RustOnly`. */
   @Rex

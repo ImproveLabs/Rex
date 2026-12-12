@@ -5,6 +5,8 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Tag
 import io.github.expo.modules.v2.Union
 import dev.improve.rex.RexUnion
+import rex.extra.shared.Anchor
+import rex.extra.shared.Placement
 
 // JavaScript can't pass it: Placed's single value is optional, and JavaScript's null would pick no case. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.
 /** What happened to a window. Its doc comments carry over into the Kotlin. */
@@ -55,6 +57,16 @@ sealed interface Change {
   /** A union inside a record inside a union. */
   @JvmInline
   value class Asked(val value: Prompt) : Change
+
+  /** A type another crate declares (`rex-shared-types`), in this file's union and record. */
+  @JvmInline
+  value class Moved(val value: Placement) : Change
+
+  @Record
+  data class Docked(
+    val to: Anchor,
+    val from: Anchor?,
+  ) : Change
 
   @Tag("closed")
   data object Closed : Change

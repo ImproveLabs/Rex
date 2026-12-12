@@ -95,6 +95,7 @@ val cargoBuildAndroid by tasks.registering(Exec::class) {
   inputs.dir(rustDir.dir("rex-codegen/src"))
   inputs.dir(testkitDir.dir("src"))
   inputs.dir(rustDir.dir("rex-buffer/src"))
+  inputs.dir(rustDir.dir("rex-shared-types/src"))
   outputs.file(testkitDir.file("target/aarch64-linux-android/release/librex_android_testkit.so"))
 }
 

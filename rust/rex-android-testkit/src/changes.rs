@@ -4,6 +4,8 @@
 //! apart (two with the same fields, two carrying an `i32` or the same record, an optional single value), so its Kotlin is a
 //! `@RexUnion`, and the members and event that use it are `@RustOnly`.
 
+use rex_shared_types::types::{Anchor, Placement};
+
 /// What happened to a window. Its doc comments carry over into the Kotlin.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
@@ -37,6 +39,9 @@ pub enum Change {
     Answered(Consent),
     /// A union inside a record inside a union.
     Asked(Prompt),
+    /// A type another crate declares (`rex-shared-types`), in this file's union and record.
+    Moved(Placement),
+    Docked { to: Anchor, from: Option<Anchor> },
     Closed,
 }
 
@@ -90,6 +95,8 @@ pub fn report(host: &rex::android::Host) -> String {
             history: vec![Consent::Granted, Consent::Later(7)],
         }),
         Change::Asked(Prompt { question: "r".into(), consent: Consent::Granted, previous: None, history: vec![] }),
+        Change::Moved(Placement { x: 1.0, y: 2.0, anchor: Anchor::Hand { left: false, offset: 0.5 } }),
+        Change::Docked { to: Anchor::Window(3), from: Some(Anchor::Room) },
         Change::Closed,
     ];
     let heard = Arc::new(Mutex::new(Vec::new()));
@@ -139,6 +146,33 @@ pub fn report(host: &rex::android::Host) -> String {
                 let _ = writeln!(out, "  aim {back:?}");
             }
         }
+    }
+
+    // Types another crate declares, through this module's member, closure and event and another Gradle project's
+    // module: the bindings take `rex_shared_types::types` as they are.
+    {
+        let placement = Placement { x: 0.5, y: -1.0, anchor: Anchor::Room };
+        let placed = Arc::new(Mutex::new(Vec::new()));
+        let sink = placed.clone();
+        let listening = changes.on_placed(move |p| sink.lock().unwrap().push(p.ok())).expect("subscribe");
+        let back = changes.place(&placement);
+        let heard = placed.lock().unwrap().pop().flatten();
+        let ok = back.as_ref().ok() == Some(&placement) && heard.as_ref() == Some(&placement);
+        let _ = writeln!(out, "place {placement:?}: {}", if ok { "ok" } else { "FAILED" });
+        drop(listening);
+        let to_hand = rex::Closure::new_in(host, |p: Placement| Anchor::Hand { left: p.x > 0.0, offset: p.y });
+        let moved = changes.reanchor(&placement, &to_hand);
+        let expected = Placement { anchor: Anchor::Hand { left: true, offset: -1.0 }, ..placement.clone() };
+        let ok = moved.as_ref().ok() == Some(&expected);
+        let _ = writeln!(out, "reanchor {moved:?}: {}", if ok { "ok" } else { "FAILED" });
+        let placements = crate::generated::Placements::bind(host).expect("bind Placements");
+        let nudged = placements.nudge(&placement, 2.0);
+        let ok = nudged.as_ref().ok() == Some(&Placement { x: 2.5, ..placement.clone() });
+        let _ = writeln!(out, "nudge {nudged:?}: {}", if ok { "ok" } else { "FAILED" });
+        let anchors = placements.anchors();
+        let ok = anchors.as_ref().ok()
+            == Some(&vec![Anchor::Room, Anchor::Window(7), Anchor::Hand { left: true, offset: 0.25 }]);
+        let _ = writeln!(out, "anchors {anchors:?}: {}", if ok { "ok" } else { "FAILED" });
     }
 
     // Every event at once, through the events trait: one subscription, dropped once.

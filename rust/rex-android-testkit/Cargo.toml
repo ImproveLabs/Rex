@@ -11,6 +11,8 @@ crate-type = ["cdylib", "rlib"]
 # `jvm`: the Android backend on any host, so the desktop JVM tests (android/rex-test) load this crate built for macOS.
 rex = { path = "../rex", features = ["jvm"] }
 rex-counter = { path = "../rex-counter", features = ["jvm"] }
+# Types another crate owns, which the modules and `src/changes.rs` use (`rex_codegen::UsedTypes`).
+rex-shared-types = { path = "../rex-shared-types" }
 
 [build-dependencies]
 rex-codegen = { path = "../rex-codegen" }

@@ -92,10 +92,10 @@ fun interface RexTestMapBytesTransform {
 
 /** A closure Rust passes to `RexTest.withToken`. Rex calls it on the thread that invokes it. */
 fun interface RexTestWithTokenUse {
-  operator fun invoke(arg0: SharedRef<*>): String
+  operator fun invoke(arg0: SharedRef<rex.test.Token>): String
 }
 
 /** A closure Rust passes to `RexTest.fromClosure`. Rex calls it on the thread that invokes it. */
 fun interface RexTestFromClosureMake {
-  operator fun invoke(): SharedRef<*>?
+  operator fun invoke(): SharedRef<Any>?
 }

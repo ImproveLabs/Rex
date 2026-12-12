@@ -19,7 +19,7 @@ public protocol HandlesSpec: RexModuleSpec {
   func hold(token: SharedRef<Token>?) throws
   func heldToken() throws -> SharedRef<Token>?
   func isHeld(token: SharedRef<Token>) throws -> Bool
-  func withToken(name: String, use: @escaping @Sendable (SharedRef<AnyObject>) throws -> String) throws -> String
+  func withToken(name: String, use: @escaping @Sendable (SharedRef<Token>) throws -> String) throws -> String
   func fromClosure(make: @escaping @Sendable () throws -> SharedRef<AnyObject>?) throws -> String
   func announceToken(name: String) throws
   func nameLater(token: SharedRef<Token>) async throws -> String

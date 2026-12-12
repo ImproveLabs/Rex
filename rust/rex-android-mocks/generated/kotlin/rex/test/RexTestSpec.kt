@@ -191,13 +191,13 @@ abstract class RexTestSpec : Module() {
   abstract fun emitToken(name: String)
 
   @Rex @RexPin(fingerprint = "d476bee3c4eade04", shape = "(P)V")
-  abstract fun hold(value: SharedRef<*>?)
+  abstract fun hold(value: SharedRef<Any>?)
 
   @Rex @RexPin(fingerprint = "fc4e66cd7eb0f9ab", shape = "()P")
-  abstract fun held(): SharedRef<*>?
+  abstract fun held(): SharedRef<Any>?
 
   @Rex @RexPin(fingerprint = "3fd9a5d6cd1003fd", shape = "(P)S")
-  abstract fun describeObject(value: SharedRef<*>): String
+  abstract fun describeObject(value: SharedRef<Any>): String
 
   @Rex @RexPin(fingerprint = "8c5845ef0b64766d", shape = "(I)I")
   abstract fun blockFor(ms: Int): Int
@@ -212,8 +212,10 @@ abstract class RexTestSpec : Module() {
   abstract var currentToken: SharedRef<rex.test.Token>?
 
   @Event @RexPin(fingerprint = "f95dbbfdb16c7da1")
-  val onTick: Event<Tick> = event()
+  val onTick = event<Tick>(onStartObserving = ::onTickObserved, onStopObserving = ::onTickUnobserved)
+  protected open fun onTickObserved() {}
+  protected open fun onTickUnobserved() {}
 
   @Event @RexPin(fingerprint = "89e9c01960f4c582")
-  val onToken: Event<SharedRef<rex.test.Token>> = event()
+  val onToken = event<SharedRef<rex.test.Token>>()
 }

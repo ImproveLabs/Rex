@@ -22,6 +22,8 @@ pub struct Project {
     pub kotlin_package: Option<String>,
     /// The Rex crates this one depends on (by path).
     pub dependencies: Vec<Project>,
+    /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]`.
+    pub output_dirs: BTreeMap<String, String>,
 }
 
 fn metadata(manifest_path: &Path) -> Result<serde_json::Value, String> {
@@ -69,6 +71,12 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
         files: BTreeMap::new(),
         kotlin_package: package["metadata"]["rex"]["kotlin-package"].as_str().map(str::to_string),
         dependencies: Vec::new(),
+        output_dirs: ["kotlin", "swift", "typescript"]
+            .into_iter()
+            .filter_map(|l| {
+                package["metadata"]["rex"][format!("{l}-dir")].as_str().map(|d| (l.to_string(), d.to_string()))
+            })
+            .collect(),
     };
     walk(Path::new(lib), true, &root, &mut project)?;
     if project.kotlin_package.is_none() {
@@ -192,35 +200,67 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
-/// Writes the crate's `generated/` folder, removing files Rex no longer writes; with `check`, writes nothing and
-/// fails naming every file that differs. Returns the files that changed (or would).
+/// Where each language's files go: `generated/<language>`, or the directory `[package.metadata.rex]` names
+/// (`kotlin-dir`, `swift-dir`, `typescript-dir`, relative to the crate), for a build system that needs them inside
+/// its own source folders.
+fn roots(project: &Project) -> Vec<(&'static str, PathBuf)> {
+    ["kotlin", "swift", "typescript"]
+        .into_iter()
+        .map(|language| {
+            let dir = project.output_dirs.get(language).map(|d| project.root.join(d));
+            (language, dir.unwrap_or_else(|| project.root.join("generated").join(language)))
+        })
+        .collect()
+}
+
+/// The file a path of [`files`] is written to.
+fn target(project: &Project, path: &str) -> PathBuf {
+    for (language, root) in roots(project) {
+        if let Some(rest) = path.strip_prefix(&format!("{language}/")) {
+            return root.join(rest);
+        }
+    }
+    project.root.join("generated").join(path)
+}
+
+/// Writes the crate's generated files, removing those Rex wrote before and writes no longer; with `check`, writes
+/// nothing and fails naming every file that differs. Returns the files that changed (or would), relative to the crate.
 pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String> {
     let project = read(manifest_path)?;
     let files = files(&project)?;
-    let directory = project.root.join("generated");
     let mut changed = Vec::new();
+    let mut written = std::collections::BTreeSet::new();
+    let relative = |path: &Path| path.strip_prefix(&project.root).unwrap_or(path).display().to_string();
     for (path, text) in &files {
-        let target = directory.join(path);
+        let target = target(&project, path);
+        written.insert(target.clone());
         if std::fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
-            changed.push(path.clone());
+            changed.push(relative(&target));
             if !check {
                 std::fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
                 std::fs::write(&target, text).map_err(|e| format!("{}: {e}", target.display()))?;
             }
         }
     }
-    for stale in existing(&directory, &directory) {
-        if !files.contains_key(&stale) {
-            changed.push(stale.clone());
+    // Only files Rex wrote are removed: an output directory may be a source folder with other files in it.
+    let mut directories: Vec<PathBuf> = roots(&project).into_iter().map(|(_, root)| root).collect();
+    directories.push(project.root.join("generated"));
+    for directory in directories {
+        for stale in existing(&directory) {
+            if written.contains(&stale) || !is_generated(&stale) {
+                continue;
+            }
+            changed.push(relative(&stale));
             if !check {
-                std::fs::remove_file(directory.join(&stale)).map_err(|e| e.to_string())?;
+                std::fs::remove_file(&stale).map_err(|e| e.to_string())?;
             }
         }
     }
+    changed.sort();
+    changed.dedup();
     if check && !changed.is_empty() {
         return Err(format!(
-            "{} is stale: {}. Run `rex-codegen generate --manifest-path {}`",
-            directory.display(),
+            "generated files are stale: {}. Run `rex-codegen generate --manifest-path {}`",
             changed.join(", "),
             manifest_path.display()
         ));
@@ -228,17 +268,25 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
     Ok(changed)
 }
 
-fn existing(directory: &Path, base: &Path) -> Vec<String> {
+/// Whether Rex wrote `path`: its first line says so.
+fn is_generated(path: &Path) -> bool {
+    if path.file_name().is_some_and(|n| n == ".gitattributes") {
+        return path.parent().is_some_and(|p| p.file_name().is_some_and(|n| n == "generated"));
+    }
+    std::fs::read_to_string(path)
+        .is_ok_and(|text| text.lines().next().is_some_and(|l| l.contains("Generated by Rex from")))
+}
+
+fn existing(directory: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir(directory) else { return out };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            out.extend(existing(&path, base));
-        } else if let Ok(relative) = path.strip_prefix(base) {
-            out.push(relative.display().to_string());
+            out.extend(existing(&path));
+        } else {
+            out.push(path);
         }
     }
-    out.sort();
     out
 }

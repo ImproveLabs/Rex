@@ -27,5 +27,5 @@ abstract class ActivityServicesSpec : Module() {
   abstract fun reactPackage(): String
 
   @Event @RexPin(fingerprint = "83138330236499ec")
-  val onActivityChange: Event<ActivityChange> = event()
+  val onActivityChange = event<ActivityChange>()
 }

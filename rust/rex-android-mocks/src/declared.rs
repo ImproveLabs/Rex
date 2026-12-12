@@ -220,7 +220,14 @@ pub trait RexTest {
     fn on_action(&self, handler: &rex::Closure<(), ()>);
     fn on_ready(&self, handler: &rex::Closure<(), bool>);
     fn press_primitive(&self, code: i32) -> i32;
-    fn primitives(&self, f: &rex::Closure<(i32,), i32>, mix: &rex::Closure<(i32, i64, f32, f64, bool), f64>, action: &rex::Closure<(), ()>, float_of: &rex::Closure<(i64,), f32>, test: &rex::Closure<(f64,), bool>) -> String;
+    fn primitives(
+        &self,
+        f: &rex::Closure<(i32,), i32>,
+        mix: &rex::Closure<(i32, i64, f32, f64, bool), f64>,
+        action: &rex::Closure<(), ()>,
+        float_of: &rex::Closure<(i64,), f32>,
+        test: &rex::Closure<(f64,), bool>,
+    ) -> String;
     fn twice(&self, f: &rex::Closure<(i32,), i32>, x: i32) -> i32;
     fn map_points(&self, points: &[Point], transform: &rex::Closure<(Point,), Point>) -> Vec<Point>;
     fn each(&self, labels: &[String], visit: &rex::Closure<(i32, String), ()>) -> i32;
@@ -236,7 +243,11 @@ pub trait RexTest {
     #[rex(kotlin = "rex.test.Token")]
     fn maybe_token(&self, name: Option<&str>) -> Option<rex::SharedRef>;
     fn token_name(&self, #[rex(kotlin = "rex.test.Token")] token: Option<&rex::SharedRef>) -> String;
-    fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> String;
+    fn with_token(
+        &self,
+        name: &str,
+        #[rex(kotlin = "rex.test.Token")] r#use: &rex::Closure<(rex::SharedRef,), String>,
+    ) -> String;
     fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> String;
     #[rex(name = "emitToken")]
     fn send_token(&self, name: &str);
@@ -250,7 +261,7 @@ pub trait RexTest {
     fn title(&self) -> String;
     #[rex(get, set, kotlin = "rex.test.Token")]
     fn current_token(&self) -> Option<rex::SharedRef>;
-    #[rex(event)]
+    #[rex(event, observed)]
     fn tick(payload: Tick);
     #[rex(event)]
     fn token(#[rex(kotlin = "rex.test.Token")] payload: rex::SharedRef);
@@ -272,4 +283,3 @@ pub trait Uptime {
     fn uptime_millis(&self) -> i64;
     fn length(&self, offset: &Offset) -> f64;
 }
-

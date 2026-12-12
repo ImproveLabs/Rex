@@ -401,7 +401,11 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
   fn attach(&self, #[rex(kotlin = "android.view.Surface", swift = "CAMetalLayer")] target: Option<&rex::SharedRef>);
   ```
 
-  The Spec's parameter is `SharedRef<Surface>?` in Kotlin and `SharedRef<CAMetalLayer>?` in Swift. The positions a
+  The Spec's parameter is `SharedRef<Surface>?` in Kotlin and `SharedRef<CAMetalLayer>?` in Swift. The attribute on a
+  parameter names the class of every `SharedRef` in its type, a closure's arguments and result included
+  (`#[rex(kotlin = "dev.example.Token")] use: &rex::Closure<(rex::SharedRef,), String>` is a
+  `(SharedRef<Token>) -> String`); on the member it names the result's. A `SharedRef` the declaration names no class
+  for is `SharedRef<Any>` in Kotlin and `SharedRef<AnyObject>` in Swift. The positions a
   `SharedRef` may take and the lent-and-given ownership rule are DESIGN.md's, checked at the declaration
   (`REX0220`) instead of by each platform's compiler.
 
@@ -513,7 +517,9 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   reproducible: output depends only on the declarations and the Rex version, never on the host, the clock or
   directory order.
 - Where a build system needs the files elsewhere (a Gradle source set, a SwiftPM target's directory), each language's
-  output directory can be set in `[package.metadata.rex]` of the crate's `Cargo.toml`. The default needs no
+  output directory can be set in `[package.metadata.rex]` of the crate's `Cargo.toml`: `kotlin-dir`, `swift-dir` and
+  `typescript-dir`, relative to the crate (`kotlin-package` names the package of the crate's types; by default the
+  first module's). Only files whose first line says Rex wrote them are removed from those directories. The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
   crate.
 - Generated files are committed so that a checkout builds with no Rust toolchain on the Kotlin or Swift side, and so

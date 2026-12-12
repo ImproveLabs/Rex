@@ -41,8 +41,8 @@ abstract class ChangesSpec : Module() {
   abstract var last: Change?
 
   @Event @RexPin(fingerprint = "b2e64399cff8e0d1")
-  val onChange: Event<Change> = event()
+  val onChange = event<Change>()
 
   @Event @RexPin(fingerprint = "4a83dc0853885ab7")
-  val onPlaced: Event<Placement> = event()
+  val onPlaced = event<Placement>()
 }

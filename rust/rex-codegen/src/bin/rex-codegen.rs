@@ -31,7 +31,7 @@ fn main() {
         match rex_codegen::project::generate(&manifest, command == "check") {
             Ok(changed) => {
                 for path in changed {
-                    println!("wrote generated/{path}");
+                    println!("wrote {path}");
                 }
                 return;
             }

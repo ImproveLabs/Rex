@@ -11,8 +11,6 @@ crate-type = ["cdylib"]
 # Rex from Rust. create-app.sh copies the crates next to the app (rex/rust/).
 rex = { path = "../../../rex/rust/rex" }
 
-[build-dependencies]
-rex-codegen = { path = "../../../rex/rust/rex-codegen" }
 
 [workspace]
 

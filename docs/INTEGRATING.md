@@ -137,8 +137,8 @@ Rex adds nothing to the app's list of modules: Expo's autolinking finds Rex modu
 - **iOS.** Expo's autolinking runs the expo-modules-macros binary to scan Swift sources. Replace
   `node_modules/expo-modules-macros/apple/ExpoModulesMacros` with Rex's build of it (`swift build -c release
   --product ExpoModulesMacrosTool` in `rex/apple`), which reports each `@RexModule` class to the generated
-  `ExpoModulesProvider`. The Rust crate's build script runs `rex-apple-scan` over the same sources to regenerate
-  its API.
+  `ExpoModulesProvider`. Each module's Swift Spec is generated from its Rust declaration
+  (`rex-codegen generate`) and checked in; nothing scans the Swift.
 - **Without Expo.** On Apple, Rex creates each module on first use; Rust needs nothing registered. On Android, call
   `RexHost.start(discoveredExpoModules())` from `Application.onCreate`.
 
@@ -173,15 +173,15 @@ npm install                                                    # or the app's pa
 # expo-modules-core
 patch -p1 -d node_modules/expo-modules-core < rex/android/rex-expo-app/expo-modules-core-59.patch
 patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.0.patch
-# Rex's Apple tools: the macros binary for autolinking, the macro plugin, the scanner
+# Rex's Apple tools: the macros binary for autolinking, the macro plugin
 (cd rex/apple && swift build -c release --product ExpoModulesMacrosTool)
 cp rex/apple/.build/release/ExpoModulesMacrosTool node_modules/expo-modules-macros/apple/ExpoModulesMacros
-(cd rex/rex-apple && swift build -c release --target RexCore && swift build -c release --product rex-apple-scan)
+(cd rex/rex-apple && swift build -c release --target RexCore)
 # native projects
 npx expo prebuild
 # Android: Gradle builds the Rust libraries through the module packages' cargo tasks
 (cd android && ./gradlew :app:assembleRelease)
-# iOS: build the Rust static library (REX_APPLE_SCAN=rex/rex-apple/.build/release/rex-apple-scan), then
+# iOS: build the Rust static library, then
 (cd ios && pod install && xcodebuild -workspace App.xcworkspace -scheme App -configuration Release build)
 ```
 

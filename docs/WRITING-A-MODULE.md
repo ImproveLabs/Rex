@@ -752,6 +752,23 @@ module.attach(Some(&layer))?;                 // lent for the call: Swift retain
 
 ## 12. Generating the platform code
 
+### Constants
+
+```rust
+#[rex::constant(typescript, kotlin, swift)]
+pub const LICENSES: &[&str] = &["MIT", "Apache-2.0"];
+```
+
+Import `LICENSES` from `generated/typescript/constants.gen.ts` in a browser, test or server. Kotlin and Swift
+read the same value from `<Crate>Constants.LICENSES`. Omit a language from the attribute if it does not need
+the value. Doc comments follow the constant into the generated file.
+
+Use literals, arrays, named Rex record literals, references to crate constants or numeric expressions
+with arithmetic, shifts, parentheses, unary minus and casts. Regenerate after editing a constant or one of
+its inputs. `rex-codegen check` reports stale values.
+
+### Running the generator
+
 The Rust declaration is the only source. Rust's caller API is `#[rex::module]`'s expansion of it, in place, with
 nothing checked in; Kotlin, Swift and TypeScript are written by `rex-codegen` into the crate's `generated/` folder,
 which is committed. [REX.md](../REX.md) section 6 says what each file holds and section 7 how the generator runs.

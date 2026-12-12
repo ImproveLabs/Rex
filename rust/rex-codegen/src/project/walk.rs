@@ -11,6 +11,7 @@ pub(super) fn walk(
     root: &Path,
     project: &mut Project,
     conditional: Option<(&syn::Attribute, &str)>,
+    namespace: &str,
 ) -> Result<(), String> {
     let source = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let relative = file.strip_prefix(root).unwrap_or(file).display().to_string();
@@ -34,9 +35,13 @@ pub(super) fn walk(
     for ty in declarations.conditional_types.values_mut() {
         ty.file = Some(conditional.map_or(relative.as_str(), |(_, file)| file).to_string());
     }
+    for entry in &mut declarations.constants {
+        entry.module.insert_str(0, namespace);
+        entry.file = relative.clone();
+    }
     project.type_files.extend(declarations.types.iter().map(|_| relative.clone()));
     project.declarations.extend(declarations);
-    walk_items(&parsed.items, &directory, parent, root, &relative, project, conditional)
+    walk_items(&parsed.items, &directory, parent, root, &relative, project, conditional, namespace)
 }
 
 fn walk_items(
@@ -47,6 +52,7 @@ fn walk_items(
     relative: &str,
     project: &mut Project,
     conditional: Option<(&syn::Attribute, &str)>,
+    namespace: &str,
 ) -> Result<(), String> {
     for item in items {
         let syn::Item::Mod(module) = item else { continue };
@@ -63,14 +69,15 @@ fn walk_items(
         let name = module.ident.unraw().to_string();
         let conditional =
             conditional.or_else(|| rex_decl::conditional_attribute(&module.attrs).map(|attr| (attr, relative)));
+        let namespace = &format!("{namespace}{name}::");
         match &module.content {
             Some((_, items)) => {
                 let subdirectory = explicit.map_or_else(|| directory.join(&name), |path| path_base.join(path));
-                walk_items(items, &subdirectory, &subdirectory, root, relative, project, conditional)?;
+                walk_items(items, &subdirectory, &subdirectory, root, relative, project, conditional, namespace)?;
             }
             None => {
                 if let Some(path) = explicit {
-                    walk(&path_base.join(path), true, root, project, conditional)?;
+                    walk(&path_base.join(path), true, root, project, conditional, namespace)?;
                 } else {
                     let flat = directory.join(format!("{name}.rs"));
                     let nested = directory.join(&name).join("mod.rs");
@@ -82,8 +89,8 @@ fn walk_items(
                                 nested.display()
                             ))
                         }
-                        (true, false) => walk(&flat, false, root, project, conditional)?,
-                        _ => walk(&nested, true, root, project, conditional)?,
+                        (true, false) => walk(&flat, false, root, project, conditional, namespace)?,
+                        _ => walk(&nested, true, root, project, conditional, namespace)?,
                     }
                 }
             }

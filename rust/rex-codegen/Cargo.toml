@@ -11,4 +11,5 @@ publish = false
 serde_json = "1"
 # Reads a crate's source files, to find its declarations.
 syn = { version = "3", features = ["full"] }
+proc-macro2 = "1"
 rex-decl = { path = "../rex-decl" }

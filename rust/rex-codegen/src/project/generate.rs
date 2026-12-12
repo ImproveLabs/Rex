@@ -121,6 +121,14 @@ fn changed_declarations(project: &Project, old: &str, new: &str) -> Vec<String> 
             }
         }
         names.extend(declarations.types.iter().map(|t| t.name()).filter(|n| words.contains(n)).map(str::to_string));
+        names.extend(
+            declarations
+                .constants
+                .iter()
+                .filter(|entry| !entry.languages.is_empty())
+                .map(|entry| entry.item.ident.to_string())
+                .filter(|name| words.contains(name.as_str())),
+        );
     }
     names.dedup();
     names

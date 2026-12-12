@@ -39,9 +39,17 @@ pub const SHARED_PACKAGE: &str = "REX0401";
 pub const STALE: &str = "REX0402";
 pub const PACKAGE: &str = "REX0403";
 pub const OUTPUT_COLLISION: &str = "REX0404";
+pub const CONSTANT_ATTRIBUTE: &str = "REX0112";
+pub const CONSTANT_EXPRESSION: &str = "REX0216";
+pub const CONSTANT_OVERFLOW: &str = "REX0217";
+pub const CONSTANT_REPRESENTATION: &str = "REX0218";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
+    (CONSTANT_ATTRIBUTE, "A public constant lists one or more of typescript, kotlin and swift."),
+    (CONSTANT_EXPRESSION, "A constant uses an unsupported value, reference or expression."),
+    (CONSTANT_OVERFLOW, "A numeric constant overflows its Rust type or uses invalid arithmetic."),
+    (CONSTANT_REPRESENTATION, "An output language cannot represent the constant exactly."),
     (SYNTAX, "The source is not Rust that parses."),
     (MODULE_SHAPE, "A module trait is not generic, has no supertraits, and declares methods only."),
     (

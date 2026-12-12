@@ -44,7 +44,7 @@ pub use executor::{block_on, poll_once};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
 pub use rex_buffer;
 /// A module declared as a Rust trait (`rex-macros`).
-pub use rex_macros::{module, Enum, Record, Union};
+pub use rex_macros::{constant, module, Enum, Record, Union};
 pub use wire::Wire;
 
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]

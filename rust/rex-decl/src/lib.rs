@@ -7,6 +7,7 @@
 pub mod canonical;
 pub mod codes;
 mod conditional;
+mod constants;
 mod declarations;
 mod diagnostic;
 mod error_codes;
@@ -21,6 +22,7 @@ mod types;
 
 pub(crate) use conditional::conditional_contains;
 pub use conditional::{conditional, conditional_attribute, test_only};
+pub use constants::{constant_languages, Constant, ConstantLanguage};
 pub use declarations::{ConditionalType, Declarations, TypeImports};
 pub use diagnostic::{Diagnostic, Result};
 pub use error_codes::{read_error_codes, ErrorCode, ErrorCodesDecl};

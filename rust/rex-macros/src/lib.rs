@@ -13,6 +13,11 @@ mod written_out;
 use proc_macro::TokenStream;
 
 #[proc_macro_attribute]
+pub fn constant(args: TokenStream, item: TokenStream) -> TokenStream {
+    entry::constant(args, item)
+}
+
+#[proc_macro_attribute]
 pub fn module(args: TokenStream, item: TokenStream) -> TokenStream {
     entry::attribute(args, item)
 }

@@ -12,6 +12,8 @@ pub struct Declarations {
     /// Doc comments by [`docs_of`](crate::docs_of)'s keys.
     pub docs: BTreeMap<String, String>,
     pub modules: Vec<ModuleDecl>,
+    pub constants: Vec<crate::Constant>,
+    pub record_fields: BTreeMap<String, Vec<syn::Field>>,
     pub rust_modules: Vec<RustModuleDecl>,
     pub rust_module_imports: BTreeMap<String, TypeImports>,
     pub union_tags: BTreeMap<String, UnionTag>,
@@ -34,6 +36,8 @@ impl Declarations {
         self.types.extend(other.types);
         self.docs.extend(other.docs);
         self.modules.extend(other.modules);
+        self.constants.extend(other.constants);
+        self.record_fields.extend(other.record_fields);
         self.rust_modules.extend(other.rust_modules);
         self.rust_module_imports.extend(other.rust_module_imports);
         self.union_tags.extend(other.union_tags);

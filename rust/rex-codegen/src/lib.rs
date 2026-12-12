@@ -3,6 +3,7 @@
 //! module's TypeScript, the registration files that list the crate's modules, and `rex.json`, the model for tools. [`project`] reads the crate the way
 //! `cargo metadata` describes it and writes or checks the files; `rex-decl` parses the declarations, as the macros do.
 
+mod constants;
 mod error;
 pub mod project;
 mod rex_json;

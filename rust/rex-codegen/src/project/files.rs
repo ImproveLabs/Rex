@@ -167,6 +167,16 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             out.insert("swift/Types.swift".to_string(), own_header(types.swift(apple)?));
         }
     }
+    for (path, text) in crate::constants::files(&own, &project.name, &kotlin_package, &header)? {
+        if out.insert(path.clone(), text).is_some() {
+            return Err(coded(
+                rex_decl::codes::OUTPUT_COLLISION,
+                &path,
+                "constants and another declaration would share this output filename",
+                "rename the declaration that shares the constants filename",
+            ));
+        }
+    }
     Ok(out)
 }
 

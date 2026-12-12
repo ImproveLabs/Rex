@@ -3,6 +3,18 @@ use crate::module;
 use crate::written_out::written_out;
 use proc_macro::TokenStream;
 
+pub(super) fn constant(args: TokenStream, item: TokenStream) -> TokenStream {
+    let check = || -> syn::Result<()> {
+        let declaration = syn::parse(item.clone())?;
+        let args = rex_decl::read_args(args.into()).map_err(|error| error.to_syn())?;
+        rex_decl::constant_languages(&declaration, &args).map_err(|error| error.to_syn())?;
+        Ok(())
+    };
+    match check() {
+        Ok(()) => item,
+        Err(error) => error.to_compile_error().into(),
+    }
+}
 pub(super) fn attribute(args: TokenStream, item: TokenStream) -> TokenStream {
     match expand(args.into(), item.into()) {
         Ok(tokens) => tokens.into(),

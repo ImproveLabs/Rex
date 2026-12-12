@@ -395,6 +395,23 @@ Every type that crosses implements `rex::Wire`, either built in or by a derive. 
 - **Aliases and generics.** A signature names its types directly: a type alias, a generic parameter or a type from a
   crate that is not a Rex crate is an error at the declaration (`REX0202`).
 
+#### Constants
+
+A public Rust constant can also be read from generated source. List the languages that need the value.
+
+```rust
+/// The longest name, in characters.
+#[rex::constant(typescript, kotlin, swift)]
+pub const NAME_LENGTH: u32 = 48;
+```
+
+Rex writes `constants.gen.ts`, or a `<Crate>Constants` object in Kotlin and enum in Swift. TypeScript keeps the
+Rust name and imports nothing. Values can be fixed-width numbers, booleans, strings, arrays, slices and
+named Rex record literals. The generator evaluates literals, crate constant references, arithmetic, shifts,
+parentheses, unary minus and numeric casts. It reports unsupported expressions, invalid arithmetic, and
+values the destination cannot represent exactly. TypeScript emits integers above 2^53 in magnitude as
+`bigint` literals. Constants are checked for output drift independently of module fingerprints.
+
 ### 5.5 Closures
 
 ```rust
@@ -771,6 +788,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0109` | macro | a declared type's shape: a record is a struct with named fields, an enum's variants are units |
 | `REX0110` | macro, generator | a Rust-implemented module must be an inherent impl of a concrete named type |
 | `REX0111` | macro, generator | a Rust export must be a synchronous, safe associated function with named parameters and concrete types |
+| `REX0112` | macro, generator | a constant export must be public, unconditional and list one or more of TypeScript, Kotlin and Swift |
 | `REX0201` | macro | a type with no Kotlin, Swift or JavaScript form |
 | `REX0202` | macro, generator | an unknown type: a path Rex does not know, or a name no Rex crate declares |
 | `REX0203` | macro | borrowing: a parameter is borrowed (`&str`, `&[T]`, `&T`), anything else owned |
@@ -785,6 +803,9 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0213` | generator | a tagged case must have named fields or one record payload, with no field named after the tag |
 | `REX0214` | macro, generator | a declared error must be a unit variant with its own non-empty code, and each fallible export must name a declared error enum |
 | `REX0215` | generator | a union reaches JavaScript through both a Rust implementation and a Kotlin or Swift implementation |
+| `REX0216` | generator | an unsupported constant expression, type or reference |
+| `REX0217` | generator | constant arithmetic is invalid or overflows its Rust type |
+| `REX0218` | generator | a constant cannot be exported exactly to a requested language |
 | `REX0220` | macro | a `rex::SharedRef` inside another type, or in an async closure |
 | `REX0301` | generator | a shared output name, or a type reference with more than one candidate crate |
 | `REX0302` | macro | two members that would share a generated name |

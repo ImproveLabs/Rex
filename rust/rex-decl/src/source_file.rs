@@ -56,6 +56,7 @@ fn read_items(
     prefix: &str,
 ) -> Result<()> {
     let imports = type_imports(items);
+    let constant_imports = crate::constants::constant_imports(items);
     for input in items.iter().filter_map(type_input) {
         let gate = parent.or_else(|| input.attrs.iter().find(|attr| attr.path().is_ident("cfg")));
         if let Some(gate) = gate.filter(|_| {
@@ -69,6 +70,9 @@ fn read_items(
             continue;
         }
         if let Some(ty) = read_type_input(&input)? {
+            if let syn::Data::Struct(data) = &input.data {
+                out.record_fields.insert(ty.name().to_string(), data.fields.iter().cloned().collect());
+            }
             if matches!(ty, RustType::Union { .. }) {
                 out.union_tags.insert(ty.name().to_string(), read_union_tag(&input)?);
             }
@@ -86,6 +90,51 @@ fn read_items(
     out.docs.extend(docs_of(items));
     for item in items {
         match item {
+            syn::Item::Const(item) => {
+                use crate::constants::is_constant_attribute;
+                use syn::spanned::Spanned;
+                let exports: Vec<_> = item.attrs.iter().filter(|attr| is_constant_attribute(&attr.meta)).collect();
+                let hidden = parent.or_else(|| conditional_attribute(&item.attrs));
+                if let Some(gate) =
+                    conditional_contains(&item.attrs, is_constant_attribute).or(hidden.filter(|_| !exports.is_empty()))
+                {
+                    return Err(crate::Diagnostic::new(
+                        crate::codes::CONSTANT_ATTRIBUTE,
+                        gate.span(),
+                        "constant exports must be unconditional",
+                    )
+                    .within(item.ident.to_string())
+                    .help("declare the constant and its export without a cfg gate"));
+                }
+                if hidden.is_some() {
+                    continue;
+                }
+                let languages = if let Some(attr) = exports.first() {
+                    if exports.len() != 1 {
+                        return Err(crate::Diagnostic::new(
+                            crate::codes::CONSTANT_ATTRIBUTE,
+                            attr.span(),
+                            "duplicate constant export",
+                        )
+                        .within(item.ident.to_string())
+                        .help("list the languages in one #[rex::constant(...)] attribute"));
+                    }
+                    let args = match &attr.meta {
+                        syn::Meta::List(list) => read_args(list.tokens.clone())?,
+                        _ => Vec::new(),
+                    };
+                    crate::constant_languages(item, &args)?
+                } else {
+                    Vec::new()
+                };
+                out.constants.push(crate::Constant {
+                    item: item.clone(),
+                    languages,
+                    module: prefix.to_string(),
+                    file: String::new(),
+                    imports: constant_imports.clone(),
+                });
+            }
             syn::Item::Trait(item) => {
                 if let Some(attr) = conditional_contains(&item.attrs, is_module_attribute) {
                     return Err(conditional(attr).within(item.ident.to_string()));

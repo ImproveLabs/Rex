@@ -161,7 +161,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Proje
             .collect(),
     };
     match lib {
-        Some(lib) => walk(Path::new(lib), true, &root, &mut project, None)?,
+        Some(lib) => walk(Path::new(lib), true, &root, &mut project, None, "")?,
         None if root_project => {
             return Err(coded(
                 PACKAGE,

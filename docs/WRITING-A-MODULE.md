@@ -1004,12 +1004,27 @@ fn titles() {
   Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
   whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
   as `rust/rex-apple-mocks` and `rust/rex-android-mocks` do.
-- **Buffers on Apple.** A mock build allocates, shares, views and frees `RexBuffer`s itself, with the same rules as
-  the real blocks (64-aligned zeroed memory, a reference count, `close()`, the recorded layout and its drift), and a
-  `rex::apple::RexBuf` frees its bytes with libc `free` on drop: a test needs no `libc::free` or `forget`. A mock can
-  hand a test's buffer to the code under test and read what it wrote through a view.
-- On the Android backend `RexBuffer::allocate` needs a host: a test against Kotlin mocks there (`mock`, or `jvm` and
-  `mock`) cannot make one.
+- **Buffers.** A mock build, on either backend, allocates, shares, views and frees `RexBuffer`s itself, with the
+  same rules as the real ones (64-aligned zeroed memory, a reference count, `close()`, the recorded layout and its
+  drift): `RexBuffer::allocate(len)` needs no host or Kotlin there, `holders()` counts the references and
+  `RexBuffer::live_blocks()` the blocks alive, to check a test freed what it made. A mock hands out a buffer it keeps
+  and takes the ones it is given as the module would, and a view's error converts to `rex::Error`, so a mock member
+  writes `buffer.view::<Frame>()?`:
+
+  ```rust
+  impl RexBuffersMock for Buffers {
+      fn frame(&self) -> rex::Result<rex::RexBuffer> {
+          Ok(self.frame.clone())                     // the caller holds its own reference
+      }
+      fn touch(&self, buffer: &rex::RexBuffer, offset: i32, value: i32) -> rex::Result<rex::RexBuffer> {
+          buffer.view::<Frame>()?.seq().set((value + offset) as u32);
+          Ok(buffer.clone())
+      }
+  }
+  ```
+
+  On Apple a `rex::apple::RexBuf` frees its bytes with libc `free` on drop: a test needs no `libc::free` or
+  `forget`. A test without the `mock` feature on the Apple backend links RexCoreC for its buffers.
 
 ## 14. Calling from Bun or Node
 

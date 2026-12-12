@@ -42,6 +42,9 @@ pub use apple::{AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure,
 /// modules wherever Kotlin can't run (the Apple backend).
 #[cfg(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm"))))]
 pub mod mock;
+/// Buffer blocks in Rust, for a mock build on either backend.
+#[cfg(feature = "mock")]
+mod mock_blocks;
 
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 pub mod android;
@@ -290,6 +293,14 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// A view that failed (`ERR_REX_BUFFER_CLOSED`, `ERR_REX_LAYOUT_DRIFT`, ...) as a member's error, so code that returns
+/// `rex::Result`, a mock's member among it, makes a view with `?`.
+impl From<rex_buffer::Error> for Error {
+    fn from(error: rex_buffer::Error) -> Error {
+        Error::new(error.code, error.message)
+    }
+}
 
 pub type Result<T> = std::result::Result<T, Error>;
 

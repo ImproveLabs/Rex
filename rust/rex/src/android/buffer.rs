@@ -21,7 +21,8 @@ use crate::{Error, Result};
 /// Rust's handle on a Kotlin `RexBuffer`. `Clone` takes another global reference; `Drop` lets go of
 /// one. Sendable and shareable: a global reference is valid on every thread.
 pub struct RexBuffer {
-    api: &'static rex_api,
+    /// Frees a layout text the table hands back (librex-core's `string_free`).
+    free_string: unsafe extern "C" fn(*mut c_char),
     buffers: &'static rex_buffer_api,
     raw: rex_buffer_ref,
 }
@@ -47,11 +48,43 @@ pub(crate) fn buffers(api: &'static rex_api) -> Result<&'static rex_buffer_api> 
 
 impl RexBuffer {
     /// A new zeroed buffer of `len` bytes, allocated by Kotlin (`ByteBuffer.allocateDirect`), on the process's host
-    /// (`rex::android::init`).
+    /// (`rex::android::init`). Under mocks, a block of Rust's own (64-aligned), with no host: a mock hands it out and
+    /// takes it as the module would.
     pub fn allocate(len: usize) -> Result<RexBuffer> {
-        Self::allocate_in(&super::host()?, len)
+        #[cfg(feature = "mock")]
+        return Self::allocate_mock(len);
+        #[cfg(not(feature = "mock"))]
+        return Self::allocate_in(&super::host()?, len);
     }
 
+    /// Under mocks, [`RexBuffer::allocate`]: the host is not used.
+    #[cfg(feature = "mock")]
+    pub fn allocate_in(_host: &Host, len: usize) -> Result<RexBuffer> {
+        Self::allocate_mock(len)
+    }
+
+    #[cfg(feature = "mock")]
+    fn allocate_mock(len: usize) -> Result<RexBuffer> {
+        let mut raw = rex_buffer_ref { r#ref: std::ptr::null_mut(), data: std::ptr::null_mut(), len: 0 };
+        if unsafe { (mock_table::TABLE.allocate)(len as i64, &mut raw, std::ptr::null_mut()) } != 0 {
+            return Err(Error::new("ERR_REX_OUT_OF_MEMORY", format!("no memory for a RexBuffer of {len} bytes")));
+        }
+        Ok(RexBuffer { free_string: mock_table::free_string, buffers: &mock_table::TABLE, raw })
+    }
+
+    /// How many references hold the block, this one included: under mocks, where Rust owns every reference.
+    #[cfg(feature = "mock")]
+    pub fn holders(&self) -> u32 {
+        unsafe { crate::mock_blocks::rex_buffer_holders(self.raw.r#ref) }
+    }
+
+    /// How many blocks are alive in the process: under mocks, to check that a test freed what it allocated.
+    #[cfg(feature = "mock")]
+    pub fn live_blocks() -> i64 {
+        unsafe { crate::mock_blocks::rex_buffer_live_blocks() }
+    }
+
+    #[cfg(not(feature = "mock"))]
     pub fn allocate_in(host: &Host, len: usize) -> Result<RexBuffer> {
         let buffers = buffers(host.api)?;
         let mut raw = rex_buffer_ref { r#ref: std::ptr::null_mut(), data: std::ptr::null_mut(), len: 0 };
@@ -59,7 +92,7 @@ impl RexBuffer {
         if unsafe { (buffers.allocate)(len as i64, &mut raw, &mut error) } != 0 {
             return Err(unsafe { Error::take(host.api, error) });
         }
-        Ok(RexBuffer { api: host.api, buffers, raw })
+        Ok(RexBuffer { free_string: host.api.string_free, buffers, raw })
     }
 
     /// Takes hold of a `RexBuffer` object Kotlin handed to a JNI function (a local or global
@@ -74,14 +107,14 @@ impl RexBuffer {
         if (buffers.adopt)(object, &mut raw, &mut error) != 0 {
             return Err(Error::take(host.api, error));
         }
-        Ok(RexBuffer { api: host.api, buffers, raw })
+        Ok(RexBuffer { free_string: host.api.string_free, buffers, raw })
     }
 
     /// Wraps the owning reference a call result carried (shape code `X`).
     pub(crate) fn from_result(api: &'static rex_api, raw: rex_buffer_ref) -> Result<RexBuffer> {
         let buffers = buffers(api);
         match buffers {
-            Ok(buffers) => Ok(RexBuffer { api, buffers, raw }),
+            Ok(buffers) => Ok(RexBuffer { free_string: api.string_free, buffers, raw }),
             Err(error) => Err(error),
         }
     }
@@ -118,14 +151,14 @@ impl crate::Decode for RexBuffer {
         if unsafe { (buffers.adopt)(handle, &mut raw, &mut error) } != 0 {
             return Err(unsafe { Error::take(api, error) });
         }
-        Ok(RexBuffer { api, buffers, raw })
+        Ok(RexBuffer { free_string: api.string_free, buffers, raw })
     }
 }
 
 impl Clone for RexBuffer {
     fn clone(&self) -> Self {
         let r#ref = unsafe { (self.buffers.retain)(self.raw.r#ref) };
-        RexBuffer { api: self.api, buffers: self.buffers, raw: rex_buffer_ref { r#ref, ..self.raw } }
+        RexBuffer { free_string: self.free_string, buffers: self.buffers, raw: rex_buffer_ref { r#ref, ..self.raw } }
     }
 }
 
@@ -165,7 +198,7 @@ unsafe impl Region for RexBuffer {
                     String::new()
                 } else {
                     let other = unsafe { CStr::from_ptr(recorded) }.to_string_lossy().into_owned();
-                    unsafe { (self.api.string_free)(recorded) };
+                    unsafe { (self.free_string)(recorded) };
                     other
                 };
                 Recorded::Other(other)
@@ -193,4 +226,84 @@ unsafe impl Region for RexBuffer {
     fn other_side(&self) -> &'static str {
         "the Kotlin side"
     }
+}
+
+/// Under mocks no JVM runs, so no Kotlin `RexBuffer` exists: a buffer is a block of Rust's own
+/// (`crate::mock_blocks`, the blocks of the Apple mock build), reached through a buffer table of the same shape as
+/// librex-core's, so every other method works as it does against Kotlin.
+#[cfg(feature = "mock")]
+mod mock_table {
+    use super::*;
+    use crate::android::sys::rex_error;
+    use crate::mock_blocks as blocks;
+
+    unsafe extern "C" fn allocate(len: i64, out: *mut rex_buffer_ref, _: *mut *mut rex_error) -> i32 {
+        let block = blocks::rex_buffer_new(len as usize);
+        if block.is_null() {
+            return 1;
+        }
+        *out = rex_buffer_ref { r#ref: block, data: blocks::rex_buffer_data(block), len };
+        0
+    }
+
+    /// There is no Kotlin object to adopt under mocks.
+    unsafe extern "C" fn adopt(_: *mut c_void, _: *mut rex_buffer_ref, _: *mut *mut rex_error) -> i32 {
+        1
+    }
+
+    unsafe extern "C" fn retain(block: *mut c_void) -> *mut c_void {
+        blocks::rex_buffer_retain(block);
+        block
+    }
+
+    unsafe extern "C" fn release(block: *mut c_void) {
+        blocks::rex_buffer_release(block)
+    }
+
+    unsafe extern "C" fn close(block: *mut c_void) {
+        blocks::rex_buffer_close(block)
+    }
+
+    unsafe extern "C" fn is_closed(block: *mut c_void) -> i32 {
+        blocks::rex_buffer_is_closed(block) as i32
+    }
+
+    /// librex-core's answers: 0 the same layout, 1 closed, 2 another, which `*recorded` holds for [`free_string`].
+    unsafe extern "C" fn record_layout(block: *mut c_void, text: *const c_char, recorded: *mut *mut c_char) -> i32 {
+        let text = CStr::from_ptr(text).to_bytes();
+        let mut theirs: *const c_char = std::ptr::null();
+        match blocks::rex_buffer_record_layout(block, text.as_ptr() as *const c_char, text.len(), &mut theirs) {
+            0 => 0,
+            1 => {
+                *recorded = CString::from(CStr::from_ptr(theirs)).into_raw();
+                2
+            }
+            _ => 1,
+        }
+    }
+
+    /// No remembered key: every view compares the layout text, which a test can afford.
+    unsafe extern "C" fn layout_known(_: *mut c_void, _: i64) -> i32 {
+        2
+    }
+
+    unsafe extern "C" fn layout_remember(_: *mut c_void, _: i64) {}
+
+    pub(super) unsafe extern "C" fn free_string(text: *mut c_char) {
+        drop(CString::from_raw(text))
+    }
+
+    pub(super) static TABLE: rex_buffer_api = rex_buffer_api {
+        version: REX_BUFFER_API_VERSION,
+        size: std::mem::size_of::<rex_buffer_api>() as u32,
+        allocate,
+        adopt,
+        retain,
+        release,
+        close,
+        is_closed,
+        record_layout,
+        layout_known,
+        layout_remember,
+    };
 }

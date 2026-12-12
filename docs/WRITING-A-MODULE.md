@@ -1,66 +1,102 @@
 # Writing a Rex module
 
-This walks through one module from its Swift and Kotlin source to calls from Rust and from Bun or Node. A Rex module
-is an Expo Modules 2.0 module with one more caller, so everything Expo's documentation says about `@ExpoModule`,
-`@JS`, `@Event`, records and enums still holds. This page covers what Rex adds.
+This walks through one module from its Rust declaration to its Swift and Kotlin implementations and to calls from
+Rust and from Bun or Node. A Rex module is an Expo Modules 2.0 module with one more caller, so everything Expo's
+documentation says about `@ExpoModule`, `@JS`, records and enums still holds. This page covers what Rex adds; the
+design is in [REX.md](../REX.md).
 
 ## 1. A Swift module
 
-Depend on the `RexCore` product of the `rex-apple` package and import it. `RexCore` declares the macros; with
-expo-modules-core in the build it also re-exports ExpoModulesCore, and without it it supplies the few Expo types a
-module uses (`Exception`, `CodedError`, `@Event`), so one source builds both ways.
+A module is declared once, in Rust: a trait with `#[rex::module]`, and its records and enums beside it.
+
+```rust
+#[derive(Debug, Clone, PartialEq, Default, rex::Record)]
+pub struct ClipItem {
+    pub text: String,
+    pub tags: Vec<String>,
+    pub score: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, rex::Enum)]
+pub enum ClipFormat {
+    Plain,
+    Rich,
+}
+
+#[rex::module(swift = "Clipboard")]
+pub trait Clipboard {
+    fn read(&self) -> Option<String>;
+    fn write(&self, text: &str);
+    fn format(&self, text: &str) -> ClipFormat;
+    fn round_trip(&self, item: &ClipItem) -> ClipItem;
+    #[rex(get)]
+    fn ready(&self) -> bool;
+}
+```
+
+`rex-codegen generate --manifest-path <crate>/Cargo.toml` writes, into the Swift target named by the crate's
+`[package.metadata.rex] swift-dir`, one `<Module>Spec.swift` per module and one `Types.swift` for the records and
+enums. Those files are checked in; `rex-codegen check` fails when one is stale. A crate has one `swift-dir`, so
+modules that live in different Swift targets are declared in different crates.
+
+The generated Spec is a protocol carrying `@RexSpec`:
+
+```swift
+// ClipboardSpec.swift, generated
+@RexSpec(name: "Clipboard", implementation: Clipboard.self, fingerprints: [...], events: [], observed: [], rustOnly: [])
+nonisolated public protocol ClipboardSpec: RexModuleSpec {
+  func read() throws -> String?
+  func write(text: String) throws
+  func format(text: String) throws -> ClipFormat
+  func roundTrip(item: ClipItem) throws -> ClipItem
+  var ready: Bool { get }
+}
+```
+
+The module is the class that implements it. Depend on the `RexCore` product of the `rex-apple` package and import
+it:
 
 ```swift
 import RexCore
 import Synchronization
 
-@RexRecord
-public struct ClipItem {
-  var text: String = ""
-  var tags: [String] = []
-  var score: Double? = nil
-}
-
-public enum ClipFormat: String, Sendable, RexEnum {
-  case plain
-  case rich = "rich-text"
-}
-
 @RexModule
-public final class Clipboard {
+public final class Clipboard: ClipboardSpec {
   private let text = Mutex<String?>(nil)
 
-  @Rex func read() -> String? { text.withLock { $0 } }
+  public func read() -> String? { text.withLock { $0 } }
 
-  @Rex func write(text value: String) {
+  public func write(text value: String) {
     text.withLock { $0 = value }
   }
 
-  @Rex func format(of value: String) -> ClipFormat {
+  public func format(text value: String) -> ClipFormat {
     value.hasPrefix("<") ? .rich : .plain
   }
 
-  @Rex func roundTrip(item: ClipItem) -> ClipItem { item }
+  public func roundTrip(item: ClipItem) -> ClipItem { item }
 
-  @Rex var ready: Bool { true }
+  public var ready: Bool { true }
 }
 ```
 
-- A `@Rex` member is called from any thread, concurrently with JavaScript's calls, so the module's state must be
+- `@RexSpec` writes every half of the module from the protocol: the vtable and C thunks Rust calls, the Node-API
+  half under `REX_NODE`, Expo's JavaScript half (Expo's own macro run over the requirements), the emit functions of
+  its events and their listener hooks. `@RexModule` registers the class and exports `rex_apple_<Class>_vtable`.
+- A member is called from any thread, concurrently with JavaScript's calls, so the module's state must be
   thread-safe (`Mutex`, atomics, or an actor behind an async member).
-- Every stored field of a `@RexRecord` needs a type annotation; a field without one is a compile error naming it.
-- `@Rex("name")` renames a member for JavaScript, as `@JS("name")` does. Rust uses the JavaScript name in snake case.
-- `@Rex` properties are read-only from Rust (a setter is a warning).
-- A `@Rex` member cannot be generic, static, or declared inside `#if`: Rust's API is the same in every build. A
-  `@JS` member may sit inside `#if canImport(ExpoModulesCore)`.
+- Every requirement `throws`; an implementation that can't fail leaves `throws` out, as Swift allows. A property is
+  `{ get }` and can't throw.
+- A member or property Rust doesn't declare is not part of the module: a `@RexModule` class without a Spec, a
+  hand-written `@Rex` member and an `@Event` property are compile errors that say to declare it in Rust. A member
+  only JavaScript calls is an Expo `@JS` member on the class (section 3).
+- The class may subclass Expo's `Module`; `@RexModule` then keeps Expo's `definition()` working.
 
-In a module built with `-default-isolation MainActor`, write `nonisolated` on `@Rex` members and on the record and
-enum types, as an Expo module author does.
-
-The module's target may build in Swift 5 language mode (`swiftSettings: [.swiftLanguageMode(.v5)]`); RexCore and the
-macros keep Swift 6 mode in their own package, and the expansions compile and behave the same in either mode
-(`rex-apple/scripts/check-swift5.mjs`). The thread-safety rule above still holds: Swift 5 mode only stops the compiler
-from checking it.
+The Spec is `nonisolated`, so a target built with `-default-isolation MainActor` compiles it unchanged; write
+`nonisolated` on the class's members there, as an Expo module author does. The module's target may build in Swift 5
+language mode (`swiftSettings: [.swiftLanguageMode(.v5)]`); RexCore and the macros keep Swift 6 mode in their own
+package, and the expansions compile and behave the same in either mode (`rex-apple/scripts/check-swift5.mjs`). The
+thread-safety rule above still holds: Swift 5 mode only stops the compiler from checking it.
 
 ## 2. A Kotlin module
 
@@ -127,9 +163,10 @@ The two declarations above produce the same Rust API, because they agree type fo
 | Types | only types that have a Rust form | any Expo type, including `JavaScriptValue` |
 | Threads | callable from any thread | Expo's rules (`JavaScriptActor` on Apple) |
 
-A `@Rex` member that names a JavaScript-only type (`JavaScriptValue`, `JavaScriptObject`, `TypedArray`, `Any`,
-`Promise` as a Swift parameter, shared objects, views) is a compile error with a Fix-It to `@JS`. Both kinds of member
-live on the same instance, so a `@JS` member sees the state `@Rex` members set.
+On Apple the left column is a member the Rust trait declares, which the class implements from its Spec; a
+`@JS` member is written on the `@RexModule` class itself, and Expo's macro expands it there. A member declared
+`#[rex(rust_only)]` (or a module declared `rust_only`) is left out of Expo's half and of Bun and Node: only Rust calls
+it. Both kinds of member live on the same instance, so a `@JS` member sees the state the Spec's members set.
 
 ## 4. Types
 
@@ -209,8 +246,12 @@ Notes:
 Swift `async` (and `async throws`) members and Kotlin `suspend` members, or members returning Expo's `Promise<T>`, are
 async calls from Rust:
 
+```rust
+async fn pick(&self, delay_ms: i64) -> String;   // in the #[rex::module] trait
+```
+
 ```swift
-@Rex func pick(delayMs: Int) async throws -> String {
+public func pick(delayMs: Int) async throws -> String {
   try await Task.sleep(for: .milliseconds(delayMs))
   guard let value = text.withLock({ $0 }) else {
     throw Exception(name: "NothingToPick", description: "Nothing to pick", code: "ERR_NOTHING_TO_PICK")
@@ -245,20 +286,26 @@ that fails (`Closure::try_new_in`) throws its `rex::Error`'s code into Kotlin th
 
 ## 6. Events and their hooks
 
+```rust
+#[rex(event, observed)]
+fn changed(payload: ClipItem);   // in the #[rex::module] trait
+```
+
 ```swift
 @RexModule
-public final class Clipboard {
-  @Event var changed: (ClipItem) -> Void
+public final class Clipboard: ClipboardSpec {
+  public func changedObserved() { /* start watching */ }
+  public func changedUnobserved() { /* stop watching */ }
 
-  public func didStartListening(event: String) { /* start watching */ }
-  public func didStopListening(event: String) { /* stop watching */ }
-
-  @Rex func write(text value: String) {
+  public func write(text value: String) {
     text.withLock { $0 = value }
-    changed(ClipItem(text: value, tags: [], score: nil))
+    changed(ClipItem(text: value, tags: [], score: nil))   // the emit function the Spec gives the class
   }
 }
 ```
+
+On Apple the Spec gives the class one emit function per event, named after it, and, for an `observed` event, the
+hooks `<event>Observed()` and `<event>Unobserved()`, which do nothing until the class implements them.
 
 ```kotlin
 @Event
@@ -342,14 +389,17 @@ only when that name is taken too. A member may share a name with a method of `<M
 A `@Rex` member may take a closure parameter. JavaScript passes a function, as in Expo; Rust passes a Rust closure;
 Kotlin and Swift code may pass a lambda. The module sees one plain closure either way.
 
+```rust
+fn map(&self, items: &[String], transform: &rex::Closure<(String,), String>) -> Vec<String>;
+async fn map_async(&self, text: &str, transform: &rex::AsyncClosure<(String,), String>) -> String;
+```
+
 ```swift
-@Rex func map(_ items: [String], with transform: (String) throws -> String) throws -> [String] {
+public func map(items: [String], transform: @escaping @Sendable (String) throws -> String) throws -> [String] {
   try items.map(transform)
 }
 
-@Rex func store(_ handler: @escaping @Sendable (String) throws -> String) { /* keep it */ }
-
-@Rex func mapAsync(_ text: String, with transform: @Sendable (String) async throws -> String) async throws -> String {
+public func mapAsync(text: String, transform: @escaping @Sendable (String) async throws -> String) async throws -> String {
   try await transform(text)
 }
 ```
@@ -393,13 +443,11 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
   that hands a module a closure for good compiles and runs the same on a Mac against its mock.
 - On Apple, an async closure's future runs on a spawner (`rex::apple::set_spawner`; the default is a thread per
   call). On Android it is polled once inline and then by whichever thread wakes it.
-- A Swift closure parameter that returns a value must be `throws`. Optional closures, closures inside other types,
-  and returned closures are compile errors on both platforms.
-- **Arity.** A closure takes at most 8 arguments on both platforms (`rex::MAX_CLOSURE_ARGUMENTS`), and a Kotlin
-  member at most 8 (Expo's `Trampoline.MAX_ARGUMENTS`); a Swift member has no limit. Past that, pass a record that
-  holds the values. Each limit is a compile error, never a runtime one: the Swift macro (`rex-closure-arity`), the
-  Kotlin compiler plugin (`JS_UNSUPPORTED_FUNCTION_SHAPE`, for `@Rex` and `@JS` alike) and rex-codegen each refuse a
-  wider declaration and say to pass a record.
+- In a Swift Spec a closure parameter is `@escaping @Sendable` and `throws`. Optional closures, closures inside other
+  types, and returned closures are errors in the Rust declaration.
+- **Arity.** A closure takes at most 8 arguments (`rex::MAX_CLOSURE_ARGUMENTS`), and a member at most 8 (Expo's
+  `Trampoline.MAX_ARGUMENTS` on Android; REX0107 in the declaration). Past that, pass a record that holds the values.
+  Each limit is an error when the declaration is read, never a runtime one, and it says to pass a record.
 - **Closures called every frame.** On Android a Kotlin lambda type boxes: `(Int) -> Int` is `Function1<Any?, Any?>` on
   the JVM, so every call allocates its argument and result (32 bytes). Declare the parameter as a `fun interface`
   whose method takes and returns only `Int`, `Long`, `Float`, `Double` and `Boolean` (or returns `Unit`), and Rust's
@@ -427,19 +475,26 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
 
 ## 8. Main-actor members (Apple)
 
-A `@Rex` member may be isolated to `@MainActor`. Other global actors are allowed on async members; `JavaScriptActor`
-is not, and a `@Rex` property cannot be isolated.
+A member declared `#[rex(main_actor)]` is `@MainActor` in the Spec, and the class implements it on the main actor.
+A property cannot be.
+
+```rust
+#[rex(main_actor)]
+async fn set_title(&self, title: &str) -> String;
+#[rex(main_actor)]
+fn peek_title(&self) -> String;
+```
 
 ```swift
 @MainActor private var title = "untitled"
 
-@MainActor @Rex func setTitle(_ title: String) async -> String {
+@MainActor public func setTitle(title: String) async -> String {
   let old = self.title
   self.title = title
   return old
 }
 
-@MainActor @Rex func peekTitle() -> String { title }
+@MainActor public func peekTitle() -> String { title }
 ```
 
 - **Async**: the task starts on the main actor directly, with no job on the global executor first. On macOS 26 and
@@ -461,7 +516,7 @@ block the main thread waiting for it. Dropping it does not stop a call already q
 plain `AsyncCall`s.
 
 Expo's rule for `@JS` members is unchanged: Expo requires a `@MainActor` module function to be async. Under Expo,
-JavaScript calls a sync `@MainActor @Rex` member from its own thread, so it gets a promise that settles after the hop
+JavaScript calls a sync `main_actor` member from its own thread, so it gets a promise that settles after the hop
 to the main actor, as for an async `@MainActor` function.
 
 ## 9. RexBuffer
@@ -496,7 +551,7 @@ rex::rex_buffer::layout! {
   checked in.
 
 ```swift
-@Rex func frame() -> RexBuffer { buffer }       // hand it to Rust once
+public func frame() -> RexBuffer { buffer }     // `fn frame(&self) -> rex::RexBuffer;` in the trait
 let view = try FrameView(buffer)                  // generated
 view.seq = 1
 ```
@@ -630,14 +685,21 @@ module.attach(Some(&back))?; // Kotlin gets a RexSharedRef carrying that Surface
   `java.lang.IllegalArgumentException` before the member runs.
 - **JavaScript.** The same members work from JavaScript, where a `RexSharedRef` is Expo's `SharedRef`.
 
-On Apple, a Swift module declares `SharedRef<T>` for a class `T` in the same places (Expo's `SharedRef`, or without
-Expo the one RexCore declares, with the same `ref` and `init(_:)`):
+On Apple the Rust declaration names the Swift class of each `rex::SharedRef` with `#[rex(swift = "...")]`, on the
+member for its result or on the parameter; the Spec then has `SharedRef<T>` there (Expo's `SharedRef`, or without
+Expo the one RexCore declares, with the same `ref` and `init(_:)`). An unnamed one is `SharedRef<AnyObject>`:
+
+```rust
+fn attach(&self, #[rex(swift = "CAMetalLayer")] target: Option<&rex::SharedRef>);   // Rust lends Swift an object
+#[rex(swift = "CAMetalLayer")]
+fn output(&self) -> rex::SharedRef;                                                  // Swift gives Rust one
+fn on_target(&self, #[rex(swift = "CAMetalLayer")] handler: &rex::Closure<(rex::SharedRef,), ()>);
+```
 
 ```swift
-@Rex func attach(_ target: SharedRef<CAMetalLayer>?) { … }         // Rust lends Swift an object, or nil
-@Rex func output() -> SharedRef<CAMetalLayer> { SharedRef(layer) }  // Swift gives Rust one
-@Rex func onTarget(_ handler: (SharedRef<CAMetalLayer>) throws -> Void) { … } // a closure's argument or result
-@Event var onFrame: (SharedRef<IOSurface>) -> Void                  // an event payload
+public func attach(target: SharedRef<CAMetalLayer>?) { … }
+public func output() -> SharedRef<CAMetalLayer> { SharedRef(layer) }
+public func onTarget(handler: @escaping @Sendable (SharedRef<CAMetalLayer>) throws -> Void) { … }
 ```
 
 ```rust
@@ -650,8 +712,7 @@ module.attach(Some(&layer))?;                 // lent for the call: Swift retain
   releases, on any thread. What Swift returns, Rust owns; what Rust passes, Swift retains if it keeps it. Make one
   from a pointer you have with `SharedRef::from_raw` (retains) or `from_retained` (adopts a +1 reference).
 - **Where.** As on Android (an `async` closure stands for a suspend one). An `async` member, an async property and a
-  `@MainActor` member may return one: Rust adopts the retain Swift gives as the call completes, awaited or not. The
-  macro names the positions that can't (`rex-shared-ref-position`).
+  `@MainActor` member may return one: Rust adopts the retain Swift gives as the call completes, awaited or not.
 - **The wrong class.** An object that is not a `T` fails the call with code `ERR_ARGUMENT_CAST` before the member runs.
   Swift checks the class with `as?`, which can't tell Core Foundation types apart.
 - **With Expo**, `SharedRef` isn't `Sendable` (Expo's `@SharedObject` makes each subclass `@unchecked Sendable`
@@ -669,7 +730,9 @@ module.attach(Some(&layer))?;                 // lent for the call: Swift retain
 `rex-codegen` reads manifests in Expo's `scan-exports` format (schema version 13) with Rex's `rex` blocks, and writes
 one Rust file. Where the manifests come from:
 
-- **Apple**: `rex-apple-scan <source dir>...` prints the manifest of the Swift sources given.
+- **Apple**: none. A Swift module's Rust API comes from its Rust declaration (`#[rex::module]`, section 1), and
+  its Spec from `rex-codegen generate`. `rex-apple-scan <source dir>...` still prints a library's manifest for Bun and
+  Node (section 14).
 - **Android**: with `rexManifest = true`, each Kotlin compilation writes
   `build/generated/expo-modules-v2/rex/<compile task>/rex.json`.
 
@@ -1029,7 +1092,8 @@ fn titles() {
 ## 14. Calling from Bun or Node
 
 On macOS a Swift module library can also be a Node-API add-on. Build the module's target with the `REX_NODE`
-compilation condition and a dependency on the `RexNodeAPI` product, and import it in each module file:
+compilation condition and a dependency on the `RexNodeAPI` product. The generated Specs and `Types.swift` import it
+under `REX_NODE` already; a file of your own that needs it imports it the same way:
 
 ```swift
 // Package.swift
@@ -1050,7 +1114,7 @@ import RexNodeAPI
 #endif
 ```
 
-`@RexModule` then also generates one Node-API function per `@Rex` member. Write the manifest beside the dynamic
+`@RexSpec` then also generates one Node-API function per member (`rust_only` ones aside). Write the manifest beside the dynamic
 library (`rex-apple-scan Sources/ClipboardModules > libClipboardModules.rex.json`) and load it:
 
 ```ts
@@ -1066,7 +1130,8 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 - An async member takes an optional trailing `{ signal }`; aborting rejects at once and cancels the Swift task.
 - The manifest feeds the drift check, which names a member that changed. `rex-node-types` writes TypeScript types
   and a loader that embeds the signatures instead.
-- Members that take closures or `RexBuffer`s throw `ERR_REX_NOT_ON_NODE` on this path.
+- Members that take closures, `RexBuffer`s or `SharedRef`s throw `ERR_REX_NOT_ON_NODE` on this path, and a setter
+  isn't there.
 
 ## 15. Reserved names
 

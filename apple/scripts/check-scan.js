@@ -5,7 +5,7 @@
 // would. `getScannerBinaryPath()` must return the binary for this machine: `apple/ExpoModulesMacros`
 // on macOS, and the one in the installed `@expo/modules-macros-<platform>-<arch>` package on Windows
 // and Linux. `scanPackages` must then report a module, `expandMacros` must expand it, and
-// `scanExports` must report the surface in `check-scan-exports.json` for `EXPORTS_FIXTURE`, the same
+// `scanExports` must report the surface in `generated/check-scan-exports.json` for `EXPORTS_FIXTURE`, the same
 // on every platform. The macOS, Windows and Linux workflows run it with the binaries they build, and
 // the Publish workflow with the release binaries before it publishes them.
 //
@@ -15,7 +15,7 @@
 // With `--binary`, runs every check against the given executable (for example
 // `.build/debug/ExpoModulesMacrosTool`) instead of checking `getScannerBinaryPath()`.
 // With `--update`, it only scans `EXPORTS_FIXTURE` with the given binary and writes the result to
-// `check-scan-exports.json`.
+// `generated/check-scan-exports.json`.
 
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -37,7 +37,7 @@ if (
 const updateBinaryPath = flag === '--update' ? flagValue : undefined;
 const overrideBinaryPath = flag === '--binary' ? path.resolve(flagValue) : undefined;
 
-const expectedExportsPath = path.join(__dirname, 'check-scan-exports.json');
+const expectedExportsPath = path.join(__dirname, 'generated', 'check-scan-exports.json');
 
 // Declarations of each kind that `scan-exports` reports, in three files, two of them in a
 // subdirectory. `Types/Models.swift` has CRLF line endings, as a Windows checkout can have, and a

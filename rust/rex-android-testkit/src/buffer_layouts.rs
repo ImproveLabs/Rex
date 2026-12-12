@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn kotlin_views_are_current() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../android/rex-test/src/main/kotlin/rex/test/buffers/RexBufferViews.kt");
+            .join("../../android/rex-test/src/main/kotlin/rex/test/buffers/generated/RexBufferViews.kt");
         let regenerate = std::env::var("REX_REGENERATE").map(|v| !v.is_empty()).unwrap_or(false);
         rex_buffer::codegen::sync_file(&path, &kotlin_views(), !regenerate).unwrap();
     }

@@ -1,9 +1,11 @@
-//! The TypeScript a crate's declarations give JavaScript (REX.md 6.5): `<Module>.ts` for each module JavaScript can
-//! call, with the module's type, its event map and its registry name, and `types.ts` with the records, enums and unions.
+//! The TypeScript a crate's declarations give JavaScript (REX.md 6.5): `<Module>.gen.ts` for each module JavaScript can
+//! call, with the module's type, its event map and its registry name, and `types.gen.ts` with the records, enums and unions.
 //! `rust_only` modules, members and events are left out, and so is a type JavaScript cannot carry (one that reaches a
 //! union JavaScript cannot tell the cases of apart).
 
+use super::rust_exports;
 use crate::project::javascript_ambiguity_of;
+use crate::project::RustExports;
 use crate::rust_types::lower_camel_ident;
 use crate::spec::Crate;
 use crate::RustTypes;
@@ -13,24 +15,43 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 /// Every TypeScript file of the crate, by its path under `typescript/`.
-pub fn files(krate: &Crate<'_>, header: &str, types: &RustTypes) -> BTreeMap<String, String> {
+pub fn files(
+    krate: &Crate<'_>,
+    header: &str,
+    types: &RustTypes,
+    exports: &RustExports<'_>,
+) -> Result<BTreeMap<String, String>, String> {
     let mut out = BTreeMap::new();
     let modules: Vec<&ModuleDecl> = krate.declarations.modules.iter().filter(|m| !m.rust_only).collect();
     for module in &modules {
-        out.insert(format!("{}.ts", module.name), module_file(&krate.header(module), module));
+        out.insert(format!("{}.gen.ts", module.name), module_file(&krate.header(module), module));
     }
-    let carried = carried_types(krate, &modules, types);
+    let mut carried = carried_types(krate, &modules, types);
+    carried.extend(exports.reachable.iter().cloned());
+    let inputs = rust_exports::input_namespace(krate, &carried);
     if !carried.is_empty() {
-        out.insert("types.ts".to_string(), types_file(header, types, &carried));
+        out.insert("types.gen.ts".to_string(), types_file(krate, header, types, &carried, exports, &inputs)?);
     }
-    out
+    for module in &krate.declarations.rust_modules {
+        let path = format!("{}.gen.ts", module.name);
+        if out.contains_key(&path) {
+            return Err(crate::coded(
+                rex_decl::codes::OUTPUT_COLLISION,
+                &path,
+                format!("the Rust module `{}` would overwrite a TypeScript output", module.name),
+                "rename the Rust module's type",
+            ));
+        }
+        out.insert(path, rust_exports::module_file(krate, module, exports, &inputs));
+    }
+    Ok(out)
 }
 
 fn visible(module: &ModuleDecl) -> impl Iterator<Item = &Member> {
     module.members.iter().filter(|m| !m.rust_only)
 }
 
-/// The types `types.ts` declares: the crate's own that JavaScript can carry, and every type those and the modules'
+/// The types `types.gen.ts` declares: the crate's own that JavaScript can carry, and every type those and the modules'
 /// members reach, a dependency's included (TypeScript's types are structural, so a copy is the same type).
 fn carried_types(krate: &Crate<'_>, modules: &[&ModuleDecl], types: &RustTypes) -> BTreeSet<String> {
     let mut pending: Vec<String> = krate
@@ -142,7 +163,7 @@ fn module_file(header: &str, module: &ModuleDecl) -> String {
 
     let mut out = format!("// {header}\n");
     if !used.is_empty() {
-        writeln!(out, "import type {{ {} }} from \"./types\";", used.into_iter().collect::<Vec<_>>().join(", "))
+        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
             .unwrap();
     }
     out.push('\n');
@@ -169,10 +190,10 @@ const UNION_NOTE: &str =
     "JavaScript passes a case as its value: a case with none is its name, a case of one value that\n\
                           value, a case of several an object of them.";
 
-const I64_NOTE: &str = "An `i64` crosses as a JavaScript number: values past 2^53 lose precision.";
+pub(crate) const I64_NOTE: &str = "An `i64` crosses as a JavaScript number: values past 2^53 lose precision.";
 
 /// A TSDoc comment of `doc` and `notes`, or nothing when both are empty.
-fn doc(indent: &str, doc: Option<&str>, notes: &[String]) -> String {
+pub(crate) fn doc(indent: &str, doc: Option<&str>, notes: &[String]) -> String {
     let mut lines: Vec<&str> = doc.map(|d| d.lines().collect()).unwrap_or_default();
     if !lines.is_empty() && !notes.is_empty() {
         lines.push("");
@@ -198,7 +219,7 @@ fn doc(indent: &str, doc: Option<&str>, notes: &[String]) -> String {
 }
 
 /// A parameter's name, with `_` after a word JavaScript reserves.
-fn parameter_name(name: &str) -> String {
+pub(crate) fn parameter_name(name: &str) -> String {
     const RESERVED: &[&str] = &[
         "arguments",
         "await",
@@ -266,6 +287,10 @@ fn scalar(name: &str) -> &'static str {
 
 /// A member's type in TypeScript, recording the declared types it names.
 fn ts(ty: &TypeRef, used: &mut BTreeSet<String>) -> String {
+    ts_type(ty, used, None)
+}
+
+pub(crate) fn ts_type(ty: &TypeRef, used: &mut BTreeSet<String>, inputs: Option<&str>) -> String {
     match ty {
         TypeRef::Scalar(name) => scalar(name).to_string(),
         TypeRef::String | TypeRef::Url => "string".to_string(),
@@ -274,17 +299,17 @@ fn ts(ty: &TypeRef, used: &mut BTreeSet<String>) -> String {
         TypeRef::Unit => "void".to_string(),
         TypeRef::Activity => "number".to_string(),
         TypeRef::Buffer | TypeRef::SharedRef => "object".to_string(),
-        TypeRef::Optional(inner) => format!("{} | null", ts(inner, used)),
-        TypeRef::List(inner) => list(&ts(inner, used)),
-        TypeRef::Map(inner) => format!("Record<string, {}>", ts(inner, used)),
+        TypeRef::Optional(inner) => format!("{} | null", ts_type(inner, used, inputs)),
+        TypeRef::List(inner) => list(&ts_type(inner, used, inputs)),
+        TypeRef::Map(inner) => format!("Record<string, {}>", ts_type(inner, used, inputs)),
         TypeRef::Named(name) => {
-            used.insert(name.clone());
-            name.clone()
+            used.insert(inputs.unwrap_or(name).to_string());
+            inputs.map_or_else(|| name.clone(), |namespace| format!("{namespace}.{name}"))
         }
         TypeRef::Closure { parameters, result, is_async } => {
             let parameters: Vec<String> =
-                parameters.iter().enumerate().map(|(i, p)| format!("arg{i}: {}", ts(p, used))).collect();
-            let result = ts(result, used);
+                parameters.iter().enumerate().map(|(i, p)| format!("arg{i}: {}", ts_type(p, used, inputs))).collect();
+            let result = ts_type(result, used, inputs);
             let result = if *is_async { format!("Promise<{result}>") } else { result };
             format!("({}) => {result}", parameters.join(", "))
         }
@@ -300,7 +325,7 @@ fn list(element: &str) -> String {
 }
 
 /// A field's type in TypeScript.
-fn shape(shape: &Shape, in_union: bool) -> String {
+pub(crate) fn shape(shape: &Shape, in_union: bool) -> String {
     match shape {
         Shape::Scalar(name) => scalar(name).to_string(),
         Shape::String | Shape::Url => "string".to_string(),
@@ -316,7 +341,7 @@ fn shape(shape: &Shape, in_union: bool) -> String {
     }
 }
 
-fn i64_shape(shape: &Shape) -> bool {
+pub(crate) fn i64_shape(shape: &Shape) -> bool {
     match shape {
         Shape::Scalar("i64") => true,
         Shape::Optional(inner) | Shape::Array(inner) | Shape::Dictionary(inner) => i64_shape(inner),
@@ -324,7 +349,14 @@ fn i64_shape(shape: &Shape) -> bool {
     }
 }
 
-fn types_file(header: &str, types: &RustTypes, carried: &BTreeSet<String>) -> String {
+fn types_file(
+    krate: &Crate<'_>,
+    header: &str,
+    types: &RustTypes,
+    carried: &BTreeSet<String>,
+    exports: &RustExports<'_>,
+    inputs: &str,
+) -> Result<String, String> {
     let mut out = format!("// {header}\n");
     for ty in types.types.iter().filter(|t| carried.contains(t.name())) {
         let name = ty.name();
@@ -354,6 +386,10 @@ fn types_file(header: &str, types: &RustTypes, carried: &BTreeSet<String>) -> St
                 }
             }
             RustType::Union { cases, .. } => {
+                if exports.reachable.contains(name) {
+                    rust_exports::tagged_union(&mut out, krate, types, name, cases, false)?;
+                    continue;
+                }
                 out.push_str(&doc("", types.doc(name), &[UNION_NOTE.to_string()]));
                 if cases.is_empty() {
                     writeln!(out, "export type {name} = never;").unwrap();
@@ -377,5 +413,6 @@ fn types_file(header: &str, types: &RustTypes, carried: &BTreeSet<String>) -> St
             }
         }
     }
-    out
+    rust_exports::input_types(&mut out, krate, types, &exports.inputs, inputs)?;
+    Ok(out)
 }

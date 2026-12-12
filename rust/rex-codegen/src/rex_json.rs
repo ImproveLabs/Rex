@@ -6,17 +6,21 @@
 
 use rex_decl::canonical;
 use rex_decl::names::raw_value;
-use rex_decl::{Member, MemberKind, ModuleDecl, Only, RustType, TypeRef};
+use rex_decl::rust_module::{rust_function_text, rust_module_fingerprint};
+use rex_decl::{Member, MemberKind, ModuleDecl, Only, RustModuleDecl, RustType, TypeRef};
 use serde_json::{json, Value};
 
+use crate::project::RustExports;
 use crate::rust_types::lower_camel;
 use crate::spec::{self, Crate};
-use crate::typescript::{reachable_types, type_names};
+use crate::typescript::{reachable_types, shape, ts_type, type_names};
 use crate::RustTypes;
+use std::collections::BTreeSet;
 
 /// The text of `rex.json`.
-pub fn file(krate: &Crate<'_>, header: &str) -> String {
-    let modules: Vec<Value> = krate.declarations.modules.iter().map(|m| module(krate, m)).collect();
+pub fn file(krate: &Crate<'_>, header: &str, exports: &RustExports<'_>) -> Result<String, String> {
+    let mut modules: Vec<Value> = krate.declarations.modules.iter().map(|m| module(krate, m)).collect();
+    modules.extend(krate.declarations.rust_modules.iter().map(|m| rust_module(krate, m, exports)));
     let own_types = &krate.declarations.types;
     let mut pending = own_types.iter().map(|ty| ty.name().to_string()).collect();
     for member in krate.declarations.modules.iter().flat_map(|module| &module.members) {
@@ -25,23 +29,24 @@ pub fn file(krate: &Crate<'_>, header: &str) -> String {
         }
         type_names(&member.returns, &mut pending);
     }
+    pending.extend(exports.reachable.iter().cloned());
     let reached = reachable_types(krate, pending);
     let external = reached.iter().filter(|name| krate.declarations.find(name).is_none());
-    let types: Vec<Value> = own_types
+    let types = own_types
         .iter()
         .chain(external.filter_map(|name| krate.find(name)))
-        .map(|ty| declared_type(krate, ty))
-        .collect();
+        .map(|ty| declared_type(krate, ty, exports))
+        .collect::<Result<Vec<_>, _>>()?;
     let root = json!({ "generated": header, "modules": modules, "package": krate.name, "types": types });
     let mut text = serde_json::to_string_pretty(&root).expect("a JSON value serializes");
     text.push('\n');
-    text
+    Ok(text)
 }
 
-fn declared_type(krate: &Crate<'_>, ty: &RustType) -> Value {
+fn declared_type(krate: &Crate<'_>, ty: &RustType, exports: &RustExports<'_>) -> Result<Value, String> {
     let name = ty.name();
     let layout = canonical::type_text(&TypeRef::Named(name.to_string()), &|n| krate.find(n));
-    match ty {
+    Ok(match ty {
         RustType::Record { fields, .. } => {
             let fields: Vec<_> = fields
                 .iter()
@@ -53,8 +58,79 @@ fn declared_type(krate: &Crate<'_>, ty: &RustType) -> Value {
             let values: Vec<_> = cases.iter().map(|case| raw_value(case)).collect();
             json!({ "kind": "enum", "layout": layout, "name": name, "values": values })
         }
+        RustType::Union { cases, .. } if exports.reachable.contains(name) => {
+            let tag = krate.union_tag(name).expect("every scanned union has a tag");
+            let find = |type_name: &str| krate.find(type_name);
+            let cases = cases
+                .iter()
+                .map(|case| {
+                    let fields = rex_decl::tagged_case_fields(name, case, tag, &find)
+                        .map_err(|error| error.in_file(krate.type_source(name)))?;
+                    let fields: Vec<_> = fields
+                        .iter()
+                        .map(|(field, ty)| json!({ "name": lower_camel(field), "typescriptType": shape(ty, true) }))
+                        .collect();
+                    Ok(json!({ "fields": fields, "value": raw_value(&case.name) }))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            json!({ "cases": cases, "kind": "union", "layout": layout, "name": name, "tag": tag.name })
+        }
         RustType::Union { .. } => json!({ "kind": "union", "layout": layout, "name": name }),
-    }
+    })
+}
+
+fn rust_module(krate: &Crate<'_>, module: &RustModuleDecl, exports: &RustExports<'_>) -> Value {
+    let members: Vec<_> = module
+        .functions
+        .iter()
+        .map(|function| {
+            let text = rust_function_text(function);
+            let errors = exports.errors(&module.name, &function.name);
+            let error_codes: Vec<_> = errors
+                .into_iter()
+                .flat_map(|decl| &decl.variants)
+                .map(|variant| json!({ "code": variant.code, "message": variant.message }))
+                .collect();
+            let parameters: Vec<_> = function
+                .parameters
+                .iter()
+                .map(|parameter| {
+                    json!({
+                        "name": parameter.js_name,
+                        "typescriptType": ts_type(&parameter.ty, &mut BTreeSet::new(), None),
+                    })
+                })
+                .collect();
+            json!({
+                "arity": function.parameters.len(),
+                "async": false,
+                "errorCodes": error_codes,
+                "errorType": errors.map(|decl| &decl.name),
+                "fingerprint": canonical::fingerprint(&text),
+                "javascriptName": function.js_name,
+                "kind": "function",
+                "minArity": function.min_arity(),
+                "name": function.name,
+                "parameters": parameters,
+                "platforms": ["android"],
+                "rustOnly": false,
+                "text": text,
+                "typescriptReturnType": ts_type(&function.returns, &mut BTreeSet::new(), None),
+            })
+        })
+        .collect();
+    json!({
+        "fingerprint": format!("{:016x}", rust_module_fingerprint(module)),
+        "implementation": "rust",
+        "javascriptName": module.js_name,
+        "kotlin": null,
+        "members": members,
+        "name": module.name,
+        "platforms": ["android"],
+        "rustOnly": false,
+        "source": krate.files.get(&module.name),
+        "swift": null,
+    })
 }
 
 fn platforms(android: bool, apple: bool) -> Vec<&'static str> {

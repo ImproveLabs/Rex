@@ -8,7 +8,7 @@ export const rexNodeTypesCommand = defineCommand({
   },
   args: {
     manifest: { type: "positional", required: true, description: "The generated/rex.json manifest from rex-codegen" },
-    out: { type: "string", required: true, description: "The .ts file to write" },
+    out: { type: "string", required: true, description: "The .gen.ts file to write" },
     library: { type: "string", required: true, description: "Where the loader finds the library" },
     relative: {
       type: "string",

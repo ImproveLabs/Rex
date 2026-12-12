@@ -27,9 +27,23 @@ pub struct Project {
 }
 
 impl Project {
+    pub(super) fn output_root(&self, language: &str) -> PathBuf {
+        let Some(directory) = self.output_dirs.get(language) else {
+            return self.root.join("generated").join(language);
+        };
+        let directory = self.root.join(directory);
+        if language == "typescript" || directory.components().any(|part| part.as_os_str() == "generated") {
+            directory
+        } else {
+            directory.join("generated")
+        }
+    }
+
     fn has_declarations(&self) -> bool {
         !self.declarations.types.is_empty()
             || !self.declarations.modules.is_empty()
+            || !self.declarations.rust_modules.is_empty()
+            || !self.declarations.error_codes.is_empty()
             || !self.declarations.conditional_types.is_empty()
     }
 }

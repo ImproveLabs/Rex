@@ -27,7 +27,7 @@ mod activity;
 mod closure;
 pub mod codec;
 
-pub use activity::{ActivityChange, ActivityId};
+pub use activity::{on_activity, ActivityChange, ActivityId};
 pub use closure::{Args, AsyncCallable, BoxFuture, Callable, MAX_CLOSURE_ARGUMENTS};
 pub use codec::{decode_all, Date, Decode, Encode, Reader, Url, Writer};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).

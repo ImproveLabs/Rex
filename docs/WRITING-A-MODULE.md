@@ -567,17 +567,29 @@ class WindowsModule : Module() {
   by value, and a call for a destroyed activity as `Err` with `kind() == ErrorKind::ActivityGone`.
 - A member that needs the activity in front, rather than one named by id, calls `requireCurrentActivity()`: it throws
   `NoActivityException` (`ERR_NO_ACTIVITY`) when there is none, for example in a process that runs only a service.
-- Rust can follow the same lifecycle with no module in between:
+- Rust can follow the same lifecycle with no module in between, with one shape on every backend, so the code needs
+  no `cfg`:
 
 ```rust
-let _activities = rex::android::on_activity(|change| match change {
-    rex::android::ActivityChange::Created(id) => println!("created {}", id.0),
-    rex::android::ActivityChange::Destroyed(id) => println!("destroyed {}", id.0),
+let _activities: rex::Subscription = rex::on_activity(|change| match change {
+    rex::ActivityChange::Created(id) => println!("created {}", id.0),
+    rex::ActivityChange::Destroyed(id) => println!("destroyed {}", id.0),
 })?;
 ```
 
-The activities alive now are reported `Created` first, before `on_activity` returns. If Rex is started after an
-activity exists, call `RexActivities.adopt(activity)` for it.
+The activities alive now are reported `Created` first, before `on_activity` returns; dropping the subscription
+unsubscribes. If Rex is started after an activity exists, call `RexActivities.adopt(activity)` for it. On the Apple
+backend, which has no activities, and under mocks, the listener hears the activities a test reports:
+
+```rust
+let _guard = rex::mock::exclusive(); // or a module's mock(): any guard
+rex::mock::activity(rex::ActivityChange::Created(rex::ActivityId(1)))?;   // the code under test hears it
+rex::mock::activity(rex::ActivityChange::Destroyed(rex::ActivityId(1)))?;
+```
+
+`rex::mock::activity` reports on the calling thread, which must hold the guard, and refuses
+(`ERR_REX_MOCK_ACTIVITY`) a `Created` of an activity alive or a `Destroyed` of one that isn't, which Android never
+sends. When the guard drops, the activities created and the listeners subscribed since are gone.
 
 ## 11. Platform objects (`SharedRef<T>`)
 
@@ -973,6 +985,8 @@ fn titles() {
   module again.
 - `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a module,
   Kotlin or Swift, that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
+- `rex::mock::activity(rex::ActivityChange::Created(id))` reports an activity's lifecycle to `rex::on_activity`'s
+  listeners, as Android would (section 10).
 - **One test at a time, nothing left behind.** `<Module>::mock(fake)` returns a `rex::mock::Mocked` guard: keep it
   for the whole test, `let _mock = Module::mock(fake);` (`let _ = ...` drops it at once, and the compiler warns on a
   bare statement). While it lives the fake answers; dropping it, at the end of the test or when it panics, puts back

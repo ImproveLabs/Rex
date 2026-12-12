@@ -804,8 +804,8 @@ pub struct ActivityWatch {
     module: android_extra::ActivityServices,
     _subscription: Subscription,
     seen: Arc<Mutex<Vec<String>>>,
-    /// The same lifecycle from Rex itself (rex::android::on_activity), with no module's event in between.
-    _lifecycle: rex::android::ActivitySubscription,
+    /// The same lifecycle from Rex itself (rex::on_activity), with no module's event in between.
+    _lifecycle: Subscription,
     lifecycle: Arc<Mutex<Vec<String>>>,
 }
 
@@ -831,7 +831,7 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_watchActivities(
         .expect("subscribe");
     let lifecycle = Arc::new(Mutex::new(Vec::new()));
     let into = lifecycle.clone();
-    let lifecycle_subscription = rex::android::on_activity(move |change| {
+    let lifecycle_subscription = rex::on_activity(move |change| {
         into.lock().unwrap().push(match change {
             rex::android::ActivityChange::Created(id) => format!("{}:created", id.0),
             rex::android::ActivityChange::Destroyed(id) => format!("{}:destroyed", id.0),

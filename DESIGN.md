@@ -191,8 +191,11 @@ jni-rs-style attach and detach cycles on the same threads as Rex calls, on the d
 Expo modules learn about activities through their host. Rex keeps one instance across activities, so per-activity
 state needs the lifecycle itself. `RexActivities` registers Android's lifecycle callbacks once, at application start,
 hands out ids in creation order, and reports each creation and destruction to `librex-core`
-(`RexNatives.nativeActivity`). Kotlin modules use `perActivity`; Rust uses `rex::android::on_activity`, backed by
+(`RexNatives.nativeActivity`). Kotlin modules use `perActivity`; Rust uses `rex::on_activity`, backed on Android by
 `rex_api.activity_subscribe` and `activity_unsubscribe`. A new listener first hears the live activities as created.
+`rex::on_activity` has the same shape on every backend: on Apple and under mocks it follows the activities a test
+reports (`rex::mock::activity`), scoped by the mock guard like a mocked event, so code that keeps per-activity state
+compiles and is tested anywhere.
 
 ### Android: `rex_api` is append-only
 
@@ -338,7 +341,7 @@ class with `as?`, so a Core Foundation `T` (`CVPixelBuffer`, a CF type Swift can
 it after the `RexHost` closed is fine. An object whose resource belongs to an activity (a `SurfaceView`'s `Surface`)
 becomes unusable with it, so a module that hands such objects to Rust also reports their end, as
 `SurfaceHolder.Callback.surfaceDestroyed` does (pass `null` through the same closure) or through `perActivity` and
-`rex::android::on_activity`, and Rust drops its reference then.
+`rex::on_activity`, and Rust drops its reference then.
 
 **JavaScript.** A `SharedRef` reaches JavaScript as Expo's shared object, unchanged. `RexSharedRef` is registered with
 Expo's registry under Expo's own class name, `SharedRef`.
@@ -378,8 +381,8 @@ expo-modules-core 59.0.0: on Android, to resolve the fork and let React hosts se
 
 Rex makes the two platforms look the same where they are the same, and does not hide the rest:
 
-- **Activity scoping is Android-only**: `rex::android::ActivityId`, `ErrorKind::ActivityGone`,
-  `rex::android::on_activity`.
+- **Activity scoping is Android-only**: only Android has activities (`ErrorKind::ActivityGone`), though
+  `rex::ActivityId` and `rex::on_activity` exist on every backend, where tests report activities under mocks.
 - **Main-actor members are Apple-only**: a generated method documents its isolation, and a sync `@MainActor` member
   has the extra `_now` form.
 - **The buffer snapshot rule** differs by platform, as above.

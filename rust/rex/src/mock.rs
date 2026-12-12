@@ -16,8 +16,11 @@
 //! modules and the tests that install mocks run one at a time: cargo's parallel test threads never see each other's
 //! mocks, listeners or events. Keep the guard in a binding for the whole test, `let _mock = ...`; `let _ = ...` drops
 //! it at once.
+//!
+//! Activities follow the same rule: under mocks, [`crate::on_activity`] hears the activities a test reports with
+//! [`activity`], and a guard dropping removes the activities created and the listeners subscribed since.
 
-use crate::{Bound, Error, Result, Subscription};
+use crate::{ActivityChange, ActivityId, Bound, Error, Result, Subscription};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, RwLock};
 use std::thread::ThreadId;
 
@@ -79,7 +82,8 @@ impl Mocked {
     #[doc(hidden)]
     pub fn install<M: ?Sized + Send + Sync + 'static>(slot: &Slot<M>, mock: Arc<M>, events: &[&dyn Scoped]) -> Mocked {
         let lock = MockLockHold::take();
-        let mut undo = Vec::with_capacity(events.len() + 1);
+        let mut undo = Vec::with_capacity(events.len() + 2);
+        undo.push(activities().scope());
         undo.push(slot.install(mock));
         undo.extend(events.iter().map(|events| events.scope()));
         Mocked { undo, _lock: lock }
@@ -90,7 +94,8 @@ impl Mocked {
 /// member `ERR_REX_NOT_MOCKED`) while other tests install theirs. Keep it as `let _exclusive = rex::mock::exclusive();`
 /// before the check; installing mocks on the same thread afterwards is allowed.
 pub fn exclusive() -> Mocked {
-    Mocked { undo: Vec::new(), _lock: MockLockHold::take() }
+    let lock = MockLockHold::take();
+    Mocked { undo: vec![activities().scope()], _lock: lock }
 }
 
 impl Drop for Mocked {
@@ -244,4 +249,83 @@ impl<P: Clone + Send + 'static> Scoped for Listeners<P> {
             shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).1.retain(|(token, _)| *token <= mark);
         })
     }
+}
+
+/// The activities a test reports ([`activity`]), which [`crate::on_activity`] follows under mocks.
+struct Activities {
+    listeners: Listeners<ActivityChange>,
+    alive: Mutex<Vec<ActivityId>>,
+}
+
+fn activities() -> &'static Activities {
+    static ACTIVITIES: OnceLock<Activities> = OnceLock::new();
+    ACTIVITIES.get_or_init(|| Activities { listeners: Listeners::new(), alive: Mutex::new(Vec::new()) })
+}
+
+impl Activities {
+    /// Remembers the activities alive and the listeners now; the returned undo puts them back ([`Mocked`]).
+    fn scope(&'static self) -> Undo {
+        let listeners = self.listeners.scope();
+        let alive = self.alive.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        Box::new(move || {
+            listeners();
+            *self.alive.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = alive;
+        })
+    }
+}
+
+/// Reports a lifecycle change of an activity to the listeners of [`crate::on_activity`], as Android does, on this
+/// thread. `Created` adds the activity to those alive, which a listener that subscribes later hears first;
+/// `Destroyed` removes it.
+///
+/// Report from the thread that holds a [`Mocked`] guard (a module's `mock()`, or [`exclusive`]): when the guard drops,
+/// the activities created and the listeners subscribed since are gone, so nothing of one test reaches the next.
+/// Fails with `ERR_REX_MOCK_ACTIVITY`, reporting nothing, on another thread, for a `Created` of an activity alive and
+/// for a `Destroyed` of one that isn't: Android sends neither.
+pub fn activity(change: ActivityChange) -> Result<()> {
+    let refused = |message: String| Err(Error::new("ERR_REX_MOCK_ACTIVITY", message));
+    let me = std::thread::current().id();
+    if MOCK_LOCK.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).0 != Some(me) {
+        return refused(format!(
+            "report {change:?} from the thread that holds a mock guard (a module's mock(), or rex::mock::exclusive())"
+        ));
+    }
+    let state = activities();
+    {
+        let mut alive = state.alive.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        match change {
+            ActivityChange::Created(id) if alive.contains(&id) => {
+                return refused(format!("activity {} is already alive", id.0));
+            }
+            ActivityChange::Created(id) => alive.push(id),
+            ActivityChange::Destroyed(id) => match alive.iter().position(|a| *a == id) {
+                Some(at) => {
+                    alive.remove(at);
+                }
+                None => return refused(format!("activity {} is not alive", id.0)),
+            },
+        }
+    }
+    state.listeners.emit(change);
+    Ok(())
+}
+
+/// [`crate::on_activity`] under mocks: the activities alive now first, then each one [`activity`] reports.
+pub(crate) fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<Subscription> {
+    let state = activities();
+    let listener = Arc::new(listener);
+    let heard = listener.clone();
+    let (alive, subscription) = {
+        let alive = state.alive.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let subscription = state.listeners.subscribe(move |change| {
+            if let Ok(change) = change {
+                heard(change)
+            }
+        });
+        (alive.clone(), subscription)
+    };
+    for id in alive {
+        listener(ActivityChange::Created(id));
+    }
+    Ok(subscription)
 }

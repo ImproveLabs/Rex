@@ -839,24 +839,9 @@ impl<T> Unpin for Pending<T> {}
 
 pub use crate::activity::{ActivityChange, ActivityId};
 
-/// A subscription to activity changes ([`on_activity`]); dropping it unsubscribes.
-pub struct ActivitySubscription {
-    api: &'static rex_api,
-    token: i64,
-}
-
-impl Drop for ActivitySubscription {
-    fn drop(&mut self) {
-        unsafe { (self.api.activity_unsubscribe)(self.token) }
-    }
-}
-
-/// Calls `listener` when an Android activity is created or destroyed: the activity lifecycle that `perActivity`
-/// state in Kotlin modules follows, for Rust state kept per activity. The activities alive now are reported
-/// `Created` first, before this returns; later changes come on the thread Android runs lifecycle callbacks on (the
-/// main thread), each activity's `Created` before its `Destroyed`. A panic in `listener` is caught and dropped.
-/// Fails when librex-core is not loaded.
-pub fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<ActivitySubscription> {
+/// [`crate::on_activity`] on Android: librex-core's lifecycle subscription (`rex_api.activity_subscribe`).
+#[cfg_attr(feature = "mock", allow(dead_code))]
+pub(crate) fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<Subscription> {
     type Listener = Box<dyn Fn(ActivityChange) + Send + Sync>;
     unsafe extern "C" fn call(ctx: *mut c_void, id: i32, created: i32) {
         let listener = &*(ctx as *const Listener);
@@ -873,7 +858,7 @@ pub fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) ->
     let api = api()?;
     let ctx = Box::into_raw(Box::new(Box::new(listener) as Listener)) as *mut c_void;
     let token = unsafe { (api.activity_subscribe)(ctx, call, release) };
-    Ok(ActivitySubscription { api, token })
+    Ok(Subscription::from_fn(move || unsafe { (api.activity_unsubscribe)(token) }))
 }
 
 #[cfg(test)]

@@ -25,10 +25,8 @@ export type Prompt = {
 export type Sizes = {
   small: number;
   medium: number;
-  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   large: number;
   maybe: number | null;
-  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   many: number[];
   named: Record<string, number>;
 };

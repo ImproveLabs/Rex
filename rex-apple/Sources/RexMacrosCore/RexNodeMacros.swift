@@ -1,3 +1,4 @@
+import ExpoModulesMacrosCore
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -145,10 +146,10 @@ public struct RexNodeRecordMacro: MemberMacro, ExtensionMacro {
 
 func rexNodeRecordExtension(_ record: RexRecordModel, type: some TypeSyntaxProtocol) -> ExtensionDeclSyntax {
   let reads = record.fields.map { field in
-    "self.\(field.name) = try object.field(\(stringLiteral(field.name)), (\(field.type)).self, hasDefault: \(field.hasDefault))"
+    "self.\(field.name) = try object.field(\(stringLiteral(withoutBackticks(field.name))), (\(field.type)).self, hasDefault: \(field.hasDefault))"
   }.joined(separator: "\n")
   let writes = record.fields.map { field in
-    "try object.set(\(stringLiteral(field.name)), self.\(field.name))"
+    "try object.set(\(stringLiteral(withoutBackticks(field.name))), self.\(field.name))"
   }.joined(separator: "\n")
   return DeclSyntax(
     """

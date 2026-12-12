@@ -101,7 +101,7 @@ struct RexNodeMacrosTests {
       @RexRecord
       public struct Point {
         public var x: Double = 0
-        public var y: Double
+        public var `extension`: Double
       }
       """,
       specs: rexNodeSpecs
@@ -111,7 +111,7 @@ struct RexNodeMacrosTests {
         #if REX_NODE
         nonisolated public init(_rexNode object: RexNodeObject) throws(RexNodeError) {
           self.x = try object.field("x", (Double).self, hasDefault: true)
-          self.y = try object.field("y", (Double).self, hasDefault: false)
+          self.`extension` = try object.field("extension", (Double).self, hasDefault: false)
         }
         nonisolated public static func _rexNodeDecode(_ value: OpaquePointer, _ env: OpaquePointer) throws(RexNodeError) -> Self {
           try Self(_rexNode: RexNodeObject(value, env, record: "Point"))
@@ -119,7 +119,7 @@ struct RexNodeMacrosTests {
         nonisolated public func _rexNodeEncode(_ env: OpaquePointer) throws(RexNodeError) -> OpaquePointer {
           let object = try RexNodeObject(env, record: "Point")
           try object.set("x", self.x)
-          try object.set("y", self.y)
+          try object.set("extension", self.`extension`)
           return object.value
         }
         #endif

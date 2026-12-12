@@ -306,6 +306,24 @@ let subscription = Clipboard::get().subscribe_all(Watcher)?;
   named `failed`, the error method is `event_failed`; where a member is named `subscribe_all`, the method is
   `subscribe_all_events`.
 
+### Names a member can't take
+
+Every module's generated Rust API has `get`, `try_get`, `bind`, `bind_as`, `raw` and `mock`, on every backend (some
+exist on one backend only, but the names are reserved on all). A `@Rex` member whose Rust name is one of them
+(`bind`, or `tryGet`) fails generation, on Android, Apple and under mocks alike, with a message that names the word:
+
+```text
+Device: member `bind` would be `Device::bind` in Rust, which every module's generated API has (`bind(host)`, Android's
+binding to a host). Rename the member: these names are reserved on every backend and under mocks: get, try_get, bind,
+bind_as, raw, mock
+```
+
+Two generated methods may not share a name either: a member and a property of one JavaScript name, a member named
+`setCount` beside a settable property `count`, a member `onChange` beside an event `change`, or a member `peekNow`
+beside a synchronous `@MainActor` member `peek` (Apple's in-place form). The message names both. `subscribe_all` and
+the mock's `emit_<event>` give way to a member of that name (`subscribe_all_events`, `emit_<event>_event`), and fail
+only when that name is taken too. A member may share a name with a method of `<Module>Events`, which is another type.
+
 ## 7. Closures
 
 A `@Rex` member may take a closure parameter. JavaScript passes a function, as in Expo; Rust passes a Rust closure;

@@ -563,6 +563,8 @@ impl<'a> Generator<'a> {
             }
         }
 
+        check_rust_names(js_name, &functions, &properties, &events)?;
+
         let mut shared = String::new();
         let mut only: HashMap<Platform, String> = HashMap::new();
         for (js, members) in &functions {
@@ -652,6 +654,11 @@ impl<'a> Generator<'a> {
             if taken(&format!("{name}Events")) { format!("{name}EventHandlers") } else { format!("{name}Events") };
         let methods: Vec<String> = events.iter().map(|e| snake(&e.js_name)).collect();
         let failed = if methods.iter().any(|m| m == "failed") { "event_failed" } else { "failed" };
+        if failed == "event_failed" && methods.iter().any(|m| m == failed) {
+            return Err(format!(
+                "{name}: the events `failed` and `eventFailed` leave no name for `{trait_name}`'s method for an event that fails to decode: rename one"
+            ));
+        }
         let mut out = String::new();
         writeln!(out, "\n/// Every event of [`{name}`], one method each, which does nothing until implemented. Subscribe an implementation\n/// to all of them with [`{name}::{subscribe}`]: each method runs on the thread that sends its event.").unwrap();
         writeln!(out, "pub trait {trait_name}: Send + Sync + 'static {{").unwrap();
@@ -1329,6 +1336,79 @@ fn mock_emitter(module: &Module, event: &str) -> String {
     } else {
         emit
     }
+}
+
+/// The names the generated API of every module takes for itself, on some backend or under mocks: a member whose Rust
+/// name is one of them would define it twice (E0592). Refused on every backend alike, so a module that generates on one
+/// generates on all.
+const RESERVED: &[(&str, &str)] = &[
+    ("get", "`get()`, the bound module"),
+    ("try_get", "`try_get()`, the bound module or its error"),
+    ("bind", "`bind(host)`, Android's binding to a host"),
+    ("bind_as", "`bind_as(host, name)`, Android's binding under another name"),
+    ("raw", "`raw()`, the native module for generic calls"),
+    ("mock", "`mock(fake)`, which installs a mock"),
+];
+
+/// Fails when two of a module's generated methods would share a Rust name, or a member would take a [`RESERVED`] one:
+/// a member's own method, a property's `set_<name>`, a sync `@MainActor` member's `<name>_now` and an event's
+/// `on_<name>`. `subscribe_all` and `emit_<event>` give way to a member instead (`subscribe_all_events`,
+/// `emit_<event>_event`).
+fn check_rust_names(
+    module: &str,
+    functions: &[(&str, Vec<(Platform, &Function)>)],
+    properties: &[(&str, Vec<(Platform, &Property)>)],
+    events: &[(&str, Vec<(Platform, &Event)>)],
+) -> Result<(), String> {
+    let mut taken: Vec<(String, String)> = Vec::new();
+    let mut claim = |rust: String, what: String| -> Result<(), String> {
+        if let Some((_, reserved)) = RESERVED.iter().find(|(name, _)| *name == rust) {
+            let all: Vec<&str> = RESERVED.iter().map(|(name, _)| *name).collect();
+            return Err(format!(
+                "{module}: {what} would be `{module}::{rust}` in Rust, which every module's generated API has \
+                 ({reserved}). Rename the member: these names are reserved on every backend and under mocks: {}",
+                all.join(", ")
+            ));
+        }
+        if let Some((_, other)) = taken.iter().find(|(name, _)| *name == rust) {
+            return Err(format!("{module}: {what} and {other} would both be `{module}::{rust}` in Rust: rename one"));
+        }
+        taken.push((rust, what));
+        Ok(())
+    };
+    for (js, members) in functions {
+        claim(snake_bare(js), format!("member `{js}`"))?;
+        let main_sync = matches!(members.as_slice(), [(Platform::Apple, f)]
+            if !f.is_async && f.binding.isolation.as_deref() == Some("MainActor"));
+        if main_sync {
+            claim(format!("{}_now", snake_bare(js)), format!("the in-place form of `@MainActor` member `{js}`"))?;
+        }
+    }
+    for (js, members) in properties {
+        claim(snake_bare(js), format!("property `{js}`"))?;
+        if members.iter().any(|(_, p)| p.setter.is_some()) {
+            claim(format!("set_{}", snake_bare(js)), format!("the setter of property `{js}`"))?;
+        }
+    }
+    // A member's own name, which `subscribe_all` and `emit_<event>` give way to.
+    let member = |rust: &str| {
+        functions.iter().any(|(js, _)| snake_bare(js) == rust)
+            || properties.iter().any(|(js, members)| {
+                snake_bare(js) == rust
+                    || (members.iter().any(|(_, p)| p.setter.is_some()) && format!("set_{}", snake_bare(js)) == rust)
+            })
+    };
+    for (js, _) in events {
+        claim(format!("on_{}", snake_bare(js)), format!("the subscription to event `{js}`"))?;
+        let emit = format!("emit_{}", snake_bare(js));
+        let emit = if member(&emit) { format!("{emit}_event") } else { emit };
+        claim(emit, format!("the mock's sender of event `{js}`"))?;
+    }
+    if !events.is_empty() {
+        let subscribe = if member("subscribe_all") { "subscribe_all_events" } else { "subscribe_all" };
+        claim(subscribe.to_string(), "the subscription to every event".to_string())?;
+    }
+    Ok(())
 }
 
 /// A module as a test implements it: the `<Module>Mock` trait (one method per member, each failing with

@@ -2,6 +2,8 @@
 //! app context, Expo's registry (with Rex's patch, played by the stand-in core) registers that instance in each app
 //! context, and JavaScript and Rust call and listen to the one object. Runs only against the Expo build.
 #![cfg(rex_expo)]
+// Links the Swift library, where the Counter subclass and the check-expo stand-ins live.
+use rex_apple_fixture as _;
 use rex_apple_fixture_expo::Counter;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::{Arc, Mutex};
@@ -99,7 +101,7 @@ fn a_module_subclass_is_one_instance_for_rust_and_every_app_context() {
         counter.clear_hooks().unwrap();
         let mut subscription = None;
         for (index, step) in steps.iter().enumerate() {
-            step(&first, counter, &mut subscription, &sink);
+            step(&first, &counter, &mut subscription, &sink);
             let expected: &[&str] = match index {
                 0..=2 => &["start:changed"],
                 _ => &["start:changed", "stop:changed"],

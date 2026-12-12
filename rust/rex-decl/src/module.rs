@@ -176,7 +176,12 @@ impl TypeRef {
 const RESERVED: &[&str] = &["get", "try_get", "bind", "bind_as", "raw", "mock", "subscribe_all", "signatures"];
 
 /// Reads a module trait and its attribute's arguments (`kotlin = "...", swift = "...", name = "...", rust_only`).
+/// An error names the module, and the member when it is about one.
 pub fn read_module(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
+    read_module_in(item, args).map_err(|d| d.within(item.ident.to_string()))
+}
+
+fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
     let mut module = ModuleDecl {
         name: item.ident.to_string(),
         js_name: item.ident.to_string(),
@@ -216,14 +221,16 @@ pub fn read_module(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
             codes::MODULE_SHAPE,
             item.generics.span(),
             "a module trait is not generic: a module has one shape",
-        ));
+        )
+        .help("remove the type parameters, and declare one module for each shape"));
     }
     if let Some(bound) = item.supertraits.first() {
         return Err(Diagnostic::new(
             codes::MODULE_SHAPE,
             bound.span(),
-            "a module trait has no supertraits: declare every member in it",
-        ));
+            "a module trait has no supertraits: Kotlin and Swift see only the members it declares",
+        )
+        .help("remove the supertrait, and declare its members in the module"));
     }
     if let Some(attr) = item.attrs.iter().find(|a| a.path().is_ident("cfg")) {
         return Err(conditional(attr));
@@ -234,9 +241,11 @@ pub fn read_module(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
                 codes::MODULE_SHAPE,
                 trait_item.span(),
                 "a module trait declares methods only: an associated type or constant has no Kotlin or Swift form",
-            ));
+            )
+            .help("remove it; a member that returns the value can take a constant's place"));
         };
-        module.members.push(read_member(method, &module)?);
+        let member = syn::ext::IdentExt::unraw(&method.sig.ident).to_string();
+        module.members.push(read_member(method, &module).map_err(|d| d.within(format!("{}::{member}", module.name)))?);
     }
     check_names(&module)?;
     Ok(module)
@@ -278,11 +287,19 @@ fn rex_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
                 codes::ATTRIBUTE,
                 attr.span(),
                 "a declaration takes doc comments and `#[rex(...)]` only: it is not compiled as Rust",
-            ));
+            )
+            .help("remove the attribute; document the declaration with `///`"));
         }
         out.extend(read_args(match &attr.meta {
             syn::Meta::List(list) => list.tokens.clone(),
-            _ => return Err(Diagnostic::new(codes::ATTRIBUTE, attr.span(), "write `#[rex(...)]` with its arguments")),
+            _ => {
+                return Err(Diagnostic::new(
+                    codes::ATTRIBUTE,
+                    attr.span(),
+                    "`#[rex]` takes its arguments in parentheses",
+                )
+                .help("write `#[rex(...)]`, such as `#[rex(name = \"...\")]`"))
+            }
         })?);
     }
     Ok(out)
@@ -334,24 +351,24 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
         return Err(Diagnostic::new(
             codes::MEMBER_SHAPE,
             body.span(),
-            format!("`{name}` has a body: a member is declared here and implemented in Kotlin or Swift"),
-        ));
+            "a member has no body: it is declared here and implemented in Kotlin or Swift",
+        )
+        .help(format!("end the declaration with `;`: `fn {name}(&self);`")));
     }
     if !signature.generics.params.is_empty() || signature.generics.where_clause.is_some() {
-        return Err(shape(format!("`{name}` is generic: a member has one signature on every platform")));
+        return Err(shape("a member is not generic: it has one signature on every platform".into())
+            .help("name the types, and declare one member for each"));
     }
     if let syn::Safety::Unsafe(token) = &signature.safety {
-        return Err(Diagnostic::new(
-            codes::MEMBER_SHAPE,
-            token.span(),
-            format!("`{name}` is unsafe: a member is safe to call"),
-        ));
+        return Err(Diagnostic::new(codes::MEMBER_SHAPE, token.span(), "a member is not `unsafe`: it is safe to call")
+            .help("remove `unsafe`"));
     }
     if let Some(variadic) = &signature.variadic {
-        return Err(Diagnostic::new(codes::MEMBER_SHAPE, variadic.span(), format!("`{name}` is variadic")));
+        return Err(Diagnostic::new(codes::MEMBER_SHAPE, variadic.span(), "a member is not variadic")
+            .help("take a list: `values: &[T]`"));
     }
     if signature.constness.is_some() || signature.abi.is_some() {
-        return Err(shape(format!("`{name}` is a plain `fn` or `async fn`")));
+        return Err(shape("a member is a plain `fn` or `async fn`".into()).help("remove `const` and `extern`"));
     }
     let mut inputs = signature.inputs.iter().peekable();
     let has_receiver = matches!(inputs.peek(), Some(FnArg::Receiver(_)));
@@ -360,7 +377,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             return Err(Diagnostic::new(
                 codes::EVENT_SHAPE,
                 signature.inputs.first().unwrap().span(),
-                format!("the event `{name}` has no receiver: the module sends it"),
+                "an event has no receiver: the module sends it",
             )
             .help(format!("fn {name}(payload: T);")));
         }
@@ -368,24 +385,19 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             return Err(Diagnostic::new(
                 codes::EVENT_SHAPE,
                 member.span,
-                format!("the event `{name}` is an event only"),
-            ));
+                "an event is an event only: not a property, `async` or `main_actor`",
+            )
+            .help("remove `get`, `set`, `main_actor` and `async`"));
         }
         if !matches!(signature.output, ReturnType::Default) {
-            return Err(Diagnostic::new(
-                codes::EVENT_SHAPE,
-                signature.output.span(),
-                format!("the event `{name}` returns nothing"),
-            ));
+            return Err(Diagnostic::new(codes::EVENT_SHAPE, signature.output.span(), "an event returns nothing")
+                .help(format!("remove the result: `fn {name}(payload: T);`")));
         }
         member.kind = MemberKind::Event { observed };
     } else {
         if observed {
-            return Err(Diagnostic::new(
-                codes::ATTRIBUTE,
-                member.span,
-                "`observed` is an event's: write `#[rex(event, observed)]`",
-            ));
+            return Err(Diagnostic::new(codes::ATTRIBUTE, member.span, "`observed` is an event's")
+                .help("write `#[rex(event, observed)]`, or remove `observed`"));
         }
         match inputs.next() {
             Some(FnArg::Receiver(receiver)) if matches!(receiver.kind, syn::ReceiverKind::Reference(_, _, None)) => {}
@@ -393,15 +405,13 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 return Err(Diagnostic::new(
                     codes::MEMBER_SHAPE,
                     other.span(),
-                    format!(
-                        "`{name}` takes `&self`: a module is shared, so a member never takes it by value or `&mut`"
-                    ),
-                ))
+                    "a member takes `&self`: a module is shared, so a member never takes it by value or `&mut`",
+                )
+                .help("write `&self`"))
             }
             None => {
-                return Err(shape(format!(
-                    "`{name}` takes `&self` first: a member belongs to the module's one instance"
-                )))
+                return Err(shape("a member takes `&self` first: it belongs to the module's one instance".into())
+                    .help(format!("write `fn {name}(&self, ...)`, or `#[rex(event)]` for an event")))
             }
         }
         if set && !get {
@@ -409,7 +419,8 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 codes::PROPERTY_SHAPE,
                 member.span,
                 "a settable property is `#[rex(get, set)]`",
-            ));
+            )
+            .help("write `#[rex(get, set)]`"));
         }
         if get {
             member.kind = MemberKind::Property { settable: set };
@@ -421,8 +432,9 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             return Err(Diagnostic::new(
                 codes::MEMBER_SHAPE,
                 typed.pat.span(),
-                "name the parameter: Kotlin and Swift take it by this name",
-            ));
+                "a parameter has a name: Kotlin and Swift take it by this name",
+            )
+            .help("write `name: T`"));
         };
         let mut classes = Classes::default();
         for arg in rex_args(&typed.attrs)? {
@@ -452,11 +464,8 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
     }
     match member.kind {
         MemberKind::Event { .. } if member.parameters.len() > 1 => {
-            return Err(Diagnostic::new(
-                codes::EVENT_SHAPE,
-                member.parameters[1].span,
-                format!("the event `{name}` carries one payload: declare a record for several values"),
-            ))
+            return Err(Diagnostic::new(codes::EVENT_SHAPE, member.parameters[1].span, "an event carries one payload")
+                .help("declare a record that carries the values"))
         }
         MemberKind::Property { .. }
             if !member.parameters.is_empty() || member.is_async || member.returns == TypeRef::Unit =>
@@ -464,8 +473,9 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             return Err(Diagnostic::new(
                 codes::PROPERTY_SHAPE,
                 member.span,
-                format!("the property `{name}` is `fn {name}(&self) -> T`: no parameters, not async, with a value"),
-            ))
+                "a property takes no parameters, is not async, and returns its value",
+            )
+            .help(format!("write `fn {name}(&self) -> T;`")))
         }
         _ => {}
     }
@@ -473,7 +483,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
         return Err(Diagnostic::new(
             codes::ARITY,
             member.parameters[MAX_ARGUMENTS].span,
-            format!("`{name}` takes {} parameters: a member takes at most {MAX_ARGUMENTS}", member.parameters.len()),
+            format!("a member takes at most {MAX_ARGUMENTS} parameters, not {}", member.parameters.len()),
         )
         .help("declare a record that carries them"));
     }
@@ -489,20 +499,12 @@ fn check_kotlin(member: &Member) -> Result<()> {
     let types = member.parameters.iter().map(|p| (&p.ty, p.span)).chain([(&member.returns, member.span)]);
     for (ty, span) in types {
         if ty.any(&|t| matches!(t, TypeRef::Scalar("i8" | "i16" | "u64"))) {
-            return Err(Diagnostic::new(
-                codes::NO_KOTLIN_WIDTH,
-                span,
-                format!("`{}` uses an integer with no Kotlin slot Rust can fill", member.name),
-            )
-            .help("use `i32` or `i64`, or mark the member `#[rex(apple)]`"));
+            return Err(Diagnostic::new(codes::NO_KOTLIN_WIDTH, span, "an integer with no Kotlin slot Rust can fill")
+                .help("use `i32` or `i64`, or mark the member `#[rex(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Url | TypeRef::Date)) {
-            return Err(Diagnostic::new(
-                codes::NO_KOTLIN_TYPE,
-                span,
-                format!("`{}` uses `rex::Url` or `rex::Date`, which Kotlin has no form of", member.name),
-            )
-            .help("pass a string or milliseconds, or mark the member `#[rex(apple)]`"));
+            return Err(Diagnostic::new(codes::NO_KOTLIN_TYPE, span, "`rex::Url` and `rex::Date` have no Kotlin form")
+                .help("pass a string or milliseconds, or mark the member `#[rex(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Optional(inner) if **inner == TypeRef::Buffer)) {
             return Err(Diagnostic::new(
@@ -538,10 +540,11 @@ fn check_shared_refs(member: &Member) -> Result<()> {
     for (ty, span) in types {
         if nested(ty) {
             return Err(Diagnostic::new(
-                "REX0220",
+                codes::SHARED_REF_POSITION,
                 span,
                 "a `rex::SharedRef` is a member's parameter or result (or an optional one), never inside another type, and only a synchronous closure takes or returns one",
-            ));
+            )
+            .help("pass the object itself, or declare a member for each object"));
         }
     }
     Ok(())
@@ -549,67 +552,67 @@ fn check_shared_refs(member: &Member) -> Result<()> {
 
 /// No two members share a generated name, and none takes a name the generated API or a platform keeps.
 fn check_names(module: &ModuleDecl) -> Result<()> {
-    let mut rust: Vec<(String, Span)> = Vec::new();
-    let mut js: Vec<(String, Span)> = Vec::new();
     for member in &module.members {
-        let names: Vec<String> = match member.kind {
-            MemberKind::Function => vec![member.name.clone()],
-            MemberKind::Property { settable } => {
-                let mut names = vec![member.name.clone()];
-                if settable {
-                    names.push(format!("set_{}", member.name));
-                }
-                names
-            }
-            MemberKind::Event { .. } => vec![format!("on_{}", member.name), format!("emit_{}", member.name)],
-        };
-        for name in names {
-            if RESERVED.contains(&name.as_str()) {
-                return Err(Diagnostic::new(
-                    codes::RESERVED_NAME,
-                    member.span,
-                    format!("`{name}` is a name the generated API uses itself"),
-                )
-                .help("rename the member; `#[rex(name = \"...\")]` keeps its name in Kotlin, Swift and JavaScript"));
-            }
-            if let Some((_, first)) = rust.iter().find(|(n, _)| *n == name) {
-                let _ = first;
-                return Err(Diagnostic::new(
-                    codes::DUPLICATE_MEMBER,
-                    member.span,
-                    format!("two members of `{}` would both be `{name}` in Rust", module.name),
-                ));
-            }
-            rust.push((name, member.span));
-        }
-        if js.iter().any(|(n, _)| *n == member.js_name) {
-            return Err(Diagnostic::new(
-                codes::DUPLICATE_MEMBER,
-                member.span,
-                format!(
-                    "two members of `{}` would both be `{}` in Kotlin, Swift and JavaScript",
-                    module.name, member.js_name
-                ),
-            ));
-        }
-        js.push((member.js_name.clone(), member.span));
-        if let Some(language) = keyword_in(module, &member.js_name) {
+        check_member_names(module, member).map_err(|d| d.within(format!("{}::{}", module.name, member.name)))?;
+    }
+    Ok(())
+}
+
+/// The Rust names a member generates.
+fn rust_names(member: &Member) -> Vec<String> {
+    match member.kind {
+        MemberKind::Function => vec![member.name.clone()],
+        MemberKind::Property { settable: false } => vec![member.name.clone()],
+        MemberKind::Property { settable: true } => vec![member.name.clone(), format!("set_{}", member.name)],
+        MemberKind::Event { .. } => vec![format!("on_{}", member.name), format!("emit_{}", member.name)],
+    }
+}
+
+/// `member`'s names against the reserved ones, the keywords, and those of the members before it.
+fn check_member_names(module: &ModuleDecl, member: &Member) -> Result<()> {
+    let earlier = module.members.iter().take_while(|m| !std::ptr::eq(*m, member));
+    for name in rust_names(member) {
+        if RESERVED.contains(&name.as_str()) {
             return Err(Diagnostic::new(
                 codes::RESERVED_NAME,
                 member.span,
-                format!("`{}` is a {language} keyword", member.js_name),
+                format!("`{name}` is a name the generated API uses itself"),
             )
-            .help(format!("#[rex(name = \"{}Value\")]", member.js_name)));
+            .help("rename the member; `#[rex(name = \"...\")]` keeps its name in Kotlin, Swift and JavaScript"));
         }
-        for parameter in &member.parameters {
-            if let Some(language) = keyword_in(module, &parameter.js_name) {
-                return Err(Diagnostic::new(
-                    codes::RESERVED_NAME,
-                    parameter.span,
-                    format!("`{}` is a {language} keyword", parameter.js_name),
-                )
-                .help("rename the parameter"));
-            }
+        if let Some(first) = earlier.clone().find(|m| rust_names(m).contains(&name)) {
+            return Err(Diagnostic::new(
+                codes::DUPLICATE_MEMBER,
+                member.span,
+                format!("`{}` is `{name}` in Rust too", first.name),
+            )
+            .help("rename one of them"));
+        }
+    }
+    if let Some(first) = earlier.clone().find(|m| m.js_name == member.js_name) {
+        return Err(Diagnostic::new(
+            codes::DUPLICATE_MEMBER,
+            member.span,
+            format!("`{}` is `{}` in Kotlin, Swift and JavaScript too", first.name, member.js_name),
+        )
+        .help("give one of them another name with `#[rex(name = \"...\")]`"));
+    }
+    if let Some(language) = keyword_in(module, &member.js_name) {
+        return Err(Diagnostic::new(
+            codes::RESERVED_NAME,
+            member.span,
+            format!("`{}` is a {language} keyword", member.js_name),
+        )
+        .help(format!("#[rex(name = \"{}Value\")]", member.js_name)));
+    }
+    for parameter in &member.parameters {
+        if let Some(language) = keyword_in(module, &parameter.js_name) {
+            return Err(Diagnostic::new(
+                codes::RESERVED_NAME,
+                parameter.span,
+                format!("the parameter `{}` is a {language} keyword", parameter.js_name),
+            )
+            .help(format!("rename it, such as `{}_value`", parameter.name)));
         }
     }
     Ok(())
@@ -664,13 +667,12 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     match ty {
         Type::Reference(reference) => {
             if !matches!(position, Position::Parameter | Position::OptionalParameter) {
-                return Err(at(
-                    codes::BORROWING,
-                    format!("`{written}`: only a member's parameter is borrowed; write the owned type"),
-                ));
+                return Err(at(codes::BORROWING, format!("`{written}`: only a member's parameter is borrowed"))
+                    .help("write the owned type: `String`, `Vec<T>`, `T`"));
             }
             if reference.mutability.is_some() {
-                return Err(at(codes::BORROWING, format!("`{written}`: a parameter is never `&mut`")));
+                return Err(at(codes::BORROWING, format!("`{written}`: a parameter is never `&mut`"))
+                    .help("remove `mut`: the platform gets a copy, and returns what it changes"));
             }
             return match &*reference.elem {
                 Type::Path(path) if path.path.is_ident("str") => Ok(TypeRef::String),
@@ -685,17 +687,25 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
         }
         Type::Tuple(tuple) if tuple.elems.is_empty() => return Ok(TypeRef::Unit),
         Type::Path(_) => {}
-        _ => return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form"))),
+        _ => {
+            return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form"))
+                .help(
+                "use a scalar, a string, bytes, a list, a map, an `Option`, a `rex::` type or a type with a Rex derive",
+            ))
+        }
     }
     let Type::Path(path) = ty else { unreachable!() };
     if path.qself.is_some() {
-        return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form")));
+        return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form")).help(
+            "use a scalar, a string, bytes, a list, a map, an `Option`, a `rex::` type or a type with a Rex derive",
+        ));
     }
     let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
     let last = path.path.segments.last().unwrap();
     let arguments = || -> Result<Vec<&Type>> {
         let PathArguments::AngleBracketed(arguments) = &last.arguments else {
-            return Err(at(codes::NO_FORM, format!("`{written}` needs its type arguments")));
+            return Err(at(codes::NO_FORM, format!("`{written}` needs its type arguments"))
+                .help("write them, such as `Option<i32>`"));
         };
         Ok(arguments
             .args
@@ -707,10 +717,10 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             .collect())
     };
     let argument = |index: usize| -> Result<&Type> {
-        arguments()?
-            .get(index)
-            .copied()
-            .ok_or_else(|| at(codes::NO_FORM, format!("`{written}` needs its type arguments")))
+        arguments()?.get(index).copied().ok_or_else(|| {
+            at(codes::NO_FORM, format!("`{written}` needs its type arguments"))
+                .help("write them, such as `Option<i32>`")
+        })
     };
     let name = last.ident.to_string();
     let rex = segments.len() == 2 && segments[0] == "rex";
@@ -768,7 +778,9 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
         "HashMap" if bare || segments.ends_with(&["collections".into(), "HashMap".into()]) => {
             owned_parameter("&HashMap<String, T>")?;
             if !matches!(argument(0)?, Type::Path(p) if p.path.is_ident("String")) {
-                return Err(at(codes::MAP_KEY, format!("`{written}`: a map's keys are strings")));
+                return Err(
+                    at(codes::MAP_KEY, format!("`{written}`: a map's keys are strings")).help("key it by `String`")
+                );
             }
             TypeRef::Map(Box::new(type_ref(argument(1)?, Position::Nested)?))
         }
@@ -776,8 +788,9 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             if position != Position::Borrowed {
                 return Err(at(
                     codes::CLOSURE_POSITION,
-                    format!("`{written}`: a closure is a member's parameter only, borrowed (`&rex::{name}<..>`)"),
-                ));
+                    format!("`{written}`: a closure is a member's parameter only, borrowed"),
+                )
+                .help(format!("take it as a parameter: `f: &rex::{name}<(A,), R>`")));
             }
             let parameters = match argument(0)? {
                 Type::Tuple(tuple) => {
@@ -787,8 +800,9 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                     return Err(Diagnostic::new(
                         codes::CLOSURE_POSITION,
                         other.span(),
-                        "a closure's parameters are a tuple: `rex::Closure<(i32,), bool>`, `rex::Closure<(), ()>`",
-                    ))
+                        "a closure's parameters are a tuple",
+                    )
+                    .help("write `rex::Closure<(i32,), bool>`, or `rex::Closure<(), ()>` for none"))
                 }
             };
             if parameters.len() > MAX_ARGUMENTS {
@@ -810,7 +824,8 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             return Err(at(
                 codes::UNKNOWN_TYPE,
                 format!("`{written}`: a generic type other than `Option`, `Vec` and `HashMap` has no form"),
-            ))
+            )
+            .help("declare a record, enum or union with a Rex derive, and name it"))
         }
     })
 }

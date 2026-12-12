@@ -102,7 +102,9 @@ pub fn read_types(items: &[Item]) -> Result<Vec<RustType>> {
         };
         if let Some(cfg) = attrs.iter().find(|a| a.path().is_ident("cfg")) {
             if derived(attrs).is_some() {
-                return Err(Diagnostic::new(codes::CONDITIONAL, cfg.span(), "a declared type is never conditional"));
+                return Err(Diagnostic::new(codes::CONDITIONAL, cfg.span(), "a declared type is never conditional")
+                    .within(input.ident.to_string())
+                    .help("declare it in every build; a member that only one platform has takes `#[rex(android)]` or `#[rex(apple)]`"));
             }
         }
         if let Some(derive) = derived(attrs) {
@@ -114,13 +116,15 @@ pub fn read_types(items: &[Item]) -> Result<Vec<RustType>> {
 
 /// One type as its derive declares it: what `#[derive(rex::Record)]` and its siblings read.
 pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
+    read_type_in(input, derive).map_err(|e| e.within(input.ident.to_string()))
+}
+
+fn read_type_in(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
     let name = input.ident.to_string();
     let at = |span: proc_macro2::Span, message: String| Diagnostic::new(codes::TYPE_SHAPE, span, message);
     if !input.generics.params.is_empty() {
-        return Err(at(
-            input.generics.span(),
-            format!("{name} is generic: a declared type is the same in every build"),
-        ));
+        return Err(at(input.generics.span(), "a declared type is never generic".to_string())
+            .help("declare one type for each type argument you need"));
     }
     let fields_of = |owner: &str, fields: &syn::FieldsNamed| -> Result<Vec<(String, Shape)>> {
         fields
@@ -128,29 +132,28 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
             .iter()
             .map(|field| {
                 let field_name = syn::ext::IdentExt::unraw(field.ident.as_ref().unwrap()).to_string();
-                shape(&field.ty)
-                    .map(|s| (field_name.clone(), s))
-                    .map_err(|e| prefixed(e, &format!("{owner}.{field_name}")))
+                shape(&field.ty).map(|s| (field_name.clone(), s)).map_err(|e| e.within(format!("{owner}.{field_name}")))
             })
             .collect()
     };
     match (&input.data, derive) {
         (syn::Data::Struct(data), Derive::Record) => {
             let Fields::Named(fields) = &data.fields else {
-                return Err(at(input.ident.span(), format!("the record {name} has named fields")));
+                return Err(at(input.ident.span(), "a record has named fields".to_string())
+                    .help(format!("write `struct {name} {{ x: T }}`, or derive `rex::Union` for an enum")));
             };
             Ok(RustType::Record { fields: fields_of(&name, fields)?, name })
         }
         (syn::Data::Enum(data), Derive::Enum) => {
             if let Some(v) = data.variants.iter().find(|v| !matches!(v.fields, Fields::Unit)) {
-                return Err(at(v.span(), format!("{name}::{} carries values: an enum's variants are units", v.ident))
+                return Err(at(v.span(), "an enum's variants are units: this one carries values".to_string())
+                    .within(format!("{name}::{}", v.ident))
                     .help("derive `rex::Union` instead"));
             }
             if let Some(v) = data.variants.iter().find(|v| v.discriminant.is_some()) {
-                return Err(at(
-                    v.span(),
-                    format!("{name}::{}: an enum crosses by its variant's name, not a discriminant", v.ident),
-                ));
+                return Err(at(v.span(), "an enum crosses by its variant's name, not a discriminant".to_string())
+                    .within(format!("{name}::{}", v.ident))
+                    .help("remove the `= value`"));
             }
             Ok(RustType::Enum { cases: data.variants.iter().map(|v| v.ident.to_string()).collect(), name })
         }
@@ -161,11 +164,12 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
                 let (style, values) = match &variant.fields {
                     Fields::Unit => (CaseStyle::Unit, Vec::new()),
                     Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-                        let s = shape(&fields.unnamed[0].ty).map_err(|e| prefixed(e, &format!("{name}::{case}")))?;
+                        let s = shape(&fields.unnamed[0].ty).map_err(|e| e.within(format!("{name}::{case}")))?;
                         (CaseStyle::Tuple, vec![("value".to_string(), s)])
                     }
                     Fields::Unnamed(fields) => {
-                        return Err(at(fields.span(), format!("{name}::{case} carries several unnamed values"))
+                        return Err(at(fields.span(), "a case carries several unnamed values".to_string())
+                            .within(format!("{name}::{case}"))
                             .help(format!("name them (`{case} {{ x: T, y: U }}`) or carry one record")))
                     }
                     Fields::Named(fields) => (CaseStyle::Named, fields_of(&format!("{name}::{case}"), fields)?),
@@ -174,32 +178,38 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
             }
             Ok(RustType::Union { name, cases })
         }
-        (_, Derive::Record) => Err(at(input.ident.span(), format!("a record is a struct: {name} is not"))),
-        (_, _) => Err(at(input.ident.span(), format!("an enum or union is an enum: {name} is not"))),
+        (_, Derive::Record) => Err(at(input.ident.span(), "a record is a struct".to_string())
+            .help("derive `rex::Union` for an enum whose cases carry values")),
+        (_, _) => {
+            Err(at(input.ident.span(), "an enum or union is an enum".to_string())
+                .help("derive `rex::Record` for a struct"))
+        }
     }
-}
-
-fn prefixed(error: Diagnostic, what: &str) -> Diagnostic {
-    Diagnostic { message: format!("{what}: {}", error.message), ..error }
 }
 
 /// The shape of a Rust field type.
 pub fn shape(ty: &Type) -> Result<Shape> {
-    let at = |message: String| Diagnostic::new(codes::NO_FORM, ty.span(), message);
+    let at = |message: String| {
+        Diagnostic::new(codes::NO_FORM, ty.span(), message)
+            .help("use a scalar, `String`, `Vec`, `HashMap<String, _>`, `Option`, a `rex::` type or a Rex type")
+    };
     let Type::Path(path) = ty else {
         return Err(at(format!("the type `{}` has no Swift form", quote_type(ty))));
     };
     let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
     let last = path.path.segments.last().unwrap();
-    let argument = |index: usize| -> Result<&Type> {
-        let PathArguments::AngleBracketed(arguments) = &last.arguments else {
-            return Err(at(format!("`{}` needs its type arguments", quote_type(ty))));
+    let argument =
+        |index: usize| -> Result<&Type> {
+            let PathArguments::AngleBracketed(arguments) = &last.arguments else {
+                return Err(at(format!("`{}` needs its type arguments", quote_type(ty)))
+                    .help("write them, such as `Option<i32>`"));
+            };
+            match arguments.args.iter().filter(|a| matches!(a, GenericArgument::Type(_))).nth(index) {
+                Some(GenericArgument::Type(inner)) => Ok(inner),
+                _ => Err(at(format!("`{}` needs its type arguments", quote_type(ty)))
+                    .help("write them, such as `Option<i32>`")),
+            }
         };
-        match arguments.args.iter().filter(|a| matches!(a, GenericArgument::Type(_))).nth(index) {
-            Some(GenericArgument::Type(inner)) => Ok(inner),
-            _ => Err(at(format!("`{}` needs its type arguments", quote_type(ty)))),
-        }
-    };
     let last_name = last.ident.to_string();
     let rex_path = segments.len() == 2 && segments[0] == "rex";
     Ok(match last_name.as_str() {
@@ -217,12 +227,15 @@ pub fn shape(ty: &Type) -> Result<Shape> {
         },
         "HashMap" => {
             if shape(argument(0)?)? != Shape::String {
-                return Err(at(format!("`{}`: a dictionary's keys are strings", quote_type(ty))));
+                return Err(
+                    at(format!("`{}`: a dictionary's keys are strings", quote_type(ty))).help("key it by `String`")
+                );
             }
             Shape::Dictionary(Box::new(shape(argument(1)?)?))
         }
         "usize" | "isize" | "char" | "i128" | "u128" => {
-            return Err(at(format!("`{last_name}` has no Swift form: use a fixed-width integer or a String")))
+            return Err(at(format!("`{last_name}` has no Swift form"))
+                .help("use a fixed-width integer (`i32`, `u64`, ...) or a `String`"))
         }
         _ if segments.len() == 1 && matches!(last.arguments, PathArguments::None) => Shape::Named(last_name),
         _ => return Err(at(format!("the type `{}` has no Swift form", quote_type(ty)))),

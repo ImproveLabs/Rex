@@ -44,9 +44,13 @@ fn carried_types(krate: &Crate<'_>, modules: &[&ModuleDecl], types: &RustTypes) 
         member.parameters.iter().for_each(|p| type_names(&p.ty, &mut pending));
         type_names(&member.returns, &mut pending);
     }
+    reachable_types(krate, pending)
+}
+
+pub(crate) fn reachable_types(krate: &Crate<'_>, mut pending: Vec<String>) -> BTreeSet<String> {
     let mut carried = BTreeSet::new();
     while let Some(name) = pending.pop() {
-        let Some(ty) = types.types.iter().find(|t| t.name() == name) else { continue };
+        let Some(ty) = krate.find(&name) else { continue };
         if !carried.insert(name) {
             continue;
         }
@@ -61,7 +65,7 @@ fn carried_types(krate: &Crate<'_>, modules: &[&ModuleDecl], types: &RustTypes) 
     carried
 }
 
-fn type_names(ty: &TypeRef, out: &mut Vec<String>) {
+pub(crate) fn type_names(ty: &TypeRef, out: &mut Vec<String>) {
     match ty {
         TypeRef::Named(name) => out.push(name.clone()),
         TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Map(inner) => type_names(inner, out),

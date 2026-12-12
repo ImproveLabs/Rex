@@ -1586,36 +1586,130 @@
   "package": "rex_android_mocks",
   "types": [
     {
+      "fields": [
+        {
+          "name": "name",
+          "swiftType": "String"
+        },
+        {
+          "name": "data",
+          "swiftType": "Data"
+        }
+      ],
       "kind": "record",
       "layout": "Blob{name:string,data:bytes}",
       "name": "Blob"
     },
     {
+      "fields": [
+        {
+          "name": "code",
+          "swiftType": "Int32"
+        },
+        {
+          "name": "name",
+          "swiftType": "String"
+        }
+      ],
       "kind": "record",
       "layout": "KeyEvent{code:i32,name:string}",
       "name": "KeyEvent"
     },
     {
+      "fields": [
+        {
+          "name": "x",
+          "swiftType": "Double"
+        },
+        {
+          "name": "y",
+          "swiftType": "Double"
+        }
+      ],
       "kind": "record",
       "layout": "Point{x:f64,y:f64}",
       "name": "Point"
     },
     {
+      "fields": [
+        {
+          "name": "question",
+          "swiftType": "String"
+        },
+        {
+          "name": "consent",
+          "swiftType": "Consent"
+        },
+        {
+          "name": "previous",
+          "swiftType": "Consent?"
+        },
+        {
+          "name": "history",
+          "swiftType": "[Consent]"
+        }
+      ],
       "kind": "record",
       "layout": "Prompt{question:string,consent:Consent(Granted:tag|Denied:Denied{reason:string,retry:bool}|Later:i32),previous:Consent(Granted:tag|Denied:Denied{reason:string,retry:bool}|Later:i32)?,history:[Consent(Granted:tag|Denied:Denied{reason:string,retry:bool}|Later:i32)]}",
       "name": "Prompt"
     },
     {
+      "fields": [
+        {
+          "name": "small",
+          "swiftType": "UInt8"
+        },
+        {
+          "name": "medium",
+          "swiftType": "UInt16"
+        },
+        {
+          "name": "large",
+          "swiftType": "UInt32"
+        },
+        {
+          "name": "maybe",
+          "swiftType": "UInt16?"
+        },
+        {
+          "name": "many",
+          "swiftType": "[UInt32]"
+        },
+        {
+          "name": "named",
+          "swiftType": "[String: UInt8]"
+        }
+      ],
       "kind": "record",
       "layout": "Sizes{small:u8,medium:u16,large:u32,maybe:u16?,many:[u32],named:{string:u8}}",
       "name": "Sizes"
     },
     {
+      "fields": [
+        {
+          "name": "count",
+          "swiftType": "Int32"
+        },
+        {
+          "name": "label",
+          "swiftType": "String"
+        },
+        {
+          "name": "at",
+          "swiftType": "Point?"
+        }
+      ],
       "kind": "record",
       "layout": "Tick{count:i32,label:string,at:Point{x:f64,y:f64}?}",
       "name": "Tick"
     },
     {
+      "fields": [
+        {
+          "name": "value",
+          "swiftType": "Int32"
+        }
+      ],
       "kind": "record",
       "layout": "WindowId{value:i32}",
       "name": "WindowId"
@@ -1623,7 +1717,11 @@
     {
       "kind": "enum",
       "layout": "Mode{fast|slow}",
-      "name": "Mode"
+      "name": "Mode",
+      "values": [
+        "fast",
+        "slow"
+      ]
     },
     {
       "kind": "union",
@@ -1646,11 +1744,31 @@
       "name": "Target"
     },
     {
+      "fields": [
+        {
+          "name": "activity",
+          "swiftType": "ActivityId"
+        },
+        {
+          "name": "state",
+          "swiftType": "String"
+        }
+      ],
       "kind": "record",
       "layout": "ActivityChange{activity:activity,state:string}",
       "name": "ActivityChange"
     },
     {
+      "fields": [
+        {
+          "name": "dx",
+          "swiftType": "Double"
+        },
+        {
+          "name": "dy",
+          "swiftType": "Double"
+        }
+      ],
       "kind": "record",
       "layout": "Offset{dx:f64,dy:f64}",
       "name": "Offset"
@@ -1659,6 +1777,30 @@
       "kind": "union",
       "layout": "Reach(Nowhere:tag|Start:bool|Span:Span{from:i32,to:i32})",
       "name": "Reach"
+    },
+    {
+      "kind": "union",
+      "layout": "Anchor(Room:tag|Window:i32|Hand:Hand{left:bool,offset:f64})",
+      "name": "Anchor"
+    },
+    {
+      "fields": [
+        {
+          "name": "x",
+          "swiftType": "Double"
+        },
+        {
+          "name": "y",
+          "swiftType": "Double"
+        },
+        {
+          "name": "anchor",
+          "swiftType": "Anchor"
+        }
+      ],
+      "kind": "record",
+      "layout": "Placement{x:f64,y:f64,anchor:Anchor(Room:tag|Window:i32|Hand:Hand{left:bool,offset:f64})}",
+      "name": "Placement"
     }
   ]
 }

@@ -111,13 +111,22 @@ fn rex_json_holds_each_member_s_text_and_the_fingerprint_the_specs_pin() {
     assert_eq!(door["platforms"], serde_json::json!(["android", "apple"]));
     let open = &door["members"][0];
     assert_eq!(open["text"], "(Size{width:i32})->bool");
+    assert_eq!(open["parameters"], serde_json::json!([{ "name": "size", "swiftType": "Size" }]));
+    assert_eq!(open["swiftReturnType"], "Bool");
     let fingerprint = open["fingerprint"].as_str().unwrap();
     assert!(files["kotlin/a/DoorSpec.kt"].contains(fingerprint), "{}", files["kotlin/a/DoorSpec.kt"]);
     assert!(files["swift/DoorSpec.swift"].contains(fingerprint), "{}", files["swift/DoorSpec.swift"]);
     assert_eq!(door["members"][1]["setter"]["text"], "(i32)->()");
     let lock = &door["members"][2];
     assert_eq!((lock["rustOnly"].as_bool(), &lock["platforms"]), (Some(true), &serde_json::json!(["android"])));
-    assert_eq!(json["types"][0], serde_json::json!({ "kind": "record", "layout": "Size{width:i32}", "name": "Size" }));
+    assert!(lock.get("parameters").is_none());
+    assert_eq!(
+        json["types"][0],
+        serde_json::json!({
+            "fields": [{ "name": "width", "swiftType": "Int32" }],
+            "kind": "record", "layout": "Size{width:i32}", "name": "Size"
+        })
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

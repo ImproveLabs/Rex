@@ -4,6 +4,20 @@
   "package": "rex_shared_types",
   "types": [
     {
+      "fields": [
+        {
+          "name": "x",
+          "swiftType": "Double"
+        },
+        {
+          "name": "y",
+          "swiftType": "Double"
+        },
+        {
+          "name": "anchor",
+          "swiftType": "Anchor"
+        }
+      ],
       "kind": "record",
       "layout": "Placement{x:f64,y:f64,anchor:Anchor(Room:tag|Window:i32|Hand:Hand{left:bool,offset:f64})}",
       "name": "Placement"

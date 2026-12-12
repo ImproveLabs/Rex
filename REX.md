@@ -600,8 +600,9 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   double; values past 2^53 lose precision, which the TSDoc of such a member or field says); `u64` is `bigint`.
   `Option<T>` is `T | null`. `rex::RexBuffer` and `rex::SharedRef` are `object` (an opaque handle, an `ArrayBuffer`
   on Apple, an Expo shared object). A closure is a function type, returning a `Promise` when it is async.
-- The Bun and Node host's `rex-node-types` reads `generated/rex.json` instead of a scanned manifest, and produces the
-  same types.
+- The Bun and Node host’s `rex-node-types` reads `generated/rex.json` and writes Node-API types and lazy loaders.
+  Its types reflect the Node host’s conversions, including the accepted inputs for records and the options after
+  async parameters.
 
 ### 6.6 Registration
 
@@ -628,8 +629,8 @@ The declaration names each implementing class, so the generator writes the modul
 
 `generated/rex.json` is the generator's model, written for tools: each module with its name, platforms and
 implementing classes; each member, property and event with its canonical text and fingerprint (section 10.3); each
-type with its layout. It is an output, never an input: nothing in a build reads a manifest to decide what to generate,
-and no manifest is produced by compiling Kotlin or scanning Swift.
+type with its layout. The Rust declarations are the input to Spec generation. The Bun and Node host reads the
+manifest to find the library’s modules and verify their vtables. Its type generator reads the same file.
 
 Its form, in full (keys in alphabetical order, so the header is the `generated` key on the second line; `rex.json`
 cannot carry a comment):
@@ -640,13 +641,25 @@ cannot carry a comment):
                  "platforms": ["android", "apple"], "rustOnly", "source": "src/<file>.rs",
                  "members": [ { "name", "javascriptName", "kind": "function" | "property" | "event",
                                 "async", "platforms", "rustOnly", "text", "fingerprint",
-                                "setter": { "text", "fingerprint" } (a settable property) } ] } ],
-  "types": [ { "name", "kind": "record" | "enum" | "union", "layout": "<canonical text>" } ] }
+                                "setter": { "text", "fingerprint" } (a settable property),
+                                "parameters": [ { "name", "swiftType" } ] (Apple),
+                                "swiftReturnType": "<Swift type>" (Apple) } ] } ],
+  "types": [ { "name", "kind": "record" | "enum" | "union", "layout": "<canonical text>",
+               "fields": [ { "name", "swiftType" } ] (records),
+               "values": ["<raw string>", ...] (enums) } ] }
 ```
 
 Everything is listed, `rust_only` included (a member of a `rust_only` module is `rust_only`); a member's `platforms`
 are its module's, less the other platform's for `#[rex(android)]` or `#[rex(apple)]`. `text` and `fingerprint` are
-exactly what the Specs pin. Its reader is the Node host's `rex-node-types` (section 6.5).
+exactly what the Specs pin. Apple member parameters and record fields use the generated Swift names and type
+spellings. A member with no result uses `Void`; an event’s parameter list describes its payload. The module and type
+lists include all declarations from the crate. The type list also includes any dependency types reached by its own
+types or members.
+
+The Node host loads JavaScript-visible Apple modules and checks their registry names and the kinds and fingerprints
+of all Apple vtable entries, including Rust-only members and setters. Each fingerprint covers the canonical types,
+including the layouts of named types. Generated loaders can embed these checks and load the library without reading
+the manifest again.
 
 ## 7. The generator
 
@@ -858,7 +871,7 @@ hand in the form of Appendix A, and take the generator's output as soon as S0 em
 | S2 Android | Kotlin Spec, types and callback interfaces from the generator; `@RexSpec` in the compiler plugin (member table and JavaScript binding from the Spec, pinned shape and fingerprint, events owned by the Spec). | JVM and device suites pass against Spec-first modules; a call costs the same as class-first within measurement noise; generation takes no Kotlin compile. |
 | S3 Apple | Swift Spec and types; `@RexSpec` on the protocol producing the Rust, Node and JavaScript halves. | The Apple fixture and Node host suites pass against Spec-first modules, with the same call costs. |
 | S4 Tooling | `generated/` layout and `check`; Gradle and SwiftPM integration; TypeScript output; generated registration; `rex-codegen explain`. README, the tutorial and DESIGN.md rewritten around declarations. | A new module is written from the tutorial with no hand-kept list, manifest or build script. |
-| S5 Sweep | Whatever class-first machinery S1 to S4 did not already delete goes: hand-written `@Rex`, the Kotlin-compiled manifest and `rex-apple-scan` as generation inputs, the manifest-to-Rust generator, the two-platform comparison. | Nothing in Rex's tree or tests declares a Rust-callable member outside a Rust declaration. |
+| S5 Sweep | Remove class-first declarations and binding generation from platform sources. The Node host reads the Rust generator’s manifest. | Nothing in Rex's tree or tests declares a Rust-callable member outside a Rust declaration. |
 | S6 Errors | `rex::ErrorCodes` and `throws`. | Declared codes round-trip on both platforms and in TypeScript. |
 | S7 Closures | Scoped closures; unboxed record arguments for every closure. | The per-frame closure benchmarks allocate nothing on Android for record and primitive signatures alike. |
 | S8 Objects | `#[rex::object]`. | An object's lifetime tests pass from Rust and JavaScript on both platforms, including release on drop and on host close. |
@@ -1027,7 +1040,6 @@ typedef struct rex_member {
 typedef struct rex_vtable {
   uint32_t abi_version;     // 2
   uint32_t count;
-  const char *signature;    // interim, for the Node host; removed with the scanned manifest
   const void *(*instance)(void); // the module's one instance, created on first call
   const rex_member *members; // in the Spec's requirement order, Rust-only members included, events last
 } rex_vtable;

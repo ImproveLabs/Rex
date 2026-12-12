@@ -355,7 +355,7 @@ pub fn kotlin_spec_file(krate: &Crate<'_>, module: &ModuleDecl, body: &str) -> R
 
 // MARK: - Swift
 
-fn swift_type(ty: &TypeRef, classes: &Classes) -> String {
+pub(crate) fn swift_type(ty: &TypeRef, classes: &Classes) -> String {
     match ty {
         TypeRef::Scalar(name) => match *name {
             "bool" => "Bool",

@@ -11,11 +11,22 @@
           "javascriptName": "add",
           "kind": "function",
           "name": "add",
+          "parameters": [
+            {
+              "name": "a",
+              "swiftType": "Int32"
+            },
+            {
+              "name": "b",
+              "swiftType": "Int32"
+            }
+          ],
           "platforms": [
             "android",
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Int32",
           "text": "(i32,i32)->i32"
         }
       ],

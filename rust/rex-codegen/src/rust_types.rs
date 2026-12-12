@@ -187,7 +187,7 @@ impl RustTypes {
                             out,
                             "  public var {}: {} = {}",
                             lower_camel(field),
-                            self.swift_type(shape),
+                            Self::swift_type(shape),
                             self.default(shape, 0)?
                         )
                         .unwrap();
@@ -212,13 +212,15 @@ impl RustTypes {
                         match case.style {
                             CaseStyle::Unit => writeln!(out, "  case {swift_case}").unwrap(),
                             CaseStyle::Tuple => {
-                                writeln!(out, "  case {swift_case}({})", self.swift_type(&case.values[0].1)).unwrap()
+                                writeln!(out, "  case {swift_case}({})", Self::swift_type(&case.values[0].1)).unwrap()
                             }
                             CaseStyle::Named => {
                                 let values: Vec<String> = case
                                     .values
                                     .iter()
-                                    .map(|(field, shape)| format!("{}: {}", lower_camel(field), self.swift_type(shape)))
+                                    .map(|(field, shape)| {
+                                        format!("{}: {}", lower_camel(field), Self::swift_type(shape))
+                                    })
                                     .collect();
                                 writeln!(out, "  case {swift_case}({})", values.join(", ")).unwrap()
                             }
@@ -247,7 +249,7 @@ impl RustTypes {
         doc
     }
 
-    fn swift_type(&self, shape: &Shape) -> String {
+    pub(crate) fn swift_type(shape: &Shape) -> String {
         match shape {
             Shape::Scalar(rust) => swift_scalar(rust).to_string(),
             Shape::String => "String".into(),
@@ -255,9 +257,9 @@ impl RustTypes {
             Shape::Activity => "ActivityId".into(),
             Shape::Url => "URL".into(),
             Shape::Date => "Date".into(),
-            Shape::Optional(inner) => format!("{}?", self.swift_type(inner)),
-            Shape::Array(inner) => format!("[{}]", self.swift_type(inner)),
-            Shape::Dictionary(inner) => format!("[String: {}]", self.swift_type(inner)),
+            Shape::Optional(inner) => format!("{}?", Self::swift_type(inner)),
+            Shape::Array(inner) => format!("[{}]", Self::swift_type(inner)),
+            Shape::Dictionary(inner) => format!("[String: {}]", Self::swift_type(inner)),
             Shape::Named(name) => name.clone(),
         }
     }

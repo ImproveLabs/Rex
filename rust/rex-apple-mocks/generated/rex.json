@@ -11,10 +11,17 @@
           "javascriptName": "makeToken",
           "kind": "function",
           "name": "make_token",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>",
           "text": "(string)->ref"
         },
         {
@@ -23,10 +30,17 @@
           "javascriptName": "maybeToken",
           "kind": "function",
           "name": "maybe_token",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String?"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>?",
           "text": "(string?)->ref?"
         },
         {
@@ -35,10 +49,17 @@
           "javascriptName": "makeStranger",
           "kind": "function",
           "name": "make_stranger",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Stranger>",
           "text": "(string)->ref"
         },
         {
@@ -47,10 +68,17 @@
           "javascriptName": "tokenName",
           "kind": "function",
           "name": "token_name",
+          "parameters": [
+            {
+              "name": "token",
+              "swiftType": "SharedRef<Token>?"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "(ref?)->string"
         },
         {
@@ -59,10 +87,17 @@
           "javascriptName": "isAlive",
           "kind": "function",
           "name": "is_alive",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Bool",
           "text": "(string)->bool"
         },
         {
@@ -71,10 +106,17 @@
           "javascriptName": "hold",
           "kind": "function",
           "name": "hold",
+          "parameters": [
+            {
+              "name": "token",
+              "swiftType": "SharedRef<Token>?"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Void",
           "text": "(ref?)->()"
         },
         {
@@ -83,10 +125,12 @@
           "javascriptName": "heldToken",
           "kind": "function",
           "name": "held_token",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>?",
           "text": "()->ref?"
         },
         {
@@ -95,10 +139,17 @@
           "javascriptName": "isHeld",
           "kind": "function",
           "name": "is_held",
+          "parameters": [
+            {
+              "name": "token",
+              "swiftType": "SharedRef<Token>"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Bool",
           "text": "(ref)->bool"
         },
         {
@@ -107,10 +158,21 @@
           "javascriptName": "withToken",
           "kind": "function",
           "name": "with_token",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            },
+            {
+              "name": "use",
+              "swiftType": "@escaping @Sendable (SharedRef<Token>) throws -> String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "(string,fn(ref)->string)->string"
         },
         {
@@ -119,10 +181,17 @@
           "javascriptName": "fromClosure",
           "kind": "function",
           "name": "from_closure",
+          "parameters": [
+            {
+              "name": "make",
+              "swiftType": "@escaping @Sendable () throws -> SharedRef<AnyObject>?"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "(fn()->ref?)->string"
         },
         {
@@ -131,10 +200,17 @@
           "javascriptName": "announceToken",
           "kind": "function",
           "name": "announce_token",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Void",
           "text": "(string)->()"
         },
         {
@@ -143,10 +219,17 @@
           "javascriptName": "nameLater",
           "kind": "function",
           "name": "name_later",
+          "parameters": [
+            {
+              "name": "token",
+              "swiftType": "SharedRef<Token>"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "async (ref)->string"
         },
         {
@@ -155,10 +238,17 @@
           "javascriptName": "tokenLater",
           "kind": "function",
           "name": "token_later",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>",
           "text": "async (string)->ref"
         },
         {
@@ -167,10 +257,17 @@
           "javascriptName": "maybeTokenLater",
           "kind": "function",
           "name": "maybe_token_later",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String?"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>?",
           "text": "async (string?)->ref?"
         },
         {
@@ -179,10 +276,17 @@
           "javascriptName": "tokenOnMain",
           "kind": "function",
           "name": "token_on_main",
+          "parameters": [
+            {
+              "name": "name",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>",
           "text": "(string)->ref"
         },
         {
@@ -191,10 +295,17 @@
           "javascriptName": "nameOnMain",
           "kind": "function",
           "name": "name_on_main",
+          "parameters": [
+            {
+              "name": "token",
+              "swiftType": "SharedRef<Token>"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "(ref)->string"
         },
         {
@@ -203,10 +314,12 @@
           "javascriptName": "describedCount",
           "kind": "property",
           "name": "described_count",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Int",
           "text": "()->i64"
         },
         {
@@ -215,10 +328,12 @@
           "javascriptName": "current",
           "kind": "property",
           "name": "current",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "SharedRef<Token>?",
           "text": "()->ref?"
         },
         {
@@ -227,10 +342,17 @@
           "javascriptName": "token",
           "kind": "event",
           "name": "token",
+          "parameters": [
+            {
+              "name": "payload",
+              "swiftType": "SharedRef<Token>"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Void",
           "text": "ref"
         }
       ],
@@ -252,10 +374,12 @@
           "javascriptName": "isMainThread",
           "kind": "function",
           "name": "is_main_thread",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Bool",
           "text": "async ()->bool"
         },
         {
@@ -264,10 +388,17 @@
           "javascriptName": "setTitle",
           "kind": "function",
           "name": "set_title",
+          "parameters": [
+            {
+              "name": "title",
+              "swiftType": "String"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "async (string)->string"
         },
         {
@@ -276,10 +407,12 @@
           "javascriptName": "currentTitle",
           "kind": "function",
           "name": "current_title",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "async ()->string"
         },
         {
@@ -288,10 +421,12 @@
           "javascriptName": "titleLength",
           "kind": "function",
           "name": "title_length",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Int",
           "text": "async ()->i64"
         },
         {
@@ -300,10 +435,12 @@
           "javascriptName": "peekTitle",
           "kind": "function",
           "name": "peek_title",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "String",
           "text": "()->string"
         },
         {
@@ -312,10 +449,12 @@
           "javascriptName": "occupyCooperativePool",
           "kind": "function",
           "name": "occupy_cooperative_pool",
+          "parameters": [],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Int",
           "text": "()->i64"
         },
         {
@@ -324,10 +463,17 @@
           "javascriptName": "releaseCooperativePool",
           "kind": "function",
           "name": "release_cooperative_pool",
+          "parameters": [
+            {
+              "name": "blocked",
+              "swiftType": "Int"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": false,
+          "swiftReturnType": "Void",
           "text": "(i64)->()"
         }
       ],
@@ -349,10 +495,17 @@
           "javascriptName": "describe",
           "kind": "function",
           "name": "describe",
+          "parameters": [
+            {
+              "name": "shape",
+              "swiftType": "Shape"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "String",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->string"
         },
         {
@@ -361,10 +514,17 @@
           "javascriptName": "roundTrip",
           "kind": "function",
           "name": "round_trip",
+          "parameters": [
+            {
+              "name": "shape",
+              "swiftType": "Shape"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "Shape",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         },
         {
@@ -373,10 +533,17 @@
           "javascriptName": "all",
           "kind": "function",
           "name": "all",
+          "parameters": [
+            {
+              "name": "shapes",
+              "swiftType": "[Shape]"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "[Shape]",
           "text": "([Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))])->[Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))]"
         },
         {
@@ -385,10 +552,17 @@
           "javascriptName": "first",
           "kind": "function",
           "name": "first",
+          "parameters": [
+            {
+              "name": "shapes",
+              "swiftType": "[Shape]"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "Shape?",
           "text": "([Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))])->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))?"
         },
         {
@@ -397,10 +571,21 @@
           "javascriptName": "transform",
           "kind": "function",
           "name": "transform",
+          "parameters": [
+            {
+              "name": "shape",
+              "swiftType": "Shape"
+            },
+            {
+              "name": "change",
+              "swiftType": "@escaping @Sendable (Shape) throws -> Shape"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "Shape",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)),fn(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         },
         {
@@ -409,10 +594,17 @@
           "javascriptName": "later",
           "kind": "function",
           "name": "later",
+          "parameters": [
+            {
+              "name": "shape",
+              "swiftType": "Shape"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "Shape",
           "text": "async (Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         },
         {
@@ -421,10 +613,17 @@
           "javascriptName": "announce",
           "kind": "function",
           "name": "announce",
+          "parameters": [
+            {
+              "name": "shape",
+              "swiftType": "Shape"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "Void",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->()"
         },
         {
@@ -433,10 +632,17 @@
           "javascriptName": "drawn",
           "kind": "event",
           "name": "drawn",
+          "parameters": [
+            {
+              "name": "payload",
+              "swiftType": "Shape"
+            }
+          ],
           "platforms": [
             "apple"
           ],
           "rustOnly": true,
+          "swiftReturnType": "Void",
           "text": "Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         }
       ],
@@ -452,6 +658,16 @@
   "package": "rex_apple_mocks",
   "types": [
     {
+      "fields": [
+        {
+          "name": "x",
+          "swiftType": "Double"
+        },
+        {
+          "name": "y",
+          "swiftType": "Double"
+        }
+      ],
       "kind": "record",
       "layout": "Point{x:f64,y:f64}",
       "name": "Point"

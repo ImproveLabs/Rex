@@ -51,12 +51,17 @@ pub fn setter_text(member: &Member, find: Find<'_>) -> String {
 
 /// The 64-bit FNV-1a of `text`, as 16 lowercase hexadecimal digits.
 pub fn fingerprint(text: &str) -> String {
+    format!("{:016x}", fingerprint_bits(text))
+}
+
+/// The numeric form of the fingerprint.
+pub fn fingerprint_bits(text: &str) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in text.as_bytes() {
         hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    format!("{hash:016x}")
+    hash
 }
 
 fn write(out: &mut String, ty: &TypeRef, find: Find<'_>, open: &mut Vec<String>) {

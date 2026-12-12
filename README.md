@@ -123,7 +123,7 @@ Kotlin `AdderModule`, compiled for both targets from one generated file.
 | --- | --- |
 | `apple/` | Expo's [expo-modules-macros](https://github.com/expo/expo-modules-macros), imported with history (macros and the `scan-exports` scanner). |
 | `android/` | Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android), imported with history (K2 compiler plugin, runtime, Gradle plugin). Rex's Android code is in `dev.improve.rex` inside it, and `android/api/src/main/cpp/rex/` holds `librex-core`, the C ABI Rust calls. |
-| `rex-apple/` | Rex for Swift: the `@RexModule`, `@Rex` and `@RexRecord` macros, the `RexCore` runtime, the `rex-apple-scan` manifest scanner, the `RexNodeAPI` Node half, examples and check scripts. |
+| `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `rex-apple-scan` manifest scanner (for Bun and Node), the `RexNodeAPI` Node half, examples and check scripts. |
 | `rust/rex` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
 | `rust/rex-codegen` | Reads the Apple and Android manifests and writes one typed Rust API. Library and CLI. |
 | `rust/rex-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |

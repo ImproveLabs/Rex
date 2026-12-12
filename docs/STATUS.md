@@ -29,11 +29,11 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Rust against mocks of Kotlin modules, with no JVM (`rust/rex-android-mocks`) | VERIFIED BY RUNNING | `cargo test`, `cargo test --features mock` and `cargo test --features jvm,mock` in `rust/rex-android-mocks` (its own workspace); macOS host | 33 tests pass in each (`mocks`, `held_closures`, `reentrancy`, `activities`, and 25 at once in `parallel`), and `buffers` with `mock` and `jvm,mock`; no JVM is started |
 | Rust formatting | VERIFIED BY RUNNING | `cargo fmt --all --check` in every crate; macOS host | clean |
 | Bun and Node host (`hosts/node`) | VERIFIED BY RUNNING | `bun run test` in `hosts/node`; macOS host | Bun 26 pass, Node 25 pass, including two main-actor cases |
-| Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 23 + 7 pass, including the expansion of sync and async `@MainActor @Rex` members, of `@RexUnion`, and of `SharedRef` members with the positions the macro refuses |
+| Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 18 + 7 pass: `@RexSpec` (the vtable v2 and its thunks, Expo's JavaScript half byte for byte against Expo's own macro, Rust-only members left out, event emit functions and hooks) and `@RexModule` (registration, the errors for a class with no Spec and for a hand-written `@Rex`), the Node half from a Spec, and the runtime |
 | macOS app without Expo | VERIFIED BY RUNNING | `node rex-apple/scripts/check-mac-app.mjs`; macOS host | 11 ok |
 | Expo half against a stand-in expo-modules-core | VERIFIED BY RUNNING | `node rex-apple/scripts/check-expo.mjs`; macOS host | RexCore and the fixture build against the stand-in core from Expo's own `scripts/check-compile` (with the codecs expo-modules-jsi 59 has and it lacks, every fixed-width integer among them), in both isolation modes (none, and `-default-isolation MainActor`), and the Rust end-to-end tests pass against that build, `main_actor` included |
 | A consumer in Swift 5 language mode | VERIFIED BY RUNNING | `node rex-apple/scripts/check-swift5.mjs`; macOS host | the fixture builds in Swift 5 mode with no warning in its sources; every Rust end-to-end test of `rex-apple-fixture` passes against that build (`language_mode` confirms the mode, `main_actor` 9 checks); the Mac example passes with every target in Swift 5 mode |
-| Generated Rust and Swift kept in sync | VERIFIED BY RUNNING | `node rex-apple/scripts/check-generation.mjs`; macOS host | passes |
+| Swift Specs generated from Rust declarations, every Apple module implemented from one | VERIFIED BY RUNNING | `rex-codegen generate`/`check` for each Apple declaration crate (`rust/rex-apple-fixture`, `rust/rex-apple-fixture/expo`, `rust/rex-counter`, the examples' and the Node host's crates); macOS host | the fixture, check-expo, the Node host and the examples build from the generated Specs |
 | `rex-buffer` under Miri | VERIFIED BY RUNNING | `cargo +nightly miri test -p rex-buffer` in `rust/`, against a Rust-only region with the platform contract; macOS host | 0 + 10 + 1 pass |
 | Expo 59 iOS app (`rex-apple/examples/expo-app`) | VERIFIED BY RUNNING | `node rex-apple/examples/expo-app/expo-app.mjs --app <dir>`; iOS simulator, through `xcrun simctl` | 56 checks in two passes (before and after a reload): Hermes and Rust call the same instances; the vtables Rust uses are linked and the unused one is dead-stripped |
 
@@ -44,7 +44,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Rust → Kotlin sync calls, properties, records, enums, unions, lists, maps, byte and primitive arrays | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Rust → Kotlin `suspend` and `Promise` members, with cancellation on drop | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Rust → Swift sync, `async throws`, properties, records, enums | VERIFIED BY RUNNING | macOS host |
-| Records, enums and unions declared in Rust: Swift and the Rust codec generated from one Rust file or several (each at its own module path, a type using another file's, two of one name an error naming both files), the bindings using the Rust types, nested types, a mismatch failing generation | VERIFIED BY RUNNING | macOS host (`cargo test -p rex-apple-fixture --test rust_types`, `cargo test -p rex-codegen --test rust_types`, `check-generation.mjs` item 5) |
+| Records, enums and unions declared in Rust: Swift and the Rust codec generated from one Rust file or several (each at its own module path, a type using another file's, two of one name an error naming both files), the bindings using the Rust types, nested types, a mismatch failing generation | VERIFIED BY RUNNING | macOS host (`cargo test -p rex-apple-fixture --test rust_types`, `cargo test -p rex-codegen --test rust_types`) |
 | Kotlin generated from Rust declarations: `@Record` classes, `Enumerable` enums, `@Union` sealed interfaces, and the bindings checked against the compiled Kotlin's manifest | VERIFIED BY RUNNING (generation and the check) | macOS host (`cargo test -p rex-codegen --test kotlin_types`, against `rex-test`'s Kotlin manifest). Rex's own suites compile no generated Kotlin yet; unions also follow Expo's JavaScript rules (see PLAN.md) |
 | Rust → Swift unions (`@RexUnion`: tags, one value, labeled values as a record) as arguments, results, arrays, optionals, closure values, event payloads and async results; one Rust enum for a Swift and a Kotlin union that agree | VERIFIED BY RUNNING | macOS host (`cargo test -p rex-apple-fixture --test unions --test drift`, `cargo test -p rex-codegen --test unions`) |
 | A `@RexUnion` whose every case carries one value, in JavaScript (Expo's `@Union`) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`); no JavaScript engine has run it. Any other `@RexUnion` throws `ERR_REX_NOT_IN_JAVASCRIPT` there |
@@ -63,13 +63,13 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | A `RexBuffer` or a `SharedRef` as an async member's result (Kotlin `suspend`, Swift `async`, and Swift's sync `@MainActor` members, which Rust calls as async), decoded as the call completes: Rust holds it like a synchronous result, and a call that completes and is dropped unawaited leaks nothing | VERIFIED BY RUNNING | desktop JVM (`BufferTest`, `SharedRefTest`: held, freed after Rust drops it, unawaited, a closed buffer refused with `ERR_REX_BUFFER_CLOSED`); macOS host (`cargo test -p rex-apple-fixture --test buffers --test shared_refs`: live block counts and liveness; a closed buffer arrives closed, as from a sync Swift member); compiler and macro diagnostics (`rexShapeErrors`, `swift test`). Kotlin `Promise<RexBuffer>` results are still refused |
 | `RexBuffer` as an `ArrayBuffer` to Hermes on Apple | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`); no JavaScript engine has run it |
 | `RexBuffer` bytes readable from JavaScript on Android | NOT DONE | Expo Modules 2.0 v0.3.2 has no `ArrayBuffer` |
-| Async `@MainActor @Rex` members started on the main actor (`Task.immediate` on 26 and later) | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
-| Sync `@MainActor @Rex` members: in place on the main thread, `ERR_REX_NOT_MAIN_THREAD` elsewhere, Rust `name()` and `name_now()` | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
-| A sync `@MainActor @Rex` member's JavaScript half under Expo (a promise that hops to the main actor) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`, both isolation modes); no JavaScript engine has called it |
+| Async `main_actor` members started on the main actor (`Task.immediate` on 26 and later) | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
+| Sync `main_actor` members: in place on the main thread, `ERR_REX_NOT_MAIN_THREAD` elsewhere, Rust `name()` and `name_now()` | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
+| A sync `main_actor` member's JavaScript half under Expo (a promise that hops to the main actor) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`, both isolation modes); no JavaScript engine has called it |
 | Bun and Node: sync, async with `AbortSignal`, records, events, reserved names | VERIFIED BY RUNNING | macOS host |
 | Bun and Node: closures, `RexBuffer` and `@RexUnion` parameters | NOT DONE | such members throw `ERR_REX_NOT_ON_NODE` |
 | TypeScript types for the Node half (`rex-node-types`) | VERIFIED BY RUNNING | macOS host (`bun run test`) |
-| Rust API generated from both platforms' manifests, `--check` byte for byte | VERIFIED BY RUNNING | macOS host (`rust/rex-counter`, `check-generation.mjs`) |
+| Rust API generated from both platforms' manifests, `--check` byte for byte | VERIFIED BY RUNNING | macOS host (`rust/rex-counter`) |
 | Kotlin manifest written at compile time | VERIFIED BY RUNNING | desktop JVM (compiler-plugin tests); Android emulator (Expo app build) |
 | Runs on a physical iOS device | NOT DONE | only the simulator has run |
 | Runs on a physical Android device | VERIFIED BY RUNNING | Meta Quest 3, release build (benchmarks below, run by the project owner) |
@@ -103,7 +103,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Rust doc comments carried into the Kotlin generated from Rust declarations (KDoc on types, fields and cases) | VERIFIED BY RUNNING | macOS host (`kotlin_types` in rex-codegen); desktop JVM (`rex-test` compiles the documented `Changes.kt`) |
 | JavaScript listening to a `@RustOnly` event (Android): `addListener` throws "'change' is @RustOnly: only Rust hears it..." (the module's descriptor carries the names, Rex's trailer) | VERIFIED BY RUNNING | desktop JVM with Hermes (`JavaScriptAndRustTest`) |
 | `@RustOnly` functions, properties and events absent from the typegen report the TypeScript is generated from | VERIFIED BY RUNNING | desktop JVM (compiler-plugin typegen golden `rexRustOnly.exports.json`: the module keeps `add`, `counter` and `onTick` only) |
-| Rust doc comments carried into the Swift generated from Rust declarations (`///` on types, fields and cases, a union case's values as `- name: doc`) | VERIFIED BY RUNNING | macOS host (`rust_types` in rex-codegen; the fixture's `InventoryTypes.swift` compiles with them, `check-generation.mjs`) |
+| Rust doc comments carried into the Swift generated from Rust declarations (`///` on types, fields and cases, a union case's values as `- name: doc`) | VERIFIED BY RUNNING | macOS host (`rust_types` in rex-codegen; the fixture's generated `Types.swift` compiles with them) |
 | `RexBuffer` and `RexBuf` in an Apple mock build: blocks allocated, shared, viewed and freed by Rust (`rex::apple::buffer`, the `mock_blocks` module, the same header and rules as RexCoreC's), `RexBuf` freed with libc `free` on every Apple build | VERIFIED BY RUNNING | macOS host (`cargo test --test buffers` in `rust/rex-apple-mocks`: clone, encode and adopt, a view, drift, close, the last reference freeing the block, a `RexBuf` dropped; it failed to link before) |
 | `RexBuffer` against Kotlin mocks on the Android backend: `RexBuffer::allocate` with no host or JVM under `mock` (the Apple mock's blocks, moved to the `mock_blocks` module, behind a buffer table of librex-core's shape), `holders()`, `RexBuffer::live_blocks()`; a mock hands out a buffer it keeps, writes into one it is given, keeps one past the call; drift, close and the last reference freeing each block; a view's error converting to `rex::Error` | VERIFIED BY RUNNING | macOS host (`rex-android-mocks/tests/buffers.rs` with `mock` and with `jvm,mock`; `rex-apple-mocks` buffers unchanged) |
 | A module target in Swift 5 language mode (RexCore and the macros stay in Swift 6 mode) | VERIFIED BY RUNNING | macOS host (`check-swift5.mjs`); not with expo-modules-core or the Node half |
@@ -195,19 +195,28 @@ around the boxed lambda until S7.
 
 ### Apple: Rust and Hermes calling Swift
 
-`cargo bench -p rex-apple-fixture`, release, Apple silicon Mac, median of 15 rounds of 200,000 calls. Measured before
-the codec moved to Expo's binary layout; string-heavy rows cost more now (below).
+`cargo bench -p rex-apple-fixture --bench calls`, release, Apple silicon Mac, median of 15 rounds of 200,000 calls
+(async: the same, one `rex::block_on` per call). Modules bound from their generated Specs (vtable v2), measured
+2026-12-12 before and after the generated Rust method and `RexBuf`'s drop were inlined (`a2fade8f`); two runs each.
+The first column is the class-first binding of 2026-11, measured before the codec moved to Expo's binary layout.
 
-| Call | ns |
-| --- | --- |
-| `add` (direct ABI) | 0.9 |
-| property (direct ABI) | 0.9 |
-| no-op | 0.9 |
-| `echo(String)` | 111.5 |
-| record round trip | 307.5 |
-| Swift → Rust closure `(Int) throws -> Int` | 64.6 |
-| `map` through a closure, per item | 198.8 |
-| Pure-Rust control | 2.4 |
+| Call | Class-first (ns) | Spec, before inlining (ns) | Spec (ns) |
+| --- | --- | --- | --- |
+| `add` (direct) | 0.9 | 2.8 | 1.2–2.2 (min 0.9) |
+| property `ready` (direct) | 0.9 | 2.8 | 0.9 |
+| `noop()` (buffer) | 0.9 | 2.8 | 0.9 |
+| `echo(String)` (buffer) | 111.5 | 155–160 | 138–142 |
+| record round trip (buffer) | 307.5 | 505–527 | 468 |
+| `clear()` (async) | | 8,070–9,048 | 6,311–6,548 |
+| Swift → Rust closure `(Int) throws -> Int` | 64.6 | 13.5 | 13.4–13.7 |
+| `map` through a closure, per item | 198.8 | 278–282 | 262–272 |
+| Pure-Rust control | 2.4 | 2.2–2.3 | 2.2 |
+
+- The Swift thunk of `add` is `adds; ret`: what remains is Rust's side of the call. Before the fix it paid two
+  out-of-line calls besides the thunk, the generated method (not generic, so not inlined across crates) and the error
+  buffer's drop.
+- `add`'s spread is the benchmark's: `black_box` writes both arguments to one stack slot, so each call waits on
+  store-to-load forwarding. A raw call of the thunk pointer measures the same.
 
 Expo's binary layout for strings, compared with the earlier codec (`swiftc -O -wmo`): a 16-character non-ASCII string
 76 → 615 ns, 1 KiB 1.6 → 7.1 µs; ASCII strings cost the same or less.

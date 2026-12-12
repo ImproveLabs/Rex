@@ -74,21 +74,30 @@ pub enum Derive {
 
 /// The Rex derive among `attrs`, if any.
 pub fn derived(attrs: &[syn::Attribute]) -> Option<Derive> {
-    let mut found = None;
-    for attr in attrs.iter().filter(|a| a.path().is_ident("derive")) {
-        let _ = attr.parse_nested_meta(|meta| {
-            let segments: Vec<String> = meta.path.segments.iter().map(|s| s.ident.to_string()).collect();
-            let rex = segments.len() == 1 || (segments.len() == 2 && segments[0] == "rex");
-            match segments.last().map(String::as_str) {
-                Some("Record") if rex => found = Some(Derive::Record),
-                Some("Enum") if rex => found = Some(Derive::Enum),
-                Some("Union") if rex => found = Some(Derive::Union),
-                _ => {}
-            }
-            Ok(())
-        });
+    attrs.iter().filter_map(|attr| derive_in(&attr.meta)).last()
+}
+
+pub(crate) fn derive_in(meta: &syn::Meta) -> Option<Derive> {
+    use syn::parse::Parser;
+    let syn::Meta::List(list) = meta else { return None };
+    if !list.path.is_ident("derive") {
+        return None;
     }
-    found
+    syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated
+        .parse2(list.tokens.clone())
+        .ok()?
+        .iter()
+        .filter_map(|path| {
+            let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let rex = segments.len() == 1 || (segments.len() == 2 && segments[0] == "rex");
+            match segments.last().map(String::as_str).filter(|_| rex) {
+                Some("Record") => Some(Derive::Record),
+                Some("Enum") => Some(Derive::Enum),
+                Some("Union") => Some(Derive::Union),
+                _ => None,
+            }
+        })
+        .last()
 }
 
 /// The types of one file's items that carry a Rex derive, in order.
@@ -100,12 +109,8 @@ pub fn read_types(items: &[Item]) -> Result<Vec<RustType>> {
             Item::Enum(item) => (&item.attrs, item.clone().into()),
             _ => continue,
         };
-        if let Some(cfg) = attrs.iter().find(|a| a.path().is_ident("cfg")) {
-            if derived(attrs).is_some() {
-                return Err(Diagnostic::new(codes::CONDITIONAL, cfg.span(), "a declared type is never conditional")
-                    .within(input.ident.to_string())
-                    .help("declare it in every build; a member that only one platform has takes `#[rex(android)]` or `#[rex(apple)]`"));
-            }
+        if let Some(attr) = crate::conditional_contains(attrs, |meta| derive_in(meta).is_some()) {
+            return Err(crate::conditional(attr).within(input.ident.to_string()));
         }
         if let Some(derive) = derived(attrs) {
             types.push(read_type(&input, derive)?);
@@ -120,7 +125,32 @@ pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
 }
 
 fn read_type_in(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
+    if let Some(attr) = crate::conditional_attribute(&input.attrs) {
+        return Err(crate::conditional(attr));
+    }
     let name = input.ident.to_string();
+    let check_fields = |owner: &str, fields: &Fields| -> Result<()> {
+        for field in fields {
+            if let Some(attr) = crate::conditional_attribute(&field.attrs) {
+                let field = field.ident.as_ref().map_or_else(|| owner.to_string(), |ident| format!("{owner}.{ident}"));
+                return Err(crate::conditional(attr).within(field));
+            }
+        }
+        Ok(())
+    };
+    match &input.data {
+        syn::Data::Struct(data) => check_fields(&name, &data.fields)?,
+        syn::Data::Enum(data) => {
+            for variant in &data.variants {
+                let case = format!("{name}::{}", variant.ident);
+                if let Some(attr) = crate::conditional_attribute(&variant.attrs) {
+                    return Err(crate::conditional(attr).within(case));
+                }
+                check_fields(&case, &variant.fields)?;
+            }
+        }
+        syn::Data::Union(_) => {}
+    }
     let at = |span: proc_macro2::Span, message: String| Diagnostic::new(codes::TYPE_SHAPE, span, message);
     if !input.generics.params.is_empty() {
         return Err(at(input.generics.span(), "a declared type is never generic".to_string())

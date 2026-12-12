@@ -232,8 +232,8 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
         )
         .help("remove the supertrait, and declare its members in the module"));
     }
-    if let Some(attr) = item.attrs.iter().find(|a| a.path().is_ident("cfg")) {
-        return Err(conditional(attr));
+    if let Some(attr) = crate::conditional_attribute(&item.attrs) {
+        return Err(crate::conditional(attr));
     }
     for trait_item in &item.items {
         let TraitItem::Fn(method) = trait_item else {
@@ -263,24 +263,15 @@ fn unknown_argument(arg: &Arg, takes: &str) -> Diagnostic {
     Diagnostic::new(codes::ATTRIBUTE, arg.span, format!("unknown argument `{}`", arg.name)).help(takes)
 }
 
-fn conditional(attr: &syn::Attribute) -> Diagnostic {
-    Diagnostic::new(
-        codes::CONDITIONAL,
-        attr.span(),
-        "a declaration is never conditional: the generator could not see it",
-    )
-    .help("target one platform with `#[rex(android)]` or `#[rex(apple)]`")
-}
-
 /// The `#[rex(...)]` arguments among `attrs`; doc comments pass, and any other attribute is an error.
 fn rex_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
+    if let Some(attr) = crate::conditional_attribute(attrs) {
+        return Err(crate::conditional(attr));
+    }
     let mut out = Vec::new();
     for attr in attrs {
-        if attr.path().is_ident("doc") {
+        if attr.path().is_ident("doc") || attr.path().is_ident("cfg_attr") {
             continue;
-        }
-        if attr.path().is_ident("cfg") {
-            return Err(conditional(attr));
         }
         if !attr.path().is_ident("rex") {
             return Err(Diagnostic::new(
@@ -510,9 +501,9 @@ fn check_kotlin(member: &Member) -> Result<()> {
             return Err(Diagnostic::new(
                 codes::NO_KOTLIN_SLOT,
                 span,
-                "an optional `rex::RexBuffer` has no Kotlin slot Rust can fill",
+                "a nullable `rex::RexBuffer` has no Kotlin slot that carries buffer ownership",
             )
-            .help("take the buffer, and an empty one for none"));
+            .help("use a non-optional `rex::RexBuffer` and pass or return an empty buffer for absence"));
         }
     }
     Ok(())

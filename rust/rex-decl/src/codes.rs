@@ -42,7 +42,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (ATTRIBUTE, "An attribute or attribute argument Rex does not know, or a value it does not take."),
     (EVENT_SHAPE, "An event (`#[rex(event)]`) has no receiver, at most one payload parameter, and no result."),
-    (CONDITIONAL, "A declaration under `#[cfg]`: target a platform with `#[rex(android)]` or `#[rex(apple)]`."),
+    (CONDITIONAL, "A conditional Rex declaration or attribute: declare it unconditionally. Target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member."),
     (
         MACRO_EXPANSION,
         "A declaration another macro produced: the generator reads source files, so write the declaration out.",
@@ -57,14 +57,14 @@ pub const ALL: &[(&str, &str)] = &[
     (NO_KOTLIN_TYPE, "`rex::Url` and `rex::Date` have no Kotlin form: pass a string or milliseconds."),
     (CLOSURE_POSITION, "A closure is a member's parameter only: never optional, nested, a result or a field."),
     (MAP_KEY, "A map's keys are strings."),
-    (NO_KOTLIN_SLOT, "An optional `rex::RexBuffer` has no Kotlin slot Rust can fill: pass an empty buffer for none."),
+    (NO_KOTLIN_SLOT, "A nullable `rex::RexBuffer` has no Kotlin ownership slot: use a non-optional buffer and pass or return an empty buffer for absence."),
     (JAVASCRIPT_UNION, "A member JavaScript calls reaches a union JavaScript cannot tell the cases of apart."),
     (
         SHARED_REF_POSITION,
         "A `rex::SharedRef` is a member's parameter or result, or an optional one: never inside another type, and \
          only a synchronous closure takes or returns one.",
     ),
-    (DUPLICATE_TYPE, "Two declared types in one crate share a name: Kotlin, Swift and TypeScript have no paths."),
+    (DUPLICATE_TYPE, "Two Rex types share a name in the same output namespace, or an unqualified reference has more than one declaring crate."),
     (DUPLICATE_MEMBER, "Two members or events of a module would share a name in Rust, Kotlin, Swift or JavaScript."),
     (RESERVED_NAME, "A name the generated API uses itself, or a keyword: rename it with `#[rex(name = \"...\")]`."),
     (

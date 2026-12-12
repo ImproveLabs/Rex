@@ -46,6 +46,7 @@ struct Scope : std::enable_shared_from_this<Scope> {
   std::unordered_map<std::string, std::vector<std::string>> expected;
   void close();
   void deliver(Event&);
+  void fail(const Event&, const jsi::JSError&);
   jsi::Function function(const RexJsMember*);
   jsi::Value begin(const RexJsMember*, RexJsCall&);
   void settle(uint64_t, const jsi::Value&, bool);

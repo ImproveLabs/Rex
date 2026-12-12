@@ -47,10 +47,16 @@ void Scope::deliver(Event& event) {
     if (!result) throw JSError(rt, "invalid Rex result");
     if (!event.listener) settle(event.id, value(result), false);
   } catch (const JSError& e) {
-    if (event.listener) {
-      if (report) report(rt, e);
-    } else
-      settle(event.id, e.value(), true);
+    fail(event, e);
+  } catch (const std::exception& e) {
+    // An engine or host failure is not a JSError. The events behind this one still have to arrive.
+    fail(event, JSError(rt, e.what()));
   }
+}
+void Scope::fail(const Event& event, const JSError& error) {
+  if (!event.listener)
+    settle(event.id, error.value(), true);
+  else if (report)
+    report(rt, error);
 }
 }  // namespace rex::js

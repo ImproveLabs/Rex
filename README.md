@@ -126,7 +126,7 @@ await counter.settle(10);
 | --- | --- |
 | `apple/` | Expo's [expo-modules-macros](https://github.com/expo/expo-modules-macros), imported with history (macros and the `scan-exports` scanner). |
 | `android/` | Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android), imported with history (K2 compiler plugin, runtime, Gradle plugin). Rex's Android code is in `dev.improve.rex` inside it, and `android/api/src/main/cpp/rex/` holds `librex-core`, the C ABI Rust calls. |
-| `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `rex-apple-scan` manifest scanner (for Bun and Node), the `RexNodeAPI` Node half, examples and check scripts. |
+| `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `RexNodeAPI` Node half, examples and check scripts. The Bun and Node host uses the Rust crate’s `generated/rex.json`. |
 | `rust/rex` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
 | `rust/rex-decl`, `rust/rex-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rex::module]` and the type derives. |
 | `rust/rex-android-mocks`, `rust/rex-apple-mocks`, `rust/rex-shared-types` | Sample declarations with their committed `generated/` folders; Rex's own Kotlin and Swift test modules implement them. |

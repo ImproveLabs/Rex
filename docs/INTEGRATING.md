@@ -138,7 +138,10 @@ Rex adds nothing to the app's list of modules: Expo's autolinking finds Rex modu
   `node_modules/expo-modules-macros/apple/ExpoModulesMacros` with Rex's build of it (`swift build -c release
   --product ExpoModulesMacrosTool` in `rex/apple`), which reports each `@RexModule` class to the generated
   `ExpoModulesProvider`. Each module's Swift Spec is generated from its Rust declaration
-  (`rex-codegen generate`) and checked in; nothing scans the Swift.
+  (`rex-codegen generate`) and checked in. The autolinking scan discovers the implementing class for Expo registration.
+- **Bun and Node.** Build the Swift library with `REX_NODE` and `RexNodeAPI`. Package the Rust crate’s
+  `generated/rex.json` as `rex.json` beside the library, pass its location to `loadRexLibrary`, or generate a
+  typed loader with `rex-node-types` from that file.
 - **Without Expo.** On Apple, Rex creates each module on first use; Rust needs nothing registered. On Android, call
   `RexHost.start(discoveredExpoModules())` from `Application.onCreate`.
 

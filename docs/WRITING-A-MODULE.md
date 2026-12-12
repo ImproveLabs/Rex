@@ -1012,8 +1012,8 @@ import RexNodeAPI
 #endif
 ```
 
-`@RexSpec` then also generates one Node-API function per member (`rust_only` ones aside). Write the manifest beside the dynamic
-library (`rex-apple-scan Sources/ClipboardModules > libClipboardModules.rex.json`) and load it:
+`@RexSpec` then also generates one Node-API function per member (`rust_only` ones aside). Copy the Rust crate’s
+`generated/rex.json` beside the dynamic library as `rex.json`, then load it:
 
 ```ts
 import { loadRexLibrary } from "@improvelabs/rex";
@@ -1026,8 +1026,8 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 
 - Values convert as Expo converts them (see [hosts/node/README.md](../hosts/node/README.md)).
 - An async member takes an optional trailing `{ signal }`; aborting rejects at once and cancels the Swift task.
-- The manifest feeds the drift check, which names a member that changed. `rex-node-types` writes TypeScript types
-  and a loader that embeds the signatures instead.
+- The host checks the vtable fingerprints against the manifest and names the member if it finds drift.
+  `rex-node-types` writes TypeScript types and embeds the fingerprints in a lazy loader.
 - Members that take closures, `RexBuffer`s or `SharedRef`s throw `ERR_REX_NOT_ON_NODE` on this path, and a setter
   isn't there.
 
@@ -1035,4 +1035,4 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 
 Each module object in Bun and Node gets Expo's listener surface: `addListener`, `removeListener`,
 `removeAllListeners`, `listenerCount` and `emit`. A `@Rex` member with one of those names would be lost, so loading
-the library fails with `ERR_REX_RESERVED_NAME`, naming the member. Rename it for JavaScript with `@Rex("…")`.
+the library fails with `ERR_REX_RESERVED_NAME`, naming the member. Rename the member in the Rust declaration.

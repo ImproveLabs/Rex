@@ -1077,3 +1077,79 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 Each module object in Bun and Node gets Expo's listener surface: `addListener`, `removeListener`,
 `removeAllListeners`, `listenerCount` and `emit`. A `@Rex` member with one of those names would be lost, so loading
 the library fails with `ERR_REX_RESERVED_NAME`, naming the member. Rename the member in the Rust declaration.
+
+## 16. A Rust module called from JavaScript
+
+Enable Rex's `js` feature. Put `#[rex::module]` on an inherent impl, register
+`&Watches::REX_JS` with `rex::js::register` at startup and run the generator as above.
+Use an object to tie the lifetime of an observation to the caller.
+
+```rust
+use std::sync::Arc;
+
+#[rex::listener]
+pub trait Changes: Send + Sync {
+    fn changed(&self, value: String);
+}
+
+pub struct Watches;
+pub struct Subscription {
+    // A registration token from the event source.
+    id: u64,
+}
+
+#[rex::module]
+impl Watches {
+    pub fn subscribe(listener: Arc<dyn Changes>) -> Subscription {
+        Subscription { id: source::watch(listener) }
+    }
+
+    pub async fn read(key: &str) -> Option<String> {
+        source::read(key).await
+    }
+}
+
+#[rex::object]
+impl Subscription {
+    #[rex(get)]
+    pub fn active(&self) -> bool {
+        source::is_watching(self.id)
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        source::unwatch(self.id);
+    }
+}
+```
+
+Here `source` is your event producer. Have it store the listener and return a token.
+Keeping an Arc to the subscription itself in the producer would prevent its Drop from running.
+Make `unwatch` thread-safe and nonblocking. A finalizer can run on another thread.
+A callback already queued can still arrive after unwatching.
+
+```ts
+const subscription = Watches.subscribe(value => console.log(value));
+try {
+  if (subscription.active) await Watches.read("current", { signal });
+} finally {
+  subscription.dispose();
+}
+```
+
+Where `Symbol.dispose` is available, `using subscription = Watches.subscribe(…)` does the
+same cleanup at scope exit. Reload releases the runtime's references even if the caller
+forgets to dispose. Rust statics survive. An object may also have synchronous or asynchronous
+methods taking `&self`. A running call keeps its own Arc until it finishes.
+
+One listener method means a function in JavaScript. Several methods mean an object with
+those methods. Rust can take a Box or Arc and call it on any thread. Pass owned values,
+or borrowed values that can be copied for later delivery. Delivery always happens on a
+later JavaScript turn. Exceptions go to the host's uncaught error handler.
+
+An async call owns its inputs even when the signature borrows them. It runs on Rex's worker.
+To use Tokio, install a spawner before looking up any module, for example
+`rex::js::set_executor(move |task| { handle.spawn(task); })?` with an existing runtime handle.
+An aborted signal rejects the promise and cancels the future. Put any necessary cancellation
+cleanup in Drop. See [the runtime contract](../REX.md#16-modules-implemented-in-rust).

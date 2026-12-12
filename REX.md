@@ -993,7 +993,7 @@ generator, so a module still class-first is converted with `cargo run -p rex-cod
 
 ## 16. Modules implemented in Rust
 
-Stage 1 covers synchronous calls on Android and desktop Hermes. Apple and Node-API can use the same C interface later.
+The same Rust declarations drive the JavaScript bindings and the native descriptors. Android and desktop Hermes use the shared JSI bridge. Node-API is future work.
 
 ### Declaration
 
@@ -1010,8 +1010,8 @@ impl Downloads {
 ```
 
 - On an `impl` block, Rust implements the module. On a `trait`, Kotlin or Swift does, as in section 5.
-- Every exported function is a `pub fn` without `self`, names in JavaScript are camel case. It stays an ordinary Rust function that Rust code calls directly: the macro adds code next to the block and changes nothing in it.
-- `self`, `async fn`, generics, `impl Trait`, `unsafe` and a `cfg` on an exported function are errors at the declaration, each with a code and a fix. For `self` and `async` the text says they are not supported yet.
+- Module functions are public associated functions. Object members take `&self`. Both can be synchronous or asynchronous, keep their normal Rust signatures and have camel case names in JavaScript.
+- Generics, `impl Trait`, `unsafe` and conditional compilation on an export are errors at the declaration, each with a code and a fix.
 - Parameters: `T`, `&T`, `&str`, `&[u8]`, `&[T]`, `Option<…>`. Results: `T`, `()`, `Result<T, E>` with `E: rex::ErrorCodes`.
 
 ### Types in JavaScript
@@ -1048,7 +1048,7 @@ Enable `rex`'s `js` feature in the app. On Android, call `rex::js::register` aft
 and the [Hermes harness](rust/rex-js-tests/README.md).
 
 - One fixed C++ bridge, the same for every module, no generated C++ and no generated JavaScript that converts values.
-- Each module has a static C descriptor: size and version first, module name, fingerprint, and per member its name, arity and an `extern "C"` function pointer.
+- Each module has a static C descriptor: size and version first, module name, fingerprint, and per member its name, arity, getter and async flags and an `extern "C"` function pointer.
 - Rust reads arguments and builds results through a versioned C table of functions over opaque value handles that live for the call. The table speaks of values (number, boolean, string, bigint, object, property, list, bytes, throw) and not of JSI, so that a Node-API version can implement the same table later. Property names are interned: one lookup per runtime, then an index.
 - The derives write the conversions, recursively, behind a cargo feature of `rex` (`js`), so a crate that has no JavaScript pays nothing.
 - A module is registered by its descriptor: `rex::js::register(&[&Downloads::REX_JS, …])`, once per process, before the first lookup. JavaScript finds it where it finds every module, `expo.modules.<Name>`. Two modules with one name are an error at registration.
@@ -1061,11 +1061,63 @@ and one exported constant that looks up the module with its fingerprint. If the 
 fingerprint, a missing function throws `ERR_REX_DRIFT` with its name and a request to rebuild the app.
 Functions the app provides keep working.
 
-### Stage 2
+### Objects and subscriptions
 
-Stage 2 adds objects with identity and disposal, ordered listener callbacks, events and asynchronous functions
-that run off the JavaScript thread and accept cancellation through an `AbortSignal`.
-Each runtime owns its queue, wrappers and promises, so reload cancels pending work and discards late deliveries.
+```rust
+#[rex::listener]
+pub trait Progress: Send + Sync {
+    fn changed(&self, bytes: u64);
+}
+
+#[rex::module]
+impl Downloads {
+    pub fn start(url: &str, listener: Box<dyn Progress>) -> Download { … }
+    pub async fn size(url: &str) -> Result<u64, DownloadError> { … }
+}
+
+#[rex::object]
+impl Download {
+    #[rex(get)]
+    pub fn received(&self) -> u64 { … }
+    pub fn cancel(&self) { … }
+    pub async fn finished(&self) -> Result<u64, DownloadError> { … }
+}
+```
+
+An object is `Send + Sync + 'static`. A module returns `Download` or `Arc<Download>` and accepts
+`&Download` or `Arc<Download>`. Use the Arc form inside options, lists, records and unions.
+JavaScript gets an interface extending `Disposable`, with a readonly property for each getter and
+no public constructor. The same live Arc maps to one wrapper per runtime. A different object type
+gives `ERR_REX_ARGUMENT` and the expected name. Object and listener signatures contribute to each
+using module's fingerprint. Reading a missing member on an older object gives `ERR_REX_DRIFT`.
+
+Calling `dispose()`, or `[Symbol.dispose]()` when available, immediately releases the wrapper's Arc.
+Repeated disposal is harmless. Subsequent methods, property reads and argument conversions fail
+with `ERR_REX_DISPOSED` and the type name. An in-flight method keeps its own reference. GC also
+releases the reference and may run Drop on a finalizer thread. Rex contains panics in Drop when
+unwinding is enabled.
+
+### Delivery, cancellation and reload
+
+- Plain functions run on the JavaScript thread. A future owns its arguments and lends any borrowed
+  parameters when polled. Every poll, including the first, runs on Rex's worker. To use an app
+  executor instead, install `rex::js::set_executor` before the first lookup and schedule the supplied
+  task off the JavaScript thread.
+- JavaScript receives a promise and can pass `{ signal }` as the last argument. Aborting drops the
+  future and rejects with the signal's reason or an error named `AbortError`. An already aborted
+  signal skips the call. Settlement removes the abort handler. Argument errors, declared errors and
+  panics in futures reject with the same codes as synchronous calls.
+- Accept `Box<dyn Progress>` or `Arc<dyn Progress>`. A one-method listener is a JavaScript function.
+  For several methods pass an object implementing them. Methods take `&self` and return nothing.
+  Calls enqueue Rust values from any thread, even JavaScript's. Each runtime drains its one queue
+  in order across listener calls and promise completions, up to the length at the start of that turn.
+  Only the JavaScript thread converts the values, invokes callbacks and releases held functions.
+  A thrown listener exception goes to the host's uncaught error reporter and delivery continues.
+- On reload Rex closes the queue, cancels tasks, detaches abort handlers and releases held functions
+  and object references before the engine goes. Late posts are discarded. No user code runs under
+  the queue lock and no producer waits for JavaScript. Rust statics survive. Return a subscription
+  object whose Drop unregisters the listener to end observation with the runtime. See the
+  [subscription example](docs/WRITING-A-MODULE.md#16-a-rust-module-called-from-javascript).
 
 ## Appendix A. The Spec's binding contract
 

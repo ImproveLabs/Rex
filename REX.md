@@ -151,7 +151,7 @@ abstract class CounterSpec : Module() {
   @Rex abstract suspend fun settle(delayMs: Long): Long
 
   /** Sent after every increment. */
-  @Event val onTicked: Event<Tick> = event()
+  @Event val onTicked = event<Tick>()
 }
 ```
 
@@ -273,7 +273,7 @@ pub trait Counter { /* members */ }
 | `async fn name(&self, …) -> T;` | asynchronous member; Rust gets `rex::AsyncCall<T>`, dropping it cancels | `abstract suspend fun name(…): T` | `func name(…) async throws -> T` |
 | `#[rex(get)] fn name(&self) -> T;` | read-only property | `abstract val name: T` | `var name: T { get }` |
 | `#[rex(get, set)] fn name(&self) -> T;` | settable property; Rust also gets `set_name(value)` | `abstract var name: T` | `var name: T { get set }` |
-| `#[rex(event)] fn name(payload: T);` | event (section 5.3) | `val onName: Event<T>` | `func name(_ payload: T)` |
+| `#[rex(event)] fn name(payload: T);` | event (section 5.3) | `val onName = event<T>()` | `func name(_ payload: T)` |
 
 Member attributes, all optional:
 
@@ -828,11 +828,10 @@ abstract class CounterSpec : Module() {
   abstract val count: Long                                    // @set:RexPin(fingerprint = "…", shape = "(J)V")
 
   @Event @RexPin(fingerprint = "…")
-  val onTicked: Event<Tick> = event()
+  val onTicked = event<Tick>()
 
   @Event @RexPin(fingerprint = "…")
-  val onChanged: Event<ClipItem> =
-    event(onStartObserving = ::onChangedObserved, onStopObserving = ::onChangedUnobserved)
+  val onChanged = event<ClipItem>(onStartObserving = ::onChangedObserved, onStopObserving = ::onChangedUnobserved)
   protected open fun onChangedObserved() {}
   protected open fun onChangedUnobserved() {}
 }
@@ -855,6 +854,10 @@ abstract class CounterSpec : Module() {
   in any other class they are an error (`REX_MEMBER_OUTSIDE_SPEC`).
 - The plugin resolves each override in the implementing class to the Spec member it implements, and generates the
   trampoline, the member table entry and Expo's JavaScript binding for that member. Events are bound in the Spec.
+- An event is written `val onX = event<T>()`, with the type argument on the call: Expo's `Event` annotation and its
+  event type share a simple name, so the property's type is not spelled out.
+- A `SharedRef` always names a class: the declaration's `kotlin = "…"` class, in a member's parameter and in a
+  closure's argument or result alike, or `SharedRef<Any>` where the declaration names none. Never a star projection.
 - A closure parameter's type is a generated `fun interface` in `Callbacks.kt`, in the Spec's package.
 
 ### Swift

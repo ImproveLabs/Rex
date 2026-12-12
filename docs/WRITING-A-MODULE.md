@@ -346,7 +346,9 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
 - Dropping the Rust `Closure` revokes it: a later call fails with `ERR_REX_CLOSURE_DROPPED` and never crashes. A
   panic becomes `ERR_REX_PANIC`.
 - On Android, `Closure::new` uses the current host (`new_in(&host, …)` takes one explicitly), and `detach()` hands
-  ownership to Kotlin: the Rust box is dropped when the collector frees the last lambda.
+  ownership to Kotlin: the Rust box is dropped when the collector frees the last lambda. On Apple, and in mocks,
+  `detach()` leaves it unrevoked to whoever holds it (Swift, or nobody in a mock), so code that hands a Kotlin
+  module a closure for good compiles and runs the same on a Mac against its mock.
 - On Apple, an async closure's future runs on a spawner (`rex::apple::set_spawner`; the default is a thread per
   call). On Android it is polled once inline and then by whichever thread wakes it.
 - A Swift closure parameter that returns a value must be `throws`. Optional closures, closures inside other types,

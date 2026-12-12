@@ -474,6 +474,10 @@ class WindowsModule : Module() {
 
 - `create` runs on the main thread when an activity is created, and for every activity already alive when the state
   is made. `windows[id]` throws `ActivityGoneException` (`ERR_ACTIVITY_GONE`) once the activity is destroyed.
+- Inside the activity, look its state up by the activity itself: `windows[this]` (or `windows.getOrNull(this)`), and
+  `RexActivities.activityId(this)` for the `ActivityId` to hand Rust. `windows[activity]` throws
+  `IllegalStateException` for an activity Rex does not track: destroyed, or created before Rex started and never
+  adopted.
 - Rust sees `ActivityId` as `rex::ActivityId` (also `rex::android::ActivityId`), which exists on every host, passed
   by value, and a call for a destroyed activity as `Err` with `kind() == ErrorKind::ActivityGone`.
 - Rust can follow the same lifecycle with no module in between:

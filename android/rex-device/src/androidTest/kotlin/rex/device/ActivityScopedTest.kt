@@ -58,6 +58,9 @@ class ActivityScopedTest {
       val late = (host.instance("ActivityServices") as Module).perActivity { id, activity -> "${activity.javaClass.simpleName}@${id.value}" }
       assertEquals(listOf(ActivityId(firstId), ActivityId(secondId)), late.ids)
       assertEquals("ProbeActivity@$secondId", late[ActivityId(secondId)])
+      // Straight from the activity, with no id in between.
+      assertEquals("ProbeActivity@$firstId", late[first])
+      assertEquals(ActivityId(secondId), RexActivities.activityId(second))
 
       fun finish(activity: android.app.Activity, id: Int) {
         instrumentation.runOnMainSync { activity.finish() }
@@ -78,6 +81,10 @@ class ActivityScopedTest {
       assertTrue("describe=ProbeActivity#2:live" in RustKit.activityReport(watch, firstId))
       assertEquals(listOf(ActivityId(firstId)), late.ids)
       assertFailsWith<ActivityGoneException> { late[ActivityId(secondId)] }
+      assertEquals(null, late.getOrNull(second))
+      assertEquals(null, RexActivities.activityId(second))
+      assertFailsWith<IllegalStateException> { late[second] }
+      assertEquals("ProbeActivity@$firstId", late.getOrNull(first))
 
       finish(first, firstId)
       val afterBoth = RustKit.activityReport(watch, firstId)

@@ -72,7 +72,7 @@ impl Module {
         let expected = crate::wire::fingerprint(text);
         if found.fingerprint != expected {
             return Err(Error::drift(format!(
-                "'{}.{name}' was declared differently when the Swift side was built (fingerprint {:016x}; this Rust 
+                "'{}.{name}' was declared differently when the Swift side was built (fingerprint {:016x}; this Rust\x20
                  code has {expected:016x}, of `{text}`): build both from one revision of the declaration",
                 self.name, found.fingerprint
             )));

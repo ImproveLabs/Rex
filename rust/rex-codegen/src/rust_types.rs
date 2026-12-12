@@ -962,7 +962,6 @@ const SWIFT_KEYWORDS: &[&str] = &[
     "inout",
     "internal",
     "let",
-    "open",
     "operator",
     "private",
     "protocol",

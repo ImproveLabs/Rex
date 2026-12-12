@@ -648,7 +648,8 @@ error[REX0203]: a parameter takes `String` borrowed
 Names are checked at the declaration too: the reserved names of the generated API (`get`, `try_get`, `bind`,
 `bind_as`, `raw`, `mock`), two members that would share a generated name (`REX0302`), an event and a member with one
 JavaScript name, the event-emitter names a module object has on Bun and Node (`ERR_REX_RESERVED_NAME` today), and
-Kotlin and Swift keywords, for which the fix is `#[rex(name = "…")]`.
+the hard keywords of each language the module is implemented in (`REX0303`), for which the fix is `#[rex(name = "…")]`.
+Modifier and contextual keywords (`open`, `data`, `value`, `override`, `final`, `get`, `set`, …) are legal names.
 
 ## 9. Implementations
 

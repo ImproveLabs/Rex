@@ -36,7 +36,8 @@ pub fn raw_value(variant: &str) -> String {
     }
 }
 
-/// Kotlin's hard keywords, which no member or parameter may be named.
+/// Kotlin's hard keywords, which no member or parameter may be named. Modifier and soft keywords (`open`, `data`,
+/// `value`, `inner`, `override`, `get`, `set`, …) are legal names and are not listed.
 pub const KOTLIN_KEYWORDS: &[&str] = &[
     "as",
     "break",
@@ -68,7 +69,8 @@ pub const KOTLIN_KEYWORDS: &[&str] = &[
     "while",
 ];
 
-/// Swift's keywords that a declaration or parameter name cannot be without backticks.
+/// Swift's keywords that a declaration or parameter name cannot be without backticks. Contextual keywords (`open`,
+/// `final`, `override`, `mutating`, `get`, `set`, …) are legal names and are not listed.
 pub const SWIFT_KEYWORDS: &[&str] = &[
     "associatedtype",
     "class",
@@ -82,7 +84,6 @@ pub const SWIFT_KEYWORDS: &[&str] = &[
     "inout",
     "internal",
     "let",
-    "open",
     "operator",
     "private",
     "protocol",

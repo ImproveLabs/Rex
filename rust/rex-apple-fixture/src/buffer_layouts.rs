@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn swift_views_are_current() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../rex-apple/Sources/RexAppleFixture/RexBufferViews.swift");
+            .join("../../rex-apple/Sources/RexAppleFixture/generated/RexBufferViews.swift");
         let regenerate = std::env::var("REX_REGENERATE").map(|v| !v.is_empty()).unwrap_or(false);
         rex_buffer::codegen::sync_file(&path, &swift_views(), !regenerate).unwrap();
     }

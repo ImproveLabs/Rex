@@ -8,24 +8,13 @@ use super::{files, read, Project};
 /// Where each language's files go: `generated/<language>`, or the directory `[package.metadata.rex]` names
 /// (`kotlin-dir`, `swift-dir`, `typescript-dir`, relative to the crate), for a build system that needs them inside
 /// its own source folders.
-fn roots(project: &Project) -> Vec<(&'static str, PathBuf)> {
-    ["kotlin", "swift", "typescript"]
-        .into_iter()
-        .map(|language| {
-            let dir = project.output_dirs.get(language).map(|d| project.root.join(d));
-            (language, dir.unwrap_or_else(|| project.root.join("generated").join(language)))
-        })
-        .collect()
-}
-
 /// The file a path of [`files()`] is written to.
 fn target(project: &Project, path: &str) -> PathBuf {
-    for (language, root) in roots(project) {
-        if let Some(rest) = path.strip_prefix(&format!("{language}/")) {
-            return root.join(rest);
-        }
+    if let Some((language, file)) = path.split_once('/') {
+        project.output_root(language).join(file)
+    } else {
+        project.root.join("generated").join(path)
     }
-    project.root.join("generated").join(path)
 }
 
 /// Writes the crate's generated files, removing those Rex wrote before and writes no longer; with `check`, writes
@@ -69,7 +58,8 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
         }
     }
     // Only files Rex wrote are removed: an output directory may be a source folder with other files in it.
-    let mut directories: Vec<PathBuf> = roots(&project).into_iter().map(|(_, root)| root).collect();
+    // Include the configured roots to find outputs written before native files moved into generated/.
+    let mut directories: Vec<_> = project.output_dirs.values().map(|directory| project.root.join(directory)).collect();
     directories.push(project.root.join("generated"));
     let mut visited = BTreeSet::new();
     for directory in directories.into_iter().map(|p| destination(&p)) {

@@ -55,8 +55,7 @@ fn swift_type_scope(project: &Project) -> Option<PathBuf> {
     {
         return None;
     }
-    let directory = project.output_dirs.get("swift").map_or("generated/swift", String::as_str);
-    let path = project.root.join(directory);
+    let path = project.output_root("swift");
     let path = path.canonicalize().unwrap_or_else(|_| {
         let mut normalized = PathBuf::new();
         for component in path.components() {

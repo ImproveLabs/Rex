@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { generate } from "../src/typegen.ts";
-import { loadEverything, loadCounter, type Shape } from "./generated/fixture.ts";
+import { loadEverything, loadCounter, type Shape } from "./generated/fixture.gen.ts";
 
 const root = join(import.meta.dirname, "..");
 const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}/rex.json`), "utf8"));
@@ -21,7 +21,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
       runtime: "../../src/index.ts",
       source: "rex.json",
     });
-    assert.equal(fresh, readFileSync(join(root, "__tests__/generated/fixture.ts"), "utf8"));
+    assert.equal(fresh, readFileSync(join(root, "__tests__/generated/fixture.gen.ts"), "utf8"));
     assert.match(fresh, /classes: \{/);
     assert.doesNotMatch(fresh, /rex\.json"\)/);
   },
@@ -50,17 +50,17 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     try {
       const library = join(root, "__tests__/fixtures/RexNodeFixture/libRexNodeFixture.dylib");
       // What a bundler's asset import resolves to: a module whose default export is the file's location.
-      writeFileSync(join(directory, "library.ts"), `export default ${JSON.stringify(pathToFileURL(library).href)};\n`);
+      writeFileSync(join(directory, "library.gen.ts"), `export default ${JSON.stringify(pathToFileURL(library).href)};\n`);
       const source = generate({
         manifest: manifest("RexNodeFixture"),
-        library: { path: "./library.ts", base: "import" },
+        library: { path: "./library.gen.ts", base: "import" },
         runtime: pathToFileURL(join(root, "src/index.ts")).href,
       });
-      assert.match(source, /^import libraryFile from "\.\/library\.ts";$/m);
+      assert.match(source, /^import libraryFile from "\.\/library\.gen\.ts";$/m);
       assert.match(source, /loadRexLibrary\(libraryFile, \{/);
       assert.doesNotMatch(source, /packageRoot|fileURLToPath/);
-      writeFileSync(join(directory, "loader.ts"), source);
-      const loader = await import(pathToFileURL(join(directory, "loader.ts")).href);
+      writeFileSync(join(directory, "loader.gen.ts"), source);
+      const loader = await import(pathToFileURL(join(directory, "loader.gen.ts")).href);
       assert.equal(loader.loadEverything().add(2, 3), 5);
     } finally {
       rmSync(directory, { recursive: true, force: true });

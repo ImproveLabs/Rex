@@ -117,7 +117,7 @@ From TypeScript the module is an ordinary Expo module object, typed by the gener
 ```ts
 // Hermes, through Expo
 import { requireNativeModule } from "expo";
-import { Counter, type CounterModule } from "./generated/typescript/Counter";
+import { Counter, type CounterModule } from "./generated/typescript/Counter.gen";
 const counter = requireNativeModule<CounterModule>(Counter.name);
 
 counter.addListener("ticked", (tick) => console.log(tick.count));

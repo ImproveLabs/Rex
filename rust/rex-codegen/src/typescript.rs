@@ -1,5 +1,5 @@
-//! The TypeScript a crate's declarations give JavaScript (REX.md 6.5): `<Module>.ts` for each module JavaScript can
-//! call, with the module's type, its event map and its registry name, and `types.ts` with the records, enums and unions.
+//! The TypeScript a crate's declarations give JavaScript (REX.md 6.5): `<Module>.gen.ts` for each module JavaScript can
+//! call, with the module's type, its event map and its registry name, and `types.gen.ts` with the records, enums and unions.
 //! `rust_only` modules, members and events are left out, and so is a type JavaScript cannot carry (one that reaches a
 //! union JavaScript cannot tell the cases of apart).
 
@@ -17,11 +17,11 @@ pub fn files(krate: &Crate<'_>, header: &str, types: &RustTypes) -> BTreeMap<Str
     let mut out = BTreeMap::new();
     let modules: Vec<&ModuleDecl> = krate.declarations.modules.iter().filter(|m| !m.rust_only).collect();
     for module in &modules {
-        out.insert(format!("{}.ts", module.name), module_file(&krate.header(module), module));
+        out.insert(format!("{}.gen.ts", module.name), module_file(&krate.header(module), module));
     }
     let carried = carried_types(krate, &modules, types);
     if !carried.is_empty() {
-        out.insert("types.ts".to_string(), types_file(header, types, &carried));
+        out.insert("types.gen.ts".to_string(), types_file(header, types, &carried));
     }
     out
 }
@@ -30,7 +30,7 @@ fn visible(module: &ModuleDecl) -> impl Iterator<Item = &Member> {
     module.members.iter().filter(|m| !m.rust_only)
 }
 
-/// The types `types.ts` declares: the crate's own that JavaScript can carry, and every type those and the modules'
+/// The types `types.gen.ts` declares: the crate's own that JavaScript can carry, and every type those and the modules'
 /// members reach, a dependency's included (TypeScript's types are structural, so a copy is the same type).
 fn carried_types(krate: &Crate<'_>, modules: &[&ModuleDecl], types: &RustTypes) -> BTreeSet<String> {
     let mut pending: Vec<String> = krate
@@ -142,7 +142,7 @@ fn module_file(header: &str, module: &ModuleDecl) -> String {
 
     let mut out = format!("// {header}\n");
     if !used.is_empty() {
-        writeln!(out, "import type {{ {} }} from \"./types\";", used.into_iter().collect::<Vec<_>>().join(", "))
+        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
             .unwrap();
     }
     out.push('\n');

@@ -10,6 +10,9 @@ export interface RexNodeTypesOptions {
 }
 
 export async function rexNodeTypes(options: RexNodeTypesOptions): Promise<void> {
+  if (!options.out.endsWith(".gen.ts")) {
+    throw new Error("rex-node-types: --out must end in .gen.ts");
+  }
   const manifest = JSON.parse(readFileSync(options.manifest, "utf8"));
   const source = generate({ ...options, manifest, source: basename(options.manifest) });
   mkdirSync(dirname(options.out), { recursive: true });

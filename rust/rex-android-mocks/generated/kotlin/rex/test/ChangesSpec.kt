@@ -29,10 +29,10 @@ abstract class ChangesSpec : Module() {
   @Rex @RexPin(fingerprint = "b56437147a3ab85c", shape = "(bf)b")
   abstract fun reanchor(placement: Placement, through: ChangesReanchorThrough): Placement
 
-  @Rex @RexPin(fingerprint = "1d09dce4cbf5367b", shape = "(b)b")
+  @Rex @RexPin(fingerprint = "10c69401e97a0397", shape = "(b)b")
   abstract fun sizes(sizes: Sizes): Sizes
 
-  @Rex @RexPin(fingerprint = "fb335be119dca14e", shape = "()b")
+  @Rex @RexPin(fingerprint = "c2087cc75bde4fca", shape = "()b")
   abstract fun pastSizes(): Sizes
 
   @Rex @RexPin(fingerprint = "15e78c52179a5869", shape = "()I")

@@ -144,7 +144,7 @@ pub fn report(host: &Host) -> String {
             }
         })
         .expect("onToken");
-    m.emit_token("e").expect("emitToken");
+    m.send_token("e").expect("emitToken");
     drop(subscription);
     let heard = heard.lock().unwrap().iter().map(describe).collect::<Vec<_>>().join(",");
     line("event", heard);

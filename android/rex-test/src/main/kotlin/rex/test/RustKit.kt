@@ -43,6 +43,7 @@ object RustKit {
   @JvmStatic external fun counterSumUnaided(api: Long): String
   @JvmStatic external fun loaded(api: Long, host: Long, name: String): Boolean
   @JvmStatic external fun uptime(api: Long, host: Long): String
+  @JvmStatic external fun reaches(api: Long, host: Long): String
   @JvmStatic external fun closures(api: Long, host: Long): String
   @JvmStatic external fun changes(api: Long, host: Long): String
   @JvmStatic external fun asyncClosures(api: Long, host: Long): String
@@ -74,6 +75,7 @@ object RustKit {
   fun reentrant(host: RexHost) = reentrant(RexHost.apiPointer, host.nativePointer)
   fun loaded(host: RexHost, name: String) = loaded(RexHost.apiPointer, host.nativePointer, name)
   fun uptime(host: RexHost) = uptime(RexHost.apiPointer, host.nativePointer)
+  fun reaches(host: RexHost) = reaches(RexHost.apiPointer, host.nativePointer)
   fun closures(host: RexHost) = closures(RexHost.apiPointer, host.nativePointer)
   fun changes(host: RexHost) = changes(RexHost.apiPointer, host.nativePointer)
   fun asyncClosures(host: RexHost) = asyncClosures(RexHost.apiPointer, host.nativePointer)

@@ -13,9 +13,10 @@ rex = { path = "../rex", features = ["jvm"] }
 rex-counter = { path = "../rex-counter", features = ["jvm"] }
 # Types another crate owns, which the modules and `src/changes.rs` use (`rex_codegen::UsedTypes`).
 rex-shared-types = { path = "../rex-shared-types" }
+# The modules and types it calls, declared in Rust (`#[rex::module]`), whose Kotlin Specs the Android test modules
+# implement.
+rex-android-mocks = { path = "../rex-android-mocks" }
 
-[build-dependencies]
-rex-codegen = { path = "../rex-codegen" }
 
 # Its own workspace root: Gradle builds it (android/rex-test, android/rex-device) into its own target directory.
 [workspace]

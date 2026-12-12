@@ -7,9 +7,9 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /**
- * The checked-in manifests are exactly what the compiler plugin wrote for the module classes: a module edit without
- * regeneration fails here. The Rust bindings follow from them: the test kit's build script runs rex-codegen over these
- * files, and with `REX_CHECK=1` (which `cargoBuild` sets) fails when its checked-in output differs. No module is
+ * The checked-in manifests are exactly what the compiler plugin wrote for the module classes. Rust no longer binds
+ * from them (the test kit calls the modules rex-android-mocks declares with `#[rex::module]`); they remain inputs of
+ * rex-codegen's manifest-generator tests and rex-counter until the S5 sweep removes that generator. No module is
  * created: the manifest is a compile-time output.
  */
 class GeneratedBindingsTest {

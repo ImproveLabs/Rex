@@ -62,6 +62,8 @@ function swiftType(type: Json): string {
       return `[String: ${swiftType(type.value)}]`;
     case "buffer":
       return "RexBuffer";
+    case "sharedRef":
+      return `SharedRef<${type.name.split(".").pop()}>`;
     case "function":
       return `(${type.parameters.map(swiftType).join(", ")})${type.async ? " async" : ""} -> ${type.returns ? swiftType(type.returns) : "()"}`;
     default:
@@ -275,7 +277,8 @@ export function generate(options: GenerateOptions): string {
     const events = `${module.name}Events`;
     line(`/** The events of \`${module.name}\`, for \`addListener\`. */`);
     line(`export type ${events} = {`);
-    for (const event of module.events) {
+    // An event carrying a SharedRef never reaches JavaScript on Bun or Node (the Node half leaves it out).
+    for (const event of module.events.filter((e) => !e.payloadType?.includes("SharedRef"))) {
       const payload = event.payloadType ? `event: ${types.ts(event.payloadType, "out")}` : "";
       line(`  ${identifier(event.name)}: (${payload}) => void;`);
     }
@@ -284,10 +287,11 @@ export function generate(options: GenerateOptions): string {
     line(`/** Swift \`@RexModule class ${module.className}\`${module.javaScriptOnly.length ? `. JavaScript only (\`@JS\`), so not here: ${module.javaScriptOnly.join(", ")}` : ""}. */`);
     line(`export interface ${module.name}Module extends RexModule<${events}> {`);
     for (const member of module.members) {
-      // The Node half can't pass a closure or a RexBuffer yet: those members throw ERR_REX_NOT_ON_NODE, and get no type.
+      // The Node half can't pass a closure, a RexBuffer or a SharedRef yet: those members throw ERR_REX_NOT_ON_NODE, and
+      // get no type.
       const spelled = [...member.parameters.map((p) => p.type), member.returnType ?? ""];
-      if (spelled.some((t) => t.includes("RexBuffer") || t.includes("->"))) {
-        line(`  // \`${member.name}\` takes or returns a closure or a RexBuffer, which the Node half can't pass yet.`);
+      if (spelled.some((t) => t.includes("RexBuffer") || t.includes("SharedRef") || t.includes("->"))) {
+        line(`  // \`${member.name}\` takes or returns a closure, a RexBuffer or a SharedRef, which the Node half can't pass yet.`);
         continue;
       }
       const result = member.returnType ? types.ts(member.returnType, "out") : "void";

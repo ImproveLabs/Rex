@@ -9,38 +9,33 @@ void Queue::close() {
 void Queue::push(Event event) {
   {
     std::lock_guard guard(mutex);
-    if (closed)
-      return;
+    if (closed) return;
     pending.push_back(std::move(event));
-    if (pending.size() != 1)
-      return;
+    if (pending.size() != 1) return;
   }
   schedule([weak = scope] {
-    if (auto owner = weak.lock(); owner && !owner->closed)
-      owner->queue->drain(*owner);
+    if (auto owner = weak.lock(); owner && !owner->closed) owner->queue->drain(*owner);
   });
 }
-void Queue::drain(Scope &owner) {
+void Queue::drain(Scope& owner) {
   std::vector<Event> batch;
   {
     std::lock_guard guard(mutex);
     batch.swap(pending);
   }
-  for (auto &event : batch) {
-    if (owner.closed)
-      break;
+  for (auto& event : batch) {
+    if (owner.closed) break;
     owner.deliver(event);
   }
 }
-void post(void *raw, uint32_t method, RexJsJob job) noexcept try {
-  auto &t = *static_cast<Ticket *>(raw);
+void post(void* raw, uint32_t method, RexJsJob job) noexcept try {
+  auto& t = *static_cast<Ticket*>(raw);
   t.queue->push({t.id, t.listener, method, job});
 } catch (...) {
 }
-void release(void *raw) noexcept try {
-  std::unique_ptr<Ticket> t(static_cast<Ticket *>(raw));
-  if (t && t->listener)
-    t->queue->push({t->id, true, 0, {}});
+void release(void* raw) noexcept try {
+  std::unique_ptr<Ticket> t(static_cast<Ticket*>(raw));
+  if (t && t->listener) t->queue->push({t->id, true, 0, {}});
 } catch (...) {
 }
-} // namespace rex::js
+}  // namespace rex::js

@@ -3,16 +3,13 @@
 namespace rex::js {
 using namespace facebook::jsi;
 namespace {
-std::shared_ptr<State> stateOf(Runtime &rt, const Value &v) {
-  if (!v.isObject())
-    return {};
+std::shared_ptr<State> stateOf(Runtime& rt, const Value& v) {
+  if (!v.isObject()) return {};
   auto obj = v.getObject(rt);
-  if (!obj.hasNativeState(rt))
-    return {};
+  if (!obj.hasNativeState(rt)) return {};
   return std::dynamic_pointer_cast<State>(obj.getNativeState(rt));
 }
-void getter(Runtime &rt, const Object &proto, const std::string &name,
-            Function fn) {
+void getter(Runtime& rt, const Object& proto, const std::string& name, Function fn) {
   Object descriptor(rt);
   descriptor.setProperty(rt, "get", std::move(fn));
   rt.global()
@@ -20,95 +17,82 @@ void getter(Runtime &rt, const Object &proto, const std::string &name,
       .getPropertyAsFunction(rt, "defineProperty")
       .call(rt, proto, String::createFromUtf8(rt, name), std::move(descriptor));
 }
-void missing(Runtime &rt, const Object &proto, const std::string &type,
-             const std::vector<std::string> &names) {
-  for (auto &name : names) {
-    if (proto.hasProperty(rt, name.c_str()))
-      continue;
+void missing(Runtime& rt, const Object& proto, const std::string& type,
+             const std::vector<std::string>& names) {
+  for (auto& name : names) {
+    if (proto.hasProperty(rt, name.c_str())) continue;
     getter(rt, proto, name,
            Function::createFromHostFunction(
                rt, PropNameID::forUtf8(rt, name), 0,
-               [message =
-                    type + "." + name + " is missing from the installed app"](
-                   Runtime &rt, const Value &, const Value *, size_t) -> Value {
+               [message = type + "." + name + " is missing from the installed app. Rebuild the app."](
+                   Runtime& rt, const Value&, const Value*, size_t) -> Value {
                  auto e = rt.global()
                               .getPropertyAsFunction(rt, "Error")
-                              .callAsConstructor(
-                                  rt, String::createFromUtf8(rt, message));
+                              .callAsConstructor(rt, String::createFromUtf8(rt, message));
                  e.asObject(rt).setProperty(rt, "code", "ERR_REX_DRIFT");
                  throw JSError(rt, std::move(e));
                }));
   }
 }
-} // namespace
-void Scope::expect(const Object &object) {
+}  // namespace
+void Scope::expect(const Object& object) {
   auto names = object.getPropertyNames(rt);
   for (size_t i = 0; i < names.size(rt); i++) {
     auto name = names.getValueAtIndex(rt, i).asString(rt);
     auto members = object.getProperty(rt, name).asObject(rt).asArray(rt);
     auto type = name.utf8(rt);
-    auto &list = expected[type];
+    auto& list = expected[type];
     for (size_t j = 0; j < members.size(rt); j++)
       list.push_back(members.getValueAtIndex(rt, j).asString(rt).utf8(rt));
-    for (auto &[desc, proto] : prototypes)
-      if (text(desc->name) == type)
-        missing(rt, proto, type, list);
+    for (auto& [desc, proto] : prototypes)
+      if (text(desc->name) == type) missing(rt, proto, type, list);
   }
 }
-Object &Scope::prototype(const RexJsModule *type) {
+Object& Scope::prototype(const RexJsModule* type) {
   auto found = prototypes.find(type);
-  if (found != prototypes.end())
-    return found->second;
+  if (found != prototypes.end()) return found->second;
   Object proto(rt);
   for (size_t i = 0; i < type->count; i++) {
     auto member = type->members + i;
     if (member->flags & 2)
       getter(rt, proto, text(member->name), function(member));
     else
-      proto.setProperty(rt, PropNameID::forUtf8(rt, text(member->name)),
-                        function(member));
+      proto.setProperty(rt, PropNameID::forUtf8(rt, text(member->name)), function(member));
   }
   auto dispose = Function::createFromHostFunction(
       rt, PropNameID::forAscii(rt, "dispose"), 0,
-      [type](Runtime &rt, const Value &receiver, const Value *, size_t) {
+      [type](Runtime& rt, const Value& receiver, const Value*, size_t) {
         auto state = stateOf(rt, receiver);
         if (!state || state->type != type) {
           auto error = rt.global()
                            .getPropertyAsFunction(rt, "Error")
-                           .callAsConstructor(
-                               rt, String::createFromUtf8(
-                                       rt, "expected " + text(type->name)));
+                           .callAsConstructor(rt, String::createFromUtf8(rt, "expected " + text(type->name)));
           error.asObject(rt).setProperty(rt, "code", "ERR_REX_ARGUMENT");
           throw JSError(rt, std::move(error));
         }
         state->object.reset();
         return Value::undefined();
       });
-  auto symbol =
-      rt.global().getPropertyAsObject(rt, "Symbol").getProperty(rt, "dispose");
-  if (symbol.isSymbol())
-    proto.setProperty(rt, PropNameID::forSymbol(rt, symbol.getSymbol(rt)),
-                      dispose);
+  auto symbol = rt.global().getPropertyAsObject(rt, "Symbol").getProperty(rt, "dispose");
+  if (symbol.isSymbol()) proto.setProperty(rt, PropNameID::forSymbol(rt, symbol.getSymbol(rt)), dispose);
   proto.setProperty(rt, "dispose", std::move(dispose));
   auto name = text(type->name);
-  if (expected.count(name))
-    missing(rt, proto, name, expected.at(name));
+  if (expected.count(name)) missing(rt, proto, name, expected.at(name));
   return prototypes.try_emplace(type, std::move(proto)).first->second;
 }
-RexJsHandle wrap(RexJsCall *c, const RexJsModule *type, RexJsOwned data) {
+RexJsHandle wrap(RexJsCall* c, const RexJsModule* type, RexJsOwned data) {
   auto owned = take(data);
-  auto &rt = c->rt;
-  auto &s = c->scope;
-  auto &map = s.wrappers;
-  auto &proto = s.prototype(type);
+  auto& rt = c->rt;
+  auto& s = c->scope;
+  auto& map = s.wrappers;
+  auto& proto = s.prototype(type);
   if (auto it = map.find(data.data); it != map.end()) {
     auto value = it->second.weak.lock(rt);
     auto state = it->second.state.lock();
-    if (value.isObject() && state && state->object)
-      return c->keep(std::move(value));
+    if (value.isObject() && state && state->object) return c->keep(std::move(value));
   }
   if (map.size() >= s.sweepAt) {
-    std::erase_if(map, [](auto &item) { return item.second.state.expired(); });
+    std::erase_if(map, [](auto& item) { return item.second.state.expired(); });
     s.sweepAt = map.size() * 2 + 64;
   }
   Object result(rt);
@@ -118,12 +102,10 @@ RexJsHandle wrap(RexJsCall *c, const RexJsModule *type, RexJsOwned data) {
   map.insert_or_assign(data.data, Wrapper{WeakObject(rt, result), state});
   return c->keep(std::move(result));
 }
-void *unwrap(RexJsCall *c, RexJsHandle handle, const RexJsModule *type,
-             bool *disposed) {
+void* unwrap(RexJsCall* c, RexJsHandle handle, const RexJsModule* type, bool* disposed) {
   auto state = stateOf(c->rt, value(handle));
-  if (!state || state->type != type)
-    return nullptr;
+  if (!state || state->type != type) return nullptr;
   *disposed = !state->object;
   return state->object.get();
 }
-} // namespace rex::js
+}  // namespace rex::js

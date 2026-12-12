@@ -85,3 +85,14 @@ import { RustCounter } from "../rex-counter/generated/typescript/RustCounter.gen
   assert(m.checked(2) === 3, "runtime survived");
   log("Hermes bridge tests passed");
 })();
+
+// The same declaration is compiled into the test library and read by rex-codegen.
+// Only an identical transitive fingerprint selects the original module.
+(function () {
+  const { Downloads } = require("../rex-codegen/tests/fixtures/rust-lifetimes/generated/typescript/Downloads.gen");
+  if (Downloads !== expo.modules.Downloads) throw Error("object or listener fingerprint drift");
+  const download = Downloads.start("test", () => {});
+  if (Downloads.group([download]).items[0] !== download || Downloads.active(download).handle !== download)
+    throw Error("object lost identity in a derived type");
+  download.dispose();
+})();

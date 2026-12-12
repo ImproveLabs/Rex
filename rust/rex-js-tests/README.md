@@ -13,7 +13,10 @@ The script unpacks the matching npm compiler into `target/` unless `HERMESC` poi
 ```sh
 ./build.sh
 ./build.sh allocations
+./build.sh sanitize
 target/desktop/rex target/desktop/bench.hbc
+target/desktop/rex target/desktop/lifetimes.hbc --async
+python3 performance.py
 ```
 
 The first command runs the assertions five times with two live runtimes, a close and
@@ -25,8 +28,13 @@ during 1,000 invocations of a host function with numbers and a boolean.
 
 The benchmark reports median nanoseconds per call over 31 timed rounds after four
 warmups, rotating the first case each round. Each process starts a fresh runtime.
-The counter measures a synchronous function incrementing an atomic. Objects, promises
-and listeners are outside this stage.
+The counter measures a synchronous function incrementing an atomic. The second benchmark measures an object method,
+serial awaits on a ready future, and 10,000 records delivered from a worker thread (21 timed batches).
+Run `performance.py` on a quiet reference Mac to check the median of three process medians against the budgets.
+The gate exercises two simultaneous engines and 100 reloads under active subscriptions and pending tasks.
+The sanitizer build runs the same bytecode with C++ AddressSanitizer and UndefinedBehaviorSanitizer.
+The Android executable supplies a native-only scope around Hermes finalizers because it has no VM.
+Never link NativeFinalizers.cpp or the empty libandroid.so into an app.
 
 ## Android arm64
 
@@ -41,7 +49,9 @@ adb shell mkdir -p /data/local/tmp/rex
 adb push rex *.so *.hbc /data/local/tmp/rex/
 adb shell 'cd /data/local/tmp/rex && chmod +x rex && LD_LIBRARY_PATH=. ./rex test.hbc --reload'
 adb shell 'cd /data/local/tmp/rex && LD_LIBRARY_PATH=. ./rex drift.hbc --reload'
+adb shell 'cd /data/local/tmp/rex && LD_LIBRARY_PATH=. ./rex gate.hbc --gate'
 adb shell 'cd /data/local/tmp/rex && LD_LIBRARY_PATH=. ./rex bench.hbc'
+adb shell 'cd /data/local/tmp/rex && LD_LIBRARY_PATH=. ./rex lifetimes.hbc --async'
 ```
 
 ## Using the bridge

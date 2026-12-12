@@ -3,6 +3,24 @@
 #include <rex-jsi/Registry.h>
 
 #include <chrono>
+#include <jsi/instrumentation.h>
+#include <rex-jsi/Scope.h>
+#include "EventLoop.h"
+
+extern "C" bool check_lifetimes();
+
+namespace rex::js {
+struct Inspect {
+  static std::shared_ptr<Scope> scope(Modules& m) { return m.scope_; }
+  static void verify(Scope& s) {
+    std::lock_guard lock(s.queue->mutex);
+    if (!s.closed || !s.queue->pending.empty() || !s.listeners.empty() || !s.promises.empty() ||
+        !s.wrappers.empty())
+      throw std::runtime_error("live JSI resources after close");
+  }
+};
+}  // namespace rex::js
+
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -15,11 +33,55 @@ void checkAllocations(Runtime&, const Object&);
 
 namespace {
 struct Instance {
-  std::unique_ptr<facebook::hermes::HermesRuntime> runtime = facebook::hermes::makeHermesRuntime();
+  std::unique_ptr<facebook::hermes::HermesRuntime> runtime = facebook::hermes::makeHermesRuntime(
+      ::hermes::vm::RuntimeConfig::Builder().withMicrotaskQueue(true).build());
   rex::js::Modules bridge;
 
-  Instance() {
+  std::shared_ptr<EventLoop> loop = std::make_shared<EventLoop>();
+  bool done = false, failed = false;
+  int errors = 0;
+  ~Instance() { bridge.close(*runtime); }
+  void close() {
+    auto scope = rex::js::Inspect::scope(bridge);
+    if (scope->listeners.empty() || scope->promises.empty() || scope->wrappers.empty())
+      throw std::runtime_error("gate setup missing");
+    bridge.close(*runtime);
+    while (loop->runOne(false)) {
+    }
+    rex::js::Inspect::verify(*scope);
+    if (errors != 1 ||
+        !runtime->global().getPropertyAsObject(*runtime, "end").getProperty(*runtime, "handler").isNull())
+      throw std::runtime_error("stale listener or abort handler");
+  }
+  Instance(int generation = 0) {
     auto& rt = *runtime;
+    bridge.attach(rt, {.post = [loop = loop](std::function<void()> task) { loop->post(std::move(task)); },
+                       .report =
+                           [this](Runtime&, const JSError& error) {
+                             ++errors;
+                             if (error.getMessage().find("listener sentinel") == std::string::npos) {
+                               failed = true;
+                               std::cerr << error.what() << std::endl;
+                             }
+                           }});
+    rt.global().setProperty(rt, "generation", generation);
+    auto install = [&](const char* name, HostFunctionType fn) {
+      rt.global().setProperty(
+          rt, name, Function::createFromHostFunction(rt, PropNameID::forAscii(rt, name), 0, std::move(fn)));
+    };
+    install("held", [this](Runtime&, const Value&, const Value*, size_t) {
+      return Value(double(rex::js::Inspect::scope(bridge)->listeners.size()));
+    });
+    install("reports", [this](Runtime&, const Value&, const Value*, size_t) { return Value(errors); });
+    install("finish", [this](Runtime&, const Value&, const Value* args, size_t) {
+      done = true;
+      failed |= args[0].getBool();
+      return Value::undefined();
+    });
+    install("collect", [](Runtime& rt, const Value&, const Value*, size_t) {
+      rt.instrumentation().collectGarbage("lifetime test");
+      return Value::undefined();
+    });
     Object expo(rt), modules(rt);
     for (const auto& name : rex::js::names()) {
       modules.setProperty(rt, name.c_str(), std::move(bridge.get(rt, name).value()));
@@ -46,9 +108,19 @@ struct Instance {
                                          }));
   }
 
-  void run(const std::shared_ptr<StringBuffer>& code, const char* path) {
+  void run(const std::shared_ptr<StringBuffer>& code, const char* path, bool pump = false) {
     try {
       runtime->evaluateJavaScript(code, path);
+      if (pump) {
+        auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(90);
+        while (!done && !failed) {
+          runtime->drainMicrotasks();
+          if (done || failed) break;
+          if (std::chrono::steady_clock::now() > limit) throw std::runtime_error("JS timeout");
+          loop->runOne(true);
+        }
+        if (failed) throw std::runtime_error("JS failed");
+      }
     } catch (const JSError& error) {
       // Keep engine-owned exception handles inside the runtime's lifetime.
       throw std::runtime_error(error.what());
@@ -65,8 +137,31 @@ int main(int argc, char** argv) try {
   if (bytes.compare(0, 8, "\xc6\x1f\xbc\x03\xc1\x03\x19\x1f", 8) != 0)
     throw std::runtime_error("expected Hermes bytecode");
   auto code = std::make_shared<StringBuffer>(std::move(bytes));
+  std::string mode = argc > 2 ? argv[2] : "";
+  if (mode == "--gate") {
+    {
+      Instance a(101), b(102);
+      a.run(code, argv[1], true);
+      b.run(code, argv[1], true);
+      b.close();
+      a.close();
+    }
+    if (!check_lifetimes()) return 1;
+    for (int i = 0; i < 100; i++) {
+      {
+        Instance instance(i);
+        instance.run(code, argv[1], true);
+        instance.close();
+      }
+      if (!check_lifetimes()) return 1;
+    }
+    std::cout << "2 simultaneous + 100 reloads passed, zero live objects, futures, producers, held functions "
+                 "or queued calls"
+              << std::endl;
+    return 0;
+  }
   Instance first;
-  first.run(code, argv[1]);
+  first.run(code, argv[1], mode == "--async");
   if (argc > 2 && std::string(argv[2]) == "--reload") {
     {
       Instance second;

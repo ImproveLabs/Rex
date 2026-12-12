@@ -22,3 +22,23 @@
   }
   throw Error("missing function should throw");
 })();
+
+(function () {
+  const native = expo.modules.Downloads;
+  native.__rexFingerprint = "older";
+  const existing = native.start("test", () => {});
+  const prototype = Object.getPrototypeOf(existing);
+  if (Object.getOwnPropertyDescriptor(prototype, "cancel").value) delete prototype.cancel;
+  const { Downloads } = require("../rex-codegen/tests/fixtures/rust-lifetimes/generated/typescript/Downloads.gen");
+  if (Downloads === native) throw Error("missing object drift check");
+  for (const object of [existing, Downloads.start("test", () => {})]) {
+    try {
+      object.cancel();
+      throw Error("missing object member should throw");
+    } catch (e) {
+      if (e.code !== "ERR_REX_DRIFT" || !e.message.includes("Download.cancel") ||
+          !e.message.includes("Rebuild")) throw e;
+    }
+    object.dispose();
+  }
+})();

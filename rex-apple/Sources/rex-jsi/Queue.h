@@ -13,12 +13,10 @@ struct Event {
   RexJsJob job;
   Event(uint64_t id, bool listener, uint32_t method, RexJsJob job)
       : id(id), listener(listener), method(method), job(job) {}
-  Event(Event &&other) noexcept
-      : Event(other.id, other.listener, other.method,
-              std::exchange(other.job, {})) {}
+  Event(Event&& other) noexcept
+      : Event(other.id, other.listener, other.method, std::exchange(other.job, {})) {}
   ~Event() {
-    if (job.run)
-      job.payload.release(job.payload.data);
+    if (job.run) job.payload.release(job.payload.data);
   }
 };
 
@@ -29,17 +27,18 @@ struct Queue {
   void push(Event);
   void close();
 
-private:
+ private:
+  friend struct Inspect;
   std::mutex mutex;
   std::vector<Event> pending;
   bool closed = false;
-  void drain(Scope &);
+  void drain(Scope&);
 };
 struct Ticket {
   std::shared_ptr<Queue> queue;
   uint64_t id;
   bool listener;
 };
-void post(void *, uint32_t, RexJsJob) noexcept;
-void release(void *) noexcept;
-} // namespace rex::js
+void post(void*, uint32_t, RexJsJob) noexcept;
+void release(void*) noexcept;
+}  // namespace rex::js

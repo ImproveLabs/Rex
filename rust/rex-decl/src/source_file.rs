@@ -6,6 +6,11 @@ use crate::{
 
 use crate::error_codes::is_error_codes;
 
+fn has_attribute(meta: &syn::Meta, name: &str) -> bool {
+    let path = &meta.path().segments;
+    meta.path().is_ident(name) || path.len() == 2 && path[0].ident == "rex" && path[1].ident == name
+}
+
 fn is_module_attribute(meta: &syn::Meta) -> bool {
     let segments: Vec<String> = meta.path().segments.iter().map(|s| s.ident.to_string()).collect();
     segments == ["rex", "module"] || segments == ["module"]
@@ -136,6 +141,12 @@ fn read_items(
                 });
             }
             syn::Item::Trait(item) => {
+                if item.attrs.iter().any(|attr| has_attribute(&attr.meta, "listener")) {
+                    let listener = crate::read_rust_listener(item)?;
+                    out.rust_module_imports.insert(listener.name.clone(), imports.clone());
+                    out.rust_listeners.push(listener);
+                    continue;
+                }
                 if let Some(attr) = conditional_contains(&item.attrs, is_module_attribute) {
                     return Err(conditional(attr).within(item.ident.to_string()));
                 }
@@ -160,7 +171,11 @@ fn read_items(
                 if let Some(attr) = conditional_contains(&item.attrs, is_module_attribute) {
                     return Err(conditional(attr).within(place()));
                 }
-                if let Some(attr) = item.attrs.iter().find(|attr| is_module_attribute(&attr.meta)) {
+                if let Some(attr) = item
+                    .attrs
+                    .iter()
+                    .find(|attr| is_module_attribute(&attr.meta) || has_attribute(&attr.meta, "object"))
+                {
                     if let Some(gate) = parent {
                         return Err(crate::Diagnostic::new(
                             crate::codes::CONDITIONAL,
@@ -174,11 +189,17 @@ fn read_items(
                         syn::Meta::List(list) => read_args(list.tokens.clone())?,
                         _ => Vec::new(),
                     };
-                    let module = read_rust_module(item, &args)?;
+                    let object = has_attribute(&attr.meta, "object");
+                    let module =
+                        if object { crate::read_rust_object(item, &args)? } else { read_rust_module(item, &args)? };
                     if !imports.is_empty() {
                         out.rust_module_imports.insert(module.name.clone(), imports.clone());
                     }
-                    out.rust_modules.push(module);
+                    if object {
+                        out.rust_objects.push(module);
+                    } else {
+                        out.rust_modules.push(module);
+                    }
                 }
             }
             syn::Item::Mod(module) => {

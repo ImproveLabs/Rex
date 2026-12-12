@@ -267,6 +267,11 @@ pub fn shape(ty: &Type) -> Result<Shape> {
                 "keep the data in the record and take a separate `&rex::{last_name}<Args, Result>` parameter"
             )));
         }
+        "Arc" if matches!(argument(0)?, Type::Path(_)) => shape(argument(0)?)?,
+        "Box" | "Arc" => {
+            return Err(at("a record or union cannot hold a listener".into())
+                .help("pass the listener separately to a Rust module or object method"))
+        }
         "Option" => Shape::Optional(Box::new(shape(argument(0)?)?)),
         "Vec" => match shape(argument(0)?)? {
             Shape::Scalar("u8") => Shape::Data,

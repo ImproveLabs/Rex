@@ -80,6 +80,12 @@ fn read_items(
             }
             if matches!(ty, RustType::Union { .. }) {
                 out.union_tags.insert(ty.name().to_string(), read_union_tag(&input)?);
+                if let syn::Data::Enum(data) = &input.data {
+                    out.union_fields.insert(
+                        ty.name().into(),
+                        data.variants.iter().flat_map(|case| case.fields.iter().cloned()).collect(),
+                    );
+                }
             }
             if !imports.is_empty() {
                 out.type_imports.insert(ty.name().to_string(), imports.clone());
@@ -141,7 +147,23 @@ fn read_items(
                 });
             }
             syn::Item::Trait(item) => {
-                if item.attrs.iter().any(|attr| has_attribute(&attr.meta, "listener")) {
+                if let Some(attr) = conditional_contains(&item.attrs, |meta| has_attribute(meta, "listener")) {
+                    return Err(conditional(attr).within(item.ident.to_string()));
+                }
+                if let Some(attr) = item.attrs.iter().find(|attr| has_attribute(&attr.meta, "listener")) {
+                    use syn::spanned::Spanned;
+                    if let Some(gate) = parent {
+                        return Err(conditional(gate).within(item.ident.to_string()));
+                    }
+                    if !matches!(attr.meta, syn::Meta::Path(_)) {
+                        return Err(crate::Diagnostic::new(
+                            crate::codes::ATTRIBUTE,
+                            attr.span(),
+                            "a listener takes no attribute arguments",
+                        )
+                        .within(item.ident.to_string())
+                        .help("write #[rex::listener] on the trait"));
+                    }
                     let listener = crate::read_rust_listener(item)?;
                     out.rust_module_imports.insert(listener.name.clone(), imports.clone());
                     out.rust_listeners.push(listener);
@@ -168,7 +190,9 @@ fn read_items(
             syn::Item::Impl(item) => {
                 use syn::spanned::Spanned;
                 let place = || format!("{prefix}{}", crate::quote_type(&item.self_ty));
-                if let Some(attr) = conditional_contains(&item.attrs, is_module_attribute) {
+                if let Some(attr) =
+                    conditional_contains(&item.attrs, |meta| is_module_attribute(meta) || has_attribute(meta, "object"))
+                {
                     return Err(conditional(attr).within(place()));
                 }
                 if let Some(attr) = item

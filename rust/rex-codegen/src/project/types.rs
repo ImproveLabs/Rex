@@ -130,7 +130,10 @@ impl<'a> TypeSelection<'a> {
         imports: Option<&rex_decl::TypeImports>,
     ) -> Result<&'a Project, String> {
         let has_name = |project: &Project| {
-            project.declarations.find(name).is_some() || project.declarations.conditional_types.contains_key(name)
+            project.declarations.find(name).is_some()
+                || project.declarations.conditional_types.contains_key(name)
+                || object(project, name).is_some()
+                || listener(project, name).is_some()
         };
         let unknown = || {
             coded(
@@ -187,6 +190,13 @@ impl<'a> TypeSelection<'a> {
                 "give one of the referenced types a distinct Rex name",
             ));
         }
+        if let Some(functions) = object(owner, name)
+            .map(|value| &value.functions)
+            .or_else(|| listener(owner, name).map(|value| &value.functions))
+        {
+            self.owners.insert(name.to_string(), owner);
+            return self.require_functions(owner, name, functions);
+        }
         let Some(declaration) = owner.declarations.find(name) else {
             let conditional = &owner.declarations.conditional_types[name];
             return Ok(Some(conditional.diagnostic.in_file(conditional.file.as_deref().unwrap_or("src"))));
@@ -204,6 +214,42 @@ impl<'a> TypeSelection<'a> {
         }
         Ok(None)
     }
+
+    fn require_functions(
+        &mut self,
+        project: &'a Project,
+        owner: &str,
+        functions: &[rex_decl::RustFunction],
+    ) -> Result<Option<String>, String> {
+        for function in functions {
+            let site = format!("{owner}::{}", function.name);
+            for name in function_names(function) {
+                if let Some(error) =
+                    self.require(project, &site, &name, project.declarations.rust_module_imports.get(owner))?
+                {
+                    return Ok(Some(error));
+                }
+            }
+        }
+        Ok(None)
+    }
+}
+
+pub(super) fn object<'a>(project: &'a Project, name: &str) -> Option<&'a rex_decl::RustModuleDecl> {
+    project.declarations.rust_objects.iter().find(|value| value.name == name)
+}
+
+pub(super) fn listener<'a>(project: &'a Project, name: &str) -> Option<&'a rex_decl::ListenerDecl> {
+    project.declarations.rust_listeners.iter().find(|value| value.name == name)
+}
+
+pub(super) fn function_names(function: &rex_decl::RustFunction) -> Vec<String> {
+    let mut out = Vec::new();
+    for parameter in &function.parameters {
+        names(&parameter.ty, &mut out);
+    }
+    names(&function.returns, &mut out);
+    out
 }
 
 fn type_fields(ty: &RustType) -> Vec<(String, &rex_decl::Shape)> {
@@ -244,22 +290,14 @@ pub(super) fn select_types(project: &Project) -> Result<SelectedTypes<'_>, Strin
             }
         }
     }
-    for module in &project.declarations.rust_modules {
-        for function in &module.functions {
-            let mut named = Vec::new();
-            function.parameters.iter().for_each(|p| names(&p.ty, &mut named));
-            names(&function.returns, &mut named);
-            let site = format!("{}::{}", module.name, function.name);
-            for name in named {
-                if let Some(conditional) = selection.require(
-                    project,
-                    &site,
-                    &name,
-                    project.declarations.rust_module_imports.get(&module.name),
-                )? {
-                    return Err(conditional);
-                }
-            }
+    for module in project.declarations.rust_modules.iter().chain(&project.declarations.rust_objects) {
+        if let Some(error) = selection.require_functions(project, &module.name, &module.functions)? {
+            return Err(error);
+        }
+    }
+    for listener in &project.declarations.rust_listeners {
+        if let Some(error) = selection.require_functions(project, &listener.name, &listener.functions)? {
+            return Err(error);
         }
     }
     let mut omitted = BTreeSet::new();

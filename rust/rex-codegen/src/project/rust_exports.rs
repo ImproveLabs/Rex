@@ -11,12 +11,16 @@ use super::{types, Project};
 /// JavaScript types and declared errors needed by a crate's Rust exports.
 #[derive(Default)]
 pub(crate) struct RustExports<'a> {
+    pub(crate) lifetimes: super::lifetimes::Lifetimes<'a>,
     pub(crate) reachable: BTreeSet<String>,
     pub(crate) inputs: BTreeSet<String>,
     errors: BTreeMap<(&'a str, &'a str), &'a ErrorCodesDecl>,
 }
 
 impl<'a> RustExports<'a> {
+    pub(crate) fn fingerprint(&self, name: &str) -> u64 {
+        self.lifetimes.dependencies[name].0
+    }
     pub(crate) fn errors(&self, module: &str, function: &str) -> Option<&'a ErrorCodesDecl> {
         self.errors.get(&(module, function)).copied()
     }
@@ -24,13 +28,13 @@ impl<'a> RustExports<'a> {
 
 pub(super) fn read_rust_exports<'a>(
     project: &'a Project,
-    projects: &BTreeMap<&Path, &Project>,
+    projects: &BTreeMap<&Path, &'a Project>,
     krate: &Crate<'_>,
 ) -> Result<RustExports<'a>, String> {
     if projects.values().any(|p| !p.declarations.rust_modules.is_empty()) {
         check_union_uses(projects)?;
     }
-    let mut exports = RustExports::default();
+    let mut exports = RustExports { lifetimes: super::lifetimes::read(project, projects)?, ..RustExports::default() };
     let mut registry_names: BTreeSet<_> = project.declarations.modules.iter().map(|m| m.js_name.as_str()).collect();
     let mut file_names: BTreeSet<_> = project.declarations.modules.iter().map(|m| m.name.as_str()).collect();
     let mut parameters = Vec::new();
@@ -48,11 +52,11 @@ pub(super) fn read_rust_exports<'a>(
             ));
         }
         for function in &module.functions {
-            if function.js_name == "__rexFingerprint" {
+            if matches!(function.js_name.as_str(), "__rexFingerprint" | "__rexExpect") {
                 return Err(coded(
                     codes::RESERVED_NAME,
                     &format!("{}::{}", module.name, function.name),
-                    "the runtime uses `__rexFingerprint` on a Rust module",
+                    "the runtime reserves this name on a Rust module",
                     "rename the function",
                 ));
             }
@@ -67,7 +71,22 @@ pub(super) fn read_rust_exports<'a>(
             }
         }
     }
+    for owner in projects.values() {
+        for object in &owner.declarations.rust_objects {
+            if !exports.lifetimes.objects.get(object.name.as_str()).is_some_and(|used| std::ptr::eq(*used, object)) {
+                continue;
+            }
+            for function in &object.functions {
+                if let Some(error) = &function.error {
+                    let site = format!("{}::{}", object.name, function.name);
+                    let declaration = error_codes(owner, object, error, &site)?;
+                    exports.errors.insert((&object.name, &function.name), declaration);
+                }
+            }
+        }
+    }
     exports.inputs = typescript::reachable_types(krate, parameters);
+    exports.inputs.extend(exports.lifetimes.records.iter().cloned());
     results.extend(exports.inputs.iter().cloned());
     exports.reachable = typescript::reachable_types(krate, results);
     Ok(exports)
@@ -192,6 +211,22 @@ fn record_uses<'a, 't>(
     while let Some((scope, imports, name)) = pending.pop() {
         let owner = types::declaring_project(scope, site, &name, imports)?;
         if !visited.insert((owner.root.as_path(), name.clone())) {
+            continue;
+        }
+        if let Some(functions) = types::object(owner, &name)
+            .map(|value| &value.functions)
+            .or_else(|| types::listener(owner, &name).map(|value| &value.functions))
+        {
+            if !rust {
+                return Err(coded(
+                    codes::LIFETIME_POSITION,
+                    site,
+                    "a platform module cannot use a Rust object or listener",
+                    "take the handle through a Rust-implemented module",
+                ));
+            }
+            let imports = owner.declarations.rust_module_imports.get(&name);
+            pending.extend(functions.iter().flat_map(types::function_names).map(|name| (owner, imports, name)));
             continue;
         }
         let Some(ty) = owner.declarations.find(&name) else {

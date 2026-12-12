@@ -6,6 +6,7 @@
 mod files;
 mod generate;
 mod javascript_unions;
+mod lifetimes;
 mod read;
 mod rust_exports;
 mod types;

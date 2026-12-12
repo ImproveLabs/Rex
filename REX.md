@@ -371,6 +371,8 @@ Every type that crosses implements `rex::Wire`, either built in or by a derive. 
 | `rex::RexBuffer` | `RexBuffer` | `RexBuffer` | opaque / `ArrayBuffer` (DESIGN.md) |
 | `rex::SharedRef` (section 5.6) | `SharedRef<T>` | `SharedRef<T>` | Expo shared object |
 | `&rex::Closure<(A, …), R>`, `&rex::AsyncClosure<(A, …), R>` (section 5.5) | a generated `fun interface` | a closure type | function |
+| Rust object (`T`, `&T` or `Arc<T>` at allowed positions) | — | — | interface extending `Disposable` |
+| `Box<dyn Listener>` or `Arc<dyn Listener>` in a Rust export parameter | — | — | function for one method, interface otherwise |
 
 - **Records, enums and unions** are declared where the Rust code that uses them lives, with a derive, anywhere in the
   crate. The derive writes the codec in place; the generator writes the Kotlin, Swift and TypeScript. The rules of
@@ -783,10 +785,10 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0105` | macro, generator | a conditional declaration or attribute, including a cfg-gated type reached by a member |
 | `REX0106` | macro | a declaration another macro produced, which the generator cannot see |
 | `REX0107` | macro | more parameters than a platform call takes, for a member or a closure |
-| `REX0108` | macro | a property's shape: no parameters, not `async`, returns its value; a settable one is `#[rex(get, set)]` |
+| `REX0108` | macro | a property's shape: synchronous, with a value and no arguments beyond the receiver. Rust object getters return the value directly |
 | `REX0109` | macro | a declared type's shape: a record is a struct with named fields, an enum's variants are units |
-| `REX0110` | macro, generator | a Rust-implemented module must be an inherent impl of a concrete named type |
-| `REX0111` | macro, generator | a Rust export must be a synchronous, safe associated function with named parameters and concrete types |
+| `REX0110` | macro, generator | a Rust-implemented module or object needs an inherent impl of a concrete named type |
+| `REX0111` | macro, generator | a Rust export must be safe and use named parameters and concrete types. Object methods and synchronous listener methods take immutable `&self` |
 | `REX0112` | macro, generator | a constant export must be public, unconditional and list one or more of TypeScript, Kotlin and Swift |
 | `REX0201` | macro | a type with no Kotlin, Swift or JavaScript form |
 | `REX0202` | macro, generator | an unknown type: a path Rex does not know, or a name no Rex crate declares |
@@ -805,6 +807,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0216` | generator | an unsupported constant expression, type or reference |
 | `REX0217` | generator | constant arithmetic is invalid or overflows its Rust type |
 | `REX0218` | generator | a constant cannot be exported exactly to a requested language |
+| `REX0219` | generator | a Rust object has unsupported ownership or placement, or a listener appears outside a direct parameter |
 | `REX0220` | macro | a `rex::SharedRef` inside another type, or in an async closure |
 | `REX0301` | generator | a shared output name, or a type reference with more than one candidate crate |
 | `REX0302` | macro | two members that would share a generated name |

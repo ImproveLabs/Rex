@@ -91,6 +91,10 @@ fn read_impl(item: &ItemImpl, args: &[Arg], object: bool) -> Result<RustModuleDe
         }
         let mut js_name = None;
         for arg in args {
+            if object {
+                return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "a Rust object uses its Rust type name")
+                    .help("write #[rex::object] without arguments"));
+            }
             let value = arg.value.as_deref().filter(|value| !value.is_empty() && !value.contains('\0'));
             match (arg.name.as_str(), value, &js_name) {
                 ("name", Some(value), None) => js_name = Some(value.to_string()),

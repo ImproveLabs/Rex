@@ -6,7 +6,7 @@
 
 use rex_decl::canonical;
 use rex_decl::names::raw_value;
-use rex_decl::rust_module::{rust_function_text, rust_module_fingerprint};
+use rex_decl::rust_module::rust_function_text;
 use rex_decl::{Member, MemberKind, ModuleDecl, Only, RustModuleDecl, RustType, TypeRef};
 use serde_json::{json, Value};
 
@@ -37,7 +37,31 @@ pub fn file(krate: &Crate<'_>, header: &str, exports: &RustExports<'_>) -> Resul
         .chain(external.filter_map(|name| krate.find(name)))
         .map(|ty| declared_type(krate, ty, exports))
         .collect::<Result<Vec<_>, _>>()?;
-    let root = json!({ "generated": header, "modules": modules, "package": krate.name, "types": types });
+    let mut root = json!({ "generated": header, "modules": modules, "package": krate.name, "types": types });
+    if !exports.lifetimes.objects.is_empty() {
+        root["objects"] = json!(exports
+            .lifetimes
+            .objects
+            .values()
+            .map(|object| json!({
+                "name": object.name,
+                "fingerprint": format!("{:016x}", rex_decl::rust_module::rust_module_fingerprint(object)),
+                "members": rust_members(&object.name, &object.functions, exports),
+            }))
+            .collect::<Vec<_>>());
+    }
+    if !exports.lifetimes.listeners.is_empty() {
+        root["listeners"] = json!(exports
+            .lifetimes
+            .listeners
+            .values()
+            .map(|listener| json!({
+                "name": listener.name,
+                "fingerprint": format!("{:016x}", rex_decl::rust_module::rust_listener_fingerprint(listener)),
+                "members": rust_members(&listener.name, &listener.functions, exports),
+            }))
+            .collect::<Vec<_>>());
+    }
     let mut text = serde_json::to_string_pretty(&root).expect("a JSON value serializes");
     text.push('\n');
     Ok(text)
@@ -80,17 +104,31 @@ fn declared_type(krate: &Crate<'_>, ty: &RustType, exports: &RustExports<'_>) ->
 }
 
 fn rust_module(krate: &Crate<'_>, module: &RustModuleDecl, exports: &RustExports<'_>) -> Value {
-    let members: Vec<_> = module
-        .functions
+    json!({
+        "fingerprint": format!("{:016x}", exports.fingerprint(&module.name)),
+        "implementation": "rust",
+        "javascriptName": module.js_name,
+        "kotlin": null,
+        "members": rust_members(&module.name, &module.functions, exports),
+        "name": module.name,
+        "platforms": ["android"],
+        "rustOnly": false,
+        "source": krate.files.get(&module.name),
+        "swift": null,
+    })
+}
+
+fn rust_members(name: &str, functions: &[rex_decl::RustFunction], exports: &RustExports<'_>) -> Vec<Value> {
+    functions
         .iter()
         .map(|function| {
             let text = rust_function_text(function);
-            let errors = exports.errors(&module.name, &function.name);
+            let errors = exports.errors(name, &function.name);
             let error_codes: Vec<_> = errors
                 .into_iter()
                 .flat_map(|decl| &decl.variants)
                 .map(|variant| json!({ "code": variant.code, "message": variant.message }))
-                .collect();
+                .collect::<Vec<_>>();
             let parameters: Vec<_> = function
                 .parameters
                 .iter()
@@ -103,12 +141,12 @@ fn rust_module(krate: &Crate<'_>, module: &RustModuleDecl, exports: &RustExports
                 .collect();
             json!({
                 "arity": function.parameters.len(),
-                "async": false,
+            "async": function.is_async,
                 "errorCodes": error_codes,
                 "errorType": errors.map(|decl| &decl.name),
                 "fingerprint": canonical::fingerprint(&text),
                 "javascriptName": function.js_name,
-                "kind": "function",
+                "kind": if function.is_getter { "property" } else { "function" },
                 "minArity": function.min_arity(),
                 "name": function.name,
                 "parameters": parameters,
@@ -118,19 +156,7 @@ fn rust_module(krate: &Crate<'_>, module: &RustModuleDecl, exports: &RustExports
                 "typescriptReturnType": ts_type(&function.returns, &mut BTreeSet::new(), None),
             })
         })
-        .collect();
-    json!({
-        "fingerprint": format!("{:016x}", rust_module_fingerprint(module)),
-        "implementation": "rust",
-        "javascriptName": module.js_name,
-        "kotlin": null,
-        "members": members,
-        "name": module.name,
-        "platforms": ["android"],
-        "rustOnly": false,
-        "source": krate.files.get(&module.name),
-        "swift": null,
-    })
+        .collect()
 }
 
 fn platforms(android: bool, apple: bool) -> Vec<&'static str> {

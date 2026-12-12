@@ -29,7 +29,7 @@ pub fn files(
     let mut carried = carried_types(krate, &modules, types);
     carried.extend(exports.reachable.iter().cloned());
     let inputs = rust_exports::input_namespace(krate, &carried);
-    if !carried.is_empty() {
+    if !carried.is_empty() || !exports.lifetimes.objects.is_empty() || !exports.lifetimes.listeners.is_empty() {
         out.insert("types.gen.ts".to_string(), types_file(krate, header, types, &carried, exports, &inputs)?);
     }
     for module in &krate.declarations.rust_modules {
@@ -358,6 +358,9 @@ fn types_file(
     inputs: &str,
 ) -> Result<String, String> {
     let mut out = format!("// {header}\n");
+    if !exports.lifetimes.objects.is_empty() {
+        out.push_str("/// <reference lib=\"esnext.disposable\" />\n");
+    }
     for ty in types.types.iter().filter(|t| carried.contains(t.name())) {
         let name = ty.name();
         out.push('\n');
@@ -413,6 +416,7 @@ fn types_file(
             }
         }
     }
-    rust_exports::input_types(&mut out, krate, types, &exports.inputs, inputs)?;
+    rust_exports::lifetime_types(&mut out, exports, inputs);
+    rust_exports::input_types(&mut out, krate, types, &exports.inputs, inputs, exports)?;
     Ok(out)
 }

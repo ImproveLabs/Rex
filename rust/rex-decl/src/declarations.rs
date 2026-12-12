@@ -14,6 +14,7 @@ pub struct Declarations {
     pub modules: Vec<ModuleDecl>,
     pub constants: Vec<crate::Constant>,
     pub record_fields: BTreeMap<String, Vec<syn::Field>>,
+    pub union_fields: BTreeMap<String, Vec<syn::Field>>,
     pub rust_objects: Vec<RustModuleDecl>,
     pub rust_listeners: Vec<crate::ListenerDecl>,
     pub rust_modules: Vec<RustModuleDecl>,
@@ -40,6 +41,7 @@ impl Declarations {
         self.modules.extend(other.modules);
         self.constants.extend(other.constants);
         self.record_fields.extend(other.record_fields);
+        self.union_fields.extend(other.union_fields);
         self.rust_objects.extend(other.rust_objects);
         self.rust_listeners.extend(other.rust_listeners);
         self.rust_modules.extend(other.rust_modules);

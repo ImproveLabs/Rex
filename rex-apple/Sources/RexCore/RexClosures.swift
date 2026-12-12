@@ -31,7 +31,8 @@ public final class RexRustFunction: RexDecodable, @unchecked Sendable {
   /// Calls a sync Rust closure with the arguments, on the calling thread.
   @inlinable
   public func call<each A: RexEncodable, R: RexDecodable>(_ arguments: repeat each A) throws -> R {
-    var writer = RexWriter()
+    // A platform object among the arguments is lent for the call; one in the result is given (DESIGN.md).
+    var writer = RexWriter(handles: .lent)
     for argument in repeat each arguments {
       argument.rexEncode(into: &writer)
     }
@@ -42,7 +43,7 @@ public final class RexRustFunction: RexDecodable, @unchecked Sendable {
     let call = unsafeBitCast(function, to: rex_closure_call_fn.self)
     let status = call(context, input.ptr, input.len, &out)
     defer { free(out.ptr) }
-    var reader = RexReader(out.ptr, out.len)
+    var reader = RexReader(out.ptr, out.len, handles: .given)
     guard status == Int32(REX_OK) else {
       throw RexRustError(status: status, reader: &reader)
     }

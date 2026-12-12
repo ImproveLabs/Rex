@@ -500,7 +500,8 @@ public final class RexEventDispatcher: @unchecked Sendable {
   func deliverToRust(_ event: String, encode: (inout RexWriter) -> Void) {
     let targets = lock.withLock { subscribers[event] ?? [] }
     guard !targets.isEmpty else { return }
-    var writer = RexWriter()
+    // A platform object in the payload is lent: the caller holds it until every listener has run.
+    var writer = RexWriter(handles: .lent)
     encode(&writer)
     var out = rex_buf(ptr: nil, len: 0, cap: 0)
     writer.finish(into: &out)

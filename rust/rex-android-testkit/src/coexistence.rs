@@ -5,8 +5,10 @@
 //! - a thread Rust did not spawn (a plain pthread), attached by Rex on first use;
 //! - a union and a ByteArray as closure arguments and results;
 //! - two-level re-entrancy: a closure calls a `@Rex` member that calls a closure again;
+//! - the same stored closure re-entered from inside itself through a `@Rex` member;
+//! - Kotlin exceptions, coded and plain, and a Rust closure's error, as Rust errors with stable codes;
 //! - two blocking `@Rex` calls on one instance from two threads at once.
-use crate::generated::{RexTest, Target};
+use crate::generated::{KeyEvent, RexTest, Target};
 use rex::android::Host;
 use rex::Closure;
 use std::ffi::c_void;
@@ -192,6 +194,48 @@ pub fn report(env: JNIEnv, host: &Host) -> String {
     // twice(outer, 1) = outer(outer(1)) = outer(3) = 5.
     trace("reentrant_two_levels");
     let _ = writeln!(out, "reentrant_two_levels: {}", show(m.twice(&outer, 1)));
+
+    // The same stored closure re-entered from inside itself: Kotlin calls the key handler (a Rust closure), which
+    // calls the `@Rex` member `pressKey`, whose Kotlin body calls the same handler again, three levels deep. Each
+    // level's record argument must decode intact although every level reuses the thread's buffer.
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let handler = {
+        let seen = seen.clone();
+        let m = m.clone();
+        Closure::new_in(host, move |key: KeyEvent| {
+            seen.lock().unwrap().push(format!("{}:{}", key.code, key.name));
+            if key.code > 0 {
+                m.press_key(key.code - 1).unwrap_or(false)
+            } else {
+                true
+            }
+        })
+    };
+    let installed = m.on_key(&handler);
+    let pressed = show(m.press_key(3));
+    trace("reentrant_same_closure");
+    let _ = writeln!(
+        out,
+        "reentrant_same_closure: installed={} pressed={pressed} seen={}",
+        installed.is_ok(),
+        seen.lock().unwrap().join(">")
+    );
+    let _ = m.forget_key_handler();
+    drop(handler);
+
+    // Kotlin exceptions as Rust errors with stable codes (sync members; the async ones are in NoJavaScriptTest), and
+    // a Rust closure's own error passing through a Kotlin member unchanged.
+    let describe = |result: rex::Result<i32>| match result {
+        Ok(value) => format!("Ok({value})"),
+        Err(error) => format!("{}|{:?}|{}", error.code, error.kind(), error.message),
+    };
+    let _ = writeln!(out, "coded_error: {}", describe(m.fail_now("ERR_TEST_CODED")));
+    let _ = writeln!(out, "plain_error: {}", describe(m.fail_plain("no code here")));
+    let failing = Closure::try_new_in(host, |x: i32| -> rex::Result<i32> {
+        Err(rex::Error::new("ERR_FROM_RUST", format!("refused {x}")))
+    });
+    let _ = writeln!(out, "closure_error: {}", describe(m.twice(&failing, 7)));
+    trace("errors");
 
     // Two blocking calls on one instance from two threads: they run at once.
     let started = Instant::now();

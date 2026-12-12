@@ -48,6 +48,22 @@ class CoexistenceTest {
   }
 
   @Test
+  fun aStoredClosureReEntersItselfThroughARexMember() {
+    // Kotlin -> handler(3) -> Rust -> pressKey(2) -> Kotlin -> handler(2) -> ... -> handler(0): one closure, four
+    // frames deep, each with its own record argument on the thread's shared buffer.
+    assertEquals("installed=true pressed=true seen=3:key 3>2:key 2>1:key 1>0:key 0", report()["reentrant_same_closure"])
+  }
+
+  @Test
+  fun kotlinExceptionsReachRustWithStableCodes() {
+    val lines = report()
+    // A JavaScriptThrowable's code, a plain exception's class name, and a Rust closure's own code through Kotlin.
+    assertEquals("ERR_TEST_CODED|Thrown|failed now with ERR_TEST_CODED", lines["coded_error"])
+    assertEquals("java.lang.IllegalStateException|Thrown|no code here", lines["plain_error"])
+    assertEquals("ERR_FROM_RUST|Thrown|refused 7", lines["closure_error"])
+  }
+
+  @Test
   fun twoBlockingCallsOnOneInstanceRunAtOnce() {
     assertEquals("peaks=[\"2\", \"2\"] overlapped=true", report()["two_blocking"])
   }

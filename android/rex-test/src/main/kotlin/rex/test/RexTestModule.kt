@@ -332,6 +332,14 @@ class RexTestModule : Module() {
   @Rex
   fun mapBytes(bytes: ByteArray, transform: (ByteArray) -> ByteArray): ByteArray = transform(bytes)
 
+  /** Throws a coded error synchronously: Rust gets [code] as the error's code. */
+  @Rex
+  fun failNow(code: String): Int = throw RexTestError(code, "failed now with $code")
+
+  /** Throws an exception with no code: Rust gets its class name as the code. */
+  @Rex
+  fun failPlain(message: String): Int = throw IllegalStateException(message)
+
   private val inside = AtomicInteger()
   private val peak = AtomicInteger()
 

@@ -676,6 +676,8 @@ rex::on_android! {
         f_each: rex::android::Function,
         f_map_target: rex::android::Function,
         f_map_bytes: rex::android::Function,
+        f_fail_now: rex::android::Function,
+        f_fail_plain: rex::android::Function,
         f_block_for: rex::android::Function,
         get_counter: rex::android::Function,
         set_counter: rex::android::Function,
@@ -730,6 +732,8 @@ rex::on_android! {
             (rex::android::Kind::Function, "each", "(bf)I#600c6f67d99d5c8d"),
             (rex::android::Kind::Function, "mapTarget", "(bf)b#bfc129ddc98f4110"),
             (rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e"),
+            (rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd"),
+            (rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd"),
             (rex::android::Kind::Function, "blockFor", "(I)I#82ba1d112ad22fb8"),
             (rex::android::Kind::Getter, "counter", "()I#b6b685a084509a00"),
             (rex::android::Kind::Setter, "counter", "(I)V#a2cf72fd08dcde78"),
@@ -802,6 +806,8 @@ rex::on_android! {
                     f_each: module.bind(rex::android::Kind::Function, "each", "(bf)I#600c6f67d99d5c8d")?,
                     f_map_target: module.bind(rex::android::Kind::Function, "mapTarget", "(bf)b#bfc129ddc98f4110")?,
                     f_map_bytes: module.bind(rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e")?,
+                    f_fail_now: module.bind(rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd")?,
+                    f_fail_plain: module.bind(rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd")?,
                     f_block_for: module.bind(rex::android::Kind::Function, "blockFor", "(I)I#82ba1d112ad22fb8")?,
                     get_counter: module.bind(rex::android::Kind::Getter, "counter", "()I#b6b685a084509a00")?,
                     set_counter: module.bind(rex::android::Kind::Setter, "counter", "(I)V#a2cf72fd08dcde78")?,
@@ -1043,6 +1049,16 @@ rex::on_android! {
         /// `mapBytes`.
         pub fn map_bytes(&self, bytes: &[u8], transform: &rex::Closure<(Vec<u8>,), Vec<u8>>) -> rex::Result<Vec<u8>> {
             return rex::android::Call::new(&self.inner.f_map_bytes).bytes(bytes).closure(transform).invoke()?.byte_array();
+        }
+
+        /// `failNow`.
+        pub fn fail_now(&self, code: &str) -> rex::Result<i32> {
+            return rex::android::Call::new(&self.inner.f_fail_now).arg(&code).invoke().map(|outcome| outcome.int());
+        }
+
+        /// `failPlain`.
+        pub fn fail_plain(&self, message: &str) -> rex::Result<i32> {
+            return rex::android::Call::new(&self.inner.f_fail_plain).arg(&message).invoke().map(|outcome| outcome.int());
         }
 
         /// `blockFor`.

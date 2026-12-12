@@ -1909,6 +1909,52 @@
             }
           },
           {
+            "name": "failNow",
+            "jsName": "failNow",
+            "async": false,
+            "parameters": [
+              {
+                "name": "code",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(b)I",
+              "signature": "(String)->Int",
+              "fingerprint": "d7c17842d6bb1ccd"
+            }
+          },
+          {
+            "name": "failPlain",
+            "jsName": "failPlain",
+            "async": false,
+            "parameters": [
+              {
+                "name": "message",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(b)I",
+              "signature": "(String)->Int",
+              "fingerprint": "d7c17842d6bb1ccd"
+            }
+          },
+          {
             "name": "blockFor",
             "jsName": "blockFor",
             "async": false,

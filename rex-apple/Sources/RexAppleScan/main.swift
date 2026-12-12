@@ -67,7 +67,10 @@ for file in files {
       }
       var reader = RexModelReader()
       let model = reader.spec(protocolDecl, arguments: arguments)
-      manifest.modules.append(model)
+      // A Rust-only module has no JavaScript half, and so no Node half: the hosts that read this manifest skip it.
+      if !model.rustOnly {
+        manifest.modules.append(model)
+      }
       declaredIn[model.className] = (file as NSString).lastPathComponent
       if !reader.issues.isEmpty {
         FileHandle.standardError.write(Data("rex-apple-scan: \(file): \(protocolDecl.name.text) has members Rust can't call; build it to see the diagnostics\n".utf8))

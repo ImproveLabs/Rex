@@ -352,11 +352,11 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     const pristine = readFileSync(nodeFixture.replace(".dylib", ".rex.json"), "utf8");
     const manifest = JSON.parse(pristine);
     const module = manifest.exports.modules.find((m: Any) => m.name === "Everything");
-    module.rex.signature = module.rex.signature.replace("add(a:Int,b:Int)->Int[direct]", "add(a:Int,b:Int,c:Int)->Int[direct]");
+    module.rex.signature = module.rex.signature.replace("add(a:Int,b:Int) throws->Int[direct]", "add(a:Int,b:Int,c:Int) throws->Int[direct]");
     writeFileSync(join(directory, "libRexNodeFixture.rex.json"), JSON.stringify(manifest));
     const error = thrown(() => loadRexLibrary(copy));
     assert.equal(error.code, "ERR_REX_DRIFT");
-    assert.match(error.message, /Rex module 'Everything': the Swift member 'add\(a:Int,b:Int\)->Int\[direct\]' differs from 'add\(a:Int,b:Int,c:Int\)->Int\[direct\]'/);
+    assert.match(error.message, /Rex module 'Everything': the Swift member 'add\(a:Int,b:Int\) throws->Int\[direct\]' differs from 'add\(a:Int,b:Int,c:Int\) throws->Int\[direct\]'/);
     // A record layout that changed, and a library that is not a Rex library.
     const layout = JSON.parse(pristine);
     const original = layout.exports.modules.find((m: Any) => m.name === "Everything");

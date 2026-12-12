@@ -6,6 +6,8 @@ import android.os.Bundle
 import io.github.expo.modules.v2.JavaScriptThrowable
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.ExpoObject
+import io.github.expo.modules.v2.react.currentActivity
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -16,6 +18,24 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 @Record
 data class ActivityId(val value: Int)
+
+/**
+ * A member needs an activity and the process has none in front: a process that only runs services (a
+ * `Service` in its own `android:process`), or one whose activities are all stopped or not yet started. Rust sees
+ * the code `ERR_NO_ACTIVITY`. Thrown by [requireCurrentActivity].
+ */
+class NoActivityException(owner: String) : JavaScriptThrowable(
+  "$owner needs an activity, and this process has none in front (a process with only services, or no activity " +
+    "started yet): call it while an activity is resumed, or take an ActivityId and use perActivity state",
+) {
+  override val code: String get() = "ERR_NO_ACTIVITY"
+}
+
+/**
+ * The activity in front, for a member that cannot work without one. Throws [NoActivityException], which reaches Rust
+ * and JavaScript as `ERR_NO_ACTIVITY`, instead of leaving the member to dereference null.
+ */
+fun ExpoObject.requireCurrentActivity(): Activity = currentActivity ?: throw NoActivityException(javaClass.simpleName)
 
 /** A call named an activity that has been destroyed. Rust sees `ErrorKind::ActivityGone`. */
 class ActivityGoneException(val activity: ActivityId) : JavaScriptThrowable("activity ${activity.value} is gone") {

@@ -66,6 +66,36 @@
               "signature": "()->String",
               "fingerprint": "1e5c2dbfbeb5543c"
             }
+          },
+          {
+            "name": "front",
+            "jsName": "front",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
+          },
+          {
+            "name": "reactPackage",
+            "jsName": "reactPackage",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "()S",
+              "signature": "()->String",
+              "fingerprint": "1e5c2dbfbeb5543c"
+            }
           }
         ],
         "properties": [],

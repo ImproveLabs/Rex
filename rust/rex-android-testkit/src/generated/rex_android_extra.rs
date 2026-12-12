@@ -74,6 +74,8 @@ rex::kotlin_native! {
         f_activities: rex::android::Function,
         f_describe: rex::android::Function,
         f_environment: rex::android::Function,
+        f_front: rex::android::Function,
+        f_react_package: rex::android::Function,
     }
 
     impl ActivityServices {
@@ -82,6 +84,8 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "activities", "()b#7532dd20ea550a9e"),
             (rex::android::Kind::Function, "describe", "(b)S#8160df788d4199ba"),
             (rex::android::Kind::Function, "environment", "()S#1e5c2dbfbeb5543c"),
+            (rex::android::Kind::Function, "front", "()S#1e5c2dbfbeb5543c"),
+            (rex::android::Kind::Function, "reactPackage", "()S#1e5c2dbfbeb5543c"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
@@ -108,6 +112,8 @@ rex::kotlin_native! {
                     f_activities: module.bind(rex::android::Kind::Function, "activities", "()b#7532dd20ea550a9e")?,
                     f_describe: module.bind(rex::android::Kind::Function, "describe", "(b)S#8160df788d4199ba")?,
                     f_environment: module.bind(rex::android::Kind::Function, "environment", "()S#1e5c2dbfbeb5543c")?,
+                    f_front: module.bind(rex::android::Kind::Function, "front", "()S#1e5c2dbfbeb5543c")?,
+                    f_react_package: module.bind(rex::android::Kind::Function, "reactPackage", "()S#1e5c2dbfbeb5543c")?,
                     module,
                 },
             })
@@ -135,6 +141,14 @@ rex::kotlin_mock! {
         /// `environment`.
         fn environment(&self) -> rex::Result<String> {
             Err(rex::mock::not_mocked(ActivityServices::NAME, "environment"))
+        }
+        /// `front`.
+        fn front(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(ActivityServices::NAME, "front"))
+        }
+        /// `reactPackage`.
+        fn react_package(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(ActivityServices::NAME, "reactPackage"))
         }
     }
 
@@ -224,6 +238,28 @@ impl ActivityServices {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "environment")?;
             return mock.environment();
+        }
+    }
+
+    /// `front`.
+    pub fn front(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_front).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "front")?;
+            return mock.front();
+        }
+    }
+
+    /// `reactPackage`.
+    pub fn react_package(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_react_package).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "reactPackage")?;
+            return mock.react_package();
         }
     }
 

@@ -54,6 +54,8 @@ object RustKit {
   @JvmStatic external fun watchActivities(api: Long, host: Long): Long
   @JvmStatic external fun activityReport(watch: Long, activityId: Int): String
   @JvmStatic external fun unwatchActivities(watch: Long)
+  @JvmStatic external fun serviceProcess(api: Long, host: Long): String
+  fun serviceProcess(host: RexHost) = serviceProcess(RexHost.apiPointer, host.nativePointer)
   fun watchActivities(host: RexHost) = watchActivities(RexHost.apiPointer, host.nativePointer)
 
   fun sync(host: RexHost) = sync(RexHost.apiPointer, host.nativePointer)

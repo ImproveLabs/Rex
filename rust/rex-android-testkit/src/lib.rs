@@ -778,6 +778,33 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_activityReport(
     new_string(env, &report)
 }
 
+/// "current=..|activities=..|front=..|react=..|env=..": what a process that runs only services can and cannot do.
+/// `current` is whether `rex::android::host()` finds this process's host without the pointers Kotlin passed.
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_serviceProcess(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {
+    let host = host(api, h);
+    let code = |result: rex::Result<String>| match result {
+        Ok(text) => text,
+        Err(error) => format!("Err({})", error.code),
+    };
+    let report = match android_extra::ActivityServices::bind(&host) {
+        Ok(module) => format!(
+            "current={}|activities={}|front={}|react={}|env={}",
+            match rex::android::host() {
+                Ok(current) if current.id() == host.id() => "this host".to_string(),
+                Ok(_) => "another host".to_string(),
+                Err(error) => format!("Err({})", error.code),
+            },
+            show(module.activities().map(|ids| ids.len())),
+            code(module.front()),
+            code(module.react_package()),
+            code(module.environment()),
+        ),
+        Err(error) => format!("bind failed: {error}"),
+    };
+    new_string(env, &report)
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn Java_rex_test_RustKit_unwatchActivities(_: JNIEnv, _: *mut c_void, watch: i64) {
     drop(Box::from_raw(watch as *mut ActivityWatch));

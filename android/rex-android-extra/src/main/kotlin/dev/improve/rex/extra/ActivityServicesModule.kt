@@ -6,11 +6,13 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.react.androidContext
 import io.github.expo.modules.v2.react.currentActivity
+import io.github.expo.modules.v2.react.reactContext
 import java.lang.ref.WeakReference
 import dev.improve.rex.ActivityId
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
 import dev.improve.rex.perActivity
+import dev.improve.rex.requireCurrentActivity
 
 @Record
 data class ActivityChange(val activity: ActivityId, val state: String)
@@ -50,4 +52,12 @@ class ActivityServicesModule : Module() {
   @Rex
   fun environment(): String =
     "package=${androidContext.packageName}|front=${currentActivity?.javaClass?.simpleName ?: "none"}"
+
+  /** Needs the activity in front: ERR_NO_ACTIVITY in a process with none (a service's own process). */
+  @Rex
+  fun front(): String = requireCurrentActivity().javaClass.simpleName
+
+  /** Needs React Native's context, which a Rex host's module never has: ERR_NO_REACT_CONTEXT. */
+  @Rex
+  fun reactPackage(): String = reactContext.packageName
 }

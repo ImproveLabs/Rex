@@ -29,6 +29,8 @@ kotlin {
 
 dependencies {
   api(project(":react"))
+  // React Native's types, for a member that reads reactContext (ActivityServices.reactPackage); the app has it from :react.
+  compileOnly(libs.react.android)
 }
 
 configurations

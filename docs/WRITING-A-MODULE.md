@@ -512,6 +512,8 @@ class WindowsModule : Module() {
   adopted.
 - Rust sees `ActivityId` as `rex::ActivityId` (also `rex::android::ActivityId`), which exists on every host, passed
   by value, and a call for a destroyed activity as `Err` with `kind() == ErrorKind::ActivityGone`.
+- A member that needs the activity in front, rather than one named by id, calls `requireCurrentActivity()`: it throws
+  `NoActivityException` (`ERR_NO_ACTIVITY`) when there is none, for example in a process that runs only a service.
 - Rust can follow the same lifecycle with no module in between:
 
 ```rust
@@ -756,6 +758,26 @@ On Android, Rust needs nothing handed over: it finds `librex-core`, already load
 for the current host on every `get()`. Start Rex first (`RexAndroidContext.start` in `Application.onCreate`, or
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
+
+### Starting Rex in any process (Android)
+
+Every process of an app starts its own host: `Application.onCreate` runs once per process, so call
+`RexAndroidContext.start(application, modules)` there in each process that calls Rex, or in a service's `onCreate`
+when only that service needs it. A process that runs only a `Service` (`android:process=":name"`), with no activity
+and no JavaScript runtime, works like the main one: Rust finds that process's host with `Module::get()`, calls its
+modules, and hands Kotlin closures. It loads `librex-core` and the app's Rust library only, nothing of React Native.
+
+- Nothing is shared between processes: each has its own instances, state, closures and subscriptions. To talk to
+  another process, use Android's IPC (a bound service, a `ContentProvider`); Rex does not cross processes.
+- A member that needs an activity takes `requireCurrentActivity()` (`dev.improve.rex`), which throws
+  `ERR_NO_ACTIVITY` in a process with none in front, or an `ActivityId` (`perActivity`, `ERR_ACTIVITY_GONE`).
+- A member that reads `reactContext` fails with `ERR_NO_REACT_CONTEXT`: a Rex host's modules never belong to a React
+  context, in any process. Use `androidContext` for the app's `Context`.
+- If the app guards its start code with `getProcessName() == packageName`, a second process starts no host and
+  Rust's calls there fail with `ERR_REX_NO_HOST`: start one for that process too.
+
+`SecondProcessTest` (rex-device) runs a service in `:second` that starts its own host while the main process runs
+one, and checks the calls, the closures, the codes and that nothing is shared.
 
 ### Tests without Swift or Kotlin: mocks
 

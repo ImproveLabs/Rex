@@ -42,6 +42,11 @@ class RexAndroidContext(private val application: Application) : ExpoContext(), A
     /**
      * Starts Rex for the app: creates every module in [modules] in a [RexAndroidContext], and makes
      * that context the one every React host attaches to.
+     *
+     * Call it once in each process that uses Rex: `Application.onCreate` runs in every process of the app, and a
+     * service in its own `android:process` (no activity, no JavaScript) starts its own host here like the main
+     * process does. Processes share nothing; a member that needs what the process lacks throws a coded error
+     * (`requireCurrentActivity()`: `ERR_NO_ACTIVITY`; `reactContext`: `ERR_NO_REACT_CONTEXT`).
      */
     fun start(application: Application, modules: List<Class<out io.github.expo.modules.v2.Module>>): RexHost {
       lateinit var context: RexAndroidContext

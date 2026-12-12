@@ -53,7 +53,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_AppInfo_vtable() -> *const rex::apple::VTable;
         }
 
@@ -167,7 +167,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Counter_vtable() -> *const rex::apple::VTable;
         }
 
@@ -332,7 +332,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Unused_vtable() -> *const rex::apple::VTable;
         }
 

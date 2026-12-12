@@ -28,7 +28,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Adder_vtable() -> *const rex::apple::VTable;
         }
 

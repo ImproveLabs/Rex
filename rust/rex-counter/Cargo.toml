@@ -2,7 +2,8 @@
 name = "rex-counter"
 version = "0.1.0"
 description = "One Rust call site against a module that Swift and Kotlin both declare: only the target differs"
-edition = "2021"
+# Edition 2024, as most consumers are: building this crate checks that the generated Apple and Android bindings compile there.
+edition = "2024"
 license = "MIT"
 publish = false
 

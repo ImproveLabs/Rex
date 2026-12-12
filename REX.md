@@ -548,7 +548,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   Swift Spec names its implementing class, so it compiles only in the target that has the class: modules implemented
   in different SwiftPM targets are declared in different crates, one `swift-dir` each, and two crates never share one. The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
-  crate.
+  crate. A declarations-only crate can set `swift-dir` to generate Swift types without declaring a Swift module.
 - A Spec goes in its implementing class's package. A type, and a closure's `fun interface`, goes in the package of
   the Kotlin modules whose members reach it (through records and unions too); one that modules of several packages
   reach goes in the package `kotlin-package` names in `[package.metadata.rex]` (an error naming it and the packages

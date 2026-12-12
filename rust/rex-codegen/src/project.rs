@@ -322,7 +322,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     out.insert("rex.json".to_string(), crate::rex_json::file(&krate, &header));
     let mut callbacks = Callbacks::default();
     let mut bodies = Vec::new();
-    let mut swift = false;
+    let mut swift = project.output_dirs.contains_key("swift");
     for module in &project.declarations.modules {
         if module.kotlin_package().is_some() {
             bodies.push((module, spec::kotlin_spec(&krate, module, &mut callbacks)?));

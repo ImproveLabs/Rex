@@ -153,6 +153,11 @@ fn swift_keywords_in_fields_only_need_backticks_in_swift() {
     assert!(files["kotlin/a/Types.kt"].contains("val extension: Boolean"));
     assert!(files["kotlin/a/Types.kt"].contains("val `as`: Int"));
     assert!(!files.contains_key("swift/Types.swift"));
+    let manifest =
+        door(&dir, "swift-dir = \"SwiftTypes\"", "#[derive(rex::Record)] pub struct Latch { extension: bool }");
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["swift/Types.swift"].contains("var `extension`: Bool"));
+    assert!(!files.keys().any(|path| path.starts_with("kotlin/")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

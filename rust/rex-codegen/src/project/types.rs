@@ -37,7 +37,9 @@ pub(super) fn projects_in_scope(project: &Project) -> Result<BTreeMap<&Path, &Pr
 /// The Swift output namespace known to the generator. SwiftPM collects the subdirectories of
 /// `Sources/<target>` into one module. For other layouts an explicit shared output directory is known.
 fn swift_type_scope(project: &Project) -> Option<PathBuf> {
-    if !project.declarations.modules.iter().any(|module| module.swift.is_some()) {
+    if !project.output_dirs.contains_key("swift")
+        && !project.declarations.modules.iter().any(|module| module.swift.is_some())
+    {
         return None;
     }
     let directory = project.output_dirs.get("swift").map_or("generated/swift", String::as_str);

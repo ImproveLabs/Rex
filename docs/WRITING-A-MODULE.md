@@ -152,7 +152,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | `@RexUnion enum` | `@Union sealed interface` with `@Tag` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
 | | `ActivityId` | `rex::android::ActivityId` (section 10) |
-| | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
+| `SharedRef<T>`, any class `T` (an `IOSurface`, a `CAMetalLayer`, your own) | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
 
 Notes:
 
@@ -476,8 +476,39 @@ module.attach(Some(&back))?; // Kotlin gets a RexSharedRef carrying that Surface
 - **The wrong class.** An object that is not a `T` for a `SharedRef<T>` parameter fails the call with
   `java.lang.IllegalArgumentException` before the member runs.
 - **JavaScript.** The same members work from JavaScript, where a `RexSharedRef` is Expo's `SharedRef`.
-- **Apple.** `rex::SharedRef` exists (one retain of the object, `as_ptr()`), but no Swift member hands one to Rust yet
-  (see DESIGN.md, "Platform objects").
+
+On Apple, a Swift module declares `SharedRef<T>` for a class `T` in the same places (Expo's `SharedRef`, or without
+Expo the one RexCore declares, with the same `ref` and `init(_:)`):
+
+```swift
+@Rex func attach(_ target: SharedRef<CAMetalLayer>?) { … }         // Rust lends Swift an object, or nil
+@Rex func output() -> SharedRef<CAMetalLayer> { SharedRef(layer) }  // Swift gives Rust one
+@Rex func onTarget(_ handler: (SharedRef<CAMetalLayer>) throws -> Void) { … } // a closure's argument or result
+@Event var onFrame: (SharedRef<IOSurface>) -> Void                  // an event payload
+```
+
+```rust
+let layer: rex::SharedRef = module.output()?; // Rust owns one retain of the CAMetalLayer
+let pointer = layer.as_ptr();                 // the `id`, valid while `layer` lives, on any thread
+module.attach(Some(&layer))?;                 // lent for the call: Swift retains what it keeps
+```
+
+- **Ownership.** A `rex::SharedRef` owns one retain: the object lives while it does, `Clone` retains, `Drop`
+  releases, on any thread. What Swift returns, Rust owns; what Rust passes, Swift retains if it keeps it. Make one
+  from a pointer you have with `SharedRef::from_raw` (retains) or `from_retained` (adopts a +1 reference).
+- **Where.** As on Android (an `async` closure stands for a suspend one), and a `@MainActor` member can't return one
+  either, since Rust calls it as async. The macro says so (`rex-shared-ref-position`).
+- **The wrong class.** An object that is not a `T` fails the call with code `ERR_ARGUMENT_CAST` before the member runs.
+  Swift checks the class with `as?`, which can't tell Core Foundation types apart.
+- **With Expo**, `SharedRef` isn't `Sendable` (Expo's `@SharedObject` makes each subclass `@unchecked Sendable`
+  instead), and Expo's own JavaScript half sends an event's payload, and an async or `@MainActor` member's arguments,
+  across isolation, so those positions don't compile with a plain `SharedRef<T>`. If your objects are safe to share,
+  declare it in the module, under `#if canImport(ExpoModulesCore)`:
+  `extension SharedRef: @retroactive @unchecked Sendable {}`. Rex's own half needs no `Sendable`.
+- **Bun and Node** can't pass one yet: such a member throws `ERR_REX_NOT_ON_NODE`, and such an event doesn't reach
+  JavaScript there.
+- **Mocks.** With the `mock` feature, a test makes the objects itself (any Objective-C or Core Foundation object); no
+  Swift is linked.
 
 ## 12. Generating the Rust API
 
@@ -568,6 +599,15 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
 - `Types.swift` is regenerated whenever the Rust file changes; with `check` a stale one fails the build.
 - The CLI: `rex-codegen swift-types <types.rs> --swift <out.swift> --rust <out.rs> --path crate::types [--check]`,
   and `--rust-types <types.rs> --rust-path crate::types` when generating the bindings.
+- **Several files.** Types may be spread over files, each with the module path that reaches its types:
+  `rex_codegen::sync_rust_types_files(&[(Path::new("src/geometry.rs"), "crate::geometry"), (Path::new("src/scene.rs"),
+  "crate::scene")], swift, rust, check)` writes one Swift file and one codec file for them all, and a type may use one
+  another file declares. Pass what it returns as `Declared { path: "", types: &types }`; the bindings import each type
+  from its own module. Two declarations of one name, in any of the files, are an error naming both files. On the
+  command line, name each file's path after it: `rex-codegen swift-types src/geometry.rs=crate::geometry
+  src/scene.rs=crate::scene --swift <out.swift> --rust <out.rs>`, and
+  `--rust-types src/geometry.rs=crate::geometry --rust-types src/scene.rs=crate::scene` for the bindings.
+  `sync_kotlin_types_files` and `kotlin-types` take the files the same way.
 - **Kotlin** is generated the same way, as one file in the module's package that the module compiles with:
   `rex_codegen::sync_kotlin_types(source, kotlin, package, rust, path, check)`, or
   `rex-codegen kotlin-types <types.rs> --kotlin <Types.kt> --package <package> --rust <out.rs> --path crate::types

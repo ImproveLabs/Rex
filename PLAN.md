@@ -59,15 +59,11 @@ codec = "crate::codecs::Vec2Codec"   # implements rex::Encode + rex::Decode for 
   generated record; the mapping replaces only the Rust type, never the check.
 - Opt-in per record, never inferred; a mapped record has no generated struct.
 
-### Platform objects on Apple (Swift's half)
+### Platform objects on Bun and Node
 
-Android passes platform objects as `SharedRef<T>` (DESIGN.md, "Platform objects"; done). On Apple, Rust's half exists
-(`rex::SharedRef`, one retain of the object) and the design is fixed: a `@Rex` member declaring Expo's
-`SharedRef<PointerType>` crosses as the carried `pointer`, +0 as an argument and +1 as a result
-(`Unmanaged.passRetained`), in the member's buffer as an `i64`; Rust's codec already reads and writes that. Missing: the
-`@Rex` macro accepting `SharedRef<T>` in signatures (it rejects shared objects today), the generated thunks' wrapping of
-a received pointer in a `SharedRef` subclass, `kind: sharedRef` in the Swift manifest, and a test with an `IOSurface` or
-`CAMetalLayer`.
+Swift passes `SharedRef<T>` to Rust (DESIGN.md, "Platform objects"), but the Node half has no form for one: such a
+member throws `ERR_REX_NOT_ON_NODE`, and such an event isn't delivered there. A form would wrap the object in a
+JavaScript object that holds one retain and releases it in its finalizer.
 
 ### JavaScript access to buffer memory
 

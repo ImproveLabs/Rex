@@ -297,7 +297,7 @@ What Rust holds, and how it uses it:
 
 | | Android | Apple |
 | --- | --- | --- |
-| A `rex::SharedRef` owns | one JNI global reference to `ref`, the carried object (not the `SharedRef` wrapper) | one retain of `pointer`, the carried object |
+| A `rex::SharedRef` owns | one JNI global reference to `ref`, the carried object (not the `SharedRef` wrapper) | one retain of `ref`, the carried object (not the `SharedRef` wrapper) |
 | Using it | `as_raw()`: the `jobject`, valid on every thread while the `SharedRef` lives, with `rex::android::env()`, the calling thread's `JNIEnv` (attached as a daemon if it was not) | `as_ptr()`: the object pointer (`id`, or a toll-free bridged CF type) |
 | `Clone` / `Drop` | `NewGlobalRef` / `DeleteGlobalRef`, on whatever thread drops it | retain / release |
 | Making one | `SharedRef::from_raw(object)` takes a global reference to a local or global reference valid on this thread; `from_local` also deletes the local one (what `ANativeWindow_toSurface` returns) | `from_raw` retains, `from_retained` adopts a +1 reference |
@@ -328,9 +328,11 @@ it is per thread and never cached (see "the `JNIEnv` is never cached"). Holding 
 from a thread that neither Rex nor the JVM made, is the ordinary case. Rust gets the env for the calling thread from
 `rex::android::env()`; a thread Rex had not attached is attached then.
 
-**The wrong object.** `rex::SharedRef` is untyped, so Rust can pass any object. Kotlin checks: a `SharedRef<T>`
-argument, or a closure result, whose object is not a `T` fails that call with Expo's `IllegalArgumentException` (code
-`java.lang.IllegalArgumentException`), before the module sees it.
+**The wrong object.** `rex::SharedRef` is untyped, so Rust can pass any object. Kotlin and Swift check: a
+`SharedRef<T>` argument, or a closure result, whose object is not a `T` fails that call before the module sees it, with
+Expo's `IllegalArgumentException` on Android (code `java.lang.IllegalArgumentException`) and with code
+`ERR_ARGUMENT_CAST` (`ErrorKind::Decode`), Expo iOS's code for an argument of the wrong type, on Apple. Swift reads the
+class with `as?`, so a Core Foundation `T` (`CVPixelBuffer`, a CF type Swift can't check) accepts any object.
 
 **Activities and hosts.** A `SharedRef` is tied to no activity and no host: it lives until Rust drops it, and dropping
 it after the `RexHost` closed is fine. An object whose resource belongs to an activity (a `SurfaceView`'s `Surface`)
@@ -341,12 +343,28 @@ becomes unusable with it, so a module that hands such objects to Rust also repor
 **JavaScript.** A `SharedRef` reaches JavaScript as Expo's shared object, unchanged. `RexSharedRef` is registered with
 Expo's registry under Expo's own class name, `SharedRef`.
 
-**Apple.** The same feature, specified and not built in Swift. Expo's Swift `SharedRef<PointerType>` carries
-`pointer`; Rex accepts `SharedRef<T>` with `T: AnyObject` in `@Rex` signatures, and `rex-apple-scan` writes the same
-`sharedRef` kind. The direct ABI passes an argument at +0 (Swift keeps it alive for the call) and returns a result at
-+1 (`Unmanaged.passRetained`), which Rust adopts; the buffer carries the pointer as an `i64` under the lent/given rule
-above. Rust's half, `rex::SharedRef` on the Apple backend (`objc_retain`/`objc_release` and the codec), is built so
-the generated Rust compiles for both platforms; the macros and the scanner do not produce the kind yet.
+**Apple.** The same feature in Swift. A `@Rex` member, closure or event declares `SharedRef<T>` for a class `T`
+(`T: AnyObject`), optional or not: Expo's `SharedRef<RefType>` (`ref`, `init(_:)`), or without Expo the one RexCore
+declares, with the same members. `rex-apple-scan` writes kind `sharedRef` named by `T` as written, and the canonical
+text is `ref`, as on Android. Every crossing is Expo's binary buffer (a member with a `SharedRef` uses the buffer ABI,
+which can report the wrong class) carrying the object pointer as an `i64`, after a presence byte when optional, under
+the lent/given rule above:
+
+- A member's argument is lent: generated Rust writes `rex::apple::lend(token, ...)`, a +0 pointer valid while the
+  caller's `&SharedRef` is borrowed, and Swift takes its own retain as it decodes. The async form of a synchronous
+  `@MainActor` member keeps a clone of each `SharedRef` argument until the main queue has run it.
+- A member's result, or a property: given. Swift writes a +1 pointer (`Unmanaged.passRetained`), and Rust adopts it
+  (`Module::call_shared_ref`, `call_opt_shared_ref`).
+- A closure's argument, and an event's payload: lent by Swift for the call or the emit; Rust's decode retains.
+- A closure's result: given by Rust (`Encode` is +1); Swift adopts it, and releases one of the wrong class.
+
+The macro refuses a `SharedRef` (`rex-shared-ref-position`) inside a record, array, dictionary or union, as an async
+member's result or an async getter, as the result of a `@MainActor` member (Rust calls it as async), and anywhere in
+an async closure. `@RexRecord` and `@RexUnion` refuse one as a field or a case's value. Rex's half needs no
+`Sendable` (an async member's task gets its argument in an unchecked box, as the only holder); Expo's `SharedRef` isn't
+`Sendable`, so Expo's own JavaScript half refuses one as an event payload or an async or `@MainActor` member's argument
+unless the module declares it shareable. The Node half has no form for
+one yet: such a member throws `ERR_REX_NOT_ON_NODE`, and such an event is not delivered to JavaScript on Bun or Node.
 
 ### Maven group and the expo-modules-core patches
 
@@ -369,7 +387,10 @@ Rex makes the two platforms look the same where they are the same, and does not 
   only when its every case carries one value (Expo's `@Union`); Bun and Node pass none yet.
 - **Properties**: Rust can set a Kotlin `var` but only read a Swift property.
 - **Kotlin lambdas box** primitive arguments and results; Swift closures do not.
-- **Platform objects** (`SharedRef<T>`) cross on Android; on Apple only Rust's half exists.
+- **Platform objects** (`SharedRef<T>`) cross on both. Android passes a member's own JNI slot and refuses one in a
+  suspend lambda; Apple passes the buffer and also refuses one as a `@MainActor` member's result. The wrong class is
+  `java.lang.IllegalArgumentException` on Android and `ERR_ARGUMENT_CAST` on Apple. Apple's mock-mode objects are any
+  Objective-C or Core Foundation object a test makes.
 
 ## Known issues
 

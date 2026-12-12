@@ -434,11 +434,12 @@ impl RustTypes {
     /// The Kotlin declarations, one file in `package`: `@Record` data classes, `Enumerable` enums crossing by the same
     /// raw names as Swift's cases, and `@Union` sealed interfaces (a tag is a `@Tag` object, one value a value class, two
     /// or more a `@Record` class named after the case). Kotlin has no unsigned integers, URL or date that cross to
-    /// Rust, and a union's single value can't be nullable (Expo's `@Union` rule): those are errors naming the field.
+    /// Rust: those are errors naming the field. A union JavaScript can't tell the cases of apart (see
+    /// [`RustTypes::javascript_ambiguity`]) is a Rex `@RexUnion` instead, which only Kotlin and Rust pass.
     pub fn kotlin(&self, package: &str) -> Result<String, String> {
         self.check_kotlin_names()?;
         let mut body = String::new();
-        let (mut record, mut enumerable, mut union, mut tag) = (false, false, false, false);
+        let (mut record, mut enumerable, mut union, mut tag, mut rex_union) = (false, false, false, false, false);
         for ty in &self.types {
             body.push('\n');
             match ty {
@@ -459,8 +460,15 @@ impl RustTypes {
                     writeln!(body, "}}").unwrap();
                 }
                 RustType::Union { name, cases } => {
-                    union = true;
-                    writeln!(body, "@Union\nsealed interface {name} {{").unwrap();
+                    let ambiguity = self.javascript_ambiguity(cases);
+                    if let Some(reason) = &ambiguity {
+                        rex_union = true;
+                        writeln!(body, "// JavaScript can't pass it: {reason}.\n@RexUnion").unwrap();
+                    } else {
+                        union = true;
+                        writeln!(body, "@Union").unwrap();
+                    }
+                    writeln!(body, "sealed interface {name} {{").unwrap();
                     for case in cases {
                         let variant = &case.name;
                         match case.values.as_slice() {
@@ -474,11 +482,6 @@ impl RustTypes {
                                 .unwrap();
                             }
                             [(field, shape)] => {
-                                if matches!(shape, Shape::Optional(_)) {
-                                    return Err(format!(
-                                        "{name}::{variant}: a union case's single value can't be optional in Kotlin (JavaScript's null would pick no case): carry it in a record"
-                                    ));
-                                }
                                 let value =
                                     if case.style == CaseStyle::Tuple { "value".into() } else { lower_camel(field) };
                                 let ty = self.kotlin_type(shape).map_err(|e| format!("{name}::{variant}: {e}"))?;
@@ -510,6 +513,9 @@ impl RustTypes {
             if used {
                 writeln!(out, "import io.github.expo.modules.v2.{import}").unwrap();
             }
+        }
+        if rex_union {
+            writeln!(out, "import dev.improve.rex.RexUnion").unwrap();
         }
         out.push_str(&body);
         Ok(out)
@@ -555,6 +561,77 @@ impl RustTypes {
             Shape::Dictionary(inner) => format!("Map<String, {}>", self.kotlin_type(inner)?),
             Shape::Named(name) => name.clone(),
         })
+    }
+
+    /// Why JavaScript can't tell the cases of a union apart, or `None` when it may: then Kotlin declares it an
+    /// `@Union`, which JavaScript passes too, and otherwise a `@RexUnion`. A JavaScript value goes to the first case
+    /// that takes it, so Expo's `@Union` rejects a case an earlier one takes every value of, and a case whose single
+    /// value is optional. This finds only cases it is sure of, all of which the compiler plugin rejects, so a union
+    /// that compiled as an `@Union` stays one.
+    pub fn javascript_ambiguity<'a>(&'a self, cases: &'a [UnionCase]) -> Option<String> {
+        #[derive(PartialEq)]
+        enum Kind<'a> {
+            Tag,
+            Boolean,
+            Number(&'a str),
+            Text,
+            Enum,
+            Binary,
+            Array,
+            Map,
+            Record(Vec<&'a str>),
+            Other,
+        }
+        let required = |fields: &'a [(String, Shape)]| -> Vec<&'a str> {
+            fields.iter().filter(|(_, s)| !matches!(s, Shape::Optional(_))).map(|(f, _)| f.as_str()).collect()
+        };
+        let kind = |case: &'a UnionCase| -> Kind<'a> {
+            match case.values.as_slice() {
+                [] => Kind::Tag,
+                [(_, shape)] => match shape {
+                    Shape::Scalar("bool") => Kind::Boolean,
+                    Shape::Scalar(n @ ("i32" | "i64" | "f32" | "f64")) => Kind::Number(n),
+                    Shape::String => Kind::Text,
+                    Shape::Data => Kind::Binary,
+                    Shape::Array(_) => Kind::Array,
+                    Shape::Dictionary(_) => Kind::Map,
+                    Shape::Named(name) => match self.types.iter().find(|t| t.name() == name) {
+                        Some(RustType::Record { fields, .. }) => Kind::Record(required(fields)),
+                        Some(RustType::Enum { .. }) => Kind::Enum,
+                        _ => Kind::Other,
+                    },
+                    _ => Kind::Other,
+                },
+                values => Kind::Record(required(values)),
+            }
+        };
+        if let Some(case) = cases.iter().find(|c| matches!(c.values.as_slice(), [(_, Shape::Optional(_))])) {
+            return Some(format!("{}'s single value is optional, and JavaScript's null would pick no case", case.name));
+        }
+        for (at, later) in cases.iter().enumerate() {
+            for earlier in &cases[..at] {
+                let (mine, theirs) = (kind(earlier), kind(later));
+                let same_value = match (earlier.values.as_slice(), later.values.as_slice()) {
+                    ([(_, a)], [(_, b)]) => a == b,
+                    _ => false,
+                };
+                let shadows = same_value
+                    || match (&mine, &theirs) {
+                        (Kind::Boolean, Kind::Boolean) => true,
+                        (Kind::Number("f32" | "f64"), Kind::Number(_)) => true,
+                        (Kind::Number("i64"), Kind::Number("i32" | "i64")) => true,
+                        (Kind::Number("i32"), Kind::Number("i32")) => true,
+                        (Kind::Text, Kind::Text | Kind::Tag | Kind::Enum) => true,
+                        (Kind::Map, Kind::Record(_)) => true,
+                        (Kind::Record(mine), Kind::Record(theirs)) => mine.iter().all(|f| theirs.contains(f)),
+                        _ => false,
+                    };
+                if shadows {
+                    return Some(format!("{} takes every value {} would", earlier.name, later.name));
+                }
+            }
+        }
+        None
     }
 
     /// Kotlin names that would need backticks: rename them in Rust.

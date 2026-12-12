@@ -36,3 +36,23 @@ annotation class Rex(
   /** Export name; defaults to the member's own name, as `@JS` does. */
   val name: String = "",
 )
+
+/**
+ * A union Kotlin and Rust pass by case index, as a Rust `enum` with data: an `@Union` without
+ * JavaScript's rules. Its cases may be ones JavaScript could not tell apart (two that carry the same
+ * fields, or the same type) and a case's single value may be nullable, because Rust names the case.
+ *
+ * JavaScript can't pass one. A member or event exposed to JavaScript whose types reach a `@RexUnion`
+ * is a compile error: mark it [RustOnly]. Its codec, variants and case order are `@Union`'s.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+annotation class RexUnion
+
+/**
+ * A `@Rex` member or `@Event` of a `@RexModule` that only Rust calls or hears: JavaScript does not
+ * see it, and no TypeScript is generated for it. Its types may then reach a [RexUnion].
+ */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
+@Retention(AnnotationRetention.BINARY)
+annotation class RustOnly

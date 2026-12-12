@@ -15,6 +15,10 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
 
 /** One variant of an `@Union` type, and what it crosses as. */
+/** An `@Union`, or a Rex `@RexUnion`: the same codec, without JavaScript's rules. */
+internal fun IrClass.isUnionDeclaration(): Boolean =
+  hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) || hasAnnotation(Identifiers.FqNames.REX_UNION_ANNOTATION)
+
 internal class UnionVariant(
   val variantClass: IrClass,
   val form: Form,

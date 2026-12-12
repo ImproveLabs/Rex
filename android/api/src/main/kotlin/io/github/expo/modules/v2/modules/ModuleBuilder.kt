@@ -11,6 +11,12 @@ class ModuleBuilder {
   internal val sharedClasses = mutableListOf<ModuleSharedClassDefinition>()
   internal val events = mutableListOf<ModuleEventDefinition>()
 
+  /**
+   * Rex: the exports only Rust calls or hears (`@RustOnly`). They are declared like the rest, so Rust binds
+   * them, but JavaScript's registry leaves them out.
+   */
+  internal val rustOnly = HashSet<String>()
+
   fun function(
     jsName: String,
     vararg argTypes: AnyType,
@@ -90,6 +96,11 @@ class ModuleBuilder {
     requireAvailableExportName(jsName)
 
     events.add(ModuleEventDefinition(jsName = jsName, payloadType = resolved(type)))
+  }
+
+  /** Rex: keeps the export already declared as [jsName] from JavaScript; Rust still binds it. */
+  fun rustOnly(jsName: String) {
+    rustOnly.add(jsName)
   }
 
   /**

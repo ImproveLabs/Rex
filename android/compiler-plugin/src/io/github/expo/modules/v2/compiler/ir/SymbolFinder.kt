@@ -385,6 +385,11 @@ class SymbolFinder(private val context: IrPluginContext) {
       classes.moduleBuilder.functions.single { it.owner.name == Identifiers.Names.SHARED_CLASS }
     }
 
+    /** Rex: `ModuleBuilder.rustOnly(jsName)`, or `null` on a runtime without it. */
+    val builderRustOnly: IrSimpleFunctionSymbol? by lazy {
+      classes.moduleBuilder.functions.singleOrNull { it.owner.name.asString() == "rustOnly" }
+    }
+
     /** `ModuleBuilder.event(jsName, type)` */
     val builderEvent: IrSimpleFunctionSymbol by lazy {
       classes.moduleBuilder.functions.single { it.owner.name == Identifiers.Names.EVENT }

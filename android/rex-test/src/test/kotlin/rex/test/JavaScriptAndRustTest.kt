@@ -46,6 +46,20 @@ class JavaScriptAndRustTest {
   private fun HermesRuntime.text(script: String): String = evaluate("String($script)").getString()
 
   @Test
+  fun `a @RexUnion crosses Kotlin and Rust both ways, and @RustOnly members stay out of JavaScript`() {
+    val report = RustKit.changes(host)
+    assertFalse("FAILED" in report, report)
+    assertEquals(7, report.lines().count { it.endsWith(": ok") }, report)
+    assertTrue("last cleared: Ok(None)" in report, report)
+    runtime().use { js ->
+      assertEquals("1", js.text("expo.modules.Changes.seen()"))
+      for (member in listOf("echo", "relay", "announce", "last")) {
+        assertEquals("false", js.text("'$member' in expo.modules.Changes"), member)
+      }
+    }
+  }
+
+  @Test
   fun `JavaScript and Rust call one instance, and @JS members run on it too`() {
     runtime().use { js ->
       assertEquals("5", js.text("expo.modules.RexTest.add(2, 3)"))

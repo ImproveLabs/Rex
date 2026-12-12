@@ -149,7 +149,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | `[String: V]` | `Map<String, V>` | `HashMap<String, V>` |
 | `@RexRecord struct` | `@Record class` | a struct (`Debug, Clone, PartialEq`, plus `Default` from Swift) |
 | `RexEnum` (raw `String` or integer) | `enum class … : Enumerable` | an enum with `raw_value()`, passed by value |
-| `@RexUnion enum` | `@Union sealed interface` with `@Tag` | an enum |
+| `@RexUnion enum` | `@Union sealed interface` with `@Tag`, or `@RexUnion` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
 | | `ActivityId` | `rex::ActivityId` (section 10) |
 | | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
@@ -168,6 +168,25 @@ Notes:
 - With expo-modules-core, a `@RexUnion` whose every case carries one value is also Expo's `@Union`, so JavaScript
   can pass it. JavaScript can't pass any other `@RexUnion` yet (`ERR_REX_NOT_IN_JAVASCRIPT`), nor can Bun and Node
   (`ERR_REX_NOT_ON_NODE`); Rust can.
+- On Android, `@Union` follows JavaScript's rules: every case must be one JavaScript can pick (no case an earlier
+  one takes every value of) and no case's single value may be nullable. A union only Kotlin and Rust pass is
+  `@RexUnion` (`dev.improve.rex.RexUnion`) instead: the same sealed interface, codec and case order, without those
+  rules. JavaScript can't pass one, so a member or event JavaScript sees can't use it, even inside a record, list or
+  lambda: that is a compile error (`REX_UNION_IN_JAVASCRIPT`). Mark such a `@Rex` member or `@Event` `@RustOnly`
+  (`dev.improve.rex.RustOnly`): Rust binds it as before, and JavaScript's registry and TypeScript leave it out.
+
+  ```kotlin
+  @RexUnion
+  sealed interface Change {
+    @Record data class Opened(val id: Int, val title: String) : Change
+    @Record data class Launched(val id: Int, val title: String) : Change   // the same fields: fine
+    @JvmInline value class Placed(val at: Double?) : Change                // a nullable value: fine
+    data object Closed : Change
+  }
+
+  @Event @RustOnly val onChange = event<Change>()
+  @Rex @RustOnly fun apply(change: Change, then: (Change) -> Unit) { ... }
+  ```
 - Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
 - `ByteArray`, primitive arrays, `RexBuffer` and `SharedRef` ride their own JNI slot on Android, with no size limit. Other values
   use the thread's 256 KiB buffer, and larger ones Expo's overflow route.
@@ -574,10 +593,11 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
   [--check]`. A record is an `@Record` data class, an enum an `Enumerable` enum crossing by the same raw names as
   Swift's cases (`OPEN_CONNECTION("openConnection")`), and a union an `@Union` sealed interface (a `@Tag` object, a
   value class, or an `@Record` class named after the case). Kotlin has no unsigned integers, `rex::Url` or
-  `rex::Date` that cross, so those are errors naming the field. The Kotlin compiler then applies Expo's `@Union`
-  rules, which are JavaScript's: no case's single value may be optional, and JavaScript must be able to tell every
-  case apart (two cases carrying the same fields don't compile). Compile the module, then generate its bindings with
-  `--rust-types`: the check above runs against the Kotlin manifest too.
+  `rex::Date` that cross, so those are errors naming the field. A union JavaScript can't tell the cases of apart
+  (a case whose single value is optional, or one an earlier case takes every value of: two cases carrying the same
+  fields, two carrying an `i32`, a `String` before a tag) is a `@RexUnion` instead, with a comment saying why: the
+  members and events that use it must then be `@RustOnly` (section 4). Compile the module, then generate its
+  bindings with `--rust-types`: the check above runs against the Kotlin manifest too.
 
 What is generated, per module:
 

@@ -2,6 +2,10 @@
 // Include it in a module that allows what generated code does: #[allow(dead_code, unused, non_snake_case, clippy::all)].
 #![cfg_attr(rustfmt, rustfmt::skip)]
 
+// Declared in Rust: the bindings use them as they are.
+#[allow(unused_imports)]
+use crate::changes::{Change};
+
 /// Kotlin record `rex.test.Target.At`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct At {
@@ -291,6 +295,219 @@ impl Adder {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "add")?;
             return mock.add(a, b);
+        }
+    }
+}
+
+/// Module `Changes`: Kotlin `rex.test.ChangesModule`.
+pub struct Changes {
+    inner: ChangesInner,
+}
+
+impl Changes {
+    pub const NAME: &'static str = "Changes";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Changes> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
+    #[doc(hidden)]
+    pub struct ChangesInner {
+        module: rex::android::Module,
+        f_echo: rex::android::Function,
+        f_relay: rex::android::Function,
+        f_announce: rex::android::Function,
+        f_seen: rex::android::Function,
+        get_last: rex::android::Function,
+        set_last: rex::android::Function,
+    }
+
+    impl Changes {
+        /// What every member was generated against: (kind, name, `shape#fingerprint`).
+        pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
+            (rex::android::Kind::Function, "echo", "(b)b#560f6e7e93efdf84"),
+            (rex::android::Kind::Function, "relay", "(bf)b#332db4597e249dee"),
+            (rex::android::Kind::Function, "announce", "(b)V#f7c03cac76a8e6c1"),
+            (rex::android::Kind::Function, "seen", "()I#b6b685a084509a00"),
+            (rex::android::Kind::Getter, "last", "()b#62f244ec20de9862"),
+            (rex::android::Kind::Setter, "last", "(b)V#2a3f6e0098d619c8"),
+        ];
+
+        /// What every event payload was generated against: (event, fingerprint).
+        pub const EVENTS: &'static [(&'static str, &'static str)] = &[
+            ("change", "e5c84a624596ea66"),
+        ];
+
+        /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
+        /// Fails while no `RexHost` is started.
+        pub fn try_get() -> rex::Result<rex::Bound<Changes>> {
+            static MODULE: rex::android::HostCache<Changes> = rex::android::HostCache::new();
+            MODULE.get(Self::bind)
+        }
+
+        pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
+            Self::bind_as(host, Self::NAME)
+        }
+
+        /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
+        pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
+            let module = host.module(name)?;
+            Ok(Changes {
+                inner: ChangesInner {
+                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#560f6e7e93efdf84")?,
+                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#332db4597e249dee")?,
+                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#f7c03cac76a8e6c1")?,
+                    f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#b6b685a084509a00")?,
+                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#62f244ec20de9862")?,
+                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#2a3f6e0098d619c8")?,
+                    module,
+                },
+            })
+        }
+
+        /// The bound Kotlin module, for the runtime's generic calls.
+        pub fn raw(&self) -> &rex::android::Module {
+            &self.inner.module
+        }
+    }
+}
+
+rex::kotlin_mock! {
+    /// `Changes` as a test implements it (`Changes::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait ChangesMock: Send + Sync + 'static {
+        /// `echo`.
+        fn echo(&self, change: &Change) -> rex::Result<Change> {
+            Err(rex::mock::not_mocked(Changes::NAME, "echo"))
+        }
+        /// `relay`.
+        fn relay(&self, change: &Change, through: &rex::Closure<(Change,), Change>) -> rex::Result<Change> {
+            Err(rex::mock::not_mocked(Changes::NAME, "relay"))
+        }
+        /// `announce`.
+        fn announce(&self, change: &Change) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(Changes::NAME, "announce"))
+        }
+        /// `seen`.
+        fn seen(&self) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(Changes::NAME, "seen"))
+        }
+        /// Property `last`.
+        fn last(&self) -> rex::Result<Option<Change>> {
+            Err(rex::mock::not_mocked(Changes::NAME, "last"))
+        }
+        /// Sets property `last`.
+        fn set_last(&self, value: Option<&Change>) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(Changes::NAME, "last"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct ChangesInner {
+        mock: rex::mock::Slot<dyn ChangesMock>,
+        event_change: rex::mock::Listeners<Change>,
+    }
+
+    impl Changes {
+        /// The module, which answers with the mock a test installed (`Changes::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Changes>> {
+            static MODULE: rex::mock::Instance<Changes> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Changes { inner: ChangesInner { mock: rex::mock::Slot::new(), event_change: rex::mock::Listeners::new() } }))
+        }
+
+        /// Makes `mock` answer every call of `Changes` in this process, in place of the one before.
+        pub fn mock(mock: impl ChangesMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        }
+
+        /// Sends `change` to its Rust listeners on this thread, as the Kotlin module would.
+        pub fn emit_change(&self, payload: Change) {
+            self.inner.event_change.emit(payload);
+        }
+    }
+}
+
+impl Changes {
+    /// `echo`.
+    pub fn echo(&self, change: &Change) -> rex::Result<Change> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_echo).arg(&change).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "echo")?;
+            return mock.echo(change);
+        }
+    }
+
+    /// `relay`.
+    pub fn relay(&self, change: &Change, through: &rex::Closure<(Change,), Change>) -> rex::Result<Change> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_relay).arg(&change).closure(through).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "relay")?;
+            return mock.relay(change, through);
+        }
+    }
+
+    /// `announce`.
+    pub fn announce(&self, change: &Change) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_announce).arg(&change).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "announce")?;
+            return mock.announce(change);
+        }
+    }
+
+    /// `seen`.
+    pub fn seen(&self) -> rex::Result<i32> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_seen).invoke().map(|outcome| outcome.int());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "seen")?;
+            return mock.seen();
+        }
+    }
+
+    /// Property `last`.
+    pub fn last(&self) -> rex::Result<Option<Change>> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.get_last).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "last")?.last();
+        }
+    }
+
+    /// Sets property `last`.
+    pub fn set_last(&self, value: Option<&Change>) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.set_last).arg(&value).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "last")?.set_last(value);
+        }
+    }
+
+    /// Event `change`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+    /// Dropping the subscription removes the handler; no call starts after that.
+    pub fn on_change<F: Fn(rex::Result<Change>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+        rex::kotlin_native! {
+            return self.inner.module.subscribe::<Change, F>("change", "e5c84a624596ea66", handler);
+        }
+        rex::kotlin_mock! {
+            return Ok(self.inner.event_change.subscribe(handler));
         }
     }
 }
@@ -2178,11 +2395,12 @@ impl RexTest {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "Clipboard", "RexBuffers", "RexTest"];
+pub const MODULES: &[&str] = &["Adder", "Changes", "Clipboard", "RexBuffers", "RexTest"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
     rex::on_android! { Adder::try_get()?; }
+    rex::on_android! { Changes::try_get()?; }
     rex::on_android! { Clipboard::try_get()?; }
     rex::on_android! { RexBuffers::try_get()?; }
     rex::on_android! { RexTest::try_get()?; }

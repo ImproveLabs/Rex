@@ -545,6 +545,159 @@
         "events": []
       },
       {
+        "name": "ChangesModule",
+        "jsName": "Changes",
+        "file": "rex.test.ChangesModule",
+        "functions": [
+          {
+            "name": "echo",
+            "jsName": "echo",
+            "async": false,
+            "parameters": [
+              {
+                "name": "change",
+                "type": {
+                  "kind": "ref",
+                  "name": "Change",
+                  "refKind": "union"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Change",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)",
+              "fingerprint": "560f6e7e93efdf84"
+            }
+          },
+          {
+            "name": "relay",
+            "jsName": "relay",
+            "async": false,
+            "parameters": [
+              {
+                "name": "change",
+                "type": {
+                  "kind": "ref",
+                  "name": "Change",
+                  "refKind": "union"
+                }
+              },
+              {
+                "name": "through",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "ref",
+                      "name": "Change",
+                      "refKind": "union"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "ref",
+                    "name": "Change",
+                    "refKind": "union"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Change",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "(bf)b",
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag),fn(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)",
+              "fingerprint": "332db4597e249dee"
+            }
+          },
+          {
+            "name": "announce",
+            "jsName": "announce",
+            "async": false,
+            "parameters": [
+              {
+                "name": "change",
+                "type": {
+                  "kind": "ref",
+                  "name": "Change",
+                  "refKind": "union"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(b)V",
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Unit",
+              "fingerprint": "f7c03cac76a8e6c1"
+            }
+          },
+          {
+            "name": "seen",
+            "jsName": "seen",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "()I",
+              "signature": "()->Int",
+              "fingerprint": "b6b685a084509a00"
+            }
+          }
+        ],
+        "properties": [
+          {
+            "name": "last",
+            "jsName": "last",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "ref",
+                "name": "Change",
+                "refKind": "union"
+              }
+            },
+            "rex": {
+              "getter": {
+                "shape": "()b",
+                "signature": "()->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)?",
+                "fingerprint": "62f244ec20de9862"
+              },
+              "setter": {
+                "shape": "(b)V",
+                "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)?)->Unit",
+                "fingerprint": "2a3f6e0098d619c8"
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "name": "onChange",
+            "jsName": "change",
+            "payload": {
+              "kind": "ref",
+              "name": "Change",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "",
+              "signature": "Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)",
+              "fingerprint": "e5c84a624596ea66"
+            }
+          }
+        ]
+      },
+      {
         "name": "RexTestModule",
         "jsName": "RexTest",
         "file": "rex.test.RexTestModule",
@@ -2328,6 +2481,50 @@
         ]
       },
       {
+        "name": "Launched",
+        "file": "rex.test.Change.Launched",
+        "properties": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Opened",
+        "file": "rex.test.Change.Opened",
+        "properties": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
         "name": "KeyEvent",
         "file": "rex.test.KeyEvent",
         "properties": [
@@ -2449,6 +2646,56 @@
       }
     ],
     "unions": [
+      {
+        "name": "Change",
+        "file": "rex.test.Change",
+        "sameBridge": false,
+        "members": [
+          {
+            "name": "Opened",
+            "type": {
+              "kind": "ref",
+              "name": "Opened",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Launched",
+            "type": {
+              "kind": "ref",
+              "name": "Launched",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Placed",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "primitive",
+                "name": "Double"
+              }
+            }
+          },
+          {
+            "name": "Count",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            }
+          },
+          {
+            "name": "Total",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            }
+          },
+          {
+            "name": "closed"
+          }
+        ]
+      },
       {
         "name": "Target",
         "file": "rex.test.Target",

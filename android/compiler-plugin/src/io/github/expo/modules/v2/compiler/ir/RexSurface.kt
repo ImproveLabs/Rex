@@ -236,7 +236,7 @@ internal class RexSurface {
         }
       owner.kind == ClassKind.ENUM_CLASS ->
         owner.name.asString() + enumCases(owner).second.joinToString("|", "{", "}") { it.second }
-      owner.hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) ->
+      owner.isUnionDeclaration() ->
         owner.name.asString() + unionVariants(owner).joinToString("|", "(", ")") { variant ->
           variant.tag + ":" + (variant.valueType?.let { canonical(it, seen) } ?: "tag")
         }
@@ -279,7 +279,7 @@ internal class RexSurface {
       owner == null -> mapOf("kind" to "unknown", "name" to fqName)
       owner.hasAnnotation(Identifiers.FqNames.RECORD_ANNOTATION) -> ref(owner, "record").also { record(owner) }
       owner.kind == ClassKind.ENUM_CLASS -> ref(owner, "enum").also { enum(owner) }
-      owner.hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) -> ref(owner, "union").also { union(owner) }
+      owner.isUnionDeclaration() -> ref(owner, "union").also { union(owner) }
       else -> mapOf("kind" to "unknown", "name" to fqName)
     }
   }

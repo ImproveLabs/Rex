@@ -76,8 +76,6 @@ fn what_has_no_kotlin_form_is_an_error_naming_it() {
         error("pub struct A { pub at: rex::Date }"),
         "A.at: rex::Url and rex::Date have no Kotlin form: use a String or an i64"
     );
-    assert!(error("pub enum E { Placed { screen: Option<i32> } }")
-        .starts_with("E::Placed: a union case's single value can't be optional"));
     assert_eq!(error("pub struct A { pub object: bool }"), "A.object is `object` in Kotlin, a keyword: rename it");
 }
 
@@ -101,4 +99,54 @@ fn the_bindings_use_the_rust_types_and_check_them_against_the_kotlin() {
         "{error}"
     );
     assert!(error.contains("label:string,") && error.contains("label:string?,"), "{error}");
+}
+
+#[test]
+fn a_union_javascript_cant_tell_apart_becomes_a_rex_union() {
+    let kotlin = |source: &str| RustTypes::parse(source).unwrap().kotlin("p").unwrap();
+    // Each of these, as an `@Union`, the compiler plugin rejects: a case an earlier one takes every value of, or a
+    // single optional value.
+    for (source, reason) in [
+        (
+            "pub enum E { Placed { screen: Option<i32> }, Gone }",
+            "Placed's single value is optional, and JavaScript's null would pick no case",
+        ),
+        (
+            "pub enum E { Opened { id: i32, title: String }, Launched { id: i32, title: String } }",
+            "Opened takes every value Launched would",
+        ),
+        ("pub enum E { Count(i32), Total(i32) }", "Count takes every value Total would"),
+        ("pub enum E { Ratio(f64), Count(i32) }", "Ratio takes every value Count would"),
+        ("pub enum E { Name(String), Gone }", "Name takes every value Gone would"),
+        (
+            "pub enum E { Loose { a: Option<i32>, b: Option<i32> }, Tight { c: i32, d: i32 } }",
+            "Loose takes every value Tight would",
+        ),
+        (
+            "pub struct P { pub x: f64 }\npub enum E { At(P), Moved { x: f64, by: f64 } }",
+            "At takes every value Moved would",
+        ),
+    ] {
+        let generated = kotlin(source);
+        assert!(
+            generated.contains(&format!("// JavaScript can't pass it: {reason}.\n@RexUnion\nsealed interface E {{")),
+            "{generated}"
+        );
+        assert!(generated.contains("import dev.improve.rex.RexUnion\n"), "{generated}");
+        assert!(!generated.contains("import io.github.expo.modules.v2.Union\n"), "{generated}");
+    }
+    let placed = kotlin("pub enum E { Placed { screen: Option<i32> }, Gone }");
+    assert!(placed.contains("  @JvmInline\n  value class Placed(val screen: Int?) : E\n"), "{placed}");
+
+    // These JavaScript tells apart: they stay `@Union`s.
+    for source in [
+        "pub enum E { Count(i32), Ratio(f64) }",
+        "pub enum E { Index(i32), At { x: f64, y: f64 }, None }",
+        "pub enum E { Small { a: i32, b: i32 }, Large { c: i32, d: i32 } }",
+        "pub enum E { Gone, Tick(bool), Name(String), Bytes(Vec<u8>), Items(Vec<i32>) }",
+    ] {
+        let generated = kotlin(source);
+        assert!(generated.contains("@Union\nsealed interface E {"), "{source}\n{generated}");
+        assert!(!generated.contains("RexUnion"), "{source}\n{generated}");
+    }
 }

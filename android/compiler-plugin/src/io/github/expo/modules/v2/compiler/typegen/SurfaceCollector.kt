@@ -156,7 +156,8 @@ internal class SurfaceCollector(context: IrPluginContext, private val symbols: S
   private fun module(moduleClass: IrClass): ExportedModule {
     val annotation = moduleClass.getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
       ?: moduleClass.getAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)
-    val exported = members.of(moduleClass)
+    // Rex: what only Rust calls or hears (`@RustOnly`) has no TypeScript.
+    val exported = members.of(moduleClass).filterNot { it.rustOnly }
     return ExportedModule(
       name = moduleClass.qualifiedName,
       jsName = annotation.stringArgument(Identifiers.Names.ARG_NAME)?.takeIf { it.isNotEmpty() }

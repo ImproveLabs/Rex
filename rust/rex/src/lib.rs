@@ -32,11 +32,11 @@ mod backend_macros;
 mod bound;
 mod closure;
 pub mod codec;
-#[doc(hidden)]
-pub mod fields;
 mod error;
 mod error_codes;
 mod executor;
+#[doc(hidden)]
+pub mod fields;
 pub mod wire;
 
 pub use activity::{on_activity, ActivityChange, ActivityId};

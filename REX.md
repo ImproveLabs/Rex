@@ -518,10 +518,14 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   directory order.
 - Where a build system needs the files elsewhere (a Gradle source set, a SwiftPM target's directory), each language's
   output directory can be set in `[package.metadata.rex]` of the crate's `Cargo.toml`: `kotlin-dir`, `swift-dir` and
-  `typescript-dir`, relative to the crate (`kotlin-package` names the package of the crate's types; by default the
-  first module's). Only files whose first line says Rex wrote them are removed from those directories. The default needs no
+  `typescript-dir`, relative to the crate. Only files whose first line says Rex wrote them are removed from those directories. The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
   crate.
+- A Spec goes in its implementing class's package. A type, and a closure's `fun interface`, goes in the package of
+  the Kotlin modules whose members reach it (through records and unions too); one that modules of several packages
+  reach goes in the package `kotlin-package` names in `[package.metadata.rex]` (an error naming it and the packages
+  when that key is unset), and so does one no module reaches (by default, the first module's package). A Spec imports
+  only what it uses from other packages. Swift has one module per target, so its `Types.swift` is not split.
 - Generated files are committed so that a checkout builds with no Rust toolchain on the Kotlin or Swift side, and so
   that a change to a declaration shows its effect on every language in review.
 

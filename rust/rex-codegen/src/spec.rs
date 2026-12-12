@@ -4,7 +4,7 @@
 
 use rex_decl::canonical::{self, fingerprint};
 use rex_decl::{transport, Classes, Declarations, Member, MemberKind, ModuleDecl, RustType, TypeRef};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 /// What the Specs of one crate are written from.
@@ -18,6 +18,8 @@ pub struct Crate<'a> {
     pub kotlin_types_package: &'a str,
     /// Types of Rex crates this one depends on, with the Kotlin package each writes them in.
     pub dependencies: &'a [(&'a Declarations, &'a str)],
+    /// The Kotlin package of each of this crate's types and callbacks that is not in `kotlin_types_package`.
+    pub placed: &'a BTreeMap<String, String>,
 }
 
 impl Crate<'_> {
@@ -27,6 +29,9 @@ impl Crate<'_> {
 
     /// The Kotlin package of a declared type: this crate's, or the dependency's that declares it.
     fn kotlin_package_of(&self, name: &str) -> Option<&str> {
+        if let Some(package) = self.placed.get(name) {
+            return Some(package);
+        }
         if self.declarations.find(name).is_some() {
             return Some(self.kotlin_types_package);
         }
@@ -70,20 +75,22 @@ pub fn pins(krate: &Crate<'_>, member: &Member) -> (Pin, Option<Pin>) {
 
 // MARK: - Kotlin
 
-/// The `fun interface`s of one Kotlin package's closures, by the Kotlin text of their signature.
+/// The `fun interface`s of a crate's closures, by the Kotlin text of their signature, with the packages of the
+/// modules that use each.
 #[derive(Default)]
 pub struct Callbacks {
-    /// Signature → (name, the first member that uses it, its doc).
-    by_signature: BTreeMap<String, (String, String)>,
+    /// Signature → (name, the first member that uses it, the packages that use it).
+    by_signature: BTreeMap<String, (String, String, BTreeSet<String>)>,
     order: Vec<String>,
 }
 
 impl Callbacks {
-    fn name_for(&mut self, signature: String, wanted: String, used_by: String) -> String {
-        if let Some((name, _)) = self.by_signature.get(&signature) {
+    fn name_for(&mut self, signature: String, wanted: String, used_by: String, package: &str) -> String {
+        if let Some((name, _, packages)) = self.by_signature.get_mut(&signature) {
+            packages.insert(package.to_string());
             return name.clone();
         }
-        self.by_signature.insert(signature.clone(), (wanted.clone(), used_by));
+        self.by_signature.insert(signature.clone(), (wanted.clone(), used_by, BTreeSet::from([package.to_string()])));
         self.order.push(signature);
         wanted
     }
@@ -92,8 +99,16 @@ impl Callbacks {
         self.order.is_empty()
     }
 
-    /// `Callbacks.kt` of the package.
-    pub fn kotlin(&self, header: &str, package: &str, imports: &[String]) -> String {
+    /// Each callback's name and packages.
+    pub fn uses(&self) -> impl Iterator<Item = (&str, &BTreeSet<String>)> {
+        self.order.iter().map(|s| {
+            let (name, _, packages) = &self.by_signature[s];
+            (name.as_str(), packages)
+        })
+    }
+
+    /// `Callbacks.kt` of the package: the callbacks `placed` there.
+    pub fn kotlin(&self, header: &str, package: &str, imports: &[String], placed: &BTreeMap<String, String>) -> String {
         let mut out = format!("// {header}\npackage {package}\n\n");
         for import in imports {
             writeln!(out, "import {import}").unwrap();
@@ -101,8 +116,10 @@ impl Callbacks {
         if !imports.is_empty() {
             out.push('\n');
         }
-        for (index, signature) in self.order.iter().enumerate() {
-            let (name, used_by) = &self.by_signature[signature];
+        let mine =
+            self.order.iter().filter(|s| placed.get(&self.by_signature[*s].0).map(String::as_str) == Some(package));
+        for (index, signature) in mine.enumerate() {
+            let (name, used_by, _) = &self.by_signature[signature];
             if index > 0 {
                 out.push('\n');
             }
@@ -211,7 +228,8 @@ pub fn kotlin_imports(krate: &Crate<'_>, package: &str, body: &str) -> Vec<Strin
     imports
 }
 
-/// A module's Kotlin Spec (`<Module>Spec.kt`), registering the closure interfaces it uses in `callbacks`.
+/// The body of a module's Kotlin Spec (`<Module>Spec.kt`), registering the closure interfaces it uses in `callbacks`;
+/// [`kotlin_spec_file`] adds the package and imports once every callback has its package.
 pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callbacks) -> Result<String, String> {
     let package = module.kotlin_package().ok_or_else(|| format!("{} names no Kotlin class", module.name))?;
     let mut body = String::new();
@@ -246,7 +264,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
             let suspend = if *is_async { "suspend " } else { "" };
             let signature = format!("{suspend}operator fun invoke({}){result}", arguments.join(", "));
             let wanted = format!("{}{}{}", module.name, pascal(&member.name), pascal(parameter));
-            callbacks.name_for(signature, wanted, format!("`{}.{}`", module.js_name, member.js_name))
+            callbacks.name_for(signature, wanted, format!("`{}.{}`", module.js_name, member.js_name), package)
         };
         match member.kind {
             MemberKind::Function => {
@@ -317,7 +335,13 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
         }
     }
     body.push_str("}\n");
-    let imports = kotlin_imports(krate, package, &body);
+    Ok(body)
+}
+
+/// A Spec's file: its body under the header, package and imports.
+pub fn kotlin_spec_file(krate: &Crate<'_>, module: &ModuleDecl, body: &str) -> Result<String, String> {
+    let package = module.kotlin_package().ok_or_else(|| format!("{} names no Kotlin class", module.name))?;
+    let imports = kotlin_imports(krate, package, body);
     let mut out = format!("// {}\npackage {package}\n\n", krate.header(module));
     for import in &imports {
         writeln!(out, "import {import}").unwrap();
@@ -325,7 +349,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
     if !imports.is_empty() {
         out.push('\n');
     }
-    out.push_str(&body);
+    out.push_str(body);
     Ok(out)
 }
 

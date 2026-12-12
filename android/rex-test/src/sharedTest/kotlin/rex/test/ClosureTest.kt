@@ -10,9 +10,9 @@ import dev.improve.rex.RexCallException
 import dev.improve.rex.RexHost
 
 /**
- * Function-typed parameters from Rust: `@Rex fun onKey(handler: (KeyEvent) -> Boolean)` takes a Rust
- * `Closure`, and the module gets the same plain lambda type JavaScript functions arrive as. Runs on
- * the desktop JVM and on ART.
+ * Closure parameters from Rust: `onKey(handler: RexTestOnKeyHandler)`, the generated `fun interface`
+ * `(KeyEvent) -> Boolean`, takes a Rust `Closure`, and the module gets the same object a JavaScript
+ * function arrives as. Runs on the desktop JVM and on ART.
  */
 class ClosureTest {
   private lateinit var host: RexHost

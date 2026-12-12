@@ -1,21 +1,11 @@
 package dev.rexspike.module
 
 import io.github.expo.modules.v2.JS
-import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.Event
-import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.react.androidContext
 import io.github.expo.modules.v2.react.currentActivity
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
-import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
-
-@Record
-data class Point(val x: Double, val y: Double)
-
-@Record
-data class Ping(val count: Int, val source: String)
 
 /** Process-wide counters the tests read: how often each module class was constructed, and what JS reported. */
 object SpikeStats {
@@ -63,42 +53,30 @@ object SpikeStats {
   }
 }
 
-/**
- * The Rex module of the spike app: a class (not an object), created once by Rex in
- * `Application.onCreate`, called by Rust before any React host exists and then by every React host.
- */
-@RexModule(name = "RexSpike")
-class RexSpikeModule : Module() {
+/** The spike module's implementation of its Spec, `RexSpikeSpec`, which rex-codegen generates from `rust/src/declared.rs`. */
+@RexModule
+class RexSpikeModule : RexSpikeSpec() {
   init {
     SpikeStats.rexConstructions.incrementAndGet()
   }
 
   // --- Calls both sides make ---------------------------------------------------------------------
 
-  @Rex
-  fun add(a: Int, b: Int): Int = a + b
+  override fun add(a: Int, b: Int): Int = a + b
 
-  @Rex
-  fun greet(name: String): String = "Hello, $name"
+  override fun greet(name: String): String = "Hello, $name"
 
-  @Rex
-  fun centroid(points: List<Point>): Point =
+  override fun centroid(points: List<Point>): Point =
     Point(points.sumOf { it.x } / points.size, points.sumOf { it.y } / points.size)
 
-  /** State set from one side and read from the other: identity of the instance. */
-  @Rex
-  var note: String = "unset"
+  override var note: String = "unset"
 
-  @Rex
-  val constructionCount: Int
+  override val constructionCount: Int
     get() = SpikeStats.rexConstructions.get()
 
-  @Rex
-  fun identity(): Int = System.identityHashCode(this)
+  override fun identity(): Int = System.identityHashCode(this)
 
-  /** `androidContext` and `currentActivity`, from whatever context this instance is bound to. */
-  @Rex
-  fun environment(): String =
+  override fun environment(): String =
     "package=${androidContext.packageName} activity=${currentActivity?.javaClass?.simpleName ?: "none"} " +
       "context=${if (context is dev.improve.rex.RexAndroidContext) "RexAndroidContext" else "other"}"
 
@@ -107,53 +85,46 @@ class RexSpikeModule : Module() {
   val pingStarts = AtomicInteger()
   val pingStops = AtomicInteger()
 
-  @Event
-  val onPing = event<Ping>(
-    onStartObserving = { pingStarts.incrementAndGet() },
-    onStopObserving = { pingStops.incrementAndGet() },
-  )
+  override fun onPingObserved() {
+    pingStarts.incrementAndGet()
+  }
 
-  @Rex
-  fun emitPing(count: Int, source: String) {
+  override fun onPingUnobserved() {
+    pingStops.incrementAndGet()
+  }
+
+  override fun emitPing(count: Int, source: String) {
     onPing(Ping(count, source))
   }
 
   val pulseStarts = AtomicInteger()
   val pulseStops = AtomicInteger()
 
-  /** Only for the listener-count orders: nothing else subscribes to it. */
-  @Event
-  val onPulse = event<Int>(
-    onStartObserving = { pulseStarts.incrementAndGet() },
-    onStopObserving = { pulseStops.incrementAndGet() },
-  )
+  override fun onPulseObserved() {
+    pulseStarts.incrementAndGet()
+  }
 
-  @Rex
-  fun emitPulse(n: Int) {
+  override fun onPulseUnobserved() {
+    pulseStops.incrementAndGet()
+  }
+
+  override fun emitPulse(n: Int) {
     onPulse(n)
   }
 
-  @Rex
-  fun pulseObservers(): String =
+  override fun pulseObservers(): String =
     "observed=${onPulse.isObserved} starts=${pulseStarts.get()} stops=${pulseStops.get()}"
-
-  /** The tests' channel to every JavaScript runtime: each acts only on commands addressed to it. */
-  @Event
-  val onCommand = event<String>()
 
   fun command(text: String) = onCommand(text)
 
   // --- A closure-taking member: a JavaScript function or a Rust closure --------------------------
 
-  @Rex
-  fun apply(value: Int, transform: (Int) -> Int): Int = transform(value)
+  override fun apply(value: Int, transform: RexSpikeApplyTransform): Int = transform(value)
 
-  /** Kept for the Kotlin-to-Rust closure benchmark. */
   @Volatile
-  var intHandler: ((Int) -> Int)? = null
+  var intHandler: RexSpikeApplyTransform? = null
 
-  @Rex
-  fun installIntHandler(handler: (Int) -> Int) {
+  override fun installIntHandler(handler: RexSpikeApplyTransform) {
     intHandler = handler
   }
 

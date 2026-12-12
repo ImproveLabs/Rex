@@ -23,6 +23,9 @@ android {
     versionName "0.0.1"
     consumerProguardFiles 'consumer-rules.pro'
   }
+  // The Spec, records and closure types rex-codegen generates from ../rust/src/declared.rs
+  // (rex-codegen generate --manifest-path ../rust/Cargo.toml).
+  sourceSets.main.java.srcDirs += '../rust/generated/kotlin'
 }
 
 dependencies {

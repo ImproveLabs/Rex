@@ -6,6 +6,10 @@ pub mod bindings {
     include!(concat!(env!("OUT_DIR"), "/rex_bindings.rs"));
 }
 
+/// The module, declared in Rust: `generated/kotlin` holds its Kotlin Spec and records.
+#[allow(dead_code)]
+mod declared;
+
 use bindings::{Ping, Point, RexSpike};
 use rex::android::Host;
 use rex::{Closure, Result, Subscription};

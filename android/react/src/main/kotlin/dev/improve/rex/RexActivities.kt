@@ -47,11 +47,11 @@ class ActivityGoneException(val activity: ActivityId) : JavaScriptThrowable("act
  * every React host call. Made with [perActivity]:
  *
  * ```
- * @RexModule(name = "Windows")
- * class WindowsModule : Module() {
+ * @RexModule
+ * class WindowsModule : WindowsSpec() {
  *   private val windows = perActivity { _, activity -> WindowState(activity) }
  *
- *   @Rex fun title(activity: ActivityId): String = windows[activity].title
+ *   override fun title(activity: ActivityId): String = windows[activity].title
  * }
  * ```
  *

@@ -7,7 +7,7 @@
 # No account, no EAS, telemetry off. Steps (each one is what a consumer does):
 #   1. create-expo-app (blank-typescript@sdk-59), npm install
 #   2. publish the fork as 0.3.2-rex.1 (gradle plugin, compiler plugin for Kotlin 2.3.21, react AAR
-#      + cpp zip) to <app>/rex/maven, and copy the Rex Rust crates (rex, rex-buffer, rex-codegen) to <app>/rex/rust
+#      + cpp zip) to <app>/rex/maven, and copy the Rex Rust crates (rex, rex-buffer, rex-macros, rex-decl, rex-codegen) to <app>/rex/rust
 #   3. add the local module package modules/rex-spike (autolinked: nothing lists it)
 #   4. expo prebuild --platform android
 #   5. patch expo-modules-core (expo-modules-core-59.patch)
@@ -40,7 +40,7 @@ npm install --no-audit --no-fund
   :gradle-plugin:publishAllPublicationsToRexLocalRepository \
   :react:publishAllPublicationsToRexLocalRepository)
 mkdir -p "$APP/rex/rust"
-for crate in rex rex-buffer rex-codegen; do
+for crate in rex rex-buffer rex-macros rex-decl rex-codegen; do
   rsync -a --delete --exclude target "$REPO/rust/$crate/" "$APP/rex/rust/$crate/"
 done
 

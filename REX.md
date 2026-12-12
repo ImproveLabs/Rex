@@ -262,7 +262,8 @@ pub trait Counter { /* members */ }
 - The Spec is named `<Trait>Spec` on both platforms. The implementing class may have any name; Rex learns it from the
   attribute and generates the module's registration from it (section 6.6), so there is no list to maintain by hand.
 - `rust_only` on the module leaves it out of JavaScript's registry and of the TypeScript output. On a member or an
-  event it does the same for that one member.
+  event it does the same for that one member. On Android, until S4's TypeScript output, the module itself is still
+  installed in each React host and listed in the plugin's report, with no member or event JavaScript can reach.
 - The trait may not be generic, have supertraits, associated types or default method bodies.
 
 ### 5.2 Members
@@ -380,7 +381,9 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
   `FunctionN`: primitives arrive unboxed in slots and records through the thread's buffer, with nothing allocated per
   call. This makes the allocation-free path, which today exists only for hand-written primitive `fun interface`s, the
   path of every closure, and folds in PLAN.md's "Record closure arguments". Kotlin callers still pass a lambda, and
-  JavaScript a function.
+  JavaScript a function. Until S7, Android takes the slot path only for signatures of `Int`, `Long`, `Float`,
+  `Double` and `Boolean` (results also `Unit`); any other generated interface wraps the lambda its method's types
+  describe, which boxes as today's lambda parameters do.
 - Swift needs no generated type: a closure parameter is a Swift closure type, `@escaping @Sendable` unless scoped
   (below), returning through `throws`.
 - **Scoped closures** (stage S7): `&rex::ScopedClosure<(A, …), R>` declares that the platform calls the closure only
@@ -717,8 +720,8 @@ Kotlin types for the trampoline it generates, and fails the build if it disagree
 ### 10.4 Dispatch
 
 A call takes the path it takes today. On Android, Rust binds a member by name and shape and calls the trampoline
-Expo's plugin generated; the trampoline now targets the Spec's abstract member, a virtual call the implementing class
-receives. On Apple, Rust calls the thunk in the vtable, which calls the protocol requirement on the registered
+Expo's plugin generated; the trampoline now targets the implementing class's override of the Spec member (or the
+Spec member itself, if the Spec gives it a body), a direct call as today's. On Apple, Rust calls the thunk in the vtable, which calls the protocol requirement on the registered
 instance. Neither adds a hop, an allocation or a lookup per call; section 13 makes parity with today's numbers an
 exit criterion.
 
@@ -785,7 +788,7 @@ is not part of Rex's shipped surface.
 2. **Kotlin: events owned by the Spec.** Expo's plugin binds an `event()` initializer inside a module class. If it
    cannot be made to bind one inside the abstract Spec, the Spec declares `abstract val onName: Event<T>` and the
    implementation writes one line per event (`override val onName = event<T>()`); a missing line is still a compile
-   error.
+   error. Resolved on Android (S2): the plugin binds the Spec's `event()` initializers, so events stay in the Spec.
 3. **Expansion in place.** If some part of the Rust caller API cannot be expanded without knowledge of the whole
    crate, that part is generated into `generated/rust/` and included by the macro. What users write does not change.
 4. **Editor cost.** `#[rex::module]` on a large trait expands to a large API. The expansion must stay cheap enough
@@ -794,7 +797,8 @@ is not part of Rex's shipped surface.
    specified, so that one rule holds for every member.
 6. **Spec members JavaScript calls on Android.** Expo's JavaScript binding must be generated from inherited,
    abstract declarations. The plugin reads annotations only on a module class's own members today; S2 changes that in
-   the plugin's member collection and in the checkers that reject `@Rex` outside a module class.
+   the plugin's member collection and in the checkers that reject `@Rex` outside a module class. Resolved (S2): the
+   plugin reads the Spec's members and binds each to the implementing class's override.
 7. **Objects and Expo's shared objects.** S8 depends on what Expo Modules 2.0 offers for classes with members on
    each platform; the Rust contract of section 5.9 does not.
 
@@ -859,14 +863,17 @@ abstract class CounterSpec : Module() {
 - A property is two bound members, a getter `()T` and a setter `(T)V`, each pinned on its own accessor
   (`@get:RexPin`, `@set:RexPin`). An event has a fingerprint and no shape.
 - `@Rex`, `@RustOnly` and `@Event` keep their meaning. `@Rex` and `@RexPin` appear only in generated Specs: written
-  in any other class they are an error (`REX_MEMBER_OUTSIDE_SPEC`).
+  in any other class they are an error (`REX_MEMBER_OUTSIDE_SPEC`), and so is an `@Event` declared in a `@RexModule`
+  class. A `@RexModule` class that extends no `@RexSpec` is an error too (`REX_MODULE_WITHOUT_SPEC`). The
+  implementing class keeps Expo's own surface: `@JS` members, views and shared classes.
 - The plugin resolves each override in the implementing class to the Spec member it implements, and generates the
   trampoline, the member table entry and Expo's JavaScript binding for that member. Events are bound in the Spec.
 - An event is written `val onX = event<T>()`, with the type argument on the call: Expo's `Event` annotation and its
   event type share a simple name, so the property's type is not spelled out.
 - A `SharedRef` always names a class: the declaration's `kotlin = "…"` class, in a member's parameter and in a
   closure's argument or result alike, or `SharedRef<Any>` where the declaration names none. Never a star projection.
-- A closure parameter's type is a generated `fun interface` in `Callbacks.kt`, in the Spec's package.
+- A closure parameter's type is a generated `fun interface` in `Callbacks.kt`, in the Spec's package. Its one
+  method is `operator fun invoke`, `suspend` for an async closure, with at most 8 parameters and no type parameters.
 
 ### Swift
 

@@ -279,6 +279,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Adder_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Adder { inner: AdderInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -308,7 +309,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Adder::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
                 static MODULE: std::sync::OnceLock<Adder> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
@@ -378,6 +379,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_BuildInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| BuildInfo { inner: BuildInfoInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -407,7 +409,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`BuildInfo::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<BuildInfo>> {
                 static MODULE: std::sync::OnceLock<BuildInfo> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| BuildInfo { inner: BuildInfoInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| BuildInfo { inner: BuildInfoInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `BuildInfo` in this process, in place of the one before.
@@ -476,6 +478,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Callbacks_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Callbacks { inner: CallbacksInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -529,7 +532,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Callbacks::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Callbacks>> {
                 static MODULE: std::sync::OnceLock<Callbacks> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Callbacks { inner: CallbacksInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Callbacks { inner: CallbacksInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `Callbacks` in this process, in place of the one before.
@@ -711,6 +714,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Clipboard_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Clipboard { inner: ClipboardInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -796,7 +800,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Clipboard::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
                 static MODULE: std::sync::OnceLock<Clipboard> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new(), event_changed: rex::mock::Listeners::new(), event_cleared: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new(), event_changed: rex::mock::Listeners::new(), event_cleared: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Clipboard` in this process, in place of the one before.
@@ -1162,6 +1166,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Handles_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Handles { inner: HandlesInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -1234,7 +1239,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Handles::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Handles>> {
                 static MODULE: std::sync::OnceLock<Handles> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Handles { inner: HandlesInner { mock: rex::mock::Slot::new(), event_token: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Handles { inner: HandlesInner { mock: rex::mock::Slot::new(), event_token: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Handles` in this process, in place of the one before.
@@ -1543,6 +1548,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Inventory_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Inventory { inner: InventoryInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -1579,7 +1585,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Inventory::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Inventory>> {
                 static MODULE: std::sync::OnceLock<Inventory> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Inventory { inner: InventoryInner { mock: rex::mock::Slot::new(), event_changed: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Inventory { inner: InventoryInner { mock: rex::mock::Slot::new(), event_changed: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Inventory` in this process, in place of the one before.
@@ -1722,6 +1728,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_MainThread_vtable(), Self::NAME, Self::SIGNATURE).map(|module| MainThread { inner: MainThreadInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -1769,7 +1776,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`MainThread::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<MainThread>> {
                 static MODULE: std::sync::OnceLock<MainThread> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| MainThread { inner: MainThreadInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| MainThread { inner: MainThreadInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `MainThread` in this process, in place of the one before.
@@ -1943,6 +1950,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_RexBuffers_vtable(), Self::NAME, Self::SIGNATURE).map(|module| RexBuffers { inner: RexBuffersInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -2050,7 +2058,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`RexBuffers::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<RexBuffers>> {
                 static MODULE: std::sync::OnceLock<RexBuffers> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| RexBuffers { inner: RexBuffersInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| RexBuffers { inner: RexBuffersInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `RexBuffers` in this process, in place of the one before.
@@ -2454,6 +2462,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Shapes_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Shapes { inner: ShapesInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -2502,7 +2511,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Shapes::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Shapes>> {
                 static MODULE: std::sync::OnceLock<Shapes> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Shapes { inner: ShapesInner { mock: rex::mock::Slot::new(), event_drawn: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Shapes { inner: ShapesInner { mock: rex::mock::Slot::new(), event_drawn: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Shapes` in this process, in place of the one before.

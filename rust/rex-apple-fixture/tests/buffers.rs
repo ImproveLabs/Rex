@@ -71,16 +71,16 @@ fn buffers() {
     let (_, seen) = allocations(0, || module.echo_bytes(&vec![1; 100]));
     assert!(seen >= 2, "malloc_logger saw {seen} allocations for a Data round trip");
 
-    rust_driven(module);
-    swift_driven(module, false);
-    swift_driven(module, true);
-    no_call(module);
-    call_scoped(module, 1 << 20);
-    call_scoped(module, 16 << 20);
-    lifetime(module);
-    drift(module);
-    phase(module);
-    rust_threads(module);
+    rust_driven(&module);
+    swift_driven(&module, false);
+    swift_driven(&module, true);
+    no_call(&module);
+    call_scoped(&module, 1 << 20);
+    call_scoped(&module, 16 << 20);
+    lifetime(&module);
+    drift(&module);
+    phase(&module);
+    rust_threads(&module);
 }
 
 /// Rust drives: one direct Rex call per frame (Swift checks the last frame's commands and writes the next

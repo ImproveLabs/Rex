@@ -45,6 +45,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Adder_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Adder { inner: AdderInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -74,7 +75,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Adder::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
                 static MODULE: std::sync::OnceLock<Adder> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
@@ -107,7 +108,7 @@ rex::on_android! {
             /// Fails while no `RexHost` is started.
             pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
                 static MODULE: rex::android::HostCache<Adder> = rex::android::HostCache::new();
-                MODULE.get(Self::bind)
+                MODULE.get(Self::bind).map(rex::Bound::from)
             }
 
             pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {

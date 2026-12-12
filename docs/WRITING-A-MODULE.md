@@ -702,14 +702,25 @@ let item = clipboard.round_trip(&ClipItem { text: "x".into(), tags: vec![], scor
 `get()` is `try_get()` that panics on error. Both bind the module on first use and check it against what the code was
 generated from; a module that drifted fails here with `ERR_REX_DRIFT` or `ERR_REX_NO_MEMBER`, naming the member.
 
-`rex::Bound<T>` is what they return:
+`rex::Bound<T>` is what they return, on every backend and under mocks alike: one type that dereferences to the
+module, is `Clone`, `AsRef<T>` and `Borrow<T>`, so a call site reads and lints the same everywhere:
 
-- **Apple**: `&'static T`. The module is bound once for the process through its linked vtable symbol
+```rust
+fn describe(clipboard: &Clipboard) -> rex::Result<String> { … }
+
+let clipboard = Clipboard::try_get()?;
+describe(&clipboard)?; // `&Bound<Clipboard>` coerces to `&Clipboard`, with no lint on any backend
+```
+
+(Write `let` first: `describe(&Clipboard::try_get()?)` makes the `?` try to convert into `Clipboard`.) What it
+holds underneath:
+
+- **Apple**: a `&'static T`, free to clone. The module is bound once for the process through its linked vtable symbol
   (`rex_apple_<Class>_vtable`), and Rex's registry creates the instance on first use.
-- **Android**: `Arc<T>`, bound to the current `RexHost`. Generated code keeps it in a `rex::android::HostCache`, which
-  binds again when the host changes (a host closed and another started). Holding the `Arc` keeps calling the host it
-  was bound to; call `get()` again after a host change. `try_get()` fails with `ERR_REX_NO_HOST` while no host is
-  started.
+- **Android**: an `Arc<T>`, bound to the current `RexHost`. Generated code keeps it in a `rex::android::HostCache`,
+  which binds again when the host changes (a host closed and another started). Holding the `Bound` keeps calling
+  the host it was bound to; call `get()` again after a host change. `try_get()` fails with `ERR_REX_NO_HOST` while
+  no host is started.
 
 On Android, Rust needs nothing handed over: it finds `librex-core`, already loaded by the Kotlin runtime, and asks it
 for the current host on every `get()`. Start Rex first (`RexAndroidContext.start` in `Application.onCreate`, or

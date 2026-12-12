@@ -60,7 +60,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Spike_vtable() -> *const rex::apple::VTable;
         }
 
@@ -77,6 +77,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Spike_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Spike { inner: SpikeInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -131,7 +132,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Spike::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Spike>> {
                 static MODULE: std::sync::OnceLock<Spike> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Spike { inner: SpikeInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Spike { inner: SpikeInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Spike` in this process, in place of the one before.
@@ -148,6 +149,36 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Every event of [`Spike`], one method each, which does nothing until implemented. Subscribe an implementation
+    /// to all of them with [`Spike::subscribe_all`]: each method runs on the thread that sends its event.
+    pub trait SpikeEvents: Send + Sync + 'static {
+        /// Event `pinged`.
+        fn pinged(&self, payload: SpikePoint) {
+            let _ = payload;
+        }
+        /// An event whose payload failed to decode, named by its JavaScript name.
+        fn failed(&self, event: &'static str, error: rex::Error) {
+            let _ = (event, error);
+        }
+    }
+
+    impl Spike {
+        /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+        pub fn subscribe_all(&self, events: impl SpikeEvents) -> rex::Result<rex::Subscription> {
+            let events = std::sync::Arc::new(events);
+            let subscriptions = vec![
+                {
+                    let events = events.clone();
+                    self.on_pinged(move |payload| match payload {
+                        Ok(payload) => events.pinged(payload),
+                        Err(error) => events.failed("pinged", error),
+                    })?
+                },
+            ];
+            Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+        }
+    }
+
     impl Spike {
         /// `add`.
         pub fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
@@ -297,7 +328,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_SpikeLegacy_vtable() -> *const rex::apple::VTable;
         }
 
@@ -314,6 +345,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_SpikeLegacy_vtable(), Self::NAME, Self::SIGNATURE).map(|module| SpikeLegacy { inner: SpikeLegacyInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -371,7 +403,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`SpikeLegacy::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<SpikeLegacy>> {
                 static MODULE: std::sync::OnceLock<SpikeLegacy> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| SpikeLegacy { inner: SpikeLegacyInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| SpikeLegacy { inner: SpikeLegacyInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `SpikeLegacy` in this process, in place of the one before.
@@ -388,6 +420,36 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Every event of [`SpikeLegacy`], one method each, which does nothing until implemented. Subscribe an implementation
+    /// to all of them with [`SpikeLegacy::subscribe_all`]: each method runs on the thread that sends its event.
+    pub trait SpikeLegacyEvents: Send + Sync + 'static {
+        /// Event `pinged`.
+        fn pinged(&self, payload: SpikePoint) {
+            let _ = payload;
+        }
+        /// An event whose payload failed to decode, named by its JavaScript name.
+        fn failed(&self, event: &'static str, error: rex::Error) {
+            let _ = (event, error);
+        }
+    }
+
+    impl SpikeLegacy {
+        /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes them all.
+        pub fn subscribe_all(&self, events: impl SpikeLegacyEvents) -> rex::Result<rex::Subscription> {
+            let events = std::sync::Arc::new(events);
+            let subscriptions = vec![
+                {
+                    let events = events.clone();
+                    self.on_pinged(move |payload| match payload {
+                        Ok(payload) => events.pinged(payload),
+                        Err(error) => events.failed("pinged", error),
+                    })?
+                },
+            ];
+            Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+        }
+    }
+
     impl SpikeLegacy {
         /// `add`.
         pub fn add(&self, a: i64, b: i64) -> rex::Result<i64> {

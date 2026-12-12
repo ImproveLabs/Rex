@@ -70,6 +70,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_AppInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| AppInfo { inner: AppInfoInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -102,7 +103,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`AppInfo::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<AppInfo>> {
                 static MODULE: std::sync::OnceLock<AppInfo> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| AppInfo { inner: AppInfoInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| AppInfo { inner: AppInfoInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `AppInfo` in this process, in place of the one before.
@@ -184,6 +185,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Counter_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Counter { inner: CounterInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -223,7 +225,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Counter::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Counter>> {
                 static MODULE: std::sync::OnceLock<Counter> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Counter { inner: CounterInner { mock: rex::mock::Slot::new(), event_ticked: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Counter { inner: CounterInner { mock: rex::mock::Slot::new(), event_ticked: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Counter` in this process, in place of the one before.
@@ -379,6 +381,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Unused_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Unused { inner: UnusedInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -408,7 +411,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Unused::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Unused>> {
                 static MODULE: std::sync::OnceLock<Unused> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Unused { inner: UnusedInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Unused { inner: UnusedInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `Unused` in this process, in place of the one before.

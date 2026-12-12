@@ -184,6 +184,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Handles_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Handles { inner: HandlesInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -256,7 +257,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Handles::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Handles>> {
                 static MODULE: std::sync::OnceLock<Handles> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Handles { inner: HandlesInner { mock: rex::mock::Slot::new(), event_token: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Handles { inner: HandlesInner { mock: rex::mock::Slot::new(), event_token: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Handles` in this process, in place of the one before.
@@ -565,6 +566,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_MainThread_vtable(), Self::NAME, Self::SIGNATURE).map(|module| MainThread { inner: MainThreadInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -612,7 +614,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`MainThread::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<MainThread>> {
                 static MODULE: std::sync::OnceLock<MainThread> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| MainThread { inner: MainThreadInner { mock: rex::mock::Slot::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| MainThread { inner: MainThreadInner { mock: rex::mock::Slot::new() } })))
             }
 
             /// Makes `mock` answer every call of `MainThread` in this process, in place of the one before.
@@ -786,6 +788,7 @@ rex::on_apple! {
                         rex::apple::Module::bind(rex_apple_Shapes_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Shapes { inner: ShapesInner { module } })
                     })
                     .as_ref()
+                    .map(rex::Bound::from)
                     .map_err(Clone::clone)
             }
 
@@ -834,7 +837,7 @@ rex::on_apple! {
             /// The module, which answers with the mock a test installed (`Shapes::mock`).
             pub fn try_get() -> rex::Result<rex::Bound<Shapes>> {
                 static MODULE: std::sync::OnceLock<Shapes> = std::sync::OnceLock::new();
-                Ok(MODULE.get_or_init(|| Shapes { inner: ShapesInner { mock: rex::mock::Slot::new(), event_drawn: rex::mock::Listeners::new() } }))
+                Ok(rex::Bound::from(MODULE.get_or_init(|| Shapes { inner: ShapesInner { mock: rex::mock::Slot::new(), event_drawn: rex::mock::Listeners::new() } })))
             }
 
             /// Makes `mock` answer every call of `Shapes` in this process, in place of the one before.

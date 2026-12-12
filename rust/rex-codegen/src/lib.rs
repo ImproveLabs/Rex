@@ -716,6 +716,7 @@ impl {name} {{
                 rex::apple::Module::bind({symbol}(), Self::NAME, Self::SIGNATURE).map(|module| {name} {{ inner: {name}Inner {{ module }} }})
             }})
             .as_ref()
+            .map(rex::Bound::from)
             .map_err(Clone::clone)
     }}
 
@@ -790,7 +791,7 @@ impl {name} {{
     /// The module, which answers with the mock a test installed (`{name}::mock`).
     pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
         static MODULE: std::sync::OnceLock<{name}> = std::sync::OnceLock::new();
-        Ok(MODULE.get_or_init(|| {name} {{ inner: {name}Inner {{ mock: rex::mock::Slot::new(){listeners} }} }}))
+        Ok(rex::Bound::from(MODULE.get_or_init(|| {name} {{ inner: {name}Inner {{ mock: rex::mock::Slot::new(){listeners} }} }})))
     }}
 
     /// Makes `mock` answer every call of `{name}` in this process, in place of the one before.
@@ -875,7 +876,7 @@ impl {name} {{
     /// Fails while no `RexHost` is started.
     pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
         static MODULE: rex::android::HostCache<{name}> = rex::android::HostCache::new();
-        MODULE.get(Self::bind)
+        MODULE.get(Self::bind).map(rex::Bound::from)
     }}
 
     pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {{

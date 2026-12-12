@@ -327,7 +327,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
             static MODULE: rex::android::HostCache<Adder> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
@@ -445,7 +445,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<Changes>> {
             static MODULE: rex::android::HostCache<Changes> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
@@ -679,7 +679,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
             static MODULE: rex::android::HostCache<Clipboard> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
@@ -846,7 +846,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<RexBuffers>> {
             static MODULE: rex::android::HostCache<RexBuffers> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
@@ -1431,7 +1431,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<RexTest>> {
             static MODULE: rex::android::HostCache<RexTest> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {

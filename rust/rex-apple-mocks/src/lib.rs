@@ -7,7 +7,13 @@ pub use generated::*;
 
 /// Describes each shape through the Swift module.
 pub fn describe_all(shapes: &[Shape]) -> rex::Result<Vec<String>> {
-    let module = Shapes::get();
+    // `&module` borrows the handle `try_get` returns, which has one shape on every backend (`rex::Bound`).
+    let module = Shapes::try_get()?;
+    describe_each(&module, shapes)
+}
+
+/// Describes each shape through a module the caller already has.
+pub fn describe_each(module: &Shapes, shapes: &[Shape]) -> rex::Result<Vec<String>> {
     shapes.iter().map(|shape| module.describe(shape)).collect()
 }
 

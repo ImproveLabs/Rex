@@ -31,13 +31,13 @@ impl<T> Instance<T> {
     /// The instance, made by `make` on first use.
     #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
     pub fn get(&'static self, make: impl FnOnce() -> T) -> Bound<T> {
-        self.cell.get_or_init(make)
+        Bound::from(self.cell.get_or_init(make))
     }
 
     /// The instance, made by `make` on first use.
     #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
     pub fn get(&'static self, make: impl FnOnce() -> T) -> Bound<T> {
-        self.cell.get_or_init(|| Arc::new(make())).clone()
+        Bound::from(self.cell.get_or_init(|| Arc::new(make())).clone())
     }
 }
 

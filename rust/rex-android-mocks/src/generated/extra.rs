@@ -93,7 +93,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<ActivityServices>> {
             static MODULE: rex::android::HostCache<ActivityServices> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
@@ -281,7 +281,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
             static MODULE: rex::android::HostCache<Clipboard> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
@@ -406,7 +406,7 @@ rex::kotlin_native! {
         /// Fails while no `RexHost` is started.
         pub fn try_get() -> rex::Result<rex::Bound<Uptime>> {
             static MODULE: rex::android::HostCache<Uptime> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+            MODULE.get(Self::bind).map(rex::Bound::from)
         }
 
         pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {

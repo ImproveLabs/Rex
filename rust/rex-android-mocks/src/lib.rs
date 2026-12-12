@@ -14,7 +14,13 @@ use std::sync::Arc;
 
 /// The centre of `points`, greeted by name.
 pub fn greet_centre(points: &[Point]) -> rex::Result<String> {
-    let module = RexTest::get();
+    // `&module` borrows the handle `try_get` returns, which has one shape on every backend (`rex::Bound`).
+    let module = RexTest::try_get()?;
+    greet_centre_with(&module, points)
+}
+
+/// The centre of `points`, greeted by name, through a module the caller already has.
+pub fn greet_centre_with(module: &RexTest, points: &[Point]) -> rex::Result<String> {
     let centre = module.centroid(points)?;
     module.greet(&format!("({}, {})", centre.x, centre.y))
 }

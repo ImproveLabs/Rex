@@ -1,4 +1,5 @@
 #include <expo-modules-v2/jsi/ModulesHostObject.h>
+#include <rex-jsi/Registry.h>
 
 #include <string>
 #include <unordered_set>
@@ -239,6 +240,9 @@ namespace expo::modules::v2::jsi {
     }
 
     try {
+      if (auto module = rustModules_.get(rt, moduleName)) {
+        return facebook::jsi::Value(rt, materialized_.emplace(moduleName, std::move(*module)).first->second);
+      }
       JNIEnv* env = kolibri::getEnv();
 
       // One ModuleState per instance, shared by every module object standing for it; one
@@ -364,6 +368,9 @@ namespace expo::modules::v2::jsi {
       }
     }
 
+    for (std::string& name: ::rex::js::names()) {
+      list(std::move(name));
+    }
     for (std::string& name: names) {
       list(std::move(name));
     }

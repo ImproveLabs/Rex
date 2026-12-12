@@ -90,6 +90,7 @@ add_subdirectory(expo-jsi)
 # picked up without editing this list.
 file(GLOB_RECURSE EXPO_MODULES_V2_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/expo-modules-v2/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/rex-jsi/*.cpp"
 )
 add_library(expo-modules-v2 SHARED ${EXPO_MODULES_V2_SOURCES})
 

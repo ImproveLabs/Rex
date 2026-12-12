@@ -9,6 +9,9 @@ publish = false
 [lib]
 proc-macro = true
 
+[features]
+js = []
+
 [dependencies]
 rex-decl = { path = "../rex-decl" }
 syn = { version = "3", features = ["full"] }

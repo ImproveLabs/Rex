@@ -1,5 +1,8 @@
 //! Rex from Rust: typed calls into the Kotlin and Swift modules of Expo Modules 2.0, with no JavaScript in the process.
 //!
+//! With the `js` feature, `#[rex::module]` on an inherent impl also exposes associated functions to
+//! JavaScript through a static descriptor. Register the descriptors with `rex::js::register`.
+//!
 //! A Rust caller depends on this crate on every platform and declares each module as a trait (`#[rex::module]`), which
 //! expands to one struct per module and one method per member. The same call site compiles for Android and for Apple
 //! platforms; only the target differs:
@@ -30,6 +33,7 @@ mod bound;
 mod closure;
 pub mod codec;
 mod error;
+mod error_codes;
 mod executor;
 pub mod wire;
 
@@ -40,11 +44,12 @@ pub use closure::{Args, AsyncCallable, BoxFuture, Callable, MAX_CLOSURE_ARGUMENT
 pub use codec::{decode_all, Date, Decode, Encode, Reader, Url, Writer};
 pub(crate) use error::panic_message;
 pub use error::{Error, ErrorKind, Result};
+pub use error_codes::ErrorCodes;
 pub use executor::{block_on, poll_once};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
 pub use rex_buffer;
-/// A module declared as a Rust trait (`rex-macros`).
-pub use rex_macros::{constant, module, Enum, Record, Union};
+/// Declare a platform module on a trait or a Rust module on an inherent impl.
+pub use rex_macros::{constant, module, Enum, ErrorCodes, Record, Union};
 pub use wire::Wire;
 
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
@@ -65,3 +70,6 @@ pub mod android;
 pub use android::{
     AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
 };
+
+#[cfg(feature = "js")]
+pub mod js;

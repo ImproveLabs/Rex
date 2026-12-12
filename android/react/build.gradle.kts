@@ -151,7 +151,7 @@ val cppSourcesZip by tasks.registering(Zip::class) {
   archiveClassifier = "cpp"
 
   from(apiCppDir) {
-    include("expo-modules-v2/**", "expo-jsi/**", "rex/**", "kolibri-patches/**")
+    include("expo-modules-v2/**", "expo-jsi/**", "rex/**", "rex-jsi/**", "kolibri-patches/**")
   }
   from(layout.projectDirectory.dir("src/main/cpp")) {
     include("expo-modules-v2-react/**", "CMakeLists.txt")

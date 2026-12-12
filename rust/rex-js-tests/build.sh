@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root=$(cd ../.. && pwd)
+api="$root/android/api"
+cpp="$api/src/main/cpp"
+out="$PWD/target/${1:-desktop}"
+mkdir -p "$out"
+version=260318099.0.9
+cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
+hermes=( "$cache"/com.facebook.hermes/hermes-android/"$version"/*/*-release.aar )
+unzip -qo "${HERMES_AAR:-${hermes[0]}}" 'prefab/modules/hermesvm/include/*' -d "$out"
+flags=(-std=c++20 -O3 -DNDEBUG -I"$cpp" -I"$out/prefab/modules/hermesvm/include")
+case "${1:-desktop}" in
+  desktop|allocations)
+    if [[ ! -d "$api/build/hermes-env-jsi" || ! -d "$api/build/hermes-env-libs" ]]; then
+      (cd "$root/android" && ./gradlew --max-workers=4 :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)
+    fi
+    if [[ ${1:-desktop} == allocations ]]; then
+      flags+=(-DREX_CHECK_ALLOCATIONS AllocationCheck.cpp)
+      cargo build --release -j4 --locked --features allocation-check
+    else
+      cargo build --release -j4 --locked
+    fi
+    libs="$api/build/hermes-env-libs"
+    clang++ "${flags[@]}" -I"$api/build/hermes-env-jsi" Runner.cpp "$cpp"/rex-jsi/*.cpp \
+      target/release/librex_js_tests.a -L"$libs" -lhermes-test-env -Wl,-rpath,"$libs" -o "$out/rex"
+    ;;
+  android)
+    react=( "$cache"/com.facebook.react/react-android/0.89.0/*/*-release.aar )
+    unzip -qo "${REACT_AAR:-${react[0]}}" 'prefab/modules/jsi/include/*' -d "$out"
+    unzip -qjo "${REACT_AAR:-${react[0]}}" 'jni/arm64-v8a/libjsi.so' 'jni/arm64-v8a/libfbjni.so' 'jni/arm64-v8a/libc++_shared.so' -d "$out"
+    unzip -qjo "${HERMES_AAR:-${hermes[0]}}" 'jni/arm64-v8a/libhermesvm.so' -d "$out"
+    ndk=${ANDROID_NDK_HOME:-$HOME/Library/Android/sdk/ndk/28.2.13676358}
+    bin="$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+    cargo build --release -j4 --locked --target aarch64-linux-android
+    "$bin/aarch64-linux-android26-clang++" "${flags[@]}" -I"$out/prefab/modules/jsi/include" \
+      Runner.cpp "$cpp"/rex-jsi/*.cpp target/aarch64-linux-android/release/librex_js_tests.a \
+      -Wl,--export-dynamic -L"$out" -lhermesvm -ljsi -ldl -llog -o "$out/rex"
+    "$bin/llvm-strip" "$out/rex"
+    ;;
+  *) echo 'expected desktop, allocations or android' >&2; exit 2 ;;
+esac
+
+hermesc=${HERMESC:-$PWD/target/package/hermesc/osx-bin/hermesc}
+if [[ ! -x "$hermesc" ]]; then
+  (cd target && tar -xzf "$(npm pack --silent "hermes-compiler@$version")" package/hermesc/osx-bin/hermesc)
+fi
+for source in test drift; do
+  bun build "$source.js" --target=browser --outfile="$out/$source.js"
+  "$hermesc" -O -emit-binary -out "$out/$source.hbc" "$out/$source.js"
+done
+"$hermesc" -O -emit-binary -out "$out/bench.hbc" bench.js
+if [[ ${1:-desktop} != android ]]; then
+  "$out/rex" "$out/test.hbc" --reload
+  "$out/rex" "$out/drift.hbc" --reload
+fi

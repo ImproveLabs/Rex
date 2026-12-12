@@ -3,41 +3,13 @@
 //! without `mock` there is no host to bind, so the file is empty there.
 #![cfg(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm"))))]
 
-/// Where a counter starts.
-#[derive(Debug, Clone, PartialEq, rex::Record)]
-pub struct Start {
-    pub at: i32,
-    pub label: String,
-}
-
-/// A counter on both platforms.
-#[rex::module(kotlin = "dev.example.CounterModule", swift = "Counter")]
-pub trait Counter {
-    /// Adds two numbers.
-    fn add(&self, a: i32, b: i32) -> i32;
-    /// Fails, through the direct convention's error.
-    fn fail(&self, code: i32) -> i64;
-    fn greet(&self, name: &str) -> String;
-    fn reset(&self, start: &Start) -> String;
-    #[rex(get, set)]
-    fn count(&self) -> i32;
-}
-
-/// A module whose Swift side was built from another declaration.
-#[rex::module(swift = "Drifted")]
-pub trait Drifted {
-    fn add(&self, a: i32, b: i32) -> i32;
-}
-
-/// A module whose Swift side lacks a member.
-#[rex::module(swift = "Missing")]
-pub trait Missing {
-    fn gone(&self) -> bool;
-}
+#[path = "fixtures/counters.rs"]
+mod counters;
+use counters::*;
 
 #[test]
 fn signatures_are_the_declarations() {
-    let declarations = rex_decl::read_file(include_str!("declared.rs")).unwrap();
+    let declarations = rex_decl::read_file(include_str!("fixtures/counters.rs")).unwrap();
     let module = &declarations.modules[0];
     let find = |n: &str| declarations.find(n);
     let signatures = Counter::signatures();

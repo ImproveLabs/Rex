@@ -64,3 +64,27 @@ fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
     project::files(&project).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn registration_lists_each_package_s_modules_and_every_apple_module() {
+    let dir = scratch("registration");
+    write(
+        &dir.join("door_bell/Cargo.toml"),
+        "[package]\nname = \"door_bell\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door_bell/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn open(&self) -> bool;\n}\n\n\
+         #[rex::module(kotlin = \"b.BellModule\")]\npub trait Bell {\n    fn ring(&self);\n}\n\n\
+         #[rex::module(kotlin = \"a.LockModule\", swift = \"Lock\", rust_only)]\npub trait Lock {\n    fn turn(&self);\n}\n",
+    );
+    let files = project::files(&project::read(&dir.join("door_bell/Cargo.toml")).unwrap()).unwrap();
+    let a = &files["kotlin/a/DoorBellModules.kt"];
+    assert!(a.contains("package a\n"), "{a}");
+    assert!(a.contains("    implementing<DoorSpec>(DoorModule::class.java),\n    implementing<LockSpec>(LockModule::class.java),\n"), "{a}");
+    assert!(!a.contains("BellSpec"), "{a}");
+    assert!(files["kotlin/b/DoorBellModules.kt"].contains("    implementing<BellSpec>(BellModule::class.java),\n  )"));
+    let swift = &files["swift/DoorBellModules.swift"];
+    assert!(swift.contains("    [\n      _rexVTable_Door(),\n      _rexVTable_Lock(),\n    ]\n"), "{swift}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -219,6 +219,23 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             spec::kotlin_spec_file(&krate, module, body)?,
         );
     }
+    // Registration (REX.md 6.6): Kotlin's list per package, as Gradle may compile each package's folder on its own;
+    // Swift's in one file, as a Swift target is one module.
+    let mut by_package: BTreeMap<&str, Vec<&rex_decl::ModuleDecl>> = BTreeMap::new();
+    for (module, _) in &bodies {
+        by_package.entry(module.kotlin_package().unwrap()).or_default().push(module);
+    }
+    let object = spec::modules_object(&project.name);
+    for (package, modules) in by_package {
+        out.insert(
+            format!("kotlin/{}/{object}.kt", package.replace('.', "/")),
+            spec::kotlin_modules(&header, &project.name, package, &modules),
+        );
+    }
+    let apple: Vec<&rex_decl::ModuleDecl> = project.declarations.modules.iter().filter(|m| m.swift.is_some()).collect();
+    if !apple.is_empty() {
+        out.insert(format!("swift/{object}.swift"), spec::swift_modules(&header, &project.name, &apple));
+    }
     let callback_packages: BTreeSet<&String> = callbacks.uses().filter_map(|(name, _)| placed.get(name)).collect();
     for package in callback_packages {
         let body = callbacks.kotlin(&header, package, &[], &placed);

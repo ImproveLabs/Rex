@@ -575,11 +575,19 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 
 The declaration names each implementing class, so the generator writes the module list:
 
-- Kotlin: `<Crate>Modules.kt`, an object listing the implementing classes for `RexAndroidContext.start(application,
-  modules)`. A class that is named in a declaration and does not exist, or does not extend its Spec, fails to compile
-  there.
-- Swift: `<Crate>Modules.swift`, which references each class's vtable so the linker keeps it, as Rust's link-time
-  reference does today.
+- `<Crate>` is the crate's name in PascalCase (`rex_counter` writes `RexCounterModules`). Modules are listed in
+  declaration order (files in module-tree order, items in source order), `rust_only` modules included: Rust calls them.
+- Kotlin: `<Crate>Modules.kt`, an object whose `modules: List<Class<out Module>>` lists the implementing classes for
+  `RexAndroidContext.start(application, modules)`. One file is written in each package that holds a Spec of the
+  crate, listing that package's modules, because a Gradle project may compile one package's folder and not another's;
+  an app that implements a crate's modules in several packages passes each list. Each entry is
+  `implementing<CounterSpec>(CounterModule::class.java)`, so a class that is named in a declaration and does not
+  exist, or does not extend its Spec, fails to compile there.
+- Swift: `<Crate>Modules.swift`, an enum whose `vtables()` returns each module's vtable through the function
+  `@RexModule` exports it with (`_rexVTable_<Class>()`, the C symbol `rex_apple_<Class>_vtable`). Rust reaches a
+  vtable by its C symbol at link time, as it does today; the app calls `vtables()` once when it starts Rex so that a
+  link with dead stripping keeps every module, and a class named in a declaration that does not exist fails to
+  compile there. Swift has one module per target, so there is one file per crate.
 - Every process that calls Rex starts its own host with the same list (docs/WRITING-A-MODULE.md, "Starting Rex in a
   process without React or an Activity"). Because the list is generated, a second process cannot be missing a module
   the first has.

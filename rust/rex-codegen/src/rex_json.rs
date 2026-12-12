@@ -5,10 +5,11 @@
 //! the file's second line.
 
 use rex_decl::canonical;
-use rex_decl::names::{lower_camel, raw_value};
+use rex_decl::names::raw_value;
 use rex_decl::{Member, MemberKind, ModuleDecl, Only, RustType, TypeRef};
 use serde_json::{json, Value};
 
+use crate::rust_types::lower_camel;
 use crate::spec::{self, Crate};
 use crate::typescript::{reachable_types, type_names};
 use crate::RustTypes;

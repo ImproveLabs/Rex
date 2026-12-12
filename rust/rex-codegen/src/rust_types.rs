@@ -662,7 +662,7 @@ fn swift_scalar(rust: &str) -> &'static str {
 }
 
 /// `pinch_strength` -> `pinchStrength`.
-fn lower_camel(name: &str) -> String {
+pub(crate) fn lower_camel(name: &str) -> String {
     let mut out = String::new();
     let mut upper = false;
     for character in name.chars() {

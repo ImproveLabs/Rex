@@ -1,0 +1,24 @@
+// Re-evaluating the bytecode in the same runtime simulates installing a new JS bundle.
+(function () {
+  const installed = expo.modules.RustCounter;
+  installed.__rexFingerprint = "old";
+  const missing = !installed.nextValue;
+  const { RustCounter } = require("../rex-counter/generated/typescript/RustCounter.gen");
+  if (RustCounter === installed) throw Error("drift check was skipped");
+  if (!missing) {
+    if (RustCounter.nextValue(8) !== 9) throw Error("old function unavailable");
+    delete installed.nextValue;
+    return;
+  }
+  try {
+    RustCounter.nextValue(8);
+  } catch (e) {
+    if (e.code === "ERR_REX_DRIFT" && e.message.includes("RustCounter.nextValue") &&
+        e.message.includes("Rebuild")) {
+      log("Missing function reported");
+      return;
+    }
+    throw e;
+  }
+  throw Error("missing function should throw");
+})();

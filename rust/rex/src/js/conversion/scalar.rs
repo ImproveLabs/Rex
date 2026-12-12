@@ -3,6 +3,16 @@ use crate::js::abi::{OwnedBytes, Span};
 use crate::js::{Call, Value};
 use crate::{Error, Result};
 
+impl FromJs for () {
+    fn from_js(v: Value<'_>) -> Result<Self> {
+        if v.kind() == 0 {
+            Ok(())
+        } else {
+            Err(v.expected("undefined"))
+        }
+    }
+}
+
 impl ToJs for () {
     fn to_js(self, c: Call<'_>) -> Result<Value<'_>> {
         c.value(unsafe { (c.api.undefined)(c.raw) })
@@ -48,8 +58,9 @@ impl FromJs for f64 {
         let mut values = Vec::new();
         values.try_reserve_exact(len).map_err(|_| v.expected("number array"))?;
         unsafe {
-            if !(v.call.api.numbers)(v.call.raw, v.handle, values.as_mut_ptr(), len) {
-                return Err(v.expected("array of numbers"));
+            let mut invalid = std::ptr::null();
+            if !(v.call.api.numbers)(v.call.raw, v.handle, values.as_mut_ptr(), len, &mut invalid) {
+                return Err(v.call.value(invalid)?.expected("number in array"));
             }
             // The host initialized every element before reporting success.
             values.set_len(len);
@@ -130,31 +141,6 @@ impl ToJs for u8 {
         let mut values = std::mem::ManuallyDrop::new(values);
         let bytes = OwnedBytes { data: values.as_mut_ptr(), len: values.len(), capacity: values.capacity(), release };
         c.value(unsafe { (c.api.make_bytes)(c.raw, bytes) })
-    }
-}
-
-impl FromJs for String {
-    fn from_js(v: Value<'_>) -> Result<Self> {
-        let mut span = Span::new("");
-        unsafe {
-            if !(v.call.api.string)(v.call.raw, v.handle, &mut span) {
-                return Err(v.expected("string"));
-            }
-            if span.len == 0 {
-                return Ok(String::new());
-            }
-            Ok(String::from_utf8_lossy(std::slice::from_raw_parts(span.data, span.len)).into_owned())
-        }
-    }
-}
-impl ToJs for String {
-    fn to_js(self, c: Call<'_>) -> Result<Value<'_>> {
-        self.as_str().to_js(c)
-    }
-}
-impl ToJs for &str {
-    fn to_js(self, c: Call<'_>) -> Result<Value<'_>> {
-        c.value(unsafe { (c.api.make_string)(c.raw, Span::new(self), self.is_ascii()) })
     }
 }
 

@@ -4,5 +4,7 @@
 
 mod call_site;
 mod declared;
+mod rust_counter;
 pub use call_site::sum;
 pub use declared::*;
+pub use rust_counter::{CounterError, RustCounter};

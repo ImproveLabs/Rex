@@ -38,12 +38,14 @@ typedef struct {
   bool (*number)(RexJsCall*, RexJsHandle, double*);
   bool (*boolean)(RexJsCall*, RexJsHandle, bool*);
   bool (*bigint)(RexJsCall*, RexJsHandle, uint64_t*);
-  bool (*string)(RexJsCall*, RexJsHandle, RexJsSpan*);
+  // When wide is true the returned span holds aligned UTF-16 units and len counts units.
+  bool (*string)(RexJsCall*, RexJsHandle, RexJsSpan*, bool* wide);
   bool (*date)(RexJsCall*, RexJsHandle, double*);
   bool (*bytes)(RexJsCall*, RexJsHandle, RexJsSpan*);
   bool (*object)(RexJsCall*, RexJsHandle);
   bool (*length)(RexJsCall*, RexJsHandle, size_t*);
-  bool (*numbers)(RexJsCall*, RexJsHandle, double*, size_t);
+  // Fill the entire destination or return the first invalid value without repeating getters.
+  bool (*numbers)(RexJsCall*, RexJsHandle, double*, size_t, RexJsHandle* invalid);
   RexJsHandle (*item)(RexJsCall*, RexJsHandle, size_t);
   size_t (*intern)(RexJsCall*, RexJsSpan);
   RexJsHandle (*get)(RexJsCall*, RexJsHandle, size_t);

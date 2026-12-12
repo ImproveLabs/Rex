@@ -9,6 +9,9 @@
 
 extern "C" bool register_fixture();
 using namespace facebook::jsi;
+#ifdef REX_CHECK_ALLOCATIONS
+void checkAllocations(Runtime&, const Object&);
+#endif
 
 namespace {
 struct Instance {
@@ -21,6 +24,9 @@ struct Instance {
     for (const auto& name : rex::js::names()) {
       modules.setProperty(rt, name.c_str(), std::move(bridge.get(rt, name).value()));
     }
+#ifdef REX_CHECK_ALLOCATIONS
+    checkAllocations(rt, modules);
+#endif
     expo.setProperty(rt, "modules", std::move(modules));
     rt.global().setProperty(rt, "expo", std::move(expo));
     auto start = std::chrono::steady_clock::now();

@@ -37,7 +37,8 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
         }
         (Data::Enum(data), Derive::Enum) => {
             let variants: Vec<_> = data.variants.iter().map(|v| &v.ident).collect();
-            let raws: Vec<String> = variants.iter().map(|v| raw_value(&v.to_string())).collect();
+            let raws: Vec<String> =
+                variants.iter().map(|v| raw_value(&syn::ext::IdentExt::unraw(*v).to_string())).collect();
             let unknown = format!("is not a {label}");
             quote! {
                 impl #name {

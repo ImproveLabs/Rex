@@ -33,6 +33,13 @@ name = "rex-buffer"
 version = "0.1.0"
 
 [[package]]
+name = "rex-counter"
+version = "0.1.0"
+dependencies = [
+ "rex",
+]
+
+[[package]]
 name = "rex-decl"
 version = "0.1.0"
 dependencies = [
@@ -46,6 +53,7 @@ name = "rex-js-tests"
 version = "0.1.0"
 dependencies = [
  "rex",
+ "rex-counter",
 ]
 
 [[package]]

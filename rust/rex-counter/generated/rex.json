@@ -38,6 +38,53 @@
       "rustOnly": false,
       "source": "src/declared.rs",
       "swift": "Adder"
+    },
+    {
+      "fingerprint": "7423078b6de5ded4",
+      "implementation": "rust",
+      "javascriptName": "RustCounter",
+      "kotlin": null,
+      "members": [
+        {
+          "arity": 2,
+          "async": false,
+          "errorCodes": [
+            {
+              "code": "ERR_COUNTER_OVERFLOW",
+              "message": "The result would overflow a signed 32-bit counter."
+            }
+          ],
+          "errorType": "CounterError",
+          "fingerprint": "7f79fa2cfe7f2d5c",
+          "javascriptName": "nextValue",
+          "kind": "function",
+          "minArity": 1,
+          "name": "next_value",
+          "parameters": [
+            {
+              "name": "current",
+              "typescriptType": "number"
+            },
+            {
+              "name": "step",
+              "typescriptType": "number | null"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rustOnly": false,
+          "text": "nextValue(current:i32,step:i32?)->i32 throws CounterError",
+          "typescriptReturnType": "number"
+        }
+      ],
+      "name": "RustCounter",
+      "platforms": [
+        "android"
+      ],
+      "rustOnly": false,
+      "source": "src/rust_counter.rs",
+      "swift": null
     }
   ],
   "package": "rex_counter",

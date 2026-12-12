@@ -1,6 +1,6 @@
 #include "Bytes.h"
 #include "Call.h"
-#include "Registry.h"
+#include "Strings.h"
 
 namespace rex::js {
 using namespace facebook::jsi;
@@ -54,21 +54,6 @@ bool bigint(Call* c, Handle h, uint64_t* result) {
   *result = n.getUint64(c->rt);
   return true;
 }
-bool string(Call* c, Handle h, Span* out) {
-  if (!value(h).isString()) return false;
-  auto s = value(h).getString(c->rt);
-  auto& storage = c->scratch;
-  storage.clear();
-  bool ascii = true;
-  auto copy = [&](bool narrow, const void* data, size_t count) {
-    ascii &= narrow;
-    if (ascii) storage.append(static_cast<const char*>(data), count);
-  };
-  s.getStringData(c->rt, copy);
-  if (!ascii) storage = s.utf8(c->rt);
-  *out = {reinterpret_cast<const uint8_t*>(storage.data()), storage.size()};
-  return true;
-}
 bool date(Call* c, Handle h, double* result) {
   if (!value(h).isObject()) return false;
   auto& rt = c->rt;
@@ -89,11 +74,14 @@ bool length(Call* c, Handle h, size_t* len) {
   *len = std::move(array).getArray(c->rt).size(c->rt);
   return true;
 }
-bool numbers(Call* c, Handle h, double* dest, size_t len) {
+bool numbers(Call* c, Handle h, double* dest, size_t len, Handle* invalid) {
   auto array = value(h).getObject(c->rt).getArray(c->rt);
   for (size_t i = 0; i < len; ++i) {
     auto item = array.getValueAtIndex(c->rt, i);
-    if (!item.isNumber()) return false;
+    if (!item.isNumber()) {
+      *invalid = c->keep(std::move(item));
+      return false;
+    }
     dest[i] = item.getNumber();
   }
   return true;
@@ -103,6 +91,7 @@ Handle item(Call* c, Handle h, size_t i) {
 }
 size_t intern(Call*, Span name) { return Keys::intern(name); }
 Handle get(Call* c, Handle h, size_t i) {
+  if (!value(h).isObject()) return nullptr;
   return c->keep(value(h).getObject(c->rt).getProperty(c->rt, c->keys.get(c->rt, i)));
 }
 Handle keys(Call* c, Handle h) {
@@ -120,10 +109,6 @@ Handle null_value(Call* c) { return c->keep(Value::null()); }
 Handle make_number(Call* c, double n) { return c->keep(n); }
 Handle make_boolean(Call* c, bool n) { return c->keep(n); }
 Handle make_bigint(Call* c, uint64_t n) { return c->keep(BigInt::fromUint64(c->rt, n)); }
-Handle make_string(Call* c, Span s, bool ascii) {
-  return c->keep(ascii ? String::createFromAscii(c->rt, reinterpret_cast<const char*>(s.data), s.len)
-                       : String::createFromUtf8(c->rt, s.data, s.len));
-}
 Handle make_date(Call* c, double ms) {
   return c->keep(c->rt.global().getPropertyAsFunction(c->rt, "Date").callAsConstructor(c->rt, ms));
 }
@@ -134,6 +119,7 @@ bool set_item(Call* c, Handle h, size_t i, Handle child) {
   return true;
 }
 bool set(Call* c, Handle h, size_t i, Handle child) {
+  if (!value(h).isObject()) return false;
   value(h).getObject(c->rt).setProperty(c->rt, c->keys.get(c->rt, i), value(child));
   return true;
 }
@@ -170,7 +156,7 @@ const RexJsApi api = {
     .number = safe<number>,
     .boolean = safe<boolean>,
     .bigint = safe<bigint>,
-    .string = safe<string>,
+    .string = safe<readString>,
     .date = safe<date>,
     .bytes = safe<bytes>,
     .object = safe<object>,
@@ -186,7 +172,7 @@ const RexJsApi api = {
     .make_number = safe<make_number>,
     .make_boolean = safe<make_boolean>,
     .make_bigint = safe<make_bigint>,
-    .make_string = safe<make_string>,
+    .make_string = safe<makeString>,
     .make_date = safe<make_date>,
     .make_bytes = safe<makeBytes>,
     .make_object = safe<make_object>,

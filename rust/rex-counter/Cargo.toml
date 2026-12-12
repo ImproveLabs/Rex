@@ -17,3 +17,5 @@ swift-dir = "../../rex-apple/Sources/RexAppleFixture/rex-counter"
 [features]
 # The Android backend on an Apple host, for android/rex-test's desktop JVM.
 jvm = ["rex/jvm"]
+# Expose RustCounter::REX_JS for registration with the bridge.
+js = ["rex/js"]

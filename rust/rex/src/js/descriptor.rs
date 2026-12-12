@@ -10,7 +10,9 @@ pub struct Member {
 // All strings and slices come from static storage and are read-only.
 unsafe impl Sync for Member {}
 impl Member {
-    pub const fn new(name: &'static str, arity: u32, invoke: Invoke) -> Self {
+    /// # Safety
+    /// `invoke` must obey rex_js.h and return only a handle from the supplied call, or null.
+    pub const unsafe fn new(name: &'static str, arity: u32, invoke: Invoke) -> Self {
         Self { name: Span::new(name), arity, invoke }
     }
 }

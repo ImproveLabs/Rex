@@ -1,4 +1,4 @@
-//! Rex's macros: `#[rex::module]`, a module declared as a Rust trait, and the derives of the types it uses
+//! Rex's macros: `#[rex::module]`, a module declared on a Rust trait or inherent impl, and the derives of the types it uses
 //! (`rex::Record`, `rex::Enum`, `rex::Union`). Declarations are read by `rex-decl`, the one reader `rex-codegen` uses
 //! too, and what is wrong with one is a compile error at the line that says it.
 //!
@@ -7,6 +7,9 @@
 
 mod derive;
 mod entry;
+mod error_codes;
+#[cfg(feature = "js")]
+mod js;
 mod module;
 mod written_out;
 
@@ -33,4 +36,10 @@ pub fn enumeration(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Union, attributes(rex))]
 pub fn union(input: TokenStream) -> TokenStream {
     entry::derive(input, rex_decl::Derive::Union)
+}
+
+/// Declared codes and messages for a Rust module's fallible functions.
+#[proc_macro_derive(ErrorCodes, attributes(rex))]
+pub fn error_codes(input: TokenStream) -> TokenStream {
+    entry::error_codes(input)
 }

@@ -15,26 +15,19 @@ struct RexJsCall {
   size_t count;
   std::exception_ptr exception;
   std::string scratch;
+  std::u16string wide;
 
   RexJsCall(facebook::jsi::Runtime& rt, rex::js::Keys& keys, const Value* args, size_t count)
       : rt(rt), keys(keys), args(args), count(count) {}
-  ~RexJsCall() {
-    while (used) std::destroy_at(slot(--used));
-  }
 
   RexJsHandle keep(Value value) {
-    if (used < capacity) {
-      return std::construct_at(slot(used++), std::move(value));
-    }
+    if (!first) return &first.emplace(std::move(value));
     if (!overflow) overflow.emplace();
     return &overflow->emplace_back(std::move(value));
   }
 
  private:
-  static constexpr size_t capacity = 24;
-  size_t used = 0;
-  alignas(Value) std::byte storage[capacity][sizeof(Value)];
-  Value* slot(size_t index) { return reinterpret_cast<Value*>(storage[index]); }
+  std::optional<Value> first;
   std::optional<std::deque<Value>> overflow;
 };
 

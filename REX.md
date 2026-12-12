@@ -1015,9 +1015,13 @@ export type Status =
 
 ### Errors
 
-A thrown `Error` with `code` and `message`. `E: rex::ErrorCodes` gives the declared code and its message. A wrong argument gives the argument's name, the expected type and what arrived (`ERR_REX_ARGUMENT`). A Rust panic is caught and gives `ERR_REX_PANIC`; the process lives. Nothing unwinds through C.
+A thrown `Error` with `code` and `message`. `E: rex::ErrorCodes` gives the declared code and its message. A wrong argument gives the argument's name, the expected type and what arrived (`ERR_REX_ARGUMENT`). With Rust panic unwinding enabled, a panic gives `ERR_REX_PANIC` and the process lives. Nothing unwinds through C.
 
 ### Runtime
+
+Enable `rex`'s `js` feature in the app. On Android, call `rex::js::register` after loading
+`libexpo-modules-v2.so` and before the first module lookup. See the [RustCounter sample](rust/rex-counter/src/rust_counter.rs)
+and the [Hermes harness](rust/rex-js-tests/README.md).
 
 - One fixed C++ bridge, the same for every module, no generated C++ and no generated JavaScript that converts values.
 - Each module has a static C descriptor: size and version first, module name, fingerprint, and per member its name, arity and an `extern "C"` function pointer.
@@ -1028,7 +1032,10 @@ A thrown `Error` with `code` and `message`. `E: rex::ErrorCodes` gives the decla
 
 ### TypeScript
 
-`generated/typescript/<Module>.ts`: the types of its functions with TSDoc, the error codes a function declares, and one exported constant that looks the module up with its fingerprint. If the installed app has another fingerprint, calling a function that the app lacks throws an error that names it and says to rebuild the app; functions it has keep working.
+The generator writes `generated/typescript/<Module>.gen.ts` with TSDoc, function signatures, declared error codes
+and one exported constant that looks up the module with its fingerprint. If the installed app has a different
+fingerprint, a missing function throws `ERR_REX_DRIFT` with its name and a request to rebuild the app.
+Functions the app provides keep working.
 
 ### Stage 2
 

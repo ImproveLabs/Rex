@@ -8,7 +8,11 @@ publish = false
 [lib]
 crate-type = ["staticlib"]
 
+[features]
+allocation-check = []
+
 [dependencies]
+rex-counter = { path = "../rex-counter", features = ["js", "jvm"] }
 rex = { path = "../rex", features = ["js", "jvm"] }
 
 # Keep JS feature selection local to the Hermes fixture.

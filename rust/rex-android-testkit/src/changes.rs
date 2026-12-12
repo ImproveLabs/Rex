@@ -4,11 +4,24 @@
 //! apart (two with the same fields, two carrying an `i32`, an optional single value), so its Kotlin is a
 //! `@RexUnion`, and the members and event that use it are `@RustOnly`.
 
+/// What happened to a window. Its doc comments carry over into the Kotlin.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
-    Opened { id: i32, title: String },
-    Launched { id: i32, title: String },
-    Placed { at: Option<f64> },
+    /// A window opened.
+    Opened {
+        /// The window's id.
+        id: i32,
+        title: String,
+    },
+    /// An app launched into a window: the same fields as `Opened`.
+    Launched {
+        id: i32,
+        title: String,
+    },
+    Placed {
+        /// Where, or nowhere yet.
+        at: Option<f64>,
+    },
     Count(i32),
     Total(i32),
     Closed,

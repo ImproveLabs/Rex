@@ -6,20 +6,25 @@ import io.github.expo.modules.v2.Tag
 import dev.improve.rex.RexUnion
 
 // JavaScript can't pass it: Placed's single value is optional, and JavaScript's null would pick no case.
+/** What happened to a window. Its doc comments carry over into the Kotlin. */
 @RexUnion
 sealed interface Change {
+  /** A window opened. */
   @Record
   data class Opened(
+    /** The window's id. */
     val id: Int,
     val title: String,
   ) : Change
 
+  /** An app launched into a window: the same fields as `Opened`. */
   @Record
   data class Launched(
     val id: Int,
     val title: String,
   ) : Change
 
+  /** @property at Where, or nowhere yet. */
   @JvmInline
   value class Placed(val at: Double?) : Change
 

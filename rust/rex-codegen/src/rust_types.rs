@@ -64,9 +64,17 @@ impl RustType {
 /// The types a Rust source file declares, in order.
 pub struct RustTypes {
     pub types: Vec<RustType>,
+    /// The doc comments of the declarations, by [`RustTypes::doc`]'s keys.
+    docs: BTreeMap<String, String>,
 }
 
 impl RustTypes {
+    /// The doc comment Rust gives a declaration: `Type`, `Type.field`, `Type::Case` (an enum or union case), or
+    /// `Type::Case.field` (`value` for a tuple case's one value).
+    pub fn doc(&self, key: &str) -> Option<&str> {
+        self.docs.get(key).map(String::as_str)
+    }
+
     /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
     pub fn parse(source: &str) -> Result<RustTypes, String> {
         let file = syn::parse_file(source).map_err(|e| format!("not Rust: {e}"))?;
@@ -142,7 +150,7 @@ impl RustTypes {
                 _ => {}
             }
         }
-        let parsed = RustTypes { types };
+        let parsed = RustTypes { types, docs: docs_of(&file) };
         parsed.check_names()?;
         parsed.check_swift_names()?;
         Ok(parsed)
@@ -448,13 +456,16 @@ impl RustTypes {
                         return Err(format!("{name} has no fields: a Kotlin record needs one"));
                     }
                     record = true;
-                    let fields = self.kotlin_fields(fields).map_err(|e| format!("{name}.{e}"))?;
+                    let fields = self.kotlin_fields(fields, name).map_err(|e| format!("{name}.{e}"))?;
+                    body.push_str(&kdoc(self.doc(name), ""));
                     writeln!(body, "@Record\ndata class {name}(\n{fields})").unwrap();
                 }
                 RustType::Enum { name, cases } => {
                     enumerable = true;
+                    body.push_str(&kdoc(self.doc(name), ""));
                     writeln!(body, "enum class {name}(val value: String) : Enumerable {{").unwrap();
                     for case in cases {
+                        body.push_str(&kdoc(self.doc(&format!("{name}::{case}")), "  "));
                         writeln!(body, "  {}({:?}),", screaming_snake(case), lower_camel_ident(case)).unwrap();
                     }
                     writeln!(body, "}}").unwrap();
@@ -463,17 +474,20 @@ impl RustTypes {
                     let ambiguity = self.javascript_ambiguity(cases);
                     if let Some(reason) = &ambiguity {
                         rex_union = true;
-                        writeln!(body, "// JavaScript can't pass it: {reason}.\n@RexUnion").unwrap();
+                        writeln!(body, "// JavaScript can't pass it: {reason}.").unwrap();
                     } else {
                         union = true;
-                        writeln!(body, "@Union").unwrap();
                     }
+                    body.push_str(&kdoc(self.doc(name), ""));
+                    body.push_str(if ambiguity.is_some() { "@RexUnion\n" } else { "@Union\n" });
                     writeln!(body, "sealed interface {name} {{").unwrap();
                     for case in cases {
                         let variant = &case.name;
+                        let case_doc = self.doc(&format!("{name}::{variant}"));
                         match case.values.as_slice() {
                             [] => {
                                 tag = true;
+                                body.push_str(&kdoc(case_doc, "  "));
                                 writeln!(
                                     body,
                                     "  @Tag({:?})\n  data object {variant} : {name}\n",
@@ -485,17 +499,26 @@ impl RustTypes {
                                 let value =
                                     if case.style == CaseStyle::Tuple { "value".into() } else { lower_camel(field) };
                                 let ty = self.kotlin_type(shape).map_err(|e| format!("{name}::{variant}: {e}"))?;
+                                let value_doc = self
+                                    .doc(&format!("{name}::{variant}.{field}"))
+                                    .map(|doc| format!("@property {value} {doc}"));
+                                let doc = match (case_doc, value_doc) {
+                                    (Some(case), Some(value)) => Some(format!("{case}\n\n{value}")),
+                                    (case, value) => case.map(str::to_string).or(value),
+                                };
+                                body.push_str(&kdoc(doc.as_deref(), "  "));
                                 writeln!(body, "  @JvmInline\n  value class {variant}(val {value}: {ty}) : {name}\n")
                                     .unwrap();
                             }
                             values => {
                                 record = true;
                                 let fields = self
-                                    .kotlin_fields(values)
+                                    .kotlin_fields(values, &format!("{name}::{variant}"))
                                     .map_err(|e| format!("{name}::{variant}.{e}"))?
                                     .lines()
                                     .map(|line| format!("  {line}\n"))
                                     .collect::<String>();
+                                body.push_str(&kdoc(case_doc, "  "));
                                 writeln!(body, "  @Record\n  data class {variant}(\n{fields}  ) : {name}\n").unwrap();
                             }
                         }
@@ -522,9 +545,10 @@ impl RustTypes {
     }
 
     /// A record's fields as Kotlin constructor properties, one per line.
-    fn kotlin_fields(&self, fields: &[(String, Shape)]) -> Result<String, String> {
+    fn kotlin_fields(&self, fields: &[(String, Shape)], owner: &str) -> Result<String, String> {
         let mut out = String::new();
         for (field, shape) in fields {
+            out.push_str(&kdoc(self.doc(&format!("{owner}.{field}")), "  "));
             let ty = self.kotlin_type(shape).map_err(|e| format!("{field}: {e}"))?;
             writeln!(out, "  val {}: {ty},", lower_camel(field)).unwrap();
         }
@@ -956,4 +980,91 @@ fn lower_camel_ident(name: &str) -> String {
         Some(first) => first.to_lowercase().chain(chars).collect(),
         None => String::new(),
     }
+}
+
+/// The doc comments (`///`) of a file's public declarations, keyed as [`RustTypes::doc`] reads them.
+fn docs_of(file: &syn::File) -> BTreeMap<String, String> {
+    let mut docs = BTreeMap::new();
+    let mut add = |key: String, attrs: &[syn::Attribute]| {
+        if let Some(doc) = doc_text(attrs) {
+            docs.insert(key, doc);
+        }
+    };
+    fn fields(owner: &str, fields: &Fields, add: &mut dyn FnMut(String, &[syn::Attribute])) {
+        match fields {
+            Fields::Named(named) => {
+                for field in &named.named {
+                    add(format!("{owner}.{}", field.ident.as_ref().unwrap()), &field.attrs);
+                }
+            }
+            Fields::Unnamed(unnamed) => {
+                for field in &unnamed.unnamed {
+                    add(format!("{owner}.value"), &field.attrs);
+                }
+            }
+            Fields::Unit => {}
+        }
+    }
+    for item in &file.items {
+        match item {
+            Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
+                let name = item.ident.to_string();
+                add(name.clone(), &item.attrs);
+                fields(&name, &item.fields, &mut add);
+            }
+            Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
+                let name = item.ident.to_string();
+                add(name.clone(), &item.attrs);
+                for variant in &item.variants {
+                    let case = format!("{name}::{}", variant.ident);
+                    add(case.clone(), &variant.attrs);
+                    fields(&case, &variant.fields, &mut add);
+                }
+            }
+            _ => {}
+        }
+    }
+    docs
+}
+
+/// The text of `///` comments (`#[doc = "..."]`), one line each with the space after `///` dropped.
+fn doc_text(attrs: &[syn::Attribute]) -> Option<String> {
+    let lines: Vec<String> = attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("doc"))
+        .filter_map(|attr| match &attr.meta {
+            syn::Meta::NameValue(syn::MetaNameValue {
+                value: syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }),
+                ..
+            }) => Some(text.value()),
+            _ => None,
+        })
+        .flat_map(|text| {
+            text.split('\n')
+                .map(|line| line.strip_prefix(' ').unwrap_or(line).trim_end().to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let text = lines.join("\n").trim_matches('\n').to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+/// A KDoc comment of `doc` at `indent`, ending in a newline; nothing without one.
+fn kdoc(doc: Option<&str>, indent: &str) -> String {
+    let Some(doc) = doc else { return String::new() };
+    // `*/` would end the comment early.
+    let doc = doc.replace("*/", "*&#47;");
+    if !doc.contains('\n') {
+        return format!("{indent}/** {doc} */\n");
+    }
+    let mut out = format!("{indent}/**\n");
+    for line in doc.lines() {
+        if line.is_empty() {
+            out.push_str(&format!("{indent} *\n"));
+        } else {
+            out.push_str(&format!("{indent} * {line}\n"));
+        }
+    }
+    out.push_str(&format!("{indent} */\n"));
+    out
 }

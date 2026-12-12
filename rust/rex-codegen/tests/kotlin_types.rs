@@ -150,3 +150,57 @@ fn a_union_javascript_cant_tell_apart_becomes_a_rex_union() {
         assert!(!generated.contains("RexUnion"), "{source}\n{generated}");
     }
 }
+
+#[test]
+fn rust_doc_comments_become_kdoc() {
+    let source = r#"
+/// Where a window is.
+///
+/// Rust and Kotlin both read it.
+pub struct Spot {
+    /// Metres from the floor, never */ the end.
+    pub height: f64,
+    pub label: String,
+}
+
+/// How fast.
+pub enum Speed {
+    /// Faster.
+    Fast,
+    Slow,
+}
+
+/// What changed.
+pub enum Change {
+    /// Opened, with its id.
+    Opened {
+        /// The window's id.
+        id: i32,
+        title: String,
+    },
+    /// Moved.
+    Moved(
+        /// Where to.
+        Spot,
+    ),
+    /// Gone.
+    Gone,
+}
+"#;
+    let kotlin = RustTypes::parse(source).unwrap().kotlin("p").unwrap();
+    for expected in [
+        "/**\n * Where a window is.\n *\n * Rust and Kotlin both read it.\n */\n@Record\ndata class Spot(\n  /** Metres from the floor, never *&#47; the end. */\n  val height: Double,\n  val label: String,\n)\n",
+        "/** How fast. */\nenum class Speed(val value: String) : Enumerable {\n  /** Faster. */\n  FAST(\"fast\"),\n  SLOW(\"slow\"),\n}\n",
+        "/** What changed. */\n@Union\nsealed interface Change {\n  /** Opened, with its id. */\n  @Record\n  data class Opened(\n    /** The window's id. */\n    val id: Int,\n    val title: String,\n  ) : Change\n",
+        "  /**\n   * Moved.\n   *\n   * @property value Where to.\n   */\n  @JvmInline\n  value class Moved(val value: Spot) : Change\n",
+        "  /** Gone. */\n  @Tag(\"gone\")\n  data object Gone : Change\n",
+    ] {
+        assert!(kotlin.contains(expected), "missing:\n{expected}\n---\n{kotlin}");
+    }
+    // A union that is a `@RexUnion` keeps its reason above the documentation.
+    let rex = RustTypes::parse("/// Counts.\npub enum E { Count(i32), Total(i32) }").unwrap().kotlin("p").unwrap();
+    assert!(
+        rex.contains("// JavaScript can't pass it: Count takes every value Total would.\n/** Counts. */\n@RexUnion\n"),
+        "{rex}"
+    );
+}

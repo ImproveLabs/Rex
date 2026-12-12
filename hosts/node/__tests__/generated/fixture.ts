@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 export type { RexCallOptions, RexModule };
 
 /** Swift `enum Kind: String, RexEnum`, by raw value. */
-export type Kind = "circle" | "the-square";
+export type Kind = "circle" | "square";
 
 /** Swift `@RexRecord struct Point`, as Swift returns it: every field. */
 export interface Point {
@@ -28,8 +28,8 @@ export interface Shape {
   corners: Array<Point>;
   label: string | null;
   weight: number;
-  id: bigint;
-  tags: Set<string>;
+  id: number;
+  tags: Array<string>;
   attributes: Record<string, number>;
   payload: Uint8Array;
   created: Date;
@@ -44,8 +44,8 @@ export interface ShapeInput {
   corners: Array<PointInput>;
   label?: string | null | undefined;
   weight: number;
-  id: bigint | number;
-  tags: Set<string> | Array<string>;
+  id: number | bigint;
+  tags: Array<string>;
   attributes: Record<string, number | bigint>;
   payload: Uint8Array;
   created: Date | number | string;
@@ -64,61 +64,73 @@ export interface TickInput {
   label: string;
 }
 
+/** The events of `Counter`, for `addListener`. */
+export type CounterEvents = {
+};
+
+/** Swift `@RexModule class CounterModule`. */
+export interface CounterModule extends RexModule<CounterEvents> {
+  /** Swift `increment(step:)` (throws). */
+  increment(step: number | bigint): number;
+  /** Swift `var current`. */
+  readonly current: number;
+}
+
 /** The events of `Everything`, for `addListener`. */
 export type EverythingEvents = {
   tick: (event: Tick) => void;
-  ping: () => void;
+  pinged: () => void;
 };
 
 /** Swift `@RexModule class Everything`. */
 export interface EverythingModule extends RexModule<EverythingEvents> {
-  /** Swift `add(a:b:)`. */
+  /** Swift `add(a:b:)` (throws). */
   add(a: number | bigint, b: number | bigint): number;
-  /** Swift `noop()`. */
+  /** Swift `noop()` (throws). */
   noop(): void;
-  /** Swift `negate(_:)`. */
+  /** Swift `negate(value:)` (throws). */
   negate(value: number): number;
-  /** Swift `wide(_:)`. */
-  wide(value: bigint | number): bigint;
-  /** Swift `unsignedMax()`. */
+  /** Swift `wide(value:)` (throws). */
+  wide(value: number | bigint): number;
+  /** Swift `unsignedMax()` (throws). */
   unsignedMax(): bigint;
-  /** Swift `isPositive(_:)`. */
+  /** Swift `isPositive(value:)` (throws). */
   isPositive(value: number): boolean;
-  /** Swift `half(_:)`. */
+  /** Swift `half(value:)` (throws). */
   half(value: number): number;
-  /** Swift `flip(_:)`. */
+  /** Swift `flip(value:)` (throws). */
   flip(value: boolean): boolean;
-  /** Swift `mix(a:b:c:d:e:f:g:h:i:j:k:)`. */
-  mix(a: number, b: number, c: number, d: number, e: number, f: number, g: bigint | number, h: bigint | number, i: number, j: number, k: boolean): number;
-  /** Swift `big()`. */
+  /** Swift `mix(a:b:c:d:e:f:i:j:)` (throws). */
+  mix(a: number, b: number, c: number, d: number, e: number, f: number, i: number, j: number): number;
+  /** Swift `big()` (throws). */
   big(): number;
-  /** Swift `increment()`. */
+  /** Swift `increment()` (throws). */
   increment(): number;
-  /** Swift `echo(_:)`. */
+  /** Swift `echo(text:)` (throws). */
   echo(text: string): string;
-  /** Swift `reversed(_:)`. */
+  /** Swift `reversed(data:)` (throws). */
   reversed(data: Uint8Array): Uint8Array;
-  /** Swift `child(of:named:)`. */
+  /** Swift `child(url:name:)` (throws). */
   child(url: string, name: string): string;
-  /** Swift `later(_:seconds:)`. */
+  /** Swift `later(date:seconds:)` (throws). */
   later(date: Date | number | string, seconds: number): Date;
-  /** Swift `maybe(_:)`. */
+  /** Swift `maybe(value:)` (throws). */
   maybe(value?: number | bigint | null | undefined): number | null;
-  /** Swift `sorted(_:)`. */
+  /** Swift `sorted(values:)` (throws). */
   sorted(values: Array<number | bigint>): Array<number>;
-  /** Swift `unique(_:)`. */
-  unique(values: Set<string> | Array<string>): Set<string>;
-  /** Swift `counts(_:)`. */
+  /** Swift `unique(values:)` (throws). */
+  unique(values: Array<string>): Array<string>;
+  /** Swift `counts(words:)` (throws). */
   counts(words: Array<string>): Record<string, number>;
-  /** Swift `nested(_:)`. */
+  /** Swift `nested(value:)` (throws). */
   nested(value: Record<string, Array<Kind | null | undefined>>): Record<string, Array<Kind | null>>;
-  /** Swift `roundTrip(_:)`. */
+  /** Swift `roundTrip(shape:)` (throws). */
   roundTrip(shape: ShapeInput): Shape;
-  /** Swift `kind(named:)`. */
+  /** Swift `kind(raw:)` (throws). */
   kind(raw: string): Kind | null;
-  /** Swift `bigInt64()`. */
-  bigInt64(): bigint;
-  /** Swift `optionalTail(_:_:_:)`. */
+  /** Swift `bigInt64()` (throws). */
+  bigInt64(): number;
+  /** Swift `optionalTail(first:second:third:)` (throws). */
   optionalTail(first: string, second?: string | null | undefined, third?: number | bigint | null | undefined): string;
   /** Swift `fail(code:message:)` (throws). */
   fail(code: string, message: string): string;
@@ -126,44 +138,30 @@ export interface EverythingModule extends RexModule<EverythingEvents> {
   failTyped(): number;
   /** Swift `failPlain()` (throws). */
   failPlain(): void;
-  /** Swift `var version`. */
-  readonly version: string;
-  /** Swift `var counter`. */
-  readonly counter: number;
-  /** Swift `var failing` (throws). */
-  readonly failing: number;
-  /** Swift `var cancellations`. */
-  readonly cancellations: number;
-  /** Swift `var hooks`. */
-  readonly hooks: Array<string>;
   /** Swift `delay(ms:)` (async throws). */
   delay(ms: number | bigint, options?: RexCallOptions): Promise<number>;
-  /** Swift `asyncEcho(_:)` (async). */
+  /** Swift `asyncEcho(text:)` (async throws). */
   asyncEcho(text: string, options?: RexCallOptions): Promise<string>;
-  /** Swift `asyncNoop()` (async). */
+  /** Swift `asyncNoop()` (async throws). */
   asyncNoop(options?: RexCallOptions): Promise<void>;
   /** Swift `asyncFail(code:)` (async throws). */
   asyncFail(code: string, options?: RexCallOptions): Promise<string>;
   /** Swift `waitForCancel()` (async throws). */
   waitForCancel(options?: RexCallOptions): Promise<boolean>;
-  /** Swift `onMain()` (async). */
+  /** Swift `onMain()` (async throws). */
   onMain(options?: RexCallOptions): Promise<boolean>;
-  /** Swift `emitTicks(count:fromBackground:)`. */
+  /** Swift `emitTicks(count:fromBackground:)` (throws). */
   emitTicks(count: number | bigint, fromBackground: boolean): void;
-  /** Swift `ping()`. */
+  /** Swift `ping()` (throws). */
   ping(): void;
-}
-
-/** The events of `Counter`, for `addListener`. */
-export type CounterEvents = {
-};
-
-/** Swift `@RexModule class CounterModule`. */
-export interface CounterModule extends RexModule<CounterEvents> {
-  /** Swift `increment(by:)`. */
-  increment(step: number | bigint): number;
-  /** Swift `var current`. */
-  readonly current: number;
+  /** Swift `var version`. */
+  readonly version: string;
+  /** Swift `var counter`. */
+  readonly counter: number;
+  /** Swift `var cancellations`. */
+  readonly cancellations: number;
+  /** Swift `var hooks`. */
+  readonly hooks: Array<string>;
 }
 
 let library: RexLibrary | undefined;
@@ -172,19 +170,19 @@ let library: RexLibrary | undefined;
 export function loadLibrary(): RexLibrary {
   library ??= loadRexLibrary(fileURLToPath(new URL("../fixtures/libRexNodeFixture.dylib", import.meta.url)), {
     classes: {
-      "Everything": "rex1;Everything;add(a:Int,b:Int)->Int[direct];noop()->()[direct];negate(_:Int8)->Int8[direct];wide(_:Int64)->Int64[direct];unsignedMax()->UInt64[direct];isPositive(_:Double)->Bool[direct];half(_:Float)->Float[direct];flip(_:Bool)->Bool[direct];mix(a:Int8,b:UInt8,c:Int16,d:UInt16,e:Int32,f:UInt32,g:Int64,h:UInt64,i:Float,j:Double,k:Bool)->Double[direct];big()->Int[direct];increment()->Int[direct];echo(_:String)->String[buffer];reversed(_:Data)->Data[buffer];child(of:URL,named:String)->URL[buffer];later(_:Date,seconds:Double)->Date[buffer];maybe(_:Int?)->Int?[buffer];sorted(_:[Int])->[Int][buffer];unique(_:Set<String>)->Set<String>[buffer];counts(_:[String])->[String: Int][buffer];nested(_:[String: [Kind?]])->[String: [Kind?]][buffer];roundTrip(_:Shape)->Shape[buffer];kind(named:String)->Kind?[buffer];bigInt64()->Int64[direct];optionalTail(_:String,_:String?,_:Int?)->String[buffer];fail(code:String,message:String) throws->String[buffer];failTyped() throws->Int[buffer];failPlain() throws->()[buffer];get version()->String[buffer];get counter()->Int[direct];get failing() throws->Int[buffer];get cancellations()->Int[direct];get hooks()->[String][buffer];delay(ms:Int) async throws->Int[async];asyncEcho(_:String) async->String[async];asyncNoop() async->()[async];asyncFail(code:String) async throws->String[async];waitForCancel() async throws->Bool[async];onMain() async->Bool[async];emitTicks(count:Int,fromBackground:Bool)->()[direct];ping()->()[direct];event tick(Tick);event ping();layout enum Kind:String{circle|the-square};layout record Point{x:Double,y:Double};layout record Shape{name:String,kind:Kind,origin:Point,corners:[Point],label:String?,weight:Float,id:Int64,tags:Set<String>,attributes:[String: Int],payload:Data,created:Date,link:URL?};layout record Tick{index:Int,label:String}",
-      "CounterModule": "rex1;Counter;increment(by:Int)->Int[direct];get current()->Int[direct]",
+      "CounterModule": "rex1;Counter;increment(step:Int) throws->Int[direct];get current()->Int[direct]",
+      "Everything": "rex1;Everything;add(a:Int,b:Int) throws->Int[direct];noop() throws->()[direct];negate(value:Int8) throws->Int8[direct];wide(value:Int) throws->Int[direct];unsignedMax() throws->UInt64[direct];isPositive(value:Double) throws->Bool[direct];half(value:Float) throws->Float[direct];flip(value:Bool) throws->Bool[direct];mix(a:Int8,b:UInt8,c:Int16,d:UInt16,e:Int32,f:UInt32,i:Float,j:Double) throws->Double[direct];big() throws->Int[direct];increment() throws->Int[direct];echo(text:String) throws->String[buffer];reversed(data:Data) throws->Data[buffer];child(url:URL,name:String) throws->URL[buffer];later(date:Date,seconds:Double) throws->Date[buffer];maybe(value:Int?) throws->Int?[buffer];sorted(values:[Int]) throws->[Int][buffer];unique(values:[String]) throws->[String][buffer];counts(words:[String]) throws->[String: Int][buffer];nested(value:[String: [Kind?]]) throws->[String: [Kind?]][buffer];roundTrip(shape:Shape) throws->Shape[buffer];kind(raw:String) throws->Kind?[buffer];bigInt64() throws->Int[direct];optionalTail(first:String,second:String?,third:Int?) throws->String[buffer];fail(code:String,message:String) throws->String[buffer];failTyped() throws->Int[direct];failPlain() throws->()[direct];delay(ms:Int) async throws->Int[async];asyncEcho(text:String) async throws->String[async];asyncNoop() async throws->()[async];asyncFail(code:String) async throws->String[async];waitForCancel() async throws->Bool[async];onMain() async throws->Bool[async];emitTicks(count:Int,fromBackground:Bool) throws->()[direct];ping() throws->()[direct];get version()->String[buffer];get counter()->Int[direct];get cancellations()->Int[direct];get hooks()->[String][buffer];event tick(Tick);event pinged();layout enum Kind:String{circle|square};layout record Point{x:Double,y:Double};layout record Shape{name:String,kind:Kind,origin:Point,corners:[Point],label:String?,weight:Float,id:Int,tags:[String],attributes:[String: Int],payload:Data,created:Date,link:URL?};layout record Tick{index:Int,label:String}",
     },
   });
   return library;
 }
 
-/** The `Everything` module, loading its library on first use. */
-export function loadEverything(): EverythingModule {
-  return loadLibrary().module<EverythingModule>("Everything");
-}
-
 /** The `Counter` module, loading its library on first use. */
 export function loadCounter(): CounterModule {
   return loadLibrary().module<CounterModule>("Counter");
+}
+
+/** The `Everything` module, loading its library on first use. */
+export function loadEverything(): EverythingModule {
+  return loadLibrary().module<EverythingModule>("Everything");
 }

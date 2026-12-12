@@ -87,7 +87,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
       payload: new Uint8Array(),
       created: 0,
     });
-    assert.equal(shape.id, 1n);
+    assert.equal(shape.id, 1);
     assert.equal(shape.label, null);
     assert.equal(await everything.delay(1, { signal: new AbortController().signal }), 1);
     assert.equal(typeof loadCounter().current, "number");
@@ -111,7 +111,7 @@ export function wrongCalls() {
   e.nothing();
   // @ts-expect-error: the tick payload has no 'x'
   e.addListener("tick", (tick) => tick.x);
-  // @ts-expect-error: an Int64 comes back as a bigint
-  const n: number = e.wide(1);
+  // @ts-expect-error: a UInt64 comes back as a bigint
+  const n: number = e.unsignedMax();
   return n;
 }

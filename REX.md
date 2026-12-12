@@ -423,6 +423,10 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
   record. This is the cheapest form, for callbacks made every frame.
 - Not expressible, each an error at the declaration: an optional closure, a closure inside a record, list or union,
   a returned closure, and a `SharedRef` in an async closure.
+- Pass data and its callback as separate parameters, for example
+  `fn start(&self, config: &Config, end: &rex::Closure<(), ()>);`. Put fields such as `port` in `Config`.
+  The member's closure parameter establishes where Rex lends or transfers the callback. Record codecs describe
+  reusable values that can also be returned, copied or nested, so they cannot express that handoff.
 
 ### 5.6 Buffers and platform objects
 
@@ -768,7 +772,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0203` | macro | borrowing: a parameter is borrowed (`&str`, `&[T]`, `&T`), anything else owned |
 | `REX0204` | macro | `i8`, `i16` or `u64` on a module with a Kotlin implementation |
 | `REX0205` | macro | `rex::Url` or `rex::Date` on a module with a Kotlin implementation |
-| `REX0206` | macro | a closure outside a member's parameter |
+| `REX0206` | macro, generator | a closure outside a borrowed member parameter. Keep accompanying data in a record and pass the closure separately |
 | `REX0207` | macro | a map whose keys are not strings |
 | `REX0209` | macro, generator | a nullable buffer on Android. Take `&rex::RexBuffer` or return `rex::RexBuffer`, with an explicit convention for absence |
 | `REX0210` | generator | a member JavaScript calls reaches a union JavaScript cannot tell the cases of apart |

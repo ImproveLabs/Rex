@@ -151,6 +151,10 @@ fn every_code_is_raised_at_the_declaration() {
         (codes::NO_KOTLIN_TYPE, module_error("    fn f(&self, u: rex::Url);")),
         (codes::CLOSURE_POSITION, module_error("    fn f(&self) -> rex::Closure<(), ()>;")),
         (codes::CLOSURE_POSITION, module_error("    fn f(&self, c: Option<&rex::Closure<(), ()>>);")),
+        (
+            codes::CLOSURE_POSITION,
+            error("#[derive(rex::Record)]\npub struct R { port: u16, end: rex::Closure<(), ()> }"),
+        ),
         (codes::MAP_KEY, module_error("    fn f(&self, m: &HashMap<i32, i32>);")),
         (codes::NO_KOTLIN_SLOT, module_error("    fn f(&self, b: Option<&rex::RexBuffer>);")),
         (

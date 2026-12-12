@@ -418,6 +418,10 @@ Kotlin and Swift code may pass a lambda. On Android the declaration's `&rex::Clo
 function. Its name includes the argument and result types and a signature fingerprint, so moving or adding
 a member leaves it usable in Kotlin implementations. Swift sees an inline closure type.
 
+Keep data in a record and pass its callback separately, as in
+`fn start(&self, config: &Config, end: &rex::Closure<(), ()>);`. The separate parameter preserves the
+callback's borrow, revocation and detach rules. A closure in a record is rejected with `REX0206`.
+
 ```rust
 fn map(&self, items: &[String], transform: &rex::Closure<(String,), String>) -> Vec<String>;
 async fn map_async(&self, text: &str, transform: &rex::AsyncClosure<(String,), String>) -> String;

@@ -250,6 +250,16 @@ pub fn shape(ty: &Type) -> Result<Shape> {
         "Url" if rex_path => Shape::Url,
         "Date" if rex_path => Shape::Date,
         "ActivityId" if rex_path => Shape::Activity,
+        "Closure" | "AsyncClosure" if rex_path => {
+            return Err(Diagnostic::new(
+                codes::CLOSURE_POSITION,
+                ty.span(),
+                "a record or union cannot own a Rex closure",
+            )
+            .help(format!(
+                "keep the data in the record and take a separate `&rex::{last_name}<Args, Result>` parameter"
+            )));
+        }
         "Option" => Shape::Optional(Box::new(shape(argument(0)?)?)),
         "Vec" => match shape(argument(0)?)? {
             Shape::Scalar("u8") => Shape::Data,

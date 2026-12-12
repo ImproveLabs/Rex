@@ -56,7 +56,7 @@ pub const ALL: &[(&str, &str)] = &[
     (BORROWING, "Parameters borrow (`&str`, `&[T]`, `&Record`); results and nested types are owned; never `&mut`."),
     (NO_KOTLIN_WIDTH, "`i8`, `i16` and `u64` have no Kotlin slot Rust can fill: use `i32` or `i64`."),
     (NO_KOTLIN_TYPE, "`rex::Url` and `rex::Date` have no Kotlin form: pass a string or milliseconds."),
-    (CLOSURE_POSITION, "A closure is a member's parameter only: never optional, nested, a result or a field."),
+    (CLOSURE_POSITION, "Pass a closure as a separate borrowed member parameter. Keep any accompanying data in a record."),
     (MAP_KEY, "A map's keys are strings."),
     (NO_KOTLIN_SLOT, "Android buffer slots require a non-null buffer. Write `&rex::RexBuffer` for a parameter or `rex::RexBuffer` for a result, and use an empty buffer for absence if the API reserves that value."),
     (JAVASCRIPT_UNION, "A member JavaScript calls reaches a union JavaScript cannot tell the cases of apart."),

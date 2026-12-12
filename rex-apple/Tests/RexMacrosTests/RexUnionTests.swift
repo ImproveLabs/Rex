@@ -77,12 +77,14 @@ struct RexUnionTests {
       public enum Bad {
         case pair(Int, Int)
         case callback(() -> Void)
+        case object(SharedRef<Item>)
       }
       """,
       specs: specs
     )
     #expect(rex.diagnostics.contains { $0.contains("@RexUnion case 'pair' carries 2 values without a label on each") }, "\(rex.diagnostics)")
     #expect(rex.diagnostics.contains { $0.contains("@RexUnion case 'callback' can't carry a closure") }, "\(rex.diagnostics)")
+    #expect(rex.diagnostics.contains { $0.contains("@RexUnion case 'object' can't carry a SharedRef") }, "\(rex.diagnostics)")
     // No conformance piles "does not conform" on top of the errors.
     #expect(!rex.source.contains("RexEncodable"))
   }

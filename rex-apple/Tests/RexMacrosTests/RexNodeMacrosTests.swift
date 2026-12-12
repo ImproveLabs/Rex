@@ -199,4 +199,22 @@ struct RexNodeMacrosTests {
     let new = expand(source, specs: rexNodeSpecs)
     #expect(new == old)
   }
+
+  @Test
+  func `a member passing a SharedRef says it can't run on Node, and an event carrying one is left out`() {
+    let new = expand(
+      """
+      @RexModule
+      public final class Store {
+        @Rex func make() -> SharedRef<Item> { SharedRef(Item()) }
+        @Event var onItem: (SharedRef<Item>) -> Void
+        @Event var changed: () -> Void
+      }
+      """,
+      specs: rexNodeSpecs
+    )
+    #expect(new.diagnostics.isEmpty, "\(new.diagnostics)")
+    #expect(new.source.contains("'make' takes or returns a closure, a RexBuffer or a SharedRef"), "\(new.source)")
+    #expect(new.source.contains("events: [.bare(\"changed\")]"), "\(new.source)")
+  }
 }

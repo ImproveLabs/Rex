@@ -355,6 +355,68 @@ struct RexModuleTests {
     #expect(untyped.contains { $0.hasPrefix("4:7 error @RexRecord 'Focus': the field 'focused' has no type annotation") }, "\(untyped)")
     #expect(untyped.contains { $0.contains("the field 'a' has no type annotation") }, "\(untyped)")
   }
+
+  @Test
+  func `A SharedRef crosses to Rust by itself: decoded through its box, which checks the class`() {
+    let rex = expand(
+      """
+      @RexModule
+      public final class Store {
+        @Rex func make() -> SharedRef<Item> { SharedRef(Item()) }
+        @Rex func name(of item: SharedRef<Item>?) -> String { "" }
+        @Rex func with(_ use: (SharedRef<Item>) throws -> Int) throws -> Int { 0 }
+        @Rex func from(_ make: () throws -> SharedRef<Item>?) throws {}
+        @Rex func later(_ item: SharedRef<Item>) async -> Int { 0 }
+        @Event var onItem: (SharedRef<Item>) -> Void
+      }
+      """,
+      specs: rexOnlySpecs
+    )
+    #expect(rex.diagnostics.isEmpty, "\(rex.diagnostics)")
+    #expect(rex.source.contains("make()->SharedRef<Item>[buffer]"), "\(rex.source)")
+    #expect(rex.source.contains("let a0: SharedRef<Item>? = (try _rexDecode(&reader) as _RexOptionalRef<Item>).value"), "\(rex.source)")
+    #expect(rex.source.contains("a0 = (try _rexDecode(&reader) as _RexRef<Item>).value"), "\(rex.source)")
+    #expect(rex.source.contains("return (try f0.call() as _RexOptionalRef<Item>).value"), "\(rex.source)")
+  }
+
+  @Test
+  func `A SharedRef anywhere it could go unread is an error`() {
+    let rex = expand(
+      """
+      @RexModule
+      public final class Store {
+        @Rex func all() -> [SharedRef<Item>] { [] }
+        @Rex func make() async -> SharedRef<Item> { SharedRef(Item()) }
+        @MainActor @Rex func first() -> SharedRef<Item>? { nil }
+        @Rex func each(_ use: @Sendable (SharedRef<Item>) async throws -> Int) async throws {}
+        @Rex var current: SharedRef<Item> { get async { SharedRef(Item()) } }
+        @Rex func keyed(_ items: [String: SharedRef<Item>]) {}
+        @Rex func fine(_ item: SharedRef<Item>) -> SharedRef<Item> { item }
+      }
+      """,
+      specs: rexOnlySpecs
+    )
+    let position = rex.diagnostics.filter { $0.contains("A SharedRef crosses to Rust only by itself") }
+    #expect(position.count == 6, "\(rex.diagnostics)")
+    for line in 3...8 {
+      #expect(position.contains { $0.hasPrefix("\(line):") }, "line \(line): \(position)")
+    }
+    #expect(rex.source.contains("fine(_:SharedRef<Item>)->SharedRef<Item>[buffer]"), "\(rex.source)")
+  }
+
+  @Test
+  func `A SharedRef field of a @RexRecord is an error naming the field`() {
+    let rex = expand(
+      """
+      @RexRecord
+      public struct Entry {
+        var item: SharedRef<Item>? = nil
+      }
+      """,
+      specs: rexOnlySpecs
+    )
+    #expect(rex.diagnostics.contains { $0.contains("@RexRecord 'Entry': the field 'item'") }, "\(rex.diagnostics)")
+  }
 }
 
 @Suite("Superset of @ExpoModule")

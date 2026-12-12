@@ -252,32 +252,65 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Adder_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct AdderInner {
-        module: rex::apple::Module,
-    }
-
     impl Adder {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Adder;add(a:Int32,b:Int32)->Int32[direct]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Adder>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Adder_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Adder { inner: AdderInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Adder_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct AdderInner {
+            module: rex::apple::Module,
+        }
+
+        impl Adder {
+            pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Adder>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Adder_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Adder { inner: AdderInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Adder` as a test implements it (`Adder::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait AdderMock: Send + Sync + 'static {
+            fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+                Err(rex::mock::not_mocked(Adder::NAME, "add"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct AdderInner {
+            mock: rex::mock::Slot<dyn AdderMock>,
+        }
+
+        impl Adder {
+            /// The module, which answers with the mock a test installed (`Adder::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+                static MODULE: std::sync::OnceLock<Adder> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
+            pub fn mock(mock: impl AdderMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -286,8 +319,14 @@ rex::on_apple! {
     impl Adder {
         /// `add`.
         pub fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i32, i32) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance(), a, b));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i32, i32) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance(), a, b));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "add")?;
+                return mock.add(a, b);
+            }
         }
     }
 }
@@ -312,32 +351,65 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_BuildInfo_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct BuildInfoInner {
-        module: rex::apple::Module,
-    }
-
     impl BuildInfo {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;BuildInfo;get swiftLanguageMode()->Int32[direct]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<BuildInfo>> {
-            static MODULE: std::sync::OnceLock<rex::Result<BuildInfo>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_BuildInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| BuildInfo { inner: BuildInfoInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_BuildInfo_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct BuildInfoInner {
+            module: rex::apple::Module,
+        }
+
+        impl BuildInfo {
+            pub fn try_get() -> rex::Result<rex::Bound<BuildInfo>> {
+                static MODULE: std::sync::OnceLock<rex::Result<BuildInfo>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_BuildInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| BuildInfo { inner: BuildInfoInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `BuildInfo` as a test implements it (`BuildInfo::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait BuildInfoMock: Send + Sync + 'static {
+            fn swift_language_mode(&self) -> rex::Result<i32> {
+                Err(rex::mock::not_mocked(BuildInfo::NAME, "swiftLanguageMode"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct BuildInfoInner {
+            mock: rex::mock::Slot<dyn BuildInfoMock>,
+        }
+
+        impl BuildInfo {
+            /// The module, which answers with the mock a test installed (`BuildInfo::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<BuildInfo>> {
+                static MODULE: std::sync::OnceLock<BuildInfo> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| BuildInfo { inner: BuildInfoInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `BuildInfo` in this process, in place of the one before.
+            pub fn mock(mock: impl BuildInfoMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -346,8 +418,13 @@ rex::on_apple! {
     impl BuildInfo {
         /// Property `swiftLanguageMode`.
         pub fn swift_language_mode(&self) -> rex::Result<i32> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "swiftLanguageMode")?.swift_language_mode();
+            }
         }
     }
 }
@@ -372,32 +449,89 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Callbacks_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct CallbacksInner {
-        module: rex::apple::Module,
-    }
-
     impl Callbacks {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Callbacks;map(_:[String],with:(String) throws->String) throws->[String][buffer];adjust(_:ClipItem,with:(ClipItem,Int) throws->ClipItem) throws->ClipItem[buffer];count(to:Int,report:(Int)->())->()[buffer];store(_:(String) throws->String)->()[buffer];callStored(_:String) throws->String[buffer];releaseStored()->()[direct];iterate(_:Int,from:Int,step:(Int) throws->Int) throws->Int[buffer];mapAsync(_:String,with:(String) async throws->String) async throws->String[async];twice(_:Int)->Int[direct];layout record ClipItem{text:String,tags:[String],pinned:Bool,score:Double?}";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Callbacks>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Callbacks>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Callbacks_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Callbacks { inner: CallbacksInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Callbacks_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct CallbacksInner {
+            module: rex::apple::Module,
+        }
+
+        impl Callbacks {
+            pub fn try_get() -> rex::Result<rex::Bound<Callbacks>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Callbacks>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Callbacks_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Callbacks { inner: CallbacksInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Callbacks` as a test implements it (`Callbacks::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait CallbacksMock: Send + Sync + 'static {
+            fn map(&self, items: &[String], transform: &rex::Closure<(String,), String>) -> rex::Result<Vec<String>> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "map"))
+            }
+            fn adjust(&self, item: &ClipItem, change: &rex::Closure<(ClipItem, i64), ClipItem>) -> rex::Result<ClipItem> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "adjust"))
+            }
+            fn count(&self, limit: i64, report: &rex::Closure<(i64,), ()>) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "count"))
+            }
+            fn store(&self, transform: &rex::Closure<(String,), String>) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "store"))
+            }
+            fn call_stored(&self, text: &str) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "callStored"))
+            }
+            fn release_stored(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "releaseStored"))
+            }
+            fn iterate(&self, times: i64, start: i64, step: &rex::Closure<(i64,), i64>) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "iterate"))
+            }
+            fn map_async(&self, text: &str, transform: &rex::AsyncClosure<(String,), String>) -> rex::AsyncCall<String> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Callbacks::NAME, "mapAsync")))
+            }
+            fn twice(&self, value: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Callbacks::NAME, "twice"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct CallbacksInner {
+            mock: rex::mock::Slot<dyn CallbacksMock>,
+        }
+
+        impl Callbacks {
+            /// The module, which answers with the mock a test installed (`Callbacks::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Callbacks>> {
+                static MODULE: std::sync::OnceLock<Callbacks> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Callbacks { inner: CallbacksInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Callbacks` in this process, in place of the one before.
+            pub fn mock(mock: impl CallbacksMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -406,69 +540,125 @@ rex::on_apple! {
     impl Callbacks {
         /// `map`.
         pub fn map(&self, items: &[String], transform: &rex::Closure<(String,), String>) -> rex::Result<Vec<String>> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&items, &mut arguments);
-            rex::Encode::encode(&transform, &mut arguments);
-            return self.inner.module.call(0, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&items, &mut arguments);
+                rex::Encode::encode(&transform, &mut arguments);
+                return self.inner.module.call(0, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "map")?;
+                return mock.map(items, transform);
+            }
         }
 
         /// `adjust`.
         pub fn adjust(&self, item: &ClipItem, change: &rex::Closure<(ClipItem, i64), ClipItem>) -> rex::Result<ClipItem> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&item, &mut arguments);
-            rex::Encode::encode(&change, &mut arguments);
-            return self.inner.module.call(1, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&item, &mut arguments);
+                rex::Encode::encode(&change, &mut arguments);
+                return self.inner.module.call(1, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "adjust")?;
+                return mock.adjust(item, change);
+            }
         }
 
         /// `count`.
         pub fn count(&self, limit: i64, report: &rex::Closure<(i64,), ()>) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&limit, &mut arguments);
-            rex::Encode::encode(&report, &mut arguments);
-            return self.inner.module.call(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&limit, &mut arguments);
+                rex::Encode::encode(&report, &mut arguments);
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "count")?;
+                return mock.count(limit, report);
+            }
         }
 
         /// `store`.
         pub fn store(&self, transform: &rex::Closure<(String,), String>) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&transform, &mut arguments);
-            return self.inner.module.call(3, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&transform, &mut arguments);
+                return self.inner.module.call(3, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "store")?;
+                return mock.store(transform);
+            }
         }
 
         /// `callStored`.
         pub fn call_stored(&self, text: &str) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            return self.inner.module.call(4, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                return self.inner.module.call(4, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "callStored")?;
+                return mock.call_stored(text);
+            }
         }
 
         /// `releaseStored`.
         pub fn release_stored(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "releaseStored")?;
+                return mock.release_stored();
+            }
         }
 
         /// `iterate`.
         pub fn iterate(&self, times: i64, start: i64, step: &rex::Closure<(i64,), i64>) -> rex::Result<i64> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&times, &mut arguments);
-            rex::Encode::encode(&start, &mut arguments);
-            rex::Encode::encode(&step, &mut arguments);
-            return self.inner.module.call(6, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&times, &mut arguments);
+                rex::Encode::encode(&start, &mut arguments);
+                rex::Encode::encode(&step, &mut arguments);
+                return self.inner.module.call(6, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "iterate")?;
+                return mock.iterate(times, start, step);
+            }
         }
 
         /// `mapAsync` (async: the call starts now; dropping the future cancels it).
         pub fn map_async(&self, text: &str, transform: &rex::AsyncClosure<(String,), String>) -> rex::AsyncCall<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            rex::Encode::encode(&transform, &mut arguments);
-            return self.inner.module.call_async(7, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                rex::Encode::encode(&transform, &mut arguments);
+                return self.inner.module.call_async(7, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "mapAsync") {
+                    Ok(mock) => mock.map_async(text, transform),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `twice`.
         pub fn twice(&self, value: i64) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(8)) };
-            return Ok(thunk(self.inner.module.instance(), value));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(8)) };
+                return Ok(thunk(self.inner.module.instance(), value));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "twice")?;
+                return mock.twice(value);
+            }
         }
     }
 }
@@ -494,32 +684,131 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Clipboard_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct ClipboardInner {
-        module: rex::apple::Module,
-    }
-
     impl Clipboard {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Clipboard;add(a:Int,b:Int)->Int[direct];scale(_:Double,by:Float)->Double[direct];read()->String?[buffer];write(text:String)->()[buffer];echo(_:String)->String[buffer];roundTrip(item:ClipItem)->ClipItem[buffer];noop()->()[direct];store(item:ClipItem)->Int[buffer];items(matching:String?)->[ClipItem][buffer];format(of:String)->ClipFormat[buffer];mustRead() throws->String[buffer];pick(delayMs:Int) async throws->String[async];clear() async->()[async];get ready()->Bool[direct];get changeCount()->Int[direct];get cancellations()->Int[direct];get hooks()->[String][buffer];simulateJavaScriptListener(event:String,listening:Bool)->()[buffer];clearAndNotify()->()[direct];event changed(ClipboardChange);event cleared();layout enum ClipFormat:String{plain|rich-text};layout record ClipItem{text:String,tags:[String],pinned:Bool,score:Double?};layout record ClipboardChange{text:String,count:Int}";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Clipboard>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Clipboard_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Clipboard { inner: ClipboardInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Clipboard_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct ClipboardInner {
+            module: rex::apple::Module,
+        }
+
+        impl Clipboard {
+            pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Clipboard>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Clipboard_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Clipboard { inner: ClipboardInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Clipboard` as a test implements it (`Clipboard::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait ClipboardMock: Send + Sync + 'static {
+            fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "add"))
+            }
+            fn scale(&self, value: f64, factor: f32) -> rex::Result<f64> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "scale"))
+            }
+            fn read(&self) -> rex::Result<Option<String>> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "read"))
+            }
+            fn write(&self, text: &str) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "write"))
+            }
+            fn echo(&self, text: &str) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "echo"))
+            }
+            fn round_trip(&self, item: &ClipItem) -> rex::Result<ClipItem> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "roundTrip"))
+            }
+            fn noop(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "noop"))
+            }
+            fn store(&self, item: &ClipItem) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "store"))
+            }
+            fn items(&self, tag: Option<&str>) -> rex::Result<Vec<ClipItem>> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "items"))
+            }
+            fn format(&self, text: &str) -> rex::Result<ClipFormat> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "format"))
+            }
+            fn must_read(&self) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "mustRead"))
+            }
+            fn pick(&self, delay_ms: i64) -> rex::AsyncCall<String> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Clipboard::NAME, "pick")))
+            }
+            fn clear(&self) -> rex::AsyncCall<()> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Clipboard::NAME, "clear")))
+            }
+            fn simulate_java_script_listener(&self, event: &str, listening: bool) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "simulateJavaScriptListener"))
+            }
+            fn clear_and_notify(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "clearAndNotify"))
+            }
+            fn ready(&self) -> rex::Result<bool> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "ready"))
+            }
+            fn change_count(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "changeCount"))
+            }
+            fn cancellations(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "cancellations"))
+            }
+            fn hooks(&self) -> rex::Result<Vec<String>> {
+                Err(rex::mock::not_mocked(Clipboard::NAME, "hooks"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct ClipboardInner {
+            mock: rex::mock::Slot<dyn ClipboardMock>,
+            event_changed: rex::mock::Listeners<ClipboardChange>,
+            event_cleared: rex::mock::Listeners<()>,
+        }
+
+        impl Clipboard {
+            /// The module, which answers with the mock a test installed (`Clipboard::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
+                static MODULE: std::sync::OnceLock<Clipboard> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new(), event_changed: rex::mock::Listeners::new(), event_cleared: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Clipboard` in this process, in place of the one before.
+            pub fn mock(mock: impl ClipboardMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `changed` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_changed(&self, payload: ClipboardChange) {
+                self.inner.event_changed.emit(payload);
+            }
+
+            /// Sends `cleared` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_cleared(&self) {
+                self.inner.event_cleared.emit(());
+            }
         }
     }
 }
@@ -528,137 +817,261 @@ rex::on_apple! {
     impl Clipboard {
         /// `add`.
         pub fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance(), a, b));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance(), a, b));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "add")?;
+                return mock.add(a, b);
+            }
         }
 
         /// `scale`.
         pub fn scale(&self, value: f64, factor: f32) -> rex::Result<f64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, f64, f32) -> f64 = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
-            return Ok(thunk(self.inner.module.instance(), value, factor));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, f64, f32) -> f64 = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
+                return Ok(thunk(self.inner.module.instance(), value, factor));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "scale")?;
+                return mock.scale(value, factor);
+            }
         }
 
         /// `read`.
         pub fn read(&self) -> rex::Result<Option<String>> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "read")?;
+                return mock.read();
+            }
         }
 
         /// `write`.
         pub fn write(&self, text: &str) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            return self.inner.module.call(3, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                return self.inner.module.call(3, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "write")?;
+                return mock.write(text);
+            }
         }
 
         /// `echo`.
         pub fn echo(&self, text: &str) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            return self.inner.module.call(4, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                return self.inner.module.call(4, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "echo")?;
+                return mock.echo(text);
+            }
         }
 
         /// `roundTrip`.
         pub fn round_trip(&self, item: &ClipItem) -> rex::Result<ClipItem> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&item, &mut arguments);
-            return self.inner.module.call(5, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&item, &mut arguments);
+                return self.inner.module.call(5, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "roundTrip")?;
+                return mock.round_trip(item);
+            }
         }
 
         /// `noop`.
         pub fn noop(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(6)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(6)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "noop")?;
+                return mock.noop();
+            }
         }
 
         /// `store`.
         pub fn store(&self, item: &ClipItem) -> rex::Result<i64> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&item, &mut arguments);
-            return self.inner.module.call(7, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&item, &mut arguments);
+                return self.inner.module.call(7, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "store")?;
+                return mock.store(item);
+            }
         }
 
         /// `items`.
         pub fn items(&self, tag: Option<&str>) -> rex::Result<Vec<ClipItem>> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&tag, &mut arguments);
-            return self.inner.module.call(8, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&tag, &mut arguments);
+                return self.inner.module.call(8, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "items")?;
+                return mock.items(tag);
+            }
         }
 
         /// `format`.
         pub fn format(&self, text: &str) -> rex::Result<ClipFormat> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            return self.inner.module.call(9, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                return self.inner.module.call(9, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "format")?;
+                return mock.format(text);
+            }
         }
 
         /// `mustRead`.
         pub fn must_read(&self) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(10, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(10, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "mustRead")?;
+                return mock.must_read();
+            }
         }
 
         /// `pick` (async: the call starts now; dropping the future cancels it).
         pub fn pick(&self, delay_ms: i64) -> rex::AsyncCall<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&delay_ms, &mut arguments);
-            return self.inner.module.call_async(11, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&delay_ms, &mut arguments);
+                return self.inner.module.call_async(11, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "pick") {
+                    Ok(mock) => mock.pick(delay_ms),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `clear` (async: the call starts now; dropping the future cancels it).
         pub fn clear(&self) -> rex::AsyncCall<()> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call_async(12, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_async(12, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "clear") {
+                    Ok(mock) => mock.clear(),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `simulateJavaScriptListener`.
         pub fn simulate_java_script_listener(&self, event: &str, listening: bool) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&event, &mut arguments);
-            rex::Encode::encode(&listening, &mut arguments);
-            return self.inner.module.call(17, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&event, &mut arguments);
+                rex::Encode::encode(&listening, &mut arguments);
+                return self.inner.module.call(17, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "simulateJavaScriptListener")?;
+                return mock.simulate_java_script_listener(event, listening);
+            }
         }
 
         /// `clearAndNotify`.
         pub fn clear_and_notify(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(18)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(18)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "clearAndNotify")?;
+                return mock.clear_and_notify();
+            }
         }
 
         /// Property `ready`.
         pub fn ready(&self) -> rex::Result<bool> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> bool = unsafe { std::mem::transmute(self.inner.module.entry(13)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> bool = unsafe { std::mem::transmute(self.inner.module.entry(13)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "ready")?.ready();
+            }
         }
 
         /// Property `changeCount`.
         pub fn change_count(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(14)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(14)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "changeCount")?.change_count();
+            }
         }
 
         /// Property `cancellations`.
         pub fn cancellations(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(15)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(15)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "cancellations")?.cancellations();
+            }
         }
 
         /// Property `hooks`.
         pub fn hooks(&self) -> rex::Result<Vec<String>> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(16, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(16, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "hooks")?.hooks();
+            }
         }
 
         /// Event `changed`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_changed<F: Fn(rex::Result<ClipboardChange>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return Ok(self.inner.module.subscribe::<ClipboardChange, F>("changed", handler));
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<ClipboardChange, F>("changed", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_changed.subscribe(handler));
+            }
         }
 
         /// Event `cleared`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_cleared<F: Fn(rex::Result<()>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return Ok(self.inner.module.subscribe::<(), F>("cleared", handler));
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<(), F>("cleared", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_cleared.subscribe(handler));
+            }
         }
     }
 }
@@ -683,32 +1096,83 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_MainThread_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct MainThreadInner {
-        module: rex::apple::Module,
-    }
-
     impl MainThread {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;MainThread;@MainActor isMainThread() async->Bool[async];@MainActor setTitle(_:String) async->String[async];@MainActor currentTitle() async->String[async];@MainActor titleLength() async throws->Int[async];@MainActor peekTitle()->String[buffer];occupyCooperativePool()->Int[direct];releaseCooperativePool(_:Int)->()[direct]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<MainThread>> {
-            static MODULE: std::sync::OnceLock<rex::Result<MainThread>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_MainThread_vtable(), Self::NAME, Self::SIGNATURE).map(|module| MainThread { inner: MainThreadInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_MainThread_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct MainThreadInner {
+            module: rex::apple::Module,
+        }
+
+        impl MainThread {
+            pub fn try_get() -> rex::Result<rex::Bound<MainThread>> {
+                static MODULE: std::sync::OnceLock<rex::Result<MainThread>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_MainThread_vtable(), Self::NAME, Self::SIGNATURE).map(|module| MainThread { inner: MainThreadInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `MainThread` as a test implements it (`MainThread::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait MainThreadMock: Send + Sync + 'static {
+            fn is_main_thread(&self) -> rex::AsyncCall<bool> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(MainThread::NAME, "isMainThread")))
+            }
+            fn set_title(&self, title: &str) -> rex::AsyncCall<String> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(MainThread::NAME, "setTitle")))
+            }
+            fn current_title(&self) -> rex::AsyncCall<String> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(MainThread::NAME, "currentTitle")))
+            }
+            fn title_length(&self) -> rex::AsyncCall<i64> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(MainThread::NAME, "titleLength")))
+            }
+            fn peek_title(&self) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(MainThread::NAME, "peekTitle"))
+            }
+            fn occupy_cooperative_pool(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(MainThread::NAME, "occupyCooperativePool"))
+            }
+            fn release_cooperative_pool(&self, blocked: i64) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(MainThread::NAME, "releaseCooperativePool"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct MainThreadInner {
+            mock: rex::mock::Slot<dyn MainThreadMock>,
+        }
+
+        impl MainThread {
+            /// The module, which answers with the mock a test installed (`MainThread::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<MainThread>> {
+                static MODULE: std::sync::OnceLock<MainThread> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| MainThread { inner: MainThreadInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `MainThread` in this process, in place of the one before.
+            pub fn mock(mock: impl MainThreadMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -720,8 +1184,16 @@ rex::on_apple! {
         /// On Apple platforms it is isolated to `@MainActor`: the call hops to the actor, so it completes only while the
         /// actor's executor runs (for `MainActor`, the main thread's run loop). Don't block that thread waiting for it.
         pub fn is_main_thread(&self) -> rex::AsyncCall<bool> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call_async(0, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_async(0, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "isMainThread") {
+                    Ok(mock) => mock.is_main_thread(),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `setTitle` (async: the call starts now; dropping the future cancels it).
@@ -729,9 +1201,17 @@ rex::on_apple! {
         /// On Apple platforms it is isolated to `@MainActor`: the call hops to the actor, so it completes only while the
         /// actor's executor runs (for `MainActor`, the main thread's run loop). Don't block that thread waiting for it.
         pub fn set_title(&self, title: &str) -> rex::AsyncCall<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&title, &mut arguments);
-            return self.inner.module.call_async(1, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&title, &mut arguments);
+                return self.inner.module.call_async(1, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "setTitle") {
+                    Ok(mock) => mock.set_title(title),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `currentTitle` (async: the call starts now; dropping the future cancels it).
@@ -739,8 +1219,16 @@ rex::on_apple! {
         /// On Apple platforms it is isolated to `@MainActor`: the call hops to the actor, so it completes only while the
         /// actor's executor runs (for `MainActor`, the main thread's run loop). Don't block that thread waiting for it.
         pub fn current_title(&self) -> rex::AsyncCall<String> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call_async(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_async(2, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "currentTitle") {
+                    Ok(mock) => mock.current_title(),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `titleLength` (async: the call starts now; dropping the future cancels it).
@@ -748,33 +1236,63 @@ rex::on_apple! {
         /// On Apple platforms it is isolated to `@MainActor`: the call hops to the actor, so it completes only while the
         /// actor's executor runs (for `MainActor`, the main thread's run loop). Don't block that thread waiting for it.
         pub fn title_length(&self) -> rex::AsyncCall<i64> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call_async(3, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_async(3, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "titleLength") {
+                    Ok(mock) => mock.title_length(),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `peekTitle`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it
         /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.
         pub fn peek_title(&self) -> rex::AsyncCall<String> {
-            let mut arguments = rex::Writer::new();
-            self.inner.module.call_on_main(4, &arguments)
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_on_main(4, &arguments);
+            }
+            rex::apple_mock! {
+                return rex::AsyncCall::ready((|| self.inner.mock.get(Self::NAME, "peekTitle")?.peek_title())());
+            }
         }
 
         /// `peekTitle` in place, on this thread: only on the main thread, else `ERR_REX_NOT_MAIN_THREAD` naming it.
         pub fn peek_title_now(&self) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            self.inner.module.call(4, &arguments)
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(4, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "peekTitle")?.peek_title();
+            }
         }
 
         /// `occupyCooperativePool`.
         pub fn occupy_cooperative_pool(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "occupyCooperativePool")?;
+                return mock.occupy_cooperative_pool();
+            }
         }
 
         /// `releaseCooperativePool`.
         pub fn release_cooperative_pool(&self, blocked: i64) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64) = unsafe { std::mem::transmute(self.inner.module.entry(6)) };
-            return Ok(thunk(self.inner.module.instance(), blocked));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64) = unsafe { std::mem::transmute(self.inner.module.entry(6)) };
+                return Ok(thunk(self.inner.module.instance(), blocked));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "releaseCooperativePool")?;
+                return mock.release_cooperative_pool(blocked);
+            }
         }
     }
 }
@@ -799,32 +1317,143 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_RexBuffers_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct RexBuffersInner {
-        module: rex::apple::Module,
-    }
-
     impl RexBuffers {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;RexBuffers;frame() throws->RexBuffer[buffer];exchange(_:Int32)->()[direct];resetChecks()->()[direct];checked()->Int[direct];errors()->Int[direct];firstError()->String[buffer];swiftDriven(_:Int,from:Int,step:UInt64,context:UInt64,snapshot:Bool)->Int[direct];noCall(_:RexBuffer,frames:Int,from:Int) throws->Int[buffer];touch(_:RexBuffer,offset:Int,value:UInt8) throws->RexBuffer[buffer];sum(_:RexBuffer,stride:Int) throws->Int[buffer];lastAddress()->Int[direct];echo(_:RexBuffer) throws->RexBuffer[buffer];echoBytes(_:Data)->Data[buffer];take(_:RexBuffer) throws->()[buffer];nop(_:Int32)->()[direct];sumLater(_:RexBuffer) async throws->Int[async];exchangeBytes(_:Data,tick:Int32)->Data[buffer];closeFrame()->()[direct];freshFrame()->RexBuffer[buffer];forgetFrame()->()[direct];frameReleased()->Bool[direct];liveBlocks()->Int[direct];viewStatus(_:RexBuffer) throws->String[buffer];staleView(_:RexBuffer) throws->String[buffer];wristView(_:RexBuffer) throws->String[buffer];phaseChecks(step:UInt64,context:UInt64)->String[buffer];benchSwift(_:Int)->String[buffer]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<RexBuffers>> {
-            static MODULE: std::sync::OnceLock<rex::Result<RexBuffers>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_RexBuffers_vtable(), Self::NAME, Self::SIGNATURE).map(|module| RexBuffers { inner: RexBuffersInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_RexBuffers_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct RexBuffersInner {
+            module: rex::apple::Module,
+        }
+
+        impl RexBuffers {
+            pub fn try_get() -> rex::Result<rex::Bound<RexBuffers>> {
+                static MODULE: std::sync::OnceLock<rex::Result<RexBuffers>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_RexBuffers_vtable(), Self::NAME, Self::SIGNATURE).map(|module| RexBuffers { inner: RexBuffersInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `RexBuffers` as a test implements it (`RexBuffers::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait RexBuffersMock: Send + Sync + 'static {
+            fn frame(&self) -> rex::Result<rex::RexBuffer> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "frame"))
+            }
+            fn exchange(&self, tick: i32) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "exchange"))
+            }
+            fn reset_checks(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "resetChecks"))
+            }
+            fn checked(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "checked"))
+            }
+            fn errors(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "errors"))
+            }
+            fn first_error(&self) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "firstError"))
+            }
+            fn swift_driven(&self, frames: i64, start: i64, step: u64, context: u64, snapshot: bool) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "swiftDriven"))
+            }
+            fn no_call(&self, buffer: &rex::RexBuffer, frames: i64, start: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "noCall"))
+            }
+            fn touch(&self, buffer: &rex::RexBuffer, offset: i64, value: u8) -> rex::Result<rex::RexBuffer> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "touch"))
+            }
+            fn sum(&self, buffer: &rex::RexBuffer, stride: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "sum"))
+            }
+            fn last_address(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "lastAddress"))
+            }
+            fn echo(&self, buffer: &rex::RexBuffer) -> rex::Result<rex::RexBuffer> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "echo"))
+            }
+            fn echo_bytes(&self, data: &[u8]) -> rex::Result<Vec<u8>> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "echoBytes"))
+            }
+            fn take(&self, buffer: &rex::RexBuffer) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "take"))
+            }
+            fn nop(&self, value: i32) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "nop"))
+            }
+            fn sum_later(&self, buffer: &rex::RexBuffer) -> rex::AsyncCall<i64> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexBuffers::NAME, "sumLater")))
+            }
+            fn exchange_bytes(&self, commands: &[u8], tick: i32) -> rex::Result<Vec<u8>> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "exchangeBytes"))
+            }
+            fn close_frame(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "closeFrame"))
+            }
+            fn fresh_frame(&self) -> rex::Result<rex::RexBuffer> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "freshFrame"))
+            }
+            fn forget_frame(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "forgetFrame"))
+            }
+            fn frame_released(&self) -> rex::Result<bool> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "frameReleased"))
+            }
+            fn live_blocks(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "liveBlocks"))
+            }
+            fn view_status(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "viewStatus"))
+            }
+            fn stale_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "staleView"))
+            }
+            fn wrist_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "wristView"))
+            }
+            fn phase_checks(&self, step: u64, context: u64) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "phaseChecks"))
+            }
+            fn bench_swift(&self, n: i64) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(RexBuffers::NAME, "benchSwift"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct RexBuffersInner {
+            mock: rex::mock::Slot<dyn RexBuffersMock>,
+        }
+
+        impl RexBuffers {
+            /// The module, which answers with the mock a test installed (`RexBuffers::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<RexBuffers>> {
+                static MODULE: std::sync::OnceLock<RexBuffers> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| RexBuffers { inner: RexBuffersInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `RexBuffers` in this process, in place of the one before.
+            pub fn mock(mock: impl RexBuffersMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -833,184 +1462,348 @@ rex::on_apple! {
     impl RexBuffers {
         /// `frame`.
         pub fn frame(&self) -> rex::Result<rex::RexBuffer> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(0, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(0, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "frame")?;
+                return mock.frame();
+            }
         }
 
         /// `exchange`.
         pub fn exchange(&self, tick: i32) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i32) = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
-            return Ok(thunk(self.inner.module.instance(), tick));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i32) = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
+                return Ok(thunk(self.inner.module.instance(), tick));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "exchange")?;
+                return mock.exchange(tick);
+            }
         }
 
         /// `resetChecks`.
         pub fn reset_checks(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(2)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(2)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "resetChecks")?;
+                return mock.reset_checks();
+            }
         }
 
         /// `checked`.
         pub fn checked(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(3)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(3)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "checked")?;
+                return mock.checked();
+            }
         }
 
         /// `errors`.
         pub fn errors(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(4)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(4)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "errors")?;
+                return mock.errors();
+            }
         }
 
         /// `firstError`.
         pub fn first_error(&self) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(5, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(5, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "firstError")?;
+                return mock.first_error();
+            }
         }
 
         /// `swiftDriven`.
         pub fn swift_driven(&self, frames: i64, start: i64, step: u64, context: u64, snapshot: bool) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64, u64, u64, bool) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(6)) };
-            return Ok(thunk(self.inner.module.instance(), frames, start, step, context, snapshot));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64, u64, u64, bool) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(6)) };
+                return Ok(thunk(self.inner.module.instance(), frames, start, step, context, snapshot));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "swiftDriven")?;
+                return mock.swift_driven(frames, start, step, context, snapshot);
+            }
         }
 
         /// `noCall`.
         pub fn no_call(&self, buffer: &rex::RexBuffer, frames: i64, start: i64) -> rex::Result<i64> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            rex::Encode::encode(&frames, &mut arguments);
-            rex::Encode::encode(&start, &mut arguments);
-            return self.inner.module.call(7, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                rex::Encode::encode(&frames, &mut arguments);
+                rex::Encode::encode(&start, &mut arguments);
+                return self.inner.module.call(7, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "noCall")?;
+                return mock.no_call(buffer, frames, start);
+            }
         }
 
         /// `touch`.
         pub fn touch(&self, buffer: &rex::RexBuffer, offset: i64, value: u8) -> rex::Result<rex::RexBuffer> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            rex::Encode::encode(&offset, &mut arguments);
-            rex::Encode::encode(&value, &mut arguments);
-            return self.inner.module.call(8, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                rex::Encode::encode(&offset, &mut arguments);
+                rex::Encode::encode(&value, &mut arguments);
+                return self.inner.module.call(8, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "touch")?;
+                return mock.touch(buffer, offset, value);
+            }
         }
 
         /// `sum`.
         pub fn sum(&self, buffer: &rex::RexBuffer, stride: i64) -> rex::Result<i64> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            rex::Encode::encode(&stride, &mut arguments);
-            return self.inner.module.call(9, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                rex::Encode::encode(&stride, &mut arguments);
+                return self.inner.module.call(9, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "sum")?;
+                return mock.sum(buffer, stride);
+            }
         }
 
         /// `lastAddress`.
         pub fn last_address(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(10)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(10)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "lastAddress")?;
+                return mock.last_address();
+            }
         }
 
         /// `echo`.
         pub fn echo(&self, buffer: &rex::RexBuffer) -> rex::Result<rex::RexBuffer> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            return self.inner.module.call(11, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                return self.inner.module.call(11, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "echo")?;
+                return mock.echo(buffer);
+            }
         }
 
         /// `echoBytes`.
         pub fn echo_bytes(&self, data: &[u8]) -> rex::Result<Vec<u8>> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&data, &mut arguments);
-            return self.inner.module.call(12, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&data, &mut arguments);
+                return self.inner.module.call(12, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "echoBytes")?;
+                return mock.echo_bytes(data);
+            }
         }
 
         /// `take`.
         pub fn take(&self, buffer: &rex::RexBuffer) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            return self.inner.module.call(13, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                return self.inner.module.call(13, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "take")?;
+                return mock.take(buffer);
+            }
         }
 
         /// `nop`.
         pub fn nop(&self, value: i32) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i32) = unsafe { std::mem::transmute(self.inner.module.entry(14)) };
-            return Ok(thunk(self.inner.module.instance(), value));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i32) = unsafe { std::mem::transmute(self.inner.module.entry(14)) };
+                return Ok(thunk(self.inner.module.instance(), value));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "nop")?;
+                return mock.nop(value);
+            }
         }
 
         /// `sumLater` (async: the call starts now; dropping the future cancels it).
         pub fn sum_later(&self, buffer: &rex::RexBuffer) -> rex::AsyncCall<i64> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            return self.inner.module.call_async(15, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                return self.inner.module.call_async(15, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "sumLater") {
+                    Ok(mock) => mock.sum_later(buffer),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `exchangeBytes`.
         pub fn exchange_bytes(&self, commands: &[u8], tick: i32) -> rex::Result<Vec<u8>> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&commands, &mut arguments);
-            rex::Encode::encode(&tick, &mut arguments);
-            return self.inner.module.call(16, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&commands, &mut arguments);
+                rex::Encode::encode(&tick, &mut arguments);
+                return self.inner.module.call(16, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "exchangeBytes")?;
+                return mock.exchange_bytes(commands, tick);
+            }
         }
 
         /// `closeFrame`.
         pub fn close_frame(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(17)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(17)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "closeFrame")?;
+                return mock.close_frame();
+            }
         }
 
         /// `freshFrame`.
         pub fn fresh_frame(&self) -> rex::Result<rex::RexBuffer> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(18, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(18, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "freshFrame")?;
+                return mock.fresh_frame();
+            }
         }
 
         /// `forgetFrame`.
         pub fn forget_frame(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(19)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(19)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "forgetFrame")?;
+                return mock.forget_frame();
+            }
         }
 
         /// `frameReleased`.
         pub fn frame_released(&self) -> rex::Result<bool> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> bool = unsafe { std::mem::transmute(self.inner.module.entry(20)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> bool = unsafe { std::mem::transmute(self.inner.module.entry(20)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "frameReleased")?;
+                return mock.frame_released();
+            }
         }
 
         /// `liveBlocks`.
         pub fn live_blocks(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(21)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(21)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "liveBlocks")?;
+                return mock.live_blocks();
+            }
         }
 
         /// `viewStatus`.
         pub fn view_status(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            return self.inner.module.call(22, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                return self.inner.module.call(22, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "viewStatus")?;
+                return mock.view_status(buffer);
+            }
         }
 
         /// `staleView`.
         pub fn stale_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            return self.inner.module.call(23, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                return self.inner.module.call(23, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "staleView")?;
+                return mock.stale_view(buffer);
+            }
         }
 
         /// `wristView`.
         pub fn wrist_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&buffer, &mut arguments);
-            return self.inner.module.call(24, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&buffer, &mut arguments);
+                return self.inner.module.call(24, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "wristView")?;
+                return mock.wrist_view(buffer);
+            }
         }
 
         /// `phaseChecks`.
         pub fn phase_checks(&self, step: u64, context: u64) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&step, &mut arguments);
-            rex::Encode::encode(&context, &mut arguments);
-            return self.inner.module.call(25, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&step, &mut arguments);
+                rex::Encode::encode(&context, &mut arguments);
+                return self.inner.module.call(25, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "phaseChecks")?;
+                return mock.phase_checks(step, context);
+            }
         }
 
         /// `benchSwift`.
         pub fn bench_swift(&self, n: i64) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&n, &mut arguments);
-            return self.inner.module.call(26, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&n, &mut arguments);
+                return self.inner.module.call(26, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "benchSwift")?;
+                return mock.bench_swift(n);
+            }
         }
     }
 }
@@ -1035,32 +1828,89 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Shapes_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct ShapesInner {
-        module: rex::apple::Module,
-    }
-
     impl Shapes {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Shapes;describe(_:Shape)->String[buffer];roundTrip(_:Shape)->Shape[buffer];all(_:[Shape])->[Shape][buffer];first(of:[Shape])->Shape?[buffer];transform(_:Shape,with:(Shape) throws->Shape) throws->Shape[buffer];later(_:Shape) async->Shape[async];announce(_:Shape)->()[buffer];event drawn(Shape);layout record Point{x:Double,y:Double};layout union Length{points:Double|named:String};layout union Shape{empty|circle:Double|dot:Point|segment(from:Point,to:Point)|polygon:[Point]|nested:Length}";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Shapes>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Shapes>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Shapes_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Shapes { inner: ShapesInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Shapes_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct ShapesInner {
+            module: rex::apple::Module,
+        }
+
+        impl Shapes {
+            pub fn try_get() -> rex::Result<rex::Bound<Shapes>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Shapes>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Shapes_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Shapes { inner: ShapesInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Shapes` as a test implements it (`Shapes::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait ShapesMock: Send + Sync + 'static {
+            fn describe(&self, shape: &Shape) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Shapes::NAME, "describe"))
+            }
+            fn round_trip(&self, shape: &Shape) -> rex::Result<Shape> {
+                Err(rex::mock::not_mocked(Shapes::NAME, "roundTrip"))
+            }
+            fn all(&self, shapes: &[Shape]) -> rex::Result<Vec<Shape>> {
+                Err(rex::mock::not_mocked(Shapes::NAME, "all"))
+            }
+            fn first(&self, shapes: &[Shape]) -> rex::Result<Option<Shape>> {
+                Err(rex::mock::not_mocked(Shapes::NAME, "first"))
+            }
+            fn transform(&self, shape: &Shape, change: &rex::Closure<(Shape,), Shape>) -> rex::Result<Shape> {
+                Err(rex::mock::not_mocked(Shapes::NAME, "transform"))
+            }
+            fn later(&self, shape: &Shape) -> rex::AsyncCall<Shape> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Shapes::NAME, "later")))
+            }
+            fn announce(&self, shape: &Shape) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Shapes::NAME, "announce"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct ShapesInner {
+            mock: rex::mock::Slot<dyn ShapesMock>,
+            event_drawn: rex::mock::Listeners<Shape>,
+        }
+
+        impl Shapes {
+            /// The module, which answers with the mock a test installed (`Shapes::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Shapes>> {
+                static MODULE: std::sync::OnceLock<Shapes> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Shapes { inner: ShapesInner { mock: rex::mock::Slot::new(), event_drawn: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Shapes` in this process, in place of the one before.
+            pub fn mock(mock: impl ShapesMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `drawn` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_drawn(&self, payload: Shape) {
+                self.inner.event_drawn.emit(payload);
+            }
         }
     }
 }
@@ -1069,58 +1919,107 @@ rex::on_apple! {
     impl Shapes {
         /// `describe`.
         pub fn describe(&self, shape: &Shape) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shape, &mut arguments);
-            return self.inner.module.call(0, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shape, &mut arguments);
+                return self.inner.module.call(0, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "describe")?;
+                return mock.describe(shape);
+            }
         }
 
         /// `roundTrip`.
         pub fn round_trip(&self, shape: &Shape) -> rex::Result<Shape> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shape, &mut arguments);
-            return self.inner.module.call(1, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shape, &mut arguments);
+                return self.inner.module.call(1, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "roundTrip")?;
+                return mock.round_trip(shape);
+            }
         }
 
         /// `all`.
         pub fn all(&self, shapes: &[Shape]) -> rex::Result<Vec<Shape>> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shapes, &mut arguments);
-            return self.inner.module.call(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shapes, &mut arguments);
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "all")?;
+                return mock.all(shapes);
+            }
         }
 
         /// `first`.
         pub fn first(&self, shapes: &[Shape]) -> rex::Result<Option<Shape>> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shapes, &mut arguments);
-            return self.inner.module.call(3, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shapes, &mut arguments);
+                return self.inner.module.call(3, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "first")?;
+                return mock.first(shapes);
+            }
         }
 
         /// `transform`.
         pub fn transform(&self, shape: &Shape, change: &rex::Closure<(Shape,), Shape>) -> rex::Result<Shape> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shape, &mut arguments);
-            rex::Encode::encode(&change, &mut arguments);
-            return self.inner.module.call(4, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shape, &mut arguments);
+                rex::Encode::encode(&change, &mut arguments);
+                return self.inner.module.call(4, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "transform")?;
+                return mock.transform(shape, change);
+            }
         }
 
         /// `later` (async: the call starts now; dropping the future cancels it).
         pub fn later(&self, shape: &Shape) -> rex::AsyncCall<Shape> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shape, &mut arguments);
-            return self.inner.module.call_async(5, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shape, &mut arguments);
+                return self.inner.module.call_async(5, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "later") {
+                    Ok(mock) => mock.later(shape),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// `announce`.
         pub fn announce(&self, shape: &Shape) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&shape, &mut arguments);
-            return self.inner.module.call(6, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&shape, &mut arguments);
+                return self.inner.module.call(6, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "announce")?;
+                return mock.announce(shape);
+            }
         }
 
         /// Event `drawn`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_drawn<F: Fn(rex::Result<Shape>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return Ok(self.inner.module.subscribe::<Shape, F>("drawn", handler));
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<Shape, F>("drawn", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_drawn.subscribe(handler));
+            }
         }
     }
 }

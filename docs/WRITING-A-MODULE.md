@@ -511,6 +511,50 @@ for the current host on every `get()`. Start Rex first (`RexAndroidContext.start
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
 
+### Tests without Swift: mocks (Apple)
+
+A crate that calls Swift modules links their vtables, so its tests would need the Swift half built. With the `mock`
+feature of `rex`, the generated API calls a Rust mock instead and references no Swift symbol, so `cargo test` runs
+on a machine where the Swift half was never built:
+
+```toml
+[features]
+# `cargo test --features mock`: the build script then skips building and linking the Swift library.
+mock = ["rex/mock"]
+```
+
+```rust
+struct FakeClipboard;
+
+impl ClipboardMock for FakeClipboard {
+    fn read(&self) -> rex::Result<Option<String>> {
+        Ok(Some("pasted".into()))
+    }
+}
+
+#[test]
+fn pastes() {
+    Clipboard::mock(FakeClipboard);
+    assert_eq!(Clipboard::get().read().unwrap().as_deref(), Some("pasted"));
+}
+```
+
+- Each Swift module gets a `<Module>Mock` trait with one method per `@Rex` member and property, taking what the
+  generated method takes. A member the mock doesn't implement, and every member of a module with no mock, fails with
+  `ERR_REX_NOT_MOCKED`, naming the module and member.
+- An async member returns a `rex::AsyncCall`: `rex::AsyncCall::ready(result)` or `rex::AsyncCall::from_future(..)`.
+  A synchronous `@MainActor` member is one method that answers both `name()` and `name_now()`.
+- The mock calls a closure parameter as Swift would, with `closure.call((a, b))` (`AsyncClosure::call` returns
+  its future).
+- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread.
+- A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its
+  own process.
+- The build script sees the crate's feature as `CARGO_FEATURE_MOCK`, and should then neither build nor link the
+  Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
+  whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
+  as `rust/rex-apple-mocks` does.
+- `RexBuffer` needs the Swift runtime: a mock build that makes one fails to link.
+
 ## 13. Calling from Bun or Node
 
 On macOS a Swift module library can also be a Node-API add-on. Build the module's target with the `REX_NODE`

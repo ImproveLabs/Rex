@@ -8,6 +8,9 @@
 // 3. Startup drift: a Rust binary built against the old signature, run against a rebuilt Swift library, fails at
 //    bind time with an error that names the member. Also for a changed record field (3b), enum raw value (3c) and
 //    closure parameter type (3d).
+// 4. A record that Rust declares on the command line (`swift-record`) round-trips through a Swift module.
+// 5. The mocks crate (`rust/rex-apple-mocks`): its checked-in manifest is a fresh scan of the Swift it mocks, and its
+//    generated file is current.
 //
 // Usage: node scripts/check-generation.mjs [--expo build-directory]
 import childProcess from 'node:child_process';
@@ -26,6 +29,7 @@ const greeterTestPath = path.join(rust, 'rex-apple-fixture/tests/acceptance_gree
 const posePath = path.join(fixture, 'HandPose.swift');
 const poseModulePath = path.join(fixture, 'Poses.swift');
 const poseTestPath = path.join(rust, 'rex-apple-fixture/tests/rust_declared_record.rs');
+const mocks = path.join(rust, 'rex-apple-mocks');
 const expoIndex = process.argv.indexOf('--expo');
 const expoBuild = expoIndex > 0 ? process.argv[expoIndex + 1] : undefined;
 
@@ -179,6 +183,14 @@ fn a_rust_declared_record_round_trips_through_swift() {
   output = must('sh', ['-c', 'cargo test -p rex-apple-fixture --test rust_declared_record 2>&1'], { cwd: rust });
   if (!/a_rust_declared_record_round_trips_through_swift \.\.\. ok/.test(output)) throw new Error(output);
   console.log('4. A Rust-declared record (HandPose: u8, f32, Vec<f32>, Option<String>) → generated Swift @RexRecord → round trip from Rust — passed');
+
+  // 5. The mocks crate's manifest and generated file.
+  const scan = must(path.join(rexApple, '.build/debug/rex-apple-scan'), [path.join(fixture, 'Shapes.swift'), path.join(fixture, 'MainThread.swift')]);
+  if (scan !== fs.readFileSync(path.join(mocks, 'swift.rex.json'), 'utf8')) {
+    throw new Error('rust/rex-apple-mocks/swift.rex.json is not a fresh scan of Shapes.swift and MainThread.swift: scan them again into it');
+  }
+  must('cargo', ['build'], { cwd: mocks, env: { ...process.env, REX_CHECK: '1' } });
+  console.log('5. rust/rex-apple-mocks: its manifest is a fresh scan of the Swift it mocks, and its generated file is current — passed');
 } finally {
   restore();
   must('swift', ['build', '--product', 'RexAppleFixture'], { cwd: rexApple });

@@ -1,0 +1,17 @@
+[package]
+name = "rex-apple-mocks"
+version = "0.1.0"
+description = "A crate that calls Swift Rex modules, tested with mocks: cargo test with no Swift built"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# `mock`: the generated API calls `<Module>Mock` implementations instead of the Swift modules, and links no Swift.
+rex = { path = "../rex", features = ["mock"] }
+
+[build-dependencies]
+rex-codegen = { path = "../rex-codegen" }
+
+# Its own workspace root: `rex` with `mock` would otherwise switch the Swift fixture in rust/ to mocks too.
+[workspace]

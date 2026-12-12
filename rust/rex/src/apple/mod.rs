@@ -75,6 +75,7 @@ pub type AsyncThunk = extern "C" fn(*const c_void, *const u8, usize, *mut c_void
 type EventFn = extern "C" fn(*mut c_void, *const u8, usize);
 type DropFn = extern "C" fn(*mut c_void);
 
+#[cfg(not(feature = "mock"))]
 extern "C" {
     fn rex_apple_buf_free(ptr: *mut u8);
     fn rex_apple_task_cancel(handle: *mut c_void);
@@ -89,6 +90,42 @@ extern "C" {
     ) -> u64;
     fn rex_apple_event_unsubscribe(instance: *const c_void, token: u64);
 }
+
+/// With `mock`, nothing links RexCore: no call reaches Swift, so these never run, and the build references no Swift
+/// symbol.
+#[cfg(feature = "mock")]
+#[allow(clippy::missing_safety_doc)]
+mod no_swift {
+    use super::{DropFn, EventFn};
+    use std::ffi::c_void;
+
+    const MOCKED: &str = "Rex: a mock build (the `mock` feature) reached the Swift runtime";
+
+    pub unsafe fn rex_apple_buf_free(_: *mut u8) {
+        unreachable!("{MOCKED}")
+    }
+    pub unsafe fn rex_apple_task_cancel(_: *mut c_void) {
+        unreachable!("{MOCKED}")
+    }
+    pub unsafe fn rex_apple_task_release(_: *mut c_void) {
+        unreachable!("{MOCKED}")
+    }
+    pub unsafe fn rex_apple_event_subscribe(
+        _: *const c_void,
+        _: *const u8,
+        _: usize,
+        _: *mut c_void,
+        _: EventFn,
+        _: DropFn,
+    ) -> u64 {
+        unreachable!("{MOCKED}")
+    }
+    pub unsafe fn rex_apple_event_unsubscribe(_: *const c_void, _: u64) {
+        unreachable!("{MOCKED}")
+    }
+}
+#[cfg(feature = "mock")]
+use no_swift::*;
 
 /// The error a failed call wrote: its code and message, and the kind its status says.
 fn error_from_status(status: i32, bytes: &[u8]) -> Error {
@@ -169,7 +206,7 @@ impl Module {
         let context = Arc::into_raw(shared.clone()) as *mut c_void;
         let bytes = arguments.bytes();
         let handle = thunk(self.instance, bytes.as_ptr(), bytes.len(), context, complete);
-        AsyncCall { shared, handle, _result: PhantomData }
+        AsyncCall { shared, handle, local: None, _result: PhantomData }
     }
 
     /// Calls a buffer thunk on the main queue and resolves with its result: the async form of a synchronous
@@ -202,7 +239,7 @@ impl Module {
             context: Arc::into_raw(shared.clone()) as *mut c_void,
         });
         unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(job) as *mut c_void, run) };
-        AsyncCall { shared, handle: std::ptr::null_mut(), _result: PhantomData }
+        AsyncCall { shared, handle: std::ptr::null_mut(), local: None, _result: PhantomData }
     }
 
     /// Adds a listener of a Swift `@Event`. It runs on the thread that sends the event, with the payload or the error
@@ -217,7 +254,7 @@ impl Module {
         let token = unsafe {
             rex_apple_event_subscribe(self.instance, event.as_ptr(), event.len(), context, deliver, drop_listener)
         };
-        Subscription { instance: self.instance, token }
+        Subscription { instance: self.instance, token, on_drop: None }
     }
 }
 
@@ -258,6 +295,15 @@ extern "C" fn drop_listener(context: *mut c_void) {
 pub struct Subscription {
     instance: *const c_void,
     token: u64,
+    /// For a listener that Rust keeps (a mock's, [`Subscription::from_fn`]): what removes it.
+    on_drop: Option<Box<dyn FnOnce() + Send + Sync>>,
+}
+
+impl Subscription {
+    /// A subscription to a listener that Rust keeps, such as a mock module's: dropping it runs `remove`.
+    pub fn from_fn(remove: impl FnOnce() + Send + Sync + 'static) -> Subscription {
+        Subscription { instance: std::ptr::null(), token: 0, on_drop: Some(Box::new(remove)) }
+    }
 }
 
 unsafe impl Send for Subscription {}
@@ -265,7 +311,10 @@ unsafe impl Sync for Subscription {}
 
 impl Drop for Subscription {
     fn drop(&mut self) {
-        unsafe { rex_apple_event_unsubscribe(self.instance, self.token) };
+        match self.on_drop.take() {
+            Some(remove) => remove(),
+            None => unsafe { rex_apple_event_unsubscribe(self.instance, self.token) },
+        }
     }
 }
 
@@ -298,7 +347,22 @@ pub struct AsyncCall<R> {
     shared: Arc<Shared>,
     /// The Swift task, or null when the arguments didn't decode and nothing started.
     handle: *mut c_void,
+    /// A call that Rust answers (a mock's): its future, polled in place of the Swift task's result.
+    local: Option<crate::BoxFuture<R>>,
     _result: PhantomData<fn() -> R>,
+}
+
+impl<R: Send + 'static> AsyncCall<R> {
+    /// A call that Rust answers with `future`, such as a mock module's.
+    pub fn from_future(future: impl Future<Output = Result<R>> + Send + 'static) -> AsyncCall<R> {
+        let shared = Arc::new(Shared { state: Mutex::new(State { result: None, waker: None }) });
+        AsyncCall { shared, handle: std::ptr::null_mut(), local: Some(Box::pin(future)), _result: PhantomData }
+    }
+
+    /// A call that has already finished with `result`.
+    pub fn ready(result: Result<R>) -> AsyncCall<R> {
+        Self::from_future(std::future::ready(result))
+    }
 }
 
 unsafe impl<R> Send for AsyncCall<R> {}
@@ -307,7 +371,11 @@ impl<R: Decode> Future for AsyncCall<R> {
     type Output = Result<R>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut state = self.shared.state.lock().unwrap();
+        let this = self.get_mut();
+        if let Some(local) = this.local.as_mut() {
+            return local.as_mut().poll(cx);
+        }
+        let mut state = this.shared.state.lock().unwrap();
         match state.result.take() {
             Some((REX_OK, bytes)) => Poll::Ready(decode_all(&bytes)),
             Some((status, bytes)) => Poll::Ready(Err(error_from_status(status, &bytes))),

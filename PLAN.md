@@ -128,12 +128,6 @@ value as itself, a record case as an object) in both, and union types in `rex-no
 record of a Rust crate (as `rex_buffer::codegen` does for layouts), written with `--check`, so a record declared in
 Rust has one source.
 
-### Mocks so Rust tests link without Swift
-
-A Rust crate that calls Rex modules links the Swift vtables, so its unit tests need the Swift library. Design: a
-generated `mock` feature that replaces each module with a Rust trait object the test installs (`Adder::mock(...)`),
-keeping the generated method signatures.
-
 ## Bun and Node
 
 ### Publishing `@improvelabs/rex`

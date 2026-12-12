@@ -8,7 +8,7 @@
 use super::{CompleteFn, RexBuf, REX_DECODE_ERROR, REX_ERROR, REX_OK};
 use crate::closure::{AsyncCallable, BoxFuture, Callable};
 use crate::codec::{Encode, Reader, Writer};
-use crate::{Args, Error, Result};
+use crate::{Args, Error, ErrorKind, Result};
 use std::ffi::c_void;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -57,6 +57,19 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
     /// A closure from a Rust function that can fail: its error is what the Swift closure throws.
     pub fn try_new<F: Callable<A, Result<R>>>(function: F) -> Self {
         Self::from_body(Arc::new(move |args| function.call_with(args)))
+    }
+
+    /// Calls the closure from Rust, as the module would (a mock module calls the closures it is given so): its
+    /// result, or `ERR_REX_CLOSURE_DROPPED` once its owner dropped or revoked it.
+    pub fn call(&self, arguments: A) -> Result<R> {
+        match self.slot.current() {
+            Some(body) => body(arguments),
+            None => Err(Error::with_kind(
+                ErrorKind::ClosureDropped,
+                "ERR_REX_CLOSURE_DROPPED",
+                "the Rust closure was dropped by its owner",
+            )),
+        }
     }
 
     fn from_body(body: SyncBody<A, R>) -> Self {
@@ -173,6 +186,19 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
 
     pub fn revoke(&self) {
         self.slot.body.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    }
+
+    /// Calls the closure from Rust, as the module would: its future, or `ERR_REX_CLOSURE_DROPPED` once its owner
+    /// dropped or revoked it.
+    pub fn call(&self, arguments: A) -> BoxFuture<R> {
+        match self.slot.current() {
+            Some(body) => body(arguments),
+            None => Box::pin(std::future::ready(Err(Error::with_kind(
+                ErrorKind::ClosureDropped,
+                "ERR_REX_CLOSURE_DROPPED",
+                "the Rust closure was dropped by its owner",
+            )))),
+        }
     }
 }
 

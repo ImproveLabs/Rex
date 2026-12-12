@@ -353,7 +353,7 @@ impl<'a> Generator<'a> {
         .unwrap();
         if let Some(module) = apple {
             let mut inner = String::new();
-            self.apple_binding(&mut inner, &name, module);
+            self.apple_binding(&mut inner, &name, module)?;
             if on == On::Both {
                 writeln!(declaration, "\nrex::on_apple! {{{}}}", indent(&inner)).unwrap();
             } else {
@@ -432,16 +432,20 @@ impl<'a> Generator<'a> {
         })
     }
 
-    fn apple_binding(&self, out: &mut String, name: &str, module: &Module) {
+    fn apple_binding(&self, out: &mut String, name: &str, module: &Module) -> Result<(), String> {
         let apple = module.apple.as_ref().expect("an Apple module has its vtable");
-        writeln!(out, "\nextern \"C\" {{\n    fn {}() -> *const rex::apple::VTable;\n}}", apple.symbol).unwrap();
-        writeln!(out, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    module: rex::apple::Module,\n}}").unwrap();
         writeln!(out, "\nimpl {name} {{").unwrap();
         writeln!(out, "    /// The Swift module's signature, which the vtable must report (the drift check).").unwrap();
-        writeln!(out, "    pub const SIGNATURE: &'static str = {:?};", apple.signature).unwrap();
+        writeln!(out, "    pub const SIGNATURE: &'static str = {:?};\n}}", apple.signature).unwrap();
+
+        // The Swift module, through its vtable.
+        let mut native = String::new();
+        writeln!(native, "\nextern \"C\" {{\n    fn {}() -> *const rex::apple::VTable;\n}}", apple.symbol).unwrap();
+        writeln!(native, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    module: rex::apple::Module,\n}}").unwrap();
         writeln!(
-            out,
+            native,
             r#"
+impl {name} {{
     pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
         static MODULE: std::sync::OnceLock<rex::Result<{name}>> = std::sync::OnceLock::new();
         MODULE
@@ -460,6 +464,100 @@ impl<'a> Generator<'a> {
             symbol = apple.symbol
         )
         .unwrap();
+        writeln!(out, "\nrex::apple_native! {{{}}}", indent(&native)).unwrap();
+
+        // A mock in its place (the `mock` feature): the members a test implements, and the listeners of its events.
+        let mut mock = String::new();
+        writeln!(
+            mock,
+            "\n/// `{name}` as a test implements it (`{name}::mock`, the `mock` feature of `rex`): a member it leaves out fails\n/// with `ERR_REX_NOT_MOCKED`.\n#[allow(unused_variables)]\npub trait {name}Mock: Send + Sync + 'static {{"
+        )
+        .unwrap();
+        for function in &module.functions {
+            let method = snake(&function.js_name);
+            let parameters = function
+                .parameters
+                .iter()
+                .map(|p| Ok(format!(", {}: {}", snake(&p.name), parameter(&p.ty)?)))
+                .collect::<Result<String, String>>()?;
+            let result = owned(&function.returns)?;
+            let not_mocked = format!("rex::mock::not_mocked({name}::NAME, {:?})", function.js_name);
+            if function.is_async {
+                writeln!(mock, "    fn {method}(&self{parameters}) -> rex::AsyncCall<{result}> {{\n        rex::AsyncCall::ready(Err({not_mocked}))\n    }}").unwrap();
+            } else {
+                writeln!(
+                    mock,
+                    "    fn {method}(&self{parameters}) -> rex::Result<{result}> {{\n        Err({not_mocked})\n    }}"
+                )
+                .unwrap();
+            }
+        }
+        for property in &module.properties {
+            writeln!(
+                mock,
+                "    fn {}(&self) -> rex::Result<{}> {{\n        Err(rex::mock::not_mocked({name}::NAME, {:?}))\n    }}",
+                snake(&property.js_name),
+                owned(&property.ty)?,
+                property.js_name
+            )
+            .unwrap();
+        }
+        writeln!(mock, "}}").unwrap();
+        writeln!(mock, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    mock: rex::mock::Slot<dyn {name}Mock>,")
+            .unwrap();
+        for event in &module.events {
+            writeln!(
+                mock,
+                "    event_{}: rex::mock::Listeners<{}>,",
+                snake_bare(&event.js_name),
+                owned(&event.payload)?
+            )
+            .unwrap();
+        }
+        writeln!(mock, "}}").unwrap();
+        let listeners: String = module
+            .events
+            .iter()
+            .map(|event| format!(", event_{}: rex::mock::Listeners::new()", snake_bare(&event.js_name)))
+            .collect();
+        writeln!(
+            mock,
+            r#"
+impl {name} {{
+    /// The module, which answers with the mock a test installed (`{name}::mock`).
+    pub fn try_get() -> rex::Result<rex::Bound<{name}>> {{
+        static MODULE: std::sync::OnceLock<{name}> = std::sync::OnceLock::new();
+        Ok(MODULE.get_or_init(|| {name} {{ inner: {name}Inner {{ mock: rex::mock::Slot::new(){listeners} }} }}))
+    }}
+
+    /// Makes `mock` answer every call of `{name}` in this process, in place of the one before.
+    pub fn mock(mock: impl {name}Mock) {{
+        Self::get().inner.mock.set(std::sync::Arc::new(mock));
+    }}"#
+        )
+        .unwrap();
+        for event in &module.events {
+            let event_name = snake_bare(&event.js_name);
+            let payload = owned(&event.payload)?;
+            writeln!(
+                mock,
+                "\n    /// Sends `{}` to its Rust listeners on this thread, as the Swift module would.",
+                event.js_name
+            )
+            .unwrap();
+            if event.payload == Ty::Unit {
+                writeln!(
+                    mock,
+                    "    pub fn emit_{event_name}(&self) {{\n        self.inner.event_{event_name}.emit(());\n    }}"
+                )
+                .unwrap();
+            } else {
+                writeln!(mock, "    pub fn emit_{event_name}(&self, payload: {payload}) {{\n        self.inner.event_{event_name}.emit(payload);\n    }}").unwrap();
+            }
+        }
+        writeln!(mock, "}}").unwrap();
+        writeln!(out, "\nrex::apple_mock! {{{}}}", indent(&mock)).unwrap();
+        Ok(())
     }
 
     fn android_binding(&self, out: &mut String, name: &str, module: &Module) {
@@ -578,15 +676,36 @@ impl<'a> Generator<'a> {
         if let [(Platform::Apple, function)] = members {
             if !function.is_async && function.binding.isolation.as_deref() == Some("MainActor") {
                 let index = function.binding.index.ok_or("no vtable index in the Apple manifest")?;
-                let mut encode = String::from("        let mut arguments = rex::Writer::new();\n");
+                let mut encode = String::from("let mut arguments = rex::Writer::new();\n");
                 for p in &function.parameters {
-                    writeln!(encode, "        rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
+                    writeln!(encode, "rex::Encode::encode(&{}, &mut arguments);", snake(&p.name)).unwrap();
                 }
                 writeln!(out, "\n    /// `{}`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it", first.js_name).unwrap();
                 writeln!(out, "    /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.").unwrap();
-                writeln!(out, "    pub fn {method}(&self{parameters}) -> rex::AsyncCall<{result}> {{\n{encode}        self.inner.module.call_on_main({index}, &arguments)\n    }}").unwrap();
+                let arguments: Vec<String> = function.parameters.iter().map(|p| snake(&p.name)).collect();
+                let arguments = arguments.join(", ");
+                let mock = format!("self.inner.mock.get(Self::NAME, {:?})?.{method}({arguments})", first.js_name);
+                let on_main = native_or_mock(
+                    &format!("{encode}return self.inner.module.call_on_main({index}, &arguments);"),
+                    &format!("return rex::AsyncCall::ready((|| {mock})());"),
+                );
+                writeln!(
+                    out,
+                    "    pub fn {method}(&self{parameters}) -> rex::AsyncCall<{result}> {{\n{}    }}",
+                    indent_body(&on_main)
+                )
+                .unwrap();
                 writeln!(out, "\n    /// `{}` in place, on this thread: only on the main thread, else `ERR_REX_NOT_MAIN_THREAD` naming it.", first.js_name).unwrap();
-                writeln!(out, "    pub fn {method}_now(&self{parameters}) -> rex::Result<{result}> {{\n{encode}        self.inner.module.call({index}, &arguments)\n    }}").unwrap();
+                let now = native_or_mock(
+                    &format!("{encode}return self.inner.module.call({index}, &arguments);"),
+                    &format!("return {mock};"),
+                );
+                writeln!(
+                    out,
+                    "    pub fn {method}_now(&self{parameters}) -> rex::Result<{result}> {{\n{}    }}",
+                    indent_body(&now)
+                )
+                .unwrap();
                 return Ok(());
             }
         }
@@ -610,13 +729,25 @@ impl<'a> Generator<'a> {
         let gate = members.len() > 1;
         for (platform, function) in members {
             let body = match platform {
-                Platform::Apple => self.apple_call(
-                    function.binding.abi.as_deref().unwrap_or("buffer"),
-                    function.binding.index,
-                    &function.parameters,
-                    &function.returns,
-                    function.is_async,
-                )?,
+                Platform::Apple => {
+                    let arguments: Vec<String> = function.parameters.iter().map(|p| snake(&p.name)).collect();
+                    let call = format!("mock.{method}({})", arguments.join(", "));
+                    let mock = if function.is_async {
+                        format!("return match self.inner.mock.get(Self::NAME, {:?}) {{\n    Ok(mock) => {call},\n    Err(error) => rex::AsyncCall::ready(Err(error)),\n}};", function.js_name)
+                    } else {
+                        format!("let mock = self.inner.mock.get(Self::NAME, {:?})?;\nreturn {call};", function.js_name)
+                    };
+                    native_or_mock(
+                        &self.apple_call(
+                            function.binding.abi.as_deref().unwrap_or("buffer"),
+                            function.binding.index,
+                            &function.parameters,
+                            &function.returns,
+                            function.is_async,
+                        )?,
+                        &mock,
+                    )
+                }
                 Platform::Android => android_call(
                     &field_name(&function.js_name),
                     &function.binding,
@@ -640,13 +771,16 @@ impl<'a> Generator<'a> {
         let gate = members.len() > 1;
         for (platform, property) in members {
             let body = match platform {
-                Platform::Apple => self.apple_call(
-                    property.getter.abi.as_deref().unwrap_or("buffer"),
-                    property.getter.index,
-                    &[],
-                    &property.ty,
-                    false,
-                )?,
+                Platform::Apple => native_or_mock(
+                    &self.apple_call(
+                        property.getter.abi.as_deref().unwrap_or("buffer"),
+                        property.getter.index,
+                        &[],
+                        &property.ty,
+                        false,
+                    )?,
+                    &format!("return self.inner.mock.get(Self::NAME, {:?})?.{method}();", property.js_name),
+                ),
                 Platform::Android => android_call(
                     &format!("get_{}", snake_bare(&property.js_name)),
                     &property.getter,
@@ -705,9 +839,10 @@ impl<'a> Generator<'a> {
         let gate = members.len() > 1;
         for (platform, event) in members {
             let body = match platform {
-                Platform::Apple => {
-                    format!("return Ok(self.inner.module.subscribe::<{payload}, F>({:?}, handler));", event.js_name)
-                }
+                Platform::Apple => native_or_mock(
+                    &format!("return Ok(self.inner.module.subscribe::<{payload}, F>({:?}, handler));", event.js_name),
+                    &format!("return Ok(self.inner.event_{}.subscribe(handler));", snake_bare(&event.js_name)),
+                ),
                 Platform::Android => format!(
                     "return self.inner.module.subscribe::<{payload}, F>({:?}, {:?}, handler);",
                     event.js_name,
@@ -788,6 +923,16 @@ fn place(
         (On::Both, 1) => only.entry(platforms[0]).or_default().push_str(&text),
         _ => shared.push_str(&text),
     }
+}
+
+/// An Apple method body: the call through the vtable, or with the `mock` feature the call to the mock.
+fn native_or_mock(native: &str, mock: &str) -> String {
+    format!("rex::apple_native! {{{}}}\nrex::apple_mock! {{{}}}", indent(native), indent(mock))
+}
+
+/// A body's lines, indented into a method.
+fn indent_body(body: &str) -> String {
+    body.lines().map(|line| if line.is_empty() { "\n".to_string() } else { format!("        {line}\n") }).collect()
 }
 
 /// A method body: alone, or inside its platform's gate when the method has a body per platform.

@@ -36,6 +36,10 @@ pub mod apple;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub use apple::{AsyncCall, AsyncClosure, Closure, RexBuffer, Subscription};
 
+/// Mocks of Swift modules, for tests with no Swift built (the `mock` feature).
+#[cfg(all(target_vendor = "apple", not(feature = "jvm"), feature = "mock"))]
+pub mod mock;
+
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 pub mod android;
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
@@ -60,6 +64,34 @@ macro_rules! on_apple {
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 #[macro_export]
 macro_rules! on_apple {
+    ($($body:tt)*) => {};
+}
+
+/// The items or statements inside when the Apple backend calls the Swift modules (no `mock` feature); nothing with
+/// `mock`. Generated code puts the vtable binding and each member's call in it.
+#[cfg(not(feature = "mock"))]
+#[macro_export]
+macro_rules! apple_native {
+    ($($body:tt)*) => { $($body)* };
+}
+
+#[cfg(feature = "mock")]
+#[macro_export]
+macro_rules! apple_native {
+    ($($body:tt)*) => {};
+}
+
+/// The items or statements inside when the Apple backend calls mocks (the `mock` feature, [`mock`]); nothing
+/// without it. Generated code puts each module's `<Module>Mock` trait and the calls to it in it.
+#[cfg(feature = "mock")]
+#[macro_export]
+macro_rules! apple_mock {
+    ($($body:tt)*) => { $($body)* };
+}
+
+#[cfg(not(feature = "mock"))]
+#[macro_export]
+macro_rules! apple_mock {
     ($($body:tt)*) => {};
 }
 

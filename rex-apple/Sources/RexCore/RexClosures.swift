@@ -7,21 +7,24 @@ import Foundation
 /// decodes the result. Rust's closure lives while Swift keeps this object; its Rust owner can still revoke it
 /// (`Callback` dropped), and then a call fails with `RexRustError` (`ERR_REX_CLOSURE_DROPPED`) instead of crashing.
 ///
-/// In the arguments it is three little-endian u64: the context, the call function (sync or async, by the parameter's
-/// type) and the drop function.
+/// In the arguments it is four little-endian u64: the context, the call function (sync or async, by the parameter's
+/// type), the drop function and the slot function (0 for an async closure), which takes primitives as they are.
 public final class RexRustFunction: RexDecodable, @unchecked Sendable {
   @usableFromInline let context: UnsafeMutableRawPointer?
   @usableFromInline let function: UnsafeRawPointer?
   let drop: rex_drop_fn?
+  @usableFromInline let slots: rex_closure_slots_fn?
 
   public init(rexFrom reader: inout RexReader) throws(RexDecodeError) {
     let context = try reader.readFixed(UInt64.self)
     let function = try reader.readFixed(UInt64.self)
     let drop = try reader.readFixed(UInt64.self)
+    let slots = try reader.readFixed(UInt64.self)
     guard function != 0 else { throw RexDecodeError.invalid("a Rust closure without a function") }
     self.context = UnsafeMutableRawPointer(bitPattern: UInt(context))
     self.function = UnsafeRawPointer(bitPattern: UInt(function))
     self.drop = drop == 0 ? nil : unsafeBitCast(UnsafeRawPointer(bitPattern: UInt(drop))!, to: rex_drop_fn.self)
+    self.slots = slots == 0 ? nil : unsafeBitCast(UnsafeRawPointer(bitPattern: UInt(slots))!, to: rex_closure_slots_fn.self)
   }
 
   deinit {
@@ -48,6 +51,33 @@ public final class RexRustFunction: RexDecodable, @unchecked Sendable {
       throw RexRustError(status: status, reader: &reader)
     }
     return try R(rexFrom: &reader)
+  }
+
+  /// Calls a sync Rust closure whose arguments and result are all primitives (`RexSlot`): each crosses as a 64-bit
+  /// slot on the stack, so a call encodes nothing and allocates nothing. The macro calls this for a closure parameter
+  /// of only `Bool`, `Int32`, `Int`, `Int64`, `Float` and `Double` (and `Void` results).
+  @inlinable
+  public func callSlots<each A: RexSlot, R: RexSlot>(_ arguments: repeat each A) throws -> R {
+    guard let slots else { return try call(repeat each arguments) }
+    var input: (Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64) = (0, 0, 0, 0, 0, 0, 0, 0)
+    withUnsafeMutableBytes(of: &input) { raw in
+      var index = 0
+      for argument in repeat each arguments {
+        raw.storeBytes(of: argument.rexSlot, toByteOffset: index * 8, as: Int64.self)
+        index += 1
+      }
+    }
+    var result: Int64 = 0
+    var error = rex_buf(ptr: nil, len: 0, cap: 0)
+    let status = withUnsafeBytes(of: &input) { raw in
+      slots(context, raw.baseAddress!.assumingMemoryBound(to: Int64.self), &result, &error)
+    }
+    guard status == Int32(REX_OK) else {
+      defer { free(error.ptr) }
+      var reader = RexReader(error.ptr, error.len, handles: .given)
+      throw RexRustError(status: status, reader: &reader)
+    }
+    return R(rexSlot: result)
   }
 
   /// Calls an async Rust closure: Rust runs its future, and the call resumes when it completes. Cancelling the Swift
@@ -79,6 +109,48 @@ public final class RexRustFunction: RexDecodable, @unchecked Sendable {
         call(context, bytes.ptr, bytes.len, Unmanaged.passRetained(box).toOpaque(), rexClosureComplete)
     }
   }
+}
+
+/// A value that crosses to a Rust closure as one 64-bit slot (`RexRustFunction.callSlots`): an integer or `Bool` as its
+/// value, a `Float` or `Double` as its IEEE bits, zero-extended; `RexVoid` as 0. Rust reads the same slots.
+public protocol RexSlot: RexEncodable, RexDecodable {
+  init(rexSlot: Int64)
+  var rexSlot: Int64 { get }
+}
+
+extension Bool: RexSlot {
+  @inlinable public init(rexSlot: Int64) { self = rexSlot != 0 }
+  @inlinable public var rexSlot: Int64 { self ? 1 : 0 }
+}
+
+extension Int32: RexSlot {
+  @inlinable public init(rexSlot: Int64) { self = Int32(truncatingIfNeeded: rexSlot) }
+  @inlinable public var rexSlot: Int64 { Int64(self) }
+}
+
+extension Int: RexSlot {
+  @inlinable public init(rexSlot: Int64) { self = Int(truncatingIfNeeded: rexSlot) }
+  @inlinable public var rexSlot: Int64 { Int64(self) }
+}
+
+extension Int64: RexSlot {
+  @inlinable public init(rexSlot: Int64) { self = rexSlot }
+  @inlinable public var rexSlot: Int64 { self }
+}
+
+extension Float: RexSlot {
+  @inlinable public init(rexSlot: Int64) { self = Float(bitPattern: UInt32(truncatingIfNeeded: rexSlot)) }
+  @inlinable public var rexSlot: Int64 { Int64(UInt64(bitPattern)) }
+}
+
+extension Double: RexSlot {
+  @inlinable public init(rexSlot: Int64) { self = Double(bitPattern: UInt64(bitPattern: rexSlot)) }
+  @inlinable public var rexSlot: Int64 { Int64(bitPattern: bitPattern) }
+}
+
+extension RexVoid: RexSlot {
+  @inlinable public init(rexSlot: Int64) {}
+  @inlinable public var rexSlot: Int64 { 0 }
 }
 
 /// The completion of an async Rust closure, which Rust calls once.

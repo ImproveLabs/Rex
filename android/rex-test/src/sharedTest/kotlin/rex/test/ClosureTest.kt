@@ -4,7 +4,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import dev.improve.rex.RexCallException
 import dev.improve.rex.RexHost
 
 /**
@@ -52,6 +54,13 @@ class ClosureTest {
     assertEquals("2 [\"0:a\", \"1:b\"]", line("each:"))
     assertEquals("\"1 2 3.5 true five 6.5 [7] (8, 9)\"", line("spread:"))
     assertEquals("true", line("detached pressKey(9):"))
+    // Primitive `fun interface`s: every kind through its slot, a negative zero and a NaN by their bits.
+    assertEquals("\"-84 98.75 -0.5 true false\" actions=1", line("primitives:"))
+    // One whose Rust closure was dropped throws as a lambda does.
+    val dropped = assertFailsWith<RexCallException> {
+      (host.instance("RexTest") as RexTestModule).primitiveHandler!!.invoke(1)
+    }
+    assertEquals("ERR_REX_CLOSURE_DROPPED", dropped.code)
 
     // A detached closure lives until Kotlin lets go of the lambda; then Rust's box is dropped.
     assertTrue(!RustKit.detachedDropped())

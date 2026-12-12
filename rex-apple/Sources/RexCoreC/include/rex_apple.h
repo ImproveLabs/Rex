@@ -46,6 +46,11 @@ typedef void (*rex_drop_fn)(void *ctx);
 /// arguments are encoded like a call's; the result (or the error: code, message) is written into `out`, allocated
 /// with malloc, which Swift frees.
 typedef int32_t (*rex_closure_call_fn)(void *ctx, const uint8_t *args, size_t len, rex_buf *out);
+/// The same closure called with primitive arguments and result, when every one is a Bool, Int32, Int, Int64, Float or
+/// Double (or the result is Void): no encoding and no allocation. `slots` holds 8 values, one per argument in order:
+/// an integer or Bool as its value, a Float or Double as its IEEE bits, zero-extended. On REX_OK `*result` is the
+/// result in the same form (0 for Void); otherwise `error` is the code and message, allocated with malloc.
+typedef int32_t (*rex_closure_slots_fn)(void *ctx, const int64_t *slots, int64_t *result, rex_buf *error);
 /// An async Rust closure: Rust runs the future and calls `complete(complete_ctx, status, ptr, len)` once.
 typedef void (*rex_closure_async_fn)(void *ctx, const uint8_t *args, size_t len, void *complete_ctx, rex_complete_fn complete);
 

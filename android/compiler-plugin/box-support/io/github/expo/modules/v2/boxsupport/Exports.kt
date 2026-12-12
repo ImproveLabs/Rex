@@ -35,6 +35,12 @@ fun assertExports(module: Module, expected: ExportsSpec.() -> Unit) {
   check(module.javaClass.simpleName, builder, ExportsSpec().apply(expected))
 }
 
+/** The descriptors of the arguments [module]'s generated definition declares for its function [jsName]. */
+fun argumentDescriptors(module: Module, jsName: String): List<TypeDescriptor> {
+  val builder = ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }
+  return builder.functions.single { it.jsName == jsName }.argTypes.map { it.descriptor }
+}
+
 /** The same for a shared-object class, whose `define$ExpoModulesV2` is static. */
 fun assertExports(sharedObject: KClass<out SharedObject>, expected: ExportsSpec.() -> Unit) {
   val builder = ModuleBuilder()

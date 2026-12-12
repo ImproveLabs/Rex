@@ -15,6 +15,13 @@ object RustKit {
 
   @JvmStatic fun rawAdd(a: Int, b: Int): Int = a + b
 
+  /** The floor for a call that hands back a buffer: ns per hand-written JNI static call of [rawBuffer] from Rust. */
+  @JvmStatic external fun rawBufferFloor(iterations: Int): Double
+
+  private val rawBuffer: java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(640)
+
+  @JvmStatic fun rawBuffer(): java.nio.ByteBuffer = rawBuffer
+
   @JvmStatic external fun sync(api: Long, host: Long): String
   @JvmStatic external fun asyncCalls(api: Long, host: Long): String
   @JvmStatic external fun threads(api: Long, host: Long, threads: Int, iterations: Int): String

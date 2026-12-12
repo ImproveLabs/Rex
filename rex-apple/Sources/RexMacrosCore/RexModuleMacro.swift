@@ -430,6 +430,14 @@ private func declaresInit(_ classDecl: ClassDeclSyntax) -> Bool {
   }
 }
 
+/// The types a Rust closure takes and returns as one 64-bit slot (`RexSlot`).
+private let slotTypes: Set<String> = ["Bool", "Int32", "Int", "Int64", "Float", "Double", "Swift.Bool", "Swift.Int32",
+  "Swift.Int", "Swift.Int64", "Swift.Float", "Swift.Double"]
+
+private func isSlotType(_ type: String) -> Bool {
+  slotTypes.contains(String(type.filter { !$0.isWhitespace }))
+}
+
 /// The statements that decode argument `index` from `reader` into `a<index>`: the value, or for a closure parameter
 /// the Rust closure and the Swift closure that calls it inline on the calling thread.
 func decodeStatements(for parameter: RexParameterModel, index: Int) -> (declaration: String, assignment: String) {
@@ -439,7 +447,12 @@ func decodeStatements(for parameter: RexParameterModel, index: Int) -> (declarat
   let names = closure.parameters.indices.map { "p\($0)" }
   let header = names.isEmpty ? "{ @Sendable in" : "{ @Sendable \(names.joined(separator: ", ")) in"
   let arguments = names.joined(separator: ", ")
-  let invoke = closure.isAsync ? "await f\(index).callAsync(\(arguments))" : "f\(index).call(\(arguments))"
+  // A sync closure of primitives only calls Rust with its values in 64-bit slots: nothing encoded or allocated.
+  let primitive = !closure.isAsync && closure.parameters.allSatisfy(isSlotType)
+    && (closure.returnType.map(isSlotType) ?? true)
+  let invoke = closure.isAsync
+    ? "await f\(index).callAsync(\(arguments))"
+    : "f\(index).\(primitive ? "callSlots" : "call")(\(arguments))"
   let call = "try \(invoke)"
   let body: String
   switch (closure.returnType, closure.isThrowing) {

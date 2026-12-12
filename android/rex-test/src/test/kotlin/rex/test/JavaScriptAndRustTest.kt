@@ -82,6 +82,14 @@ class JavaScriptAndRustTest {
       assertEquals("true", js.text("expo.modules.RexTest.pressKey(7)"))
       assertEquals("false", js.text("expo.modules.RexTest.pressKey(8)"))
       assertEquals("true", js.text("expo.modules.RexTest.twice((x) => x * 3, 2) === 18"))
+      // JavaScript functions behind primitive `fun interface`s: boxed, as every JavaScript call is, through the same slots.
+      assertEquals(
+        "-189 99.75 -0.5 true false",
+        js.text(
+          "expo.modules.RexTest.primitives((x) => x * 3, (a, b, c, d, e) => a + 2 + c + d + (e ? 100 : 0), () => {}, " +
+            "(v) => v / 2 ** 41, (d) => Object.is(d, -0))",
+        ),
+      )
       // Then Rust replaces the handler with a closure: the same member, the same lambda type.
       assertTrue("pressKey(4): true" in RustKit.closures(host))
     }

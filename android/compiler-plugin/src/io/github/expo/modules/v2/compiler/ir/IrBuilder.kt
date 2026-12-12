@@ -323,6 +323,12 @@ internal fun callOn(
   typeArguments: List<IrType> = emptyList(),
 ): IrExpression = buildCall(function, receiver, arguments, returnType, typeArguments)
 
+/** A call of a top-level function. */
+internal fun callTopLevel(
+  function: IrSimpleFunctionSymbol,
+  arguments: List<IrExpression> = emptyList(),
+): IrExpression = buildCall(function, null, arguments, function.owner.returnType, emptyList())
+
 /** A call on an `object`, such as `Trampoline.arguments(...)` or `Bridge.fromJni(...)`. */
 internal fun callStatic(
   function: IrSimpleFunctionSymbol,

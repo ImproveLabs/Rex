@@ -87,6 +87,15 @@ typedef void (*rex_drop_fn)(void* ctx);
 typedef int64_t (*rex_closure_fn)(void* ctx, const uint8_t* args, size_t len, rex_error** error);
 
 /**
+ * Calls a Rust closure whose parameters and result are all JVM primitives, with no buffer and nothing boxed: the
+ * path of a Kotlin `fun interface` parameter whose method takes and returns only `Int`, `Long`, `Float`, `Double` and
+ * `Boolean` (or returns `Unit`). Argument i is slots[i]: an `Int`, `Long` or `Boolean` as its value, a `Float` or a
+ * `Double` as its IEEE bits, zero-extended; the result goes to *out the same way (0 for `Unit`). Returns 0, or -1 with
+ * *error set (see error_new). Runs inline on the thread that invoked the Kotlin lambda.
+ */
+typedef int32_t (*rex_closure_slots_fn)(void* ctx, const int64_t* slots, int64_t* out, rex_error** error);
+
+/**
  * Starts an async Rust closure, for a `suspend (A) -> R` or `(A) -> Promise<R>` parameter. Arguments as for
  * rex_closure_fn; `call` names this call. Returns the result's length on this thread's buffer when the future
  * was ready at its first poll, -1 with *error set, or REX_PENDING: then the closure settles `call` exactly
@@ -218,6 +227,13 @@ typedef struct rex_api {
    */
   void* (*ref_new)(void* object, int32_t delete_local);
   void (*ref_delete)(void* global);
+
+  /**
+   * closure_new with the closure's primitive path as well (rex_closure_slots_fn): what Kotlin calls for a lambda of a
+   * primitive `fun interface`. Every sync closure Rust makes comes from here; `slots` fails for one whose types are
+   * not all primitives, which Kotlin never calls so.
+   */
+  rex_closure* (*closure_new_slots)(void* ctx, rex_closure_fn call, rex_closure_slots_fn slots, rex_drop_fn drop);
 } rex_api;
 
 const rex_api* rex_android_api(void);

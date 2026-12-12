@@ -187,7 +187,8 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
       "kotlin.Array" -> ValueKind.ARRAY
       "kotlin.Pair", "kotlin.Triple" -> ValueKind.TUPLE
       else -> {
-        if (FunctionTypes.isFunction(fqName)) {
+        // A lambda type, or a primitive `fun interface` (FunctionTypes.primitiveSam), which crosses as one.
+        if (FunctionTypes.isFunction(fqName) || FunctionTypes.primitiveSam(type) != null) {
           return ValueKind.FUNCTION
         }
         val owner = type.classOrNull?.owner
@@ -466,6 +467,7 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
   /** Whether [type] is a lambda type, or holds one anywhere among its type arguments. */
   fun containsFunction(type: IrType): Boolean =
     type.classOrNull?.owner?.kotlinFqName?.asString()?.let(FunctionTypes::isFunction) == true ||
+      FunctionTypes.primitiveSam(type) != null ||
       elementTypes(type).any(::containsFunction)
 
   private fun unsupported(type: IrType): Nothing =

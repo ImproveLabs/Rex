@@ -241,6 +241,16 @@ pub fn drift(host: &Host) -> rex::Result<String> {
     // Too small.
     let small = RexBuffer::allocate_in(host, 16)?;
     line(&mut out, "rust_too_small", code(small.view::<Wrist>().map(|_| ()).map_err(buffer_error)));
+    // Remembered: the buffer keeps the last Rust layout it checked, so a second view of it skips the text; another
+    // layout still drifts, the remembered one still binds, and a closed buffer still refuses.
+    let buffer = RexBuffer::allocate_in(host, Wrist::SIZE.max(Frame::SIZE))?;
+    let wrist = |buffer: &RexBuffer| code(buffer.view::<Wrist>().map(|_| ()).map_err(buffer_error));
+    let first = wrist(&buffer);
+    line(&mut out, "rust_remembered", format!("{first} {}", wrist(&buffer)));
+    line(&mut out, "rust_other_after_remembered", code(buffer.view::<Frame>().map(|_| ()).map_err(buffer_error)));
+    line(&mut out, "rust_remembered_after_other", wrist(&buffer));
+    buffer.close();
+    line(&mut out, "rust_remembered_closed", wrist(&buffer));
     Ok(out)
 }
 

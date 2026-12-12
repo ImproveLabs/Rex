@@ -21,6 +21,10 @@ pub const MAX_CLOSURE_ARGUMENTS: usize = 8;
 /// The arguments of a closure, decoded in order from what the module wrote.
 pub trait Args: Sized + Send + 'static {
     fn decode_args(input: &mut Reader<'_>) -> Result<Self>;
+
+    /// The arguments from 64-bit slots, one per argument ([`crate::codec::Decode::from_slot`]): the
+    /// primitive closure path, on Android and Apple. `None` when an argument is not a primitive.
+    fn from_slots(slots: &[i64; MAX_CLOSURE_ARGUMENTS]) -> Option<Self>;
 }
 
 /// A future an [`crate::AsyncClosure`] returns. `Err` with [`crate::Error::cancelled`] cancels the module's side.
@@ -42,6 +46,12 @@ macro_rules! arity {
             #[allow(unused_variables)]
             fn decode_args(input: &mut Reader<'_>) -> Result<Self> {
                 Ok(($($name::decode(input)?,)*))
+            }
+            #[allow(unused_variables, unused_mut, unused_assignments)]
+            #[inline]
+            fn from_slots(slots: &[i64; MAX_CLOSURE_ARGUMENTS]) -> Option<Self> {
+                let mut index = 0;
+                Some(($({ let value = $name::from_slot(slots[index])?; index += 1; value },)*))
             }
         }
         impl<F, R, $($name),*> Callable<($($name,)*), R> for F

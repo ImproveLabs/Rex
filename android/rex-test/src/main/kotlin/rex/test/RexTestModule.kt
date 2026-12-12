@@ -305,6 +305,28 @@ class RexTestModule : Module() {
     intHandler = handler
   }
 
+  @Volatile
+  var primitiveHandler: IntToInt? = null
+
+  /** A primitive `fun interface`, stored for the benchmark: its calls box nothing. */
+  @Rex
+  fun onPrimitive(handler: IntToInt) {
+    primitiveHandler = handler
+  }
+
+  /** Calls a primitive `fun interface` twice, and each of the other shapes once: the slot path, both ways. */
+  @Rex
+  fun primitives(f: IntToInt, mix: Mix, action: Action, floatOf: FloatOf, test: Test): String {
+    action.run()
+    return listOf(
+      f.invoke(f.invoke(-21)),
+      mix.invoke(-3, Long.MIN_VALUE + 1, -1.5f, 2.25, true),
+      floatOf.of(-(1L shl 40)),
+      test.test(-0.0),
+      test.test(Double.NaN),
+    ).joinToString(" ")
+  }
+
   /** Calls [f] twice: a primitive in and out. */
   @Rex
   fun twice(f: (Int) -> Int, x: Int): Int = f(f(x))

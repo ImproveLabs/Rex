@@ -154,6 +154,23 @@ unsafe impl Region for RexBuffer {
         }
     }
 
+    /// The descriptor's address is the key: one layout's in this library, never reused while it is loaded. The
+    /// buffer remembers the last key checked, so a view made every frame costs two field reads, not a string.
+    fn record_layout_of(&self, desc: &'static rex_buffer::LayoutDesc) -> Recorded {
+        let key = desc as *const rex_buffer::LayoutDesc as i64;
+        match unsafe { (self.buffers.layout_known)(self.raw.r#ref, key) } {
+            0 => Recorded::Same,
+            1 => Recorded::Closed,
+            _ => {
+                let recorded = self.record_layout(&desc.canonical());
+                if recorded == Recorded::Same {
+                    unsafe { (self.buffers.layout_remember)(self.raw.r#ref, key) };
+                }
+                recorded
+            }
+        }
+    }
+
     fn other_side(&self) -> &'static str {
         "the Kotlin side"
     }

@@ -358,8 +358,27 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
   holds the values. Each limit is a compile error, never a runtime one: the Swift macro (`rex-closure-arity`), the
   Kotlin compiler plugin (`JS_UNSUPPORTED_FUNCTION_SHAPE`, for `@Rex` and `@JS` alike) and rex-codegen each refuse a
   wider declaration and say to pass a record.
-- On Android every call through a generic Kotlin lambda boxes its primitive arguments and result (32 bytes per call
-  for `(Int) -> Int`). See [PLAN.md](../PLAN.md).
+- **Closures called every frame.** On Android a Kotlin lambda type boxes: `(Int) -> Int` is `Function1<Any?, Any?>` on
+  the JVM, so every call allocates its argument and result (32 bytes). Declare the parameter as a `fun interface`
+  whose method takes and returns only `Int`, `Long`, `Float`, `Double` and `Boolean` (or returns `Unit`), and Rust's
+  closure is called with nothing boxed and nothing allocated:
+
+  ```kotlin
+  fun interface FrameTick { fun tick(frame: Long, dt: Float): Boolean }
+
+  @Rex fun onFrame(tick: FrameTick) { this.tick = tick }   // Kotlin calls tick.tick(n, dt): no allocation
+  ```
+
+  Rust sees the same thing as for `(Long, Float) -> Boolean`: `&rex::Closure<(i64, f32), bool>`, the same canonical
+  text, the same `Closure::new`. Kotlin callers pass a lambda (`module.onFrame { n, dt -> ... }`), and JavaScript a
+  function, as for a lambda type. Up to 8 parameters; the interface must not be generic and its method not `suspend`.
+  Any other `fun interface` parameter is a compile error that says what to change (`JS_UNSUPPORTED_FUNCTION_SHAPE`).
+  Records and strings still cross through the buffer: use a lambda type for those. On an emulator a call costs
+  19 ns and 0 bytes, against 127 ns and 32 bytes through `(Int) -> Int` and 11 ns for a bare `external fun`.
+
+  On Apple there is nothing to declare: a sync closure parameter whose types are all `Bool`, `Int32`, `Int`, `Int64`,
+  `Float` and `Double` (or that returns nothing) is called that way already, with its values in 64-bit slots on the
+  stack (`RexRustFunction.callSlots`), where any other closure encodes its arguments and result (3 allocations a call).
 
 ## 8. Main-actor members (Apple)
 
@@ -451,6 +470,11 @@ Rules:
   `close()` retires a buffer for new views and calls (`ERR_REX_BUFFER_CLOSED`); existing views keep working.
 - **Drift.** The first view records the layout's canonical text in the buffer; a later view with another layout
   fails with `ERR_REX_LAYOUT_DRIFT`, naming the field.
+- **A view per call is cheap.** Keep a view while you use the buffer when you can, but making one each frame is fine:
+  on Android the buffer remembers the last Rust layout checked against it, so a second `view::<L>()` reads two
+  fields instead of sending the layout's text to Kotlin (6.6 µs and 584 bytes a view before, 40 ns and none now, on an
+  emulator). A `RexBuffer` result costs one owning reference: about 170 ns on an emulator against 55 ns for a raw
+  JNI call that returns a `ByteBuffer` and keeps nothing.
 - **Consistency.** Each field access is one atomic access of its width. Consistency across fields comes from a
   phase handover: the call that exists anyway (one side writes, then calls or returns; the other reads after), or a
   `sync` word.

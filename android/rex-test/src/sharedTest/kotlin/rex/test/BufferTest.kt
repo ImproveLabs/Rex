@@ -247,6 +247,10 @@ class BufferTest {
     assertEquals("ok", report["kotlin_current_first"])
     assertEquals("ok", report["rust_after_current"])
     assertEquals("ERR_REX_BUFFER_TOO_SMALL", report["rust_too_small"])
+    assertEquals("ok ok", report["rust_remembered"])
+    assertEquals("ERR_REX_LAYOUT_DRIFT", report["rust_other_after_remembered"])
+    assertEquals("ok", report["rust_remembered_after_other"])
+    assertEquals("ERR_REX_BUFFER_CLOSED", report["rust_remembered_closed"])
   }
 
   @Test

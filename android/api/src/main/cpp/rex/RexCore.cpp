@@ -236,6 +236,8 @@ namespace rex::android {
     void* ctx;
     rex_closure_fn call;
     rex_drop_fn drop;
+    // The primitive path (closure_new_slots), or null for a closure made by closure_new.
+    rex_closure_slots_fn callSlots = nullptr;
     // An async closure (async_closure_new) has these instead of call.
     rex_async_closure_fn start = nullptr;
     rex_cancel_fn cancelCall = nullptr;
@@ -292,7 +294,8 @@ REX_PIN(activity_subscribe, 24);
 REX_PIN(activity_unsubscribe, 25);
 REX_PIN(ref_new, 26);
 REX_PIN(ref_delete, 27);
-static_assert(sizeof(rex_api) == 2 * sizeof(uint32_t) + 28 * sizeof(void*), "rex_api grew: pin the new entries above");
+REX_PIN(closure_new_slots, 28);
+static_assert(sizeof(rex_api) == 2 * sizeof(uint32_t) + 29 * sizeof(void*), "rex_api grew: pin the new entries above");
 #undef REX_PIN
 
 struct rex_function {
@@ -959,6 +962,12 @@ namespace rex::android {
       return new rex_closure{std::make_shared<Closure>(ctx, call, drop)};
     }
 
+    rex_closure* closureNewSlots(void* ctx, rex_closure_fn call, rex_closure_slots_fn slots, rex_drop_fn drop) {
+      auto closure = std::make_shared<Closure>(ctx, call, drop);
+      closure->callSlots = slots;
+      return new rex_closure{std::move(closure)};
+    }
+
     rex_closure* asyncClosureNew(void* ctx, rex_async_closure_fn start, rex_cancel_fn cancel, rex_drop_fn drop) {
       return new rex_closure{std::make_shared<Closure>(ctx, start, cancel, drop)};
     }
@@ -1069,6 +1078,7 @@ namespace rex::android {
       .activity_unsubscribe = activityUnsubscribe,
       .ref_new = refNew,
       .ref_delete = refDelete,
+      .closure_new_slots = closureNewSlots,
     };
 
     // --- Natives of dev.improve.rex.RexNatives ---------------------------------------------------------
@@ -1161,6 +1171,36 @@ namespace rex::android {
         return -1;
       }
       return static_cast<jint>(written);
+    }
+
+    /**
+     * Kotlin invoked a lambda of a primitive `fun interface` that stands for a Rust closure: its arguments in eight
+     * 64-bit slots (rex_closure_slots_fn), nothing on the buffer, nothing boxed. Returns the result's slot, or throws
+     * RexCallException. The caller's RustFunction keeps [pointer] alive.
+     */
+    jlong nativeCallSlots(
+      JNIEnv* env, jclass, jobject function, jlong pointer,
+      jlong a0, jlong a1, jlong a2, jlong a3, jlong a4, jlong a5, jlong a6, jlong a7
+    ) {
+      (void) function;
+      const Closure& closure = *reinterpret_cast<ClosureRef*>(pointer)->closure;
+      if (closure.callSlots == nullptr) [[unlikely]] {
+        throwCallException(env, "ERR_REX_CLOSURE", "this Rust closure has no primitive path: it is async, or its crate predates it");
+        return 0;
+      }
+      if (closure.revoked.load(std::memory_order_acquire)) [[unlikely]] {
+        throwCallException(env, "ERR_REX_CLOSURE_DROPPED", "the Rust closure behind this lambda was dropped");
+        return 0;
+      }
+      const int64_t slots[8] = {a0, a1, a2, a3, a4, a5, a6, a7};
+      int64_t out = 0;
+      rex_error* error = nullptr;
+      if (closure.callSlots(closure.ctx, slots, &out, &error) != 0) [[unlikely]] {
+        throwCallException(env, error != nullptr ? error->code : "ERR_REX_CLOSURE", error != nullptr ? error->message : "the Rust closure failed");
+        errorFree(error);
+        return 0;
+      }
+      return out;
     }
 
     jint nativeCallClosure(JNIEnv* env, jclass, jobject function, jlong pointer, jint length) {
@@ -1292,6 +1332,7 @@ namespace rex::android {
       {const_cast<char*>("nativeEmit"), const_cast<char*>("([JI)V"), reinterpret_cast<void*>(nativeEmit)},
       {const_cast<char*>("nativeIsLoaded"), const_cast<char*>("(Ljava/lang/String;)Z"), reinterpret_cast<void*>(nativeIsLoaded)},
       {const_cast<char*>("nativeCallClosure"), const_cast<char*>("(Ldev/improve/rex/RustFunction;JI)I"), reinterpret_cast<void*>(nativeCallClosure)},
+      {const_cast<char*>("nativeCallSlots"), const_cast<char*>("(Ldev/improve/rex/RustFunction;JJJJJJJJJ)J"), reinterpret_cast<void*>(nativeCallSlots)},
       {const_cast<char*>("nativeCallClosureBuffer"), const_cast<char*>("(Ldev/improve/rex/RustFunction;JLjava/nio/ByteBuffer;I)I"), reinterpret_cast<void*>(nativeCallClosureBuffer)},
       {const_cast<char*>("nativeStartClosure"), const_cast<char*>("(Ldev/improve/rex/RustFunction;JLjava/nio/ByteBuffer;IJ)I"), reinterpret_cast<void*>(nativeStartClosure)},
       {const_cast<char*>("nativeCancelClosure"), const_cast<char*>("(Ldev/improve/rex/RustFunction;JJ)V"), reinterpret_cast<void*>(nativeCancelClosure)},

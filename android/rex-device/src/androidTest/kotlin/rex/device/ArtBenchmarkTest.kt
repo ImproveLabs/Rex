@@ -58,8 +58,13 @@ class ArtBenchmarkTest {
         Series("rust->kotlin counter (property get)") { n -> RustKit.loop(host, 3, n) },
         Series("rust->kotlin greet(String)") { n -> RustKit.loop(host, 1, n) },
         Series("rust->kotlin centroid(List<Point>)") { n -> RustKit.loop(host, 2, n) },
+        Series("rust->kotlin add via try_get() per call") { n -> RustKit.loop(host, 4, n) },
         Series("floor: raw JNI static call from Rust") { n -> RustKit.rawFloor(n) },
+        Series("rust->kotlin frame() -> RexBuffer") { n -> RustKit.loop(host, 5, n) },
+        Series("rust->kotlin frame() + view per call") { n -> RustKit.loop(host, 6, n) },
+        Series("floor: raw JNI call returning a buffer") { n -> RustKit.rawBufferFloor(n) },
         Series("kotlin->rust closure (Int)->Int") { n -> ClosureBench.loop(handlers, 0, n) },
+        Series("kotlin->rust primitive IntToInt") { n -> ClosureBench.loop(handlers, 3, n) },
         Series("kotlin->rust closure (KeyEvent)->Boolean") { n -> ClosureBench.loop(handlers, 1, n) },
         Series("floor: static external fun (I)I") { n -> ClosureBench.loop(handlers, 2, n) },
       )
@@ -70,9 +75,11 @@ class ArtBenchmarkTest {
       // Rounds interleave the series, so a thermal or scheduling change spreads over all of them.
       repeat(ROUNDS) {
         for (series in all) {
-          if (series.name.startsWith("floor: raw JNI")) {
-            // Timed inside Rust: rawFloor returns ns per call.
+          if (series.name == "floor: raw JNI static call from Rust") {
+            // Timed inside Rust: the floors return ns per call.
             series.nanos += RustKit.rawFloor(CALLS)
+          } else if (series.name == "floor: raw JNI call returning a buffer") {
+            series.nanos += RustKit.rawBufferFloor(CALLS)
           } else {
             val start = SystemClock.elapsedRealtimeNanos()
             series.run(CALLS)
@@ -81,6 +88,10 @@ class ArtBenchmarkTest {
         }
       }
       all.forEach(::report)
+      // A primitive `fun interface` boxes nothing: its arguments start at 4096, past the JVM's cache of small Integers.
+      val primitive = all.single { it.name == "kotlin->rust primitive IntToInt" }
+      assertTrue(primitive.bytesPerCall < 1.0, "the primitive closure path allocated ${primitive.bytesPerCall} bytes per call")
+      assertTrue(all.single { it.name == "kotlin->rust closure (Int)->Int" }.bytesPerCall >= 16.0, "the boxed path allocated nothing: the measure is broken")
       assertTrue(all.all { it.nanos.size == ROUNDS })
     }
   }

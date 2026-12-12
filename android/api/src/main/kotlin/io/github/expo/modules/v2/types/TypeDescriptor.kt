@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.converters.BooleanConverter
 import io.github.expo.modules.v2.converters.ByteArrayConverter
 import io.github.expo.modules.v2.converters.DoubleArrayConverter
 import io.github.expo.modules.v2.converters.DoubleConverter
+import io.github.expo.modules.v2.converters.PrimitiveLambda
 import io.github.expo.modules.v2.converters.FloatArrayConverter
 import io.github.expo.modules.v2.converters.FloatConverter
 import io.github.expo.modules.v2.converters.FunctionConverter
@@ -207,6 +208,11 @@ sealed interface TypeDescriptor {
     val returns: ObjectLike,
     val isSuspend: Boolean,
     val isNullable: Boolean,
+    /**
+     * For a primitive `fun interface` parameter (the compiler plugin's): its shape and the factory of its object,
+     * which calls with nothing boxed. Null for a lambda type.
+     */
+    val primitive: PrimitiveLambda? = null,
   ) : ObjectLike {
     @Volatile
     private var resolved: TypeConverter<*>? = null

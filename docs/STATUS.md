@@ -14,7 +14,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 
 | Suite | Status | Command and place | Result |
 | --- | --- | --- | --- |
-| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 44, compiler-plugin 79 (with `rexRecursiveTypes`, and `rexArityErrors`: closures and members past 8 arguments), api 213, test-app 364: all pass |
+| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 45 (with `PrimitiveClosureAllocationTest`), compiler-plugin 81 (with `rexRecursiveTypes`, `rexArityErrors`: closures and members past 8 arguments, and `rexPrimitiveFunInterface`/`rexPrimitiveFunInterfaces`), api 213, test-app 364: all pass |
 | Android, ART device suite (`android/rex-device`) | VERIFIED BY RUNNING | `am instrument` of the debug APKs (`connectedAndroidTest` equivalent); Android emulator, API 36 (shared, through a lease) | 36 tests pass, rerun on the final tree (2026-12-12, with the Kotlin mocks, `@RexUnion`, events trait, activity lookup and KDoc changes) |
 | — coexistence with JNA and jni-rs (`CoexistenceTest`) | VERIFIED BY RUNNING | as above | 8/8: JNA and jni-rs attach/detach cycles on Rex's threads; a union and a `ByteArray` through closures; two-level re-entrancy, and one stored closure re-entering itself four frames deep; a `@Rex` call from a thread Rust did not spawn; two blocking calls on one instance from two threads; Kotlin errors reaching Rust with their codes (coded, plain, through a closure) |
 | — platform objects (`SharedRefTest`, `SharedRefSurfaceTest`) | VERIFIED BY RUNNING | as above | 3/3: a `SharedRef<T>` both ways through members, closures, a property and an event; the wrong class refused; Rust's reference keeping the object alive; a `Surface` to `ANativeWindow` on a Rust thread and back |
@@ -69,7 +69,9 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Runs on a physical iOS device | NOT DONE | only the simulator has run |
 | Runs on a physical Android device | VERIFIED BY RUNNING | Meta Quest 3, release build (benchmarks below, run by the project owner) |
 | Android ABIs other than arm64-v8a | NOT DONE | the example apps build arm64-v8a only |
-| Primitive closures without boxing | NOT DONE | |
+| Primitive closures without boxing, Android: a `fun interface` of `Int`, `Long`, `Float`, `Double` and `Boolean` (or `Unit`) as a closure parameter; Rust's closure behind it is called with 64-bit slots through one static native method (`rex_api.closure_new_slots`, appended), 0 bytes a call; Rust and the manifest see the lambda type's canonical text; JavaScript functions behind one box through the same slots; any other `fun interface` parameter is a compile error | VERIFIED BY RUNNING | desktop JVM (`PrimitiveClosureAllocationTest`: 0.00 against 32 bytes a call; `ClosureTest`, every kind, a negative zero and a NaN; `JavaScriptAndRustTest`; compiler-plugin `rexPrimitiveFunInterface` box and `rexPrimitiveFunInterfaces` diagnostics); Android emulator (`ArtBenchmarkTest` asserts under 1 byte a call, `ClosureTest`) |
+| Primitive closures without allocation, Apple: a sync closure parameter of `Bool`, `Int32`, `Int`, `Int64`, `Float` and `Double` only is called through `RexRustFunction.callSlots` (a fourth function in a closure's encoding) | VERIFIED BY RUNNING | macOS host (`cargo test --test primitive_closures`: libmalloc's `malloc_logger` counts 6 allocations for 100,000 calls, all in the member call around them, against 300,006 through the encoded path; errors and panics keep their codes) |
+| A Rust view of a `RexBuffer` made per call (Android): the buffer remembers the last Rust layout checked (`rex_buffer_api.layout_known`, `layout_remember`, appended), and a buffer handed over again reuses its address | VERIFIED BY RUNNING | desktop JVM and Android emulator (`BufferTest`: drift, a remembered layout, another layout, a closed buffer); `ArtBenchmarkTest` below |
 | Extern types in the generator | NOT DONE | |
 | Platform objects (`SharedRef<T>`) between Kotlin and Rust, both ways: members, closures, properties, events | VERIFIED BY RUNNING | desktop JVM; Android emulator (`SharedRefTest`) |
 | A `Surface` through `SharedRef` into `ANativeWindow` and back | VERIFIED BY RUNNING | Android emulator (`SharedRefSurfaceTest`) |
@@ -131,6 +133,29 @@ An earlier build, same app, release with R8 (ns per call):
 | `centroid` | 263 | 647 | 1016 | 2801 |
 | closure `(Int) -> Int` | 86.9 (32 B) | | 272.9 (32 B) | |
 | floor | 9.9 | 5.5 (a JS function) | 38.3 | 11.8 (a JS function) |
+
+### Android: primitives and buffers, before and after
+
+Android emulator, API 36, release build of `rex-device` (`ArtBenchmarkTest`), the same session, median of 7 rounds of
+100,000 calls, ns per call and bytes allocated per call. "Before" is the tree before the view and buffer changes, with
+the closure row taken through a lambda `(Int) -> Int`, the only shape there was.
+
+| Call | Before | After |
+| --- | --- | --- |
+| Kotlin → Rust closure through `(Int) -> Int` | 124.4 (32 B) | 127.3 (32 B) |
+| Kotlin → Rust closure through a `fun interface` `(Int) -> Int` | (no such path) | 19.1 (0 B) |
+| Floor: a static `external fun (I)I` | 11.2 | 11.2 |
+| Rust → Kotlin `add(Int, Int)` | 53.5 | 51.2 |
+| Rust → Kotlin `add` with `try_get()` each call | 62.1 | 62.0 |
+| Floor: a raw JNI static call from Rust | 21.2 | 21.9 |
+| Rust → Kotlin `frame()` returning a `RexBuffer` | 203.3 | 170.1 |
+| `frame()` and a `view::<Frame>()` each call | 6,588 (584 B) | 210.4 (0 B) |
+| Floor: a raw JNI call returning a `ByteBuffer` | 55.5 | 55.2 |
+
+Where the rest of a down-call goes: `add` pays the thread's `JNIEnv` lookup (asked of the VM each call, on purpose:
+`CoexistenceTest`) and a virtual `CallIntMethodA` where the floor makes a static call with the env it was given. A
+`RexBuffer` result pays a global reference Rust owns and deletes on drop, which keeps the memory alive while Rust
+holds it; the floor keeps nothing. A view per call cost 6.6 µs because each sent the layout's canonical text to Kotlin.
 
 ### Apple: Rust and Hermes calling Swift
 

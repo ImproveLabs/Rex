@@ -99,7 +99,9 @@ struct RexModuleTests {
     #expect(rex.source.contains("map(_:[String],with:(String) throws->String) throws->[String][buffer]"))
     #expect(rex.source.contains("load(_:String,with:(String) async throws->String) async throws->String[async]"))
     #expect(rex.source.contains("return try await f1.callAsync(p0)"))
-    #expect(rex.source.contains("let _: RexVoid? = try? f1.call(p0)"))
+    // A closure of primitives only calls Rust with its values in slots; any other encodes them.
+    #expect(rex.source.contains("let _: RexVoid? = try? f1.callSlots(p0)"))
+    #expect(rex.source.contains("return try f1.call(p0)"))
   }
 
   @Test

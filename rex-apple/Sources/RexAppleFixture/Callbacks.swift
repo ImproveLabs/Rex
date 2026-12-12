@@ -45,9 +45,12 @@ public final class Callbacks {
 
   /// Calls the closure `times` times, feeding each result into the next call (the benchmark).
   @Rex func iterate(_ times: Int, from start: Int, step: (Int) throws -> Int) throws -> Int {
+    // A while loop: a debug build allocates for a Range iterator, and the benchmark counts allocations.
     var value = start
-    for _ in 0..<times {
+    var index = 0
+    while index < times {
       value = try step(value)
+      index += 1
     }
     return value
   }
@@ -60,6 +63,17 @@ public final class Callbacks {
   /// A closure of eight arguments, the most a closure parameter takes, of several kinds.
   @Rex func spread(_ join: (Int32, Int, Double, Bool, String, Float, [Int32], Data) throws -> String) throws -> String {
     try join(1, 2, 3.5, true, "five", 6.5, [7], Data([8, 9]))
+  }
+
+  /// A closure of every primitive kind: Swift calls it with its values in 64-bit slots, nothing encoded or allocated.
+  @Rex func mix(_ times: Int, _ f: (Int32, Int64, Float, Double, Bool) throws -> Double) throws -> Double {
+    var total = 0.0
+    var index = 0
+    while index < times {
+      total += try f(-3, Int64.min + 1, -1.5, 2.25, index % 2 == 0)
+      index += 1
+    }
+    return total
   }
 
   /// A plain member that the closures call back into.

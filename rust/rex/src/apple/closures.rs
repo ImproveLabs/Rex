@@ -23,6 +23,7 @@ pub const REX_DROPPED: i32 = 4;
 type CallFn = extern "C" fn(*mut c_void, *const u8, usize, *mut RexBuf) -> i32;
 type AsyncFn = extern "C" fn(*mut c_void, *const u8, usize, *mut c_void, CompleteFn);
 type DropFn = extern "C" fn(*mut c_void);
+type SlotsFn = extern "C" fn(*mut c_void, *const i64, *mut i64, *mut RexBuf) -> i32;
 
 extern "C" {
     fn malloc(size: usize) -> *mut c_void;
@@ -150,6 +151,7 @@ impl<A: Args, R: Encode + 'static> Encode for Closure<A, R> {
         (context as usize as u64).encode(writer);
         (call_sync::<A, R> as CallFn as usize as u64).encode(writer);
         (release::<SyncBody<A, R>> as DropFn as usize as u64).encode(writer);
+        (call_slots::<A, R> as SlotsFn as usize as u64).encode(writer);
     }
 }
 
@@ -216,6 +218,42 @@ extern "C" fn call_sync<A: Args, R: Encode>(
     };
     write_out(out, &bytes);
     status
+}
+
+/// The same closure called with primitives (rex_apple.h, `rex_closure_slots_fn`): Swift's `callSlots`, for a closure of
+/// `Bool`, `Int32`, `Int`, `Int64`, `Float` and `Double` only. Nothing is encoded or allocated unless it fails.
+extern "C" fn call_slots<A: Args, R: Encode>(
+    context: *mut c_void,
+    slots: *const i64,
+    result: *mut i64,
+    error: *mut RexBuf,
+) -> i32 {
+    let slot = unsafe { &*(context as *const Slot<SyncBody<A, R>>) };
+    let slots = unsafe { &*(slots as *const [i64; crate::MAX_CLOSURE_ARGUMENTS]) };
+    let (status, bytes) = match slot.current() {
+        None => dropped(),
+        Some(body) => match A::from_slots(slots) {
+            None => not_primitive(),
+            Some(arguments) => match catch_unwind(AssertUnwindSafe(|| body(arguments))) {
+                Ok(Ok(value)) => match value.to_slot() {
+                    Some(value) => {
+                        unsafe { std::ptr::write(result, value) };
+                        return REX_OK;
+                    }
+                    None => not_primitive(),
+                },
+                Ok(Err(failure)) => (REX_ERROR, error_bytes(&failure.code, &failure.message)),
+                Err(payload) => (REX_ERROR, error_bytes("ERR_REX_PANIC", &crate::panic_message(&*payload))),
+            },
+        },
+    };
+    write_out(error, &bytes);
+    status
+}
+
+/// Swift called the slot function of a closure whose types are not all primitives: a Rex bug, never an author's.
+fn not_primitive() -> (i32, Vec<u8>) {
+    (REX_DECODE_ERROR, error_bytes("ERR_REX_DECODE", "a closure of other than primitives was called with slots"))
 }
 
 // MARK: - Async closures
@@ -304,6 +342,8 @@ impl<A: Args, R: Encode + Send + 'static> Encode for AsyncClosure<A, R> {
         (context as usize as u64).encode(writer);
         (call_async::<A, R> as AsyncFn as usize as u64).encode(writer);
         (release::<AsyncBody<A, R>> as DropFn as usize as u64).encode(writer);
+        // No slot function: Swift calls an async closure with encoded arguments.
+        0u64.encode(writer);
     }
 }
 

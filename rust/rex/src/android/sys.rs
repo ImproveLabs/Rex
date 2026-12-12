@@ -50,6 +50,9 @@ pub type rex_drop_fn = unsafe extern "C" fn(ctx: *mut c_void);
 /// written to the buffer, or -1 with `*error` set through `error_new`.
 pub type rex_closure_fn =
     unsafe extern "C" fn(ctx: *mut c_void, args: *const u8, len: usize, error: *mut *mut rex_error) -> i64;
+/// A closure's primitive path: arguments and result in 64-bit slots (rex_android.h).
+pub type rex_closure_slots_fn =
+    unsafe extern "C" fn(ctx: *mut c_void, slots: *const i64, out: *mut i64, error: *mut *mut rex_error) -> i32;
 pub type rex_async_closure_fn =
     unsafe extern "C" fn(ctx: *mut c_void, args: *const u8, len: usize, call: i64, error: *mut *mut rex_error) -> i64;
 pub type rex_cancel_fn = unsafe extern "C" fn(ctx: *mut c_void, call: i64);
@@ -131,6 +134,9 @@ pub struct rex_api {
     /// asked), and deleting a global reference.
     pub ref_new: unsafe extern "C" fn(*mut c_void, i32) -> *mut c_void,
     pub ref_delete: unsafe extern "C" fn(*mut c_void),
+    /// closure_new with the primitive path (rex_android.h, rex_closure_slots_fn).
+    pub closure_new_slots:
+        unsafe extern "C" fn(*mut c_void, rex_closure_fn, rex_closure_slots_fn, rex_drop_fn) -> *mut rex_closure,
 }
 
 // The versioning rule in rex_android.h: every entry keeps its index; new ones are appended.
@@ -171,8 +177,9 @@ const _: () = {
     pin!(activity_unsubscribe, 25);
     pin!(ref_new, 26);
     pin!(ref_delete, 27);
+    pin!(closure_new_slots, 28);
     assert!(
-        std::mem::size_of::<rex_api>() == 8 + 28 * std::mem::size_of::<usize>(),
+        std::mem::size_of::<rex_api>() == 8 + 29 * std::mem::size_of::<usize>(),
         "rex_api grew: pin the new entries"
     );
 };
@@ -200,4 +207,7 @@ pub struct rex_buffer_api {
     pub close: unsafe extern "C" fn(*mut c_void),
     pub is_closed: unsafe extern "C" fn(*mut c_void) -> i32,
     pub record_layout: unsafe extern "C" fn(*mut c_void, *const c_char, *mut *mut c_char) -> i32,
+    // Appended (the version stays): the remembered-layout fast check, rex_buffers.h.
+    pub layout_known: unsafe extern "C" fn(*mut c_void, i64) -> i32,
+    pub layout_remember: unsafe extern "C" fn(*mut c_void, i64),
 }

@@ -54,6 +54,17 @@ typedef struct rex_buffer_api {
    * (free it with rex_api.string_free).
    */
   int32_t (*record_layout)(void* ref, const char* canonical, char** recorded);
+
+  /* --- Appended entries: the version stays, `size` grows. --- */
+  /**
+   * The fast check before record_layout, for a layout the caller names by a `key` unique to it in the process (Rust
+   * uses its layout descriptor's address): 0 when the buffer is open and `key` is the one layout_remember last
+   * stored in it, 1 when the buffer is closed, 2 otherwise (then call record_layout). Two field reads, no text: a
+   * buffer's layout never changes once recorded, so a remembered key stays true.
+   */
+  int32_t (*layout_known)(void* ref, int64_t key);
+  /** Stores `key` in the buffer after record_layout returned 0 for its layout. */
+  void (*layout_remember)(void* ref, int64_t key);
 } rex_buffer_api;
 
 #ifdef __cplusplus

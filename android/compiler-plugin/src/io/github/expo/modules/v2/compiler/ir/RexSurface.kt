@@ -223,10 +223,11 @@ internal class RexSurface {
       fqName == Identifiers.FqNames.PROMISE.asString() -> "Promise<" + canonical(argument(bare, 0), seen) + ">"
       // The carried class by its full name: changing it changes the fingerprint, so a stale binding fails at bind.
       fqName == SHARED_REF -> "SharedRef<" + carriedClass(bare) + ">"
-      fqName != null && FunctionTypes.isFunction(fqName) -> {
-        val arguments = (bare as IrSimpleType).arguments.map { (it as IrTypeProjection).type }
+      // A primitive `fun interface` reads as the lambda type of its method: Rust takes the same closure for both.
+      fqName != null && (FunctionTypes.isFunction(fqName) || FunctionTypes.primitiveSam(bare) != null) -> {
+        val (parameters, result) = FunctionTypes.parametersAndResult(bare)!!
         (if (FunctionTypes.isSuspendFunction(fqName)) "suspend " else "") +
-          arguments.dropLast(1).joinToString(",", "fn(", ")") { canonical(it, seen) } + "->" + canonical(arguments.last(), seen)
+          parameters.joinToString(",", "fn(", ")") { canonical(it, seen) } + "->" + canonical(result, seen)
       }
       owner == null -> fqName ?: "?"
       // A type inside itself (a union case or record field that holds its own type) by name only.
@@ -276,13 +277,13 @@ internal class RexSurface {
         mapOf("kind" to "array", "element" to node(argument(type, 0)))
       fqName in MAP_NAMES -> mapOf("kind" to "dictionary", "key" to node(argument(type, 0)), "value" to node(argument(type, 1)))
       fqName == Identifiers.FqNames.PROMISE.asString() -> mapOf("kind" to "promise", "wrapped" to node(argument(type, 0)))
-      fqName != null && FunctionTypes.isFunction(fqName) -> {
-        val arguments = (type as IrSimpleType).arguments.map { (it as IrTypeProjection).type }
+      fqName != null && (FunctionTypes.isFunction(fqName) || FunctionTypes.primitiveSam(type) != null) -> {
+        val (parameters, result) = FunctionTypes.parametersAndResult(type)!!
         mapOf(
           "kind" to "function",
           "suspend" to FunctionTypes.isSuspendFunction(fqName),
-          "parameters" to arguments.dropLast(1).map(::node),
-          "returns" to node(arguments.last()),
+          "parameters" to parameters.map(::node),
+          "returns" to node(result),
         )
       }
       fqName == REX_BUFFER -> mapOf("kind" to "buffer")

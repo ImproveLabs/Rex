@@ -4,40 +4,19 @@ Work not done yet, as designs. [docs/STATUS.md](docs/STATUS.md) lists what is do
 
 ## Android
 
-primitive closures without boxing, and closures called every frame at 120 Hz.
+Records as closure arguments without boxing, for closures called every frame at 120 Hz.
 
-### Primitive closure shapes
+### Record closure arguments
 
-**Today.** A function-typed parameter takes a Kotlin `FunctionN`. Kotlin's generic `invoke(Any?): Any?` boxes every
-primitive argument and result, and Rex's lambda (`RustFunction`'s `Lambda1`…) writes them through the thread's binary
-buffer before its one JNI downcall. An `(Int) -> Int` call from Kotlin into a Rust closure allocates 32 bytes per call
-(measured with `Debug.getThreadAllocSize` in `ArtBenchmarkTest`). It takes 83.5 ns on an Android emulator (API 36,
-release) and 318 ns on a Meta Quest 3 (release build). A `(KeyEvent) -> Boolean` takes 497 ns on the Quest 3. At 120 Hz
-with several closures a frame, the allocation is what matters: it feeds the collector on the frame thread.
+**Today.** A closure of primitives only crosses without boxing: a Kotlin `fun interface` of `Int`, `Long`, `Float`,
+`Double` and `Boolean` calls Rust with 64-bit slots (0 bytes a call; WRITING-A-MODULE.md, section 7). A closure that
+takes a record, such as `(KeyEvent) -> Boolean`, still goes through a Kotlin `FunctionN`: its `invoke(Any?)` boxes
+the result, and the arguments go through the thread's binary buffer (16 bytes and about 170 ns a call on an emulator).
 
-**Shapes to add first**: `(Int) -> Int`, `() -> Unit`, `(Long) -> Unit`, `(Float) -> Unit`, `() -> Boolean`. Each needs:
-
-1. **A Rex fun interface per shape**, in `dev.improve.rex`, with a primitive signature that Kotlin compiles without
-   boxing: `fun interface RexIntToInt { fun invoke(value: Int): Int }`, `RexAction`, `RexLongSink`, `RexFloatSink`,
-   `RexCondition`. A module declares the parameter with that type (`@Rex fun onScroll(f: RexFloatSink)`); a plain
-   Kotlin lambda converts to it by SAM conversion, so Kotlin callers write the same code.
-2. **Compiler-plugin type support.** The plugin's type model (`RexSurface.kt`, the checkers) accepts these
-   interfaces in `@Rex` signatures, gives each a shape code, and rejects them in `@JS` members unless Expo's
-   `FunctionConverter` can produce one (JavaScript calls through the boxed path, which is acceptable: JavaScript is
-   not on the frame path).
-3. **Manifest kinds.** A new type kind in the manifest (`"kind": "primitiveFunction", "shape": "I>I"`), so the
-   canonical text stays `fn(i32)->i32` and an Apple module's `(Int32) throws -> Int32` still agrees with it.
-4. **Codegen.** `rex-codegen` maps the kind to the same `&rex::Closure<(i32,), i32>` Rust already uses; only the
-   Android call path differs. No Rust caller changes.
-5. **A C++ primitive JNI path.** `librex-core` registers one native method per shape on a `RustFunction` subclass
-   that implements the interface (`external fun invoke(pointer: Long, value: Int): Int`), which calls the Rust closure
-   with C scalars through a new `rex_api` entry, appended. No buffer, no boxing, no `jobject` for the arguments.
-6. **An allocation test.** In `rex-device`, a test calls each shape 100,000 times on ART and asserts 0 bytes per call
-   from `Debug.getThreadAllocSize`, release build, after warm-up. The same test runs the generic path and asserts it
-   still works.
-
-Records as closure arguments (`(KeyEvent) -> Boolean`) stay on the buffer path; a record shape would need the buffer
-path without the boxed `Any?`, which is the next step once the primitive shapes are done.
+**Design.** A `fun interface` whose method takes `@Record`s and primitives gets the same descriptor factory, with the
+records written into the thread's binary buffer by their generated codec and the primitives in slots: one static
+native method `(RustFunction, pointer, slots..., length)`, no `Any?` and no boxed result. The Rust side decodes the
+records as a closure does today; only the Kotlin side of the call changes.
 
 ### Extern types in the generator
 

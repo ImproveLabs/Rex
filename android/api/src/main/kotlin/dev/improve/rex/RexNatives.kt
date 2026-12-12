@@ -52,6 +52,15 @@ internal object RexNatives {
    */
   @JvmStatic external fun nativeCallClosure(function: RustFunction, pointer: Long, length: Int): Int
 
+  /**
+   * Runs the Rust closure behind [function] inline with its arguments in eight 64-bit slots ([io.github.expo.modules.v2.converters.SlotFunction]'s
+   * encoding): the primitive path, which allocates nothing. Returns the result's slot, or throws [RexCallException].
+   */
+  @JvmStatic external fun nativeCallSlots(
+    function: RustFunction, pointer: Long,
+    a0: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long, a7: Long,
+  ): Long
+
   /** [nativeCallClosure] with arguments too large for the thread's buffer: the first [length] bytes of [arguments]. */
   @JvmStatic @JvmName("nativeCallClosureBuffer") external fun nativeCallClosureBuffer(function: RustFunction, pointer: Long, arguments: BinaryBuffer, length: Int): Int
 

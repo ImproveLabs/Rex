@@ -9,7 +9,7 @@ mod changes_rex;
 #[allow(dead_code, unused, non_snake_case, clippy::all)]
 pub mod generated;
 
-use generated::{Blob, Clipboard, KeyEvent, Mode, Point, RexTest, Target, Tick};
+use generated::{Blob, Clipboard, KeyEvent, Mode, Point, RexBuffers, RexTest, Target, Tick};
 use rex::android::{Call, Host, Kind};
 use rex::{block_on, poll_once, AsyncClosure, Closure, Result, Subscription};
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -213,9 +213,12 @@ pub fn bench_report(host: &Host, iterations: usize) -> String {
     out
 }
 
-/// Calls one member `iterations` times on the calling thread, for JVM allocation counting.
+/// Calls one member `iterations` times on the calling thread, for JVM allocation counting and the ART benchmark:
+/// 0 `add`, 1 `greet`, 2 `centroid`, 3 the `counter` property, 4 `add` through `RexTest::try_get()` on every call,
+/// 5 `RexBuffers.frame()` (a `RexBuffer` result, let go at once), 6 the same and a typed view of it.
 pub fn run_loop(host: &Host, kind: i32, iterations: usize) -> i64 {
     let m = RexTest::bind(host).expect("bind");
+    let buffers = RexBuffers::bind(host).expect("bind");
     let points = [Point { x: 1.0, y: 2.0 }, Point { x: 3.0, y: 4.0 }];
     let mut sink = 0i64;
     for i in 0..iterations as i32 {
@@ -224,6 +227,15 @@ pub fn run_loop(host: &Host, kind: i32, iterations: usize) -> i64 {
             1 => m.greet("Rex").unwrap().len() as i64,
             2 => m.centroid(&points).unwrap().x as i64,
             3 => m.counter().unwrap() as i64,
+            4 => RexTest::try_get().unwrap().add(i, 1).unwrap() as i64,
+            5 => rex::rex_buffer::Region::len(&buffers.frame().unwrap()) as i64,
+            6 => {
+                use rex::rex_buffer::RegionExt;
+                let frame = buffers.frame().unwrap();
+                let view = frame.view::<buffer_layouts::Frame>().unwrap();
+                std::hint::black_box(&view);
+                1
+            }
             _ => 0,
         };
     }
@@ -484,6 +496,42 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_rawFloor(env: JNIEnv, class:
     ns
 }
 
+/// The floor for a call that hands back a buffer: `iterations` hand-written JNI static calls of
+/// `RustKit.rawBuffer()` (a direct `ByteBuffer`), reading its address and letting go of the local reference, as
+/// Rex's `RexBuffer` result does short of the global reference Rust keeps. Returns nanoseconds per call.
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_rawBufferFloor(
+    env: JNIEnv,
+    class: *mut c_void,
+    iterations: i32,
+) -> f64 {
+    type GetStaticMethodId =
+        unsafe extern "system" fn(JNIEnv, *mut c_void, *const c_char, *const c_char) -> *mut c_void;
+    type CallStaticObjectMethodA =
+        unsafe extern "system" fn(JNIEnv, *mut c_void, *mut c_void, *const i64) -> *mut c_void;
+    type GetDirectBufferAddress = unsafe extern "system" fn(JNIEnv, *mut c_void) -> *mut c_void;
+    type DeleteLocalRef = unsafe extern "system" fn(JNIEnv, *mut c_void);
+    let get_static_method_id: GetStaticMethodId = std::mem::transmute(env_fn(env, 113));
+    let call: CallStaticObjectMethodA = std::mem::transmute(env_fn(env, 116));
+    let address: GetDirectBufferAddress = std::mem::transmute(env_fn(env, 230));
+    let delete_local: DeleteLocalRef = std::mem::transmute(env_fn(env, 23));
+    let method = get_static_method_id(env, class, c"rawBuffer".as_ptr(), c"()Ljava/nio/ByteBuffer;".as_ptr());
+    let mut sink = 0usize;
+    let mut run = |n: i32| {
+        for _ in 0..n {
+            let buffer = call(env, class, method, std::ptr::null());
+            sink = sink.wrapping_add(address(env, buffer) as usize);
+            delete_local(env, buffer);
+        }
+    };
+    run(20_000);
+    let start = Instant::now();
+    run(iterations);
+    let ns = start.elapsed().as_nanos() as f64 / iterations as f64;
+    std::hint::black_box(sink);
+    ns
+}
+
 // --- An Android library's module (android.* bodies), bound from its compile-time manifest ---------
 
 #[path = "buffer_layouts.rs"]
@@ -589,6 +637,29 @@ pub fn closure_report(host: &Host) -> String {
     });
     let _ = writeln!(out, "spread: {}", show(rex.spread(&join)));
 
+    // 7c. Primitive `fun interface`s: the same closures, called by Kotlin with nothing boxed (the slot path).
+    let actions = Arc::new(AtomicUsize::new(0));
+    let counted = actions.clone();
+    let f = Closure::new_in(host, |x: i32| x * 2);
+    let mix = Closure::new_in(host, |a: i32, b: i64, c: f32, d: f64, e: bool| {
+        a as f64 + b.wrapping_sub(i64::MIN) as f64 + c as f64 + d + if e { 100.0 } else { 0.0 }
+    });
+    let action = Closure::new_in(host, move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+    let float_of = Closure::new_in(host, |v: i64| (v >> 38) as f32 / 8.0);
+    let test = Closure::new_in(host, |d: f64| d.is_sign_negative());
+    let _ = writeln!(
+        out,
+        "primitives: {} actions={}",
+        show(rex.primitives(&f, &mix, &action, &float_of, &test)),
+        actions.load(Ordering::SeqCst)
+    );
+    // A dropped one fails as a generic closure does.
+    let gone = Closure::new_in(host, |x: i32| x);
+    rex.on_primitive(&gone).expect("onPrimitive");
+    drop(gone);
+
     // 8. Detached: Kotlin owns it; it is dropped once Kotlin lets go (checked from Kotlin after GC).
     DETACHED_DROPPED.store(false, Ordering::SeqCst);
     let flag = DropFlag;
@@ -623,6 +694,9 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_installBenchClosures(_: JNIE
     let int = Closure::new_in(&host, |x: i32| x + 1);
     rex.on_int(&int).expect("onInt");
     int.detach();
+    let primitive = Closure::new_in(&host, |x: i32| x + 1);
+    rex.on_primitive(&primitive).expect("onPrimitive");
+    primitive.detach();
 }
 
 /// The floor for Kotlin calling Rust: a static native method, (I)I, nothing else.

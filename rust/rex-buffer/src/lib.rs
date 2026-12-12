@@ -88,6 +88,12 @@ pub unsafe trait Region {
     /// Records `canonical` as the buffer's layout if it has none; otherwise reports what it holds.
     /// The record lives with the memory, so every side's views share it.
     fn record_layout(&self, canonical: &str) -> Recorded;
+    /// Records `desc`'s layout: [`record_layout`](Region::record_layout) of its canonical text. A region whose other
+    /// side can remember a layout it already checked overrides this to skip building and sending the text, which
+    /// costs more than the rest of a view (Android keeps the descriptor's address in the buffer).
+    fn record_layout_of(&self, desc: &'static LayoutDesc) -> Recorded {
+        self.record_layout(&desc.canonical())
+    }
     /// Who records layouts besides Rust, for messages: "the Kotlin side", "the Swift side".
     fn other_side(&self) -> &'static str {
         "the other side"
@@ -100,7 +106,7 @@ pub trait RegionExt: Region {
     /// recorded layout is `L`'s (recording it when none is). A drift names the field.
     fn view<L: Layout>(&self) -> Result<L::Ref<'_>, Error> {
         // SAFETY: Region's contract; the view borrows self.
-        unsafe { bind::<L>(self.as_ptr(), self.len(), || self.record_layout(&L::DESC.canonical()), self.other_side()) }
+        unsafe { bind::<L>(self.as_ptr(), self.len(), || self.record_layout_of(L::DESC), self.other_side()) }
     }
 
     /// Raw byte access (bulk copies).

@@ -76,6 +76,11 @@ impl<F> Body<F> {
     }
 }
 
+/// A primitive call of a closure whose types are not all JVM primitives: Kotlin never makes one, as the manifests agree.
+fn not_primitive() -> Error {
+    Error::new("ERR_REX_CLOSURE", "the closure's arguments or result are not all JVM primitives")
+}
+
 fn dropped() -> Error {
     Error::with_kind(ErrorKind::ClosureDropped, "ERR_REX_CLOSURE_DROPPED", "the Rust closure was dropped by its owner")
 }
@@ -161,13 +166,42 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
             *error = (api.error_new)(code.as_ptr(), message.as_ptr());
             -1
         }
+        /// The primitive path: a Kotlin lambda of a `fun interface` whose types are all JVM primitives calls this, with
+        /// its arguments in slots and nothing on the buffer (rex_android.h, rex_closure_slots_fn).
+        unsafe extern "C" fn call_slots<A: Args, R: Encode>(
+            ctx: *mut c_void,
+            slots: *const i64,
+            out: *mut i64,
+            error: *mut *mut rex_error,
+        ) -> i32 {
+            let context = &*(ctx as *const Context<Arc<Body<SyncBody<A, R>>>>);
+            let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<i64> {
+                let slots = &*(slots as *const [i64; crate::MAX_CLOSURE_ARGUMENTS]);
+                let args = A::from_slots(slots).ok_or_else(not_primitive)?;
+                (context.function.live()?)(args)?.to_slot().ok_or_else(not_primitive)
+            }));
+            let failure = match outcome {
+                Ok(Ok(slot)) => {
+                    *out = slot;
+                    return 0;
+                }
+                Ok(Err(failure)) => failure,
+                Err(panic) => Error::new("ERR_REX_PANIC", crate::panic_message(&*panic)),
+            };
+            let code = CString::new(failure.code.replace(' ', "?")).unwrap();
+            let message = CString::new(failure.message.replace(' ', "?")).unwrap();
+            *error = (context.api.error_new)(code.as_ptr(), message.as_ptr());
+            -1
+        }
         unsafe extern "C" fn drop_context<F>(ctx: *mut c_void) {
             drop(Box::from_raw(ctx as *mut Context<F>));
         }
 
         let api = host.api;
         let ctx = Box::into_raw(Box::new(Context { api, function })) as *mut c_void;
-        let raw = unsafe { (api.closure_new)(ctx, call::<A, R>, drop_context::<Arc<Body<SyncBody<A, R>>>>) };
+        let raw = unsafe {
+            (api.closure_new_slots)(ctx, call::<A, R>, call_slots::<A, R>, drop_context::<Arc<Body<SyncBody<A, R>>>>)
+        };
         Native { api, raw }
     }
 }

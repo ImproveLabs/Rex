@@ -243,6 +243,14 @@ impl<'a> Reader<'a> {
 pub trait Encode {
     fn encode(&self, out: &mut Writer);
 
+    /// This value as a 64-bit slot, for a closure whose types are all primitives (the primitive closure path: a Kotlin
+    /// `fun interface` of primitives, or a Swift closure of them): an integer or `bool` as its value, a float as its IEEE
+    /// bits zero-extended, `()` as 0. `None` for every other type.
+    #[inline]
+    fn to_slot(&self) -> Option<i64> {
+        None
+    }
+
     /// A list of these: an `i32` count, then each. `u8` writes its bytes at once (Kotlin `ByteArray`).
     fn encode_slice(items: &[Self], out: &mut Writer)
     where
@@ -258,6 +266,12 @@ pub trait Encode {
 pub trait Decode: Sized {
     fn decode(input: &mut Reader<'_>) -> Result<Self>;
 
+    /// A value from its 64-bit slot ([`Encode::to_slot`]'s encoding); `None` for a type that has no slot.
+    #[inline]
+    fn from_slot(_slot: i64) -> Option<Self> {
+        None
+    }
+
     /// A list of these, after its `i32` count. `u8` reads its bytes at once.
     fn decode_vec(input: &mut Reader<'_>) -> Result<Vec<Self>> {
         let count = input.count()?;
@@ -272,11 +286,16 @@ impl<T: Encode + ?Sized> Encode for &T {
 }
 
 macro_rules! scalar {
-    ($t:ty, $put:ident, $get:ident) => {
+    ($t:ty, $put:ident, $get:ident, |$v:ident| $to:expr, |$s:ident| $from:expr) => {
         impl Encode for $t {
             #[inline]
             fn encode(&self, out: &mut Writer) {
                 out.$put(*self)
+            }
+            #[inline]
+            fn to_slot(&self) -> Option<i64> {
+                let $v = *self;
+                Some($to)
             }
         }
         impl Decode for $t {
@@ -284,15 +303,19 @@ macro_rules! scalar {
             fn decode(input: &mut Reader<'_>) -> Result<Self> {
                 input.$get()
             }
+            #[inline]
+            fn from_slot($s: i64) -> Option<Self> {
+                Some($from)
+            }
         }
     };
 }
 
-scalar!(bool, put_bool, bool);
-scalar!(i32, put_i32, i32);
-scalar!(i64, put_i64, i64);
-scalar!(f32, put_f32, f32);
-scalar!(f64, put_f64, f64);
+scalar!(bool, put_bool, bool, |v| v as i64, |s| s != 0);
+scalar!(i32, put_i32, i32, |v| v as i64, |s| s as i32);
+scalar!(i64, put_i64, i64, |v| v, |s| s);
+scalar!(f32, put_f32, f32, |v| v.to_bits() as i64, |s| f32::from_bits(s as u32));
+scalar!(f64, put_f64, f64, |v| v.to_bits() as i64, |s| f64::from_bits(s as u64));
 
 /// The widths that only Swift modules use (Kotlin's are `Int` and `Long`).
 macro_rules! fixed {
@@ -334,11 +357,21 @@ impl Decode for String {
 
 impl Encode for () {
     fn encode(&self, _: &mut Writer) {}
+
+    #[inline]
+    fn to_slot(&self) -> Option<i64> {
+        Some(0)
+    }
 }
 
 impl Decode for () {
     fn decode(_: &mut Reader<'_>) -> Result<Self> {
         Ok(())
+    }
+
+    #[inline]
+    fn from_slot(_: i64) -> Option<Self> {
+        Some(())
     }
 }
 
@@ -472,6 +505,31 @@ pub fn decode_all<T: Decode>(bytes: &[u8]) -> Result<T> {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn primitives_cross_as_slots_and_other_types_do_not() {
+        fn slot<T: Encode + Decode + PartialEq + std::fmt::Debug>(value: T) -> i64 {
+            let slot = value.to_slot().expect("a primitive has a slot");
+            assert_eq!(T::from_slot(slot), Some(value));
+            slot
+        }
+        assert_eq!(slot(true), 1);
+        assert_eq!(slot(-7i32), -7);
+        assert_eq!(slot(i64::MIN), i64::MIN);
+        // Floats as their bits, zero-extended: a negative zero and a NaN keep theirs.
+        assert_eq!(slot(-0.0f32), 0x8000_0000);
+        assert_eq!(slot(-0.0f64), i64::MIN);
+        assert_eq!(f32::from_slot(f32::NAN.to_bits() as i64).map(f32::to_bits), Some(f32::NAN.to_bits()));
+        assert_eq!(slot(()), 0);
+        assert_eq!(String::new().to_slot(), None);
+        assert_eq!(String::from_slot(0), None);
+
+        use crate::closure::Args;
+        let mut slots = [0i64; crate::MAX_CLOSURE_ARGUMENTS];
+        slots[..5].copy_from_slice(&[-3, 5, 1.5f32.to_bits() as i64, 2.25f64.to_bits() as i64, 1]);
+        assert_eq!(<(i32, i64, f32, f64, bool)>::from_slots(&slots), Some((-3, 5, 1.5, 2.25, true)));
+        assert_eq!(<(i32, String)>::from_slots(&slots), None);
+    }
 
     fn round_trip<T: Encode + Decode + PartialEq + std::fmt::Debug>(value: T) -> Vec<u8> {
         let mut writer = Writer::new();

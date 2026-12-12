@@ -38,6 +38,16 @@ class RexBuffer private constructor(
 
   private var layout: String? = null
 
+  /** The memory's address, kept by the native side the first time it hands the buffer to Rust (0 until then). */
+  @Volatile
+  @JvmField
+  internal var address: Long = 0
+
+  /** The last Rust layout descriptor checked against [layout] (its address; 0 for none): Rust's fast path. */
+  @Volatile
+  @JvmField
+  internal var rustLayoutKey: Long = 0
+
   val isClosed: Boolean get() = closed
 
   /** Retires the buffer (see the class comment). Idempotent; frees nothing. */

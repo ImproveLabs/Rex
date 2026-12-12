@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.render
+import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.name.Name
 
 internal class DescriptorFields(
@@ -61,6 +62,8 @@ internal class DescriptorFields(
       }.apply {
         parent = owner
         initializer = context.irFactory.createSyntheticExpressionBody(descriptor)
+        // A primitive `fun interface`'s descriptor holds lambdas (TypeDescriptorPoet.primitiveLambda): this field owns them.
+        initializer?.patchDeclarationParents(this)
       }
     owner.declarations.add(perClass.size, field)
     perClass[key] = field

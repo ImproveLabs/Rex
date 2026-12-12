@@ -9,6 +9,7 @@ import io.github.expo.modules.v2.args.Trampoline
 import io.github.expo.modules.v2.binary.newSharedView
 import io.github.expo.modules.v2.converters.ForeignFunction
 import io.github.expo.modules.v2.converters.SharedRefConverter
+import io.github.expo.modules.v2.converters.SlotFunction
 import io.github.expo.modules.v2.converters.FunctionSignature
 import io.github.expo.modules.v2.async.Promise
 import java.nio.BufferOverflowException
@@ -42,7 +43,11 @@ class RexCallException @CalledFromNative(by = "rex/RexCore.cpp") constructor(
  */
 class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor(
   pointer: Long,
-) : NativeObject(NativePointer(pointer)), ForeignFunction {
+) : NativeObject(NativePointer(pointer)), ForeignFunction, SlotFunction {
+  /** A primitive `fun interface`'s call: the arguments in slots, straight to Rust; nothing boxed, nothing allocated. */
+  override fun callSlots(a0: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long, a7: Long): Long =
+    RexNatives.nativeCallSlots(this, nativePointer, a0, a1, a2, a3, a4, a5, a6, a7)
+
   override fun toLambda(signature: FunctionSignature): Function<Any?> {
     check(!(signature.isSuspend && signature.returnsPromise)) {
       "a Rust closure for a suspend lambda that returns a Promise is not supported"

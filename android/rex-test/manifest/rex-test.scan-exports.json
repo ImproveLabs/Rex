@@ -1825,6 +1825,147 @@
             }
           },
           {
+            "name": "onPrimitive",
+            "jsName": "onPrimitive",
+            "async": false,
+            "parameters": [
+              {
+                "name": "handler",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(f)V",
+              "signature": "(fn(Int)->Int)->Unit",
+              "fingerprint": "d69c0c7bcbe9d33e"
+            }
+          },
+          {
+            "name": "primitives",
+            "jsName": "primitives",
+            "async": false,
+            "parameters": [
+              {
+                "name": "f",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Int"
+                  }
+                }
+              },
+              {
+                "name": "mix",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Int"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Long"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Float"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Double"
+                    },
+                    {
+                      "kind": "primitive",
+                      "name": "Boolean"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Double"
+                  }
+                }
+              },
+              {
+                "name": "action",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Unit"
+                  }
+                }
+              },
+              {
+                "name": "floatOf",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Long"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Float"
+                  }
+                }
+              },
+              {
+                "name": "test",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "primitive",
+                      "name": "Double"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "Boolean"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(fffff)S",
+              "signature": "(fn(Int)->Int,fn(Int,Long,Float,Double,Boolean)->Double,fn()->Unit,fn(Long)->Float,fn(Double)->Boolean)->String",
+              "fingerprint": "35c4694f4bca7ffe"
+            }
+          },
+          {
             "name": "twice",
             "jsName": "twice",
             "async": false,

@@ -1,7 +1,11 @@
 package io.github.expo.modules.v2.compiler.fir
 
 import io.github.expo.modules.v2.compiler.Identifiers
+import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
@@ -30,6 +34,7 @@ internal fun ConeKotlinType.containsLambdaType(): Boolean =
 internal fun functionTypeShape(declaration: FirFunction, session: FirSession): String? {
   for (parameter in declaration.valueParameters) {
     val type = parameter.returnTypeRef.coneType
+    funInterfaceShape(type, session)?.let { return it }
     if (!type.isLambdaType()) {
       if (type.containsLambdaType()) {
         return "take a function type nested inside another type - a JavaScript function only " +
@@ -57,6 +62,35 @@ internal fun functionTypeShape(declaration: FirFunction, session: FirSession): S
     return "return a function type - a Kotlin lambda cannot be handed to JavaScript"
   }
   return null
+}
+
+private val PRIMITIVE_CLASS_IDS = setOf("kotlin/Int", "kotlin/Long", "kotlin/Float", "kotlin/Double", "kotlin/Boolean")
+
+/**
+ * What is wrong with a `fun interface` parameter, if anything. One crosses as a function with nothing boxed when its
+ * method takes up to 8 non-null `Int`, `Long`, `Float`, `Double` or `Boolean` and returns one of those or `Unit` (the
+ * IR's `primitiveSam`); any other is refused here, naming the fix.
+ */
+private fun funInterfaceShape(type: ConeKotlinType, session: FirSession): String? {
+  val symbol = type.toRegularClassSymbol(session) ?: return null
+  if (symbol.classKind != ClassKind.INTERFACE || !symbol.resolvedStatus.isFun) return null
+  val method = symbol.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull { it.resolvedStatus.modality == Modality.ABSTRACT }
+    ?: return null
+  fun primitive(it: ConeKotlinType) = !it.isMarkedNullable && it.classId?.asString() in PRIMITIVE_CLASS_IDS
+  val returns = method.resolvedReturnType
+  val unit = !returns.isMarkedNullable && returns.classId?.asString() == "kotlin/Unit"
+  return when {
+    symbol.typeParameterSymbols.isNotEmpty() -> "take a generic fun interface - a primitive one names its types"
+    method.resolvedStatus.isSuspend -> "take a fun interface whose method is suspend - use a suspend function type"
+    method.valueParameterSymbols.size > Identifiers.MAX_ARGUMENTS ->
+      "take a fun interface whose method has more than ${Identifiers.MAX_ARGUMENTS} parameters - pass a @Record " +
+        "that holds them instead"
+    method.receiverParameterSymbol != null || method.valueParameterSymbols.any { !primitive(it.resolvedReturnType) } ||
+      !(primitive(returns) || unit) ->
+      "take a fun interface whose method takes or returns a type other than Int, Long, Float, Double and Boolean - " +
+        "use a function type for other types"
+    else -> null
+  }
 }
 
 /**

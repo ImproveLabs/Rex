@@ -54,9 +54,19 @@ internal class FunctionConverter(
   override val isPassthrough: Boolean
     get() = false
 
+  private val primitive = descriptor.primitive
+
   override fun fromJni(value: Any?): Any? = handleNullable(value) { handle ->
+    if (primitive != null) {
+      // A primitive `fun interface`: a Rust closure calls with nothing boxed; a JavaScript function boxes, as always.
+      return@handleNullable primitive.factory(handle as? SlotFunction ?: BoxedSlotFunction(lambdaOf(handle), primitive))
+    }
+    lambdaOf(handle)
+  }
+
+  private fun lambdaOf(handle: Any): Function<Any?> {
     if (handle is ForeignFunction) {
-      return@handleNullable handle.toLambda(signature)
+      return handle.toLambda(signature)
     }
     handle as JavaScriptFunction
 
@@ -71,7 +81,7 @@ internal class FunctionConverter(
       asyncContext
     )
 
-    if (isSuspend) {
+    return if (isSuspend) {
       jsSuspendFunction(caller, params.size)
     } else {
       jsFunction(caller, params.size)

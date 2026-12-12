@@ -31,11 +31,25 @@ import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isSubclassOf
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.descriptors.Modality
+import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
+import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
+import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
+import org.jetbrains.kotlin.ir.types.makeNotNull
+import org.jetbrains.kotlin.ir.types.makeNullable
+import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
+import org.jetbrains.kotlin.ir.util.constructors
+import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
+import org.jetbrains.kotlin.name.CallableId
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 class TypeDescriptorPoet(
-  context: IrPluginContext,
+  private val context: IrPluginContext,
   private val symbols: SymbolFinder,
   moduleFragment: IrModuleFragment,
 ) {
@@ -169,6 +183,8 @@ class TypeDescriptorPoet(
 
     functionDescriptor(type, isNullable, fqName)?.let { return it }
 
+    primitiveFunctionDescriptor(type, isNullable)?.let { return it }
+
     containerDescriptor(type, isNullable, fqName)?.let { return it }
 
     return simpleDescriptor(type, isNullable)
@@ -204,7 +220,122 @@ class TypeDescriptorPoet(
         boxedDescriptorFor(arguments.last()),
         boolean(FunctionTypes.isSuspendFunction(fqName)),
         boolean(isNullable),
+        IrSyntheticConstImpl.constNull(primitiveLambdaClass.owner.defaultType.makeNullable()),
       ),
+    )
+  }
+
+  // --- Primitive `fun interface`s ------------------------------------------------------------------
+
+  private val convertersPackage = FqName("io.github.expo.modules.v2.converters")
+
+  private val primitiveLambdaClass: IrClassSymbol by lazy {
+    requireNotNull(context.referenceClass(ClassId(convertersPackage, Name.identifier("PrimitiveLambda")))) {
+      "the runtime on the classpath has no PrimitiveLambda: it predates primitive fun interfaces"
+    }
+  }
+
+  private val slotFunctionClass: IrClassSymbol by lazy {
+    requireNotNull(context.referenceClass(ClassId(convertersPackage, Name.identifier("SlotFunction"))))
+  }
+
+  private val callSlots: IrSimpleFunctionSymbol by lazy {
+    slotFunctionClass.owner.declarations.filterIsInstance<IrSimpleFunction>().single { it.name.asString() == "callSlots" }.symbol
+  }
+
+  private fun slotFunction(name: String): IrSimpleFunctionSymbol =
+    context.referenceFunctions(CallableId(convertersPackage, Name.identifier(name))).single()
+
+  private val letterNames = mapOf('I' to "Int", 'J' to "Long", 'F' to "Float", 'D' to "Double", 'Z' to "Boolean")
+
+  /**
+   * `TypeDescriptor.Function(params, returns, false, isNullable, PrimitiveLambda(shape, factory))` for a primitive
+   * `fun interface` (FunctionTypes.primitiveSam): its method's parameters and result, as for a lambda type, and the
+   * factory that makes the interface's object from a `SlotFunction`.
+   */
+  private fun primitiveFunctionDescriptor(type: IrSimpleType, isNullable: Boolean): IrExpression? {
+    val sam = FunctionTypes.primitiveSam(type) ?: return null
+    val constructor = symbols.constructors.functionDescriptor
+    return constructorCall(
+      constructor = constructor,
+      type = constructor.owner.returnType,
+      arguments = listOf(
+        arrayOf(symbols.classes.typeDescriptorObjectLike.owner.defaultType, sam.parameters.map(::boxedDescriptorFor)),
+        boxedDescriptorFor(sam.returns),
+        boolean(false),
+        boolean(isNullable),
+        constructorCall(
+          primitiveLambdaClass.constructors.single(),
+          primitiveLambdaClass.owner.defaultType,
+          listOf(string(sam.shape), primitiveFactory(type.makeNotNull(), sam)),
+        ),
+      ),
+    )
+  }
+
+  /**
+   * `{ slots: SlotFunction -> Sam { p0, p1 -> ofSlot(slots.callSlots(slotOf(p0), slotOf(p1), 0, ...)) } }`: the
+   * interface's object over a `SlotFunction`, through a SAM-converted lambda of the method's own primitive types,
+   * so a call boxes nothing. Its parent is set when the descriptor lands in its field (DescriptorFields).
+   */
+  private fun primitiveFactory(samType: IrType, sam: FunctionTypes.PrimitiveSam): IrExpression {
+    val factory = context.irFactory
+    val slotType = slotFunctionClass.owner.defaultType
+    val outer = factory.buildSyntheticFun {
+      name = SpecialNames.ANONYMOUS
+      returnType = irBuiltIns.anyType
+      visibility = DescriptorVisibilities.LOCAL
+      modality = Modality.FINAL
+      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
+    }
+    val slots = outer.addValueParameter(Name.identifier("slots"), slotType, IrDeclarationOrigin.DEFINED)
+    val inner = factory.buildSyntheticFun {
+      name = SpecialNames.ANONYMOUS
+      returnType = sam.returns
+      visibility = DescriptorVisibilities.LOCAL
+      modality = Modality.FINAL
+      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
+    }.apply { parent = outer }
+    val letters = sam.shape.substringBefore('>')
+    val result = sam.shape.substringAfter('>').single()
+    val parameters = sam.parameters.mapIndexed { index, parameterType ->
+      inner.addValueParameter(Name.identifier("p"), parameterType, IrDeclarationOrigin.DEFINED)
+    }
+    val zero = IrConstImpl.long(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, irBuiltIns.longType, 0L)
+    val slotArguments = (0 until 8).map { index ->
+      if (index < parameters.size) {
+        callTopLevel(slotFunction("slotOf" + letterNames.getValue(letters[index])), listOf(parameters[index].get()))
+      } else {
+        zero.deepCopyWithSymbols()
+      }
+    }
+    val call = callOn(callSlots, slots.get(), slotArguments)
+    inner.body = factory.createSyntheticBlockBody().apply {
+      if (result == 'V') {
+        statements += IrSyntheticTypeOperatorCallImpl(
+          irBuiltIns.unitType, IrTypeOperator.IMPLICIT_COERCION_TO_UNIT, irBuiltIns.unitType, call,
+        )
+        statements += IrSyntheticReturnImpl(
+          irBuiltIns.nothingType, inner.symbol, IrSyntheticGetObjectValueImpl(irBuiltIns.unitType, irBuiltIns.unitClass),
+        )
+      } else {
+        val value = callTopLevel(slotFunction(letterNames.getValue(result).replaceFirstChar(Char::lowercase) + "OfSlot"), listOf(call))
+        statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, inner.symbol, value)
+      }
+    }
+    val lambda = IrSyntheticFunctionExpressionImpl(
+      irBuiltIns.functionN(parameters.size).typeWith(sam.parameters + sam.returns),
+      inner,
+      IrStatementOrigin.LAMBDA,
+    )
+    val converted = IrSyntheticTypeOperatorCallImpl(samType, IrTypeOperator.SAM_CONVERSION, samType, lambda)
+    outer.body = factory.createSyntheticBlockBody().apply {
+      statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, outer.symbol, converted)
+    }
+    return IrSyntheticFunctionExpressionImpl(
+      irBuiltIns.functionN(1).typeWith(slotType, irBuiltIns.anyType),
+      outer,
+      IrStatementOrigin.LAMBDA,
     )
   }
 

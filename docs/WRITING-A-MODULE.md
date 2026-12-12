@@ -821,8 +821,8 @@ fn titles() {
 
   The mock calls a held closure outside its own locks, as above (clone it out first): the closure may call the
   module again.
-- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a Kotlin
-  module that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
+- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a module,
+  Kotlin or Swift, that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
 - A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its
   own process.
 - In mock form a Kotlin module has `get`, `try_get`, `mock`, its members and its events, but not `bind`, `bind_as`,

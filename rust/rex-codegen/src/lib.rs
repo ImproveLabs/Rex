@@ -802,6 +802,8 @@ impl {name} {{
         .unwrap();
         for event in &module.events {
             let event_name = snake_bare(&event.js_name);
+            // `emit_<event>`, or `emit_<event>_event` beside a member of that name, as for a Kotlin module.
+            let emitter = mock_emitter(module, &event.js_name);
             let payload = owned(&event.payload)?;
             writeln!(
                 mock,
@@ -812,11 +814,11 @@ impl {name} {{
             if event.payload == Ty::Unit {
                 writeln!(
                     mock,
-                    "    pub fn emit_{event_name}(&self) {{\n        self.inner.event_{event_name}.emit(());\n    }}"
+                    "    pub fn {emitter}(&self) {{\n        self.inner.event_{event_name}.emit(());\n    }}"
                 )
                 .unwrap();
             } else {
-                writeln!(mock, "    pub fn emit_{event_name}(&self, payload: {payload}) {{\n        self.inner.event_{event_name}.emit(payload);\n    }}").unwrap();
+                writeln!(mock, "    pub fn {emitter}(&self, payload: {payload}) {{\n        self.inner.event_{event_name}.emit(payload);\n    }}").unwrap();
             }
         }
         writeln!(mock, "}}").unwrap();
@@ -1303,7 +1305,7 @@ fn mock_function_call(method: &str, function: &Function) -> String {
     }
 }
 
-/// The method of a mocked Kotlin module that sends an event: `emit_<event>`, or `emit_<event>_event` when the module
+/// The method of a mocked module (Kotlin or Swift) that sends an event: `emit_<event>`, or `emit_<event>_event` when the module
 /// has a member of that name (`emitTick` beside the event `tick`).
 fn mock_emitter(module: &Module, event: &str) -> String {
     let emit = format!("emit_{}", snake_bare(event));

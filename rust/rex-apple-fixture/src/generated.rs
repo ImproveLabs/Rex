@@ -1081,6 +1081,357 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Module `Handles`: Swift `Handles.swift`.
+    pub struct Handles {
+        inner: HandlesInner,
+    }
+
+    impl Handles {
+        pub const NAME: &'static str = "Handles";
+
+        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+        /// `RexHost` is started; `try_get` returns the error instead.
+        pub fn get() -> rex::Bound<Handles> {
+            match Self::try_get() {
+                Ok(module) => module,
+                Err(error) => panic!("{error}"),
+            }
+        }
+    }
+
+    impl Handles {
+        /// The Swift module's signature, which the vtable must report (the drift check).
+        pub const SIGNATURE: &'static str = "rex1;Handles;makeToken(name:String)->SharedRef<Token>[buffer];maybeToken(name:String?)->SharedRef<Token>?[buffer];makeStranger(name:String)->SharedRef<Stranger>[buffer];tokenName(_:SharedRef<Token>?)->String[buffer];get describedCount()->Int[direct];isAlive(name:String)->Bool[buffer];hold(_:SharedRef<Token>?)->()[buffer];heldToken()->SharedRef<Token>?[buffer];get current()->SharedRef<Token>?[buffer];isHeld(_:SharedRef<Token>)->Bool[buffer];withToken(name:String,use:(SharedRef<Token>) throws->String) throws->String[buffer];fromClosure(make:() throws->SharedRef<Token>?) throws->String[buffer];emitToken(name:String)->()[buffer];nameLater(_:SharedRef<Token>) async->String[async];@MainActor nameOnMain(_:SharedRef<Token>)->String[buffer];event token(SharedRef<Token>)";
+    }
+
+    rex::apple_native! {
+        unsafe extern "C" {
+            fn rex_apple_Handles_vtable() -> *const rex::apple::VTable;
+        }
+
+        #[doc(hidden)]
+        pub struct HandlesInner {
+            module: rex::apple::Module,
+        }
+
+        impl Handles {
+            pub fn try_get() -> rex::Result<rex::Bound<Handles>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Handles>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Handles_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Handles { inner: HandlesInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Handles` as a test implements it (`Handles::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait HandlesMock: Send + Sync + 'static {
+            fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
+                Err(rex::mock::not_mocked(Handles::NAME, "makeToken"))
+            }
+            fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
+                Err(rex::mock::not_mocked(Handles::NAME, "maybeToken"))
+            }
+            fn make_stranger(&self, name: &str) -> rex::Result<rex::SharedRef> {
+                Err(rex::mock::not_mocked(Handles::NAME, "makeStranger"))
+            }
+            fn token_name(&self, token: Option<&rex::SharedRef>) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Handles::NAME, "tokenName"))
+            }
+            fn is_alive(&self, name: &str) -> rex::Result<bool> {
+                Err(rex::mock::not_mocked(Handles::NAME, "isAlive"))
+            }
+            fn hold(&self, token: Option<&rex::SharedRef>) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Handles::NAME, "hold"))
+            }
+            fn held_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+                Err(rex::mock::not_mocked(Handles::NAME, "heldToken"))
+            }
+            fn is_held(&self, token: &rex::SharedRef) -> rex::Result<bool> {
+                Err(rex::mock::not_mocked(Handles::NAME, "isHeld"))
+            }
+            fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Handles::NAME, "withToken"))
+            }
+            fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Handles::NAME, "fromClosure"))
+            }
+            fn emit_token(&self, name: &str) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Handles::NAME, "emitToken"))
+            }
+            fn name_later(&self, token: &rex::SharedRef) -> rex::AsyncCall<String> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Handles::NAME, "nameLater")))
+            }
+            fn name_on_main(&self, token: &rex::SharedRef) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Handles::NAME, "nameOnMain"))
+            }
+            fn described_count(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Handles::NAME, "describedCount"))
+            }
+            fn current(&self) -> rex::Result<Option<rex::SharedRef>> {
+                Err(rex::mock::not_mocked(Handles::NAME, "current"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct HandlesInner {
+            mock: rex::mock::Slot<dyn HandlesMock>,
+            event_token: rex::mock::Listeners<rex::SharedRef>,
+        }
+
+        impl Handles {
+            /// The module, which answers with the mock a test installed (`Handles::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Handles>> {
+                static MODULE: std::sync::OnceLock<Handles> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Handles { inner: HandlesInner { mock: rex::mock::Slot::new(), event_token: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Handles` in this process, in place of the one before.
+            pub fn mock(mock: impl HandlesMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `token` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_token(&self, payload: rex::SharedRef) {
+                self.inner.event_token.emit(payload);
+            }
+        }
+    }
+}
+
+rex::on_apple! {
+    impl Handles {
+        /// `makeToken`.
+        pub fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_shared_ref(0, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "makeToken")?;
+                return mock.make_token(name);
+            }
+        }
+
+        /// `maybeToken`.
+        pub fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_opt_shared_ref(1, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "maybeToken")?;
+                return mock.maybe_token(name);
+            }
+        }
+
+        /// `makeStranger`.
+        pub fn make_stranger(&self, name: &str) -> rex::Result<rex::SharedRef> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call_shared_ref(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "makeStranger")?;
+                return mock.make_stranger(name);
+            }
+        }
+
+        /// `tokenName`.
+        pub fn token_name(&self, token: Option<&rex::SharedRef>) -> rex::Result<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::apple::lend(token, &mut arguments);
+                return self.inner.module.call(3, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "tokenName")?;
+                return mock.token_name(token);
+            }
+        }
+
+        /// `isAlive`.
+        pub fn is_alive(&self, name: &str) -> rex::Result<bool> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call(5, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "isAlive")?;
+                return mock.is_alive(name);
+            }
+        }
+
+        /// `hold`.
+        pub fn hold(&self, token: Option<&rex::SharedRef>) -> rex::Result<()> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::apple::lend(token, &mut arguments);
+                return self.inner.module.call(6, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "hold")?;
+                return mock.hold(token);
+            }
+        }
+
+        /// `heldToken`.
+        pub fn held_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_opt_shared_ref(7, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "heldToken")?;
+                return mock.held_token();
+            }
+        }
+
+        /// `isHeld`.
+        pub fn is_held(&self, token: &rex::SharedRef) -> rex::Result<bool> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::apple::lend(token, &mut arguments);
+                return self.inner.module.call(9, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "isHeld")?;
+                return mock.is_held(token);
+            }
+        }
+
+        /// `withToken`.
+        pub fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                rex::Encode::encode(&r#use, &mut arguments);
+                return self.inner.module.call(10, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "withToken")?;
+                return mock.with_token(name, r#use);
+            }
+        }
+
+        /// `fromClosure`.
+        pub fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&make, &mut arguments);
+                return self.inner.module.call(11, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "fromClosure")?;
+                return mock.from_closure(make);
+            }
+        }
+
+        /// `emitToken`.
+        pub fn emit_token(&self, name: &str) -> rex::Result<()> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&name, &mut arguments);
+                return self.inner.module.call(12, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "emitToken")?;
+                return mock.emit_token(name);
+            }
+        }
+
+        /// `nameLater` (async: the call starts now; dropping the future cancels it).
+        pub fn name_later(&self, token: &rex::SharedRef) -> rex::AsyncCall<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::apple::lend(token, &mut arguments);
+                return self.inner.module.call_async(13, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "nameLater") {
+                    Ok(mock) => mock.name_later(token),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
+        }
+
+        /// `nameOnMain`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it
+        /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.
+        pub fn name_on_main(&self, token: &rex::SharedRef) -> rex::AsyncCall<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::apple::lend(token, &mut arguments);
+                return self.inner.module.call_on_main_keeping(14, &arguments, vec![rex::apple::SharedRefArg::kept(token)]);
+            }
+            rex::apple_mock! {
+                return rex::AsyncCall::ready((|| self.inner.mock.get(Self::NAME, "nameOnMain")?.name_on_main(token))());
+            }
+        }
+
+        /// `nameOnMain` in place, on this thread: only on the main thread, else `ERR_REX_NOT_MAIN_THREAD` naming it.
+        pub fn name_on_main_now(&self, token: &rex::SharedRef) -> rex::Result<String> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::apple::lend(token, &mut arguments);
+                return self.inner.module.call(14, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "nameOnMain")?.name_on_main(token);
+            }
+        }
+
+        /// Property `describedCount`.
+        pub fn described_count(&self) -> rex::Result<i64> {
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(4)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "describedCount")?.described_count();
+            }
+        }
+
+        /// Property `current`.
+        pub fn current(&self) -> rex::Result<Option<rex::SharedRef>> {
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call_opt_shared_ref(8, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "current")?.current();
+            }
+        }
+
+        /// Event `token`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+        /// Dropping the subscription removes the handler; no call starts after that.
+        pub fn on_token<F: Fn(rex::Result<rex::SharedRef>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<rex::SharedRef, F>("token", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_token.subscribe(handler));
+            }
+        }
+    }
+}
+
+rex::on_apple! {
     /// Module `Inventory`: Swift `Inventory.swift`.
     pub struct Inventory {
         inner: InventoryInner,
@@ -2178,7 +2529,7 @@ rex::on_apple! {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "Inventory", "MainThread", "RexBuffers", "Shapes"];
+pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "Handles", "Inventory", "MainThread", "RexBuffers", "Shapes"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
@@ -2186,6 +2537,7 @@ pub fn bind_all() -> rex::Result<()> {
     rex::on_apple! { BuildInfo::try_get()?; }
     rex::on_apple! { Callbacks::try_get()?; }
     rex::on_apple! { Clipboard::try_get()?; }
+    rex::on_apple! { Handles::try_get()?; }
     rex::on_apple! { Inventory::try_get()?; }
     rex::on_apple! { MainThread::try_get()?; }
     rex::on_apple! { RexBuffers::try_get()?; }

@@ -4,7 +4,7 @@ import RexCore
 import Synchronization
 
 /// A Rex module (no superclass) that the JavaScript driver (App.js) and the Rust static library
-/// (rust/src/lib.rs) both call. It records which hooks the one shared listener count fired.
+/// (rust/src/spike_calls.rs) both call. It records which hooks the one shared listener count fired.
 @RexModule
 public final class Spike: SpikeSpec {
   public let hookLog = Mutex<[String]>([])

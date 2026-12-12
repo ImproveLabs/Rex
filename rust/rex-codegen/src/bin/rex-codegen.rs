@@ -1,13 +1,15 @@
 //! rex-codegen [--apple <manifest.json>] [--android <manifest.json>] [--module <JsName>]... --out <file.rs> [--check]
 //! rex-codegen swift-record <Name> <field:RustType>...
 //! rex-codegen swift-types <types.rs> --swift <out.swift> --rust <out.rs> --path <crate::types> [--check]
+//! rex-codegen kotlin-types <types.rs> --kotlin <out.kt> --package <package> --rust <out.rs> --path <crate::types> [--check]
 //!
 //! Writes the typed Rust API of the modules in the manifests to `--out`: give the Apple manifest (`rex-apple-scan`),
 //! the Android one (Android's compiler plugin), or both for one API over both platforms. With `--check`, writes
 //! nothing and fails when the file differs from what the manifests produce. `swift-record` prints the Swift
 //! `@RexRecord` of a record that Rust declares. `swift-types` reads a file of Rust declarations (records, enums,
 //! unions) and writes their Swift and their Rust codec impls; give the same file to the module generation as
-//! `--rust-types <types.rs> --rust-path <crate::types>`, and the bindings use those types as declared.
+//! `--rust-types <types.rs> --rust-path <crate::types>`, and the bindings use those types as declared. `kotlin-types`
+//! does the same for Kotlin, in the module's package.
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.first().map(String::as_str) == Some("swift-record") {
@@ -46,6 +48,36 @@ fn main() {
         if let Err(error) = rex_codegen::sync_rust_types(
             std::path::Path::new(&source),
             std::path::Path::new(&swift),
+            std::path::Path::new(&rust),
+            &path,
+            check,
+        ) {
+            fail(1, &error);
+        }
+        return;
+    }
+    if arguments.first().map(String::as_str) == Some("kotlin-types") {
+        let usage = "usage: rex-codegen kotlin-types <types.rs> --kotlin <out.kt> --package <package> --rust <out.rs> --path <crate::types> [--check]";
+        let mut rest = arguments.iter().skip(1);
+        let source = rest.next().unwrap_or_else(|| fail(2, usage)).clone();
+        let (mut kotlin, mut package, mut rust, mut path, mut check) = (None, None, None, None, false);
+        while let Some(argument) = rest.next() {
+            match argument.as_str() {
+                "--kotlin" => kotlin = rest.next().cloned(),
+                "--package" => package = rest.next().cloned(),
+                "--rust" => rust = rest.next().cloned(),
+                "--path" => path = rest.next().cloned(),
+                "--check" => check = true,
+                _ => fail(2, usage),
+            }
+        }
+        let (Some(kotlin), Some(package), Some(rust), Some(path)) = (kotlin, package, rust, path) else {
+            fail(2, usage)
+        };
+        if let Err(error) = rex_codegen::sync_kotlin_types(
+            std::path::Path::new(&source),
+            std::path::Path::new(&kotlin),
+            &package,
             std::path::Path::new(&rust),
             &path,
             check,

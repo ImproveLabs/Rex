@@ -522,7 +522,7 @@ pub use generated::Clipboard;
   <file.rs> [--check]`. `rex-codegen swift-record <Name> <field:RustType>...` prints the Swift `@RexRecord` for a
   record declared in Rust.
 
-### Types that Rust declares (Apple)
+### Types that Rust declares
 
 Records, enums and unions that Rust code already has can be the source: Rex writes their Swift and their Rust codec,
 and the bindings use the Rust types as they are. Put them in one file of `pub` declarations:
@@ -568,7 +568,16 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
 - `Types.swift` is regenerated whenever the Rust file changes; with `check` a stale one fails the build.
 - The CLI: `rex-codegen swift-types <types.rs> --swift <out.swift> --rust <out.rs> --path crate::types [--check]`,
   and `--rust-types <types.rs> --rust-path crate::types` when generating the bindings.
-- Kotlin isn't generated from Rust declarations yet.
+- **Kotlin** is generated the same way, as one file in the module's package that the module compiles with:
+  `rex_codegen::sync_kotlin_types(source, kotlin, package, rust, path, check)`, or
+  `rex-codegen kotlin-types <types.rs> --kotlin <Types.kt> --package <package> --rust <out.rs> --path crate::types
+  [--check]`. A record is an `@Record` data class, an enum an `Enumerable` enum crossing by the same raw names as
+  Swift's cases (`OPEN_CONNECTION("openConnection")`), and a union an `@Union` sealed interface (a `@Tag` object, a
+  value class, or an `@Record` class named after the case). Kotlin has no unsigned integers, `rex::Url` or
+  `rex::Date` that cross, so those are errors naming the field. The Kotlin compiler then applies Expo's `@Union`
+  rules, which are JavaScript's: no case's single value may be optional, and JavaScript must be able to tell every
+  case apart (two cases carrying the same fields don't compile). Compile the module, then generate its bindings with
+  `--rust-types`: the check above runs against the Kotlin manifest too.
 
 What is generated, per module:
 

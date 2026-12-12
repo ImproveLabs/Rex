@@ -123,11 +123,15 @@ A `@RexUnion` with a tag or a case of two or more values has no JavaScript form 
 and the Node half passes no union (`ERR_REX_NOT_ON_NODE`). To do: Android's JavaScript shape (a tag as its name, one
 value as itself, a record case as an object) in both, and union types in `rex-node-types`.
 
-### Kotlin records generated from Rust
+### Kotlin unions that JavaScript can't tell apart
 
-`rex_codegen::sync_rust_types` writes the Swift of records, enums and unions that Rust declares. To do: the same for
-Kotlin (`@Record` classes, `Enumerable` enums, `@Union` sealed interfaces), so a type declared in Rust has one source
-on both platforms.
+`rex_codegen::sync_kotlin_types` writes the Kotlin of records, enums and unions that Rust declares. A union compiles
+only under Expo's `@Union` rules, which are JavaScript's: a case's single value can't be optional, and two cases that
+JavaScript can't tell apart (two that carry the same fields, two that carry an `Int`) are a compile error, though Rust
+tells them apart by index. Most Rust enums have such cases. To do: Android's form of Apple's `@RexUnion`, a union
+Rust passes by index whose JavaScript decoding throws `ERR_REX_NOT_IN_JAVASCRIPT` instead of being checked, in the
+compiler plugin's checkers and codec, `ExpectedTypeDecoder`'s union decoding, and the Kotlin generator. Also to do: a
+generated Kotlin file compiled and round-tripped in Rex's own suites (`rex-test`).
 
 ## Bun and Node
 

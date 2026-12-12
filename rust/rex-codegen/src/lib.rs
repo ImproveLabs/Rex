@@ -106,6 +106,25 @@ pub fn sync_rust_types(
     Ok(types)
 }
 
+/// [`sync_rust_types`] for Kotlin: writes the Kotlin of the declarations in `source` (`kotlin`, a file in `package`)
+/// and their Rust codec impls (`rust`), each only when it differs, or with `check`, fails instead. Returns the
+/// declarations, for [`sync_with`].
+pub fn sync_kotlin_types(
+    source: &std::path::Path,
+    kotlin: &std::path::Path,
+    package: &str,
+    rust: &std::path::Path,
+    path: &str,
+    check: bool,
+) -> Result<RustTypes, String> {
+    let text = std::fs::read_to_string(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    let types = RustTypes::parse(&text).map_err(|e| format!("{}: {e}", source.display()))?;
+    let generated = types.kotlin(package).map_err(|e| format!("{}: {e}", source.display()))?;
+    write_generated(generated, kotlin, check)?;
+    write_generated(types.rust_impls(path), rust, check)?;
+    Ok(types)
+}
+
 /// Writes generated code to `path` when it differs, or with `check`, fails instead. Returns whether the file changed.
 pub fn write_generated(generated: String, path: &std::path::Path, check: bool) -> Result<bool, String> {
     let current = std::fs::read_to_string(path).unwrap_or_default();

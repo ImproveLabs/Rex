@@ -1,6 +1,7 @@
-//! Types that Rust declares and Swift uses: a crate's records, enums and unions, written once in Rust, become the Swift
-//! a module uses (`@RexRecord` structs, `RexEnum` enums, `@RexUnion` enums) and the Rust codec impls of the same
-//! declarations, so the two sides read and write the same bytes. The module bindings then use the Rust types as
+//! Types that Rust declares and Swift or Kotlin use: a crate's records, enums and unions, written once in Rust, become
+//! the Swift a module uses (`@RexRecord` structs, `RexEnum` enums, `@RexUnion` enums), the Kotlin (`@Record` classes,
+//! `Enumerable` enums, `@Union` sealed interfaces) and the Rust codec impls of the same declarations, so the sides
+//! read and write the same bytes. The module bindings then use the Rust types as
 //! declared ([`crate::Options::rust_types`]) instead of declaring their own.
 //!
 //! What a declaration may be: a `pub struct` with named fields (a record), a `pub enum` whose variants carry nothing
@@ -430,6 +431,161 @@ impl RustTypes {
         })
     }
 
+    /// The Kotlin declarations, one file in `package`: `@Record` data classes, `Enumerable` enums crossing by the same
+    /// raw names as Swift's cases, and `@Union` sealed interfaces (a tag is a `@Tag` object, one value a value class, two
+    /// or more a `@Record` class named after the case). Kotlin has no unsigned integers, URL or date that cross to
+    /// Rust, and a union's single value can't be nullable (Expo's `@Union` rule): those are errors naming the field.
+    pub fn kotlin(&self, package: &str) -> Result<String, String> {
+        self.check_kotlin_names()?;
+        let mut body = String::new();
+        let (mut record, mut enumerable, mut union, mut tag) = (false, false, false, false);
+        for ty in &self.types {
+            body.push('\n');
+            match ty {
+                RustType::Record { name, fields } => {
+                    if fields.is_empty() {
+                        return Err(format!("{name} has no fields: a Kotlin record needs one"));
+                    }
+                    record = true;
+                    let fields = self.kotlin_fields(fields).map_err(|e| format!("{name}.{e}"))?;
+                    writeln!(body, "@Record\ndata class {name}(\n{fields})").unwrap();
+                }
+                RustType::Enum { name, cases } => {
+                    enumerable = true;
+                    writeln!(body, "enum class {name}(val value: String) : Enumerable {{").unwrap();
+                    for case in cases {
+                        writeln!(body, "  {}({:?}),", screaming_snake(case), lower_camel_ident(case)).unwrap();
+                    }
+                    writeln!(body, "}}").unwrap();
+                }
+                RustType::Union { name, cases } => {
+                    union = true;
+                    writeln!(body, "@Union\nsealed interface {name} {{").unwrap();
+                    for case in cases {
+                        let variant = &case.name;
+                        match case.values.as_slice() {
+                            [] => {
+                                tag = true;
+                                writeln!(
+                                    body,
+                                    "  @Tag({:?})\n  data object {variant} : {name}\n",
+                                    lower_camel_ident(variant)
+                                )
+                                .unwrap();
+                            }
+                            [(field, shape)] => {
+                                if matches!(shape, Shape::Optional(_)) {
+                                    return Err(format!(
+                                        "{name}::{variant}: a union case's single value can't be optional in Kotlin (JavaScript's null would pick no case): carry it in a record"
+                                    ));
+                                }
+                                let value =
+                                    if case.style == CaseStyle::Tuple { "value".into() } else { lower_camel(field) };
+                                let ty = self.kotlin_type(shape).map_err(|e| format!("{name}::{variant}: {e}"))?;
+                                writeln!(body, "  @JvmInline\n  value class {variant}(val {value}: {ty}) : {name}\n")
+                                    .unwrap();
+                            }
+                            values => {
+                                record = true;
+                                let fields = self
+                                    .kotlin_fields(values)
+                                    .map_err(|e| format!("{name}::{variant}.{e}"))?
+                                    .lines()
+                                    .map(|line| format!("  {line}\n"))
+                                    .collect::<String>();
+                                writeln!(body, "  @Record\n  data class {variant}(\n{fields}  ) : {name}\n").unwrap();
+                            }
+                        }
+                    }
+                    // The blank line after the last case.
+                    body.pop();
+                    writeln!(body, "}}").unwrap();
+                }
+            }
+        }
+        let mut out = format!(
+            "// Generated by rex-codegen from the Rust declarations. Don't edit: change them and generate again.\npackage {package}\n\n"
+        );
+        for (used, import) in [(enumerable, "Enumerable"), (record, "Record"), (tag, "Tag"), (union, "Union")] {
+            if used {
+                writeln!(out, "import io.github.expo.modules.v2.{import}").unwrap();
+            }
+        }
+        out.push_str(&body);
+        Ok(out)
+    }
+
+    /// A record's fields as Kotlin constructor properties, one per line.
+    fn kotlin_fields(&self, fields: &[(String, Shape)]) -> Result<String, String> {
+        let mut out = String::new();
+        for (field, shape) in fields {
+            let ty = self.kotlin_type(shape).map_err(|e| format!("{field}: {e}"))?;
+            writeln!(out, "  val {}: {ty},", lower_camel(field)).unwrap();
+        }
+        Ok(out)
+    }
+
+    fn kotlin_type(&self, shape: &Shape) -> Result<String, String> {
+        Ok(match shape {
+            Shape::Scalar(rust) => match *rust {
+                "bool" => "Boolean",
+                "i8" => "Byte",
+                "i16" => "Short",
+                "i32" => "Int",
+                "i64" => "Long",
+                "f32" => "Float",
+                "f64" => "Double",
+                unsigned => {
+                    return Err(format!(
+                        "`{unsigned}` has no Kotlin form (Kotlin's integers that cross are signed): use i32 or i64"
+                    ))
+                }
+            }
+            .into(),
+            Shape::String => "String".into(),
+            Shape::Data => "ByteArray".into(),
+            Shape::Url | Shape::Date => {
+                return Err("rex::Url and rex::Date have no Kotlin form: use a String or an i64".into())
+            }
+            Shape::Optional(inner) if matches!(**inner, Shape::Optional(_)) => {
+                return Err("an optional of an optional has no Kotlin form".into())
+            }
+            Shape::Optional(inner) => format!("{}?", self.kotlin_type(inner)?),
+            Shape::Array(inner) => format!("List<{}>", self.kotlin_type(inner)?),
+            Shape::Dictionary(inner) => format!("Map<String, {}>", self.kotlin_type(inner)?),
+            Shape::Named(name) => name.clone(),
+        })
+    }
+
+    /// Kotlin names that would need backticks: rename them in Rust.
+    fn check_kotlin_names(&self) -> Result<(), String> {
+        let check = |what: String, kotlin: String| {
+            if KOTLIN_KEYWORDS.contains(&kotlin.as_str()) {
+                Err(format!("{what} is `{kotlin}` in Kotlin, a keyword: rename it"))
+            } else {
+                Ok(())
+            }
+        };
+        for ty in &self.types {
+            match ty {
+                RustType::Record { name, fields } => {
+                    for (field, _) in fields {
+                        check(format!("{name}.{field}"), lower_camel(field))?;
+                    }
+                }
+                RustType::Enum { .. } => {}
+                RustType::Union { name, cases } => {
+                    for case in cases.iter().filter(|c| c.style == CaseStyle::Named) {
+                        for (field, _) in &case.values {
+                            check(format!("{name}::{}.{field}", case.name), lower_camel(field))?;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The Rust codec impls of the declarations (`rex::Encode`, `rex::Decode`), for a file in the declaring crate that
     /// reaches the types at `path` (`crate::types`).
     pub fn rust_impls(&self, path: &str) -> String {
@@ -586,6 +742,50 @@ fn shape(ty: &Type) -> Result<Shape, String> {
         _ if segments.len() == 1 && matches!(last.arguments, PathArguments::None) => Shape::Named(last_name),
         _ => return Err(format!("the type `{}` has no Swift form", quote_type(ty))),
     })
+}
+
+/// Kotlin's hard keywords, which a property can't be named without backticks.
+const KOTLIN_KEYWORDS: &[&str] = &[
+    "as",
+    "break",
+    "class",
+    "continue",
+    "do",
+    "else",
+    "false",
+    "for",
+    "fun",
+    "if",
+    "in",
+    "interface",
+    "is",
+    "null",
+    "object",
+    "package",
+    "return",
+    "super",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typealias",
+    "typeof",
+    "val",
+    "var",
+    "when",
+    "while",
+];
+
+/// A Rust variant (`OpenConnection`) as a Kotlin enum entry (`OPEN_CONNECTION`).
+fn screaming_snake(name: &str) -> String {
+    let mut out = String::new();
+    for (index, character) in name.chars().enumerate() {
+        if character.is_uppercase() && index > 0 {
+            out.push('_');
+        }
+        out.extend(character.to_uppercase());
+    }
+    out
 }
 
 const SWIFT_KEYWORDS: &[&str] = &[

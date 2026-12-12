@@ -12,6 +12,8 @@ import io.github.expo.modules.v2.types.anyConverter
 import io.github.expo.modules.v2.unions.UnionValue
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexPin
+import dev.improve.rex.RexSpec
 
 /**
  * Rex: a union whose cases hold the union itself more than once (JSON's shapes: a list of values and
@@ -37,16 +39,23 @@ sealed interface Json {
 @Record
 data class Node(val label: String, val left: Node?, val right: Node?, val children: List<Node>)
 
-@RexModule
-class Trees : Module() {
-    @Event
+@RexSpec(name = "Trees")
+abstract class TreesSpec : Module() {
+    @Event @RexPin(fingerprint = "0000000000000001")
     val onChanged = event<Json>()
 
-    @Rex
-    fun echo(value: Json): Json = value
+    @Rex @RexPin(fingerprint = "0000000000000002", shape = "(b)b")
+    abstract fun echo(value: Json): Json
 
-    @Rex
-    fun depth(node: Node): Int =
+    @Rex @RexPin(fingerprint = "0000000000000003", shape = "(b)I")
+    abstract fun depth(node: Node): Int
+}
+
+@RexModule
+class Trees : TreesSpec() {
+    override fun echo(value: Json): Json = value
+
+    override fun depth(node: Node): Int =
         1 + maxOf(node.left?.let(::depth) ?: 0, node.right?.let(::depth) ?: 0, node.children.maxOfOrNull(::depth) ?: 0)
 }
 

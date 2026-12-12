@@ -14,13 +14,9 @@ data class Offset(val dx: Double, val dy: Double)
  * A module whose bodies use android.* classes: it exists only on Android, so its Rust bindings
  * cannot come from a host running on a desktop JVM.
  */
-@RexModule(name = "Uptime")
-class UptimeModule : Module() {
-  /** Milliseconds since boot, from android.os.SystemClock. */
-  @Rex
-  fun uptimeMillis(): Long = SystemClock.uptimeMillis()
+@RexModule
+class UptimeModule : UptimeSpec() {
+  override fun uptimeMillis(): Long = SystemClock.uptimeMillis()
 
-  /** Length of an offset, through android.graphics.PointF. */
-  @Rex
-  fun length(offset: Offset): Double = PointF(offset.dx.toFloat(), offset.dy.toFloat()).length().toDouble()
+  override fun length(offset: Offset): Double = PointF(offset.dx.toFloat(), offset.dy.toFloat()).length().toDouble()
 }

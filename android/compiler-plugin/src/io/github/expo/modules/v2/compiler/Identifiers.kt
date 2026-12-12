@@ -129,6 +129,8 @@ object Identifiers {
     val ExpoModuleAnnotation = classId(Packages.API, "ExpoModule")
     val RexModuleAnnotation = classId(Packages.REX, "RexModule")
     val RexAnnotation = classId(Packages.REX, "Rex")
+    val RexSpecAnnotation = classId(Packages.REX, "RexSpec")
+    val RexPinAnnotation = classId(Packages.REX, "RexPin")
     val RexUnionAnnotation = classId(Packages.REX, "RexUnion")
     val RustOnlyAnnotation = classId(Packages.REX, "RustOnly")
     val BufferModeAnnotation = classId(Packages.API, "BufferMode")
@@ -232,6 +234,8 @@ object Identifiers {
     val EXPO_MODULE_ANNOTATION: FqName = Classes.ExpoModuleAnnotation.asSingleFqName()
     val REX_MODULE_ANNOTATION: FqName = Classes.RexModuleAnnotation.asSingleFqName()
     val REX_ANNOTATION: FqName = Classes.RexAnnotation.asSingleFqName()
+    val REX_SPEC_ANNOTATION: FqName = Classes.RexSpecAnnotation.asSingleFqName()
+    val REX_PIN_ANNOTATION: FqName = Classes.RexPinAnnotation.asSingleFqName()
     val REX_UNION_ANNOTATION: FqName = Classes.RexUnionAnnotation.asSingleFqName()
     val RUST_ONLY_ANNOTATION: FqName = Classes.RustOnlyAnnotation.asSingleFqName()
     val BUFFER_MODE_ANNOTATION: FqName = Classes.BufferModeAnnotation.asSingleFqName()
@@ -316,6 +320,9 @@ object Identifiers {
     val ARG_RETURNS = Name.identifier("returns")
     val ARG_CLASSES = Name.identifier("classes")
     val ARG_VIEWS = Name.identifier("views")
+    val ARG_RUST_ONLY = Name.identifier("rustOnly")
+    val ARG_FINGERPRINT = Name.identifier("fingerprint")
+    val ARG_SHAPE = Name.identifier("shape")
   }
 
   object Literals {

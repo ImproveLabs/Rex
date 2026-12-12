@@ -47,6 +47,7 @@ import org.jetbrains.kotlin.ir.util.substitute
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import io.github.expo.modules.v2.compiler.ir.ExportedEvent as BridgedEvent
+import io.github.expo.modules.v2.compiler.ir.moduleJsName
 import io.github.expo.modules.v2.compiler.ir.ExportedFunction as BridgedFunction
 import io.github.expo.modules.v2.compiler.ir.ExportedProperty as BridgedProperty
 
@@ -154,14 +155,11 @@ internal class SurfaceCollector(context: IrPluginContext, private val symbols: S
       described.filterKeys { it !in declared }.toList()
 
   private fun module(moduleClass: IrClass): ExportedModule {
-    val annotation = moduleClass.getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
-      ?: moduleClass.getAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)
     // Rex: what only Rust calls or hears (`@RustOnly`) has no TypeScript.
     val exported = members.of(moduleClass).filterNot { it.rustOnly }
     return ExportedModule(
       name = moduleClass.qualifiedName,
-      jsName = annotation.stringArgument(Identifiers.Names.ARG_NAME)?.takeIf { it.isNotEmpty() }
-        ?: moduleClass.name.asString(),
+      jsName = moduleClass.moduleJsName(),
       functions = exported.filterIsInstance<BridgedFunction>().map(::function),
       properties = exported.filterIsInstance<BridgedProperty>().map(::property),
       events = exported.filterIsInstance<BridgedEvent>().map(::event),

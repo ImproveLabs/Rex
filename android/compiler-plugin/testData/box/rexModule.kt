@@ -12,34 +12,50 @@ import io.github.expo.modules.v2.boxsupport.slot
 import io.github.expo.modules.v2.jsi.JavaScriptValue
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexPin
+import dev.improve.rex.RexSpec
 
 @Record
 data class RexPoint(val x: Double, val y: Double)
 
 /**
- * Rex: `@RexModule` is read as `@ExpoModule` and `@Rex` as `@JS`, so JavaScript sees exactly what
- * it would see under Expo's own annotations - the same definition, slots, buffers and trampolines -
- * and `@JS` keeps working beside `@Rex`. What Rust may call is told apart at run time.
+ * Rex: a generated Spec declares the module; its `@Rex` members are exported as `@JS` ones would be, so
+ * JavaScript sees exactly what it would see under Expo's own annotations - the same definition, slots,
+ * buffers and trampolines - bound to the overrides of the implementing class, which takes its name from
+ * the Spec. Its own `@JS` members keep working beside them.
  */
-@RexModule(name = "Rexed")
-class RexedModule : Module() {
-    @Event
+@RexSpec(name = "Rexed")
+abstract class RexedSpec : Module() {
+    @Event @RexPin(fingerprint = "0000000000000001")
     val onMoved = event<RexPoint>()
 
-    @Rex
-    fun add(a: Int, b: Int): Int = a + b
+    @Rex @RexPin(fingerprint = "0000000000000002", shape = "(II)I")
+    abstract fun add(a: Int, b: Int): Int
 
-    @Rex
-    fun greet(name: String): String = "Hello, $name"
+    @Rex @RexPin(fingerprint = "0000000000000003", shape = "(b)S")
+    abstract fun greet(name: String): String
 
-    @Rex(name = "middle")
-    fun centroid(points: List<RexPoint>): RexPoint = points.first()
+    @Rex @RexPin(fingerprint = "0000000000000004", shape = "(b)b")
+    abstract fun middle(points: List<RexPoint>): RexPoint
 
-    @Rex
-    suspend fun later(x: Int): Int = x
+    @Rex @RexPin(fingerprint = "0000000000000005", shape = "a(I)b")
+    abstract suspend fun later(x: Int): Int
 
-    @Rex
-    var counter: Int = 0
+    @Rex @get:RexPin(fingerprint = "0000000000000006", shape = "()I") @set:RexPin(fingerprint = "0000000000000007", shape = "(I)V")
+    abstract var counter: Int
+}
+
+@RexModule
+class RexedModule : RexedSpec() {
+    override fun add(a: Int, b: Int): Int = a + b
+
+    override fun greet(name: String): String = "Hello, $name"
+
+    override fun middle(points: List<RexPoint>): RexPoint = points.first()
+
+    override suspend fun later(x: Int): Int = x
+
+    override var counter: Int = 0
 
     @JS
     fun kindOf(value: JavaScriptValue): String = value.toString()
@@ -62,7 +78,7 @@ fun box(): String {
         function("middle") {
             args(buffered<List<RexPoint>>())
             returns(buffered<RexPoint>())
-            method("centroid__trampoline\$ExpoModulesV2")
+            trampoline()
         }
         function("later") {
             args(slot<Int>())

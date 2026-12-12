@@ -51,10 +51,12 @@ android {
   sourceSets {
     named("main") {
       kotlin.directories += rexTest.dir("src/main/kotlin").asFile.path
+      kotlin.directories += rexTest.dir("src/spec/kotlin").asFile.path
       jniLibs.directories += rustJniLibs.get().asFile.path
     }
     named("androidTest") {
       kotlin.directories += rexTest.dir("src/sharedTest/kotlin").asFile.path
+      kotlin.directories += rexTest.dir("src/specTest/kotlin").asFile.path
     }
   }
 }

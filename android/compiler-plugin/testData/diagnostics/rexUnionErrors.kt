@@ -9,7 +9,7 @@ import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Union
 import dev.improve.rex.Rex
-import dev.improve.rex.RexModule
+import dev.improve.rex.RexSpec
 import dev.improve.rex.RexUnion
 import dev.improve.rex.RustOnly
 
@@ -70,8 +70,8 @@ sealed interface Asked {
     data object Skipped : Asked
 }
 
-@RexModule
-class RexUnionChecked : Module() {
+@RexSpec(name = "RexUnionChecked")
+abstract class RexUnionChecked : Module() {
     // Rust-only: accepted.
     @Rex
     @RustOnly

@@ -9,10 +9,12 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationCheckers
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirDeclarationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirPropertyChecker
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirRegularClassChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirProperty
+import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
@@ -34,11 +36,35 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
   override val declarationCheckers: DeclarationCheckers = object : DeclarationCheckers() {
     override val functionCheckers: Set<FirDeclarationChecker<FirFunction>> = setOf(RexFunctionChecker)
     override val propertyCheckers: Set<FirPropertyChecker> = setOf(RexPropertyChecker)
+    override val regularClassCheckers: Set<FirRegularClassChecker> = setOf(RexModuleChecker)
+  }
+
+  /** A `@RexModule` class implements a module declared in Rust: it extends the generated Spec. */
+  private object RexModuleChecker : ExpoDeclarationChecker<FirRegularClass>() {
+    override fun checkDeclaration(declaration: FirRegularClass, context: CheckerContext, reporter: DiagnosticReporter) {
+      val session = context.session
+      if (declaration.getAnnotationByClassId(Identifiers.Classes.RexModuleAnnotation, session) == null) {
+        return
+      }
+      val extendsSpec = declaration.superTypeRefs.any { reference ->
+        reference.coneType.toRegularClassSymbol(session)?.hasAnnotation(Identifiers.Classes.RexSpecAnnotation, session) == true
+      }
+      if (!extendsSpec) {
+        reporter.reportOn(declaration.source, RexDiagnostics.REX_MODULE_WITHOUT_SPEC, context)
+      }
+    }
   }
 
   private object RexFunctionChecker : ExpoDeclarationChecker<FirFunction>() {
     override fun checkDeclaration(declaration: FirFunction, context: CheckerContext, reporter: DiagnosticReporter) {
       if (declaration.symbol !is FirNamedFunctionSymbol) {
+        return
+      }
+      if (declaration.getAnnotationByClassId(Identifiers.Classes.RexPinAnnotation, context.session) != null &&
+        declaration.getAnnotationByClassId(Identifiers.Classes.RexAnnotation, context.session) == null &&
+        !inSpec(declaration, context.session)
+      ) {
+        reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_OUTSIDE_SPEC, context)
         return
       }
       // A lambda parameter is Rust's too: Rust passes a closure (`Closure`), Kotlin receives the same
@@ -69,6 +95,21 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
 
   private object RexPropertyChecker : ExpoDeclarationChecker<FirProperty>() {
     override fun checkDeclaration(declaration: FirProperty, context: CheckerContext, reporter: DiagnosticReporter) {
+      val session = context.session
+      // A Rex module's events are the Spec's: one declared in the implementing class is not Rust's to hear.
+      val owner = declaration.containingClass()
+      if (declaration.getAnnotationByClassId(Identifiers.Classes.EventAnnotation, session) != null &&
+        owner?.hasAnnotation(Identifiers.Classes.RexModuleAnnotation, session) == true
+      ) {
+        reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_OUTSIDE_SPEC, context)
+        return
+      }
+      val pinned = listOfNotNull(declaration, declaration.getter, declaration.setter)
+        .any { it.getAnnotationByClassId(Identifiers.Classes.RexPinAnnotation, session) != null }
+      if (pinned && !inSpec(declaration, session)) {
+        reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_OUTSIDE_SPEC, context)
+        return
+      }
       declaration.returnTypeRef.coneType.let { check(declaration, listOf(it), context, reporter, listOf(it), listOf(it)) }
     }
   }
@@ -86,9 +127,8 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
       if (declaration.getAnnotationByClassId(Identifiers.Classes.RexAnnotation, session) == null) {
         return
       }
-      val owner = declaration.containingClass()
-      if (owner == null || !owner.hasAnnotation(Identifiers.Classes.RexModuleAnnotation, session)) {
-        reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_OUTSIDE_REX_MODULE, context)
+      if (!inSpec(declaration, session)) {
+        reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_OUTSIDE_SPEC, context)
         return
       }
       for (type in types) {
@@ -102,6 +142,10 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
         return
       }
     }
+
+    /** Whether [declaration] is a member of a generated Spec, the one place Rust-callable members are declared. */
+    fun inSpec(declaration: FirCallableDeclaration, session: FirSession): Boolean =
+      declaration.containingClass()?.hasAnnotation(Identifiers.Classes.RexSpecAnnotation, session) == true
 
     /**
      * The first of Kotlin's unsigned integers in [type] or its type arguments, and what to take instead; null when

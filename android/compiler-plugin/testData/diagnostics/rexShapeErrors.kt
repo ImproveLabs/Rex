@@ -3,6 +3,7 @@
 package io.github.expo.modules.v2.testdata
 
 import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
@@ -15,6 +16,8 @@ import io.github.expo.modules.v2.async.Promise
 import dev.improve.rex.Rex
 import dev.improve.rex.RexBuffer
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexPin
+import dev.improve.rex.RexSpec
 
 @ExpoSharedObject
 class RexHandle : SharedObject()
@@ -24,8 +27,8 @@ class Canvas
 @ExpoSharedObject
 class CanvasRef(canvas: Canvas) : SharedRef<Canvas>(canvas)
 
-@RexModule
-class RexChecked : Module() {
+@RexSpec(name = "RexChecked")
+abstract class RexChecked : Module() {
     // Accepted: plain values cross to Rust.
     @Rex
     fun fine(values: List<Int>, name: String?): Map<String, Double> = emptyMap()
@@ -111,8 +114,28 @@ class RexChecked : Module() {
     fun jsCallback(callback: (Int) -> Unit) = callback(1)
 }
 
+// What Rust calls is declared only in a generated Spec.
 @ExpoModule
 class PlainExpo : Module() {
     @Rex
-    fun <!REX_MEMBER_OUTSIDE_REX_MODULE!>misplaced<!>(): Int = 0
+    fun <!REX_MEMBER_OUTSIDE_SPEC!>misplaced<!>(): Int = 0
+
+    @RexPin(fingerprint = "0000000000000000", shape = "()I")
+    fun <!REX_MEMBER_OUTSIDE_SPEC!>pinned<!>(): Int = 0
 }
+
+// A Rex module implements its Spec: what it adds is JavaScript-only.
+@RexModule
+class RexImplementation : RexChecked() {
+    @Rex
+    fun <!REX_MEMBER_OUTSIDE_SPEC!>added<!>(): Int = 0
+
+    @Event
+    val <!REX_MEMBER_OUTSIDE_SPEC!>onExtra<!> = event<Int>()
+
+    @JS
+    fun scripted(): Int = 0
+}
+
+@RexModule
+<!REX_MODULE_WITHOUT_SPEC!>class Unspecified<!> : Module()

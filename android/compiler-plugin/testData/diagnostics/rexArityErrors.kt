@@ -5,12 +5,12 @@ package io.github.expo.modules.v2.testdata
 
 import io.github.expo.modules.v2.Module
 import dev.improve.rex.Rex
-import dev.improve.rex.RexModule
+import dev.improve.rex.RexSpec
 
 // A member takes at most eight arguments (Expo's Trampoline.MAX_ARGUMENTS), and so does a closure parameter: Rust
 // calls both. Past that, the message says to pass a record.
-@RexModule
-class RexArity : Module() {
+@RexSpec(name = "RexArity")
+abstract class RexArity : Module() {
     @Rex
     fun eight(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int): Int = a + b + c + d + e + f + g + h
 

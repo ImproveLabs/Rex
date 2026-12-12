@@ -3,39 +3,52 @@ package dev.improve.rex
 import kotlin.reflect.KClass
 
 /**
- * A module JavaScript and Rust both call: everything [io.github.expo.modules.v2.ExpoModule] is, with
- * the same parameters. The compiler plugin treats the two annotations alike, so a module definition,
- * trampolines, record codecs, discovery hints and package membership are generated the same way.
+ * The class that implements a module declared in Rust (REX.md): `@RexModule class CounterModule : CounterSpec()`.
+ * It extends the generated [RexSpec] and takes the module's name from it; its overrides carry no annotation. Beside
+ * them it may hold what an [io.github.expo.modules.v2.ExpoModule] class may: `@JS` members, views, shared classes.
+ * The compiler plugin builds the module definition, trampolines and Rust member table from the Spec.
  *
- * Members marked [Rex] are reachable from Rust as well as JavaScript; members marked
- * [io.github.expo.modules.v2.JS] stay JavaScript-only.
+ * RUNTIME retention: `RexAndroidContext` tells Rex modules from plain Expo ones by it.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
 annotation class RexModule(
-  val name: String = "",
   val classes: Array<KClass<*>> = [],
   val views: Array<KClass<*>> = [],
 )
 
 /**
- * A member JavaScript and Rust both call. Exported to JavaScript exactly like
- * [io.github.expo.modules.v2.JS], and in addition listed in the Rust manifest and callable through
- * the Rex C ABI.
- *
- * A `@Rex` member promises what Rust's side needs: it may be called from any thread, concurrently
- * with JavaScript's calls, and never needs the JavaScript thread. Its signature may not use a
- * JavaScript-only type (the compiler reports one and points at `@JS`).
- *
- * RUNTIME retention: the Rex host reads it with plain Java reflection, once per module, to tell
- * `@Rex` members from `@JS` ones. The compiler plugin itself only needs BINARY.
+ * A generated Spec: the abstract `Module` a [RexModule] class extends, written by `rex-codegen` from a
+ * `#[rex::module]` trait (REX.md, Appendix A). [name] is the module's JavaScript and registry name; [rustOnly] keeps
+ * the whole module from JavaScript. Every Rust-callable member and event of a module is declared here.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+annotation class RexSpec(val name: String, val rustOnly: Boolean = false)
+
+/**
+ * A member of a generated [RexSpec] that JavaScript and Rust both call: exported to JavaScript exactly like
+ * [io.github.expo.modules.v2.JS] (unless [RustOnly]), and bound by Rust through the module's member table. It may be
+ * called from any thread. Written anywhere but a Spec it is an error (`REX_MEMBER_OUTSIDE_SPEC`).
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class Rex(
-  /** Export name; defaults to the member's own name, as `@JS` does. */
-  val name: String = "",
+@Retention(AnnotationRetention.BINARY)
+annotation class Rex
+
+/**
+ * What the declaration pins for one bound member of a [RexSpec] (REX.md, Appendix A): its [fingerprint], 16
+ * lowercase hexadecimal digits the plugin stamps into the member table as given, and its JNI [shape], which the
+ * plugin also derives from the Kotlin types and must equal (`REX_SPEC_TRANSPORT`). A property pins each accessor
+ * (`@get:RexPin`, `@set:RexPin`); an event pins a fingerprint only.
+ */
+@Target(
+  AnnotationTarget.FUNCTION,
+  AnnotationTarget.PROPERTY,
+  AnnotationTarget.PROPERTY_GETTER,
+  AnnotationTarget.PROPERTY_SETTER,
 )
+@Retention(AnnotationRetention.BINARY)
+annotation class RexPin(val fingerprint: String, val shape: String = "")
 
 /**
  * A union Kotlin and Rust pass by case index, as a Rust `enum` with data: an `@Union` without
@@ -50,7 +63,7 @@ annotation class Rex(
 annotation class RexUnion
 
 /**
- * A `@Rex` member or `@Event` of a `@RexModule` that only Rust calls or hears: JavaScript does not
+ * A `@Rex` member or `@Event` of a [RexSpec] that only Rust calls or hears: JavaScript does not
  * see it, and no TypeScript is generated for it. Its types may then reach a [RexUnion].
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)

@@ -18,6 +18,9 @@ android {
   sourceSets {
     named("main") {
       kotlin.directories += rootProject.layout.projectDirectory.dir("rex-test-extra/src/main/kotlin").asFile.path
+      kotlin.directories += rootProject.layout.projectDirectory.dir("rex-test-extra/src/spec/kotlin").asFile.path
+      // The hand-written Specs (REX.md, Appendix A), until rex-codegen generates them.
+      kotlin.directories += "src/spec/kotlin"
     }
   }
 }

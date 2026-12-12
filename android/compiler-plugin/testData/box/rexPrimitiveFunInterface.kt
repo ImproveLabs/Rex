@@ -8,6 +8,8 @@ import io.github.expo.modules.v2.converters.SlotFunction
 import io.github.expo.modules.v2.types.TypeDescriptor
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexPin
+import dev.improve.rex.RexSpec
 
 fun interface Tick { fun tick(frame: Long, dt: Float, live: Boolean, scale: Double, id: Int): Double }
 fun interface Done { fun run() }
@@ -17,10 +19,15 @@ fun interface Done { fun run() }
  * factory: it wraps a SlotFunction (what Rust's closure is on the JVM) in the interface, so a call passes 64-bit slots
  * and boxes nothing. Its shape and canonical text are those of the lambda type of the method.
  */
-@RexModule(name = "Ticks")
-class TicksModule : Module() {
-    @Rex
-    fun onTick(tick: Tick, done: Done): Double = tick.tick(1L, 0.5f, true, 2.0, 7).also { done.run() }
+@RexSpec(name = "Ticks")
+abstract class TicksSpec : Module() {
+    @Rex @RexPin(fingerprint = "0000000000000001", shape = "(ff)D")
+    abstract fun onTick(tick: Tick, done: Done): Double
+}
+
+@RexModule
+class TicksModule : TicksSpec() {
+    override fun onTick(tick: Tick, done: Done): Double = tick.tick(1L, 0.5f, true, 2.0, 7).also { done.run() }
 }
 
 fun box(): String {

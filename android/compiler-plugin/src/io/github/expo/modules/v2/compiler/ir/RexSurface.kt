@@ -3,6 +3,7 @@ package io.github.expo.modules.v2.compiler.ir
 import io.github.expo.modules.v2.compiler.Identifiers
 import java.io.File
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
@@ -18,31 +19,41 @@ import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.types.makeNotNull
+import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
 
 /**
- * Rex: the `@Rex` surface of a compilation's `@RexModule` classes, worked out once, at compile time.
+ * Rex: the Rust surface of a compilation's `@RexModule` classes - what their generated Specs declare - worked
+ * out once, at compile time.
  *
  * For each member it settles the JNI [shape][RexMemberEntry.shape] (from the same transport plans the
- * trampolines are generated from), the canonical [signature][RexMemberEntry.signature] with every
- * record, enum and union spelled out, and their [fingerprint][rexFingerprint]. Two things are made
- * from the same entries, so they cannot disagree:
+ * trampolines are generated from, checked against the shape the Spec pins), the canonical
+ * [signature][RexMemberEntry.signature] with every record, enum and union spelled out, and takes the
+ * [fingerprint][RexMemberEntry.fingerprint] the Spec pins. Two things are made from the same entries, so
+ * they cannot disagree:
  *
  * - the table each module's generated `rex$ExpoModulesV2()` returns, which the runtime reads instead
  *   of annotations or reflection, and against which it checks the Rust bindings at bind time;
  * - the manifest (Expo's `scan-exports` JSON shape) written to `rexManifestOutput`, which the Rust
  *   bindings are generated from.
  */
-internal class RexSurface {
+internal class RexSurface(
+  /** Reports a binding the plugin cannot make as written: a Spec member without its pins, or pinned to another shape. */
+  private val report: (String) -> Unit,
+) {
   private val modules = mutableListOf<Map<String, Any?>>()
   private val records = LinkedHashMap<String, Map<String, Any?>>()
   private val enums = LinkedHashMap<String, Map<String, Any?>>()
   private val unions = LinkedHashMap<String, Map<String, Any?>>()
 
-  /** The entries of [moduleClass]'s `@Rex` members and events, also recorded for the manifest. */
+  /**
+   * The entries of [moduleClass]'s Rust-callable members and events (those its generated Spec declares), also
+   * recorded for the manifest. Each carries the fingerprint the Spec pins; its shape is derived here, from the same
+   * plans the trampolines are generated from, and must equal the pinned one (`REX_SPEC_TRANSPORT`).
+   */
   fun describe(moduleClass: IrClass, jsName: String, exported: List<Exported>): List<RexMemberEntry> {
     val entries = mutableListOf<RexMemberEntry>()
     val functions = mutableListOf<Map<String, Any?>>()
@@ -52,8 +63,8 @@ internal class RexSurface {
     for (export in exported) {
       when (export) {
         is ExportedFunction -> {
-          if (!export.function.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION)) continue
-          val entry = functionEntry(export)
+          val spec = export.spec ?: continue
+          val entry = functionEntry(export, pin(spec, "${jsName}.${export.jsName}"), "${jsName}.${export.jsName}")
           entries += entry
           functions += mapOf(
             "name" to export.function.name.asString(),
@@ -68,16 +79,23 @@ internal class RexSurface {
         }
 
         is ExportedProperty -> {
-          if (!export.property.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION)) continue
-          val getter = RexMemberEntry(
+          val spec = export.spec ?: continue
+          val where = "${jsName}.${export.jsName}"
+          val getter = pinned(
             "getter", export.jsName,
             "()" + resultCode(export.getterPlan),
             "()->" + canonical(export.getterPlan.type),
+            pin(spec.getter, "the getter of $where"),
+            where,
           )
           entries += getter
           val setterPlan = export.setterPlan?.takeIf { export.property.isVar }
           val setter = setterPlan?.let { plan ->
-            RexMemberEntry("setter", export.jsName, "(" + argumentCode(plan) + ")V", "(" + canonical(plan.type) + ")->Unit")
+            pinned(
+              "setter", export.jsName, "(" + argumentCode(plan) + ")V", "(" + canonical(plan.type) + ")->Unit",
+              pin(spec.setter, "the setter of $where"),
+              where,
+            )
           }
           setter?.let { entries += it }
           properties += mapOf(
@@ -89,8 +107,11 @@ internal class RexSurface {
         }
 
         is ExportedEvent -> {
-          // An event has no JavaScript-only form: every event of a @RexModule is Rust's too.
-          val entry = RexMemberEntry("event", export.jsName, "", canonical(export.payload.type))
+          if (!export.rex) continue
+          val entry = RexMemberEntry(
+            "event", export.jsName, "", canonical(export.payload.type),
+            pin(export.property, "${jsName}.${export.jsName}").fingerprint,
+          )
           entries += entry
           events += mapOf(
             "name" to export.property.name.asString(),
@@ -132,7 +153,35 @@ internal class RexSurface {
 
   // --- Shapes ------------------------------------------------------------------------------------
 
-  private fun functionEntry(export: ExportedFunction): RexMemberEntry {
+  /** What a Spec member pins: `@RexPin(fingerprint, shape)` on the member, or on the accessor of a property. */
+  private class Pin(val fingerprint: String, val shape: String)
+
+  private fun pin(declaration: IrAnnotationContainer?, where: String): Pin {
+    val annotation = declaration?.getAnnotation(Identifiers.FqNames.REX_PIN_ANNOTATION)
+    val fingerprint = annotation.stringArgument(Identifiers.Names.ARG_FINGERPRINT)
+    if (fingerprint == null || !FINGERPRINT.matches(fingerprint)) {
+      report(
+        "REX_SPEC_UNPINNED: $where has no @RexPin with a fingerprint of 16 lowercase hexadecimal digits. Its Spec " +
+          "was edited by hand or is not one rex-codegen generated: regenerate it",
+      )
+      return Pin("0000000000000000", "")
+    }
+    return Pin(fingerprint, annotation.stringArgument(Identifiers.Names.ARG_SHAPE).orEmpty())
+  }
+
+  /** An entry whose derived [shape] must be the one [pin] gives: a difference fails the build. */
+  private fun pinned(kind: String, jsName: String, shape: String, signature: String, pin: Pin, where: String): RexMemberEntry {
+    if (pin.shape != shape) {
+      report(
+        "REX_SPEC_TRANSPORT: the $kind $where is pinned to the JNI shape '${pin.shape}', but its Kotlin types " +
+          "($signature) cross as '$shape'. A generated Spec cannot disagree with itself: it was edited by hand, " +
+          "or rex-codegen and the compiler plugin apply different transport rules (a bug in Rex)",
+      )
+    }
+    return RexMemberEntry(kind, jsName, shape, signature, pin.fingerprint)
+  }
+
+  private fun functionEntry(export: ExportedFunction, pin: Pin, where: String): RexMemberEntry {
     val shape = StringBuilder()
     if (export.isAsync) shape.append('a')
     shape.append('(')
@@ -146,7 +195,7 @@ internal class RexSurface {
     )
     val signature = (if (export.isAsync) "async " else "") +
       export.arguments.joinToString(",", "(", ")") { canonical(it.type) } + "->" + canonical(export.result.type)
-    return RexMemberEntry("function", export.jsName, shape.toString(), signature)
+    return pinned("function", export.jsName, shape.toString(), signature, pin, where)
   }
 
   private fun argumentCode(plan: ValuePlan): String = when {
@@ -386,6 +435,8 @@ internal class RexSurface {
   private fun IrType.isUnitType() = classFqName?.asString() == "kotlin.Unit"
 
   private companion object {
+    val FINGERPRINT = Regex("[0-9a-f]{16}")
+
     /// Shape codes of primitive-array arguments other than ByteArray (`B`), and their JNI descriptors.
     const val REX_BUFFER = "dev.improve.rex.RexBuffer"
     const val SHARED_REF = "io.github.expo.modules.v2.SharedRef"
@@ -409,9 +460,18 @@ internal class RexSurface {
   }
 }
 
-/** One `@Rex` member or event as the plugin stamps it: one line of `rex$ExpoModulesV2()`'s table. */
-internal class RexMemberEntry(val kind: String, val jsName: String, val shape: String, val signature: String) {
-  val fingerprint: String = rexFingerprint(if (kind == "event") "event|$signature" else "$shape|$signature")
+/**
+ * One Rust-callable member or event as the plugin stamps it: one line of `rex$ExpoModulesV2()`'s table. The
+ * [fingerprint] is the one the Spec pins; the [signature] is the plugin's own canonical text, kept for the manifest
+ * and for drift messages.
+ */
+internal class RexMemberEntry(
+  val kind: String,
+  val jsName: String,
+  val shape: String,
+  val signature: String,
+  val fingerprint: String,
+) {
 
   /** The JVM descriptor of the method Rust calls, or empty when the shape is not one Rust can call. */
   val descriptor: String = jniDescriptor(shape)
@@ -468,19 +528,6 @@ internal fun jniDescriptor(shape: String): String {
 
 /** The JVM type of a platform-object slot (`P`): the erased `SharedRef`, whatever it carries. */
 private const val SHARED_REF_DESCRIPTOR = "Lio/github/expo/modules/v2/SharedRef;"
-
-/**
- * The one fingerprint function: FNV-1a, 64 bits, as 16 hex digits. It runs only here, at compile
- * time; the runtime compares what Rust was generated against with the value stamped from this.
- */
-internal fun rexFingerprint(text: String): String {
-  var hash = -0x340d631b7bdddcdbL // 0xcbf29ce484222325
-  for (byte in text.encodeToByteArray()) {
-    hash = hash xor (byte.toLong() and 0xff)
-    hash *= 0x100000001b3L
-  }
-  return java.lang.Long.toHexString(hash).padStart(16, '0')
-}
 
 /** Just enough JSON for the manifest, with sorted-free, insertion-ordered objects and 2-space indents. */
 internal object RexJson {

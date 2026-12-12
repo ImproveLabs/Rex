@@ -5,7 +5,7 @@ package io.github.expo.modules.v2.testdata
 
 import io.github.expo.modules.v2.Module
 import dev.improve.rex.Rex
-import dev.improve.rex.RexModule
+import dev.improve.rex.RexSpec
 
 // A fun interface of primitives crosses as a function that boxes nothing; any other fun interface is refused with
 // the fix named.
@@ -17,8 +17,8 @@ fun interface Generic<T> { fun of(value: T): Int }
 fun interface Later { suspend fun of(value: Int): Int }
 fun interface Wide { fun of(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int): Int }
 
-@RexModule
-class RexPrimitiveFunInterfaces : Module() {
+@RexSpec(name = "RexPrimitiveFunInterfaces")
+abstract class RexPrimitiveFunInterfaces : Module() {
     @Rex
     fun onTick(tick: Tick, done: Done): Double = tick.tick(1L, 0.5f, true).also { done.run() }
 

@@ -1,13 +1,10 @@
 package rex.test
 
 import io.github.expo.modules.v2.Enumerable
-import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.JS
-import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import dev.improve.rex.Rex
 import dev.improve.rex.RexHost
 import dev.improve.rex.RexModule
 
@@ -23,33 +20,23 @@ enum class Mode2(val value: String) : Enumerable {
 }
 
 /**
- * `RexTestModule` after edits nobody regenerated the Rust bindings for. The Rust side is unchanged:
- * the generated `RexTest` bindings bind against this module by name.
+ * `RexTestModule`, implementing a declaration edited after the Rust bindings were built
+ * (`RexTestDriftedSpec`). The Rust side is unchanged: the generated `RexTest` bindings bind against
+ * this module by name.
  */
-@RexModule(name = "RexTestDrifted")
-class DriftedModule : Module() {
-  @Event
-  val onTick = event<Tick2>()
+@RexModule
+class DriftedModule : RexTestDriftedSpec() {
+  override fun add(a: Int, b: Double): Int = a + b.toInt()
 
-  /** A slot type changed: the JNI shape changes from (II)I to (ID)I. */
-  @Rex
-  fun add(a: Int, b: Double): Int = a + b.toInt()
-
-  /** Unchanged. */
-  @Rex
-  fun scale(x: Double, by: Double): Double = x * by
+  override fun scale(x: Double, by: Double): Double = x * by
 
   /** Now JavaScript-only. */
   @JS
   fun maybeGreet(name: String?): String? = name
 
-  /** The record grew a field: same shape (b)b, different buffer layout. */
-  @Rex
-  fun centroid(points: List<Point3>): Point = Point(points.sumOf { it.x } / points.size, points.sumOf { it.z } / points.size)
+  override fun centroid(points: List<Point3>): Point = Point(points.sumOf { it.x } / points.size, points.sumOf { it.z } / points.size)
 
-  /** An enum's raw value changed: same shape, different bytes. */
-  @Rex
-  fun describe(mode: Mode2, target: Target): String = mode.value
+  override fun describe(mode: Mode2, target: Target): String = mode.value
 }
 
 class DriftTest {

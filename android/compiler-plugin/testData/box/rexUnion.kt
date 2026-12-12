@@ -12,6 +12,8 @@ import io.github.expo.modules.v2.types.anyConverter
 import io.github.expo.modules.v2.unions.UnionValue
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexPin
+import dev.improve.rex.RexSpec
 import dev.improve.rex.RexUnion
 import dev.improve.rex.RustOnly
 
@@ -65,22 +67,28 @@ sealed interface Reply {
 }
 
 /** Members and events that use one are `@RustOnly`: declared for Rust, left out of JavaScript's registry. */
-@RexModule
-class Changes : Module() {
-    @Event
-    @RustOnly
+@RexSpec(name = "Changes")
+abstract class ChangesSpec : Module() {
+    @Event @RustOnly @RexPin(fingerprint = "0000000000000001")
     val onChange = event<Change>()
 
-    @Rex
-    @RustOnly
-    fun apply(change: Change): Change = change
+    @Rex @RustOnly @RexPin(fingerprint = "0000000000000002", shape = "(b)b")
+    abstract fun apply(change: Change): Change
 
-    @Rex
-    @RustOnly
-    fun each(handler: (Change) -> Unit) = handler(Change.Closed)
+    @Rex @RustOnly @RexPin(fingerprint = "0000000000000003", shape = "(f)V")
+    abstract fun each(handler: (Change) -> Unit)
 
-    @Rex
-    fun count(): Int = 0
+    @Rex @RexPin(fingerprint = "0000000000000004", shape = "()I")
+    abstract fun count(): Int
+}
+
+@RexModule
+class Changes : ChangesSpec() {
+    override fun apply(change: Change): Change = change
+
+    override fun each(handler: (Change) -> Unit) = handler(Change.Closed)
+
+    override fun count(): Int = 0
 }
 
 private val change = TypeDescriptor.Simple(Change::class.java, false).anyConverter

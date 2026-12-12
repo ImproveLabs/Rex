@@ -5,12 +5,12 @@ package io.github.expo.modules.v2.testdata
 
 import io.github.expo.modules.v2.Module
 import dev.improve.rex.Rex
-import dev.improve.rex.RexModule
+import dev.improve.rex.RexSpec
 
 // Kotlin's unsigned integers do not cross to Rust, as a parameter, a result, a property or inside a list, map or
 // lambda: each is refused with the signed type that holds it. Rust-declared types carry u8, u16 and u32 as Int and Long.
-@RexModule
-class RexUnsigned : Module() {
+@RexSpec(name = "RexUnsigned")
+abstract class RexUnsigned : Module() {
     @Rex
     fun signed(small: Int, large: Long): Long = large
 

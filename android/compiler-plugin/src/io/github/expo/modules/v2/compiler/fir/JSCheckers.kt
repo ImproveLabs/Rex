@@ -217,6 +217,10 @@ internal fun FirBasedSymbol<*>.expoModuleAnnotation(session: FirSession): FirAnn
   getAnnotationByClassId(Identifiers.Classes.ExpoModuleAnnotation, session)
     ?: getAnnotationByClassId(Identifiers.Classes.RexModuleAnnotation, session)
 
+/** Rex: `@RexSpec`, which marks a generated Spec, the one place Rust-callable members are declared. */
+internal fun FirBasedSymbol<*>.rexSpecAnnotation(session: FirSession): FirAnnotation? =
+  getAnnotationByClassId(Identifiers.Classes.RexSpecAnnotation, session)
+
 /** The `name` argument, or null when it is absent or empty. */
 internal fun FirAnnotation.exportName(session: FirSession): Name? =
   stringArgument(Identifiers.Names.ARG_NAME, session)
@@ -257,7 +261,8 @@ internal fun checkExportedClassShape(
 internal fun FirDeclaration.exportContainer(session: FirSession): FirRegularClassSymbol? {
   val container = symbolOrNull()?.containingClass() as? FirRegularClassSymbol ?: return null
   return container.takeIf {
-    it.expoModuleAnnotation(session) != null || it.sharedObjectAnnotation(session) != null
+    it.expoModuleAnnotation(session) != null || it.sharedObjectAnnotation(session) != null ||
+      it.rexSpecAnnotation(session) != null
   }
 }
 

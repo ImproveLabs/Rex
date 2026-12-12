@@ -3,6 +3,7 @@ package io.github.expo.modules.v2.compiler.ir
 import io.github.expo.modules.v2.compiler.typegen.Typegen
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -25,7 +26,7 @@ class ExpoModulesV2IrGenerationExtension(
     typegenOutput?.let { Typegen.write(moduleFragment, pluginContext, symbols, it, messages) }
 
     val poet = TypeDescriptorPoet(pluginContext, symbols, moduleFragment)
-    val rex = RexSurface()
+    val rex = RexSurface { message -> messages.report(CompilerMessageSeverity.ERROR, message) }
 
     val visitors = listOf(
       RecordCodecIrTransformer(pluginContext, symbols, poet),

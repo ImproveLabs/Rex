@@ -50,14 +50,21 @@ internal class ExpoModuleIrTransformer(
   override fun visitClass(declaration: IrClass) {
     declaration.acceptChildrenVoid(this)
 
+    // Rex: a generated Spec owns its events. They are bound here, in the Spec's own initializers, so the
+    // implementing class only emits them; everything else of the Spec is bound on the implementing class.
+    if (declaration.hasAnnotation(Identifiers.FqNames.REX_SPEC_ANNOTATION)) {
+      events.bind(declaration, members.specEvents(declaration))
+      return
+    }
+
     val annotation = declaration.getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
       ?: declaration.getAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)
       ?: return
 
     val exported = members.of(declaration)
     trampolines.generate(declaration, exported)
-    events.bind(declaration, exported.filterIsInstance<ExportedEvent>())
-    val jsName = jsNameOf(declaration, annotation)
+    events.bind(declaration, exported.filterIsInstance<ExportedEvent>().filter { it.property.parent == declaration })
+    val jsName = declaration.moduleJsName()
     definition.fill(
       define = inheritedOverride(declaration, Identifiers.Names.DEFINE_FUNCTION, symbols.functions.define),
       owner = declaration,
@@ -75,7 +82,7 @@ internal class ExpoModuleIrTransformer(
       }
     }
 
-    // Rex: the @Rex member table, read by the runtime in place of annotations and reflection.
+    // Rex: the member table of what the Spec declares, read by the runtime in place of annotations and reflection.
     if (declaration.hasAnnotation(Identifiers.FqNames.REX_MODULE_ANNOTATION)) {
       val entries = rex.describe(declaration, jsName, exported)
       symbols.functions.rexMembers?.let { rexMembers ->
@@ -103,11 +110,6 @@ internal class ExpoModuleIrTransformer(
       )
     }
   }
-
-  private fun jsNameOf(moduleClass: IrClass, annotation: IrConstructorCall): String =
-    annotation.stringArgument(Identifiers.Names.ARG_NAME)
-      ?.takeIf { it.isNotEmpty() }
-      ?: moduleClass.name.asString()
 
   private fun sharedClassesOf(
     moduleClass: IrClass,

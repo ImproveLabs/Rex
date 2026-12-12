@@ -69,7 +69,7 @@ class RexUnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(ses
       val rustOnly = declaration.getAnnotationByClassId(Identifiers.Classes.RustOnlyAnnotation, session) != null
       if (rustOnly) {
         val owner = declaration.containingClass()
-        val inRexModule = owner != null && owner.hasAnnotation(Identifiers.Classes.RexModuleAnnotation, session)
+        val inRexModule = owner != null && owner.hasAnnotation(Identifiers.Classes.RexSpecAnnotation, session)
         if (js || !(rex || isEvent) || !inRexModule) {
           reporter.reportOn(declaration.source, RexDiagnostics.REX_RUST_ONLY_MISPLACED, context)
           return

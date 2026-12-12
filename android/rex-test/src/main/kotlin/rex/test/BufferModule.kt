@@ -16,8 +16,8 @@ import kotlin.math.sqrt
  * exchange (Kotlin checks Rust's last commands and writes the next input, through generated views),
  * and the members the call-scoped, lifetime and drift scenarios call.
  */
-@RexModule(name = "RexBuffers")
-class BufferModule : Module() {
+@RexModule
+class BufferModule : RexBuffersSpec() {
   companion object {
     /** Set by a test: ThreadMXBean on a JVM, Debug on ART. */
     @JvmStatic var counter: java.util.function.LongSupplier? = null
@@ -32,29 +32,21 @@ class BufferModule : Module() {
   @Volatile private var firstError = ""
   @Volatile private var lastAddress = 0L
 
-  /** The frame buffer: handed to Rust once (Rust takes a global reference to it). */
-  @Rex
-  fun frame(): RexBuffer = frame ?: throw RexBufferException(RexBuffer.ERR_CLOSED, "the frame buffer was forgotten")
+  override fun frame(): RexBuffer = frame ?: throw RexBufferException(RexBuffer.ERR_CLOSED, "the frame buffer was forgotten")
 
-  /**
-   * One frame from Kotlin's side: checks the commands Rust wrote for `tick - 1`, then writes the input
-   * for `tick`. Allocates nothing: every access is a generated view's ByteBuffer read or write.
-   */
-  @Rex
-  fun exchange(tick: Int) {
+  override fun exchange(tick: Int) {
     val view = view ?: return
     if (tick > 1 && view.seq == tick - 1) check(view, tick - 1)
     FrameInput.write(view, tick)
     view.seq = tick
   }
 
-  /** This thread's Java-heap bytes so far, from the counter a test installs ([counter]); -1 without one. */
-  @Rex fun allocatedBytes(): Long = counter?.asLong ?: -1L
+  override fun allocatedBytes(): Long = counter?.asLong ?: -1L
 
-  @Rex fun resetChecks() { checked = 0; errors = 0; firstError = "" }
-  @Rex fun checked(): Int = checked
-  @Rex fun errors(): Int = errors
-  @Rex fun firstError(): String = firstError
+  override fun resetChecks() { checked = 0; errors = 0; firstError = "" }
+  override fun checked(): Int = checked
+  override fun errors(): Int = errors
+  override fun firstError(): String = firstError
 
   private fun check(view: FrameView, tick: Int) {
     val problem = FrameInput.problem(view, tick)
@@ -68,17 +60,13 @@ class BufferModule : Module() {
 
   // --- Call-scoped -------------------------------------------------------------------------------
 
-  /** Writes [value] at [offset] and returns the same buffer; records the address Kotlin sees. */
-  @Rex
-  fun touch(buffer: RexBuffer, offset: Int, value: Int): RexBuffer {
+  override fun touch(buffer: RexBuffer, offset: Int, value: Int): RexBuffer {
     lastAddress = BufferKit.address(buffer.io)
     buffer.io.put(offset, value.toByte())
     return buffer
   }
 
-  /** The sum of the bytes at every [stride]th offset: proves Kotlin reads what Rust wrote. */
-  @Rex
-  fun sum(buffer: RexBuffer, stride: Int): Long {
+  override fun sum(buffer: RexBuffer, stride: Int): Long {
     var sum = 0L
     var offset = 0
     while (offset < buffer.size) {
@@ -88,34 +76,24 @@ class BufferModule : Module() {
     return sum
   }
 
-  @Rex fun lastAddress(): Long = lastAddress
+  override fun lastAddress(): Long = lastAddress
 
-  /** Takes a buffer and hands it straight back. */
-  @Rex fun echo(buffer: RexBuffer): RexBuffer = buffer
+  override fun echo(buffer: RexBuffer): RexBuffer = buffer
 
-  /** The copying path beside [echo]: a ByteArray in, the same ByteArray out (one copy each way). */
-  @Rex fun echoBytes(data: ByteArray): ByteArray = data
+  override fun echoBytes(data: ByteArray): ByteArray = data
 
-  /** Takes a buffer and does nothing: the cost of handing one over. */
-  @Rex fun take(buffer: RexBuffer) = Unit
+  override fun take(buffer: RexBuffer) = Unit
 
-  /** A suspend member taking a buffer: the async call path, which must refuse a closed buffer too. */
-  @Rex suspend fun sumLater(buffer: RexBuffer): Int {
+  override suspend fun sumLater(buffer: RexBuffer): Int {
     kotlinx.coroutines.yield()
     var sum = 0
     for (i in 0 until minOf(buffer.size, 64)) sum += buffer.io.get(i).toInt()
     return sum
   }
 
-  /** The floor beside [take]: a call with one Int. */
-  @Rex fun nop(value: Int) = Unit
+  override fun nop(value: Int) = Unit
 
-  /**
-   * The copying frame: Rust's commands arrive as bytes, the input goes back as bytes (the
-   * shape without shared buffers: a packet copied across per call).
-   */
-  @Rex
-  fun exchangeBytes(commands: ByteArray, tick: Int): ByteArray {
+  override fun exchangeBytes(commands: ByteArray, tick: Int): ByteArray {
     val view = view ?: return commands
     view.buffer.io.duplicate().apply { position(576); put(commands, 576, 64) }
     FrameInput.write(view, tick)
@@ -126,12 +104,9 @@ class BufferModule : Module() {
 
   // --- Lifetime ----------------------------------------------------------------------------------
 
-  /** Retires the frame buffer (Rust may still hold it). */
-  @Rex fun closeFrame() { frame?.close() }
+  override fun closeFrame() { frame?.close() }
 
-  /** A new frame buffer, replacing the old one. */
-  @Rex
-  fun freshFrame(): RexBuffer {
+  override fun freshFrame(): RexBuffer {
     val buffer = RexBuffer.allocate(FrameView.BYTES)
     frame = buffer
     view = FrameView(buffer)
@@ -139,32 +114,21 @@ class BufferModule : Module() {
     return buffer
   }
 
-  /**
-   * [freshFrame] as an async result, after a suspension: the buffer's handle rides the result, lent until Rust has
-   * decoded it, so Rust holds the buffer as it would a non-suspend result.
-   */
-  @Rex
-  suspend fun frameLater(): RexBuffer {
+  override suspend fun frameLater(): RexBuffer {
     kotlinx.coroutines.yield()
     return freshFrame()
   }
 
-  /** The same without suspending: it completes inside the call that starts it, before Rust awaits anything. */
-  @Rex suspend fun frameNow(): RexBuffer = freshFrame()
+  override suspend fun frameNow(): RexBuffer = freshFrame()
 
-  /** A closed buffer as an async result: Rust refuses it when it decodes the result, as it refuses a hand-over. */
-  @Rex
-  suspend fun closedLater(): RexBuffer {
+  override suspend fun closedLater(): RexBuffer {
     kotlinx.coroutines.yield()
     return RexBuffer.allocate(8).also { it.close() }
   }
 
-  /** Kotlin lets go of every reference to the frame buffer. */
-  @Rex fun forgetFrame() { frame = null; view = null }
+  override fun forgetFrame() { frame = null; view = null }
 
-  /** Whether the garbage collector has freed the last frame buffer (after a few collections). */
-  @Rex
-  fun frameCollected(): Boolean {
+  override fun frameCollected(): Boolean {
     repeat(6) {
       System.gc()
       @Suppress("DEPRECATION") System.runFinalization()
@@ -174,23 +138,17 @@ class BufferModule : Module() {
     return weak.get() == null
   }
 
-  /** Whether Kotlin can make a view of [buffer] now, or the error code it gets. */
-  @Rex
-  fun viewStatus(buffer: RexBuffer): String {
+  override fun viewStatus(buffer: RexBuffer): String {
     buffer.close()
     return try { FrameView(buffer); "ok" } catch (e: RexBufferException) { e.code }
   }
 
   // --- Drift -------------------------------------------------------------------------------------
 
-  /** A view from a stale generated layout: "ok", or the error it raised. */
-  @Rex
-  fun staleView(buffer: RexBuffer): String =
+  override fun staleView(buffer: RexBuffer): String =
     try { WristV0View(buffer); "ok" } catch (e: RexBufferException) { "${e.code}: ${e.message}" }
 
-  /** A view from the current generated layout. */
-  @Rex
-  fun wristView(buffer: RexBuffer): String =
+  override fun wristView(buffer: RexBuffer): String =
     try { WristView(buffer); "ok" } catch (e: RexBufferException) { "${e.code}: ${e.message}" }
 }
 

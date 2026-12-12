@@ -5,8 +5,9 @@ plugins {
 }
 
 sourceSets {
-  main { java.setSrcDirs(listOf("src/main/kotlin")) }
-  test { java.setSrcDirs(listOf("src/test/kotlin", "src/sharedTest/kotlin")) }
+  // src/spec/kotlin: the hand-written Specs (REX.md, Appendix A), until rex-codegen generates them.
+  main { java.setSrcDirs(listOf("src/main/kotlin", "src/spec/kotlin")) }
+  test { java.setSrcDirs(listOf("src/test/kotlin", "src/sharedTest/kotlin", "src/specTest/kotlin")) }
 }
 
 dependencies {

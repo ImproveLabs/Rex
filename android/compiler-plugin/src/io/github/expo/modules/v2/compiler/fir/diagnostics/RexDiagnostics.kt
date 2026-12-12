@@ -15,7 +15,10 @@ object RexDiagnostics : ExpoDiagnosticsContainer() {
   val REX_MEMBER_WITH_JS_ONLY_TYPE by error1<KtDeclaration, String>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
-  val REX_MEMBER_OUTSIDE_REX_MODULE by error0<KtDeclaration>(
+  val REX_MEMBER_OUTSIDE_SPEC by error0<KtDeclaration>(
+    SourceElementPositioningStrategies.DECLARATION_NAME,
+  )
+  val REX_MODULE_WITHOUT_SPEC by error0<KtDeclaration>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
   val REX_UNION_IN_JAVASCRIPT by error1<KtDeclaration, String>(
@@ -44,9 +47,16 @@ object RexDiagnosticMessages : BaseDiagnosticRendererFactory() {
       CommonRenderers.STRING,
     )
     put(
-      RexDiagnostics.REX_MEMBER_OUTSIDE_REX_MODULE,
-      "@Rex only applies to members of a @RexModule class - Rust reaches modules through the Rex " +
-        "registry. Annotate the class @RexModule, or use @JS",
+      RexDiagnostics.REX_MEMBER_OUTSIDE_SPEC,
+      "REX_MEMBER_OUTSIDE_SPEC: what Rust calls or hears is declared in Rust (#[rex::module]) and reaches Kotlin " +
+        "through the generated Spec. @Rex, @RexPin and a Rex module's @Event appear only in a generated @RexSpec " +
+        "class: declare the member in the Rust trait and regenerate, or use @JS for a JavaScript-only member",
+    )
+    put(
+      RexDiagnostics.REX_MODULE_WITHOUT_SPEC,
+      "REX_MODULE_WITHOUT_SPEC: a @RexModule class implements a module declared in Rust, so it extends the " +
+        "generated Spec (class CounterModule : CounterSpec()). Declare the module with #[rex::module] and " +
+        "regenerate, or make this a plain @ExpoModule",
     )
     put(
       RexDiagnostics.REX_UNION_IN_JAVASCRIPT,
@@ -56,7 +66,7 @@ object RexDiagnosticMessages : BaseDiagnosticRendererFactory() {
     )
     put(
       RexDiagnostics.REX_RUST_ONLY_MISPLACED,
-      "@RustOnly only applies to a @Rex member or an @Event of a @RexModule class",
+      "@RustOnly only applies to a @Rex member or an @Event of a generated @RexSpec class",
     )
     put(
       RexDiagnostics.REX_UNSIGNED_INTEGER,

@@ -527,6 +527,11 @@ func thunk(for member: RexMemberModel, className: String) -> String {
       : "return \(tryPrefix)await \(moduleCall)"
     let declarations = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).declaration }
     let assignments = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).assignment }
+    // A platform object crosses into the task in a `_RexUnchecked` box: Expo's `SharedRef` isn't `Sendable`, and the
+    // task is the only holder of this reference.
+    let boxed = member.parameters.indices.filter { sharedRefType(of: member.parameters[$0].type) != nil }
+    let boxes = boxed.map { "let a\($0)Box = _RexUnchecked(a\($0))" }
+    let unboxes = boxed.map { "let a\($0) = a\($0)Box.value" }
     let decodeBlock = decodes.isEmpty
       ? ""
       : """
@@ -536,7 +541,7 @@ func thunk(for member: RexMemberModel, className: String) -> String {
           \(assignments.joined(separator: "\n"))
         } catch {
           return _rexFailDecoding(error, context: context, complete: complete)
-        }
+        }\(boxes.map { "\n\($0)" }.joined())
         """
     return """
       unsafeBitCast(
@@ -544,7 +549,7 @@ func thunk(for member: RexMemberModel, className: String) -> String {
           let module = \(selfExpression)
           \(decodeBlock)
           return \(member.isolation == "MainActor" ? "_rexStartAsyncOnMain" : "_rexStartAsync")(context: context, complete: complete) {\(member.isolation == "MainActor" ? " @MainActor in" : "")
-            \(result)
+            \((unboxes + [result]).joined(separator: "\n"))
           }
         } as @convention(c) (UnsafeRawPointer, UnsafeRawPointer?, Int, UnsafeMutableRawPointer?, rex_complete_fn) -> UnsafeMutableRawPointer?,
         to: UnsafeRawPointer.self

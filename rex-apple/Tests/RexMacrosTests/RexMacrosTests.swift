@@ -377,6 +377,9 @@ struct RexModuleTests {
     #expect(rex.source.contains("let a0: SharedRef<Item>? = (try _rexDecode(&reader) as _RexOptionalRef<Item>).value"), "\(rex.source)")
     #expect(rex.source.contains("a0 = (try _rexDecode(&reader) as _RexRef<Item>).value"), "\(rex.source)")
     #expect(rex.source.contains("return (try f0.call() as _RexOptionalRef<Item>).value"), "\(rex.source)")
+    // Into an async member's task through an unchecked box: Expo's SharedRef isn't Sendable.
+    #expect(rex.source.contains("let a0Box = _RexUnchecked(a0)"), "\(rex.source)")
+    #expect(rex.source.contains("let a0 = a0Box.value"), "\(rex.source)")
   }
 
   @Test

@@ -54,7 +54,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     clip.write("hello");
     assert.equal(clip.read(), "hello");
     assert.equal(clip.echo("e"), "e");
-    assert.equal(clip.format("<b>"), "rich-text");
+    assert.equal(clip.format("<b>"), "rich");
     assert.equal(clip.format("b"), "plain");
     const item = { text: "a", tags: ["x", "y"], pinned: true, score: null };
     assert.deepEqual(clip.roundTrip(item), item);
@@ -132,8 +132,8 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(e.add(2n, 3), 5);
     assert.equal(e.noop(), undefined);
     assert.equal(e.negate(-128 + 1), 127);
-    assert.equal(e.wide(21n), 42n);
-    assert.equal(e.wide(21), 42n);
+    assert.equal(e.wide(21n), 42);
+    assert.equal(e.wide(21), 42);
     assert.equal(e.unsignedMax(), 18446744073709551615n);
     assert.equal(e.isPositive(0.5), true);
     assert.equal(e.isPositive(-0.5), false);
@@ -141,7 +141,8 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(e.flip(false), true);
     // Eight scalars of eight types plus the instance.
     assert.equal(e.mix(-1, 255, -300, 65535, -70000, 4000000000, 0.5, 0.25), -1 + 255 - 300 + 65535 - 70000 + 4000000000 + 0.75);
-    assert.equal(e.bigInt64(), 1n << 60n);
+    // An Int beyond JavaScript's safe integers fails, as in Expo.
+    assert.match(thrown(() => e.bigInt64()).message, /beyond JavaScript's safe integers/);
   },
 
   "every buffer type: strings, bytes, URLs, dates, optionals, arrays, maps, records, enums": () => {
@@ -175,7 +176,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
       corners: [{ x: 0, y: 0 }, { x: 3.5, y: -1 }],
       label: null,
       weight: 1.5,
-      id: 7n,
+      id: 7,
       tags: ["t"],
       attributes: { a: 1, b: 2 },
       payload: new Uint8Array([9, 8]),

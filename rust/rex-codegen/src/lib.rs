@@ -815,7 +815,10 @@ impl {name} {{
                     format!("call_on_main_keeping({index}, &arguments, vec![{}])", kept.join(", "))
                 };
                 if shared_ref(&function.returns).is_some() || contains_shared_ref(&function.returns) {
-                    return Err("a SharedRef can't be the result of a synchronous @MainActor member, which Rust calls as async".into());
+                    return Err(
+                        "a SharedRef can't be the result of a synchronous @MainActor member, which Rust calls as async"
+                            .into(),
+                    );
                 }
                 writeln!(out, "\n    /// `{}`: synchronous and `@MainActor` in Swift, so this runs it on the main queue and resolves when it", first.js_name).unwrap();
                 writeln!(out, "    /// has run. It completes only while the main thread's run loop runs: don't block that thread waiting for it.").unwrap();
@@ -1027,8 +1030,12 @@ impl {name} {{
             "buffer" | "async" => {
                 body.push_str(&apple_arguments(parameters)?);
                 let is_async = is_async || abi == "async";
-                write!(body, "return self.inner.module.{}({index}, &arguments);", apple_call_method(returns, is_async)?)
-                    .unwrap();
+                write!(
+                    body,
+                    "return self.inner.module.{}({index}, &arguments);",
+                    apple_call_method(returns, is_async)?
+                )
+                .unwrap();
             }
             other => return Err(format!("unknown Apple ABI '{other}'")),
         }
@@ -1049,7 +1056,9 @@ fn contains_shared_ref(ty: &Ty) -> bool {
     match ty {
         Ty::SharedRef(_) => true,
         Ty::Optional(inner) | Ty::List(inner) | Ty::Map(inner) => contains_shared_ref(inner),
-        Ty::Function { parameters, result, .. } => parameters.iter().any(contains_shared_ref) || contains_shared_ref(result),
+        Ty::Function { parameters, result, .. } => {
+            parameters.iter().any(contains_shared_ref) || contains_shared_ref(result)
+        }
         _ => false,
     }
 }

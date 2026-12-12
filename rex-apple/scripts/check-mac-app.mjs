@@ -14,6 +14,8 @@
 // 4. Checks the symbols: the staticlib refers to `rex_apple_<Class>_vtable` only for the modules Rust uses; the
 //    dead-stripped binary keeps those vtables and drops the unused module's; no binary imports `dlsym`.
 //
+// With `REX_SWIFT_LANGUAGE_MODE=5` every Swift target of the example builds in Swift 5 mode (`check-swift5.mjs`).
+//
 // Usage: node scripts/check-mac-app.mjs [--keep]   (--keep leaves the build directories)
 import childProcess from 'node:child_process';
 import fs from 'node:fs';
@@ -23,6 +25,7 @@ import url from 'node:url';
 const rexApple = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const example = path.join(rexApple, 'examples/mac-app');
 const keep = process.argv.includes('--keep');
+const languageMode = process.env.REX_SWIFT_LANGUAGE_MODE === '5' ? 5 : 6;
 
 function run(command, args, options = {}) {
   const result = childProcess.spawnSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, ...options });
@@ -61,7 +64,7 @@ const outputs = path.join(example, '.build/check');
 fs.rmSync(outputs, { recursive: true, force: true });
 fs.mkdirSync(outputs, { recursive: true });
 const EXPECTED = [
-  'swift: main',
+  `swift: main (Swift ${languageMode} mode)`,
   'rust: AppInfo.name() = rex-mac-app',
   'rust: AppInfo.double(21) = 42',
   'rust: Counter.ticked events = [Tick { value: 2, label: "+2" }, Tick { value: 5, label: "+3" }]',

@@ -154,6 +154,66 @@ rex::on_apple! {
 }
 
 rex::on_apple! {
+    /// Module `BuildInfo`: Swift `BuildInfo.swift`.
+    pub struct BuildInfo {
+        inner: BuildInfoInner,
+    }
+
+    impl BuildInfo {
+        pub const NAME: &'static str = "BuildInfo";
+
+        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+        /// `RexHost` is started; `try_get` returns the error instead.
+        pub fn get() -> rex::Bound<BuildInfo> {
+            match Self::try_get() {
+                Ok(module) => module,
+                Err(error) => panic!("{error}"),
+            }
+        }
+    }
+
+    extern "C" {
+        fn rex_apple_BuildInfo_vtable() -> *const rex::apple::VTable;
+    }
+
+    #[doc(hidden)]
+    pub struct BuildInfoInner {
+        module: rex::apple::Module,
+    }
+
+    impl BuildInfo {
+        /// The Swift module's signature, which the vtable must report (the drift check).
+        pub const SIGNATURE: &'static str = "rex1;BuildInfo;get swiftLanguageMode()->Int32[direct]";
+
+        pub fn try_get() -> rex::Result<rex::Bound<BuildInfo>> {
+            static MODULE: std::sync::OnceLock<rex::Result<BuildInfo>> = std::sync::OnceLock::new();
+            MODULE
+                .get_or_init(|| unsafe {
+                    rex::apple::Module::bind(rex_apple_BuildInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| BuildInfo { inner: BuildInfoInner { module } })
+                })
+                .as_ref()
+                .map_err(Clone::clone)
+        }
+
+        /// The bound Swift module, for the runtime's generic calls.
+        pub fn raw(&self) -> &rex::apple::Module {
+            &self.inner.module
+        }
+    }
+}
+
+rex::on_apple! {
+    impl BuildInfo {
+        /// Property `swiftLanguageMode`.
+        pub fn swift_language_mode(&self) -> rex::Result<i32> {
+            let thunk: extern "C" fn(*const std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+            return Ok(thunk(self.inner.module.instance()));
+        }
+    }
+}
+
+rex::on_apple! {
     /// Module `Callbacks`: Swift `Callbacks.swift`.
     pub struct Callbacks {
         inner: CallbacksInner,
@@ -817,11 +877,12 @@ rex::on_apple! {
 }
 
 /// The modules of the manifests, which `bind_all` binds.
-pub const MODULES: &[&str] = &["Adder", "Callbacks", "Clipboard", "MainThread", "RexBuffers"];
+pub const MODULES: &[&str] = &["Adder", "BuildInfo", "Callbacks", "Clipboard", "MainThread", "RexBuffers"];
 
 /// Binds every module of this platform once (creating its instance), checking each against these bindings.
 pub fn bind_all() -> rex::Result<()> {
     rex::on_apple! { Adder::try_get()?; }
+    rex::on_apple! { BuildInfo::try_get()?; }
     rex::on_apple! { Callbacks::try_get()?; }
     rex::on_apple! { Clipboard::try_get()?; }
     rex::on_apple! { MainThread::try_get()?; }

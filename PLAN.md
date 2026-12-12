@@ -135,12 +135,6 @@ A Rust crate that calls Rex modules links the Swift vtables, so its unit tests n
 generated `mock` feature that replaces each module with a Rust trait object the test installs (`Adder::mock(...)`),
 keeping the generated method signatures.
 
-### Swift 5 language mode
-
-`rex-apple` is built and tested only in Swift 6 language mode (`swiftLanguageModes: [.v6]`), and the expansions rely
-on Swift 6 concurrency checking (`Sendable` closures, isolation attributes). A module in Swift 5 mode is untested. To
-do: build the fixtures in Swift 5 mode, fix what the expansions need, and keep one Swift 5 module in the test suite.
-
 ## Bun and Node
 
 ### Publishing `@improvelabs/rex`

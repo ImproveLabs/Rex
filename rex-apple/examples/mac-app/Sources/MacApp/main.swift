@@ -7,7 +7,11 @@ import RexCore
 // `MacAppModules`, then Swift checks that it shares Rust's instance and calls a Rust function.
 // Line-buffer stdout so Swift's and Rust's lines keep their order.
 setvbuf(stdout, nil, _IOLBF, 0)
-print("swift: main")
+#if swift(>=6)
+print("swift: main (Swift 6 mode)")
+#else
+print("swift: main (Swift 5 mode)")
+#endif
 let status = mac_app_rust_run()
 guard status == 0 else {
   print("swift: rust failed (\(status))")

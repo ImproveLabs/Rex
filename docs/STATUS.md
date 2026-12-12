@@ -26,6 +26,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 14 + 7 pass, including the expansion of sync and async `@MainActor @Rex` members |
 | macOS app without Expo | VERIFIED BY RUNNING | `node rex-apple/scripts/check-mac-app.mjs`; macOS host | 11 ok |
 | Expo half against a stand-in expo-modules-core | VERIFIED BY RUNNING | `node rex-apple/scripts/check-expo.mjs`; macOS host | RexCore and the fixture build against the stand-in core from Expo's own `scripts/check-compile`, in both isolation modes (none, and `-default-isolation MainActor`), and the Rust end-to-end tests pass against that build, `main_actor` included |
+| A consumer in Swift 5 language mode | VERIFIED BY RUNNING | `node rex-apple/scripts/check-swift5.mjs`; macOS host | the fixture builds in Swift 5 mode with no warning in its sources; every Rust end-to-end test of `rex-apple-fixture` passes against that build (`language_mode` confirms the mode, `main_actor` 9 checks); the Mac example passes with every target in Swift 5 mode |
 | Generated Rust and Swift kept in sync | VERIFIED BY RUNNING | `node rex-apple/scripts/check-generation.mjs`; macOS host | passes |
 | `rex-buffer` under Miri | VERIFIED BY RUNNING | `cargo +nightly miri test -p rex-buffer` in `rust/`, against a Rust-only region with the platform contract; macOS host | 0 + 10 + 1 pass |
 | Expo 59 iOS app (`rex-apple/examples/expo-app`) | VERIFIED BY RUNNING | `node rex-apple/examples/expo-app/expo-app.mjs --app <dir>`; iOS simulator, through `xcrun simctl` | 56 checks in two passes (before and after a reload): Hermes and Rust call the same instances; the vtables Rust uses are linked and the unused one is dead-stripped |
@@ -66,7 +67,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Rex in a second Android process | NOT DONE | |
 | Data-carrying Swift enums | NOT DONE | |
 | Rust test mocks without Swift | NOT DONE | |
-| Swift 5 language mode | NOT DONE | |
+| A module target in Swift 5 language mode (RexCore and the macros stay in Swift 6 mode) | VERIFIED BY RUNNING | macOS host (`check-swift5.mjs`); not with expo-modules-core or the Node half |
 
 ## Benchmarks
 

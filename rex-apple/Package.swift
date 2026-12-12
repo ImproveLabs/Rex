@@ -17,6 +17,12 @@ let swiftSyntax: [Target.Dependency] = [
   .product(name: "SwiftIfConfig", package: "swift-syntax"),
 ]
 
+// The language mode of the fixture: `REX_SWIFT_LANGUAGE_MODE=5` builds it in Swift 5 mode, so Rex's macros expand
+// into Swift 5 code, as in a consumer target that sets `.swiftLanguageMode(.v5)`; `scripts/check-swift5.mjs` runs the
+// Rust end-to-end tests against that build. RexCore and the macros build in Swift 6 mode either way, as they do in a
+// consumer's package graph.
+let fixtureLanguageMode: SwiftLanguageMode = Context.environment["REX_SWIFT_LANGUAGE_MODE"] == "5" ? .v5 : .v6
+
 let package = Package(
   name: "rex-apple",
   platforms: [.macOS(.v15), .iOS(.v18)],
@@ -47,7 +53,11 @@ let package = Package(
     .target(name: "RexCore", dependencies: ["RexCoreC", "RexMacros"]),
     .executableTarget(name: "RexAppleScan", dependencies: ["RexMacrosCore"] + swiftSyntax),
     // A module that the Rust end-to-end tests call (`rust/rex-apple-fixture`).
-    .target(name: "RexAppleFixture", dependencies: ["RexCore"]),
+    .target(
+      name: "RexAppleFixture",
+      dependencies: ["RexCore"],
+      swiftSettings: [.swiftLanguageMode(fixtureLanguageMode)]
+    ),
     // Node-API's C headers (vendored from Node 26.15.0, MIT) and the Node half's runtime and conversions. The target is
     // `RexCNodeAPI`, not `CNodeAPI`, so that a package graph with node-swift (which vendors the same headers as
     // `CNodeAPI`) resolves. Node-API's functions are found in the process that loads the add-on.

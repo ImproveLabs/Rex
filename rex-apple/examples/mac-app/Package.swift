@@ -10,6 +10,8 @@ import PackageDescription
 // The staticlib is linked through the C target `MacAppRust`: its header declares the functions Rust
 // exports to Swift, and its linker settings add the library. `unsafeFlags` is fine here because this
 // is a root package; a published package would ship the staticlib as a binary target (XCFramework).
+// `REX_SWIFT_LANGUAGE_MODE=5` builds every target of the example in Swift 5 mode (`scripts/check-swift5.mjs`).
+let languageMode: SwiftLanguageMode = Context.environment["REX_SWIFT_LANGUAGE_MODE"] == "5" ? .v5 : .v6
 let rustLibraryDirectory = Context.packageDirectory + "/rust/target/release"
 
 let package = Package(
@@ -35,5 +37,5 @@ let package = Package(
       dependencies: ["MacAppModules", "MacAppRust", .product(name: "RexCore", package: "rex-apple")]
     ),
   ],
-  swiftLanguageModes: [.v6]
+  swiftLanguageModes: [languageMode]
 )

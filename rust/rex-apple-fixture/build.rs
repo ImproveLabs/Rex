@@ -63,4 +63,6 @@ fn main() {
     println!("cargo:rerun-if-changed={}", swift_package.join("Sources/RexMacrosCore").display());
     println!("cargo:rerun-if-env-changed=REX_APPLE_CHECK");
     println!("cargo:rerun-if-env-changed=REX_APPLE_SWIFT_CONFIGURATION");
+    // The fixture's Swift language mode (`rex-apple/Package.swift`), which `swift build` reads from the environment.
+    println!("cargo:rerun-if-env-changed=REX_SWIFT_LANGUAGE_MODE");
 }

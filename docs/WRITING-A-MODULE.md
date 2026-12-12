@@ -57,6 +57,11 @@ public final class Clipboard {
 In a module built with `-default-isolation MainActor`, write `nonisolated` on `@Rex` members and on the record and
 enum types, as an Expo module author does.
 
+The module's target may build in Swift 5 language mode (`swiftSettings: [.swiftLanguageMode(.v5)]`); RexCore and the
+macros keep Swift 6 mode in their own package, and the expansions compile and behave the same in either mode
+(`rex-apple/scripts/check-swift5.mjs`). The thread-safety rule above still holds: Swift 5 mode only stops the compiler
+from checking it.
+
 ## 2. A Kotlin module
 
 A module package is an Expo Modules 2.0 package (`expoModule { v2 true }`; the plugins resolve from Rex's

@@ -22,32 +22,65 @@ impl Adder {
 }
 
 rex::on_apple! {
-    extern "C" {
-        fn rex_apple_Adder_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct AdderInner {
-        module: rex::apple::Module,
-    }
-
     impl Adder {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Adder;add(a:Int32,b:Int32)->Int32[direct]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Adder>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Adder_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Adder { inner: AdderInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Adder_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct AdderInner {
+            module: rex::apple::Module,
+        }
+
+        impl Adder {
+            pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Adder>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Adder_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Adder { inner: AdderInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Adder` as a test implements it (`Adder::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait AdderMock: Send + Sync + 'static {
+            fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+                Err(rex::mock::not_mocked(Adder::NAME, "add"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct AdderInner {
+            mock: rex::mock::Slot<dyn AdderMock>,
+        }
+
+        impl Adder {
+            /// The module, which answers with the mock a test installed (`Adder::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+                static MODULE: std::sync::OnceLock<Adder> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
+            pub fn mock(mock: impl AdderMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -102,8 +135,14 @@ impl Adder {
     /// `add`.
     pub fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
         rex::on_apple! {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i32, i32) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance(), a, b));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i32, i32) -> i32 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance(), a, b));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "add")?;
+                return mock.add(a, b);
+            }
         }
         rex::on_android! {
             return rex::android::Call::new(&self.inner.f_add).int(a).int(b).invoke().map(|outcome| outcome.int());

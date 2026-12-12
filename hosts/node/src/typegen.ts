@@ -9,6 +9,8 @@ export interface Manifest {
   modules: ModuleModel[];
   records: RecordModel[];
   enums: EnumModel[];
+  /** The `@RexUnion` enums, which Bun and Node can't pass yet (`ERR_REX_NOT_ON_NODE`). */
+  unions?: string[];
 }
 
 interface ModuleModel {
@@ -84,6 +86,7 @@ export function readManifest(document: Json): Manifest {
       rawType: e.rawType ? swiftType(e.rawType) : "String",
       rawValues: e.cases.map((c: Json) => String(c.rawValue ?? c.name)),
     })),
+    unions: (exports.unions ?? []).map((u: Json) => u.name),
     modules: (exports.modules ?? []).map((m: Json) => {
       const members: (MemberModel & { index: number })[] = [];
       for (const f of m.functions ?? []) {
@@ -196,6 +199,7 @@ class Types {
     }
     if (this.manifest.records.some((r) => r.name === text)) return direction === "out" ? text : `${text}Input`;
     if (this.manifest.enums.some((e) => e.name === text)) return text;
+    if (this.manifest.unions?.includes(text)) return text;
     throw new Error(`rex-node-types: '${text}' is not a Rex type`);
   }
 }
@@ -244,6 +248,12 @@ export function generate(options: GenerateOptions): string {
     line(`/** Swift \`enum ${enumeration.name}: ${enumeration.rawType}, RexEnum\`, by raw value. */`);
     const values = enumeration.rawType === "String" ? enumeration.rawValues.map((v) => JSON.stringify(v)) : enumeration.rawValues;
     line(`export type ${enumeration.name} = ${values.join(" | ") || "never"};`);
+  }
+
+  for (const union of manifest.unions ?? []) {
+    line();
+    line(`/** Swift \`@RexUnion enum ${union}\`: Bun and Node can't pass it yet (\`ERR_REX_NOT_ON_NODE\`), so no value has this type. */`);
+    line(`export type ${union} = never;`);
   }
 
   for (const record of manifest.records) {

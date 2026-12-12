@@ -3,6 +3,10 @@
 mod generated;
 pub use generated::*;
 
+/// Types that Rust declares and the Swift `Inventory` module uses.
+pub mod inventory_types;
+mod inventory_types_rex;
+
 /// The modules that exist only in the Expo build of the fixture (`scripts/check-expo/fixture`): a `Module` subclass.
 #[cfg(rex_expo)]
 #[allow(dead_code, unused, non_snake_case, clippy::all)]

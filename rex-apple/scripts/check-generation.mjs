@@ -8,6 +8,12 @@
 // 3. Startup drift: a Rust binary built against the old signature, run against a rebuilt Swift library, fails at
 //    bind time with an error that names the member. Also for a changed record field (3b), enum raw value (3c) and
 //    closure parameter type (3d).
+// 4. A record that Rust declares on the command line (`swift-record`) round-trips through a Swift module.
+// 5. Types that Rust declares in a file (`src/inventory_types.rs`): with `REX_APPLE_CHECK=1`, a declaration that changed
+//    without regenerating its Swift fails the build; without it, the build regenerates the Swift and the bindings,
+//    and the Rust test passes against the new field.
+// 6. The mocks crate (`rust/rex-apple-mocks`): its checked-in manifest is a fresh scan of the Swift it mocks, and its
+//    generated file is current.
 //
 // Usage: node scripts/check-generation.mjs [--expo build-directory]
 import childProcess from 'node:child_process';
@@ -26,6 +32,9 @@ const greeterTestPath = path.join(rust, 'rex-apple-fixture/tests/acceptance_gree
 const posePath = path.join(fixture, 'HandPose.swift');
 const poseModulePath = path.join(fixture, 'Poses.swift');
 const poseTestPath = path.join(rust, 'rex-apple-fixture/tests/rust_declared_record.rs');
+const inventoryTypesPath = path.join(rust, 'rex-apple-fixture/src/inventory_types.rs');
+const inventoryTestPath = path.join(rust, 'rex-apple-fixture/tests/rust_types.rs');
+const mocks = path.join(rust, 'rex-apple-mocks');
 const expoIndex = process.argv.indexOf('--expo');
 const expoBuild = expoIndex > 0 ? process.argv[expoIndex + 1] : undefined;
 
@@ -41,7 +50,7 @@ function must(command, args, options) {
   return result.output;
 }
 
-const originals = new Map([clipboardPath, callbacksPath, generatedPath].map((file) => [file, fs.readFileSync(file, 'utf8')]));
+const originals = new Map([clipboardPath, callbacksPath, generatedPath, inventoryTypesPath, inventoryTestPath].map((file) => [file, fs.readFileSync(file, 'utf8')]));
 function restore() {
   for (const [file, text] of originals) fs.writeFileSync(file, text);
   fs.rmSync(greeterPath, { force: true });
@@ -179,6 +188,33 @@ fn a_rust_declared_record_round_trips_through_swift() {
   output = must('sh', ['-c', 'cargo test -p rex-apple-fixture --test rust_declared_record 2>&1'], { cwd: rust });
   if (!/a_rust_declared_record_round_trips_through_swift \.\.\. ok/.test(output)) throw new Error(output);
   console.log('4. A Rust-declared record (HandPose: u8, f32, Vec<f32>, Option<String>) → generated Swift @RexRecord → round trip from Rust — passed');
+
+  // 5. A field added to a type that Rust declares.
+  const withBin = originals.get(inventoryTypesPath).replace('    pub shelf: i32,\n', '    pub shelf: i32,\n    pub bin: Option<u8>,\n');
+  if (withBin === originals.get(inventoryTypesPath)) throw new Error('inventory_types.rs has no Location.shelf');
+  fs.writeFileSync(inventoryTypesPath, withBin);
+  const stale = run('cargo', ['build', '-p', 'rex-apple-fixture'], { cwd: rust, env: { ...process.env, REX_APPLE_CHECK: '1' } });
+  if (stale.status === 0 || !/InventoryTypes\.swift is out of date/.test(stale.output)) {
+    throw new Error(`A Rust declaration changed without its Swift didn't fail the build:\n${stale.output}`);
+  }
+  console.log('5a. REX_APPLE_CHECK=1 with a field added to a Rust-declared record: the build fails — InventoryTypes.swift is out of date');
+  fs.writeFileSync(
+    inventoryTestPath,
+    originals.get(inventoryTestPath).replaceAll('shelf: -1 }', 'shelf: -1, bin: Some(9) }').replaceAll('shelf: 4 }', 'shelf: 4, bin: None }')
+  );
+  output = must('sh', ['-c', 'cargo test -p rex-apple-fixture --test rust_types 2>&1'], { cwd: rust });
+  if (!/rust_declared_types_cross_both_ways \.\.\. ok/.test(output)) throw new Error(output);
+  console.log('5b. Without it, the build regenerates the Swift and the bindings, and the new field round-trips through Swift — passed');
+  fs.writeFileSync(inventoryTypesPath, originals.get(inventoryTypesPath));
+  fs.writeFileSync(inventoryTestPath, originals.get(inventoryTestPath));
+
+  // 6. The mocks crate's manifest and generated file.
+  const scan = must(path.join(rexApple, '.build/debug/rex-apple-scan'), [path.join(fixture, 'Shapes.swift'), path.join(fixture, 'MainThread.swift')]);
+  if (scan !== fs.readFileSync(path.join(mocks, 'swift.rex.json'), 'utf8')) {
+    throw new Error('rust/rex-apple-mocks/swift.rex.json is not a fresh scan of Shapes.swift and MainThread.swift: scan them again into it');
+  }
+  must('cargo', ['build'], { cwd: mocks, env: { ...process.env, REX_CHECK: '1' } });
+  console.log('6. rust/rex-apple-mocks: its manifest is a fresh scan of the Swift it mocks, and its generated file is current — passed');
 } finally {
   restore();
   must('swift', ['build', '--product', 'RexAppleFixture'], { cwd: rexApple });

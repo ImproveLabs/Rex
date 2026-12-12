@@ -117,30 +117,17 @@ Swift marks public symbols, including the `@_cdecl` vtables, as not dead-strippa
 (`OTHER_SWIFT_FLAGS`). To do: set it from the RexCore podspec and document it for SwiftPM, or emit the vtables so
 they need no flag.
 
-### Data-carrying enums
+### Swift unions in JavaScript, Bun and Node
 
-The Apple manifest has no unions: only a `RexEnum`, which crosses as its raw value, maps to Rust, so a Swift `enum`
-with associated values has no Rex form. Design:
-map it to the same manifest union kind Android's `@Union` uses (a member index, then the payload), so one Rust enum
-serves both platforms, and support it in the Node half's conversions.
+A `@RexUnion` with a tag or a case of two or more values has no JavaScript form under Expo (`ERR_REX_NOT_IN_JAVASCRIPT`),
+and the Node half passes no union (`ERR_REX_NOT_ON_NODE`). To do: Android's JavaScript shape (a tag as its name, one
+value as itself, a record case as an object) in both, and union types in `rex-node-types`.
 
-### Swift records generated from Rust
+### Kotlin records generated from Rust
 
-`rex-codegen swift-record <Name> <field:RustType>...` prints a `@RexRecord` for one record. To do: generate every
-record of a Rust crate (as `rex_buffer::codegen` does for layouts), written with `--check`, so a record declared in
-Rust has one source.
-
-### Mocks so Rust tests link without Swift
-
-A Rust crate that calls Rex modules links the Swift vtables, so its unit tests need the Swift library. Design: a
-generated `mock` feature that replaces each module with a Rust trait object the test installs (`Adder::mock(...)`),
-keeping the generated method signatures.
-
-### Swift 5 language mode
-
-`rex-apple` is built and tested only in Swift 6 language mode (`swiftLanguageModes: [.v6]`), and the expansions rely
-on Swift 6 concurrency checking (`Sendable` closures, isolation attributes). A module in Swift 5 mode is untested. To
-do: build the fixtures in Swift 5 mode, fix what the expansions need, and keep one Swift 5 module in the test suite.
+`rex_codegen::sync_rust_types` writes the Swift of records, enums and unions that Rust declares. To do: the same for
+Kotlin (`@Record` classes, `Enumerable` enums, `@Union` sealed interfaces), so a type declared in Rust has one source
+on both platforms.
 
 ## Bun and Node
 

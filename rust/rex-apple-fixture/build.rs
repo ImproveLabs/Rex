@@ -2,7 +2,8 @@
 //! scans the Swift sources and regenerates `src/generated.rs` from the manifest. A new
 //! `@RexModule` file in `Sources/RexAppleFixture` therefore needs no edit anywhere to be callable
 //! from Rust. With `REX_APPLE_CHECK=1` (CI), a generated file that is out of date fails the build
-//! instead of being rewritten.
+//! instead of being rewritten. First it writes the Swift of the types that Rust declares (`src/inventory_types.rs`),
+//! which the `Inventory` module uses, and their Rust codec (`src/inventory_types_rex.rs`).
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -11,6 +12,16 @@ fn main() {
     let swift_package = manifest_dir.join("../../rex-apple").canonicalize().unwrap();
     let configuration = if std::env::var("PROFILE").unwrap() == "release" { "release" } else { "debug" };
     let configuration = std::env::var("REX_APPLE_SWIFT_CONFIGURATION").unwrap_or(configuration.to_string());
+    let check = std::env::var("REX_APPLE_CHECK").is_ok_and(|v| v == "1");
+
+    let declared_types = rex_codegen::sync_rust_types(
+        &manifest_dir.join("src/inventory_types.rs"),
+        &swift_package.join("Sources/RexAppleFixture/InventoryTypes.swift"),
+        &manifest_dir.join("src/inventory_types_rex.rs"),
+        "crate::inventory_types",
+        check,
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
 
     for product in ["RexAppleFixture", "rex-apple-scan"] {
         let status = Command::new("swift")
@@ -32,8 +43,8 @@ fn main() {
     let manifest = String::from_utf8(output.stdout).unwrap();
     std::fs::write(PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("manifest.json"), &manifest).unwrap();
 
-    let check = std::env::var("REX_APPLE_CHECK").is_ok_and(|v| v == "1");
-    match rex_codegen::sync(&[&manifest], &manifest_dir.join("src/generated.rs"), check) {
+    let declared = rex_codegen::Declared { path: "crate::inventory_types", types: &declared_types };
+    match rex_codegen::sync_with(&[&manifest], &manifest_dir.join("src/generated.rs"), check, &declared) {
         Ok(true) => println!("cargo:warning=regenerated src/generated.rs from the Swift source"),
         Ok(false) => {}
         Err(error) => panic!("{error}"),
@@ -59,8 +70,11 @@ fn main() {
     }
     println!("cargo:rerun-if-env-changed=REX_APPLE_FIXTURE_LIB_DIR");
     println!("cargo:rerun-if-changed={}", sources.display());
+    println!("cargo:rerun-if-changed={}", manifest_dir.join("src/inventory_types.rs").display());
     println!("cargo:rerun-if-changed={}", swift_package.join("Sources/RexCore").display());
     println!("cargo:rerun-if-changed={}", swift_package.join("Sources/RexMacrosCore").display());
     println!("cargo:rerun-if-env-changed=REX_APPLE_CHECK");
     println!("cargo:rerun-if-env-changed=REX_APPLE_SWIFT_CONFIGURATION");
+    // The fixture's Swift language mode (`rex-apple/Package.swift`), which `swift build` reads from the environment.
+    println!("cargo:rerun-if-env-changed=REX_SWIFT_LANGUAGE_MODE");
 }

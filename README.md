@@ -135,7 +135,7 @@ Kotlin `AdderModule`, compiled for both targets from one generated file.
 
 | | |
 | --- | --- |
-| Apple | iOS 18, macOS 15. Swift 6.4 (Swift 6 language mode), swift-syntax 604. |
+| Apple | iOS 18, macOS 15. Swift 6.4, swift-syntax 604. Rex builds in Swift 6 language mode; a module target may use Swift 5 or 6 mode. |
 | Android | minSdk 24 (the `expo-modules-v2-react` AAR). Kotlin 2.3.21, NDK 28.2.13676358 in an Expo 59 app, JDK 17, AGP 9.2.1. |
 | Expo | Expo SDK 59: expo-modules-core 59.0.0, expo-modules-macros 0.48.0, expo-modules-v2-android v0.3.2 (Kolibri 0.3.2), React Native 0.89.0. |
 | Rust | Stable. Tested targets: `aarch64-apple-darwin`, `aarch64-apple-ios-sim`, `aarch64-linux-android`. |

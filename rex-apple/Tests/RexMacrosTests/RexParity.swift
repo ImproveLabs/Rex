@@ -19,6 +19,10 @@ let rexExpoSpecs: [String: MacroSpec] = expoSpecs.merging(
     "RexModule": MacroSpec(type: RexExpoModuleMacro.self, conformances: ["AnyModule", "Sendable", "RexModule"]),
     "Rex": MacroSpec(type: RexExpoMemberMacro.self),
     "RexRecord": MacroSpec(type: RexExpoRecordMacro.self, conformances: ["Record", "RexEncodable", "RexDecodable", "Sendable"]),
+    "RexUnion": MacroSpec(
+      type: RexExpoUnionMacro.self,
+      conformances: ["JavaScriptDecodable", "JavaScriptEncodable", "RexEncodable", "RexDecodable", "Sendable"]
+    ),
   ],
   uniquingKeysWith: { $1 }
 )
@@ -29,6 +33,7 @@ let rexOnlySpecs: [String: MacroSpec] = [
   "Rex": MacroSpec(type: RexMemberMacro.self),
   "Event": MacroSpec(type: RexEventMacro.self),
   "RexRecord": MacroSpec(type: RexRecordMacro.self, conformances: ["RexEncodable", "RexDecodable", "Sendable"]),
+  "RexUnion": MacroSpec(type: RexUnionMacro.self, conformances: ["RexEncodable", "RexDecodable", "Sendable"]),
 ]
 
 struct Expansion: Equatable {

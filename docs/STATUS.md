@@ -20,13 +20,15 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | — platform objects (`SharedRefTest`, `SharedRefSurfaceTest`) | VERIFIED BY RUNNING | as above | 3/3: a `SharedRef<T>` both ways through members, closures, a property and an event; the wrong class refused; Rust's reference keeping the object alive; a `Surface` to `ANativeWindow` on a Rust thread and back |
 | — activity lifecycle (`ActivityScopedTest`) | VERIFIED BY RUNNING | as above | passes, including Rust's own `rex::android::on_activity` |
 | Expo 59 Android app (`android/rex-expo-app`) | VERIFIED BY RUNNING | `android/rex-expo-app/run-tests.sh`; Android emulator, API 36 (shared, through a lease) | debug: 9 tests pass; release with R8: 9 tests pass |
-| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 9, rex-codegen 2; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift |
+| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 9; rex-codegen 2 + unions 3 + rust_types 3; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift, unions, rust_types, language_mode |
 | Rust, Android backend on a JVM | VERIFIED BY RUNNING | `cargo test -p rex --features jvm`; macOS host, desktop JVM | 10 tests pass |
+| Rust against mocks, with no Swift built (`rust/rex-apple-mocks`) | VERIFIED BY RUNNING | `cargo test` in `rust/rex-apple-mocks` (its own workspace); macOS host | 1 test passes; the test binary links only libSystem |
 | Rust formatting | VERIFIED BY RUNNING | `cargo fmt --all --check` in every crate; macOS host | clean |
 | Bun and Node host (`hosts/node`) | VERIFIED BY RUNNING | `bun run test` in `hosts/node`; macOS host | Bun 25 pass, Node 24 pass, including two main-actor cases |
-| Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 14 + 7 pass, including the expansion of sync and async `@MainActor @Rex` members |
+| Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 19 + 7 pass, including the expansion of sync and async `@MainActor @Rex` members and of `@RexUnion` |
 | macOS app without Expo | VERIFIED BY RUNNING | `node rex-apple/scripts/check-mac-app.mjs`; macOS host | 11 ok |
-| Expo half against a stand-in expo-modules-core | VERIFIED BY RUNNING | `node rex-apple/scripts/check-expo.mjs`; macOS host | RexCore and the fixture build against the stand-in core from Expo's own `scripts/check-compile`, in both isolation modes (none, and `-default-isolation MainActor`), and the Rust end-to-end tests pass against that build, `main_actor` included |
+| Expo half against a stand-in expo-modules-core | VERIFIED BY RUNNING | `node rex-apple/scripts/check-expo.mjs`; macOS host | RexCore and the fixture build against the stand-in core from Expo's own `scripts/check-compile` (with the codecs expo-modules-jsi 59 has and it lacks, every fixed-width integer among them), in both isolation modes (none, and `-default-isolation MainActor`), and the Rust end-to-end tests pass against that build, `main_actor` included |
+| A consumer in Swift 5 language mode | VERIFIED BY RUNNING | `node rex-apple/scripts/check-swift5.mjs`; macOS host | the fixture builds in Swift 5 mode with no warning in its sources; every Rust end-to-end test of `rex-apple-fixture` passes against that build (`language_mode` confirms the mode, `main_actor` 9 checks); the Mac example passes with every target in Swift 5 mode |
 | Generated Rust and Swift kept in sync | VERIFIED BY RUNNING | `node rex-apple/scripts/check-generation.mjs`; macOS host | passes |
 | `rex-buffer` under Miri | VERIFIED BY RUNNING | `cargo +nightly miri test -p rex-buffer` in `rust/`, against a Rust-only region with the platform contract; macOS host | 0 + 10 + 1 pass |
 | Expo 59 iOS app (`rex-apple/examples/expo-app`) | VERIFIED BY RUNNING | `node rex-apple/examples/expo-app/expo-app.mjs --app <dir>`; iOS simulator, through `xcrun simctl` | 56 checks in two passes (before and after a reload): Hermes and Rust call the same instances; the vtables Rust uses are linked and the unused one is dead-stripped |
@@ -38,6 +40,10 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Rust → Kotlin sync calls, properties, records, enums, unions, lists, maps, byte and primitive arrays | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Rust → Kotlin `suspend` and `Promise` members, with cancellation on drop | VERIFIED BY RUNNING | desktop JVM; Android emulator |
 | Rust → Swift sync, `async throws`, properties, records, enums | VERIFIED BY RUNNING | macOS host |
+| Records, enums and unions declared in Rust: Swift and the Rust codec generated from one Rust file, the bindings using the Rust types, nested types, a mismatch failing generation | VERIFIED BY RUNNING | macOS host (`cargo test -p rex-apple-fixture --test rust_types`, `cargo test -p rex-codegen --test rust_types`, `check-generation.mjs` item 5) |
+| Kotlin generated from Rust declarations | NOT DONE | |
+| Rust → Swift unions (`@RexUnion`: tags, one value, labeled values as a record) as arguments, results, arrays, optionals, closure values, event payloads and async results; one Rust enum for a Swift and a Kotlin union that agree | VERIFIED BY RUNNING | macOS host (`cargo test -p rex-apple-fixture --test unions --test drift`, `cargo test -p rex-codegen --test unions`) |
+| A `@RexUnion` whose every case carries one value, in JavaScript (Expo's `@Union`) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`); no JavaScript engine has run it. Any other `@RexUnion` throws `ERR_REX_NOT_IN_JAVASCRIPT` there |
 | Events from Kotlin and Swift to Rust, with start and stop hooks shared with JavaScript | VERIFIED BY RUNNING | macOS host; desktop JVM; Android emulator (Expo app) |
 | Closures in both directions, sync and async | VERIFIED BY RUNNING | macOS host; desktop JVM; Android emulator |
 | One instance shared by Rust and Hermes in an Expo 59 app | VERIFIED BY RUNNING | Android emulator (debug and R8 release); iOS simulator |
@@ -55,7 +61,7 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Sync `@MainActor @Rex` members: in place on the main thread, `ERR_REX_NOT_MAIN_THREAD` elsewhere, Rust `name()` and `name_now()` | VERIFIED BY RUNNING | macOS host (`cargo test`, `bun run test`) |
 | A sync `@MainActor @Rex` member's JavaScript half under Expo (a promise that hops to the main actor) | COMPILES ONLY | against the stand-in expo-modules-core (`check-expo.mjs`, both isolation modes); no JavaScript engine has called it |
 | Bun and Node: sync, async with `AbortSignal`, records, events, reserved names | VERIFIED BY RUNNING | macOS host |
-| Bun and Node: closures and `RexBuffer` parameters | NOT DONE | such members throw `ERR_REX_NOT_ON_NODE` |
+| Bun and Node: closures, `RexBuffer` and `@RexUnion` parameters | NOT DONE | such members throw `ERR_REX_NOT_ON_NODE` |
 | TypeScript types for the Node half (`rex-node-types`) | VERIFIED BY RUNNING | macOS host (`bun run test`) |
 | Rust API generated from both platforms' manifests, `--check` byte for byte | VERIFIED BY RUNNING | macOS host (`rust/rex-counter`, `check-generation.mjs`) |
 | Kotlin manifest written at compile time | VERIFIED BY RUNNING | desktop JVM (compiler-plugin tests); Android emulator (Expo app build) |
@@ -70,9 +76,9 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Platform objects on Apple: Swift's half (`` with `SharedRef<T>`) | NOT DONE | designed in DESIGN.md, "Platform objects" |
 | Views under `@RexModule` callable from Rust | NOT DONE | |
 | Rex in a second Android process | NOT DONE | |
-| Data-carrying Swift enums | NOT DONE | |
-| Rust test mocks without Swift | NOT DONE | |
-| Swift 5 language mode | NOT DONE | |
+| Rust tests against mocks of Swift modules, with no Swift built or linked (`rex`'s `mock` feature, `<Module>Mock`): sync, async, `@MainActor`, closure and event members, `ERR_REX_NOT_MOCKED` | VERIFIED BY RUNNING | macOS host (`cargo test` in `rust/rex-apple-mocks`; the test binary links only libSystem) |
+| Mocks of `RexBuffer` members, and of Kotlin modules | NOT DONE | a mock build that makes a `RexBuffer` fails to link |
+| A module target in Swift 5 language mode (RexCore and the macros stay in Swift 6 mode) | VERIFIED BY RUNNING | macOS host (`check-swift5.mjs`); not with expo-modules-core or the Node half |
 
 ## Benchmarks
 

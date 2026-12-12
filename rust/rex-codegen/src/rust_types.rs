@@ -1,0 +1,682 @@
+//! Types that Rust declares and Swift uses: a crate's records, enums and unions, written once in Rust, become the Swift
+//! a module uses (`@RexRecord` structs, `RexEnum` enums, `@RexUnion` enums) and the Rust codec impls of the same
+//! declarations, so the two sides read and write the same bytes. The module bindings then use the Rust types as
+//! declared ([`crate::Options::rust_types`]) instead of declaring their own.
+//!
+//! What a declaration may be: a `pub struct` with named fields (a record), a `pub enum` whose variants carry nothing
+//! (an enum, crossing by its Swift case name), or a `pub enum` whose variants carry values (a union: a variant with no
+//! value is a tag, `V(T)` or `V { x: T }` carries one value, `V { x: T, y: U }` carries its fields as the record `V`).
+//! Field types: `bool`, `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `String`, `Vec<u8>` (Swift `Data`), `Vec<T>`,
+//! `Option<T>`, `HashMap<String, T>`, `rex::Url`, `rex::Date` and the other declared types. Anything else is an
+//! error naming the type and the field.
+
+use crate::model::{Enum, Field, Manifest, Platform, Record, Ty, Union};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+use syn::{Fields, GenericArgument, Item, PathArguments, Type, Visibility};
+
+/// A type that Rust declares, as Swift and the codec see it.
+#[derive(Debug, Clone)]
+pub enum RustType {
+    Record { name: String, fields: Vec<(String, Shape)> },
+    Enum { name: String, cases: Vec<String> },
+    Union { name: String, cases: Vec<UnionCase> },
+}
+
+/// A union variant: its Rust name, how it is written (`V`, `V(T)` or `V { x: T }`), and its values.
+#[derive(Debug, Clone)]
+pub struct UnionCase {
+    pub name: String,
+    pub style: CaseStyle,
+    pub values: Vec<(String, Shape)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaseStyle {
+    Unit,
+    Tuple,
+    Named,
+}
+
+/// A field type, by what crosses.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Shape {
+    Scalar(&'static str),
+    String,
+    Data,
+    Url,
+    Date,
+    Optional(Box<Shape>),
+    Array(Box<Shape>),
+    Dictionary(Box<Shape>),
+    Named(String),
+}
+
+impl RustType {
+    pub fn name(&self) -> &str {
+        match self {
+            RustType::Record { name, .. } | RustType::Enum { name, .. } | RustType::Union { name, .. } => name,
+        }
+    }
+}
+
+/// The types a Rust source file declares, in order.
+pub struct RustTypes {
+    pub types: Vec<RustType>,
+}
+
+impl RustTypes {
+    /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
+    pub fn parse(source: &str) -> Result<RustTypes, String> {
+        let file = syn::parse_file(source).map_err(|e| format!("not Rust: {e}"))?;
+        let mut types = Vec::new();
+        for item in &file.items {
+            match item {
+                Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
+                    let name = item.ident.to_string();
+                    no_generics(&name, &item.generics)?;
+                    let Fields::Named(fields) = &item.fields else {
+                        return Err(format!("the struct {name} has no named fields: a record needs them"));
+                    };
+                    let fields = fields
+                        .named
+                        .iter()
+                        .map(|field| {
+                            let field_name = field.ident.as_ref().unwrap().to_string();
+                            shape(&field.ty)
+                                .map(|s| (field_name.clone(), s))
+                                .map_err(|e| format!("{name}.{field_name}: {e}"))
+                        })
+                        .collect::<Result<_, _>>()?;
+                    types.push(RustType::Record { name, fields });
+                }
+                Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
+                    let name = item.ident.to_string();
+                    no_generics(&name, &item.generics)?;
+                    if item.variants.iter().all(|v| matches!(v.fields, Fields::Unit)) {
+                        if let Some(v) = item.variants.iter().find(|v| v.discriminant.is_some()) {
+                            return Err(format!(
+                                "{name}::{}: an enum crosses by its case name, not a discriminant",
+                                v.ident
+                            ));
+                        }
+                        types.push(RustType::Enum {
+                            name,
+                            cases: item.variants.iter().map(|v| v.ident.to_string()).collect(),
+                        });
+                        continue;
+                    }
+                    let mut cases = Vec::new();
+                    for variant in &item.variants {
+                        let case = variant.ident.to_string();
+                        let (style, values) = match &variant.fields {
+                            Fields::Unit => (CaseStyle::Unit, Vec::new()),
+                            Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
+                                let s = shape(&fields.unnamed[0].ty).map_err(|e| format!("{name}::{case}: {e}"))?;
+                                (CaseStyle::Tuple, vec![("value".to_string(), s)])
+                            }
+                            Fields::Unnamed(_) => {
+                                return Err(format!(
+                                    "{name}::{case} carries several unnamed values: name them (`{case} {{ x: T, y: U }}`) or carry one record"
+                                ))
+                            }
+                            Fields::Named(fields) => {
+                                let values = fields
+                                    .named
+                                    .iter()
+                                    .map(|field| {
+                                        let field_name = field.ident.as_ref().unwrap().to_string();
+                                        shape(&field.ty)
+                                            .map(|s| (field_name.clone(), s))
+                                            .map_err(|e| format!("{name}::{case}.{field_name}: {e}"))
+                                    })
+                                    .collect::<Result<Vec<_>, _>>()?;
+                                (CaseStyle::Named, values)
+                            }
+                        };
+                        cases.push(UnionCase { name: case, style, values });
+                    }
+                    types.push(RustType::Union { name, cases });
+                }
+                _ => {}
+            }
+        }
+        let parsed = RustTypes { types };
+        parsed.check_names()?;
+        parsed.check_swift_names()?;
+        Ok(parsed)
+    }
+
+    /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
+    /// values (named after the case). The module bindings use these as declared.
+    pub fn names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for ty in &self.types {
+            names.push(ty.name().to_string());
+            if let RustType::Union { cases, .. } = ty {
+                names.extend(cases.iter().filter(|c| c.values.len() > 1).map(|c| c.name.clone()));
+            }
+        }
+        names
+    }
+
+    fn check_names(&self) -> Result<(), String> {
+        let mut seen = BTreeMap::new();
+        for name in self.names() {
+            if seen.insert(name.clone(), ()).is_some() {
+                return Err(format!(
+                    "two declarations name {name} (a union case with two or more values is a record of the case's name)"
+                ));
+            }
+        }
+        for ty in &self.types {
+            let mut named = Vec::new();
+            match ty {
+                RustType::Record { fields, .. } => fields.iter().for_each(|(_, s)| s.names(&mut named)),
+                RustType::Union { cases, .. } => {
+                    cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut named))
+                }
+                RustType::Enum { .. } => {}
+            }
+            for name in named {
+                if !self.types.iter().any(|t| t.name() == name) {
+                    return Err(format!("{} uses {name}, which this file doesn't declare", ty.name()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Swift names that would need backticks, which the manifest would then carry: rename them in Rust.
+    fn check_swift_names(&self) -> Result<(), String> {
+        let check = |what: String, swift: String| {
+            if SWIFT_KEYWORDS.contains(&swift.as_str()) {
+                Err(format!("{what} is `{swift}` in Swift, a keyword: rename it"))
+            } else {
+                Ok(())
+            }
+        };
+        for ty in &self.types {
+            match ty {
+                RustType::Record { name, fields } => {
+                    for (field, _) in fields {
+                        check(format!("{name}.{field}"), lower_camel(field))?;
+                    }
+                }
+                RustType::Enum { name, cases } => {
+                    for case in cases {
+                        check(format!("{name}::{case}"), lower_camel_ident(case))?;
+                    }
+                }
+                RustType::Union { name, cases } => {
+                    for case in cases {
+                        check(format!("{name}::{}", case.name), lower_camel_ident(&case.name))?;
+                        if case.style == CaseStyle::Named {
+                            for (field, _) in &case.values {
+                                check(format!("{name}::{}.{field}", case.name), lower_camel(field))?;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The declarations as the Apple manifest of their Swift describes them, to compare with the manifest the Swift
+    /// module's scan wrote.
+    pub(crate) fn manifest(&self) -> Manifest {
+        let mut manifest =
+            Manifest { platform: Platform::Apple, modules: vec![], records: vec![], enums: vec![], unions: vec![] };
+        for ty in &self.types {
+            match ty {
+                RustType::Record { name, fields } => manifest.records.push(Record {
+                    name: name.clone(),
+                    file: None,
+                    fields: fields
+                        .iter()
+                        .map(|(field, shape)| Field {
+                            name: lower_camel(field),
+                            ty: self.ty(shape),
+                            optional_on_wire: false,
+                        })
+                        .collect(),
+                }),
+                RustType::Enum { name, cases } => manifest.enums.push(Enum {
+                    name: name.clone(),
+                    raw: Ty::String,
+                    cases: cases.iter().map(|c| (lower_camel_ident(c), lower_camel_ident(c))).collect(),
+                }),
+                RustType::Union { name, cases } => {
+                    let mut members = Vec::new();
+                    for case in cases {
+                        let swift_case = lower_camel_ident(&case.name);
+                        let ty = match case.values.len() {
+                            0 => None,
+                            1 => Some(self.ty(&case.values[0].1)),
+                            _ => {
+                                manifest.records.push(Record {
+                                    name: case.name.clone(),
+                                    file: None,
+                                    fields: case
+                                        .values
+                                        .iter()
+                                        .map(|(field, shape)| Field {
+                                            name: lower_camel(field),
+                                            ty: self.ty(shape),
+                                            optional_on_wire: false,
+                                        })
+                                        .collect(),
+                                });
+                                Some(Ty::Record(case.name.clone()))
+                            }
+                        };
+                        members.push((swift_case, ty));
+                    }
+                    manifest.unions.push(Union { name: name.clone(), members });
+                }
+            }
+        }
+        manifest
+    }
+
+    /// The manifest type of a field shape.
+    pub(crate) fn ty(&self, shape: &Shape) -> Ty {
+        match shape {
+            Shape::Scalar(rust) => match *rust {
+                "bool" => Ty::Bool,
+                "i8" => Ty::I8,
+                "i16" => Ty::I16,
+                "i32" => Ty::I32,
+                "i64" => Ty::I64,
+                "u8" => Ty::U8,
+                "u16" => Ty::U16,
+                "u32" => Ty::U32,
+                "u64" => Ty::U64,
+                "f32" => Ty::F32,
+                _ => Ty::F64,
+            },
+            Shape::String => Ty::String,
+            Shape::Data => Ty::Bytes,
+            Shape::Url => Ty::Url,
+            Shape::Date => Ty::Date,
+            Shape::Optional(inner) => Ty::Optional(Box::new(self.ty(inner))),
+            Shape::Array(inner) => Ty::List(Box::new(self.ty(inner))),
+            Shape::Dictionary(inner) => Ty::Map(Box::new(self.ty(inner))),
+            Shape::Named(name) => self.named(name),
+        }
+    }
+
+    /// The manifest type of a declared name.
+    pub(crate) fn named(&self, name: &str) -> Ty {
+        match self.find(name) {
+            Some(RustType::Enum { .. }) => Ty::Enum(name.into()),
+            Some(RustType::Union { .. }) => Ty::Union(name.into()),
+            _ => Ty::Record(name.into()),
+        }
+    }
+
+    fn find(&self, name: &str) -> Option<&RustType> {
+        self.types.iter().find(|t| t.name() == name)
+    }
+
+    /// The Swift declarations, one file.
+    pub fn swift(&self) -> Result<String, String> {
+        let mut out = String::from(
+            "// Generated by rex-codegen from the Rust declarations. Don't edit.\nimport Foundation\nimport RexCore\n#if REX_NODE\nimport RexNodeAPI\n#endif\n",
+        );
+        for ty in &self.types {
+            out.push('\n');
+            match ty {
+                RustType::Record { name, fields } => {
+                    writeln!(out, "@RexRecord\nnonisolated public struct {name} {{").unwrap();
+                    for (field, shape) in fields {
+                        writeln!(
+                            out,
+                            "  public var {}: {} = {}",
+                            lower_camel(field),
+                            self.swift_type(shape),
+                            self.default(shape, 0)?
+                        )
+                        .unwrap();
+                    }
+                    writeln!(out, "}}").unwrap();
+                }
+                RustType::Enum { name, cases } => {
+                    writeln!(out, "nonisolated public enum {name}: String, Sendable, RexEnum {{").unwrap();
+                    for case in cases {
+                        writeln!(out, "  case {}", lower_camel_ident(case)).unwrap();
+                    }
+                    writeln!(out, "}}").unwrap();
+                }
+                RustType::Union { name, cases } => {
+                    writeln!(out, "@RexUnion\nnonisolated public enum {name} {{").unwrap();
+                    for case in cases {
+                        let swift_case = lower_camel_ident(&case.name);
+                        match case.style {
+                            CaseStyle::Unit => writeln!(out, "  case {swift_case}").unwrap(),
+                            CaseStyle::Tuple => {
+                                writeln!(out, "  case {swift_case}({})", self.swift_type(&case.values[0].1)).unwrap()
+                            }
+                            CaseStyle::Named => {
+                                let values: Vec<String> = case
+                                    .values
+                                    .iter()
+                                    .map(|(field, shape)| format!("{}: {}", lower_camel(field), self.swift_type(shape)))
+                                    .collect();
+                                writeln!(out, "  case {swift_case}({})", values.join(", ")).unwrap()
+                            }
+                        }
+                    }
+                    writeln!(out, "}}").unwrap();
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn swift_type(&self, shape: &Shape) -> String {
+        match shape {
+            Shape::Scalar(rust) => swift_scalar(rust).to_string(),
+            Shape::String => "String".into(),
+            Shape::Data => "Data".into(),
+            Shape::Url => "URL".into(),
+            Shape::Date => "Date".into(),
+            Shape::Optional(inner) => format!("{}?", self.swift_type(inner)),
+            Shape::Array(inner) => format!("[{}]", self.swift_type(inner)),
+            Shape::Dictionary(inner) => format!("[String: {}]", self.swift_type(inner)),
+            Shape::Named(name) => name.clone(),
+        }
+    }
+
+    /// A Swift default for a record field, which Expo's `@Record` needs for `init()`.
+    fn default(&self, shape: &Shape, depth: usize) -> Result<String, String> {
+        if depth > 16 {
+            return Err("a record field's type contains itself with no optional between: it has no default".into());
+        }
+        Ok(match shape {
+            Shape::Scalar("bool") => "false".into(),
+            Shape::Scalar(_) => "0".into(),
+            Shape::String => "\"\"".into(),
+            Shape::Data => "Data()".into(),
+            Shape::Url => "URL(fileURLWithPath: \"/\")".into(),
+            Shape::Date => "Date(timeIntervalSince1970: 0)".into(),
+            Shape::Optional(_) => "nil".into(),
+            Shape::Array(_) => "[]".into(),
+            Shape::Dictionary(_) => "[:]".into(),
+            Shape::Named(name) => match self.find(name) {
+                Some(RustType::Record { .. }) => format!("{name}()"),
+                Some(RustType::Enum { cases, .. }) => format!(".{}", lower_camel_ident(&cases[0])),
+                Some(RustType::Union { cases, .. }) => {
+                    let case = &cases[0];
+                    let swift_case = lower_camel_ident(&case.name);
+                    match case.style {
+                        CaseStyle::Unit => format!(".{swift_case}"),
+                        CaseStyle::Tuple => format!(".{swift_case}({})", self.default(&case.values[0].1, depth + 1)?),
+                        CaseStyle::Named => {
+                            let values = case
+                                .values
+                                .iter()
+                                .map(|(field, shape)| {
+                                    Ok(format!("{}: {}", lower_camel(field), self.default(shape, depth + 1)?))
+                                })
+                                .collect::<Result<Vec<_>, String>>()?;
+                            format!(".{swift_case}({})", values.join(", "))
+                        }
+                    }
+                }
+                None => return Err(format!("{name} is not declared")),
+            },
+        })
+    }
+
+    /// The Rust codec impls of the declarations (`rex::Encode`, `rex::Decode`), for a file in the declaring crate that
+    /// reaches the types at `path` (`crate::types`).
+    pub fn rust_impls(&self, path: &str) -> String {
+        let mut out = String::from("// Generated by rex-codegen from the Rust declarations. Don't edit.\n");
+        writeln!(out, "#![cfg_attr(rustfmt, rustfmt::skip)]\n#![allow(clippy::all, unused_imports)]\nuse {path}::*;")
+            .unwrap();
+        for ty in &self.types {
+            match ty {
+                RustType::Record { name, fields } => {
+                    let encode: String =
+                        fields.iter().map(|(f, _)| format!("        rex::Encode::encode(&self.{f}, out);\n")).collect();
+                    let decode: String = fields
+                        .iter()
+                        .map(|(f, _)| format!("            {f}: rex::Decode::decode(input)?,\n"))
+                        .collect();
+                    writeln!(
+                        out,
+                        "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n{encode}    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        Ok({name} {{\n{decode}        }})\n    }}\n}}"
+                    )
+                    .unwrap();
+                }
+                RustType::Enum { name, cases } => {
+                    let encode: String = cases
+                        .iter()
+                        .map(|c| format!("            {name}::{c} => {:?},\n", lower_camel_ident(c)))
+                        .collect();
+                    let decode: String = cases
+                        .iter()
+                        .map(|c| format!("            {:?} => Ok({name}::{c}),\n", lower_camel_ident(c)))
+                        .collect();
+                    writeln!(
+                        out,
+                        "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n        let raw: &str = match self {{\n{encode}        }};\n        rex::Encode::encode(&raw, out);\n    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        let raw = <String as rex::Decode>::decode(input)?;\n        match raw.as_str() {{\n{decode}            other => Err(rex::Error::new(\"ERR_REX_DECODE\", format!(\"{{other:?}} is not a {name}\"))),\n        }}\n    }}\n}}"
+                    )
+                    .unwrap();
+                }
+                RustType::Union { name, cases } => {
+                    let mut encode = String::new();
+                    let mut decode = String::new();
+                    for (index, case) in cases.iter().enumerate() {
+                        let variant = &case.name;
+                        match case.style {
+                            CaseStyle::Unit => {
+                                writeln!(encode, "            {name}::{variant} => out.put_i32({index}),").unwrap();
+                                writeln!(decode, "            {index} => Ok({name}::{variant}),").unwrap();
+                            }
+                            CaseStyle::Tuple => {
+                                writeln!(encode, "            {name}::{variant}(value) => {{\n                out.put_i32({index});\n                rex::Encode::encode(value, out);\n            }}").unwrap();
+                                writeln!(
+                                    decode,
+                                    "            {index} => Ok({name}::{variant}(rex::Decode::decode(input)?)),"
+                                )
+                                .unwrap();
+                            }
+                            CaseStyle::Named => {
+                                let names: Vec<&str> = case.values.iter().map(|(f, _)| f.as_str()).collect();
+                                let writes: String = names
+                                    .iter()
+                                    .map(|f| format!("                rex::Encode::encode({f}, out);\n"))
+                                    .collect();
+                                writeln!(encode, "            {name}::{variant} {{ {} }} => {{\n                out.put_i32({index});\n{writes}            }}", names.join(", ")).unwrap();
+                                let reads: Vec<String> =
+                                    names.iter().map(|f| format!("{f}: rex::Decode::decode(input)?")).collect();
+                                writeln!(
+                                    decode,
+                                    "            {index} => Ok({name}::{variant} {{ {} }}),",
+                                    reads.join(", ")
+                                )
+                                .unwrap();
+                            }
+                        }
+                    }
+                    writeln!(
+                        out,
+                        "\nimpl rex::Encode for {name} {{\n    fn encode(&self, out: &mut rex::Writer) {{\n        match self {{\n{encode}        }}\n    }}\n}}\n\nimpl rex::Decode for {name} {{\n    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {{\n        match <i32 as rex::Decode>::decode(input)? {{\n{decode}            other => Err(rex::Error::new(\"ERR_REX_DECODE\", format!(\"{{other}} is not a {name} case\"))),\n        }}\n    }}\n}}"
+                    )
+                    .unwrap();
+                }
+            }
+        }
+        out
+    }
+}
+
+impl Shape {
+    fn names(&self, out: &mut Vec<String>) {
+        match self {
+            Shape::Named(name) => out.push(name.clone()),
+            Shape::Optional(inner) | Shape::Array(inner) | Shape::Dictionary(inner) => inner.names(out),
+            _ => {}
+        }
+    }
+}
+
+fn no_generics(name: &str, generics: &syn::Generics) -> Result<(), String> {
+    if generics.params.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{name} is generic: a shared type is the same in every build, so it can't be"))
+    }
+}
+
+/// The shape of a Rust field type.
+fn shape(ty: &Type) -> Result<Shape, String> {
+    let Type::Path(path) = ty else {
+        return Err(format!("the type `{}` has no Swift form", quote_type(ty)));
+    };
+    let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
+    let last = path.path.segments.last().unwrap();
+    let argument = |index: usize| -> Result<&Type, String> {
+        let PathArguments::AngleBracketed(arguments) = &last.arguments else {
+            return Err(format!("`{}` needs its type arguments", quote_type(ty)));
+        };
+        match arguments.args.iter().filter(|a| matches!(a, GenericArgument::Type(_))).nth(index) {
+            Some(GenericArgument::Type(inner)) => Ok(inner),
+            _ => Err(format!("`{}` needs its type arguments", quote_type(ty))),
+        }
+    };
+    let last_name = last.ident.to_string();
+    let rex_path = segments.len() == 2 && segments[0] == "rex";
+    Ok(match last_name.as_str() {
+        "bool" | "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "f32" | "f64" if segments.len() == 1 => {
+            Shape::Scalar(match last_name.as_str() {
+                "bool" => "bool",
+                "i8" => "i8",
+                "i16" => "i16",
+                "i32" => "i32",
+                "i64" => "i64",
+                "u8" => "u8",
+                "u16" => "u16",
+                "u32" => "u32",
+                "u64" => "u64",
+                "f32" => "f32",
+                _ => "f64",
+            })
+        }
+        "String" => Shape::String,
+        "Url" if rex_path => Shape::Url,
+        "Date" if rex_path => Shape::Date,
+        "Option" => Shape::Optional(Box::new(shape(argument(0)?)?)),
+        "Vec" => match shape(argument(0)?)? {
+            Shape::Scalar("u8") => Shape::Data,
+            element => Shape::Array(Box::new(element)),
+        },
+        "HashMap" => {
+            if shape(argument(0)?)? != Shape::String {
+                return Err(format!("`{}`: a dictionary's keys are strings", quote_type(ty)));
+            }
+            Shape::Dictionary(Box::new(shape(argument(1)?)?))
+        }
+        "usize" | "isize" | "char" | "i128" | "u128" => {
+            return Err(format!("`{last_name}` has no Swift form: use a fixed-width integer or a String"))
+        }
+        _ if segments.len() == 1 && matches!(last.arguments, PathArguments::None) => Shape::Named(last_name),
+        _ => return Err(format!("the type `{}` has no Swift form", quote_type(ty))),
+    })
+}
+
+const SWIFT_KEYWORDS: &[&str] = &[
+    "associatedtype",
+    "class",
+    "deinit",
+    "enum",
+    "extension",
+    "fileprivate",
+    "func",
+    "import",
+    "init",
+    "inout",
+    "internal",
+    "let",
+    "open",
+    "operator",
+    "private",
+    "protocol",
+    "public",
+    "rethrows",
+    "static",
+    "struct",
+    "subscript",
+    "typealias",
+    "var",
+    "break",
+    "case",
+    "continue",
+    "default",
+    "defer",
+    "do",
+    "else",
+    "fallthrough",
+    "for",
+    "guard",
+    "if",
+    "in",
+    "repeat",
+    "return",
+    "switch",
+    "where",
+    "while",
+    "as",
+    "catch",
+    "false",
+    "is",
+    "nil",
+    "super",
+    "self",
+    "Self",
+    "throw",
+    "throws",
+    "true",
+    "try",
+    "Any",
+    "some",
+    "any",
+];
+
+fn quote_type(ty: &Type) -> String {
+    use quote::ToTokens;
+    ty.to_token_stream().to_string()
+}
+
+fn swift_scalar(rust: &str) -> &'static str {
+    match rust {
+        "bool" => "Bool",
+        "i8" => "Int8",
+        "i16" => "Int16",
+        "i32" => "Int32",
+        "i64" => "Int",
+        "u8" => "UInt8",
+        "u16" => "UInt16",
+        "u32" => "UInt32",
+        "u64" => "UInt",
+        "f32" => "Float",
+        _ => "Double",
+    }
+}
+
+/// `pinch_strength` -> `pinchStrength`.
+fn lower_camel(name: &str) -> String {
+    crate::lower_camel(name)
+}
+
+/// A Rust variant (`OnBattery`) as a Swift case (`onBattery`).
+fn lower_camel_ident(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}

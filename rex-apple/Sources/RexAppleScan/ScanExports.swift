@@ -43,10 +43,27 @@ indirect enum JSON {
 struct ScanExportsWriter {
   let records: Set<String>
   let enums: Set<String>
+  let unions: Set<String>
+  /// The records that union cases with two or more values carry, named after the case.
+  let caseRecords: [(record: RexRecordModel, union: String)]
 
   init(_ manifest: RexManifest) {
-    records = Set(manifest.records.map(\.name))
+    caseRecords = manifest.unions.flatMap { union in
+      union.cases.compactMap { unionCase in
+        unionCase.recordName.map { name in
+          (
+            RexRecordModel(
+              name: name,
+              fields: unionCase.values.map { RexRecordModel.Field(name: $0.label ?? "_", type: $0.type, hasDefault: false) }
+            ),
+            union.name
+          )
+        }
+      }
+    }
+    records = Set(manifest.records.map(\.name) + caseRecords.map(\.record.name))
     enums = Set(manifest.enums.map(\.name))
+    unions = Set(manifest.unions.map(\.name))
   }
 
   func document(_ manifest: RexManifest, files: [String: String]) throws -> JSON {
@@ -58,9 +75,15 @@ struct ScanExportsWriter {
         "exports",
         .object([
           ("modules", .array(try manifest.modules.map { try module($0, file: files[$0.className]) })),
-          ("records", .array(try manifest.records.map { try record($0, file: files[$0.name]) })),
+          (
+            "records",
+            .array(
+              try manifest.records.map { try record($0, file: files[$0.name]) }
+                + caseRecords.map { try record($0.record, file: files[$0.union]) }
+            )
+          ),
           ("enums", .array(manifest.enums.map { enumeration($0, file: files[$0.name]) })),
-          ("unions", .array([])),
+          ("unions", .array(try manifest.unions.map { try union($0, file: files[$0.name]) })),
         ])
       ),
     ])
@@ -178,6 +201,25 @@ struct ScanExportsWriter {
     return .object(fields)
   }
 
+  /// A union's cases in order, as Android's compiler plugin writes a `@Union`'s members: a tag has no type, a case
+  /// with one value has that value's type, and a case with two or more has its record's.
+  func union(_ union: RexUnionModel, file: String?) throws -> JSON {
+    var fields: [(String, JSON)] = [("name", .string(union.name))]
+    if let file { fields.append(("file", .string(file))) }
+    fields.append(("sameBridge", .bool(false)))
+    let members: [JSON] = try union.cases.map { unionCase in
+      var member: [(String, JSON)] = [("name", .string(unionCase.name))]
+      if let recordName = unionCase.recordName {
+        member.append(("type", named(recordName)))
+      } else if let value = unionCase.values.first {
+        member.append(("type", try type(value.type, "\(union.name).\(unionCase.name)")))
+      }
+      return .object(member)
+    }
+    fields.append(("members", .array(members)))
+    return .object(fields)
+  }
+
   /// A Swift type as written (`[String: Int]?`, `Optional<Point>`, `Set<Kind>`), as a scan-exports type node.
   func type(_ text: String, _ where_: String) throws -> JSON {
     var parser = TypeParser(text: text)
@@ -192,6 +234,9 @@ struct ScanExportsWriter {
     }
     if enums.contains(name) {
       return .object([("kind", .string("ref")), ("name", .string(name)), ("refKind", .string("enum"))])
+    }
+    if unions.contains(name) {
+      return .object([("kind", .string("ref")), ("name", .string(name)), ("refKind", .string("union"))])
     }
     if name == "RexBuffer" { return .object([("kind", .string("buffer"))]) }
     return .object([("kind", .string("primitive")), ("name", .string(name == "()" ? "Void" : name))])

@@ -47,32 +47,68 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_AppInfo_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct AppInfoInner {
-        module: rex::apple::Module,
-    }
-
     impl AppInfo {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;AppInfo;name()->String[buffer];double(_:Int)->Int[direct]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<AppInfo>> {
-            static MODULE: std::sync::OnceLock<rex::Result<AppInfo>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_AppInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| AppInfo { inner: AppInfoInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_AppInfo_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct AppInfoInner {
+            module: rex::apple::Module,
+        }
+
+        impl AppInfo {
+            pub fn try_get() -> rex::Result<rex::Bound<AppInfo>> {
+                static MODULE: std::sync::OnceLock<rex::Result<AppInfo>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_AppInfo_vtable(), Self::NAME, Self::SIGNATURE).map(|module| AppInfo { inner: AppInfoInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `AppInfo` as a test implements it (`AppInfo::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait AppInfoMock: Send + Sync + 'static {
+            fn name(&self) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(AppInfo::NAME, "name"))
+            }
+            fn double(&self, value: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(AppInfo::NAME, "double"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct AppInfoInner {
+            mock: rex::mock::Slot<dyn AppInfoMock>,
+        }
+
+        impl AppInfo {
+            /// The module, which answers with the mock a test installed (`AppInfo::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<AppInfo>> {
+                static MODULE: std::sync::OnceLock<AppInfo> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| AppInfo { inner: AppInfoInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `AppInfo` in this process, in place of the one before.
+            pub fn mock(mock: impl AppInfoMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -81,14 +117,26 @@ rex::on_apple! {
     impl AppInfo {
         /// `name`.
         pub fn name(&self) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(0, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(0, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "name")?;
+                return mock.name();
+            }
         }
 
         /// `double`.
         pub fn double(&self, value: i64) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
-            return Ok(thunk(self.inner.module.instance(), value));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
+                return Ok(thunk(self.inner.module.instance(), value));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "double")?;
+                return mock.double(value);
+            }
         }
     }
 }
@@ -113,32 +161,80 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Counter_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct CounterInner {
-        module: rex::apple::Module,
-    }
-
     impl Counter {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Counter;increment(by:Int)->Int[direct];current()->Int[direct];describe(prefix:String)->String[buffer];settle(afterMs:Int) async throws->String[async];event ticked(Tick);layout record Tick{value:Int,label:String}";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Counter>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Counter>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Counter_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Counter { inner: CounterInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Counter_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct CounterInner {
+            module: rex::apple::Module,
+        }
+
+        impl Counter {
+            pub fn try_get() -> rex::Result<rex::Bound<Counter>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Counter>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Counter_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Counter { inner: CounterInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Counter` as a test implements it (`Counter::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait CounterMock: Send + Sync + 'static {
+            fn increment(&self, amount: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Counter::NAME, "increment"))
+            }
+            fn current(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Counter::NAME, "current"))
+            }
+            fn describe(&self, prefix: &str) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Counter::NAME, "describe"))
+            }
+            fn settle(&self, delay: i64) -> rex::AsyncCall<String> {
+                rex::AsyncCall::ready(Err(rex::mock::not_mocked(Counter::NAME, "settle")))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct CounterInner {
+            mock: rex::mock::Slot<dyn CounterMock>,
+            event_ticked: rex::mock::Listeners<Tick>,
+        }
+
+        impl Counter {
+            /// The module, which answers with the mock a test installed (`Counter::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Counter>> {
+                static MODULE: std::sync::OnceLock<Counter> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Counter { inner: CounterInner { mock: rex::mock::Slot::new(), event_ticked: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Counter` in this process, in place of the one before.
+            pub fn mock(mock: impl CounterMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `ticked` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_ticked(&self, payload: Tick) {
+                self.inner.event_ticked.emit(payload);
+            }
         }
     }
 }
@@ -147,34 +243,65 @@ rex::on_apple! {
     impl Counter {
         /// `increment`.
         pub fn increment(&self, amount: i64) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance(), amount));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance(), amount));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "increment")?;
+                return mock.increment(amount);
+            }
         }
 
         /// `current`.
         pub fn current(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(1)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "current")?;
+                return mock.current();
+            }
         }
 
         /// `describe`.
         pub fn describe(&self, prefix: &str) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&prefix, &mut arguments);
-            return self.inner.module.call(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&prefix, &mut arguments);
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "describe")?;
+                return mock.describe(prefix);
+            }
         }
 
         /// `settle` (async: the call starts now; dropping the future cancels it).
         pub fn settle(&self, delay: i64) -> rex::AsyncCall<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&delay, &mut arguments);
-            return self.inner.module.call_async(3, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&delay, &mut arguments);
+                return self.inner.module.call_async(3, &arguments);
+            }
+            rex::apple_mock! {
+                return match self.inner.mock.get(Self::NAME, "settle") {
+                    Ok(mock) => mock.settle(delay),
+                    Err(error) => rex::AsyncCall::ready(Err(error)),
+                };
+            }
         }
 
         /// Event `ticked`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_ticked<F: Fn(rex::Result<Tick>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return Ok(self.inner.module.subscribe::<Tick, F>("ticked", handler));
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<Tick, F>("ticked", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_ticked.subscribe(handler));
+            }
         }
     }
 }
@@ -199,32 +326,65 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Unused_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct UnusedInner {
-        module: rex::apple::Module,
-    }
-
     impl Unused {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Unused;ping()->Int[direct]";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Unused>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Unused>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Unused_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Unused { inner: UnusedInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Unused_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct UnusedInner {
+            module: rex::apple::Module,
+        }
+
+        impl Unused {
+            pub fn try_get() -> rex::Result<rex::Bound<Unused>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Unused>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Unused_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Unused { inner: UnusedInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Unused` as a test implements it (`Unused::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait UnusedMock: Send + Sync + 'static {
+            fn ping(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Unused::NAME, "ping"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct UnusedInner {
+            mock: rex::mock::Slot<dyn UnusedMock>,
+        }
+
+        impl Unused {
+            /// The module, which answers with the mock a test installed (`Unused::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Unused>> {
+                static MODULE: std::sync::OnceLock<Unused> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Unused { inner: UnusedInner { mock: rex::mock::Slot::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Unused` in this process, in place of the one before.
+            pub fn mock(mock: impl UnusedMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -233,8 +393,14 @@ rex::on_apple! {
     impl Unused {
         /// `ping`.
         pub fn ping(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "ping")?;
+                return mock.ping();
+            }
         }
     }
 }

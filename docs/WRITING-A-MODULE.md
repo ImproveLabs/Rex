@@ -57,6 +57,11 @@ public final class Clipboard {
 In a module built with `-default-isolation MainActor`, write `nonisolated` on `@Rex` members and on the record and
 enum types, as an Expo module author does.
 
+The module's target may build in Swift 5 language mode (`swiftSettings: [.swiftLanguageMode(.v5)]`); RexCore and the
+macros keep Swift 6 mode in their own package, and the expansions compile and behave the same in either mode
+(`rex-apple/scripts/check-swift5.mjs`). The thread-safety rule above still holds: Swift 5 mode only stops the compiler
+from checking it.
+
 ## 2. A Kotlin module
 
 A module package is an Expo Modules 2.0 package (`expoModule { v2 true }`; the plugins resolve from Rex's
@@ -144,7 +149,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | `[String: V]` | `Map<String, V>` | `HashMap<String, V>` |
 | `@RexRecord struct` | `@Record class` | a struct (`Debug, Clone, PartialEq`, plus `Default` from Swift) |
 | `RexEnum` (raw `String` or integer) | `enum class … : Enumerable` | an enum with `raw_value()`, passed by value |
-| | `@Union sealed interface` with `@Tag` | an enum |
+| `@RexUnion enum` | `@Union sealed interface` with `@Tag` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
 | | `ActivityId` | `rex::android::ActivityId` (section 10) |
 | | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
@@ -153,7 +158,16 @@ Notes:
 
 - Rust keeps each platform's exact width: Swift `Int` and Kotlin `Long` are both `i64`.
 - A Kotlin record field with a default crosses with a presence byte, so Rust sees it as `Option<T>`.
-- Unions (`@Union` with `@Tag`) exist on Android only. On Apple, enums with associated values are not mapped yet.
+- A union crosses as an `i32` case index, then the case's values. On Apple, mark the enum `@RexUnion`. A case is a
+  tag (`case empty`), carries one value (`case circle(radius: Double)`), or carries two or more labeled values
+  (`case segment(from: Point, to: Point)`), which cross as the fields of a record named after the case (`Segment`),
+  as a Kotlin `data class` variant carries its record. Rust gets one variant per case, named in PascalCase. A Swift
+  and a Kotlin union of the same name generate one Rust enum when their cases and values agree (Swift's case `at`
+  and Kotlin's class `At` are one member); otherwise generation fails naming both. A case can't carry a closure
+  or unlabeled values (`case pair(Int, Int)`), and the union can't be generic.
+- With expo-modules-core, a `@RexUnion` whose every case carries one value is also Expo's `@Union`, so JavaScript
+  can pass it. JavaScript can't pass any other `@RexUnion` yet (`ERR_REX_NOT_IN_JAVASCRIPT`), nor can Bun and Node
+  (`ERR_REX_NOT_ON_NODE`); Rust can.
 - Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
 - `ByteArray`, primitive arrays, `RexBuffer` and `SharedRef` ride their own JNI slot on Android, with no size limit. Other values
   use the thread's 256 KiB buffer, and larger ones Expo's overflow route.
@@ -508,6 +522,54 @@ pub use generated::Clipboard;
   <file.rs> [--check]`. `rex-codegen swift-record <Name> <field:RustType>...` prints the Swift `@RexRecord` for a
   record declared in Rust.
 
+### Types that Rust declares (Apple)
+
+Records, enums and unions that Rust code already has can be the source: Rex writes their Swift and their Rust codec,
+and the bindings use the Rust types as they are. Put them in one file of `pub` declarations:
+
+```rust
+// src/types.rs
+#[derive(Debug, Clone, PartialEq)]
+pub struct Location { pub aisle: String, pub shelf: i32 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Condition { New, Used, NeedsRepair }        // Swift: RexEnum, case needsRepair = "needsRepair"
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Change {                                     // Swift: @RexUnion
+    Removed { id: i64 },                              // case removed(id: Int)
+    Moved { id: i64, to: Location },                  // case moved(id: Int, to: Location), the record Moved
+    Cleared,                                          // case cleared
+}
+```
+
+```rust
+// build.rs, before building the Swift package
+let check = std::env::var("REX_CHECK").is_ok_and(|v| v == "1");
+let types = rex_codegen::sync_rust_types(
+    &crate_dir.join("src/types.rs"),
+    &swift_sources.join("Types.swift"),   // generated Swift, checked in beside the module
+    &crate_dir.join("src/types_rex.rs"),  // rex::Encode and rex::Decode for the declarations
+    "crate::types",
+    check,
+)?;
+// …then build and scan the Swift, and generate the bindings with the declared types:
+rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path: "crate::types", types: &types })?;
+```
+
+- Field types: `bool`, `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `String`, `Vec<u8>` (Swift `Data`), `Vec<T>`,
+  `Option<T>`, `HashMap<String, T>`, `rex::Url`, `rex::Date`, and the file's other types. Anything else
+  (`usize`, a generic, a type from elsewhere) is an error naming the field.
+- Names: a field `weight_kg` is `weightKg` in Swift; an enum crosses by its Swift case name. A union variant with
+  two or more fields carries them as a record named after the variant, so no other type may have that name. Rust has
+  no such record (it is the variant's fields), so a Swift member can't take or return it alone.
+- The generated bindings `use` the declared types. Generation fails when the Swift a scan read no longer matches the
+  Rust declaration (a Swift file edited by hand, or not generated again), naming both.
+- `Types.swift` is regenerated whenever the Rust file changes; with `check` a stale one fails the build.
+- The CLI: `rex-codegen swift-types <types.rs> --swift <out.swift> --rust <out.rs> --path crate::types [--check]`,
+  and `--rust-types <types.rs> --rust-path crate::types` when generating the bindings.
+- Kotlin isn't generated from Rust declarations yet.
+
 What is generated, per module:
 
 - a struct named by the module's JavaScript name, with `get()` and `try_get()`;
@@ -541,6 +603,50 @@ On Android, Rust needs nothing handed over: it finds `librex-core`, already load
 for the current host on every `get()`. Start Rex first (`RexAndroidContext.start` in `Application.onCreate`, or
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
+
+### Tests without Swift: mocks (Apple)
+
+A crate that calls Swift modules links their vtables, so its tests would need the Swift half built. With the `mock`
+feature of `rex`, the generated API calls a Rust mock instead and references no Swift symbol, so `cargo test` runs
+on a machine where the Swift half was never built:
+
+```toml
+[features]
+# `cargo test --features mock`: the build script then skips building and linking the Swift library.
+mock = ["rex/mock"]
+```
+
+```rust
+struct FakeClipboard;
+
+impl ClipboardMock for FakeClipboard {
+    fn read(&self) -> rex::Result<Option<String>> {
+        Ok(Some("pasted".into()))
+    }
+}
+
+#[test]
+fn pastes() {
+    Clipboard::mock(FakeClipboard);
+    assert_eq!(Clipboard::get().read().unwrap().as_deref(), Some("pasted"));
+}
+```
+
+- Each Swift module gets a `<Module>Mock` trait with one method per `@Rex` member and property, taking what the
+  generated method takes. A member the mock doesn't implement, and every member of a module with no mock, fails with
+  `ERR_REX_NOT_MOCKED`, naming the module and member.
+- An async member returns a `rex::AsyncCall`: `rex::AsyncCall::ready(result)` or `rex::AsyncCall::from_future(..)`.
+  A synchronous `@MainActor` member is one method that answers both `name()` and `name_now()`.
+- The mock calls a closure parameter as Swift would, with `closure.call((a, b))` (`AsyncClosure::call` returns
+  its future).
+- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread.
+- A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its
+  own process.
+- The build script sees the crate's feature as `CARGO_FEATURE_MOCK`, and should then neither build nor link the
+  Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
+  whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
+  as `rust/rex-apple-mocks` does.
+- `RexBuffer` needs the Swift runtime: a mock build that makes one fails to link.
 
 ## 14. Calling from Bun or Node
 

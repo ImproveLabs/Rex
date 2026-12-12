@@ -54,32 +54,95 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_Spike_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct SpikeInner {
-        module: rex::apple::Module,
-    }
-
     impl Spike {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;Spike;add(a:Int,b:Int)->Int[direct];echo(_:String)->String[buffer];roundTrip(point:SpikePoint)->SpikePoint[buffer];noop()->()[direct];get instanceId()->String[buffer];get creations()->Int[direct];get hooks()->[String][buffer];clearHooks()->()[direct];ping(label:String)->()[buffer];event pinged(SpikePoint);layout record SpikePoint{x:Double,y:Double,label:String,tags:[String]}";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<Spike>> {
-            static MODULE: std::sync::OnceLock<rex::Result<Spike>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_Spike_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Spike { inner: SpikeInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_Spike_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct SpikeInner {
+            module: rex::apple::Module,
+        }
+
+        impl Spike {
+            pub fn try_get() -> rex::Result<rex::Bound<Spike>> {
+                static MODULE: std::sync::OnceLock<rex::Result<Spike>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_Spike_vtable(), Self::NAME, Self::SIGNATURE).map(|module| Spike { inner: SpikeInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `Spike` as a test implements it (`Spike::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait SpikeMock: Send + Sync + 'static {
+            fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Spike::NAME, "add"))
+            }
+            fn echo(&self, text: &str) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Spike::NAME, "echo"))
+            }
+            fn round_trip(&self, point: &SpikePoint) -> rex::Result<SpikePoint> {
+                Err(rex::mock::not_mocked(Spike::NAME, "roundTrip"))
+            }
+            fn noop(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Spike::NAME, "noop"))
+            }
+            fn clear_hooks(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Spike::NAME, "clearHooks"))
+            }
+            fn ping(&self, label: &str) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(Spike::NAME, "ping"))
+            }
+            fn instance_id(&self) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(Spike::NAME, "instanceId"))
+            }
+            fn creations(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(Spike::NAME, "creations"))
+            }
+            fn hooks(&self) -> rex::Result<Vec<String>> {
+                Err(rex::mock::not_mocked(Spike::NAME, "hooks"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct SpikeInner {
+            mock: rex::mock::Slot<dyn SpikeMock>,
+            event_pinged: rex::mock::Listeners<SpikePoint>,
+        }
+
+        impl Spike {
+            /// The module, which answers with the mock a test installed (`Spike::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Spike>> {
+                static MODULE: std::sync::OnceLock<Spike> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| Spike { inner: SpikeInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `Spike` in this process, in place of the one before.
+            pub fn mock(mock: impl SpikeMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `pinged` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_pinged(&self, payload: SpikePoint) {
+                self.inner.event_pinged.emit(payload);
+            }
         }
     }
 }
@@ -88,65 +151,121 @@ rex::on_apple! {
     impl Spike {
         /// `add`.
         pub fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance(), a, b));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance(), a, b));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "add")?;
+                return mock.add(a, b);
+            }
         }
 
         /// `echo`.
         pub fn echo(&self, text: &str) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            return self.inner.module.call(1, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                return self.inner.module.call(1, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "echo")?;
+                return mock.echo(text);
+            }
         }
 
         /// `roundTrip`.
         pub fn round_trip(&self, point: &SpikePoint) -> rex::Result<SpikePoint> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&point, &mut arguments);
-            return self.inner.module.call(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&point, &mut arguments);
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "roundTrip")?;
+                return mock.round_trip(point);
+            }
         }
 
         /// `noop`.
         pub fn noop(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(3)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(3)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "noop")?;
+                return mock.noop();
+            }
         }
 
         /// `clearHooks`.
         pub fn clear_hooks(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(7)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(7)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "clearHooks")?;
+                return mock.clear_hooks();
+            }
         }
 
         /// `ping`.
         pub fn ping(&self, label: &str) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&label, &mut arguments);
-            return self.inner.module.call(8, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&label, &mut arguments);
+                return self.inner.module.call(8, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "ping")?;
+                return mock.ping(label);
+            }
         }
 
         /// Property `instanceId`.
         pub fn instance_id(&self) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(4, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(4, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "instanceId")?.instance_id();
+            }
         }
 
         /// Property `creations`.
         pub fn creations(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "creations")?.creations();
+            }
         }
 
         /// Property `hooks`.
         pub fn hooks(&self) -> rex::Result<Vec<String>> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(6, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(6, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "hooks")?.hooks();
+            }
         }
 
         /// Event `pinged`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_pinged<F: Fn(rex::Result<SpikePoint>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return Ok(self.inner.module.subscribe::<SpikePoint, F>("pinged", handler));
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<SpikePoint, F>("pinged", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_pinged.subscribe(handler));
+            }
         }
     }
 }
@@ -172,32 +291,98 @@ rex::on_apple! {
         }
     }
 
-    extern "C" {
-        fn rex_apple_SpikeLegacy_vtable() -> *const rex::apple::VTable;
-    }
-
-    #[doc(hidden)]
-    pub struct SpikeLegacyInner {
-        module: rex::apple::Module,
-    }
-
     impl SpikeLegacy {
         /// The Swift module's signature, which the vtable must report (the drift check).
         pub const SIGNATURE: &'static str = "rex1;SpikeLegacy;add(a:Int,b:Int)->Int[direct];echo(_:String)->String[buffer];roundTrip(point:SpikePoint)->SpikePoint[buffer];noop()->()[direct];get instanceId()->String[buffer];get creations()->Int[direct];get hooks()->[String][buffer];get definitionHooks()->[String][buffer];clearHooks()->()[direct];ping(label:String)->()[buffer];event pinged(SpikePoint);layout record SpikePoint{x:Double,y:Double,label:String,tags:[String]}";
+    }
 
-        pub fn try_get() -> rex::Result<rex::Bound<SpikeLegacy>> {
-            static MODULE: std::sync::OnceLock<rex::Result<SpikeLegacy>> = std::sync::OnceLock::new();
-            MODULE
-                .get_or_init(|| unsafe {
-                    rex::apple::Module::bind(rex_apple_SpikeLegacy_vtable(), Self::NAME, Self::SIGNATURE).map(|module| SpikeLegacy { inner: SpikeLegacyInner { module } })
-                })
-                .as_ref()
-                .map_err(Clone::clone)
+    rex::apple_native! {
+        extern "C" {
+            fn rex_apple_SpikeLegacy_vtable() -> *const rex::apple::VTable;
         }
 
-        /// The bound Swift module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::apple::Module {
-            &self.inner.module
+        #[doc(hidden)]
+        pub struct SpikeLegacyInner {
+            module: rex::apple::Module,
+        }
+
+        impl SpikeLegacy {
+            pub fn try_get() -> rex::Result<rex::Bound<SpikeLegacy>> {
+                static MODULE: std::sync::OnceLock<rex::Result<SpikeLegacy>> = std::sync::OnceLock::new();
+                MODULE
+                    .get_or_init(|| unsafe {
+                        rex::apple::Module::bind(rex_apple_SpikeLegacy_vtable(), Self::NAME, Self::SIGNATURE).map(|module| SpikeLegacy { inner: SpikeLegacyInner { module } })
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)
+            }
+
+            /// The bound Swift module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::apple::Module {
+                &self.inner.module
+            }
+        }
+    }
+
+    rex::apple_mock! {
+        /// `SpikeLegacy` as a test implements it (`SpikeLegacy::mock`, the `mock` feature of `rex`): a member it leaves out fails
+        /// with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait SpikeLegacyMock: Send + Sync + 'static {
+            fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "add"))
+            }
+            fn echo(&self, text: &str) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "echo"))
+            }
+            fn round_trip(&self, point: &SpikePoint) -> rex::Result<SpikePoint> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "roundTrip"))
+            }
+            fn noop(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "noop"))
+            }
+            fn clear_hooks(&self) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "clearHooks"))
+            }
+            fn ping(&self, label: &str) -> rex::Result<()> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "ping"))
+            }
+            fn instance_id(&self) -> rex::Result<String> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "instanceId"))
+            }
+            fn creations(&self) -> rex::Result<i64> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "creations"))
+            }
+            fn hooks(&self) -> rex::Result<Vec<String>> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "hooks"))
+            }
+            fn definition_hooks(&self) -> rex::Result<Vec<String>> {
+                Err(rex::mock::not_mocked(SpikeLegacy::NAME, "definitionHooks"))
+            }
+        }
+
+        #[doc(hidden)]
+        pub struct SpikeLegacyInner {
+            mock: rex::mock::Slot<dyn SpikeLegacyMock>,
+            event_pinged: rex::mock::Listeners<SpikePoint>,
+        }
+
+        impl SpikeLegacy {
+            /// The module, which answers with the mock a test installed (`SpikeLegacy::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<SpikeLegacy>> {
+                static MODULE: std::sync::OnceLock<SpikeLegacy> = std::sync::OnceLock::new();
+                Ok(MODULE.get_or_init(|| SpikeLegacy { inner: SpikeLegacyInner { mock: rex::mock::Slot::new(), event_pinged: rex::mock::Listeners::new() } }))
+            }
+
+            /// Makes `mock` answer every call of `SpikeLegacy` in this process, in place of the one before.
+            pub fn mock(mock: impl SpikeLegacyMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
+
+            /// Sends `pinged` to its Rust listeners on this thread, as the Swift module would.
+            pub fn emit_pinged(&self, payload: SpikePoint) {
+                self.inner.event_pinged.emit(payload);
+            }
         }
     }
 }
@@ -206,71 +391,132 @@ rex::on_apple! {
     impl SpikeLegacy {
         /// `add`.
         pub fn add(&self, a: i64, b: i64) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
-            return Ok(thunk(self.inner.module.instance(), a, b));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void, i64, i64) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(0)) };
+                return Ok(thunk(self.inner.module.instance(), a, b));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "add")?;
+                return mock.add(a, b);
+            }
         }
 
         /// `echo`.
         pub fn echo(&self, text: &str) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&text, &mut arguments);
-            return self.inner.module.call(1, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&text, &mut arguments);
+                return self.inner.module.call(1, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "echo")?;
+                return mock.echo(text);
+            }
         }
 
         /// `roundTrip`.
         pub fn round_trip(&self, point: &SpikePoint) -> rex::Result<SpikePoint> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&point, &mut arguments);
-            return self.inner.module.call(2, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&point, &mut arguments);
+                return self.inner.module.call(2, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "roundTrip")?;
+                return mock.round_trip(point);
+            }
         }
 
         /// `noop`.
         pub fn noop(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(3)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(3)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "noop")?;
+                return mock.noop();
+            }
         }
 
         /// `clearHooks`.
         pub fn clear_hooks(&self) -> rex::Result<()> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(8)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) = unsafe { std::mem::transmute(self.inner.module.entry(8)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "clearHooks")?;
+                return mock.clear_hooks();
+            }
         }
 
         /// `ping`.
         pub fn ping(&self, label: &str) -> rex::Result<()> {
-            let mut arguments = rex::Writer::new();
-            rex::Encode::encode(&label, &mut arguments);
-            return self.inner.module.call(9, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                rex::Encode::encode(&label, &mut arguments);
+                return self.inner.module.call(9, &arguments);
+            }
+            rex::apple_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "ping")?;
+                return mock.ping(label);
+            }
         }
 
         /// Property `instanceId`.
         pub fn instance_id(&self) -> rex::Result<String> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(4, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(4, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "instanceId")?.instance_id();
+            }
         }
 
         /// Property `creations`.
         pub fn creations(&self) -> rex::Result<i64> {
-            let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
-            return Ok(thunk(self.inner.module.instance()));
+            rex::apple_native! {
+                let thunk: extern "C" fn(*const std::ffi::c_void) -> i64 = unsafe { std::mem::transmute(self.inner.module.entry(5)) };
+                return Ok(thunk(self.inner.module.instance()));
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "creations")?.creations();
+            }
         }
 
         /// Property `hooks`.
         pub fn hooks(&self) -> rex::Result<Vec<String>> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(6, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(6, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "hooks")?.hooks();
+            }
         }
 
         /// Property `definitionHooks`.
         pub fn definition_hooks(&self) -> rex::Result<Vec<String>> {
-            let mut arguments = rex::Writer::new();
-            return self.inner.module.call(7, &arguments);
+            rex::apple_native! {
+                let mut arguments = rex::Writer::new();
+                return self.inner.module.call(7, &arguments);
+            }
+            rex::apple_mock! {
+                return self.inner.mock.get(Self::NAME, "definitionHooks")?.definition_hooks();
+            }
         }
 
         /// Event `pinged`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_pinged<F: Fn(rex::Result<SpikePoint>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return Ok(self.inner.module.subscribe::<SpikePoint, F>("pinged", handler));
+            rex::apple_native! {
+                return Ok(self.inner.module.subscribe::<SpikePoint, F>("pinged", handler));
+            }
+            rex::apple_mock! {
+                return Ok(self.inner.event_pinged.subscribe(handler));
+            }
         }
     }
 }

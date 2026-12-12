@@ -26,7 +26,12 @@ use std::task::{Context, Poll, Waker};
 
 // MARK: - C ABI
 
-/// `rex_buf` of `rex_apple.h`: bytes that Swift allocated with malloc.
+extern "C" {
+    fn free(ptr: *mut c_void);
+}
+
+/// `rex_buf` of `rex_apple.h`: bytes allocated with malloc (by Swift, or by Rust for a closure's result), which
+/// dropping frees with libc `free`, as `rex_apple_buf_free` does: no Swift runtime, so a mock build frees them too.
 #[repr(C)]
 pub struct RexBuf {
     pub ptr: *mut u8,
@@ -51,7 +56,7 @@ impl RexBuf {
 impl Drop for RexBuf {
     fn drop(&mut self) {
         if !self.ptr.is_null() {
-            unsafe { rex_apple_buf_free(self.ptr) };
+            unsafe { free(self.ptr as *mut c_void) };
         }
     }
 }
@@ -79,7 +84,6 @@ type DropFn = extern "C" fn(*mut c_void);
 
 #[cfg(not(feature = "mock"))]
 extern "C" {
-    fn rex_apple_buf_free(ptr: *mut u8);
     fn rex_apple_task_cancel(handle: *mut c_void);
     fn rex_apple_task_release(handle: *mut c_void);
     fn rex_apple_event_subscribe(
@@ -103,9 +107,6 @@ mod no_swift {
 
     const MOCKED: &str = "Rex: a mock build (the `mock` feature) reached the Swift runtime";
 
-    pub unsafe fn rex_apple_buf_free(_: *mut u8) {
-        unreachable!("{MOCKED}")
-    }
     pub unsafe fn rex_apple_task_cancel(_: *mut c_void) {
         unreachable!("{MOCKED}")
     }

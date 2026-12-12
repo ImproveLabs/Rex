@@ -855,8 +855,12 @@ fn titles() {
   Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
   whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
   as `rust/rex-apple-mocks` and `rust/rex-android-mocks` do.
-- `RexBuffer` needs the platform runtime: a mock build that makes one fails to link (Apple) or to find a host
-  (Android).
+- **Buffers on Apple.** A mock build allocates, shares, views and frees `RexBuffer`s itself, with the same rules as
+  the real blocks (64-aligned zeroed memory, a reference count, `close()`, the recorded layout and its drift), and a
+  `rex::apple::RexBuf` frees its bytes with libc `free` on drop: a test needs no `libc::free` or `forget`. A mock can
+  hand a test's buffer to the code under test and read what it wrote through a view.
+- On the Android backend `RexBuffer::allocate` needs a host: a test against Kotlin mocks there (`mock`, or `jvm` and
+  `mock`) cannot make one.
 
 ## 14. Calling from Bun or Node
 

@@ -1,13 +1,13 @@
 import RexCore
 
-/// A Rex module in the executable target itself.
+/// A Rex module in the executable target itself (its Spec is generated from `rust/app-info`).
 @RexModule
-final class AppInfo {
-  @Rex func name() -> String {
+public final class AppInfo: AppInfoSpec {
+  public func name() -> String {
     "rex-mac-app"
   }
 
-  @Rex func double(_ value: Int) -> Int {
+  public func double(value: Int) -> Int {
     value * 2
   }
 }

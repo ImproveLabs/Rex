@@ -1,35 +1,38 @@
-//! A binding generated from another Swift signature fails at bind time, naming the member.
-use rex_apple_fixture::Clipboard;
+//! A member declared differently from the Swift build fails at bind time, naming it: each member is found by name
+//! and compared by fingerprint (REX.md, Appendix B).
+use rex::apple::{Abi, Kind, Module};
+// Links the Swift library whose vtable this test reads.
+use rex_apple_fixture as _;
 
 extern "C" {
     fn rex_apple_Clipboard_vtable() -> *const rex::apple::VTable;
 }
 
-#[test]
-fn a_changed_member_fails_to_bind() {
-    let stale = Clipboard::SIGNATURE.replace("add(a:Int,b:Int)->Int", "add(a:Int,b:Double)->Int");
-    let error =
-        unsafe { rex::apple::Module::bind(rex_apple_Clipboard_vtable(), Clipboard::NAME, &stale) }.err().unwrap();
-    assert_eq!(
-        error.to_string(),
-        "ERR_REX_DRIFT: Rex module 'Clipboard': the Swift member 'add(a:Int,b:Int)->Int[direct]' differs from 'add(a:Int,b:Double)->Int[direct]', which this Rust code was generated from; regenerate the bindings"
-    );
-    let missing = format!("{};extra()->()[buffer]", Clipboard::SIGNATURE);
-    let error =
-        unsafe { rex::apple::Module::bind(rex_apple_Clipboard_vtable(), Clipboard::NAME, &missing) }.err().unwrap();
-    assert!(
-        error.message.starts_with("Rex module 'Clipboard': the Swift module has no member 'extra()->()[buffer]'"),
-        "{error}"
-    );
+fn clipboard() -> Module {
+    unsafe { Module::bind(rex_apple_Clipboard_vtable(), "Clipboard") }.unwrap()
 }
 
 #[test]
-fn a_changed_union_fails_to_bind() {
-    extern "C" {
-        fn rex_apple_Shapes_vtable() -> *const rex::apple::VTable;
-    }
-    let stale = rex_apple_fixture::Shapes::SIGNATURE.replace("|circle:Double|", "|circle:Float|");
-    assert_ne!(stale, rex_apple_fixture::Shapes::SIGNATURE);
-    let error = unsafe { rex::apple::Module::bind(rex_apple_Shapes_vtable(), "Shapes", &stale) }.err().unwrap();
-    assert!(error.to_string().contains("union Shape{empty|circle:Double|"), "{error}");
+fn the_declared_member_binds() {
+    clipboard().member("add", Kind::Function, "(i64,i64)->i64", Some((Abi::Direct, false))).unwrap();
+}
+
+#[test]
+fn a_changed_member_fails_to_bind() {
+    let error = clipboard().member("add", Kind::Function, "(i64,f64)->i64", Some((Abi::Direct, false))).err().unwrap();
+    assert_eq!(error.code, "ERR_REX_DRIFT", "{error}");
+    assert!(error.message.contains("'Clipboard.add' was declared differently"), "{error}");
+}
+
+#[test]
+fn a_missing_member_fails_to_bind() {
+    let error = clipboard().member("extra", Kind::Function, "()->()", None).err().unwrap();
+    assert_eq!(error.code, "ERR_REX_NO_MEMBER", "{error}");
+    assert!(error.message.contains("'extra'"), "{error}");
+}
+
+#[test]
+fn a_changed_convention_fails_to_bind() {
+    let error = clipboard().member("add", Kind::Function, "(i64,i64)->i64", Some((Abi::Buffer, false))).err().unwrap();
+    assert_eq!(error.code, "ERR_REX_DRIFT", "{error}");
 }

@@ -1,0 +1,14 @@
+[package]
+name = "mac-app-info"
+version = "0.1.0"
+description = "The declaration of the module the Mac example's executable target implements (AppInfo)"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+rex = { path = "../../../../../rust/rex" }
+
+# Its Spec lands in the executable target, beside the class that implements it.
+[package.metadata.rex]
+swift-dir = "../../Sources/MacApp/Rex"

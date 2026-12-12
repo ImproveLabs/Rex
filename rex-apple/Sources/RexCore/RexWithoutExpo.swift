@@ -1,7 +1,6 @@
 // The part of Expo's API that a Rex module's source uses, for builds without expo-modules-core (a
 // SwiftPM service with Rust linked in and no React Native). The names, signatures and behavior copy
-// expo-modules-core (`ios/Core/Exceptions/CodedError.swift`, `Exception.swift`, and the `@Event`
-// declaration of `ios/Core/ExpoModulesMacros.swift`), so the same module source compiles in both
+// expo-modules-core (`ios/Core/Exceptions/CodedError.swift`, `Exception.swift`), so the same module source compiles in both
 // builds. With expo-modules-core present, none of this is declared and Expo's own types are used.
 
 #if !canImport(ExpoModulesCore)
@@ -109,20 +108,4 @@ func _rexErrorCode(from typeName: String) -> String {
   return "ERR_" + result.uppercased()
 }
 
-public enum EventOptions {
-  case inline
-  case blocking
-}
-
-/// Expo's `@Event`, implemented by Expo's own `EventMacro` with the JavaScript conformance assertion
-/// changed to `RexEncodable` (see `RexEventMacro`).
-@attached(accessor)
-@attached(peer, names: arbitrary)
-public macro Event(_ name: String? = nil, _ options: EventOptions...) =
-  #externalMacro(module: "RexMacros", type: "RexEventMacro")
-
-@attached(accessor)
-@attached(peer, names: arbitrary)
-public macro Event(_ options: EventOptions...) =
-  #externalMacro(module: "RexMacros", type: "RexEventMacro")
 #endif

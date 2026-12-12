@@ -44,7 +44,7 @@ struct EventDispatcherTests {
     defer { Unmanaged<ListenerProbe>.fromOpaque(context).release() }
     let token = dispatcher.subscribe(event: "tick", context: context, callback: deliver, drop: dropListener)
 
-    let delivery = Thread { dispatcher._dispatch("tick") }
+    let delivery = Thread { dispatcher._emitToRust("tick") }
     delivery.start()
     #expect(probe.entered.wait(timeout: .now() + 5) == .success)
 
@@ -62,7 +62,7 @@ struct EventDispatcherTests {
     #expect(!droppedDuringDelivery)
 
     // No delivery starts after unsubscribe returned.
-    dispatcher._dispatch("tick")
+    dispatcher._emitToRust("tick")
     #expect(probe.deliveries.load(ordering: .sequentiallyConsistent) == 1)
   }
 

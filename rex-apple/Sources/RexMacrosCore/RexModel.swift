@@ -24,9 +24,11 @@ public struct RexModuleModel: Codable, Sendable {
   public var name: String
   public var members: [RexMemberModel]
   public var events: [RexEventModel]
-  /// The members marked `@JS`, which stay JavaScript only. Listed for reference, not bound in Rust.
-  public var javaScriptOnly: [String]
+  /// The Spec protocol (`<Module>Spec`).
+  public var spec: String
   public var signature: String
+  /// `rustOnlyModule: true`: JavaScript never sees the module.
+  public var rustOnly: Bool
 }
 
 public enum RexABI: String, Codable, Sendable {
@@ -73,6 +75,8 @@ public struct RexMemberModel: Codable, Sendable {
   public enum Kind: String, Codable, Sendable {
     case function
     case getter
+    /// A settable property's setter: one parameter, the new value. Its vtable name is `set:<name>`.
+    case setter
   }
 
   public var kind: Kind
@@ -88,6 +92,24 @@ public struct RexMemberModel: Codable, Sendable {
   /// The global actor the member is isolated to (`MainActor`), if any. An async one starts on the actor; a sync one
   /// must be `@MainActor`, and runs in place on the main thread or fails (DESIGN.md, "Apple: main-actor members").
   public var isolation: String? = nil
+  /// The fingerprint the Spec pins (REX.md, section 10.3).
+  public var fingerprint: UInt64 = 0
+  /// Named in `rustOnly`: JavaScript's bindings leave it out.
+  public var rustOnly: Bool = false
+
+  /// The name in the vtable: the requirement's, or `set:<name>` for a setter.
+  public var vtableName: String { kind == .setter ? "set:" + name : name }
+
+  /// `rex_member.abi`: the convention, with 0x100 for a member isolated to the main actor.
+  public var abiFlags: Int {
+    let base: Int
+    switch abi {
+    case .direct: base = 0
+    case .buffer: base = 1
+    case .async: base = 2
+    }
+    return base | (isolation == "MainActor" ? 0x100 : 0)
+  }
 }
 
 public struct RexEventModel: Codable, Sendable {
@@ -95,6 +117,11 @@ public struct RexEventModel: Codable, Sendable {
   public var name: String
   /// `nil` for an event without a payload.
   public var payloadType: String?
+  public var fingerprint: UInt64 = 0
+  /// Named in `observed`: the Spec has `<name>Observed()` and `<name>Unobserved()`.
+  public var observed: Bool = false
+  /// Named in `rustOnly`: JavaScript doesn't hear it.
+  public var rustOnly: Bool = false
 }
 
 public struct RexRecordModel: Codable, Sendable {
@@ -197,8 +224,10 @@ public enum RexMemberIssue {
   case generic(Syntax)
   case staticMember(Syntax)
   case isolatedToActor(AttributeSyntax)
-  case insideIfConfig(AttributeSyntax)
-  case setter(Syntax)
+  /// An event requirement with more than one parameter.
+  case eventShape(Syntax, String)
+  /// A member or event the attribute pins no fingerprint for.
+  case fingerprint(Syntax, String)
   /// A `SharedRef` where it can't cross: anywhere but at the top of a parameter, a synchronous result or property, a
   /// synchronous closure's parameter or result, or an event's payload.
   case sharedRefPosition(TypeSyntax)
@@ -209,186 +238,208 @@ public struct RexModelReader {
 
   public init() {}
 
-  public mutating func module(_ classDecl: ClassDeclSyntax, nameArgument: String?) -> RexModuleModel {
-    let className = classDecl.name.trimmedDescription.filter { $0 != "`" }
-    let name = nameArgument ?? className
+  /// Reads a Spec: the requirements of a protocol attached to `@RexSpec` (REX.md, Appendix A). Members are in
+  /// requirement order; the requirements named in `events`, and the listener hooks of the `observed` ones, are events.
+  public mutating func spec(_ protocolDecl: ProtocolDeclSyntax, arguments: RexSpecArguments) -> RexModuleModel {
     var members: [RexMemberModel] = []
     var events: [RexEventModel] = []
-    var javaScriptOnly: [String] = []
-
-    for item in classDecl.memberBlock.members {
-      if let ifConfig = item.decl.as(IfConfigDeclSyntax.self) {
-        // `@Rex` members must be unconditional: the vtable and Rust's API are the same in every build.
-        for clause in ifConfig.clauses {
-          guard case .decls(let nested) = clause.elements else { continue }
-          for nestedItem in nested {
-            if let attribute = rexAttribute(of: nestedItem.decl) {
-              issues.append(.insideIfConfig(attribute))
-            }
-            if let name = memberName(nestedItem.decl), jsAttribute(of: nestedItem.decl) != nil {
-              javaScriptOnly.append(name)
-            }
-          }
-        }
-        continue
-      }
+    let hooks = Set(arguments.observed.flatMap { [$0 + "Observed", $0 + "Unobserved"] })
+    for item in protocolDecl.memberBlock.members {
       let decl = item.decl
-      if jsAttribute(of: decl) != nil, let name = memberName(decl) {
-        javaScriptOnly.append(name)
-      }
-      if let varDecl = decl.as(VariableDeclSyntax.self), let event = eventModel(varDecl) {
-        if let payload = eventPayloadType(varDecl), !checkSharedRefs(payload, allowed: true) {
+      if let funcDecl = decl.as(FunctionDeclSyntax.self), arguments.events.contains(funcDecl.name.text) {
+        let name = funcDecl.name.text
+        let parameters = funcDecl.signature.parameterClause.parameters
+        if parameters.count > 1 {
+          issues.append(.eventShape(Syntax(funcDecl), name))
           continue
         }
-        events.append(event)
-        continue
-      }
-      guard let attribute = rexAttribute(of: decl) else { continue }
-      let jsName = stringArgument(of: attribute)
-      if let modifiers = decl.asProtocol(WithModifiersSyntax.self)?.modifiers,
-        modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class) })
-      {
-        issues.append(.staticMember(Syntax(decl)))
-        continue
-      }
-      var isolation: String?
-      if let actor = globalActorAttribute(of: decl) {
-        // A global actor other than the JavaScript thread's: Rust awaits the member, which hops to the actor.
-        let name = actor.attributeName.trimmedDescription
-        if name.hasSuffix("JavaScriptActor") {
-          issues.append(.isolatedToActor(actor))
+        let payload = parameters.first?.type
+        if let payload, !checkSharedRefs(payload, allowed: true) || !checkTypes([payload]) {
           continue
         }
-        isolation = name
-      }
-      if let funcDecl = decl.as(FunctionDeclSyntax.self) {
-        if funcDecl.genericParameterClause != nil || funcDecl.genericWhereClause != nil {
-          issues.append(.generic(Syntax(funcDecl)))
-          continue
-        }
-        var parameters: [RexParameterModel] = []
-        var types: [TypeSyntax] = []
-        var closureFailed = false
-        for parameter in funcDecl.signature.parameterClause.parameters {
-          var model = RexParameterModel(
-            label: parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text,
-            name: (parameter.secondName ?? parameter.firstName).text,
-            type: parameter.type.trimmedDescription
-          )
-          if let closure = closureParameterType(parameter.type) {
-            // A closure parameter: Rust passes a closure. Its own parameters and result cross like any value.
-            // Rust's closures take at most `rexMaxClosureArguments` (its `Args` tuples, as a Kotlin lambda).
-            if closure.parameters.count > rexMaxClosureArguments {
-              issues.append(.closureTooWide(parameter.type, closure.parameters.count))
-              closureFailed = true
-              break
-            }
-            var closureTypes = closure.parameters.map(\.type)
-            closureTypes.append(closure.returnClause.type)
-            // A platform object crosses a sync closure only: an async one could leave a written reference unread.
-            let closureIsAsync = closure.effectSpecifiers?.asyncSpecifier != nil
-            guard checkTypes(closureTypes), closureTypes.allSatisfy({ checkSharedRefs($0, allowed: !closureIsAsync) }) else {
-              closureFailed = true
-              break
-            }
-            let returnName = closure.returnClause.type.trimmedDescription
-            let closureModel = RexClosureModel(
-              parameters: closure.parameters.map { $0.type.trimmedDescription },
-              returnType: returnName == "Void" || returnName == "()" ? nil : returnName,
-              isAsync: closure.effectSpecifiers?.asyncSpecifier != nil,
-              isThrowing: closure.effectSpecifiers?.throwsClause != nil
-            )
-            if closureModel.returnType != nil && !closureModel.isThrowing {
-              issues.append(.closureMustThrow(parameter.type))
-              closureFailed = true
-              break
-            }
-            model.type = closureModel.normalized
-            model.closure = closureModel
-          } else {
-            types.append(parameter.type)
-          }
-          parameters.append(model)
-        }
-        if closureFailed { continue }
-        guard types.allSatisfy({ checkSharedRefs($0, allowed: true) }) else { continue }
-        let returnType = funcDecl.signature.returnClause.map(\.type)
-        if let returnType { types.append(returnType) }
-        guard checkTypes(types) else { continue }
-        let effects = funcDecl.signature.effectSpecifiers
-        let isAsync = effects?.asyncSpecifier != nil
-        // A platform object may be any member's result, async ones included: Rust adopts the retain Swift gives when the
-        // call completes, whether or not anybody awaits it.
-        if let returnType, !checkSharedRefs(returnType, allowed: true) { continue }
-        let isThrowing = effects?.throwsClause != nil
-        // A sync member of another global actor would need a blocking hop. A sync `@MainActor` one runs in place
-        // when its caller is on the main thread (Bun and Node, or Rust there), and fails naming itself otherwise;
-        // Rust's generated API offers its async form first (DESIGN.md, "Main actor").
-        if let isolation, isolation != "MainActor", !isAsync, let actor = globalActorAttribute(of: decl) {
-          issues.append(.isolatedSync(actor))
-          continue
-        }
-        let returnName = returnType.map { $0.trimmedDescription }.flatMap { $0 == "Void" || $0 == "()" ? nil : $0 }
-        members.append(
-          RexMemberModel(
-            kind: .function,
-            swiftName: funcDecl.name.text,
-            name: jsName ?? funcDecl.name.text,
-            parameters: parameters,
-            returnType: returnName,
-            isAsync: isAsync,
-            isThrowing: isThrowing,
-            // A sync `@MainActor` member can fail (off the main thread), so it takes the buffer ABI, which reports errors.
-            abi: abi(parameters: parameters.map(\.type), returnType: returnName, isAsync: isAsync, isThrowing: isThrowing || isolation == "MainActor"),
-            index: members.count,
-            isolation: isolation
+        events.append(
+          RexEventModel(
+            property: name,
+            name: name,
+            payloadType: payload?.trimmedDescription,
+            fingerprint: fingerprint(arguments, name, at: funcDecl.name),
+            observed: arguments.observed.contains(name),
+            rustOnly: arguments.rustOnly.contains(name)
           )
         )
-      } else if let varDecl = decl.as(VariableDeclSyntax.self) {
-        // Expo binds a module property synchronously on the JavaScript thread, so `@MainActor @JS var` doesn't
-        // compile with Expo; Rex rejects it with or without Expo, so the module builds the same in both.
-        if isolation != nil, let actor = globalActorAttribute(of: decl) {
-          issues.append(.isolatedProperty(actor))
-          continue
-        }
-        for binding in varDecl.bindings {
-          guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self), let type = binding.typeAnnotation?.type else {
-            continue
-          }
-          guard checkTypes([type]) else { continue }
-          let getterEffects = getterEffects(binding)
-          guard checkSharedRefs(type, allowed: true) else { continue }
-          members.append(
-            RexMemberModel(
-              kind: .getter,
-              swiftName: identifier.identifier.text,
-              name: jsName ?? identifier.identifier.text,
-              parameters: [],
-              returnType: type.trimmedDescription,
-              isAsync: getterEffects.isAsync,
-              isThrowing: getterEffects.isThrowing,
-              abi: abi(
-                parameters: [],
-                returnType: type.trimmedDescription,
-                isAsync: getterEffects.isAsync,
-                isThrowing: getterEffects.isThrowing
-              ),
-              index: members.count
-            )
-          )
-        }
+        continue
+      }
+      if let funcDecl = decl.as(FunctionDeclSyntax.self), hooks.contains(funcDecl.name.text) {
+        continue
+      }
+      for var member in readMember(decl) {
+        member.index = members.count
+        member.fingerprint = fingerprint(arguments, member.vtableName, at: memberNameToken(decl) ?? TokenSyntax.identifier(member.name))
+        member.rustOnly = arguments.rustOnly.contains(member.name)
+        members.append(member)
       }
     }
     var model = RexModuleModel(
-      className: className,
-      name: name,
+      className: arguments.implementation,
+      name: arguments.name,
       members: members,
       events: events,
-      javaScriptOnly: javaScriptOnly,
-      signature: ""
+      spec: protocolDecl.name.text,
+      signature: "",
+      rustOnly: arguments.rustOnlyModule
     )
     model.signature = signature(of: model)
     return model
+  }
+
+  private mutating func fingerprint(_ arguments: RexSpecArguments, _ key: String, at node: TokenSyntax) -> UInt64 {
+    guard let text = arguments.fingerprints[key], text.count == 16, let value = UInt64(text, radix: 16) else {
+      issues.append(.fingerprint(Syntax(node), key))
+      return 0
+    }
+    return value
+  }
+
+  /// The members of one requirement: a function, or a property's getter (and setter when it has one).
+  mutating func readMember(_ decl: DeclSyntax) -> [RexMemberModel] {
+    if let modifiers = decl.asProtocol(WithModifiersSyntax.self)?.modifiers,
+      modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class) })
+    {
+      issues.append(.staticMember(Syntax(decl)))
+      return []
+    }
+    var isolation: String?
+    if let actor = globalActorAttribute(of: decl) {
+      // A global actor other than the JavaScript thread's: Rust awaits the member, which hops to the actor.
+      let name = actor.attributeName.trimmedDescription
+      if name.hasSuffix("JavaScriptActor") {
+        issues.append(.isolatedToActor(actor))
+        return []
+      }
+      isolation = name
+    }
+    if let funcDecl = decl.as(FunctionDeclSyntax.self) {
+      if funcDecl.genericParameterClause != nil || funcDecl.genericWhereClause != nil {
+        issues.append(.generic(Syntax(funcDecl)))
+        return []
+      }
+      var parameters: [RexParameterModel] = []
+      var types: [TypeSyntax] = []
+      for parameter in funcDecl.signature.parameterClause.parameters {
+        var model = RexParameterModel(
+          label: parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text,
+          name: (parameter.secondName ?? parameter.firstName).text,
+          type: parameter.type.trimmedDescription
+        )
+        if let closure = closureParameterType(parameter.type) {
+          // A closure parameter: Rust passes a closure. Its own parameters and result cross like any value.
+          // Rust's closures take at most `rexMaxClosureArguments` (its `Args` tuples, as a Kotlin lambda).
+          if closure.parameters.count > rexMaxClosureArguments {
+            issues.append(.closureTooWide(parameter.type, closure.parameters.count))
+            return []
+          }
+          var closureTypes = closure.parameters.map(\.type)
+          closureTypes.append(closure.returnClause.type)
+          // A platform object crosses a sync closure only: an async one could leave a written reference unread.
+          let closureIsAsync = closure.effectSpecifiers?.asyncSpecifier != nil
+          guard checkTypes(closureTypes), closureTypes.allSatisfy({ checkSharedRefs($0, allowed: !closureIsAsync) }) else {
+            return []
+          }
+          let returnName = closure.returnClause.type.trimmedDescription
+          let closureModel = RexClosureModel(
+            parameters: closure.parameters.map { $0.type.trimmedDescription },
+            returnType: returnName == "Void" || returnName == "()" ? nil : returnName,
+            isAsync: closureIsAsync,
+            isThrowing: closure.effectSpecifiers?.throwsClause != nil
+          )
+          if closureModel.returnType != nil && !closureModel.isThrowing {
+            issues.append(.closureMustThrow(parameter.type))
+            return []
+          }
+          model.type = closureModel.normalized
+          model.closure = closureModel
+        } else {
+          types.append(parameter.type)
+        }
+        parameters.append(model)
+      }
+      guard types.allSatisfy({ checkSharedRefs($0, allowed: true) }) else { return [] }
+      let returnType = funcDecl.signature.returnClause.map(\.type)
+      if let returnType { types.append(returnType) }
+      guard checkTypes(types) else { return [] }
+      let effects = funcDecl.signature.effectSpecifiers
+      let isAsync = effects?.asyncSpecifier != nil
+      // A platform object may be any member's result, async ones included: Rust adopts the retain Swift gives when the
+      // call completes, whether or not anybody awaits it.
+      if let returnType, !checkSharedRefs(returnType, allowed: true) { return [] }
+      // A sync member of another global actor would need a blocking hop. A sync `@MainActor` one runs in place
+      // when its caller is on the main thread (Bun and Node, or Rust there), and fails naming itself otherwise;
+      // Rust's generated API offers its async form first (DESIGN.md, "Main actor").
+      if let isolation, isolation != "MainActor", !isAsync, let actor = globalActorAttribute(of: decl) {
+        issues.append(.isolatedSync(actor))
+        return []
+      }
+      let returnName = returnType.map { $0.trimmedDescription }.flatMap { $0 == "Void" || $0 == "()" ? nil : $0 }
+      return [
+        RexMemberModel(
+          kind: .function,
+          swiftName: funcDecl.name.text,
+          name: funcDecl.name.text,
+          parameters: parameters,
+          returnType: returnName,
+          isAsync: isAsync,
+          isThrowing: effects?.throwsClause != nil,
+          abi: abi(parameters: parameters.map(\.type), returnType: returnName, isAsync: isAsync, isolation: isolation),
+          index: 0,
+          isolation: isolation
+        )
+      ]
+    }
+    guard let varDecl = decl.as(VariableDeclSyntax.self) else { return [] }
+    // Expo binds a module property synchronously on the JavaScript thread, so an isolated property can't be bound.
+    if isolation != nil, let actor = globalActorAttribute(of: decl) {
+      issues.append(.isolatedProperty(actor))
+      return []
+    }
+    var members: [RexMemberModel] = []
+    for binding in varDecl.bindings {
+      guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self), let type = binding.typeAnnotation?.type else {
+        continue
+      }
+      guard checkTypes([type]), checkSharedRefs(type, allowed: true) else { continue }
+      let effects = getterEffects(binding)
+      let name = identifier.identifier.text
+      let typeName = type.trimmedDescription
+      members.append(
+        RexMemberModel(
+          kind: .getter,
+          swiftName: name,
+          name: name,
+          parameters: [],
+          returnType: typeName,
+          isAsync: effects.isAsync,
+          isThrowing: effects.isThrowing,
+          abi: abi(parameters: [], returnType: typeName, isAsync: effects.isAsync, isolation: nil),
+          index: 0
+        )
+      )
+      if hasSetter(binding) {
+        members.append(
+          RexMemberModel(
+            kind: .setter,
+            swiftName: name,
+            name: name,
+            parameters: [RexParameterModel(label: nil, name: "newValue", type: typeName)],
+            returnType: nil,
+            isAsync: false,
+            isThrowing: false,
+            abi: abi(parameters: [typeName], returnType: nil, isAsync: false, isolation: nil),
+            index: 0
+          )
+        )
+      }
+    }
+    return members
   }
 
   mutating func checkTypes(_ types: [TypeSyntax]) -> Bool {
@@ -480,11 +531,14 @@ func decodeExpression(_ type: String) -> String {
   return "(try _rexDecode(&reader) as \(shared.optional ? "_RexOptionalRef" : "_RexRef")<\(shared.element)>).value"
 }
 
-func abi(parameters: [String], returnType: String?, isAsync: Bool, isThrowing: Bool) -> RexABI {
+/// The calling convention of a member (REX.md, section 10.2, and Appendix B): `async` for an async member, `direct` when
+/// every parameter and the result are scalars, else `buffer`. A sync `@MainActor` member takes the buffer convention,
+/// since Rust calls it as async too.
+func abi(parameters: [String], returnType: String?, isAsync: Bool, isolation: String?) -> RexABI {
   if isAsync {
     return .async
   }
-  if !isThrowing && parameters.allSatisfy(directScalarTypes.contains)
+  if isolation == nil && parameters.allSatisfy(directScalarTypes.contains)
     && (returnType == nil || directScalarTypes.contains(returnType!))
   {
     return .direct
@@ -569,7 +623,7 @@ public func signature(of module: RexModuleModel) -> String {
   for member in module.members {
     let parameters = member.parameters.map { "\($0.label ?? "_"):\($0.type)" }.joined(separator: ",")
     let effects = (member.isAsync ? " async" : "") + (member.isThrowing ? " throws" : "")
-    let kind = (member.isolation.map { "@\($0) " } ?? "") + (member.kind == .getter ? "get " : "")
+    let kind = (member.isolation.map { "@\($0) " } ?? "") + (member.kind == .getter ? "get " : member.kind == .setter ? "set " : "")
     parts.append("\(kind)\(member.name)(\(parameters))\(effects)->\(member.returnType ?? "()")[\(member.abi.rawValue)]")
   }
   for event in module.events {
@@ -901,4 +955,95 @@ public func unionModel(_ enumDecl: EnumDeclSyntax) -> (model: RexUnionModel, iss
     }
   }
   return (RexUnionModel(name: name, cases: cases), issues)
+}
+
+// MARK: - Specs
+
+/// The arguments of `@RexSpec` (REX.md, Appendix A).
+public struct RexSpecArguments: Sendable {
+  public var name: String
+  /// The implementing class, from `implementation: <Class>.self`.
+  public var implementation: String
+  public var fingerprints: [String: String]
+  public var events: [String]
+  public var observed: [String]
+  public var rustOnly: [String]
+  public var rustOnlyModule: Bool
+
+  /// Reads the attribute; nil when an argument isn't written as Appendix A writes it.
+  public init?(_ attribute: AttributeSyntax) {
+    guard case .argumentList(let arguments) = attribute.arguments else { return nil }
+    var name: String?
+    var implementation: String?
+    var fingerprints: [String: String]?
+    var events: [String] = []
+    var observed: [String] = []
+    var rustOnly: [String] = []
+    var rustOnlyModule = false
+    for argument in arguments {
+      let expression = argument.expression
+      switch argument.label?.text {
+      case "name": name = stringLiteralValue(expression)
+      case "implementation":
+        let text = expression.trimmedDescription
+        guard text.hasSuffix(".self") else { return nil }
+        implementation = String(text.dropLast(5))
+      case "fingerprints":
+        if let dictionary = expression.as(DictionaryExprSyntax.self) {
+          var values: [String: String] = [:]
+          if case .elements(let elements) = dictionary.content {
+            for element in elements {
+              guard let key = stringLiteralValue(element.key), let value = stringLiteralValue(element.value) else { return nil }
+              values[key] = value
+            }
+          }
+          fingerprints = values
+        } else {
+          return nil
+        }
+      case "events": events = stringArray(expression) ?? []
+      case "observed": observed = stringArray(expression) ?? []
+      case "rustOnly": rustOnly = stringArray(expression) ?? []
+      case "rustOnlyModule": rustOnlyModule = expression.trimmedDescription == "true"
+      default: return nil
+      }
+    }
+    guard let name, let implementation, let fingerprints else { return nil }
+    self.name = name
+    self.implementation = implementation
+    self.fingerprints = fingerprints
+    self.events = events
+    self.observed = observed
+    self.rustOnly = rustOnly
+    self.rustOnlyModule = rustOnlyModule
+  }
+}
+
+func stringLiteralValue(_ expression: ExprSyntax) -> String? {
+  guard let literal = expression.as(StringLiteralExprSyntax.self) else { return nil }
+  if literal.segments.isEmpty { return "" }
+  guard literal.segments.count == 1, let segment = literal.segments.first?.as(StringSegmentSyntax.self) else { return nil }
+  return segment.content.text
+}
+
+func stringArray(_ expression: ExprSyntax) -> [String]? {
+  guard let array = expression.as(ArrayExprSyntax.self) else { return nil }
+  return array.elements.compactMap { stringLiteralValue($0.expression) }
+}
+
+/// Whether a property requirement has a setter (`{ get set }`).
+func hasSetter(_ binding: PatternBindingSyntax) -> Bool {
+  guard let accessors = binding.accessorBlock?.accessors, case .accessors(let list) = accessors else { return false }
+  return list.contains { $0.accessorSpecifier.tokenKind == .keyword(.set) }
+}
+
+/// The name token of a function or property requirement.
+func memberNameToken(_ decl: DeclSyntax) -> TokenSyntax? {
+  if let funcDecl = decl.as(FunctionDeclSyntax.self) { return funcDecl.name }
+  return decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
+}
+
+/// The `@RexSpec` attribute of a protocol.
+public func rexSpecAttribute(_ decl: some SyntaxProtocol) -> AttributeSyntax? {
+  attribute(named: "RexSpec", of: decl)
 }

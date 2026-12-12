@@ -26,16 +26,57 @@ enum {
   REX_DROPPED = 4,
 };
 
-/// The table of a module that its `rex_apple_<Module>_vtable` symbol returns. `entries` holds one
-/// C function pointer per `@Rex` member, in declaration order; Rust casts each to its signature.
+/// The version of `rex_vtable` (REX.md, Appendix B).
+#define REX_VTABLE_ABI_VERSION 2
+
+/// What a `rex_member` is.
+enum {
+  REX_MEMBER_FUNCTION = 0,
+  REX_MEMBER_GETTER = 1,
+  REX_MEMBER_SETTER = 2,
+  /// An event: `entry` is NULL; Rust subscribes by name (`rex_apple_event_subscribe`).
+  REX_MEMBER_EVENT = 3,
+};
+
+/// How a member's thunk is called (`rex_member.abi`), with `REX_ABI_MAIN_ACTOR` or-ed in for a member isolated to
+/// the main actor.
+enum {
+  /// Scalars in and out as C values, and a last `rex_buf *error`:
+  /// `R f(const void *instance, A..., rex_buf *error)`. On failure the thunk writes the error into `*error` (code and
+  /// message, as the buffer convention encodes one) and returns zero; on success it leaves `*error` untouched.
+  REX_ABI_DIRECT = 0,
+  /// `int32_t f(const void *instance, const uint8_t *args, size_t len, rex_buf *out)`: arguments and result encoded.
+  REX_ABI_BUFFER = 1,
+  /// `void *f(const void *instance, const uint8_t *args, size_t len, void *ctx, rex_complete_fn complete)`: starts a
+  /// task, returns its handle (or NULL when it completed at once) and completes through `complete`.
+  REX_ABI_ASYNC = 2,
+  REX_ABI_MAIN_ACTOR = 0x100,
+};
+
+/// One member of a module, as the Spec declares it.
+typedef struct rex_member {
+  /// The requirement's name (the JavaScript name), `set:<name>` for a property's setter.
+  const char *name;
+  /// The FNV-1a 64 of the member's canonical text (REX.md, section 10.3), as the Spec pins it.
+  uint64_t fingerprint;
+  /// The thunk; NULL for an event.
+  const void *entry;
+  uint32_t kind;
+  uint32_t abi;
+} rex_member;
+
+/// The table of a module that its `rex_apple_<Class>_vtable` symbol returns. `members` lists the Spec's members in
+/// requirement order (Rust-only members included), then its events. Rust binds each member by name and compares its
+/// fingerprint once, when the module binds.
 typedef struct rex_vtable {
   uint32_t abi_version;
   uint32_t count;
-  /// The member signature string that Rust compares with its own copy at registration.
+  /// The module's signature string, for the Bun and Node host's drift check (interim: it goes with the scanned
+  /// manifest).
   const char *signature;
   /// Returns the module instance that the Rex registry owns, creating it on first use.
   const void *(*instance)(void);
-  const void *const *entries;
+  const rex_member *members;
 } rex_vtable;
 
 typedef void (*rex_complete_fn)(void *ctx, int32_t status, const uint8_t *ptr, size_t len);

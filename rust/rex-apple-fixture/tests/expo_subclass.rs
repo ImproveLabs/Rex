@@ -2,7 +2,7 @@
 //! app context, Expo's registry (with Rex's patch, played by the stand-in core) registers that instance in each app
 //! context, and JavaScript and Rust call and listen to the one object. Runs only against the Expo build.
 #![cfg(rex_expo)]
-use rex_apple_fixture::expo::Counter;
+use rex_apple_fixture_expo::Counter;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::{Arc, Mutex};
 

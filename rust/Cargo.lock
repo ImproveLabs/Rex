@@ -88,8 +88,15 @@ version = "0.1.0"
 dependencies = [
  "futures-executor",
  "rex",
- "rex-codegen",
+ "rex-apple-fixture-expo",
  "rex-counter",
+]
+
+[[package]]
+name = "rex-apple-fixture-expo"
+version = "0.1.0"
+dependencies = [
+ "rex",
 ]
 
 [[package]]
@@ -112,7 +119,6 @@ name = "rex-counter"
 version = "0.1.0"
 dependencies = [
  "rex",
- "rex-codegen",
 ]
 
 [[package]]

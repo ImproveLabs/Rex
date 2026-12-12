@@ -48,7 +48,18 @@ fn calls() -> rex::Result<()> {
 }
 
 #[test]
-fn every_module_binds_at_startup() {
-    assert!(MODULES.contains(&"Clipboard"));
-    bind_all().unwrap_or_else(|error| panic!("{error}"));
+fn every_module_binds() {
+    for result in [
+        rex_counter::Adder::try_get().map(|_| ()),
+        BuildInfo::try_get().map(|_| ()),
+        Callbacks::try_get().map(|_| ()),
+        Clipboard::try_get().map(|_| ()),
+        Handles::try_get().map(|_| ()),
+        Inventory::try_get().map(|_| ()),
+        MainThread::try_get().map(|_| ()),
+        RexBuffers::try_get().map(|_| ()),
+        Shapes::try_get().map(|_| ()),
+    ] {
+        result.unwrap_or_else(|error| panic!("{error}"));
+    }
 }

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Builds and runs the app-shaped Mac example (`examples/mac-app`) without Expo, in release:
 //
-// 1. Builds `rex-apple-scan`, then the Rust staticlib (`examples/mac-app/rust`). Its build script scans both Swift
-//    targets of the example and regenerates `src/generated.rs`, so the modules come from the Swift source with no
-//    list edited.
+// 1. Checks that the Specs in both Swift targets are the ones `rex-codegen` generates from the Rust declarations
+//    (`rust/src/declared.rs` for `MacAppModules`, `rust/app-info` for `MacApp`), then builds the Rust staticlib.
 // 2. Links the Swift executable (Swift owns `main`) against the staticlib twice:
 //    - `default`: `swift build -c release`.
 //    - `dead-stripped`: every Swift target built with `-internalize-at-link` (without it, swiftc marks each public
@@ -43,16 +42,14 @@ function assert(condition, message) {
 const vtables = (binary) => [...run('nm', [binary]).matchAll(/ [Tt] _rex_apple_(\w+)_vtable$/gm)].map((m) => m[1]).sort();
 const importsDlsym = (binary) => /_dlsym\b/.test(run('nm', ['-u', binary]));
 
-// 1. The scanner and the staticlib.
-run('swift', ['build', '--product', 'rex-apple-scan'], { cwd: rexApple });
-const scanner = path.join(run('swift', ['build', '--show-bin-path'], { cwd: rexApple }).trim(), 'rex-apple-scan');
-run('cargo', ['build', '--release'], { cwd: path.join(example, 'rust'), env: { ...process.env, REX_APPLE_SCAN: scanner } });
+// 1. The Specs and the staticlib.
+for (const crate of ['rust', 'rust/app-info']) {
+  run('cargo', ['run', '-q', '-p', 'rex-codegen', '--bin', 'rex-codegen', '--', 'check', '--manifest-path', path.join(example, crate, 'Cargo.toml')], {
+    cwd: path.join(rexApple, '../rust'),
+  });
+}
+run('cargo', ['build', '--release'], { cwd: path.join(example, 'rust') });
 const staticlib = path.join(example, 'rust/target/release/libmac_app_rust.a');
-const generated = fs.readFileSync(path.join(example, 'rust/src/generated.rs'), 'utf8');
-assert(
-  generated.includes('pub const MODULES: &[&str] = &["AppInfo", "Counter", "Unused"];'),
-  'the generated Rust lists the modules of both Swift targets'
-);
 const referenced = [...run('nm', [staticlib]).matchAll(/ U _rex_apple_(\w+)_vtable$/gm)].map((m) => m[1]).sort();
 assert(
   JSON.stringify(referenced) === '["AppInfo","Counter"]',
@@ -70,7 +67,6 @@ const EXPECTED = [
   'rust: Counter.ticked events = [Tick { value: 2, label: "+2" }, Tick { value: 5, label: "+3" }]',
   'rust: Counter.describe = count=15',
   'rust: Counter.settle (async) = settled at 15',
-  'rust: generated MODULES = ["AppInfo", "Counter", "Unused"]',
   'swift: Counter.current() after Rust = 15',
   'swift: Counter instances created = 1',
   'swift: rust multiply(6, 7) = 42',

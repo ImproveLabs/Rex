@@ -5,7 +5,7 @@ import SwiftSyntax
 
 // rex-apple-scan <path>... [--output <file>]
 //
-// Writes the Rex manifest of the `@RexModule` classes, `@RexRecord` structs, `RexEnum` and `@RexUnion` enums in
+// Writes the Rex manifest of the `@RexSpec` protocols (Specs), `@RexRecord` structs, `RexEnum` and `@RexUnion` enums in
 // the given Swift files and directories: Expo's scan-exports JSON with Rex's `rex` blocks (ScanExports.swift), the
 // input of Rust's code generator (`rex-codegen`) and of the Node typings (`rex-node-types`).
 // It reads the model with the same code as the macros (`RexModelReader`), so the order of the
@@ -52,19 +52,28 @@ var failed = false
 var declaredIn: [String: String] = [:]
 for file in files {
   let source = try String(contentsOfFile: file, encoding: .utf8)
-  guard source.contains("@RexModule") || source.contains("@RexRecord") || source.contains("RexEnum") || source.contains("@RexUnion")
+  guard source.contains("@RexSpec") || source.contains("@RexRecord") || source.contains("RexEnum") || source.contains("@RexUnion")
   else {
     continue
   }
   let tree = Parser.parse(source: source)
   for statement in tree.statements {
     guard let decl = statement.item.as(DeclSyntax.self) else { continue }
-    if let classDecl = decl.as(ClassDeclSyntax.self), let attribute = rexModuleAttribute(classDecl) {
+    if let protocolDecl = decl.as(ProtocolDeclSyntax.self), let attribute = rexSpecAttribute(protocolDecl) {
+      guard let arguments = RexSpecArguments(attribute) else {
+        FileHandle.standardError.write(Data("rex-apple-scan: \(file): \(protocolDecl.name.text): @RexSpec's arguments aren't as rex-codegen writes them\n".utf8))
+        failed = true
+        continue
+      }
       var reader = RexModelReader()
-      manifest.modules.append(reader.module(classDecl, nameArgument: moduleNameArgument(attribute)))
-      declaredIn[classDecl.name.text] = (file as NSString).lastPathComponent
+      let model = reader.spec(protocolDecl, arguments: arguments)
+      // A Rust-only module has no JavaScript half, and so no Node half: the hosts that read this manifest skip it.
+      if !model.rustOnly {
+        manifest.modules.append(model)
+      }
+      declaredIn[model.className] = (file as NSString).lastPathComponent
       if !reader.issues.isEmpty {
-        FileHandle.standardError.write(Data("rex-apple-scan: \(file): \(classDecl.name.text) has members Rust can't call; build it to see the diagnostics\n".utf8))
+        FileHandle.standardError.write(Data("rex-apple-scan: \(file): \(protocolDecl.name.text) has members Rust can't call; build it to see the diagnostics\n".utf8))
         failed = true
       }
     } else if let structDecl = decl.as(StructDeclSyntax.self),
@@ -133,22 +142,3 @@ if let output {
 }
 exit(failed ? 1 : 0)
 
-func rexModuleAttribute(_ classDecl: ClassDeclSyntax) -> AttributeSyntax? {
-  for element in classDecl.attributes {
-    if let attribute = element.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == "RexModule" {
-      return attribute
-    }
-  }
-  return nil
-}
-
-func moduleNameArgument(_ attribute: AttributeSyntax) -> String? {
-  guard case .argumentList(let arguments) = attribute.arguments,
-    let first = arguments.first, first.label == nil,
-    let literal = first.expression.as(StringLiteralExprSyntax.self),
-    let segment = literal.segments.first?.as(StringSegmentSyntax.self)
-  else {
-    return nil
-  }
-  return segment.content.text
-}

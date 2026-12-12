@@ -1,12 +1,11 @@
 //! The Rust side of the Expo app spike. The app links this static library; the harness module
 //! (`module/ios/Harness.swift`) calls these functions for the JavaScript driver (`app/App.js`), and
-//! the app delegate calls `rex_spike_early` before React Native starts. The typed API of the app's
-//! Rex modules is generated from their Swift source (`build.rs`).
+//! the app delegate calls `rex_spike_early` before React Native starts. The app's Rex modules are
+//! declared in `declared.rs`, whose Swift Specs `rex-codegen generate` writes into `module/ios/Rex`.
 #![allow(clippy::missing_safety_doc)]
 
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-mod generated;
-pub use generated::*;
+mod declared;
+pub use declared::*;
 
 use std::collections::HashMap;
 use std::ffi::{c_char, CStr, CString};

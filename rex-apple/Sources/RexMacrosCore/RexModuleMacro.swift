@@ -4,11 +4,15 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-/// `@RexModule` in a build with expo-modules-core: Expo's `@ExpoModule` expansion, computed by
-/// `ExpoModuleMacro` itself on the class with `@Rex` spelled `@JS`, followed by the Rust half.
+// `@RexModule` marks the class that implements a Spec (`@RexModule public final class X: XSpec`). The Spec's macro
+// (`RexSpecMacro.swift`) binds the members and events; this one gives the class what only the class can hold (the
+// event dispatcher, the initializer Rex creates it with, Expo's registration) and exports its vtable symbol.
+
+/// `@RexModule` in a build with expo-modules-core: Expo's `@ExpoModule` expansion of the class (for its own `@JS`
+/// members, views and classes), computed by `ExpoModuleMacro` itself, whose JavaScript object first binds the Spec.
 public struct RexExpoModuleMacro {}
 
-/// `@RexModule` in a build without expo-modules-core: the Rust half only.
+/// `@RexModule` in a build without expo-modules-core.
 public struct RexModuleMacro {}
 
 // MARK: - Member role
@@ -29,13 +33,44 @@ extension RexExpoModuleMacro: MemberMacro {
     let expoAttribute = rewrittenClass.attributes.first {
       $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "ExpoModule"
     }!.as(AttributeSyntax.self)!
-    var members = try ExpoModuleMacro.expansion(
+    let expo = try ExpoModuleMacro.expansion(
       of: expoAttribute,
       providingMembersOf: rewrittenClass,
       conformingTo: protocols,
       in: mapped
     )
-    members += rexMembers(of: classDecl, node: node, forExpo: true, in: context)
+    var members: [DeclSyntax] = []
+    var decorates = false
+    for decl in expo {
+      // The module's name is the Spec's (`_rexName`), not the class's.
+      if let variable = decl.as(VariableDeclSyntax.self), variable.bindings.first?.pattern.trimmedDescription == "_jsName" {
+        members.append("nonisolated public static var _jsName: String { _rexName }")
+        continue
+      }
+      // The class's own `@JS` members are bound after the Spec's.
+      if let function = decl.as(FunctionDeclSyntax.self), function.name.text == "_decorateModule", let body = function.body {
+        let call: CodeBlockItemSyntax = "try _rexDecorateSpec(object: object, in: runtime)"
+        let statements = CodeBlockItemListSyntax([call.with(\.trailingTrivia, .newline)] + Array(body.statements))
+        members.append(DeclSyntax(function.with(\.body, body.with(\.statements, statements))))
+        decorates = true
+        continue
+      }
+      members.append(decl)
+    }
+    if !members.contains(where: { $0.as(VariableDeclSyntax.self)?.bindings.first?.pattern.trimmedDescription == "_jsName" }) {
+      members.append("nonisolated public static var _jsName: String { _rexName }")
+    }
+    if !decorates {
+      members.append(
+        """
+        @JavaScriptActor
+        public func _decorateModule(object: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+          try _rexDecorateSpec(object: object, in: runtime)
+        }
+        """
+      )
+    }
+    members += rexClassMembers(of: classDecl, forExpo: true, in: context)
     return members
   }
 }
@@ -50,7 +85,7 @@ extension RexModuleMacro: MemberMacro {
     guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
       throw MacroExpansionErrorMessage("@RexModule can only be applied to a class")
     }
-    return rexMembers(of: classDecl, node: node, forExpo: false, in: context)
+    return rexClassMembers(of: classDecl, forExpo: false, in: context)
   }
 }
 
@@ -66,7 +101,6 @@ extension RexExpoModuleMacro: MemberAttributeMacro {
     guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
       return []
     }
-    let isRexMember = rexAttribute(of: member) != nil
     let classRewrite = RexRewrite.module(classDecl, forExpo: true)
     let memberRewrite = RexRewrite.member(member)
     let mapped = RexMappedContext(base: context, rewrites: [classRewrite, memberRewrite])
@@ -74,29 +108,12 @@ extension RexExpoModuleMacro: MemberAttributeMacro {
     let expoAttribute = rewrittenClass.attributes.first {
       $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "ExpoModule"
     }!.as(AttributeSyntax.self)!
-    let attributes = try ExpoModuleMacro.expansion(
+    return try ExpoModuleMacro.expansion(
       of: expoAttribute,
       attachedTo: rewrittenClass,
       providingAttributesFor: memberRewrite.rewritten.as(DeclSyntax.self)!,
       in: mapped
     )
-    guard isRexMember else {
-      return attributes
-    }
-    // Rust calls a `@Rex` member from any thread, so it isn't isolated to the JavaScript thread: the
-    // binding that Expo generates calls it from there as a nonisolated member.
-    return attributes.filter { $0.attributeName.trimmedDescription != "JavaScriptActor" }
-  }
-}
-
-extension RexModuleMacro: MemberAttributeMacro {
-  public static func expansion(
-    of node: AttributeSyntax,
-    attachedTo declaration: some DeclGroupSyntax,
-    providingAttributesFor member: some DeclSyntaxProtocol,
-    in context: some MacroExpansionContext
-  ) throws -> [AttributeSyntax] {
-    return []
   }
 }
 
@@ -119,17 +136,20 @@ extension RexExpoModuleMacro: ExtensionMacro {
     let expoAttribute = rewrittenClass.attributes.first {
       $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "ExpoModule"
     }!.as(AttributeSyntax.self)!
-    let expoProtocols = protocols.filter { $0.trimmedDescription != "RexModule" }
+    let rexProtocols: Set<String> = ["RexModule", "RexExpoAttachable", "_SharedInstanceModule"]
     var extensions = try ExpoModuleMacro.expansion(
       of: expoAttribute,
       attachedTo: rewrittenClass,
       providingExtensionsOf: type,
-      conformingTo: expoProtocols,
+      conformingTo: protocols.filter { !rexProtocols.contains($0.trimmedDescription) },
       in: mapped
     )
     let subclassesModule = inheritedModuleType(of: classDecl) != nil
-    if protocols.contains(where: { $0.trimmedDescription == "RexModule" }) {
-      extensions.append(rexConformance(for: type, expo: true, subclassesModule: subclassesModule))
+    // A subclass of `Module` is registered as itself, and Expo's registry asks it for the one instance; any other
+    // module is registered through the `RexExpoModule` adapter.
+    let registration = subclassesModule ? "_SharedInstanceModule" : "RexExpoAttachable"
+    if protocols.contains(where: { $0.trimmedDescription == registration }) {
+      extensions.append(DeclSyntax("extension \(type.trimmed): nonisolated \(raw: registration) {}").cast(ExtensionDeclSyntax.self))
     }
     // Rust calls the module from any thread. A subclass of `Module` states it, as a class that inherits an unchecked
     // conformance must; Expo's expansion gives the other modules their `Sendable`.
@@ -149,24 +169,11 @@ extension RexModuleMacro: ExtensionMacro {
     conformingTo protocols: [TypeSyntax],
     in context: some MacroExpansionContext
   ) throws -> [ExtensionDeclSyntax] {
-    var extensions: [ExtensionDeclSyntax] = []
-    if protocols.contains(where: { $0.trimmedDescription == "RexModule" }) {
-      extensions.append(rexConformance(for: type, expo: false, subclassesModule: false))
+    guard protocols.contains(where: { $0.trimmedDescription == "Sendable" }) else {
+      return []
     }
-    if protocols.contains(where: { $0.trimmedDescription == "Sendable" }) {
-      extensions.append(
-        DeclSyntax("extension \(type.trimmed): @unchecked Sendable {}").cast(ExtensionDeclSyntax.self)
-      )
-    }
-    return extensions
+    return [DeclSyntax("extension \(type.trimmed): @unchecked Sendable {}").cast(ExtensionDeclSyntax.self)]
   }
-}
-
-private func rexConformance(for type: some TypeSyntaxProtocol, expo: Bool, subclassesModule: Bool) -> ExtensionDeclSyntax {
-  // A subclass of `Module` is registered as itself, and Expo's registry asks it for the one instance; any other
-  // module is registered through the `RexExpoModule` adapter.
-  let protocols = !expo ? "RexModule" : subclassesModule ? "RexModule, _SharedInstanceModule" : "RexModule, RexExpoAttachable"
-  return DeclSyntax("extension \(type.trimmed): nonisolated \(raw: protocols) {}").cast(ExtensionDeclSyntax.self)
 }
 
 // MARK: - Peer role: the C symbol of the vtable
@@ -191,12 +198,12 @@ extension RexModuleMacro: PeerMacro {
   }
 }
 
+/// `rex_apple_<Class>_vtable`, which Rust refers to at link time. The table itself is the Spec's (`_rexVTable`).
 private func vtableSymbol(for declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) -> [DeclSyntax] {
   guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
     return []
   }
-  let isTopLevel = !context.lexicalContext.contains { $0.isProtocol((any DeclGroupSyntax).self) }
-  guard isTopLevel else {
+  guard !context.lexicalContext.contains(where: { $0.isProtocol((any DeclGroupSyntax).self) }) else {
     context.diagnose(
       Diagnostic(
         node: classDecl.name,
@@ -219,7 +226,129 @@ private func vtableSymbol(for declaration: some DeclSyntaxProtocol, in context: 
   ]
 }
 
-// MARK: - The Rust half
+// MARK: - The class's members
+
+/// What the implementing class holds: its event dispatcher, the initializer Rex creates it with, and with Expo its
+/// registration. Reports what the class may no longer declare: a Rust-callable member or an event (both come from the
+/// Rust declaration, through the Spec), and a class without a Spec.
+func rexClassMembers(of classDecl: ClassDeclSyntax, forExpo: Bool, in context: some MacroExpansionContext) -> [DeclSyntax] {
+  let className = classDecl.name.trimmedDescription
+  let inherited = classDecl.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
+  if !inherited.contains(where: { $0.hasSuffix("Spec") }) {
+    context.diagnose(
+      Diagnostic(
+        node: classDecl.name,
+        message: RexDiagnostic(
+          "A @RexModule class implements the Spec Rex generates from the module's Rust declaration: declare the module with #[rex::module(swift = \"\(className)\")] in Rust, run rex-codegen, and write 'final class \(className): \(className)Spec'",
+          id: "rexmodule-no-spec"
+        )
+      )
+    )
+  }
+  for item in classDecl.memberBlock.members {
+    for decl in flattenedDecls(item.decl) {
+      if let attribute = attribute(named: "Event", of: decl) {
+        context.diagnose(
+          Diagnostic(
+            node: attribute,
+            message: RexDiagnostic(
+              "A Rex module's events are declared in Rust: add '#[rex(event)] fn \(memberName(decl) ?? "name")(payload: T);' to the module's trait, regenerate its Spec, and emit by calling the Spec's function",
+              id: "rex-event-outside-spec"
+            )
+          )
+        )
+      }
+    }
+  }
+
+  let subclassesModule = inheritedModuleType(of: classDecl) != nil
+  var emitted: [DeclSyntax] = []
+  emitted.append("nonisolated public let _rexEvents = RexEventDispatcher(module: \(raw: className)._rexName)")
+  if subclassesModule {
+    // A subclass of `Module` keeps `BaseModule`'s `init(appContext:)`, `appContext` and `_eventDispatcher`. Rex creates
+    // it with `init(_detached:)`, which it inherits unless it declares a designated initializer of its own.
+    if declaresDesignatedInit(classDecl) {
+      emitted.append("nonisolated public override init(_detached: Void) { super.init(_detached: ()) }")
+    }
+    emitted.append("nonisolated public static func _rexCreate() -> any RexModule { \(raw: className)(_detached: ()) }")
+    emitted.append("public typealias _RexExpoModule = \(raw: className)")
+    // The Spec's events reach JavaScript through `BaseModule`'s dispatcher.
+    emitted.append("nonisolated public func _rexConnect() { _rexConnectExpoEvents() }")
+  } else {
+    if !declaresInit(classDecl) {
+      emitted.append("nonisolated public required init() {}")
+    }
+    emitted.append("nonisolated public static func _rexCreate() -> any RexModule { \(raw: className)() }")
+  }
+  if forExpo && !subclassesModule {
+    emitted.append(
+      """
+      nonisolated public func _rexAttach(appContext: AppContext?) {
+        self.appContext = appContext
+      }
+      """
+    )
+    emitted.append("public typealias _RexExpoModule = RexExpoModule<\(raw: className)>")
+  }
+  return emitted
+}
+
+/// A member, or the members of an `#if` block.
+private func flattenedDecls(_ decl: DeclSyntax) -> [DeclSyntax] {
+  guard let ifConfig = decl.as(IfConfigDeclSyntax.self) else { return [decl] }
+  return ifConfig.clauses.flatMap { clause -> [DeclSyntax] in
+    guard case .decls(let nested) = clause.elements else { return [] }
+    return nested.flatMap { flattenedDecls($0.decl) }
+  }
+}
+
+/// Whether the class declares a designated initializer, so it doesn't inherit `BaseModule`'s.
+private func declaresDesignatedInit(_ classDecl: ClassDeclSyntax) -> Bool {
+  classDecl.memberBlock.members.contains { item in
+    guard let initDecl = item.decl.as(InitializerDeclSyntax.self) else { return false }
+    return !initDecl.modifiers.contains { $0.name.tokenKind == .keyword(.convenience) }
+  }
+}
+
+private func declaresInit(_ classDecl: ClassDeclSyntax) -> Bool {
+  classDecl.memberBlock.members.contains { item in
+    guard let initDecl = item.decl.as(InitializerDeclSyntax.self) else { return false }
+    return initDecl.signature.parameterClause.parameters.isEmpty
+  }
+}
+
+/// The inherited `Module` (`BaseModule`) type of a class, if any.
+func inheritedModuleType(of classDecl: ClassDeclSyntax) -> InheritedTypeSyntax? {
+  classDecl.inheritanceClause?.inheritedTypes.first {
+    ["Module", "BaseModule", "ExpoModulesCore.Module", "ExpoModulesCore.BaseModule"].contains($0.type.trimmedDescription)
+  }
+}
+
+// MARK: - `@Rex`
+
+/// `@Rex` on a member: an error. A member Rust calls is declared in Rust, and the class implements its Spec's
+/// requirement with a plain method.
+public struct RexMemberMacro: PeerMacro {
+  public static func expansion(
+    of node: AttributeSyntax,
+    providingPeersOf declaration: some DeclSyntaxProtocol,
+    in context: some MacroExpansionContext
+  ) throws -> [DeclSyntax] {
+    let name = memberName(DeclSyntax(declaration)) ?? "member"
+    context.diagnose(
+      Diagnostic(
+        node: node,
+        message: RexDiagnostic(
+          "Rust-callable members are declared in Rust: add 'fn \(name)(&self, …)' to the module's #[rex::module] trait, regenerate its Spec, and implement the Spec's requirement here without an attribute",
+          id: "rex-member-outside-spec"
+        )
+      )
+    )
+    return []
+  }
+}
+
+// MARK: - Diagnostics
 
 struct RexDiagnostic: DiagnosticMessage {
   let message: String
@@ -243,345 +372,35 @@ struct RexFixIt: FixItMessage {
   }
 }
 
-/// Reports the `@Rex` members that Rust can't call.
+/// Reports the requirements of a Spec that Rex can't bind. A generated Spec has none: each means a Spec edited by hand
+/// or a declaration that rex-codegen should have refused.
 func diagnose(_ issues: [RexMemberIssue], in context: some MacroExpansionContext) {
   for issue in issues {
     switch issue {
     case .javaScriptOnlyType(let type, let name):
-      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("'\(name)' exists only in JavaScript, so Rust can't call a @Rex member that takes or returns it. Mark the member @JS to keep it JavaScript only", id: "rex-javascript-only-type")))
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("'\(name)' exists only in JavaScript, so Rust can't call a member that takes or returns it", id: "rex-javascript-only-type")))
     case .closureType(let type):
-      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A @Rex member takes a closure only as a parameter, not optional and not inside another type: Rust passes one closure for it. Use an @Event, or mark the member @JS", id: "rex-closure-type")))
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A member takes a closure only as a parameter, not optional and not inside another type: Rust passes one closure for it", id: "rex-closure-type")))
     case .closureMustThrow(let type):
-      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A closure parameter of a @Rex member that returns a value must be 'throws': when the Rust closure fails, panics or was dropped, the closure has no value to return", id: "rex-closure-requires-throws")))
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A closure parameter that returns a value must be 'throws': when the Rust closure fails, panics or was dropped, the closure has no value to return", id: "rex-closure-requires-throws")))
     case .closureTooWide(let type, let count):
-      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A closure parameter of a @Rex member takes at most \(rexMaxClosureArguments) arguments, as a Rust closure does, and this one takes \(count): pass a @RexRecord that holds them instead", id: "rex-closure-arity")))
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A closure parameter takes at most \(rexMaxClosureArguments) arguments, as a Rust closure does, and this one takes \(count)", id: "rex-closure-arity")))
     case .generic(let node):
-      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("A @Rex member can't be generic", id: "rex-generic")))
+      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("A Spec member can't be generic", id: "rex-generic")))
     case .staticMember(let node):
-      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("A @Rex member must be an instance member", id: "rex-static")))
+      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("A Spec member must be an instance member", id: "rex-static")))
     case .isolatedToActor(let attribute):
-      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A @Rex member can't be isolated to '\(attribute.attributeName.trimmedDescription)': it runs only while JavaScript runs, which Rust can't count on. Use @MainActor (Rust then awaits the member) or no isolation, or mark the member @JS", id: "rex-isolated")))
+      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A Spec member can't be isolated to '\(attribute.attributeName.trimmedDescription)': it runs only while JavaScript runs, which Rust can't count on", id: "rex-isolated")))
     case .isolatedProperty(let attribute):
-      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A @Rex property can't be isolated to '\(attribute.attributeName.trimmedDescription)': JavaScript reads a module property synchronously on its own thread. Make it an async @MainActor @Rex function, which JavaScript and Rust both await", id: "rex-isolated-property")))
+      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A Spec property can't be isolated to '\(attribute.attributeName.trimmedDescription)': JavaScript reads a module property synchronously on its own thread", id: "rex-isolated-property")))
     case .isolatedSync(let attribute):
-      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A @Rex function isolated to '\(attribute.attributeName.trimmedDescription)' must be 'async': JavaScript and Rust call it from other threads and await the hop to the actor. A blocking hop would deadlock a caller on the main thread", id: "rex-isolated-sync")))
-    case .insideIfConfig(let attribute):
-      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A @Rex member can't be declared inside '#if': Rust's API is the same in every build. Only @JS members may be inside '#if canImport(ExpoModulesCore)'", id: "rex-in-if-config")))
-    case .setter(let node):
-      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("Rust can only read a @Rex property", id: "rex-setter", severity: .warning)))
+      context.diagnose(Diagnostic(node: attribute, message: RexDiagnostic("A Spec function isolated to '\(attribute.attributeName.trimmedDescription)' must be 'async': a blocking hop would deadlock a caller on that actor", id: "rex-isolated-sync")))
     case .sharedRefPosition(let type):
-      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A SharedRef crosses to Rust only by itself, optional or not: as a parameter, a result or property (async too), a synchronous closure's parameter or result, or an event's payload. Not inside another type, and not through an async closure, which could leave the reference unread. Mark the member @JS to keep it JavaScript only", id: "rex-shared-ref-position")))
+      context.diagnose(Diagnostic(node: type, message: RexDiagnostic("A SharedRef crosses to Rust only by itself, optional or not: as a parameter, a result or property (async too), a synchronous closure's parameter or result, or an event's payload", id: "rex-shared-ref-position")))
+    case .eventShape(let node, let name):
+      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("The event '\(name)' takes at most one parameter, its payload", id: "rex-event-shape")))
+    case .fingerprint(let node, let name):
+      context.diagnose(Diagnostic(node: node, message: RexDiagnostic("@RexSpec pins no fingerprint for '\(name)' (16 hexadecimal digits): regenerate the Spec with rex-codegen", id: "rex-spec-fingerprint")))
     }
-  }
-}
-
-/// Adds the Fix-It "Mark it @JS" to the JavaScript-only type diagnostics: a member whose signature
-/// names a JavaScript-only type changes its `@Rex` to `@JS`.
-func javaScriptOnlyFixIts(for classDecl: ClassDeclSyntax, in context: some MacroExpansionContext) {
-  for item in classDecl.memberBlock.members {
-    guard let attribute = rexAttribute(of: item.decl) else { continue }
-    var reader = RexModelReader()
-    let wrapper = DeclSyntax("final class _RexCheck {}").cast(ClassDeclSyntax.self)
-      .with(\.memberBlock, MemberBlockSyntax(members: [item]))
-    _ = reader.module(wrapper, nameArgument: nil)
-    for issue in reader.issues {
-      guard case .javaScriptOnlyType(_, let name) = issue else { continue }
-      let replacement = attribute.with(\.attributeName, TypeSyntax(IdentifierTypeSyntax(name: .identifier("JS"))))
-      context.diagnose(
-        Diagnostic(
-          node: attribute,
-          message: RexDiagnostic(
-            "'\(name)' exists only in JavaScript, so Rust can't call this member. Mark it @JS to keep it JavaScript only",
-            id: "rex-javascript-only-member"
-          ),
-          fixIts: [
-            FixIt(
-              message: RexFixIt("Mark it @JS", id: "rex-use-js"),
-              changes: [.replace(oldNode: Syntax(attribute), newNode: Syntax(replacement))]
-            )
-          ]
-        )
-      )
-    }
-  }
-}
-
-func rexMembers(
-  of classDecl: ClassDeclSyntax,
-  node: AttributeSyntax,
-  forExpo: Bool,
-  in context: some MacroExpansionContext
-) -> [DeclSyntax] {
-  let subclassesModule = inheritedModuleType(of: classDecl) != nil
-  var reader = RexModelReader()
-  let model = reader.module(classDecl, nameArgument: stringArgument(of: node))
-  // A JavaScript-only type gets its own diagnostic with a Fix-It (below); report the rest. With Expo, Expo's own
-  // `@JS` expansion already reports a value-returning closure that doesn't throw.
-  diagnose(
-    reader.issues.filter {
-      switch $0 {
-      case .javaScriptOnlyType: return false
-      case .closureMustThrow: return !forExpo
-      default: return true
-      }
-    },
-    in: context
-  )
-  javaScriptOnlyFixIts(for: classDecl, in: context)
-
-  let className = classDecl.name.trimmedDescription
-  var emitted: [DeclSyntax] = []
-  emitted.append("nonisolated public static let _rexName = \(literal: model.name)")
-  emitted.append("nonisolated public let _rexEvents = RexEventDispatcher(module: \(literal: model.name))")
-  if subclassesModule {
-    // A subclass of `Module` keeps `BaseModule`'s `init(appContext:)`, `appContext` and `_eventDispatcher`. Rex creates
-    // it with `init(_detached:)`, which it inherits unless it declares a designated initializer of its own.
-    if declaresDesignatedInit(classDecl) {
-      emitted.append("nonisolated public override init(_detached: Void) { super.init(_detached: ()) }")
-    }
-    emitted.append("nonisolated public static func _rexCreate() -> any RexModule { \(raw: className)(_detached: ()) }")
-    emitted.append("public typealias _RexExpoModule = \(raw: className)")
-    // `@Event` sends through `BaseModule`'s dispatcher, which gives each event to Rex too (`_forward`).
-    let cases = model.events.map { event -> String in
-      if let payload = event.payloadType {
-        return "case \(stringLiteral(event.name)): _rexForwardEvent(module._rexEvents, event, payload, as: (\(payload)).self)"
-      }
-      return "case \(stringLiteral(event.name)): _rexForwardEvent(module._rexEvents, event)"
-    }
-    let body = cases.isEmpty
-      ? "_ = (module, event, payload)"
-      : "switch event {\n\(cases.joined(separator: "\n"))\ndefault: break\n}"
-    emitted.append(
-      """
-      nonisolated public func _rexConnect() {
-        _rexConnectExpoEvents { module, event, payload in
-          \(raw: body)
-        }
-      }
-      """
-    )
-  } else {
-    // `@Event` sends through `self._eventDispatcher`, which reaches Rust and JavaScript here.
-    emitted.append("nonisolated public var _eventDispatcher: RexEventDispatcher { _rexEvents }")
-    if !declaresInit(classDecl) {
-      emitted.append("nonisolated public required init() {}")
-    }
-    emitted.append("nonisolated public static func _rexCreate() -> any RexModule { \(raw: className)() }")
-  }
-  if forExpo && !subclassesModule {
-    emitted.append(
-      """
-      nonisolated public func _rexAttach(appContext: AppContext?) {
-        self.appContext = appContext
-      }
-      """
-    )
-    emitted.append("public typealias _RexExpoModule = RexExpoModule<\(raw: className)>")
-  }
-  let entries = model.members.map { thunk(for: $0, className: className) }
-  let entriesList = entries.isEmpty ? "[]" : "[\n\(entries.joined(separator: ",\n"))\n]"
-  emitted.append(
-    """
-    nonisolated public static let _rexVTable = RexVTable(
-      signature: \(literal: model.signature),
-      layouts: \(raw: layoutsList(of: model)),
-      instance: { _rexInstancePointer(\(raw: className).self) },
-      entries: \(raw: entriesList)
-    )
-    """
-  )
-  return emitted
-}
-
-/// The layouts of the records and enums that the members and events use, which RexCore adds to the signature.
-private func layoutsList(of model: RexModuleModel) -> String {
-  var types: [String] = []
-  for member in model.members {
-    // A closure parameter contributes the types of its own parameters and result.
-    let parameterTypes = member.parameters.flatMap { parameter in
-      parameter.closure.map { $0.parameters + [$0.returnType].compactMap { $0 } } ?? [parameter.type]
-    }
-    for type in parameterTypes + [member.returnType].compactMap({ $0 }) where !types.contains(type) {
-      types.append(type)
-    }
-  }
-  for type in model.events.compactMap(\.payloadType) where !types.contains(type) {
-    types.append(type)
-  }
-  return "[" + types.map { "_rexLayoutOf((\($0)).self)" }.joined(separator: ", ") + "]"
-}
-
-/// Whether the class declares a designated initializer, so it doesn't inherit `BaseModule`'s.
-private func declaresDesignatedInit(_ classDecl: ClassDeclSyntax) -> Bool {
-  classDecl.memberBlock.members.contains { item in
-    guard let initDecl = item.decl.as(InitializerDeclSyntax.self) else { return false }
-    return !initDecl.modifiers.contains { $0.name.tokenKind == .keyword(.convenience) }
-  }
-}
-
-private func stringLiteral(_ text: String) -> String {
-  StringLiteralExprSyntax(content: text).description
-}
-
-private func declaresInit(_ classDecl: ClassDeclSyntax) -> Bool {
-  classDecl.memberBlock.members.contains { item in
-    guard let initDecl = item.decl.as(InitializerDeclSyntax.self) else { return false }
-    return initDecl.signature.parameterClause.parameters.isEmpty
-  }
-}
-
-/// The types a Rust closure takes and returns as one 64-bit slot (`RexSlot`).
-private let slotTypes: Set<String> = ["Bool", "Int32", "Int", "Int64", "Float", "Double", "Swift.Bool", "Swift.Int32",
-  "Swift.Int", "Swift.Int64", "Swift.Float", "Swift.Double"]
-
-private func isSlotType(_ type: String) -> Bool {
-  slotTypes.contains(String(type.filter { !$0.isWhitespace }))
-}
-
-/// The statements that decode argument `index` from `reader` into `a<index>`: the value, or for a closure parameter
-/// the Rust closure and the Swift closure that calls it inline on the calling thread.
-func decodeStatements(for parameter: RexParameterModel, index: Int) -> (declaration: String, assignment: String) {
-  guard let closure = parameter.closure else {
-    return ("let a\(index): \(parameter.type)", "a\(index) = \(decodeExpression(parameter.type))")
-  }
-  let names = closure.parameters.indices.map { "p\($0)" }
-  let header = names.isEmpty ? "{ @Sendable in" : "{ @Sendable \(names.joined(separator: ", ")) in"
-  let arguments = names.joined(separator: ", ")
-  // A sync closure of primitives only calls Rust with its values in 64-bit slots: nothing encoded or allocated.
-  let primitive = !closure.isAsync && closure.parameters.allSatisfy(isSlotType)
-    && (closure.returnType.map(isSlotType) ?? true)
-  let invoke = closure.isAsync
-    ? "await f\(index).callAsync(\(arguments))"
-    : "f\(index).\(primitive ? "callSlots" : "call")(\(arguments))"
-  let call = "try \(invoke)"
-  let body: String
-  switch (closure.returnType, closure.isThrowing) {
-  // A platform object Rust returns is read through its box (`_RexRef`), which adopts it and checks its class.
-  case (.some(let type), _) where sharedRefType(of: type) != nil:
-    let shared = sharedRefType(of: type)!
-    body = "return (\(call) as \(shared.optional ? "_RexOptionalRef" : "_RexRef")<\(shared.element)>).value"
-  case (.some, _): body = "return \(call)"
-  case (nil, true): body = "let _: RexVoid = \(call)"
-  // A closure that can't throw ignores a failure of the Rust closure.
-  case (nil, false): body = "let _: RexVoid? = try? \(invoke)"
-  }
-  return (
-    "let a\(index): \(closure.swiftType)",
-    "let f\(index) = try RexRustFunction(rexFrom: &reader)\na\(index) = \(header)\n\(body)\n}"
-  )
-}
-
-
-/// The `@convention(c)` thunk of a member, as a raw pointer for the vtable.
-func thunk(for member: RexMemberModel, className: String) -> String {
-  let selfExpression = "_rexSelf(s, as: \(className).self)"
-  func makeCall(on receiver: String) -> String {
-    switch member.kind {
-    case .getter:
-      return "\(receiver).\(member.swiftName)"
-    case .function:
-      let arguments = member.parameters.enumerated().map { index, parameter in
-      let label = parameter.label.map { "\($0): " } ?? ""
-      return member.abi == .direct ? "\(label)a\(index)" : "\(label)a\(index)"
-    }.joined(separator: ", ")
-      return "\(receiver).\(member.swiftName)(\(arguments))"
-    }
-  }
-  let mainSync = member.isolation == "MainActor" && !member.isAsync
-  // A sync `@MainActor` member runs in place on the main thread and fails elsewhere (`_rexOnMain`). Its captures
-  // cross into the main-actor closure in a `_RexUnchecked` box: `_rexOnMain` runs the closure at once, on this thread.
-  let captured = (["module"] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", ")
-  let call = mainSync
-    ? "_rexOnMain(\(stringLiteral(className + "." + member.name))) { let (\(captured)) = _rexCaptured.value; return \(member.isThrowing ? "try " : "")\(makeCall(on: "module")) }"
-    : makeCall(on: selfExpression)
-  let tryPrefix = member.isThrowing || mainSync ? "try " : ""
-
-  switch member.abi {
-  case .direct:
-    let parameterTypes = member.parameters.map(\.type)
-    let cParameters = (["UnsafeRawPointer"] + parameterTypes).joined(separator: ", ")
-    let closureParameters = (["s"] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", ")
-    let returnType = member.returnType ?? "Void"
-    return """
-      unsafeBitCast(
-        { (\(closureParameters)) in \(call) } as @convention(c) (\(cParameters)) -> \(returnType),
-        to: UnsafeRawPointer.self
-      )
-      """
-  case .buffer:
-    let decodes = member.parameters.enumerated().map { index, parameter in
-      guard parameter.closure != nil else { return "let a\(index): \(parameter.type) = \(decodeExpression(parameter.type))" }
-      let statements = decodeStatements(for: parameter, index: index)
-      return "\(statements.declaration)\n\(statements.assignment)"
-    } + (mainSync ? ["let _rexCaptured = _RexUnchecked((\(([selfExpression] + member.parameters.indices.map { "a\($0)" }).joined(separator: ", "))))"] : [])
-    let body: String
-    if member.returnType == nil {
-      body = (decodes + ["\(tryPrefix)\(call)", "return RexVoid()"]).joined(separator: "\n")
-    } else {
-      body = (decodes + ["return \(tryPrefix)\(call)"]).joined(separator: "\n")
-    }
-    return """
-      unsafeBitCast(
-        { (s, args, count, out) in
-          _rexCall(out) {
-            var reader = RexReader(args, count)
-            \(body)
-          }
-        } as @convention(c) (UnsafeRawPointer, UnsafeRawPointer?, Int, UnsafeMutablePointer<rex_buf>) -> Int32,
-        to: UnsafeRawPointer.self
-      )
-      """
-  case .async:
-    let decodes = member.parameters.enumerated().map { index, parameter in
-      decodeStatements(for: parameter, index: index).declaration
-    }
-    let moduleCall = makeCall(on: "module")
-    // A member isolated to a global actor (`@MainActor`) is awaited from the task, which hops to the actor.
-    // A platform object leaves the task in a `_RexUnchecked` box too; Rust adopts the retain it gives on completion.
-    let boxesResult = member.returnType.map { sharedRefType(of: $0) != nil } ?? false
-    let result = member.returnType == nil
-      ? "\(tryPrefix)await \(moduleCall)\nreturn RexVoid()"
-      : boxesResult
-        ? "return _RexUnchecked(\(tryPrefix)await \(moduleCall))"
-        : "return \(tryPrefix)await \(moduleCall)"
-    let declarations = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).declaration }
-    let assignments = member.parameters.enumerated().map { index, parameter in decodeStatements(for: parameter, index: index).assignment }
-    // A platform object crosses into the task in a `_RexUnchecked` box: Expo's `SharedRef` isn't `Sendable`, and the
-    // task is the only holder of this reference.
-    let boxed = member.parameters.indices.filter { sharedRefType(of: member.parameters[$0].type) != nil }
-    let boxes = boxed.map { "let a\($0)Box = _RexUnchecked(a\($0))" }
-    let unboxes = boxed.map { "let a\($0) = a\($0)Box.value" }
-    let decodeBlock = decodes.isEmpty
-      ? ""
-      : """
-        \(declarations.joined(separator: "\n"))
-        do {
-          var reader = RexReader(args, count)
-          \(assignments.joined(separator: "\n"))
-        } catch {
-          return _rexFailDecoding(error, context: context, complete: complete)
-        }\(boxes.map { "\n\($0)" }.joined())
-        """
-    return """
-      unsafeBitCast(
-        { (s, args, count, context, complete) in
-          let module = \(selfExpression)
-          \(decodeBlock)
-          return \(member.isolation == "MainActor" ? "_rexStartAsyncOnMain" : "_rexStartAsync")(context: context, complete: complete) {\(member.isolation == "MainActor" ? " @MainActor in" : "")
-            \((unboxes + [result]).joined(separator: "\n"))
-          }
-        } as @convention(c) (UnsafeRawPointer, UnsafeRawPointer?, Int, UnsafeMutableRawPointer?, rex_complete_fn) -> UnsafeMutableRawPointer?,
-        to: UnsafeRawPointer.self
-      )
-      """
-  }
-}
-
-// MARK: - Module subclasses
-
-/// The inherited `Module` (`BaseModule`) type of a class, if any.
-func inheritedModuleType(of classDecl: ClassDeclSyntax) -> InheritedTypeSyntax? {
-  classDecl.inheritanceClause?.inheritedTypes.first {
-    ["Module", "BaseModule", "ExpoModulesCore.Module", "ExpoModulesCore.BaseModule"].contains($0.type.trimmedDescription)
   }
 }

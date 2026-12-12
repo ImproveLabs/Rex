@@ -469,7 +469,7 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
             }
         }
     }
-    let mut out = format!("// {}\nimport Foundation\nimport RexCore\n\n", krate.header(module));
+    let mut out = format!("// {}\nimport Foundation\nimport RexCore\n#if REX_NODE\nimport RexNodeAPI\n#endif\n\n", krate.header(module));
     out.push_str(&swift_doc(module.doc.as_deref(), ""));
     writeln!(out, "@RexSpec(\n  name: \"{}\",", module.js_name).unwrap();
     if let Some(class) = &module.swift {
@@ -489,7 +489,9 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
         out.truncate(out.len() - 1);
         out.push_str(",\n  rustOnlyModule: true\n");
     }
-    writeln!(out, ")\npublic protocol {}Spec: RexModuleSpec {{", module.name).unwrap();
+    // `nonisolated`: under `-default-isolation MainActor` the protocol, and every class implementing it, would be
+    // main-actor-isolated (REX.md, Appendix A).
+    writeln!(out, ")\nnonisolated public protocol {}Spec: RexModuleSpec {{", module.name).unwrap();
     out.push_str(&requirements);
     out.push_str("}\n");
     out

@@ -1,0 +1,16 @@
+[package]
+name = "rex-node-fixture"
+version = "0.1.0"
+description = "The declarations of the Node host's test modules (fixture/Sources/RexNodeFixture)"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Declarations only: `rex-codegen generate` writes their Swift Specs and types into the Swift target.
+[workspace]
+
+[dependencies]
+rex = { path = "../../../../rust/rex" }
+
+[package.metadata.rex]
+swift-dir = "../Sources/RexNodeFixture/Rex"

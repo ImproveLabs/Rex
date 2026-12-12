@@ -5,7 +5,8 @@
 // configuration that Expo's check-compile uses. Then runs the Rust end-to-end tests against that build, including
 // `tests/expo_host.rs`, where JavaScript (Expo's module lifecycle) and Rust use one instance in one process.
 //
-// Usage: node scripts/check-expo.mjs [build-directory]
+// Usage: node scripts/check-expo.mjs [--swift-only] [build-directory]
+// `--swift-only` builds the Swift of every configuration and leaves out the Rust tests.
 import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +16,8 @@ import url from 'node:url';
 const rexApple = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const expo = path.resolve(rexApple, '../apple');
 const rust = path.resolve(rexApple, '../rust');
-const buildRoot = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'rex-check-expo-')));
+const swiftOnly = process.argv.includes('--swift-only');
+const buildRoot = path.resolve(process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? fs.mkdtempSync(path.join(os.tmpdir(), 'rex-check-expo-')));
 
 const UPCOMING_FEATURES = [
   '-enable-upcoming-feature',
@@ -42,13 +44,17 @@ const swiftc = (args) => run('swiftc', ['-swift-version', '6', ...args]);
 // Both macro plugins, built from this checkout: Expo's (for @ExpoModule, @JS, @Record…) and Rex's.
 run('swift', ['build', '--product', 'ExpoModulesMacrosTool'], { cwd: expo });
 run('swift', ['build', '--target', 'RexCore'], { cwd: rexApple }); // builds the RexMacros plugin
-run('swift', ['build', '--product', 'rex-apple-scan'], { cwd: rexApple });
-const fixtureSources = fs
-  .readdirSync(path.join(rexApple, 'Sources/RexAppleFixture'))
-  .filter((file) => file.endsWith('.swift'))
-  .map((file) => path.join(rexApple, 'Sources/RexAppleFixture', file))
-  // A `Module` subclass, which exists only with expo-modules-core.
-  .concat([path.join(rexApple, 'scripts/check-expo/fixture/Counter.swift')]);
+// The fixture's Swift sources with the generated Specs in their subdirectories, and the `Module` subclass, which
+// exists only with expo-modules-core, with its Spec.
+const swiftFiles = (directory) =>
+  fs
+    .readdirSync(directory, { recursive: true })
+    .filter((file) => file.endsWith('.swift'))
+    .map((file) => path.join(directory, file));
+const fixtureSources = [
+  ...swiftFiles(path.join(rexApple, 'Sources/RexAppleFixture')),
+  ...swiftFiles(path.join(rexApple, 'scripts/check-expo/fixture')),
+];
 // The modules of the fixture as Expo's autolinking finds them: `scan-packages` (Expo's scanner, which reports a
 // `@RexModule` class as its adapter, `Class._RexExpoModule`), from which it generates `ExpoModulesProvider.swift`.
 const scan = (directory) =>
@@ -155,7 +161,6 @@ public protocol _SharedInstanceModule: AnyModule {
     "  weak var emitter: (any EventEmitter)?\n",
     `  weak var emitter: (any EventEmitter)?
 
-  public var _forward: (@Sendable (_ event: String, _ payload: UnsafeRawPointer) -> Void)?
   public var _listening: (@Sendable (_ event: String, _ isListening: Bool) -> Bool)?
   /// What the real core's module native state runs (\`runListeningHooks\`); the stand-in host sets it while it binds the module.
   public var _boundHooks: ((_ event: String, _ isListening: Bool) -> Void)?
@@ -165,26 +170,12 @@ public protocol _SharedInstanceModule: AnyModule {
     hooks(event, isListening)
     return true
   }
-
-  func forward<P: ~Copyable>(_ event: String, _ payload: borrowing P) {
-    if let forward = _forward {
-      withUnsafePointer(to: payload) { forward(event, UnsafeRawPointer($0)) }
-    }
-  }
 `
   );
-  for (const [from, to] of [
-    ["    record(\"dispatch:\\(event)\")\n", "    forward(event, ())\n    record(\"dispatch:\\(event)\")\n"],
-    ["    record(\"dispatch:\\(event):\\(payload)\")\n", "    forward(event, payload)\n    record(\"dispatch:\\(event):\\(payload)\")\n"],
-    ["    record(\"dispatchInline:\\(event)\")\n  }\n\n  public func _dispatchInline<Payload: JavaScriptEncodable", "    forward(event, ())\n    record(\"dispatchInline:\\(event)\")\n  }\n\n  public func _dispatchInline<Payload: JavaScriptEncodable"],
-  ]) {
-    while (core.includes(from)) core = core.replace(from, to.replace("record(", "record\u0000("));
-    core = core.replaceAll("record\u0000(", "record(");
-  }
   // `CodedError` and `Exception`, which RexCore copies for builds without Expo (the same declarations).
   const withoutExpo = fs.readFileSync(path.join(rexApple, 'Sources/RexCore/RexWithoutExpo.swift'), 'utf8');
   const start = withoutExpo.indexOf("/// Expo's `CodedError`");
-  const end = withoutExpo.indexOf('public enum EventOptions');
+  const end = withoutExpo.lastIndexOf('#endif');
   core += '\n' + withoutExpo.slice(start, end);
   core += fs.readFileSync(path.join(rexApple, 'scripts/check-expo/StandInAdditions.swift'), 'utf8');
   return core;
@@ -242,7 +233,7 @@ for (const configuration of CONFIGURATIONS) {
     '-lRexCore',
     ...fixtureSources,
   ]);
-  console.log(`${configuration.name}: built the fixture module (@RexModule + @Rex + @JS) with warnings as errors`);
+  console.log(`${configuration.name}: built the fixture module (@RexSpec + @RexModule + @JS) with warnings as errors`);
 
   // The test library: the stand-in Expo host that `tests/expo_host.rs` drives. It plays the part of
   // expo-modules-core, so it builds as the core does.
@@ -272,6 +263,7 @@ for (const configuration of CONFIGURATIONS) {
   ]);
   fs.copyFileSync(path.join(linked, 'libRexAppleFixture.dylib'), path.join(linked, 'libRexAppleFixtureAll.dylib'));
 
+  if (swiftOnly) continue;
   // One stream, so each `Running` line (stderr) precedes its results (stdout).
   const output = run('sh', ['-c', `cargo test -p rex-apple-fixture --target-dir '${path.join(directory, 'target')}' 2>&1`], {
     cwd: rust,
@@ -287,68 +279,6 @@ for (const configuration of CONFIGURATIONS) {
   console.log(
     `${configuration.name}: Rust tests against the Expo build: ` +
       results.map((m) => `${m[1]} ${m[3]} passed ${m[4]} failed`).join(', ')
-  );
-}
-// The superset check: Expo's own compile fixtures (`scripts/check-compile`) with every `@ExpoModule` written as
-// `@RexModule`, built and run (`main.swift` checks the metadata, decoration and events at run time) in each
-// configuration, with no error: a `Module` subclass is a Rex module too.
-const FIXTURE_FILES = ['Props.swift', 'Views.swift', 'SharedObjects.swift', 'JSClasses.swift', 'Records.swift', 'Unions.swift', 'Modules.swift'];
-for (const configuration of CONFIGURATIONS) {
-  const directory = path.join(buildRoot, configuration.name);
-  const sources = path.join(directory, 'superset');
-  fs.rmSync(sources, { recursive: true, force: true });
-  fs.mkdirSync(sources);
-  let modules = 0;
-  for (const file of [...FIXTURE_FILES, 'main.swift']) {
-    let text = fs.readFileSync(path.join(expo, 'scripts/check-compile', file), 'utf8');
-    modules += (text.match(/^@ExpoModule(?![A-Za-z0-9_.])/gm) ?? []).length;
-    text = text.replace(/^import Core$/m, 'import ExpoModulesCore\nimport RexCore').replace(/^@ExpoModule(?![A-Za-z0-9_.])/gm, '@RexModule');
-    fs.writeFileSync(path.join(sources, file), text);
-  }
-  const build = () => {
-    const result = childProcess.spawnSync(
-      'swiftc',
-      [
-        '-swift-version',
-        '6',
-        ...configuration.flags,
-        ...plugins,
-        '-I',
-        directory,
-        '-L',
-        directory,
-        '-lExpoModulesCore',
-        '-lRexCore',
-        '-Xcc',
-        `-fmodule-map-file=${path.join(directory, 'module.modulemap')}`,
-        '-Xlinker',
-        '-rpath',
-        '-Xlinker',
-        directory,
-        '-module-name',
-        'Checks',
-        '-o',
-        path.join(sources, 'check'),
-        ...[...FIXTURE_FILES, 'main.swift'].map((file) => path.join(sources, file)),
-      ],
-      { encoding: 'utf8' }
-    );
-    const output = `${result.stdout}${result.stderr}`;
-    const errors = [...output.matchAll(/^(\S+?):(\d+):\d+: error: (.*)$/gm)].map((m) => ({ file: m[1], line: Number(m[2]), message: m[3] }));
-    return { status: result.status, output, errors };
-  };
-  const result = build();
-  fs.writeFileSync(path.join(sources, 'swiftc.log'), result.output);
-  if (result.status !== 0) {
-    throw new Error(`The check-compile fixtures with @RexModule don't build:\n${result.output}`);
-  }
-  const run = childProcess.spawnSync(path.join(sources, 'check'), { encoding: 'utf8' });
-  if (run.status !== 0) {
-    throw new Error(`main.swift failed with @RexModule:\n${run.stdout}${run.stderr}`);
-  }
-  console.log(
-    `${configuration.name}: check-compile fixtures: ${modules} of ${modules} modules built as @RexModule ` +
-      `and main.swift passed (${run.stdout.trim()})`
   );
 }
 console.log('All Expo-variant checks passed');

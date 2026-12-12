@@ -10,8 +10,9 @@ publish = false
 [dependencies]
 rex = { path = "../rex" }
 
-[build-dependencies]
-rex-codegen = { path = "../rex-codegen" }
+[package.metadata.rex]
+# The Swift Spec lands in the Swift target that implements it (the end-to-end fixture).
+swift-dir = "../../rex-apple/Sources/RexAppleFixture/rex-counter"
 
 [features]
 # The Android backend on an Apple host, for android/rex-test's desktop JVM.

@@ -4,36 +4,10 @@ import RexCore
 import RexNodeAPI
 #endif
 
-@RexRecord
-nonisolated public struct Point {
-  var x: Double = 0
-  var y: Double = 0
-}
-
-/// A union of every kind of case: a tag, one value (unlabeled and labeled), and two labeled values that cross as the
-/// fields of a record named after the case (`Segment`).
-@RexUnion
-nonisolated public enum Shape {
-  case empty
-  case circle(radius: Double)
-  case dot(Point)
-  case segment(from: Point, to: Point)
-  case polygon([Point])
-  case nested(Length)
-}
-
-/// A union whose every case carries one value: with expo-modules-core it is also Expo's `@Union`, so JavaScript can
-/// pass it.
-@RexUnion
-nonisolated public enum Length {
-  case points(Double)
-  case named(String)
-}
-
 /// Rust passes and gets unions in every position: argument, result, array, optional, closure, event and async result.
 @RexModule
-public final class Shapes {
-  @Rex func describe(_ shape: Shape) -> String {
+public final class Shapes: ShapesSpec {
+  public func describe(shape: Shape) -> String {
     switch shape {
     case .empty: "empty"
     case .circle(let radius): "circle \(radius)"
@@ -45,29 +19,27 @@ public final class Shapes {
     }
   }
 
-  @Rex func roundTrip(_ shape: Shape) -> Shape {
+  public func roundTrip(shape: Shape) -> Shape {
     shape
   }
 
-  @Rex func all(_ shapes: [Shape]) -> [Shape] {
+  public func all(shapes: [Shape]) -> [Shape] {
     shapes
   }
 
-  @Rex func first(of shapes: [Shape]) -> Shape? {
+  public func first(shapes: [Shape]) -> Shape? {
     shapes.first
   }
 
-  @Rex func transform(_ shape: Shape, with change: (Shape) throws -> Shape) throws -> Shape {
+  public func transform(shape: Shape, change: @escaping @Sendable (Shape) throws -> Shape) throws -> Shape {
     try change(shape)
   }
 
-  @Rex func later(_ shape: Shape) async -> Shape {
+  public func later(shape: Shape) async -> Shape {
     shape
   }
 
-  @Rex func announce(_ shape: Shape) {
+  public func announce(shape: Shape) {
     drawn(shape)
   }
-
-  @Event var drawn: (Shape) -> Void
 }

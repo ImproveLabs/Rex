@@ -184,7 +184,7 @@ out. `Tick` is generated too (`Types.kt`, an `@Record` data class), as it is tod
 
 /// A counter the platform keeps.
 @RexSpec(name: "Counter", implementation: Counter.self, events: ["ticked"])
-public protocol CounterSpec: RexModuleSpec {
+nonisolated public protocol CounterSpec: RexModuleSpec {
   /// Adds two numbers.
   func add(a: Int32, b: Int32) throws -> Int32
 
@@ -887,7 +887,7 @@ abstract class CounterSpec : Module() {
   observed: ["changed"],
   rustOnly: ["apply"]
 )
-public protocol CounterSpec: RexModuleSpec {
+nonisolated public protocol CounterSpec: RexModuleSpec {
   func add(a: Int32, b: Int32) throws -> Int32
   func apply(change: Change) throws
   func settle(delayMs: Int) async throws -> Int

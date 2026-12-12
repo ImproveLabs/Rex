@@ -28,7 +28,31 @@ impl rex::Encode for Change {
                 out.put_i32(4);
                 rex::Encode::encode(value, out);
             }
-            Change::Closed => out.put_i32(5),
+            Change::Suspended(value) => {
+                out.put_i32(5);
+                rex::Encode::encode(value, out);
+            }
+            Change::Forget(value) => {
+                out.put_i32(6);
+                rex::Encode::encode(value, out);
+            }
+            Change::Paused { reason } => {
+                out.put_i32(7);
+                rex::Encode::encode(reason, out);
+            }
+            Change::Resumed { reason } => {
+                out.put_i32(8);
+                rex::Encode::encode(reason, out);
+            }
+            Change::Answered(value) => {
+                out.put_i32(9);
+                rex::Encode::encode(value, out);
+            }
+            Change::Asked(value) => {
+                out.put_i32(10);
+                rex::Encode::encode(value, out);
+            }
+            Change::Closed => out.put_i32(11),
         }
     }
 }
@@ -41,8 +65,76 @@ impl rex::Decode for Change {
             2 => Ok(Change::Placed { at: rex::Decode::decode(input)? }),
             3 => Ok(Change::Count(rex::Decode::decode(input)?)),
             4 => Ok(Change::Total(rex::Decode::decode(input)?)),
-            5 => Ok(Change::Closed),
+            5 => Ok(Change::Suspended(rex::Decode::decode(input)?)),
+            6 => Ok(Change::Forget(rex::Decode::decode(input)?)),
+            7 => Ok(Change::Paused { reason: rex::Decode::decode(input)? }),
+            8 => Ok(Change::Resumed { reason: rex::Decode::decode(input)? }),
+            9 => Ok(Change::Answered(rex::Decode::decode(input)?)),
+            10 => Ok(Change::Asked(rex::Decode::decode(input)?)),
+            11 => Ok(Change::Closed),
             other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Change case"))),
         }
+    }
+}
+
+impl rex::Encode for WindowId {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.value, out);
+    }
+}
+
+impl rex::Decode for WindowId {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(WindowId {
+            value: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+impl rex::Encode for Consent {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Consent::Granted => out.put_i32(0),
+            Consent::Denied { reason, retry } => {
+                out.put_i32(1);
+                rex::Encode::encode(reason, out);
+                rex::Encode::encode(retry, out);
+            }
+            Consent::Later(value) => {
+                out.put_i32(2);
+                rex::Encode::encode(value, out);
+            }
+        }
+    }
+}
+
+impl rex::Decode for Consent {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match <i32 as rex::Decode>::decode(input)? {
+            0 => Ok(Consent::Granted),
+            1 => Ok(Consent::Denied { reason: rex::Decode::decode(input)?, retry: rex::Decode::decode(input)? }),
+            2 => Ok(Consent::Later(rex::Decode::decode(input)?)),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Consent case"))),
+        }
+    }
+}
+
+impl rex::Encode for Prompt {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.question, out);
+        rex::Encode::encode(&self.consent, out);
+        rex::Encode::encode(&self.previous, out);
+        rex::Encode::encode(&self.history, out);
+    }
+}
+
+impl rex::Decode for Prompt {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Prompt {
+            question: rex::Decode::decode(input)?,
+            consent: rex::Decode::decode(input)?,
+            previous: rex::Decode::decode(input)?,
+            history: rex::Decode::decode(input)?,
+        })
     }
 }

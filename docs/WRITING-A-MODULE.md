@@ -168,6 +168,11 @@ Notes:
 - With expo-modules-core, a `@RexUnion` whose every case carries one value is also Expo's `@Union`, so JavaScript
   can pass it. JavaScript can't pass any other `@RexUnion` yet (`ERR_REX_NOT_IN_JAVASCRIPT`), nor can Bun and Node
   (`ERR_REX_NOT_ON_NODE`); Rust can.
+- A union's case may hold another union (`case answered(Consent)`, Kotlin `value class Answered(val value:
+  Consent)`), and a record's field may be a union, optional or in a list, on every backend. Rust's enum holds the
+  inner enum (`Change::Answered(Consent::Later(5))`). On Android the outer union must then be a `@RexUnion`:
+  JavaScript can't pick a case inside a case, so an `@Union` holding another union is a compile error that says so.
+  A record holding a union may be in either.
 - On Android, `@Union` follows JavaScript's rules: every case must be one JavaScript can pick (no case an earlier
   one takes every value of) and no case's single value may be nullable. A union only Kotlin and Rust pass is
   `@RexUnion` (`dev.improve.rex.RexUnion`) instead: the same sealed interface, codec and case order, without those
@@ -742,8 +747,9 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
   value class, or an `@Record` class named after the case). Kotlin has no unsigned integers, `rex::Url` or
   `rex::Date` that cross, so those are errors naming the field. A union JavaScript can't tell the cases of apart
   (a case whose single value is optional, or one an earlier case takes every value of: two cases carrying the same
-  fields, two carrying an `i32`, a `String` before a tag) is a `@RexUnion` instead, with a comment saying why: the
-  members and events that use it must then be `@RustOnly` (section 4). Compile the module, then generate its
+  fields, two carrying an `i32` or the same record, a `String` before a tag, a case holding another union) is a
+  `@RexUnion` instead, with a comment saying why and what to do. The comment is not an error: the members and events
+  that use the union must be `@RustOnly` (section 4), or the cases changed so that JavaScript tells them apart. Compile the module, then generate its
   bindings with `--rust-types`: the check above runs against the Kotlin manifest too. Doc comments (`///`) on the
   declarations, their fields and their cases become KDoc on the Kotlin (a single value's doc as `@property`) and `///`
   comments on the Swift (a union case's values as `- name: doc` lines under the case's).

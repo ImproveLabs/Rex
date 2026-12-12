@@ -60,3 +60,43 @@ fn a_union_that_holds_itself_is_named_inside_itself() {
         "Json(Null:tag|Number:f64|Items:[Json]|Fields:{string:Json})"
     );
 }
+
+#[test]
+fn a_union_inside_a_union_or_a_record_is_written_out_in_the_canonical_form_and_the_codec() {
+    use rex_codegen::model::{Field, Manifest, Platform, Record, Ty, Union};
+    let consent =
+        Union { name: "Consent".into(), members: vec![("granted".into(), None), ("later".into(), Some(Ty::I32))] };
+    let change = Union {
+        name: "Change".into(),
+        members: vec![
+            ("answered".into(), Some(Ty::Union("Consent".into()))),
+            ("asked".into(), Some(Ty::Record("Prompt".into()))),
+            ("closed".into(), None),
+        ],
+    };
+    let prompt = Record {
+        name: "Prompt".into(),
+        file: None,
+        fields: vec![
+            Field { name: "consent".into(), ty: Ty::Union("Consent".into()), optional_on_wire: false },
+            Field {
+                name: "previous".into(),
+                ty: Ty::Optional(Box::new(Ty::Union("Consent".into()))),
+                optional_on_wire: false,
+            },
+        ],
+    };
+    let manifest = Manifest {
+        platform: Platform::Android,
+        modules: vec![],
+        records: vec![prompt],
+        enums: vec![],
+        unions: vec![consent, change],
+    };
+    // The inner union is written out in full wherever it appears, so a change to it is a change to each type
+    // holding it.
+    assert_eq!(
+        rex_codegen::canonical(&Ty::Union("Change".into()), &manifest),
+        "Change(Answered:Consent(Granted:tag|Later:i32)|Asked:Prompt{consent:Consent(Granted:tag|Later:i32),previous:Consent(Granted:tag|Later:i32)?}|Closed:tag)"
+    );
+}

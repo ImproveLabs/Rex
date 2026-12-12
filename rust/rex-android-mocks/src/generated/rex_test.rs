@@ -48,6 +48,29 @@ impl rex::Decode for Blob {
     }
 }
 
+/// Kotlin record `rex.test.Consent.Denied`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Denied {
+    pub reason: String,
+    pub retry: bool,
+}
+
+impl rex::Encode for Denied {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.reason, out);
+        rex::Encode::encode(&self.retry, out);
+    }
+}
+
+impl rex::Decode for Denied {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Denied {
+            reason: rex::Decode::decode(input)?,
+            retry: rex::Decode::decode(input)?,
+        })
+    }
+}
+
 /// Kotlin record `rex.test.KeyEvent`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct KeyEvent {
@@ -140,6 +163,35 @@ impl rex::Decode for Point {
     }
 }
 
+/// Kotlin record `rex.test.Prompt`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Prompt {
+    pub question: String,
+    pub consent: Consent,
+    pub previous: Option<Consent>,
+    pub history: Vec<Consent>,
+}
+
+impl rex::Encode for Prompt {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.question, out);
+        rex::Encode::encode(&self.consent, out);
+        rex::Encode::encode(&self.previous, out);
+        rex::Encode::encode(&self.history, out);
+    }
+}
+
+impl rex::Decode for Prompt {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Prompt {
+            question: rex::Decode::decode(input)?,
+            consent: rex::Decode::decode(input)?,
+            previous: rex::Decode::decode(input)?,
+            history: rex::Decode::decode(input)?,
+        })
+    }
+}
+
 /// Kotlin record `rex.test.Tick`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Tick {
@@ -162,6 +214,52 @@ impl rex::Decode for Tick {
             count: rex::Decode::decode(input)?,
             label: rex::Decode::decode(input)?,
             at: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `rex.test.Aim.Toward`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Toward {
+    pub target: Target,
+    pub previous: Option<Target>,
+    pub path: Vec<Target>,
+}
+
+impl rex::Encode for Toward {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.target, out);
+        rex::Encode::encode(&self.previous, out);
+        rex::Encode::encode(&self.path, out);
+    }
+}
+
+impl rex::Decode for Toward {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Toward {
+            target: rex::Decode::decode(input)?,
+            previous: rex::Decode::decode(input)?,
+            path: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `rex.test.WindowId`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct WindowId {
+    pub value: i32,
+}
+
+impl rex::Encode for WindowId {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.value, out);
+    }
+}
+
+impl rex::Decode for WindowId {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(WindowId {
+            value: rex::Decode::decode(input)?,
         })
     }
 }
@@ -199,6 +297,41 @@ impl rex::Decode for Mode {
     }
 }
 
+/// Union `Aim`: an i32 member index, then that member's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Aim {
+    At(Target),
+    Toward(Toward),
+    Away,
+}
+
+impl rex::Encode for Aim {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Aim::At(value) => {
+                out.put_i32(0);
+                rex::Encode::encode(value, out)
+            }
+            Aim::Toward(value) => {
+                out.put_i32(1);
+                rex::Encode::encode(value, out)
+            }
+            Aim::Away => out.put_i32(2),
+        }
+    }
+}
+
+impl rex::Decode for Aim {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match input.i32()? {
+            0 => Ok(Aim::At(rex::Decode::decode(input)?)),
+            1 => Ok(Aim::Toward(rex::Decode::decode(input)?)),
+            2 => Ok(Aim::Away),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Aim member"))),
+        }
+    }
+}
+
 /// Union `Change`: an i32 member index, then that member's value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
@@ -207,6 +340,12 @@ pub enum Change {
     Placed(Option<f64>),
     Count(i32),
     Total(i32),
+    Suspended(WindowId),
+    Forget(WindowId),
+    Paused(String),
+    Resumed(String),
+    Answered(Consent),
+    Asked(Prompt),
     Closed,
 }
 
@@ -233,7 +372,31 @@ impl rex::Encode for Change {
                 out.put_i32(4);
                 rex::Encode::encode(value, out)
             }
-            Change::Closed => out.put_i32(5),
+            Change::Suspended(value) => {
+                out.put_i32(5);
+                rex::Encode::encode(value, out)
+            }
+            Change::Forget(value) => {
+                out.put_i32(6);
+                rex::Encode::encode(value, out)
+            }
+            Change::Paused(value) => {
+                out.put_i32(7);
+                rex::Encode::encode(value, out)
+            }
+            Change::Resumed(value) => {
+                out.put_i32(8);
+                rex::Encode::encode(value, out)
+            }
+            Change::Answered(value) => {
+                out.put_i32(9);
+                rex::Encode::encode(value, out)
+            }
+            Change::Asked(value) => {
+                out.put_i32(10);
+                rex::Encode::encode(value, out)
+            }
+            Change::Closed => out.put_i32(11),
         }
     }
 }
@@ -246,8 +409,49 @@ impl rex::Decode for Change {
             2 => Ok(Change::Placed(rex::Decode::decode(input)?)),
             3 => Ok(Change::Count(rex::Decode::decode(input)?)),
             4 => Ok(Change::Total(rex::Decode::decode(input)?)),
-            5 => Ok(Change::Closed),
+            5 => Ok(Change::Suspended(rex::Decode::decode(input)?)),
+            6 => Ok(Change::Forget(rex::Decode::decode(input)?)),
+            7 => Ok(Change::Paused(rex::Decode::decode(input)?)),
+            8 => Ok(Change::Resumed(rex::Decode::decode(input)?)),
+            9 => Ok(Change::Answered(rex::Decode::decode(input)?)),
+            10 => Ok(Change::Asked(rex::Decode::decode(input)?)),
+            11 => Ok(Change::Closed),
             other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Change member"))),
+        }
+    }
+}
+
+/// Union `Consent`: an i32 member index, then that member's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Consent {
+    Granted,
+    Denied(Denied),
+    Later(i32),
+}
+
+impl rex::Encode for Consent {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Consent::Granted => out.put_i32(0),
+            Consent::Denied(value) => {
+                out.put_i32(1);
+                rex::Encode::encode(value, out)
+            }
+            Consent::Later(value) => {
+                out.put_i32(2);
+                rex::Encode::encode(value, out)
+            }
+        }
+    }
+}
+
+impl rex::Decode for Consent {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match input.i32()? {
+            0 => Ok(Consent::Granted),
+            1 => Ok(Consent::Denied(rex::Decode::decode(input)?)),
+            2 => Ok(Consent::Later(rex::Decode::decode(input)?)),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Consent member"))),
         }
     }
 }
@@ -423,6 +627,7 @@ rex::kotlin_native! {
         f_echo: rex::android::Function,
         f_relay: rex::android::Function,
         f_announce: rex::android::Function,
+        f_aim: rex::android::Function,
         f_seen: rex::android::Function,
         get_last: rex::android::Function,
         set_last: rex::android::Function,
@@ -431,17 +636,18 @@ rex::kotlin_native! {
     impl Changes {
         /// What every member was generated against: (kind, name, `shape#fingerprint`).
         pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "echo", "(b)b#560f6e7e93efdf84"),
-            (rex::android::Kind::Function, "relay", "(bf)b#332db4597e249dee"),
-            (rex::android::Kind::Function, "announce", "(b)V#f7c03cac76a8e6c1"),
+            (rex::android::Kind::Function, "echo", "(b)b#acb0f99916461e64"),
+            (rex::android::Kind::Function, "relay", "(bf)b#a433eed8907daae8"),
+            (rex::android::Kind::Function, "announce", "(b)V#e01a000f3bba43b4"),
+            (rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08"),
             (rex::android::Kind::Function, "seen", "()I#b6b685a084509a00"),
-            (rex::android::Kind::Getter, "last", "()b#62f244ec20de9862"),
-            (rex::android::Kind::Setter, "last", "(b)V#2a3f6e0098d619c8"),
+            (rex::android::Kind::Getter, "last", "()b#45ccdfed9f8f1303"),
+            (rex::android::Kind::Setter, "last", "(b)V#0c36a1795dd27c57"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
         pub const EVENTS: &'static [(&'static str, &'static str)] = &[
-            ("change", "e5c84a624596ea66"),
+            ("change", "7b4276c6c9700aa3"),
         ];
 
         /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
@@ -460,12 +666,13 @@ rex::kotlin_native! {
             let module = host.module(name)?;
             Ok(Changes {
                 inner: ChangesInner {
-                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#560f6e7e93efdf84")?,
-                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#332db4597e249dee")?,
-                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#f7c03cac76a8e6c1")?,
+                    f_echo: module.bind(rex::android::Kind::Function, "echo", "(b)b#acb0f99916461e64")?,
+                    f_relay: module.bind(rex::android::Kind::Function, "relay", "(bf)b#a433eed8907daae8")?,
+                    f_announce: module.bind(rex::android::Kind::Function, "announce", "(b)V#e01a000f3bba43b4")?,
+                    f_aim: module.bind(rex::android::Kind::Function, "aim", "(b)b#9773b8b85c25fe08")?,
                     f_seen: module.bind(rex::android::Kind::Function, "seen", "()I#b6b685a084509a00")?,
-                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#62f244ec20de9862")?,
-                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#2a3f6e0098d619c8")?,
+                    get_last: module.bind(rex::android::Kind::Getter, "last", "()b#45ccdfed9f8f1303")?,
+                    set_last: module.bind(rex::android::Kind::Setter, "last", "(b)V#0c36a1795dd27c57")?,
                     module,
                 },
             })
@@ -493,6 +700,10 @@ rex::kotlin_mock! {
         /// `announce`.
         fn announce(&self, change: &Change) -> rex::Result<()> {
             Err(rex::mock::not_mocked(Changes::NAME, "announce"))
+        }
+        /// `aim`.
+        fn aim(&self, aim: &Aim) -> rex::Result<Aim> {
+            Err(rex::mock::not_mocked(Changes::NAME, "aim"))
         }
         /// `seen`.
         fn seen(&self) -> rex::Result<i32> {
@@ -600,6 +811,17 @@ impl Changes {
         }
     }
 
+    /// `aim`.
+    pub fn aim(&self, aim: &Aim) -> rex::Result<Aim> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_aim).arg(&aim).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "aim")?;
+            return mock.aim(aim);
+        }
+    }
+
     /// `seen`.
     pub fn seen(&self) -> rex::Result<i32> {
         rex::kotlin_native! {
@@ -635,7 +857,7 @@ impl Changes {
     /// Dropping the subscription removes the handler; no call starts after that.
     pub fn on_change<F: Fn(rex::Result<Change>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
         rex::kotlin_native! {
-            return self.inner.module.subscribe::<Change, F>("change", "e5c84a624596ea66", handler);
+            return self.inner.module.subscribe::<Change, F>("change", "7b4276c6c9700aa3", handler);
         }
         rex::kotlin_mock! {
             return Ok(self.inner.event_change.subscribe(handler));

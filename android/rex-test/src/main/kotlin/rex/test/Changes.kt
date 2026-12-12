@@ -3,9 +3,10 @@ package rex.test
 
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Tag
+import io.github.expo.modules.v2.Union
 import dev.improve.rex.RexUnion
 
-// JavaScript can't pass it: Placed's single value is optional, and JavaScript's null would pick no case.
+// JavaScript can't pass it: Placed's single value is optional, and JavaScript's null would pick no case. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.
 /** What happened to a window. Its doc comments carry over into the Kotlin. */
 @RexUnion
 sealed interface Change {
@@ -34,6 +35,58 @@ sealed interface Change {
   @JvmInline
   value class Total(val value: Int) : Change
 
+  /** Two cases holding the same record, and two with the same named field: Rust and Kotlin tell them apart. */
+  @JvmInline
+  value class Suspended(val value: WindowId) : Change
+
+  @JvmInline
+  value class Forget(val value: WindowId) : Change
+
+  @JvmInline
+  value class Paused(val reason: String) : Change
+
+  @JvmInline
+  value class Resumed(val reason: String) : Change
+
+  /** A union inside a union. */
+  @JvmInline
+  value class Answered(val value: Consent) : Change
+
+  /** A union inside a record inside a union. */
+  @JvmInline
+  value class Asked(val value: Prompt) : Change
+
   @Tag("closed")
   data object Closed : Change
 }
+
+/** A window's identity, which two cases of `Change` carry. */
+@Record
+data class WindowId(
+  val value: Int,
+)
+
+/** An answer: a union that `Change` and `Prompt` hold. */
+@Union
+sealed interface Consent {
+  @Tag("granted")
+  data object Granted : Consent
+
+  @Record
+  data class Denied(
+    val reason: String,
+    val retry: Boolean,
+  ) : Consent
+
+  @JvmInline
+  value class Later(val value: Int) : Consent
+}
+
+/** A question and the answer so far: a record holding a union, optional or not. */
+@Record
+data class Prompt(
+  val question: String,
+  val consent: Consent,
+  val previous: Consent?,
+  val history: List<Consent>,
+)

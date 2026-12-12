@@ -564,7 +564,7 @@ impl RustTypes {
                     let ambiguity = self.javascript_ambiguity(cases);
                     if let Some(reason) = &ambiguity {
                         rex_union = true;
-                        writeln!(body, "// JavaScript can't pass it: {reason}.").unwrap();
+                        writeln!(body, "// JavaScript can't pass it: {reason}. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.").unwrap();
                     } else {
                         union = true;
                     }
@@ -721,6 +721,16 @@ impl RustTypes {
         };
         if let Some(case) = cases.iter().find(|c| matches!(c.values.as_slice(), [(_, Shape::Optional(_))])) {
             return Some(format!("{}'s single value is optional, and JavaScript's null would pick no case", case.name));
+        }
+        for case in cases {
+            if let [(_, Shape::Named(name))] = case.values.as_slice() {
+                if let Some(RustType::Union { .. }) = self.types.iter().find(|t| t.name() == name) {
+                    return Some(format!(
+                        "{} holds the union {name}, and JavaScript can't pick a case inside a case",
+                        case.name
+                    ));
+                }
+            }
         }
         for (at, later) in cases.iter().enumerate() {
             for earlier in &cases[..at] {

@@ -46,10 +46,10 @@ class JavaScriptAndRustTest {
   private fun HermesRuntime.text(script: String): String = evaluate("String($script)").getString()
 
   @Test
-  fun `a @RexUnion crosses Kotlin and Rust both ways, and @RustOnly members stay out of JavaScript`() {
+  fun `a @RexUnion crosses Kotlin and Rust both ways, unions inside it too, and @RustOnly members stay out of JavaScript`() {
     val report = RustKit.changes(host)
     assertFalse("FAILED" in report, report)
-    assertEquals(7, report.lines().count { it.endsWith(": ok") }, report)
+    assertEquals(22, report.lines().count { it.endsWith(": ok") }, report)
     assertTrue("last cleared: Ok(None)" in report, report)
     assertTrue("subscribe_all heard: [Count(9)]" in report, report)
     runtime().use { js ->

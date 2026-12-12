@@ -84,7 +84,16 @@ impl rex::Encode for Change {
                 rex::Encode::encode(id, out);
                 rex::Encode::encode(to, out);
             }
-            Change::Cleared => out.put_i32(3),
+            Change::Reviewed(value) => {
+                out.put_i32(3);
+                rex::Encode::encode(value, out);
+            }
+            Change::Rated { id, review } => {
+                out.put_i32(4);
+                rex::Encode::encode(id, out);
+                rex::Encode::encode(review, out);
+            }
+            Change::Cleared => out.put_i32(5),
         }
     }
 }
@@ -95,8 +104,38 @@ impl rex::Decode for Change {
             0 => Ok(Change::Added(rex::Decode::decode(input)?)),
             1 => Ok(Change::Removed { id: rex::Decode::decode(input)? }),
             2 => Ok(Change::Moved { id: rex::Decode::decode(input)?, to: rex::Decode::decode(input)? }),
-            3 => Ok(Change::Cleared),
+            3 => Ok(Change::Reviewed(rex::Decode::decode(input)?)),
+            4 => Ok(Change::Rated { id: rex::Decode::decode(input)?, review: rex::Decode::decode(input)? }),
+            5 => Ok(Change::Cleared),
             other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Change case"))),
+        }
+    }
+}
+
+impl rex::Encode for Review {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Review::Approved => out.put_i32(0),
+            Review::Rejected { reason, again } => {
+                out.put_i32(1);
+                rex::Encode::encode(reason, out);
+                rex::Encode::encode(again, out);
+            }
+            Review::Pending(value) => {
+                out.put_i32(2);
+                rex::Encode::encode(value, out);
+            }
+        }
+    }
+}
+
+impl rex::Decode for Review {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match <i32 as rex::Decode>::decode(input)? {
+            0 => Ok(Review::Approved),
+            1 => Ok(Review::Rejected { reason: rex::Decode::decode(input)?, again: rex::Decode::decode(input)? }),
+            2 => Ok(Review::Pending(rex::Decode::decode(input)?)),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Review case"))),
         }
     }
 }
@@ -107,6 +146,7 @@ impl rex::Encode for Stock {
         rex::Encode::encode(&self.by_aisle, out);
         rex::Encode::encode(&self.last_change, out);
         rex::Encode::encode(&self.weight_kg, out);
+        rex::Encode::encode(&self.reviews, out);
     }
 }
 
@@ -117,6 +157,7 @@ impl rex::Decode for Stock {
             by_aisle: rex::Decode::decode(input)?,
             last_change: rex::Decode::decode(input)?,
             weight_kg: rex::Decode::decode(input)?,
+            reviews: rex::Decode::decode(input)?,
         })
     }
 }

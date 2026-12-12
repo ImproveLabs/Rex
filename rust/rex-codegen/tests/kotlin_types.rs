@@ -118,6 +118,17 @@ fn a_union_javascript_cant_tell_apart_becomes_a_rex_union() {
         ("pub enum E { Count(i32), Total(i32) }", "Count takes every value Total would"),
         ("pub enum E { Ratio(f64), Count(i32) }", "Ratio takes every value Count would"),
         ("pub enum E { Name(String), Gone }", "Name takes every value Gone would"),
+        // Two cases holding the same record, or with the same one named field.
+        (
+            "pub struct Id { pub value: i32 }\npub enum E { Suspended(Id), Forget(Id) }",
+            "Suspended takes every value Forget would",
+        ),
+        ("pub enum E { Suspended { id: String }, Forget { id: String } }", "Suspended takes every value Forget would"),
+        // A case holding another union.
+        (
+            "pub enum C { Granted, Later(i32) }\npub enum E { Answered(C), Gone }",
+            "Answered holds the union C, and JavaScript can't pick a case inside a case",
+        ),
         (
             "pub enum E { Loose { a: Option<i32>, b: Option<i32> }, Tight { c: i32, d: i32 } }",
             "Loose takes every value Tight would",
@@ -129,11 +140,16 @@ fn a_union_javascript_cant_tell_apart_becomes_a_rex_union() {
     ] {
         let generated = kotlin(source);
         assert!(
-            generated.contains(&format!("// JavaScript can't pass it: {reason}.\n@RexUnion\nsealed interface E {{")),
+            generated.contains(&format!("// JavaScript can't pass it: {reason}. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.\n@RexUnion\nsealed interface E {{")),
             "{generated}"
         );
         assert!(generated.contains("import dev.improve.rex.RexUnion\n"), "{generated}");
-        assert!(!generated.contains("import io.github.expo.modules.v2.Union\n"), "{generated}");
+        // The union a case holds may itself be one JavaScript passes.
+        assert_eq!(
+            generated.contains("import io.github.expo.modules.v2.Union\n"),
+            source.contains("pub enum C"),
+            "{generated}"
+        );
     }
     let placed = kotlin("pub enum E { Placed { screen: Option<i32> }, Gone }");
     assert!(placed.contains("  @JvmInline\n  value class Placed(val screen: Int?) : E\n"), "{placed}");
@@ -200,7 +216,7 @@ pub enum Change {
     // A union that is a `@RexUnion` keeps its reason above the documentation.
     let rex = RustTypes::parse("/// Counts.\npub enum E { Count(i32), Total(i32) }").unwrap().kotlin("p").unwrap();
     assert!(
-        rex.contains("// JavaScript can't pass it: Count takes every value Total would.\n/** Counts. */\n@RexUnion\n"),
+        rex.contains("// JavaScript can't pass it: Count takes every value Total would. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.\n/** Counts. */\n@RexUnion\n"),
         "{rex}"
     );
 }
@@ -221,7 +237,7 @@ fn several_files_become_one_kotlin_file_with_their_docs_and_union_kinds() {
     for expected in [
         "/** A point. */\n@Record\ndata class P(\n  /** Across. */\n  val x: Double,\n)\n",
         // A union that uses another file's type is judged on it: `At(P)` takes every value `Moved` would.
-        "// JavaScript can't pass it: At takes every value Moved would.\n/** How it moved. */\n@RexUnion\nsealed interface E {\n",
+        "// JavaScript can't pass it: At takes every value Moved would. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.\n/** How it moved. */\n@RexUnion\nsealed interface E {\n",
         "  /** Placed. */\n  @JvmInline\n  value class At(val value: P) : E\n",
     ] {
         assert!(kotlin.contains(expected), "missing:\n{expected}\n---\n{kotlin}");

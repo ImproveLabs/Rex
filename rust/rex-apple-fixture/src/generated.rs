@@ -4,7 +4,7 @@
 
 // Declared in Rust: the bindings use them as they are.
 #[allow(unused_imports)]
-use crate::inventory_types::{Item, Location, Condition, Change, Stock};
+use crate::inventory_types::{Item, Location, Condition, Change, Review, Stock};
 
 rex::on_apple! {
     /// Swift record `Clipboard.swift`.
@@ -1639,7 +1639,7 @@ rex::on_apple! {
 
     impl Inventory {
         /// The Swift module's signature, which the vtable must report (the drift check).
-        pub const SIGNATURE: &'static str = "rex1;Inventory;apply(_:Change)->Stock[buffer];condition(of:Int)->Condition?[buffer];echo(_:Stock)->Stock[buffer];event changed(Change);layout enum Condition:String{new|used|needsRepair};layout record Item{id:Int,name:String,quantity:UInt32,condition:Condition,tags:[String],location:Location?,photo:Data};layout record Location{aisle:String,shelf:Int32};layout record Stock{items:[Item],byAisle:[String: [Int]],lastChange:Change?,weightKg:Double};layout union Change{added:Item|removed:Int|moved(id:Int,to:Location)|cleared}";
+        pub const SIGNATURE: &'static str = "rex1;Inventory;apply(_:Change)->Stock[buffer];condition(of:Int)->Condition?[buffer];echo(_:Stock)->Stock[buffer];event changed(Change);layout enum Condition:String{new|used|needsRepair};layout record Item{id:Int,name:String,quantity:UInt32,condition:Condition,tags:[String],location:Location?,photo:Data};layout record Location{aisle:String,shelf:Int32};layout record Stock{items:[Item],byAisle:[String: [Int]],lastChange:Change?,weightKg:Double,reviews:[Review]};layout union Change{added:Item|removed:Int|moved(id:Int,to:Location)|reviewed:Review|rated(id:Int,review:Review)|cleared};layout union Review{approved|rejected(reason:String,again:Bool)|pending:Int32}";
     }
 
     rex::apple_native! {

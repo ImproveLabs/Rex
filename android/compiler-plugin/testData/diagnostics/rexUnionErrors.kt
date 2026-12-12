@@ -41,6 +41,35 @@ sealed interface Shown<!> {
 @Record
 data class Wrapped(val moved: Moved)
 
+@Union
+sealed interface Picked {
+    @JvmInline
+    value class Index(val value: Int) : Picked
+
+    data object Unpicked : Picked
+}
+
+// Accepted: a case holding another union, an @Union or a @RexUnion. Rust names both cases.
+@RexUnion
+sealed interface Answer {
+    @JvmInline
+    value class Chosen(val value: Picked) : Answer
+
+    @JvmInline
+    value class Again(val value: Moved) : Answer
+
+    data object Skipped : Answer
+}
+
+// The same under @Union: JavaScript can't pick a case inside a case, and the message names @RexUnion.
+@Union
+sealed interface Asked {
+    @JvmInline
+    value <!UNION_UNSUPPORTED_VARIANT!>class Chosen<!>(val value: Picked) : Asked
+
+    data object Skipped : Asked
+}
+
 @RexModule
 class RexUnionChecked : Module() {
     // Rust-only: accepted.

@@ -166,6 +166,16 @@ class UnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(sessio
       if (shape.nullableValue && !union.isRexUnion(session)) {
         reporter.reportOn(declaration.source, UnionDiagnostics.UNION_VARIANT_WITH_NULLABLE_VALUE, context)
       }
+      // Rex: a `@RexUnion` case may hold another union (an `@Union` or a `@RexUnion`): Rust names both cases.
+      if (shape.nestedUnion && !union.isRexUnion(session)) {
+        reporter.reportOn(
+          declaration.source,
+          UnionDiagnostics.UNION_UNSUPPORTED_VARIANT,
+          "a class holding another @Union - make its variants variants of this union, or make this union a " +
+            "@RexUnion, which Kotlin and Rust pass and JavaScript doesn't",
+          context,
+        )
+      }
     }
   }
 }
@@ -198,9 +208,11 @@ private class VariantShape(
   /** What a value variant crosses as, type arguments included; null for an object or a record. */
   val valueType: ConeKotlinType? = null,
   val nullableValue: Boolean = false,
+  /** Holds another union, which JavaScript can't pick inside this one: only a `@RexUnion` may. */
+  val nestedUnion: Boolean = false,
   val unsupported: String? = null,
 ) {
-  val isValid: Boolean get() = unsupported == null && !nullableValue && kind != null
+  val isValid: Boolean get() = unsupported == null && !nullableValue && !nestedUnion && kind != null
 
   val name: String get() = symbol.name.asString()
 
@@ -287,10 +299,7 @@ private fun variantShapeOf(symbol: FirRegularClassSymbol, session: FirSession): 
     session.symbolProvider.getClassLikeSymbolByClassId(it) as? FirRegularClassSymbol
   }
   if (valueClass != null && valueClass.isUnion(session)) {
-    return VariantShape(
-      symbol,
-      unsupported = "a class holding another @Union - make its variants variants of this union",
-    )
+    return VariantShape(symbol, nestedUnion = true)
   }
 
   val kind = jsKindOf(valueType, valueClass, session)

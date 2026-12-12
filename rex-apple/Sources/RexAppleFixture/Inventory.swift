@@ -12,6 +12,7 @@ public final class Inventory {
   nonisolated private struct State: Sendable {
     var items: [Item] = []
     var last: Change? = nil
+    var reviews: [Review] = []
   }
 
   private let state = Mutex(State())
@@ -27,8 +28,13 @@ public final class Inventory {
         if let index = state.items.firstIndex(where: { $0.id == id }) {
           state.items[index].location = to
         }
+      case .reviewed(let review):
+        state.reviews.append(review)
+      case .rated(_, let review):
+        state.reviews.append(review)
       case .cleared:
         state.items.removeAll()
+        state.reviews.removeAll()
       }
       state.last = change
       return Self.stock(of: state)
@@ -55,6 +61,6 @@ public final class Inventory {
       }
     }
     let weight = state.items.reduce(0.0) { $0 + Double($1.quantity) * 0.5 }
-    return Stock(items: state.items, byAisle: byAisle, lastChange: state.last, weightKg: weight)
+    return Stock(items: state.items, byAisle: byAisle, lastChange: state.last, weightKg: weight, reviews: state.reviews)
   }
 }

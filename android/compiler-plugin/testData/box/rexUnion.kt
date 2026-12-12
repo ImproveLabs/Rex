@@ -5,6 +5,7 @@ package io.github.expo.modules.v2.testdata
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.Union
 import io.github.expo.modules.v2.boxsupport.rustOnlyExports
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
@@ -36,6 +37,31 @@ sealed interface Change {
     value class Total(val value: Int) : Change
 
     data object Closed : Change
+}
+
+/** A JavaScript union, which a `@RexUnion`'s case may hold. */
+@Union
+sealed interface Consent {
+    @JvmInline
+    value class Later(val value: Int) : Consent
+
+    @Record
+    data class Denied(val reason: String) : Consent
+
+    data object Granted : Consent
+}
+
+/** Rex: a `@RexUnion` case may hold another union, as may a record inside one. */
+@RexUnion
+sealed interface Reply {
+    @JvmInline
+    value class Answered(val value: Consent) : Reply
+
+    @JvmInline
+    value class Nested(val value: Change) : Reply
+
+    @Record
+    data class Asked(val question: String, val consent: Consent, val previous: Consent?) : Reply
 }
 
 /** Members and events that use one are `@RustOnly`: declared for Rust, left out of JavaScript's registry. */
@@ -75,6 +101,25 @@ fun box(): String {
     crosses(Change.Count(3), 3, 3)?.let { return "Fail: $it" }
     crosses(Change.Total(3), 4, 3)?.let { return "Fail: $it" }
     crosses(Change.Closed, 5, null)?.let { return "Fail: $it" }
+
+    // A union inside a union crosses as the outer case's index and the inner union's own value.
+    val reply = TypeDescriptor.Simple(Reply::class.java, false).anyConverter
+    for (value in listOf(
+        Reply.Answered(Consent.Later(2)),
+        Reply.Answered(Consent.Denied("no")),
+        Reply.Answered(Consent.Granted),
+        Reply.Nested(Change.Count(4)),
+        Reply.Nested(Change.Closed),
+        Reply.Asked("q", Consent.Granted, Consent.Later(1)),
+        Reply.Asked("r", Consent.Denied("x"), null),
+    )) {
+        val crossed = reply.toJni(value)
+        val back = reply.fromJni(crossed)
+        if (back != value) return "Fail: $value crossed as $crossed and came back as $back"
+    }
+    val nested = reply.toJni(Reply.Nested(Change.Count(4))) as UnionValue
+    val inner = nested.payload as? UnionValue
+    if (nested.index != 1 || inner?.index != 3 || inner.payload != 4) return "Fail: Nested crossed as ${nested.index}/${nested.payload}"
 
     val rustOnly = rustOnlyExports(Changes())
     if (rustOnly != setOf("change", "apply", "each")) return "Fail: Rust-only exports are $rustOnly"

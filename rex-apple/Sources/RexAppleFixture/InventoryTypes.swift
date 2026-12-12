@@ -36,14 +36,27 @@ nonisolated public enum Change {
   case added(Item)
   case removed(id: Int)
   case moved(id: Int, to: Location)
+  /// A union inside a union.
+  case reviewed(Review)
+  /// A union inside the record of a case.
+  case rated(id: Int, review: Review)
   case cleared
 }
 
-/// Nested types: a list of records, a dictionary of lists, an optional union.
+/// A union that `Change` and `Stock` hold.
+@RexUnion
+nonisolated public enum Review {
+  case approved
+  case rejected(reason: String, again: Bool)
+  case pending(Int32)
+}
+
+/// Nested types: a list of records, a dictionary of lists, an optional union, and unions inside a list.
 @RexRecord
 nonisolated public struct Stock {
   public var items: [Item] = []
   public var byAisle: [String: [Int]] = [:]
   public var lastChange: Change? = nil
   public var weightKg: Double = 0
+  public var reviews: [Review] = []
 }

@@ -612,8 +612,8 @@
             },
             "rex": {
               "shape": "(b)b",
-              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)",
-              "fingerprint": "560f6e7e93efdf84"
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)",
+              "fingerprint": "acb0f99916461e64"
             }
           },
           {
@@ -656,8 +656,8 @@
             },
             "rex": {
               "shape": "(bf)b",
-              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag),fn(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)",
-              "fingerprint": "332db4597e249dee"
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag),fn(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)",
+              "fingerprint": "a433eed8907daae8"
             }
           },
           {
@@ -676,8 +676,33 @@
             ],
             "rex": {
               "shape": "(b)V",
-              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag))->Unit",
-              "fingerprint": "f7c03cac76a8e6c1"
+              "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag))->Unit",
+              "fingerprint": "e01a000f3bba43b4"
+            }
+          },
+          {
+            "name": "aim",
+            "jsName": "aim",
+            "async": false,
+            "parameters": [
+              {
+                "name": "aim",
+                "type": {
+                  "kind": "ref",
+                  "name": "Aim",
+                  "refKind": "union"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "ref",
+              "name": "Aim",
+              "refKind": "union"
+            },
+            "rex": {
+              "shape": "(b)b",
+              "signature": "(Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|Away:tag))->Aim(At:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)|Toward:Toward{target:Target(Index:Int|At:At{x:Double,y:Double}|none:tag),previous:Target(Index:Int|At:At{x:Double,y:Double}|none:tag)?,path:List<Target(Index:Int|At:At{x:Double,y:Double}|none:tag)>}|Away:tag)",
+              "fingerprint": "9773b8b85c25fe08"
             }
           },
           {
@@ -711,13 +736,13 @@
             "rex": {
               "getter": {
                 "shape": "()b",
-                "signature": "()->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)?",
-                "fingerprint": "62f244ec20de9862"
+                "signature": "()->Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)?",
+                "fingerprint": "45ccdfed9f8f1303"
               },
               "setter": {
                 "shape": "(b)V",
-                "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)?)->Unit",
-                "fingerprint": "2a3f6e0098d619c8"
+                "signature": "(Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)?)->Unit",
+                "fingerprint": "0c36a1795dd27c57"
               }
             }
           }
@@ -733,8 +758,8 @@
             },
             "rex": {
               "shape": "",
-              "signature": "Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|closed:tag)",
-              "fingerprint": "e5c84a624596ea66"
+              "signature": "Change(Opened:Opened{id:Int,title:String}|Launched:Launched{id:Int,title:String}|Placed:Double?|Count:Int|Total:Int|Suspended:WindowId{value:Int}|Forget:WindowId{value:Int}|Paused:String|Resumed:String|Answered:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)|Asked:Prompt{question:String,consent:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int),previous:Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)?,history:List<Consent(granted:tag|Denied:Denied{reason:String,retry:Boolean}|Later:Int)>}|closed:tag)",
+              "fingerprint": "7b4276c6c9700aa3"
             }
           }
         ]
@@ -2749,6 +2774,45 @@
     ],
     "records": [
       {
+        "name": "Toward",
+        "file": "rex.test.Aim.Toward",
+        "properties": [
+          {
+            "name": "target",
+            "type": {
+              "kind": "ref",
+              "name": "Target",
+              "refKind": "union"
+            },
+            "required": true
+          },
+          {
+            "name": "previous",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "ref",
+                "name": "Target",
+                "refKind": "union"
+              }
+            },
+            "required": true
+          },
+          {
+            "name": "path",
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "Target",
+                "refKind": "union"
+              }
+            },
+            "required": true
+          }
+        ]
+      },
+      {
         "name": "Blob",
         "file": "rex.test.Blob",
         "properties": [
@@ -2819,6 +2883,28 @@
         ]
       },
       {
+        "name": "Denied",
+        "file": "rex.test.Consent.Denied",
+        "properties": [
+          {
+            "name": "reason",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          },
+          {
+            "name": "retry",
+            "type": {
+              "kind": "primitive",
+              "name": "Boolean"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
         "name": "KeyEvent",
         "file": "rex.test.KeyEvent",
         "properties": [
@@ -2857,6 +2943,53 @@
             "type": {
               "kind": "primitive",
               "name": "Double"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "Prompt",
+        "file": "rex.test.Prompt",
+        "properties": [
+          {
+            "name": "question",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "required": true
+          },
+          {
+            "name": "consent",
+            "type": {
+              "kind": "ref",
+              "name": "Consent",
+              "refKind": "union"
+            },
+            "required": true
+          },
+          {
+            "name": "previous",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "ref",
+                "name": "Consent",
+                "refKind": "union"
+              }
+            },
+            "required": true
+          },
+          {
+            "name": "history",
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "ref",
+                "name": "Consent",
+                "refKind": "union"
+              }
             },
             "required": true
           }
@@ -2917,6 +3050,20 @@
             "required": true
           }
         ]
+      },
+      {
+        "name": "WindowId",
+        "file": "rex.test.WindowId",
+        "properties": [
+          {
+            "name": "value",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "required": true
+          }
+        ]
       }
     ],
     "enums": [
@@ -2940,6 +3087,32 @@
       }
     ],
     "unions": [
+      {
+        "name": "Aim",
+        "file": "rex.test.Aim",
+        "sameBridge": false,
+        "members": [
+          {
+            "name": "At",
+            "type": {
+              "kind": "ref",
+              "name": "Target",
+              "refKind": "union"
+            }
+          },
+          {
+            "name": "Toward",
+            "type": {
+              "kind": "ref",
+              "name": "Toward",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Away"
+          }
+        ]
+      },
       {
         "name": "Change",
         "file": "rex.test.Change",
@@ -2986,7 +3159,78 @@
             }
           },
           {
+            "name": "Suspended",
+            "type": {
+              "kind": "ref",
+              "name": "WindowId",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Forget",
+            "type": {
+              "kind": "ref",
+              "name": "WindowId",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Paused",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            }
+          },
+          {
+            "name": "Resumed",
+            "type": {
+              "kind": "primitive",
+              "name": "String"
+            }
+          },
+          {
+            "name": "Answered",
+            "type": {
+              "kind": "ref",
+              "name": "Consent",
+              "refKind": "union"
+            }
+          },
+          {
+            "name": "Asked",
+            "type": {
+              "kind": "ref",
+              "name": "Prompt",
+              "refKind": "record"
+            }
+          },
+          {
             "name": "closed"
+          }
+        ]
+      },
+      {
+        "name": "Consent",
+        "file": "rex.test.Consent",
+        "sameBridge": false,
+        "members": [
+          {
+            "name": "granted"
+          },
+          {
+            "name": "Denied",
+            "type": {
+              "kind": "ref",
+              "name": "Denied",
+              "refKind": "record"
+            }
+          },
+          {
+            "name": "Later",
+            "type": {
+              "kind": "primitive",
+              "name": "Int"
+            }
           }
         ]
       },

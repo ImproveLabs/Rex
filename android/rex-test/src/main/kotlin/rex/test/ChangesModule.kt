@@ -2,9 +2,11 @@ package rex.test
 
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexUnion
 import dev.improve.rex.RustOnly
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
 
 /**
  * A union Rust declares (`rust/rex-android-testkit/src/changes.rs`, generated into `Changes.kt` as a `@RexUnion`)
@@ -36,7 +38,24 @@ class ChangesModule : Module() {
   @RustOnly
   var last: Change? = null
 
+  /** A union Kotlin declares, holding another union directly and in a record: Rust's codec is generated for it. */
+  @Rex
+  @RustOnly
+  fun aim(aim: Aim): Aim = aim
+
   /** JavaScript still sees what is not `@RustOnly`. */
   @Rex
   fun seen(): Int = 1
+}
+
+/** A `@RexUnion` Kotlin declares whose cases hold the `@Union` [Target]: one directly, one in a record. */
+@RexUnion
+sealed interface Aim {
+  @JvmInline
+  value class At(val value: Target) : Aim
+
+  @Record
+  data class Toward(val target: Target, val previous: Target?, val path: List<Target>) : Aim
+
+  data object Away : Aim
 }

@@ -8,12 +8,15 @@ const INVENTORY_SCAN: &str = include_str!("fixtures/apple/inventory.scan-exports
 #[test]
 fn a_file_of_rust_declarations_becomes_swift() {
     let types = RustTypes::parse(INVENTORY).unwrap();
-    assert_eq!(types.names(), ["Item", "Location", "Condition", "Change", "Moved", "Stock"]);
+    assert_eq!(
+        types.names(),
+        ["Item", "Location", "Condition", "Change", "Moved", "Rated", "Review", "Rejected", "Stock"]
+    );
     let swift = types.swift().unwrap();
     for expected in [
         "@RexRecord\nnonisolated public struct Item {\n  public var id: Int = 0\n  public var name: String = \"\"\n  public var quantity: UInt32 = 0\n  public var condition: Condition = .new\n  public var tags: [String] = []\n  public var location: Location? = nil\n  public var photo: Data = Data()\n}",
         "nonisolated public enum Condition: String, Sendable, RexEnum {\n  case new\n  case used\n  case needsRepair\n}",
-        "@RexUnion\nnonisolated public enum Change {\n  case added(Item)\n  case removed(id: Int)\n  case moved(id: Int, to: Location)\n  case cleared\n}",
+        "@RexUnion\nnonisolated public enum Change {\n  case added(Item)\n  case removed(id: Int)\n  case moved(id: Int, to: Location)\n  /// A union inside a union.\n  case reviewed(Review)\n  /// A union inside the record of a case.\n  case rated(id: Int, review: Review)\n  case cleared\n}",
         "  public var byAisle: [String: [Int]] = [:]\n  public var lastChange: Change? = nil\n  public var weightKg: Double = 0\n",
     ] {
         assert!(swift.contains(expected), "{expected}\n---\n{swift}");
@@ -51,7 +54,7 @@ fn the_bindings_use_the_rust_types_and_check_them_against_the_swift() {
     let declared = rex_codegen::Declared { path: "crate::inventory_types", types: &types };
     let generated = rex_codegen::generate_with(&[INVENTORY_SCAN], None, Some(&declared)).unwrap();
     assert!(
-        generated.contains("use crate::inventory_types::{Item, Location, Condition, Change, Stock};"),
+        generated.contains("use crate::inventory_types::{Item, Location, Condition, Change, Review, Stock};"),
         "{generated}"
     );
     for declaration in
@@ -105,7 +108,7 @@ fn several_files_of_rust_declarations_are_one_set() {
     let generated = rex_codegen::generate_with(&[INVENTORY_SCAN], None, Some(&declared)).unwrap();
     assert!(
         generated.contains(
-            "#[allow(unused_imports)]\nuse crate::items::{Item, Location, Condition};\n#[allow(unused_imports)]\nuse crate::changes::{Change, Stock};"
+            "#[allow(unused_imports)]\nuse crate::items::{Item, Location, Condition};\n#[allow(unused_imports)]\nuse crate::changes::{Change, Review, Stock};"
         ),
         "{generated}"
     );

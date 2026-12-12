@@ -33,16 +33,37 @@ pub enum Condition {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
     Added(Item),
-    Removed { id: i64 },
-    Moved { id: i64, to: Location },
+    Removed {
+        id: i64,
+    },
+    Moved {
+        id: i64,
+        to: Location,
+    },
+    /// A union inside a union.
+    Reviewed(Review),
+    /// A union inside the record of a case.
+    Rated {
+        id: i64,
+        review: Review,
+    },
     Cleared,
 }
 
-/// Nested types: a list of records, a dictionary of lists, an optional union.
+/// A union that `Change` and `Stock` hold.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Review {
+    Approved,
+    Rejected { reason: String, again: bool },
+    Pending(i32),
+}
+
+/// Nested types: a list of records, a dictionary of lists, an optional union, and unions inside a list.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stock {
     pub items: Vec<Item>,
     pub by_aisle: HashMap<String, Vec<i64>>,
     pub last_change: Option<Change>,
     pub weight_kg: f64,
+    pub reviews: Vec<Review>,
 }

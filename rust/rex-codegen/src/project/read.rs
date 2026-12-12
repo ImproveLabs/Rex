@@ -42,6 +42,8 @@ impl Project {
     fn has_declarations(&self) -> bool {
         !self.declarations.types.is_empty()
             || !self.declarations.modules.is_empty()
+            || !self.declarations.rust_modules.is_empty()
+            || !self.declarations.error_codes.is_empty()
             || !self.declarations.conditional_types.is_empty()
     }
 }

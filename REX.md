@@ -769,6 +769,8 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0107` | macro | more parameters than a platform call takes, for a member or a closure |
 | `REX0108` | macro | a property's shape: no parameters, not `async`, returns its value; a settable one is `#[rex(get, set)]` |
 | `REX0109` | macro | a declared type's shape: a record is a struct with named fields, an enum's variants are units |
+| `REX0110` | macro, generator | a Rust-implemented module must be an inherent impl of a concrete named type |
+| `REX0111` | macro, generator | a Rust export must be a synchronous, safe associated function with named parameters and concrete types |
 | `REX0201` | macro | a type with no Kotlin, Swift or JavaScript form |
 | `REX0202` | macro, generator | an unknown type: a path Rex does not know, or a name no Rex crate declares |
 | `REX0203` | macro | borrowing: a parameter is borrowed (`&str`, `&[T]`, `&T`), anything else owned |
@@ -778,6 +780,11 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0207` | macro | a map whose keys are not strings |
 | `REX0209` | macro, generator | a nullable buffer on Android. Take `&rex::RexBuffer` or return `rex::RexBuffer`, with an explicit convention for absence |
 | `REX0210` | generator | a member JavaScript calls reaches a union JavaScript cannot tell the cases of apart |
+| `REX0211` | macro, generator | a fallible Rust export must declare `Result<T, E>` with a named error that implements `rex::ErrorCodes` |
+| `REX0212` | macro, generator | a union tag must be declared once, as a non-empty string |
+| `REX0213` | generator | a tagged case must have named fields or one record payload, with no field named after the tag |
+| `REX0214` | macro, generator | a declared error must be a unit variant with its own non-empty code, and each fallible export must name a declared error enum |
+| `REX0215` | generator | a union reaches JavaScript through both a Rust implementation and a Kotlin or Swift implementation |
 | `REX0220` | macro | a `rex::SharedRef` inside another type, or in an async closure |
 | `REX0301` | generator | a shared output name, or a type reference with more than one candidate crate |
 | `REX0302` | macro | two members that would share a generated name |

@@ -1,0 +1,219 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use rex_decl::{codes, quote_type, Diagnostic, ErrorCodesDecl, RustModuleDecl, RustType, TypeImports};
+use syn::spanned::Spanned;
+
+use crate::{coded, spec::Crate, typescript};
+
+use super::{types, Project};
+
+/// JavaScript types and declared errors needed by a crate's Rust exports.
+#[derive(Default)]
+pub(crate) struct RustExports<'a> {
+    pub(crate) reachable: BTreeSet<String>,
+    pub(crate) inputs: BTreeSet<String>,
+    errors: BTreeMap<(&'a str, &'a str), &'a ErrorCodesDecl>,
+}
+
+impl<'a> RustExports<'a> {
+    pub(crate) fn errors(&self, module: &str, function: &str) -> Option<&'a ErrorCodesDecl> {
+        self.errors.get(&(module, function)).copied()
+    }
+}
+
+pub(super) fn read_rust_exports<'a>(
+    project: &'a Project,
+    projects: &BTreeMap<&Path, &Project>,
+    krate: &Crate<'_>,
+) -> Result<RustExports<'a>, String> {
+    if projects.values().any(|p| !p.declarations.rust_modules.is_empty()) {
+        check_union_uses(projects)?;
+    }
+    let mut exports = RustExports::default();
+    let mut registry_names: BTreeSet<_> = project.declarations.modules.iter().map(|m| m.js_name.as_str()).collect();
+    let mut file_names: BTreeSet<_> = project.declarations.modules.iter().map(|m| m.name.as_str()).collect();
+    let mut parameters = Vec::new();
+    let mut results = Vec::new();
+    for module in &project.declarations.rust_modules {
+        if !registry_names.insert(&module.js_name) || !file_names.insert(&module.name) {
+            return Err(coded(
+                codes::DUPLICATE_MEMBER,
+                &module.name,
+                format!(
+                    "more than one module uses the filename `{}` or registry name `{}`",
+                    module.name, module.js_name
+                ),
+                "give each declaration a distinct Rust type name and registry name",
+            ));
+        }
+        for function in &module.functions {
+            if function.js_name == "__rexFingerprint" {
+                return Err(coded(
+                    codes::RESERVED_NAME,
+                    &format!("{}::{}", module.name, function.name),
+                    "the runtime uses `__rexFingerprint` on a Rust module",
+                    "rename the function",
+                ));
+            }
+            for parameter in &function.parameters {
+                types::names(&parameter.ty, &mut parameters);
+            }
+            types::names(&function.returns, &mut results);
+            if let Some(error) = &function.error {
+                let site = format!("{}::{}", module.name, function.name);
+                let declaration = error_codes(project, module, error, &site)?;
+                exports.errors.insert((&module.name, &function.name), declaration);
+            }
+        }
+    }
+    exports.inputs = typescript::reachable_types(krate, parameters);
+    results.extend(exports.inputs.iter().cloned());
+    exports.reachable = typescript::reachable_types(krate, results);
+    Ok(exports)
+}
+
+fn error_codes<'a>(
+    project: &'a Project,
+    module: &RustModuleDecl,
+    ty: &syn::TypePath,
+    site: &str,
+) -> Result<&'a ErrorCodesDecl, String> {
+    let name = ty.path.segments.last().unwrap().ident.to_string();
+    let imported = project.declarations.rust_module_imports.get(&module.name).and_then(|i| i.get(&name));
+    let qualified = (ty.path.segments.len() > 1).then(|| ty.path.segments[0].ident.to_string());
+    let dependency = qualified.as_ref().or(imported).and_then(|alias| project.dependency_imports.get(alias));
+    let declares = |owner: &&Project| {
+        owner.declarations.error_codes.iter().any(|decl| decl.name == name)
+            || owner.declarations.conditional_types.contains_key(&name)
+    };
+    let mut owners: Vec<_> = std::iter::once(project)
+        .chain(&project.dependencies)
+        .filter(|owner| dependency.is_none_or(|path| path.as_ref() == Some(&owner.root)))
+        .filter(declares)
+        .collect();
+    if dependency.is_none() && owners.first().is_some_and(|owner| owner.root == project.root) {
+        owners.truncate(1);
+    }
+    let file = project.files.get(&module.name).map_or("src/lib.rs", String::as_str);
+    match owners.as_slice() {
+        [owner] => {
+            if let Some(decl) = owner.declarations.error_codes.iter().find(|decl| decl.name == name) {
+                return Ok(decl);
+            }
+            let gate = &owner.declarations.conditional_types[&name];
+            Err(gate.diagnostic.in_file(gate.file.as_deref().unwrap_or(file)))
+        }
+        [first, second, ..] => Err(Diagnostic::new(
+            codes::DUPLICATE_TYPE,
+            ty.span(),
+            format!("both `{}::{name}` and `{}::{name}` declare this error enum", first.name, second.name),
+        )
+        .within(site)
+        .help("import the error enum from the crate that declares it")
+        .in_file(file)),
+        [] => Err(Diagnostic::new(
+            codes::ERROR_CODES,
+            ty.span(),
+            format!("`{}` has no Rex error declaration", quote_type(&syn::Type::Path(ty.clone()))),
+        )
+        .within(site)
+        .help("derive `rex::ErrorCodes` on the named error enum and give each variant a `#[rex(code = \"…\")]`")
+        .in_file(file)),
+    }
+}
+
+#[derive(Default)]
+struct UnionUses<'a> {
+    rust: Option<String>,
+    platform: Option<String>,
+    owner: Option<&'a Project>,
+}
+
+/// Track references by declaring crate, including union uses in path dependencies.
+fn check_union_uses<'a>(projects: &BTreeMap<&'a Path, &'a Project>) -> Result<(), String> {
+    let mut unions = BTreeMap::new();
+    for project in projects.values().copied() {
+        for module in &project.declarations.rust_modules {
+            for function in &module.functions {
+                let roots = function.parameters.iter().map(|p| &p.ty).chain([&function.returns]);
+                let site = format!("{}::{}::{}", project.name, module.name, function.name);
+                record_uses(
+                    project,
+                    project.declarations.rust_module_imports.get(&module.name),
+                    &site,
+                    roots,
+                    true,
+                    &mut unions,
+                )?;
+            }
+        }
+        for module in project.declarations.modules.iter().filter(|m| !m.rust_only) {
+            for member in module.members.iter().filter(|m| {
+                !m.rust_only && (module.kotlin.is_some() && m.on_android() || module.swift.is_some() && m.on_apple())
+            }) {
+                let roots = member.parameters.iter().map(|p| &p.ty).chain([&member.returns]);
+                let site = format!("{}::{}::{}", project.name, module.name, member.name);
+                record_uses(
+                    project,
+                    project.declarations.module_imports.get(&module.name),
+                    &site,
+                    roots,
+                    false,
+                    &mut unions,
+                )?;
+            }
+        }
+    }
+    for ((_, name), uses) in unions {
+        let (Some(rust), Some(platform), Some(owner)) = (uses.rust, uses.platform, uses.owner) else { continue };
+        return Err(coded(
+            codes::UNION_JS_SHAPES,
+            &format!("{}::{name}", owner.name),
+            format!("`{rust}` uses the tagged JavaScript shape and `{platform}` uses the platform JavaScript shape"),
+            "declare separate unions for the two shapes or mark the platform member `#[rex(rust_only)]`",
+        ));
+    }
+    Ok(())
+}
+
+fn record_uses<'a, 't>(
+    project: &'a Project,
+    imports: Option<&'a TypeImports>,
+    site: &str,
+    roots: impl Iterator<Item = &'t rex_decl::TypeRef>,
+    rust: bool,
+    unions: &mut BTreeMap<(&'a Path, String), UnionUses<'a>>,
+) -> Result<(), String> {
+    let mut names = Vec::new();
+    roots.for_each(|ty| types::names(ty, &mut names));
+    let mut pending: Vec<_> = names.into_iter().map(|name| (project, imports, name)).collect();
+    let mut visited = BTreeSet::new();
+    while let Some((scope, imports, name)) = pending.pop() {
+        let owner = types::declaring_project(scope, site, &name, imports)?;
+        if !visited.insert((owner.root.as_path(), name.clone())) {
+            continue;
+        }
+        let Some(ty) = owner.declarations.find(&name) else {
+            let gate = &owner.declarations.conditional_types[&name];
+            return Err(gate.diagnostic.in_file(gate.file.as_deref().unwrap_or("src")));
+        };
+        let mut nested = Vec::new();
+        match ty {
+            RustType::Union { cases, .. } => {
+                let uses = unions.entry((owner.root.as_path(), name.clone())).or_default();
+                uses.owner = Some(owner);
+                let target = if rust { &mut uses.rust } else { &mut uses.platform };
+                target.get_or_insert_with(|| site.to_string());
+                for (_, shape) in cases.iter().flat_map(|case| &case.values) {
+                    shape.names(&mut nested);
+                }
+            }
+            RustType::Record { fields, .. } => fields.iter().for_each(|(_, shape)| shape.names(&mut nested)),
+            RustType::Enum { .. } => {}
+        }
+        let imports = owner.declarations.type_imports.get(&name);
+        pending.extend(nested.into_iter().map(|name| (owner, imports, name)));
+    }
+    Ok(())
+}

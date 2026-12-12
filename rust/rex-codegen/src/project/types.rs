@@ -244,6 +244,24 @@ pub(super) fn select_types(project: &Project) -> Result<SelectedTypes<'_>, Strin
             }
         }
     }
+    for module in &project.declarations.rust_modules {
+        for function in &module.functions {
+            let mut named = Vec::new();
+            function.parameters.iter().for_each(|p| names(&p.ty, &mut named));
+            names(&function.returns, &mut named);
+            let site = format!("{}::{}", module.name, function.name);
+            for name in named {
+                if let Some(conditional) = selection.require(
+                    project,
+                    &site,
+                    &name,
+                    project.declarations.rust_module_imports.get(&module.name),
+                )? {
+                    return Err(conditional);
+                }
+            }
+        }
+    }
     let mut omitted = BTreeSet::new();
     for ty in &project.declarations.types {
         let mut candidate = selection.clone();
@@ -278,8 +296,24 @@ pub(super) fn select_types(project: &Project) -> Result<SelectedTypes<'_>, Strin
                 })
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect();
-            (path, Declarations { types, docs, ..Declarations::default() })
+            let union_tags = types
+                .iter()
+                .filter_map(|ty| {
+                    owner.declarations.union_tags.get(ty.name()).map(|tag| (ty.name().to_string(), tag.clone()))
+                })
+                .collect();
+            (path, Declarations { types, docs, union_tags, ..Declarations::default() })
         })
         .collect();
     Ok(SelectedTypes { dependencies, omitted })
+}
+
+/// The owner of a JavaScript-facing type, before types from different crates are combined for output.
+pub(super) fn declaring_project<'a>(
+    scope: &'a Project,
+    site: &str,
+    name: &str,
+    imports: Option<&rex_decl::TypeImports>,
+) -> Result<&'a Project, String> {
+    TypeSelection::owner(scope, site, name, imports)
 }

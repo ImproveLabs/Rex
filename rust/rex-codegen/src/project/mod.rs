@@ -7,6 +7,7 @@ mod files;
 mod generate;
 mod javascript_unions;
 mod read;
+mod rust_exports;
 mod types;
 mod walk;
 
@@ -14,3 +15,4 @@ pub use files::files;
 pub use generate::generate;
 pub(crate) use javascript_unions::javascript_ambiguity_of;
 pub use read::{manifest_of, read, Project};
+pub(crate) use rust_exports::RustExports;

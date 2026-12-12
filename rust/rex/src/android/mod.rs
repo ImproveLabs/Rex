@@ -321,19 +321,33 @@ impl Module {
             unsafe { on_drop(ctx) };
             return Err(unsafe { Error::take(api, error) });
         }
-        Ok(Subscription { module: self.inner.clone(), id })
+        Ok(Subscription { module: Some(self.inner.clone()), id, on_drop: None })
     }
 }
 
 /// An event subscription. Dropping it unsubscribes; no handler call starts after that.
 pub struct Subscription {
-    module: Arc<ModuleInner>,
+    module: Option<Arc<ModuleInner>>,
     id: i64,
+    /// For a listener that Rust keeps (a mock's, [`Subscription::from_fn`]): what removes it.
+    on_drop: Option<Box<dyn FnOnce() + Send + Sync>>,
+}
+
+impl Subscription {
+    /// A subscription to a listener that Rust keeps, such as a mock module's: dropping it runs `remove`.
+    pub fn from_fn(remove: impl FnOnce() + Send + Sync + 'static) -> Subscription {
+        Subscription { module: None, id: 0, on_drop: Some(Box::new(remove)) }
+    }
 }
 
 impl Drop for Subscription {
     fn drop(&mut self) {
-        unsafe { (self.module.api.unsubscribe)(self.module.raw, self.id) }
+        if let Some(remove) = self.on_drop.take() {
+            remove();
+        }
+        if let Some(module) = &self.module {
+            unsafe { (module.api.unsubscribe)(module.raw, self.id) }
+        }
     }
 }
 
@@ -520,7 +534,7 @@ impl<'f> Call<'f> {
     /// Starts an async (`suspend`) member now. Dropping the returned future cancels the Kotlin coroutine; a call that
     /// failed to start fails when awaited.
     pub fn start<T: Decode + Send + 'static>(self) -> AsyncCall<T> {
-        AsyncCall { state: Some(self.start_pending()) }
+        AsyncCall { state: Some(self.start_pending()), local: None }
     }
 
     fn start_pending<T: Decode + Send + 'static>(mut self) -> Result<Pending<T>> {
@@ -771,14 +785,31 @@ impl<T> Drop for Pending<T> {
 /// before it completes cancels the Kotlin coroutine.
 pub struct AsyncCall<T> {
     state: Option<Result<Pending<T>>>,
+    /// A call that Rust answers (a mock's): its future, polled in place of Kotlin's result.
+    local: Option<crate::BoxFuture<T>>,
 }
 
 impl<T> Unpin for AsyncCall<T> {}
+
+impl<T: Send + 'static> AsyncCall<T> {
+    /// A call that Rust answers with `future`, such as a mock module's.
+    pub fn from_future(future: impl Future<Output = Result<T>> + Send + 'static) -> AsyncCall<T> {
+        AsyncCall { state: None, local: Some(Box::pin(future)) }
+    }
+
+    /// A call that has already finished with `result`.
+    pub fn ready(result: Result<T>) -> AsyncCall<T> {
+        Self::from_future(std::future::ready(result))
+    }
+}
 
 impl<T: Decode> Future for AsyncCall<T> {
     type Output = Result<T>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if let Some(local) = self.local.as_mut() {
+            return local.as_mut().poll(cx);
+        }
         match self.state.as_mut() {
             None => Poll::Ready(Err(Error::new(
                 "ERR_REX_POLLED_AFTER_COMPLETION",
@@ -801,30 +832,7 @@ impl<T: Decode> Future for AsyncCall<T> {
 
 impl<T> Unpin for Pending<T> {}
 
-/// The id Rex gives an Android activity until it is destroyed (Kotlin `dev.improve.rex.ActivityId`), as a
-/// typed handle: a module's per-activity calls take it, and fail with [`crate::ErrorKind::ActivityGone`]
-/// once the activity is gone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ActivityId(pub i32);
-
-impl Encode for ActivityId {
-    fn encode(&self, out: &mut Writer) {
-        self.0.encode(out);
-    }
-}
-
-impl Decode for ActivityId {
-    fn decode(input: &mut Reader<'_>) -> Result<Self> {
-        Ok(ActivityId(i32::decode(input)?))
-    }
-}
-
-/// An activity created or destroyed (see [`on_activity`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ActivityChange {
-    Created(ActivityId),
-    Destroyed(ActivityId),
-}
+pub use crate::activity::{ActivityChange, ActivityId};
 
 /// A subscription to activity changes ([`on_activity`]); dropping it unsubscribes.
 pub struct ActivitySubscription {

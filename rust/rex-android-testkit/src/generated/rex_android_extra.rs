@@ -2,76 +2,72 @@
 // Include it in a module that allows what generated code does: #[allow(dead_code, unused, non_snake_case, clippy::all)].
 #![cfg_attr(rustfmt, rustfmt::skip)]
 
-rex::on_android! {
-    /// Kotlin record `dev.improve.rex.extra.ActivityChange`.
-    #[derive(Debug, Clone, PartialEq)]
-    pub struct ActivityChange {
-        pub activity: rex::android::ActivityId,
-        pub state: String,
-    }
+/// Kotlin record `dev.improve.rex.extra.ActivityChange`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActivityChange {
+    pub activity: rex::ActivityId,
+    pub state: String,
+}
 
-    impl rex::Encode for ActivityChange {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.activity, out);
-            rex::Encode::encode(&self.state, out);
-        }
+impl rex::Encode for ActivityChange {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.activity, out);
+        rex::Encode::encode(&self.state, out);
     }
+}
 
-    impl rex::Decode for ActivityChange {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(ActivityChange {
-                activity: rex::Decode::decode(input)?,
-                state: rex::Decode::decode(input)?,
-            })
+impl rex::Decode for ActivityChange {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(ActivityChange {
+            activity: rex::Decode::decode(input)?,
+            state: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `dev.improve.rex.extra.Offset`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Offset {
+    pub dx: f64,
+    pub dy: f64,
+}
+
+impl rex::Encode for Offset {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.dx, out);
+        rex::Encode::encode(&self.dy, out);
+    }
+}
+
+impl rex::Decode for Offset {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Offset {
+            dx: rex::Decode::decode(input)?,
+            dy: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Module `ActivityServices`: Kotlin `dev.improve.rex.extra.ActivityServicesModule`.
+pub struct ActivityServices {
+    inner: ActivityServicesInner,
+}
+
+impl ActivityServices {
+    pub const NAME: &'static str = "ActivityServices";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<ActivityServices> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
         }
     }
 }
 
-rex::on_android! {
-    /// Kotlin record `dev.improve.rex.extra.Offset`.
-    #[derive(Debug, Clone, PartialEq, Default)]
-    pub struct Offset {
-        pub dx: f64,
-        pub dy: f64,
-    }
-
-    impl rex::Encode for Offset {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.dx, out);
-            rex::Encode::encode(&self.dy, out);
-        }
-    }
-
-    impl rex::Decode for Offset {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(Offset {
-                dx: rex::Decode::decode(input)?,
-                dy: rex::Decode::decode(input)?,
-            })
-        }
-    }
-}
-
-rex::on_android! {
-    /// Module `ActivityServices`: Kotlin `dev.improve.rex.extra.ActivityServicesModule`.
-    pub struct ActivityServices {
-        inner: ActivityServicesInner,
-    }
-
-    impl ActivityServices {
-        pub const NAME: &'static str = "ActivityServices";
-
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<ActivityServices> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
-        }
-    }
-
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct ActivityServicesInner {
         module: rex::android::Module,
@@ -124,51 +120,115 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl ActivityServices {
+rex::kotlin_mock! {
+    /// `ActivityServices` as a test implements it (`ActivityServices::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait ActivityServicesMock: Send + Sync + 'static {
         /// `activities`.
-        pub fn activities(&self) -> rex::Result<Vec<rex::android::ActivityId>> {
-            return rex::android::Call::new(&self.inner.f_activities).invoke()?.decode();
+        fn activities(&self) -> rex::Result<Vec<rex::ActivityId>> {
+            Err(rex::mock::not_mocked(ActivityServices::NAME, "activities"))
         }
-
         /// `describe`.
-        pub fn describe(&self, activity: rex::android::ActivityId) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_describe).arg(&activity).invoke()?.string();
+        fn describe(&self, activity: rex::ActivityId) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(ActivityServices::NAME, "describe"))
         }
-
         /// `environment`.
-        pub fn environment(&self) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_environment).invoke()?.string();
+        fn environment(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(ActivityServices::NAME, "environment"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct ActivityServicesInner {
+        mock: rex::mock::Slot<dyn ActivityServicesMock>,
+        event_activity_change: rex::mock::Listeners<ActivityChange>,
+    }
+
+    impl ActivityServices {
+        /// The module, which answers with the mock a test installed (`ActivityServices::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<ActivityServices>> {
+            static MODULE: rex::mock::Instance<ActivityServices> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| ActivityServices { inner: ActivityServicesInner { mock: rex::mock::Slot::new(), event_activity_change: rex::mock::Listeners::new() } }))
         }
 
-        /// Event `activityChange`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
-        /// Dropping the subscription removes the handler; no call starts after that.
-        pub fn on_activity_change<F: Fn(rex::Result<ActivityChange>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
-            return self.inner.module.subscribe::<ActivityChange, F>("activityChange", "2f5e04b81f64694d", handler);
+        /// Makes `mock` answer every call of `ActivityServices` in this process, in place of the one before.
+        pub fn mock(mock: impl ActivityServicesMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        }
+
+        /// Sends `activityChange` to its Rust listeners on this thread, as the Kotlin module would.
+        pub fn emit_activity_change(&self, payload: ActivityChange) {
+            self.inner.event_activity_change.emit(payload);
         }
     }
 }
 
-rex::on_android! {
-    /// Module `Clipboard`: Kotlin `rex.extra.ClipboardModule`.
-    pub struct Clipboard {
-        inner: ClipboardInner,
-    }
-
-    impl Clipboard {
-        pub const NAME: &'static str = "Clipboard";
-
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<Clipboard> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
+impl ActivityServices {
+    /// `activities`.
+    pub fn activities(&self) -> rex::Result<Vec<rex::ActivityId>> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_activities).invoke()?.decode();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "activities")?;
+            return mock.activities();
         }
     }
 
+    /// `describe`.
+    pub fn describe(&self, activity: rex::ActivityId) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_describe).arg(&activity).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "describe")?;
+            return mock.describe(activity);
+        }
+    }
+
+    /// `environment`.
+    pub fn environment(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_environment).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "environment")?;
+            return mock.environment();
+        }
+    }
+
+    /// Event `activityChange`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+    /// Dropping the subscription removes the handler; no call starts after that.
+    pub fn on_activity_change<F: Fn(rex::Result<ActivityChange>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+        rex::kotlin_native! {
+            return self.inner.module.subscribe::<ActivityChange, F>("activityChange", "2f5e04b81f64694d", handler);
+        }
+        rex::kotlin_mock! {
+            return Ok(self.inner.event_activity_change.subscribe(handler));
+        }
+    }
+}
+
+/// Module `Clipboard`: Kotlin `rex.extra.ClipboardModule`.
+pub struct Clipboard {
+    inner: ClipboardInner,
+}
+
+impl Clipboard {
+    pub const NAME: &'static str = "Clipboard";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Clipboard> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct ClipboardInner {
         module: rex::android::Module,
@@ -217,40 +277,83 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl Clipboard {
+rex::kotlin_mock! {
+    /// `Clipboard` as a test implements it (`Clipboard::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait ClipboardMock: Send + Sync + 'static {
         /// `write`.
-        pub fn write(&self, value: &str) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_write).arg(&value).invoke().map(|outcome| outcome.unit());
+        fn write(&self, value: &str) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(Clipboard::NAME, "write"))
+        }
+        /// `read`.
+        fn read(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(Clipboard::NAME, "read"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct ClipboardInner {
+        mock: rex::mock::Slot<dyn ClipboardMock>,
+    }
+
+    impl Clipboard {
+        /// The module, which answers with the mock a test installed (`Clipboard::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
+            static MODULE: rex::mock::Instance<Clipboard> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// `read`.
-        pub fn read(&self) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_read).invoke()?.string();
+        /// Makes `mock` answer every call of `Clipboard` in this process, in place of the one before.
+        pub fn mock(mock: impl ClipboardMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
         }
     }
 }
 
-rex::on_android! {
-    /// Module `Uptime`: Kotlin `dev.improve.rex.extra.UptimeModule`.
-    pub struct Uptime {
-        inner: UptimeInner,
-    }
-
-    impl Uptime {
-        pub const NAME: &'static str = "Uptime";
-
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<Uptime> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
+impl Clipboard {
+    /// `write`.
+    pub fn write(&self, value: &str) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_write).arg(&value).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "write")?;
+            return mock.write(value);
         }
     }
 
+    /// `read`.
+    pub fn read(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_read).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "read")?;
+            return mock.read();
+        }
+    }
+}
+
+/// Module `Uptime`: Kotlin `dev.improve.rex.extra.UptimeModule`.
+pub struct Uptime {
+    inner: UptimeInner,
+}
+
+impl Uptime {
+    pub const NAME: &'static str = "Uptime";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Uptime> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct UptimeInner {
         module: rex::android::Module,
@@ -299,16 +402,59 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl Uptime {
+rex::kotlin_mock! {
+    /// `Uptime` as a test implements it (`Uptime::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait UptimeMock: Send + Sync + 'static {
         /// `uptimeMillis`.
-        pub fn uptime_millis(&self) -> rex::Result<i64> {
-            return rex::android::Call::new(&self.inner.f_uptime_millis).invoke().map(|outcome| outcome.long());
+        fn uptime_millis(&self) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(Uptime::NAME, "uptimeMillis"))
+        }
+        /// `length`.
+        fn length(&self, offset: &Offset) -> rex::Result<f64> {
+            Err(rex::mock::not_mocked(Uptime::NAME, "length"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct UptimeInner {
+        mock: rex::mock::Slot<dyn UptimeMock>,
+    }
+
+    impl Uptime {
+        /// The module, which answers with the mock a test installed (`Uptime::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Uptime>> {
+            static MODULE: rex::mock::Instance<Uptime> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Uptime { inner: UptimeInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// `length`.
-        pub fn length(&self, offset: &Offset) -> rex::Result<f64> {
+        /// Makes `mock` answer every call of `Uptime` in this process, in place of the one before.
+        pub fn mock(mock: impl UptimeMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        }
+    }
+}
+
+impl Uptime {
+    /// `uptimeMillis`.
+    pub fn uptime_millis(&self) -> rex::Result<i64> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_uptime_millis).invoke().map(|outcome| outcome.long());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "uptimeMillis")?;
+            return mock.uptime_millis();
+        }
+    }
+
+    /// `length`.
+    pub fn length(&self, offset: &Offset) -> rex::Result<f64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_length).arg(&offset).invoke().map(|outcome| outcome.double());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "length")?;
+            return mock.length(offset);
         }
     }
 }

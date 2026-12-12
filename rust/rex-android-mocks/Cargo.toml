@@ -1,0 +1,22 @@
+[package]
+name = "rex-android-mocks"
+version = "0.1.0"
+description = "A crate that calls Kotlin Rex modules, tested with mocks: cargo test with no JVM"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# No feature needed on a Mac (the Apple backend): there, a Kotlin module's generated API is its mock.
+rex = { path = "../rex" }
+
+[build-dependencies]
+rex-codegen = { path = "../rex-codegen" }
+
+[features]
+# `cargo test --features jvm,mock`: the same tests on the Android backend, every module a mock, with no JVM loaded.
+jvm = ["rex/jvm"]
+mock = ["rex/mock"]
+
+# Its own workspace root: `rex` with `mock` or `jvm` would otherwise switch the other crates in rust/ too.
+[workspace]

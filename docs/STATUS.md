@@ -20,9 +20,10 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | — platform objects (`SharedRefTest`, `SharedRefSurfaceTest`) | VERIFIED BY RUNNING | as above | 3/3: a `SharedRef<T>` both ways through members, closures, a property and an event; the wrong class refused; Rust's reference keeping the object alive; a `Surface` to `ANativeWindow` on a Rust thread and back |
 | — activity lifecycle (`ActivityScopedTest`) | VERIFIED BY RUNNING | as above | passes, including Rust's own `rex::android::on_activity` |
 | Expo 59 Android app (`android/rex-expo-app`) | VERIFIED BY RUNNING | `android/rex-expo-app/run-tests.sh`; Android emulator, API 36 (shared, through a lease) | debug: 9 tests pass; release with R8: 9 tests pass |
-| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 9; rex-codegen 2 + unions 3 + rust_types 3; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift, unions, rust_types, language_mode |
+| Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 9; rex-codegen 2 + unions 3 + rust_types 3 + kotlin_mocks 1; rex-apple-fixture suites pass: counter, closures, main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift, unions, rust_types, language_mode |
 | Rust, Android backend on a JVM | VERIFIED BY RUNNING | `cargo test -p rex --features jvm`; macOS host, desktop JVM | 10 tests pass |
 | Rust against mocks, with no Swift built (`rust/rex-apple-mocks`) | VERIFIED BY RUNNING | `cargo test` in `rust/rex-apple-mocks` (its own workspace); macOS host | 1 test passes; the test binary links only libSystem |
+| Rust against mocks of Kotlin modules, with no JVM (`rust/rex-android-mocks`) | VERIFIED BY RUNNING | `cargo test`, `cargo test --features mock` and `cargo test --features jvm,mock` in `rust/rex-android-mocks` (its own workspace); macOS host | 1 test passes in each; no JVM is started |
 | Rust formatting | VERIFIED BY RUNNING | `cargo fmt --all --check` in every crate; macOS host | clean |
 | Bun and Node host (`hosts/node`) | VERIFIED BY RUNNING | `bun run test` in `hosts/node`; macOS host | Bun 25 pass, Node 24 pass, including two main-actor cases |
 | Swift macros and runtime | VERIFIED BY RUNNING | `swift test` in `rex-apple`; macOS host | 19 + 7 pass, including the expansion of sync and async `@MainActor @Rex` members and of `@RexUnion` |
@@ -77,7 +78,8 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 | Views under `@RexModule` callable from Rust | NOT DONE | |
 | Rex in a second Android process | NOT DONE | |
 | Rust tests against mocks of Swift modules, with no Swift built or linked (`rex`'s `mock` feature, `<Module>Mock`): sync, async, `@MainActor`, closure and event members, `ERR_REX_NOT_MOCKED` | VERIFIED BY RUNNING | macOS host (`cargo test` in `rust/rex-apple-mocks`; the test binary links only libSystem) |
-| Mocks of `RexBuffer` members, and of Kotlin modules | NOT DONE | a mock build that makes a `RexBuffer` fails to link |
+| Rust tests against mocks of Kotlin modules, with no JVM (`<Module>Mock` on every host but the Android backend; there with `rex`'s `mock` feature): sync, async, property get and set, closure and event members, `ActivityId`, `ERR_REX_NOT_MOCKED`; the generated Kotlin-module API compiles on a Mac with no `cfg` | VERIFIED BY RUNNING | macOS host (`cargo test` in `rust/rex-android-mocks`, Apple backend, `mock`, and `jvm,mock`) |
+| Mocks of `RexBuffer` members | NOT DONE | a mock build that makes a `RexBuffer` fails to link (Apple) or finds no host (Android) |
 | A module target in Swift 5 language mode (RexCore and the macros stay in Swift 6 mode) | VERIFIED BY RUNNING | macOS host (`check-swift5.mjs`); not with expo-modules-core or the Node half |
 
 ## Benchmarks

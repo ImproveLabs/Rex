@@ -27,7 +27,8 @@ fn describe(object: &SharedRef) -> String {
             std::mem::transmute(crate::env_fn(env, 33));
         let call_object_method_a: unsafe extern "system" fn(JNIEnv, *mut c_void, *mut c_void, *const u64) -> JString =
             std::mem::transmute(crate::env_fn(env, 36));
-        let delete_local_ref: unsafe extern "system" fn(JNIEnv, *mut c_void) = std::mem::transmute(crate::env_fn(env, 23));
+        let delete_local_ref: unsafe extern "system" fn(JNIEnv, *mut c_void) =
+            std::mem::transmute(crate::env_fn(env, 23));
         let class = get_object_class(env, object.as_raw());
         let to_string = get_method_id(env, class, c"toString".as_ptr(), c"()Ljava/lang/String;".as_ptr());
         let text = call_object_method_a(env, object.as_raw(), to_string, std::ptr::null());
@@ -225,7 +226,12 @@ pub fn surface_window(host: &Host) -> String {
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_rex_test_RustKit_sharedRefs(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {
+pub unsafe extern "system" fn Java_rex_test_RustKit_sharedRefs(
+    env: JNIEnv,
+    _: *mut c_void,
+    api: i64,
+    h: i64,
+) -> JString {
     new_string(env, &report(&crate::host(api, h)))
 }
 

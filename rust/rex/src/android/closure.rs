@@ -24,13 +24,20 @@ use super::sys::{rex_api, rex_closure, rex_error, REX_PENDING};
 use super::Host;
 use crate::closure::{AsyncCallable, BoxFuture, Callable};
 use crate::codec::{Encode, Reader, Writer};
-use crate::{Args, Error, Result};
+use crate::{Args, Error, ErrorKind, Result};
 
 /// A Rust closure for a parameter of Kotlin type `(A...) -> R`. See the module docs for its lifetime.
 pub struct Closure<A, R> {
+    /// The closure librex-core holds for Kotlin; `None` for one that only Rust calls (a mock build's).
+    native: Option<Native>,
+    body: Arc<Body<SyncBody<A, R>>>,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+#[derive(Clone, Copy)]
+struct Native {
     api: &'static rex_api,
     raw: *mut rex_closure,
-    _types: PhantomData<fn(A) -> R>,
 }
 
 unsafe impl<A, R> Send for Closure<A, R> {}
@@ -41,37 +48,90 @@ struct Context<F> {
     function: F,
 }
 
-/// A fallible closure body: what both constructors box.
-struct Body<A, R>(Box<dyn Fn(A) -> Result<R> + Send + Sync>);
+/// A fallible closure body: what both constructors make.
+type SyncBody<A, R> = Box<dyn Fn(A) -> Result<R> + Send + Sync>;
+
+/// A closure body, shared by its Rust owner and librex-core, and whether the owner revoked it.
+struct Body<F> {
+    function: F,
+    revoked: AtomicBool,
+}
+
+impl<F> Body<F> {
+    fn new(function: F) -> Arc<Self> {
+        Arc::new(Body { function, revoked: AtomicBool::new(false) })
+    }
+
+    /// The function, unless the owner revoked it.
+    fn live(&self) -> Result<&F> {
+        if self.revoked.load(Ordering::Acquire) {
+            Err(dropped())
+        } else {
+            Ok(&self.function)
+        }
+    }
+
+    fn revoke(&self) {
+        self.revoked.store(true, Ordering::Release);
+    }
+}
+
+fn dropped() -> Error {
+    Error::with_kind(ErrorKind::ClosureDropped, "ERR_REX_CLOSURE_DROPPED", "the Rust closure was dropped by its owner")
+}
 
 impl<A: Args, R: Encode + 'static> Closure<A, R> {
     /// A closure from a Rust function of the closure's arguments that can't fail, on the process's host
-    /// (`rex::android::init`). Panics when there is no host yet: use [`Closure::new_in`] with one.
+    /// (`rex::android::init`). Panics when there is no host yet: use [`Closure::new_in`] with one. With `rex`'s
+    /// `mock` feature it needs no host: only Rust calls it ([`Closure::call`]).
     pub fn new<F: Callable<A, R>>(function: F) -> Self {
-        Self::new_in(&super::host().unwrap_or_else(|error| panic!("{error}")), function)
+        Self::from_body(Box::new(move |args| Ok(function.call_with(args))))
     }
 
     /// A closure from a Rust function that can fail: its error is what the Kotlin lambda throws.
     pub fn try_new<F: Callable<A, Result<R>>>(function: F) -> Self {
-        Self::try_new_in(&super::host().unwrap_or_else(|error| panic!("{error}")), function)
+        Self::from_body(Box::new(move |args| function.call_with(args)))
     }
 
     pub fn new_in<F: Callable<A, R>>(host: &Host, function: F) -> Self {
-        Self::make(host, Body(Box::new(move |args| Ok(function.call_with(args)))))
+        Self::make(host, Box::new(move |args| Ok(function.call_with(args))))
     }
 
     pub fn try_new_in<F: Callable<A, Result<R>>>(host: &Host, function: F) -> Self {
-        Self::make(host, Body(Box::new(move |args| function.call_with(args))))
+        Self::make(host, Box::new(move |args| function.call_with(args)))
     }
 
-    fn make(host: &Host, function: Body<A, R>) -> Self {
+    #[cfg(not(feature = "mock"))]
+    fn from_body(body: SyncBody<A, R>) -> Self {
+        Self::make(&super::host().unwrap_or_else(|error| panic!("{error}")), body)
+    }
+
+    /// With `mock`, the generated API calls mocks, never Kotlin: the closure stays in Rust.
+    #[cfg(feature = "mock")]
+    fn from_body(body: SyncBody<A, R>) -> Self {
+        Closure { native: None, body: Body::new(body), _types: PhantomData }
+    }
+
+    /// Calls the closure from Rust, as Kotlin would (a mock module calls the closures it is given so): its result,
+    /// or `ERR_REX_CLOSURE_DROPPED` once it was revoked.
+    pub fn call(&self, arguments: A) -> Result<R> {
+        (self.body.live()?)(arguments)
+    }
+
+    fn make(host: &Host, function: SyncBody<A, R>) -> Self {
+        let body = Body::new(function);
+        let native = Self::register(host, body.clone());
+        Closure { native: Some(native), body, _types: PhantomData }
+    }
+
+    fn register(host: &Host, function: Arc<Body<SyncBody<A, R>>>) -> Native {
         unsafe extern "C" fn call<A: Args, R: Encode>(
             ctx: *mut c_void,
             data: *const u8,
             len: usize,
             error: *mut *mut rex_error,
         ) -> i64 {
-            let context = &*(ctx as *const Context<Body<A, R>>);
+            let context = &*(ctx as *const Context<Arc<Body<SyncBody<A, R>>>>);
             let api = context.api;
             let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<R> {
                 // Decoded into owned values before the closure runs: it may call back into Kotlin,
@@ -80,7 +140,7 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
                     let bytes = if len == 0 { &[][..] } else { std::slice::from_raw_parts(data, len) };
                     A::decode_args(&mut Reader::new(bytes))?
                 };
-                (context.function.0)(args)
+                (context.function.live()?)(args)
             }));
             let failure = match outcome {
                 Ok(Ok(result)) => {
@@ -107,8 +167,8 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
 
         let api = host.api;
         let ctx = Box::into_raw(Box::new(Context { api, function })) as *mut c_void;
-        let raw = unsafe { (api.closure_new)(ctx, call::<A, R>, drop_context::<Body<A, R>>) };
-        Closure { api, raw, _types: PhantomData }
+        let raw = unsafe { (api.closure_new)(ctx, call::<A, R>, drop_context::<Arc<Body<SyncBody<A, R>>>>) };
+        Native { api, raw }
     }
 }
 
@@ -116,32 +176,45 @@ impl<A, R> Closure<A, R> {
     /// Leaves the closure to Kotlin: it stays callable until Kotlin drops the last lambda made from
     /// it, then it is dropped (on the thread that let go last, such as the collector's).
     pub fn detach(self) {
-        unsafe { (self.api.closure_release)(self.raw, 0) };
-        std::mem::forget(self);
+        if let Some(native) = self.native {
+            unsafe { (native.api.closure_release)(native.raw, 0) };
+            // Not revoked: Kotlin's lambdas keep calling the body, which librex-core's context owns now.
+            let this = std::mem::ManuallyDrop::new(self);
+            drop(unsafe { std::ptr::read(&this.body) });
+        }
+    }
+
+    /// Revokes the closure now, as dropping it does: a later call from Kotlin or Rust fails with
+    /// `ERR_REX_CLOSURE_DROPPED`.
+    pub fn revoke(&self) {
+        self.body.revoke();
     }
 }
 
 impl<A, R> Drop for Closure<A, R> {
     fn drop(&mut self) {
-        unsafe { (self.api.closure_release)(self.raw, 1) };
+        self.revoke();
+        if let Some(native) = self.native {
+            unsafe { (native.api.closure_release)(native.raw, 1) };
+        }
     }
 }
 
 /// What a call argument of a function-typed parameter (shape code `f`) carries: a [`Closure`] or an
-/// [`AsyncClosure`].
+/// [`AsyncClosure`]. Null for one that only Rust calls (a `mock` build's), which no Kotlin call receives.
 pub trait ClosureArg {
     fn raw_closure(&self) -> *mut c_void;
 }
 
 impl<A, R> ClosureArg for Closure<A, R> {
     fn raw_closure(&self) -> *mut c_void {
-        self.raw as *mut c_void
+        self.native.map_or(std::ptr::null_mut(), |native| native.raw as *mut c_void)
     }
 }
 
 impl<A, R> ClosureArg for AsyncClosure<A, R> {
     fn raw_closure(&self) -> *mut c_void {
-        self.raw as *mut c_void
+        self.native.map_or(std::ptr::null_mut(), |native| native.raw as *mut c_void)
     }
 }
 
@@ -165,10 +238,13 @@ unsafe fn report(api: &rex_api, error: *mut *mut rex_error, failure: Error) -> i
 /// rejects the promise with a `CancellationException`). Lifetime as for [`Closure`]: dropping this
 /// revokes the lambda for new calls, while calls already pending run to the end and settle.
 pub struct AsyncClosure<A, R> {
-    api: &'static rex_api,
-    raw: *mut rex_closure,
+    /// As [`Closure`]'s: `None` for one that only Rust calls.
+    native: Option<Native>,
+    body: Arc<Body<AsyncBody<A, R>>>,
     _types: PhantomData<fn(A) -> R>,
 }
+
+type AsyncBody<A, R> = Box<dyn Fn(A) -> BoxFuture<R> + Send + Sync>;
 
 unsafe impl<A, R> Send for AsyncClosure<A, R> {}
 unsafe impl<A, R> Sync for AsyncClosure<A, R> {}
@@ -290,26 +366,43 @@ fn settle<R: Encode>(api: &rex_api, call: i64, output: Result<R>) {
 impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
     /// An async closure from a Rust async function of the closure's arguments, on the process's host
     /// (`rex::android::init`). Panics when there is no host yet: use [`AsyncClosure::new_in`] with one.
+    /// With `rex`'s `mock` feature it needs no host: only Rust calls it ([`AsyncClosure::call`]).
     pub fn new<F: AsyncCallable<A, R>>(function: F) -> Self {
-        Self::new_in(&super::host().unwrap_or_else(|error| panic!("{error}")), function)
+        let body: AsyncBody<A, R> = Box::new(move |args| function.start_with(args));
+        #[cfg(feature = "mock")]
+        return AsyncClosure { native: None, body: Body::new(body), _types: PhantomData };
+        #[cfg(not(feature = "mock"))]
+        Self::make(&super::host().unwrap_or_else(|error| panic!("{error}")), body)
     }
 
     pub fn new_in<F: AsyncCallable<A, R>>(host: &Host, function: F) -> Self {
-        unsafe extern "C" fn start<A: Args, R: Encode + Send + 'static, F: AsyncCallable<A, R>>(
+        Self::make(host, Box::new(move |args| function.start_with(args)))
+    }
+
+    /// Calls the closure from Rust, as Kotlin would: its future, or `ERR_REX_CLOSURE_DROPPED` once it was revoked.
+    pub fn call(&self, arguments: A) -> BoxFuture<R> {
+        match self.body.live() {
+            Ok(function) => function(arguments),
+            Err(error) => Box::pin(std::future::ready(Err(error))),
+        }
+    }
+
+    fn make(host: &Host, function: AsyncBody<A, R>) -> Self {
+        unsafe extern "C" fn start<A: Args, R: Encode + Send + 'static>(
             ctx: *mut c_void,
             data: *const u8,
             len: usize,
             call: i64,
             error: *mut *mut rex_error,
         ) -> i64 {
-            let context = &*(ctx as *const Context<F>);
+            let context = &*(ctx as *const Context<Arc<Body<AsyncBody<A, R>>>>);
             let api = context.api;
             let started = catch_unwind(AssertUnwindSafe(|| -> Result<BoxFuture<R>> {
                 let args = {
                     let bytes = if len == 0 { &[][..] } else { std::slice::from_raw_parts(data, len) };
                     A::decode_args(&mut Reader::new(bytes))?
                 };
-                Ok(context.function.start_with(args))
+                Ok((context.function.live()?)(args))
             }));
             let future = match started {
                 Ok(Ok(future)) => future,
@@ -366,22 +459,35 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
         }
 
         let api = host.api;
-        let ctx = Box::into_raw(Box::new(Context { api, function })) as *mut c_void;
-        let raw = unsafe { (api.async_closure_new)(ctx, start::<A, R, F>, cancel, drop_context::<F>) };
-        AsyncClosure { api, raw, _types: PhantomData }
+        let body = Body::new(function);
+        let ctx = Box::into_raw(Box::new(Context { api, function: body.clone() })) as *mut c_void;
+        let raw =
+            unsafe { (api.async_closure_new)(ctx, start::<A, R>, cancel, drop_context::<Arc<Body<AsyncBody<A, R>>>>) };
+        AsyncClosure { native: Some(Native { api, raw }), body, _types: PhantomData }
     }
 }
 
 impl<A, R> AsyncClosure<A, R> {
     /// As [`Closure::detach`].
     pub fn detach(self) {
-        unsafe { (self.api.closure_release)(self.raw, 0) };
-        std::mem::forget(self);
+        if let Some(native) = self.native {
+            unsafe { (native.api.closure_release)(native.raw, 0) };
+            let this = std::mem::ManuallyDrop::new(self);
+            drop(unsafe { std::ptr::read(&this.body) });
+        }
+    }
+
+    /// As [`Closure::revoke`].
+    pub fn revoke(&self) {
+        self.body.revoke();
     }
 }
 
 impl<A, R> Drop for AsyncClosure<A, R> {
     fn drop(&mut self) {
-        unsafe { (self.api.closure_release)(self.raw, 1) };
+        self.revoke();
+        if let Some(native) = self.native {
+            unsafe { (native.api.closure_release)(native.raw, 1) };
+        }
     }
 }

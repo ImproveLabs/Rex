@@ -86,47 +86,78 @@ rex::on_apple! {
 }
 
 rex::on_android! {
-    #[doc(hidden)]
-    pub struct AdderInner {
-        module: rex::android::Module,
-        f_add: rex::android::Function,
+    rex::kotlin_native! {
+        #[doc(hidden)]
+        pub struct AdderInner {
+            module: rex::android::Module,
+            f_add: rex::android::Function,
+        }
+
+        impl Adder {
+            /// What every member was generated against: (kind, name, `shape#fingerprint`).
+            pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
+                (rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0"),
+            ];
+
+            /// What every event payload was generated against: (event, fingerprint).
+            pub const EVENTS: &'static [(&'static str, &'static str)] = &[
+            ];
+
+            /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
+            /// Fails while no `RexHost` is started.
+            pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+                static MODULE: rex::android::HostCache<Adder> = rex::android::HostCache::new();
+                MODULE.get(Self::bind)
+            }
+
+            pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
+                Self::bind_as(host, Self::NAME)
+            }
+
+            /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
+            pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
+                let module = host.module(name)?;
+                Ok(Adder {
+                    inner: AdderInner {
+                        f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0")?,
+                        module,
+                    },
+                })
+            }
+
+            /// The bound Kotlin module, for the runtime's generic calls.
+            pub fn raw(&self) -> &rex::android::Module {
+                &self.inner.module
+            }
+        }
     }
 
-    impl Adder {
-        /// What every member was generated against: (kind, name, `shape#fingerprint`).
-        pub const SIGNATURES: &'static [(rex::android::Kind, &'static str, &'static str)] = &[
-            (rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0"),
-        ];
-
-        /// What every event payload was generated against: (event, fingerprint).
-        pub const EVENTS: &'static [(&'static str, &'static str)] = &[
-        ];
-
-        /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
-        /// Fails while no `RexHost` is started.
-        pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
-            static MODULE: rex::android::HostCache<Adder> = rex::android::HostCache::new();
-            MODULE.get(Self::bind)
+    rex::kotlin_mock! {
+        /// `Adder` as a test implements it (`Adder::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+        #[allow(unused_variables)]
+        pub trait AdderMock: Send + Sync + 'static {
+            /// `add`.
+            fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+                Err(rex::mock::not_mocked(Adder::NAME, "add"))
+            }
         }
 
-        pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
-            Self::bind_as(host, Self::NAME)
+        #[doc(hidden)]
+        pub struct AdderInner {
+            mock: rex::mock::Slot<dyn AdderMock>,
         }
 
-        /// Binds every member once; a module that drifted from these bindings fails here, naming the member.
-        pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
-            let module = host.module(name)?;
-            Ok(Adder {
-                inner: AdderInner {
-                    f_add: module.bind(rex::android::Kind::Function, "add", "(II)I#52b26b5978e441b0")?,
-                    module,
-                },
-            })
-        }
+        impl Adder {
+            /// The module, which answers with the mock a test installed (`Adder::mock`).
+            pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+                static MODULE: rex::mock::Instance<Adder> = rex::mock::Instance::new();
+                Ok(MODULE.get(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
+            }
 
-        /// The bound Kotlin module, for the runtime's generic calls.
-        pub fn raw(&self) -> &rex::android::Module {
-            &self.inner.module
+            /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
+            pub fn mock(mock: impl AdderMock) {
+                Self::get().inner.mock.set(std::sync::Arc::new(mock));
+            }
         }
     }
 }
@@ -145,7 +176,13 @@ impl Adder {
             }
         }
         rex::on_android! {
-            return rex::android::Call::new(&self.inner.f_add).int(a).int(b).invoke().map(|outcome| outcome.int());
+            rex::kotlin_native! {
+                return rex::android::Call::new(&self.inner.f_add).int(a).int(b).invoke().map(|outcome| outcome.int());
+            }
+            rex::kotlin_mock! {
+                let mock = self.inner.mock.get(Self::NAME, "add")?;
+                return mock.add(a, b);
+            }
         }
     }
 }

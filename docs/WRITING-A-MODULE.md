@@ -151,7 +151,7 @@ live on the same instance, so a `@JS` member sees the state `@Rex` members set.
 | `RexEnum` (raw `String` or integer) | `enum class … : Enumerable` | an enum with `raw_value()`, passed by value |
 | `@RexUnion enum` | `@Union sealed interface` with `@Tag` | an enum |
 | `RexBuffer` | `RexBuffer` | `rex::RexBuffer` (section 9) |
-| | `ActivityId` | `rex::android::ActivityId` (section 10) |
+| | `ActivityId` | `rex::ActivityId` (section 10) |
 | | `SharedRef<T>`, any class `T` (a `Surface`, a `Bitmap`, your own) | `rex::SharedRef` (section 11) |
 
 Notes:
@@ -426,8 +426,8 @@ class WindowsModule : Module() {
 
 - `create` runs on the main thread when an activity is created, and for every activity already alive when the state
   is made. `windows[id]` throws `ActivityGoneException` (`ERR_ACTIVITY_GONE`) once the activity is destroyed.
-- Rust sees `ActivityId` as `rex::android::ActivityId`, passed by value, and a call for a destroyed activity as
-  `Err` with `kind() == ErrorKind::ActivityGone`.
+- Rust sees `ActivityId` as `rex::ActivityId` (also `rex::android::ActivityId`), which exists on every host, passed
+  by value, and a call for a destroyed activity as `Err` with `kind() == ErrorKind::ActivityGone`.
 - Rust can follow the same lifecycle with no module in between:
 
 ```rust
@@ -586,7 +586,12 @@ What is generated, per module:
 - a getter `x()` per property, and `set_x(value)` where the Kotlin module has a setter;
 - `on_<event>(handler) -> rex::Result<rex::Subscription>` per event;
 - one Rust type per record, enum and union;
+- `<Module>Mock`, `<Module>::mock` and `emit_<event>` where the module is a mock (see "Tests without Swift or
+  Kotlin");
 - `MODULES` and `bind_all()`, which binds every module once.
+
+A Kotlin module and its types are generated for every host, not only Android: where Kotlin can't run they are its
+mock. A Swift module stays Apple-only (`rex::on_apple!`).
 
 ## 13. Calling from Rust
 
@@ -613,11 +618,20 @@ for the current host on every `get()`. Start Rex first (`RexAndroidContext.start
 `RexHost.start`), then load and call the Rust library. `Module::bind(&host)` and `bind_as(&host, name)` bind to an
 explicit `rex::android::Host` (for example one built with `Host::from_raw(RexHost.apiPointer, host.nativePointer)`).
 
-### Tests without Swift: mocks (Apple)
+### Tests without Swift or Kotlin: mocks
 
-A crate that calls Swift modules links their vtables, so its tests would need the Swift half built. With the `mock`
-feature of `rex`, the generated API calls a Rust mock instead and references no Swift symbol, so `cargo test` runs
-on a machine where the Swift half was never built:
+A crate that calls Swift modules links their vtables, and one that calls Kotlin modules needs a JVM and a Rex host, so
+their tests would need the platform half built and running. Each generated module can call a Rust mock instead:
+
+- **Kotlin modules** are their mocks on the Apple backend (a development Mac), with no feature: the generated API of
+  a Kotlin module exists on every host, so the code that calls it compiles there as it is, with no `cfg`, and its
+  tests install mocks. On the Android backend (an Android target, `jvm`, or a Linux host) it calls Kotlin, unless
+  the `mock` feature is on.
+- **Swift modules** are their mocks with the `mock` feature, which also makes every Kotlin module a mock on the
+  Android backend.
+
+With a mock, the generated API references no Swift symbol and no JVM, so `cargo test` runs on a machine where the
+platform half was never built:
 
 ```toml
 [features]
@@ -641,21 +655,47 @@ fn pastes() {
 }
 ```
 
-- Each Swift module gets a `<Module>Mock` trait with one method per `@Rex` member and property, taking what the
-  generated method takes. A member the mock doesn't implement, and every member of a module with no mock, fails with
-  `ERR_REX_NOT_MOCKED`, naming the module and member.
+A Kotlin module's mock reads the same, with no feature on a Mac:
+
+```rust
+struct FakeWindows;
+
+impl WindowsMock for FakeWindows {
+    fn title(&self, activity: rex::ActivityId) -> rex::Result<String> {
+        Ok(format!("window {}", activity.0))
+    }
+    fn set_scale(&self, value: f32) -> rex::Result<()> {  // a Kotlin `var`'s setter
+        Ok(())
+    }
+}
+
+#[test]
+fn titles() {
+    Windows::mock(FakeWindows);
+    assert_eq!(Windows::get().title(rex::ActivityId(3)).unwrap(), "window 3");
+    Windows::get().emit_resized(Size { width: 1.0, height: 2.0 }); // the module's event `onResized`
+}
+```
+
+- Each module gets a `<Module>Mock` trait with one method per `@Rex` member and property (and per setter of a Kotlin
+  `var`), taking what the generated method takes. A member the mock doesn't implement, and every member of a module
+  with no mock, fails with `ERR_REX_NOT_MOCKED`, naming the module and member.
 - An async member returns a `rex::AsyncCall`: `rex::AsyncCall::ready(result)` or `rex::AsyncCall::from_future(..)`.
   A synchronous `@MainActor` member is one method that answers both `name()` and `name_now()`.
-- The mock calls a closure parameter as Swift would, with `closure.call((a, b))` (`AsyncClosure::call` returns
-  its future).
-- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread.
+- The mock calls a closure parameter as the module would, with `closure.call((a, b))` (`AsyncClosure::call` returns
+  its future). `revoke()` revokes one as dropping it does. With mocks, `rex::Closure::new` needs no Rex host.
+- `<Module>::get().emit_<event>(payload)` sends an event to the Rust listeners, on the calling thread. For a Kotlin
+  module that also has a member of that name (`emitTick` beside the event `tick`), it is `emit_<event>_event`.
 - A mock is per process, like the module: `<Module>::mock` replaces the one before. Each file under `tests/` is its
   own process.
+- In mock form a Kotlin module has `get`, `try_get`, `mock`, its members and its events, but not `bind`, `bind_as`,
+  `raw`, `SIGNATURES` or `EVENTS`, which need a Rex host.
 - The build script sees the crate's feature as `CARGO_FEATURE_MOCK`, and should then neither build nor link the
   Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
   whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
-  as `rust/rex-apple-mocks` does.
-- `RexBuffer` needs the Swift runtime: a mock build that makes one fails to link.
+  as `rust/rex-apple-mocks` and `rust/rex-android-mocks` do.
+- `RexBuffer` needs the platform runtime: a mock build that makes one fails to link (Apple) or to find a host
+  (Android).
 
 ## 14. Calling from Bun or Node
 

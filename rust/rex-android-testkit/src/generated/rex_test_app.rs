@@ -2,226 +2,212 @@
 // Include it in a module that allows what generated code does: #[allow(dead_code, unused, non_snake_case, clippy::all)].
 #![cfg_attr(rustfmt, rustfmt::skip)]
 
-rex::on_android! {
-    /// Kotlin record `rex.test.Target.At`.
-    #[derive(Debug, Clone, PartialEq, Default)]
-    pub struct At {
-        pub x: f64,
-        pub y: f64,
-    }
+/// Kotlin record `rex.test.Target.At`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct At {
+    pub x: f64,
+    pub y: f64,
+}
 
-    impl rex::Encode for At {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.x, out);
-            rex::Encode::encode(&self.y, out);
-        }
+impl rex::Encode for At {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.x, out);
+        rex::Encode::encode(&self.y, out);
     }
+}
 
-    impl rex::Decode for At {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(At {
-                x: rex::Decode::decode(input)?,
-                y: rex::Decode::decode(input)?,
-            })
+impl rex::Decode for At {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(At {
+            x: rex::Decode::decode(input)?,
+            y: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `rex.test.Blob`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Blob {
+    pub name: String,
+    pub data: Vec<u8>,
+}
+
+impl rex::Encode for Blob {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.name, out);
+        rex::Encode::encode(&self.data, out);
+    }
+}
+
+impl rex::Decode for Blob {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Blob {
+            name: rex::Decode::decode(input)?,
+            data: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `rex.test.KeyEvent`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct KeyEvent {
+    pub code: i32,
+    pub name: String,
+}
+
+impl rex::Encode for KeyEvent {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.code, out);
+        rex::Encode::encode(&self.name, out);
+    }
+}
+
+impl rex::Decode for KeyEvent {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(KeyEvent {
+            code: rex::Decode::decode(input)?,
+            name: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `rex.test.Point`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl rex::Encode for Point {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.x, out);
+        rex::Encode::encode(&self.y, out);
+    }
+}
+
+impl rex::Decode for Point {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Point {
+            x: rex::Decode::decode(input)?,
+            y: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Kotlin record `rex.test.Tick`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Tick {
+    pub count: i32,
+    pub label: String,
+    pub at: Option<Point>,
+}
+
+impl rex::Encode for Tick {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.count, out);
+        rex::Encode::encode(&self.label, out);
+        rex::Encode::encode(&self.at, out);
+    }
+}
+
+impl rex::Decode for Tick {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        Ok(Tick {
+            count: rex::Decode::decode(input)?,
+            label: rex::Decode::decode(input)?,
+            at: rex::Decode::decode(input)?,
+        })
+    }
+}
+
+/// Enum `Mode`, crossing as its raw value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Mode {
+    Fast,
+    Slow,
+}
+
+impl Mode {
+    pub fn raw_value(self) -> &'static str {
+        match self {
+            Mode::Fast => "fast",
+            Mode::Slow => "slow",
         }
     }
 }
 
-rex::on_android! {
-    /// Kotlin record `rex.test.Blob`.
-    #[derive(Debug, Clone, PartialEq, Default)]
-    pub struct Blob {
-        pub name: String,
-        pub data: Vec<u8>,
+impl rex::Encode for Mode {
+    fn encode(&self, out: &mut rex::Writer) {
+        rex::Encode::encode(&self.raw_value(), out)
     }
+}
 
-    impl rex::Encode for Blob {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.name, out);
-            rex::Encode::encode(&self.data, out);
-        }
-    }
-
-    impl rex::Decode for Blob {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(Blob {
-                name: rex::Decode::decode(input)?,
-                data: rex::Decode::decode(input)?,
-            })
+impl rex::Decode for Mode {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        let raw = <String as rex::Decode>::decode(input)?;
+        match raw.as_str() {
+            "fast" => Ok(Mode::Fast),
+            "slow" => Ok(Mode::Slow),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("'{other}' is not a Mode"))),
         }
     }
 }
 
-rex::on_android! {
-    /// Kotlin record `rex.test.KeyEvent`.
-    #[derive(Debug, Clone, PartialEq, Default)]
-    pub struct KeyEvent {
-        pub code: i32,
-        pub name: String,
-    }
-
-    impl rex::Encode for KeyEvent {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.code, out);
-            rex::Encode::encode(&self.name, out);
-        }
-    }
-
-    impl rex::Decode for KeyEvent {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(KeyEvent {
-                code: rex::Decode::decode(input)?,
-                name: rex::Decode::decode(input)?,
-            })
-        }
-    }
+/// Union `Target`: an i32 member index, then that member's value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Target {
+    Index(i32),
+    At(At),
+    None,
 }
 
-rex::on_android! {
-    /// Kotlin record `rex.test.Point`.
-    #[derive(Debug, Clone, PartialEq, Default)]
-    pub struct Point {
-        pub x: f64,
-        pub y: f64,
-    }
-
-    impl rex::Encode for Point {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.x, out);
-            rex::Encode::encode(&self.y, out);
-        }
-    }
-
-    impl rex::Decode for Point {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(Point {
-                x: rex::Decode::decode(input)?,
-                y: rex::Decode::decode(input)?,
-            })
-        }
-    }
-}
-
-rex::on_android! {
-    /// Kotlin record `rex.test.Tick`.
-    #[derive(Debug, Clone, PartialEq, Default)]
-    pub struct Tick {
-        pub count: i32,
-        pub label: String,
-        pub at: Option<Point>,
-    }
-
-    impl rex::Encode for Tick {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.count, out);
-            rex::Encode::encode(&self.label, out);
-            rex::Encode::encode(&self.at, out);
-        }
-    }
-
-    impl rex::Decode for Tick {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            Ok(Tick {
-                count: rex::Decode::decode(input)?,
-                label: rex::Decode::decode(input)?,
-                at: rex::Decode::decode(input)?,
-            })
-        }
-    }
-}
-
-rex::on_android! {
-    /// Enum `Mode`, crossing as its raw value.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum Mode {
-        Fast,
-        Slow,
-    }
-
-    impl Mode {
-        pub fn raw_value(self) -> &'static str {
-            match self {
-                Mode::Fast => "fast",
-                Mode::Slow => "slow",
+impl rex::Encode for Target {
+    fn encode(&self, out: &mut rex::Writer) {
+        match self {
+            Target::Index(value) => {
+                out.put_i32(0);
+                rex::Encode::encode(value, out)
             }
-        }
-    }
-
-    impl rex::Encode for Mode {
-        fn encode(&self, out: &mut rex::Writer) {
-            rex::Encode::encode(&self.raw_value(), out)
-        }
-    }
-
-    impl rex::Decode for Mode {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            let raw = <String as rex::Decode>::decode(input)?;
-            match raw.as_str() {
-                "fast" => Ok(Mode::Fast),
-                "slow" => Ok(Mode::Slow),
-                other => Err(rex::Error::new("ERR_REX_DECODE", format!("'{other}' is not a Mode"))),
+            Target::At(value) => {
+                out.put_i32(1);
+                rex::Encode::encode(value, out)
             }
+            Target::None => out.put_i32(2),
         }
     }
 }
 
-rex::on_android! {
-    /// Union `Target`: an i32 member index, then that member's value.
-    #[derive(Debug, Clone, PartialEq)]
-    pub enum Target {
-        Index(i32),
-        At(At),
-        None,
-    }
-
-    impl rex::Encode for Target {
-        fn encode(&self, out: &mut rex::Writer) {
-            match self {
-                Target::Index(value) => {
-                    out.put_i32(0);
-                    rex::Encode::encode(value, out)
-                }
-                Target::At(value) => {
-                    out.put_i32(1);
-                    rex::Encode::encode(value, out)
-                }
-                Target::None => out.put_i32(2),
-            }
-        }
-    }
-
-    impl rex::Decode for Target {
-        fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
-            match input.i32()? {
-                0 => Ok(Target::Index(rex::Decode::decode(input)?)),
-                1 => Ok(Target::At(rex::Decode::decode(input)?)),
-                2 => Ok(Target::None),
-                other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Target member"))),
-            }
+impl rex::Decode for Target {
+    fn decode(input: &mut rex::Reader<'_>) -> rex::Result<Self> {
+        match input.i32()? {
+            0 => Ok(Target::Index(rex::Decode::decode(input)?)),
+            1 => Ok(Target::At(rex::Decode::decode(input)?)),
+            2 => Ok(Target::None),
+            other => Err(rex::Error::new("ERR_REX_DECODE", format!("{other} is not a Target member"))),
         }
     }
 }
 
-rex::on_android! {
-    /// Module `Adder`: Kotlin `rex.test.AdderModule`.
-    pub struct Adder {
-        inner: AdderInner,
-    }
+/// Module `Adder`: Kotlin `rex.test.AdderModule`.
+pub struct Adder {
+    inner: AdderInner,
+}
 
-    impl Adder {
-        pub const NAME: &'static str = "Adder";
+impl Adder {
+    pub const NAME: &'static str = "Adder";
 
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<Adder> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Adder> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
         }
     }
+}
 
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct AdderInner {
         module: rex::android::Module,
@@ -267,35 +253,68 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl Adder {
+rex::kotlin_mock! {
+    /// `Adder` as a test implements it (`Adder::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait AdderMock: Send + Sync + 'static {
         /// `add`.
-        pub fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
-            return rex::android::Call::new(&self.inner.f_add).int(a).int(b).invoke().map(|outcome| outcome.int());
+        fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(Adder::NAME, "add"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct AdderInner {
+        mock: rex::mock::Slot<dyn AdderMock>,
+    }
+
+    impl Adder {
+        /// The module, which answers with the mock a test installed (`Adder::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Adder>> {
+            static MODULE: rex::mock::Instance<Adder> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Adder { inner: AdderInner { mock: rex::mock::Slot::new() } }))
+        }
+
+        /// Makes `mock` answer every call of `Adder` in this process, in place of the one before.
+        pub fn mock(mock: impl AdderMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
         }
     }
 }
 
-rex::on_android! {
-    /// Module `Clipboard`: Kotlin `rex.extra.ClipboardModule`.
-    pub struct Clipboard {
-        inner: ClipboardInner,
-    }
-
-    impl Clipboard {
-        pub const NAME: &'static str = "Clipboard";
-
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<Clipboard> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
+impl Adder {
+    /// `add`.
+    pub fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_add).int(a).int(b).invoke().map(|outcome| outcome.int());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "add")?;
+            return mock.add(a, b);
         }
     }
+}
 
+/// Module `Clipboard`: Kotlin `rex.extra.ClipboardModule`.
+pub struct Clipboard {
+    inner: ClipboardInner,
+}
+
+impl Clipboard {
+    pub const NAME: &'static str = "Clipboard";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<Clipboard> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct ClipboardInner {
         module: rex::android::Module,
@@ -344,40 +363,83 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl Clipboard {
+rex::kotlin_mock! {
+    /// `Clipboard` as a test implements it (`Clipboard::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait ClipboardMock: Send + Sync + 'static {
         /// `write`.
-        pub fn write(&self, value: &str) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_write).arg(&value).invoke().map(|outcome| outcome.unit());
+        fn write(&self, value: &str) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(Clipboard::NAME, "write"))
+        }
+        /// `read`.
+        fn read(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(Clipboard::NAME, "read"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct ClipboardInner {
+        mock: rex::mock::Slot<dyn ClipboardMock>,
+    }
+
+    impl Clipboard {
+        /// The module, which answers with the mock a test installed (`Clipboard::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<Clipboard>> {
+            static MODULE: rex::mock::Instance<Clipboard> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| Clipboard { inner: ClipboardInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// `read`.
-        pub fn read(&self) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_read).invoke()?.string();
+        /// Makes `mock` answer every call of `Clipboard` in this process, in place of the one before.
+        pub fn mock(mock: impl ClipboardMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
         }
     }
 }
 
-rex::on_android! {
-    /// Module `RexBuffers`: Kotlin `rex.test.BufferModule`.
-    pub struct RexBuffers {
-        inner: RexBuffersInner,
-    }
-
-    impl RexBuffers {
-        pub const NAME: &'static str = "RexBuffers";
-
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<RexBuffers> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
+impl Clipboard {
+    /// `write`.
+    pub fn write(&self, value: &str) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_write).arg(&value).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "write")?;
+            return mock.write(value);
         }
     }
 
+    /// `read`.
+    pub fn read(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_read).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "read")?;
+            return mock.read();
+        }
+    }
+}
+
+/// Module `RexBuffers`: Kotlin `rex.test.BufferModule`.
+pub struct RexBuffers {
+    inner: RexBuffersInner,
+}
+
+impl RexBuffers {
+    pub const NAME: &'static str = "RexBuffers";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<RexBuffers> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct RexBuffersInner {
         module: rex::android::Module,
@@ -489,145 +551,400 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl RexBuffers {
+rex::kotlin_mock! {
+    /// `RexBuffers` as a test implements it (`RexBuffers::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait RexBuffersMock: Send + Sync + 'static {
         /// `frame`.
-        pub fn frame(&self) -> rex::Result<rex::RexBuffer> {
-            return rex::android::Call::new(&self.inner.f_frame).invoke()?.buffer();
+        fn frame(&self) -> rex::Result<rex::RexBuffer> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "frame"))
         }
-
         /// `exchange`.
-        pub fn exchange(&self, tick: i32) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_exchange).int(tick).invoke().map(|outcome| outcome.unit());
+        fn exchange(&self, tick: i32) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "exchange"))
         }
-
         /// `allocatedBytes`.
-        pub fn allocated_bytes(&self) -> rex::Result<i64> {
-            return rex::android::Call::new(&self.inner.f_allocated_bytes).invoke().map(|outcome| outcome.long());
+        fn allocated_bytes(&self) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "allocatedBytes"))
         }
-
         /// `resetChecks`.
-        pub fn reset_checks(&self) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_reset_checks).invoke().map(|outcome| outcome.unit());
+        fn reset_checks(&self) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "resetChecks"))
         }
-
         /// `checked`.
-        pub fn checked(&self) -> rex::Result<i32> {
-            return rex::android::Call::new(&self.inner.f_checked).invoke().map(|outcome| outcome.int());
+        fn checked(&self) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "checked"))
         }
-
         /// `errors`.
-        pub fn errors(&self) -> rex::Result<i32> {
-            return rex::android::Call::new(&self.inner.f_errors).invoke().map(|outcome| outcome.int());
+        fn errors(&self) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "errors"))
         }
-
         /// `firstError`.
-        pub fn first_error(&self) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_first_error).invoke()?.string();
+        fn first_error(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "firstError"))
         }
-
         /// `touch`.
-        pub fn touch(&self, buffer: &rex::RexBuffer, offset: i32, value: i32) -> rex::Result<rex::RexBuffer> {
-            return rex::android::Call::new(&self.inner.f_touch).buffer(buffer).int(offset).int(value).invoke()?.buffer();
+        fn touch(&self, buffer: &rex::RexBuffer, offset: i32, value: i32) -> rex::Result<rex::RexBuffer> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "touch"))
         }
-
         /// `sum`.
-        pub fn sum(&self, buffer: &rex::RexBuffer, stride: i32) -> rex::Result<i64> {
-            return rex::android::Call::new(&self.inner.f_sum).buffer(buffer).int(stride).invoke().map(|outcome| outcome.long());
+        fn sum(&self, buffer: &rex::RexBuffer, stride: i32) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "sum"))
         }
-
         /// `lastAddress`.
-        pub fn last_address(&self) -> rex::Result<i64> {
-            return rex::android::Call::new(&self.inner.f_last_address).invoke().map(|outcome| outcome.long());
+        fn last_address(&self) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "lastAddress"))
         }
-
         /// `echo`.
-        pub fn echo(&self, buffer: &rex::RexBuffer) -> rex::Result<rex::RexBuffer> {
-            return rex::android::Call::new(&self.inner.f_echo).buffer(buffer).invoke()?.buffer();
+        fn echo(&self, buffer: &rex::RexBuffer) -> rex::Result<rex::RexBuffer> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "echo"))
         }
-
         /// `echoBytes`.
-        pub fn echo_bytes(&self, data: &[u8]) -> rex::Result<Vec<u8>> {
-            return rex::android::Call::new(&self.inner.f_echo_bytes).bytes(data).invoke()?.byte_array();
+        fn echo_bytes(&self, data: &[u8]) -> rex::Result<Vec<u8>> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "echoBytes"))
         }
-
         /// `take`.
-        pub fn take(&self, buffer: &rex::RexBuffer) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_take).buffer(buffer).invoke().map(|outcome| outcome.unit());
+        fn take(&self, buffer: &rex::RexBuffer) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "take"))
         }
-
-        /// `sumLater` (async: the call starts now; dropping the future cancels it).
-        pub fn sum_later(&self, buffer: &rex::RexBuffer) -> rex::AsyncCall<i32> {
-            return rex::android::Call::new(&self.inner.f_sum_later).buffer(buffer).start::<i32>();
+        /// `sumLater`.
+        fn sum_later(&self, buffer: &rex::RexBuffer) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexBuffers::NAME, "sumLater")))
         }
-
         /// `nop`.
-        pub fn nop(&self, value: i32) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_nop).int(value).invoke().map(|outcome| outcome.unit());
+        fn nop(&self, value: i32) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "nop"))
         }
-
         /// `exchangeBytes`.
-        pub fn exchange_bytes(&self, commands: &[u8], tick: i32) -> rex::Result<Vec<u8>> {
-            return rex::android::Call::new(&self.inner.f_exchange_bytes).bytes(commands).int(tick).invoke()?.byte_array();
+        fn exchange_bytes(&self, commands: &[u8], tick: i32) -> rex::Result<Vec<u8>> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "exchangeBytes"))
         }
-
         /// `closeFrame`.
-        pub fn close_frame(&self) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_close_frame).invoke().map(|outcome| outcome.unit());
+        fn close_frame(&self) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "closeFrame"))
         }
-
         /// `freshFrame`.
-        pub fn fresh_frame(&self) -> rex::Result<rex::RexBuffer> {
-            return rex::android::Call::new(&self.inner.f_fresh_frame).invoke()?.buffer();
+        fn fresh_frame(&self) -> rex::Result<rex::RexBuffer> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "freshFrame"))
         }
-
         /// `forgetFrame`.
-        pub fn forget_frame(&self) -> rex::Result<()> {
-            return rex::android::Call::new(&self.inner.f_forget_frame).invoke().map(|outcome| outcome.unit());
+        fn forget_frame(&self) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "forgetFrame"))
         }
-
         /// `frameCollected`.
-        pub fn frame_collected(&self) -> rex::Result<bool> {
-            return rex::android::Call::new(&self.inner.f_frame_collected).invoke().map(|outcome| outcome.bool());
+        fn frame_collected(&self) -> rex::Result<bool> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "frameCollected"))
         }
-
         /// `viewStatus`.
-        pub fn view_status(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_view_status).buffer(buffer).invoke()?.string();
+        fn view_status(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "viewStatus"))
         }
-
         /// `staleView`.
-        pub fn stale_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_stale_view).buffer(buffer).invoke()?.string();
+        fn stale_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "staleView"))
+        }
+        /// `wristView`.
+        fn wrist_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexBuffers::NAME, "wristView"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct RexBuffersInner {
+        mock: rex::mock::Slot<dyn RexBuffersMock>,
+    }
+
+    impl RexBuffers {
+        /// The module, which answers with the mock a test installed (`RexBuffers::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<RexBuffers>> {
+            static MODULE: rex::mock::Instance<RexBuffers> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| RexBuffers { inner: RexBuffersInner { mock: rex::mock::Slot::new() } }))
         }
 
-        /// `wristView`.
-        pub fn wrist_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
-            return rex::android::Call::new(&self.inner.f_wrist_view).buffer(buffer).invoke()?.string();
+        /// Makes `mock` answer every call of `RexBuffers` in this process, in place of the one before.
+        pub fn mock(mock: impl RexBuffersMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
         }
     }
 }
 
-rex::on_android! {
-    /// Module `RexTest`: Kotlin `rex.test.RexTestModule`.
-    pub struct RexTest {
-        inner: RexTestInner,
-    }
-
-    impl RexTest {
-        pub const NAME: &'static str = "RexTest";
-
-        /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
-        /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
-        /// `RexHost` is started; `try_get` returns the error instead.
-        pub fn get() -> rex::Bound<RexTest> {
-            match Self::try_get() {
-                Ok(module) => module,
-                Err(error) => panic!("{error}"),
-            }
+impl RexBuffers {
+    /// `frame`.
+    pub fn frame(&self) -> rex::Result<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_frame).invoke()?.buffer();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "frame")?;
+            return mock.frame();
         }
     }
 
+    /// `exchange`.
+    pub fn exchange(&self, tick: i32) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_exchange).int(tick).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "exchange")?;
+            return mock.exchange(tick);
+        }
+    }
+
+    /// `allocatedBytes`.
+    pub fn allocated_bytes(&self) -> rex::Result<i64> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_allocated_bytes).invoke().map(|outcome| outcome.long());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "allocatedBytes")?;
+            return mock.allocated_bytes();
+        }
+    }
+
+    /// `resetChecks`.
+    pub fn reset_checks(&self) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_reset_checks).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "resetChecks")?;
+            return mock.reset_checks();
+        }
+    }
+
+    /// `checked`.
+    pub fn checked(&self) -> rex::Result<i32> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_checked).invoke().map(|outcome| outcome.int());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "checked")?;
+            return mock.checked();
+        }
+    }
+
+    /// `errors`.
+    pub fn errors(&self) -> rex::Result<i32> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_errors).invoke().map(|outcome| outcome.int());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "errors")?;
+            return mock.errors();
+        }
+    }
+
+    /// `firstError`.
+    pub fn first_error(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_first_error).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "firstError")?;
+            return mock.first_error();
+        }
+    }
+
+    /// `touch`.
+    pub fn touch(&self, buffer: &rex::RexBuffer, offset: i32, value: i32) -> rex::Result<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_touch).buffer(buffer).int(offset).int(value).invoke()?.buffer();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "touch")?;
+            return mock.touch(buffer, offset, value);
+        }
+    }
+
+    /// `sum`.
+    pub fn sum(&self, buffer: &rex::RexBuffer, stride: i32) -> rex::Result<i64> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_sum).buffer(buffer).int(stride).invoke().map(|outcome| outcome.long());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sum")?;
+            return mock.sum(buffer, stride);
+        }
+    }
+
+    /// `lastAddress`.
+    pub fn last_address(&self) -> rex::Result<i64> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_last_address).invoke().map(|outcome| outcome.long());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "lastAddress")?;
+            return mock.last_address();
+        }
+    }
+
+    /// `echo`.
+    pub fn echo(&self, buffer: &rex::RexBuffer) -> rex::Result<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_echo).buffer(buffer).invoke()?.buffer();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "echo")?;
+            return mock.echo(buffer);
+        }
+    }
+
+    /// `echoBytes`.
+    pub fn echo_bytes(&self, data: &[u8]) -> rex::Result<Vec<u8>> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_echo_bytes).bytes(data).invoke()?.byte_array();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "echoBytes")?;
+            return mock.echo_bytes(data);
+        }
+    }
+
+    /// `take`.
+    pub fn take(&self, buffer: &rex::RexBuffer) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_take).buffer(buffer).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "take")?;
+            return mock.take(buffer);
+        }
+    }
+
+    /// `sumLater` (async: the call starts now; dropping the future cancels it).
+    pub fn sum_later(&self, buffer: &rex::RexBuffer) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_sum_later).buffer(buffer).start::<i32>();
+        }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "sumLater") {
+                Ok(mock) => mock.sum_later(buffer),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
+
+    /// `nop`.
+    pub fn nop(&self, value: i32) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_nop).int(value).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "nop")?;
+            return mock.nop(value);
+        }
+    }
+
+    /// `exchangeBytes`.
+    pub fn exchange_bytes(&self, commands: &[u8], tick: i32) -> rex::Result<Vec<u8>> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_exchange_bytes).bytes(commands).int(tick).invoke()?.byte_array();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "exchangeBytes")?;
+            return mock.exchange_bytes(commands, tick);
+        }
+    }
+
+    /// `closeFrame`.
+    pub fn close_frame(&self) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_close_frame).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "closeFrame")?;
+            return mock.close_frame();
+        }
+    }
+
+    /// `freshFrame`.
+    pub fn fresh_frame(&self) -> rex::Result<rex::RexBuffer> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_fresh_frame).invoke()?.buffer();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "freshFrame")?;
+            return mock.fresh_frame();
+        }
+    }
+
+    /// `forgetFrame`.
+    pub fn forget_frame(&self) -> rex::Result<()> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_forget_frame).invoke().map(|outcome| outcome.unit());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "forgetFrame")?;
+            return mock.forget_frame();
+        }
+    }
+
+    /// `frameCollected`.
+    pub fn frame_collected(&self) -> rex::Result<bool> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_frame_collected).invoke().map(|outcome| outcome.bool());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "frameCollected")?;
+            return mock.frame_collected();
+        }
+    }
+
+    /// `viewStatus`.
+    pub fn view_status(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_view_status).buffer(buffer).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "viewStatus")?;
+            return mock.view_status(buffer);
+        }
+    }
+
+    /// `staleView`.
+    pub fn stale_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_stale_view).buffer(buffer).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "staleView")?;
+            return mock.stale_view(buffer);
+        }
+    }
+
+    /// `wristView`.
+    pub fn wrist_view(&self, buffer: &rex::RexBuffer) -> rex::Result<String> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_wrist_view).buffer(buffer).invoke()?.string();
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "wristView")?;
+            return mock.wrist_view(buffer);
+        }
+    }
+}
+
+/// Module `RexTest`: Kotlin `rex.test.RexTestModule`.
+pub struct RexTest {
+    inner: RexTestInner,
+}
+
+impl RexTest {
+    pub const NAME: &'static str = "RexTest";
+
+    /// The module, bound on first use (`&'static` on Apple; on Android an `Arc` bound to the current host, bound again
+    /// after a host change). Panics when it is not the module this code was generated from, or (Android) while no
+    /// `RexHost` is started; `try_get` returns the error instead.
+    pub fn get() -> rex::Bound<RexTest> {
+        match Self::try_get() {
+            Ok(module) => module,
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+rex::kotlin_native! {
     #[doc(hidden)]
     pub struct RexTestInner {
         module: rex::android::Module,
@@ -858,328 +1175,1004 @@ rex::on_android! {
     }
 }
 
-rex::on_android! {
-    impl RexTest {
+rex::kotlin_mock! {
+    /// `RexTest` as a test implements it (`RexTest::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.
+    #[allow(unused_variables)]
+    pub trait RexTestMock: Send + Sync + 'static {
         /// `add`.
-        pub fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+        fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "add"))
+        }
+        /// `scale`.
+        fn scale(&self, x: f64, by: f64) -> rex::Result<f64> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "scale"))
+        }
+        /// `isEven`.
+        fn is_even(&self, n: i64) -> rex::Result<bool> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "isEven"))
+        }
+        /// `greet`.
+        fn greet(&self, name: &str) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "greet"))
+        }
+        /// `maybeGreet`.
+        fn maybe_greet(&self, name: Option<&str>) -> rex::Result<Option<String>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "maybeGreet"))
+        }
+        /// `centroid`.
+        fn centroid(&self, points: &[Point]) -> rex::Result<Point> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "centroid"))
+        }
+        /// `describe`.
+        fn describe(&self, mode: Mode, target: &Target) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "describe"))
+        }
+        /// `pick`.
+        fn pick(&self, index: i32) -> rex::Result<Target> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "pick"))
+        }
+        /// `doubleLater`.
+        fn double_later(&self, x: i32, delay_ms: i64) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "doubleLater")))
+        }
+        /// `fail`.
+        fn fail(&self, code: &str) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "fail")))
+        }
+        /// `hang`.
+        fn hang(&self) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "hang")))
+        }
+        /// `tripleLater`.
+        fn triple_later(&self, x: i32, delay_ms: i64) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "tripleLater")))
+        }
+        /// `awaitClosure`.
+        fn await_closure(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32, timeout_ms: i64) -> rex::AsyncCall<String> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "awaitClosure")))
+        }
+        /// `relay`.
+        fn relay(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "relay")))
+        }
+        /// `onAsync`.
+        fn on_async(&self, handler: &rex::AsyncClosure<(i32,), i32>) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "onAsync"))
+        }
+        /// `callAsyncHandler`.
+        fn call_async_handler(&self, x: i32) -> rex::AsyncCall<String> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "callAsyncHandler")))
+        }
+        /// `awaitText`.
+        fn await_text(&self, f: &rex::AsyncClosure<(String,), String>, text: &str) -> rex::AsyncCall<i32> {
+            rex::AsyncCall::ready(Err(rex::mock::not_mocked(RexTest::NAME, "awaitText")))
+        }
+        /// `textLength`.
+        fn text_length(&self, f: &rex::Closure<(String,), i32>, text: &str) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "textLength"))
+        }
+        /// `sumInts`.
+        fn sum_ints(&self, values: &[i32]) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "sumInts"))
+        }
+        /// `sumLongs`.
+        fn sum_longs(&self, values: &[i64]) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "sumLongs"))
+        }
+        /// `sumFloats`.
+        fn sum_floats(&self, values: &[f32]) -> rex::Result<f64> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "sumFloats"))
+        }
+        /// `sumDoubles`.
+        fn sum_doubles(&self, values: &[f64]) -> rex::Result<f64> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "sumDoubles"))
+        }
+        /// `countTrue`.
+        fn count_true(&self, values: &[bool]) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "countTrue"))
+        }
+        /// `scaleAll`.
+        fn scale_all(&self, label: &str, values: &[f64], factor: i32) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "scaleAll"))
+        }
+        /// `emitTick`.
+        fn emit_tick(&self, count: i32) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "emitTick"))
+        }
+        /// `echoTick`.
+        fn echo_tick(&self, tick: &Tick) -> rex::Result<Tick> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "echoTick"))
+        }
+        /// `threadName`.
+        fn thread_name(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "threadName"))
+        }
+        /// `clipboardText`.
+        fn clipboard_text(&self) -> rex::Result<Option<String>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "clipboardText"))
+        }
+        /// `checksum`.
+        fn checksum(&self, bytes: &[u8]) -> rex::Result<i64> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "checksum"))
+        }
+        /// `reversedBytes`.
+        fn reversed_bytes(&self, bytes: &[u8]) -> rex::Result<Vec<u8>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "reversedBytes"))
+        }
+        /// `blobSize`.
+        fn blob_size(&self, blob: &Blob) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "blobSize"))
+        }
+        /// `makeBlob`.
+        fn make_blob(&self, name: &str, size: i32) -> rex::Result<Blob> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "makeBlob"))
+        }
+        /// `totals`.
+        fn totals(&self, scores: &std::collections::HashMap<String, Vec<i32>>) -> rex::Result<std::collections::HashMap<String, i32>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "totals"))
+        }
+        /// `pointCount`.
+        fn point_count(&self, points: &[Point], label: &str) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "pointCount"))
+        }
+        /// `manyPoints`.
+        fn many_points(&self, count: i32) -> rex::Result<Vec<Point>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "manyPoints"))
+        }
+        /// `onKey`.
+        fn on_key(&self, handler: &rex::Closure<(KeyEvent,), bool>) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "onKey"))
+        }
+        /// `pressKey`.
+        fn press_key(&self, code: i32) -> rex::Result<bool> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "pressKey"))
+        }
+        /// `pressKeyOnThread`.
+        fn press_key_on_thread(&self, code: i32) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "pressKeyOnThread"))
+        }
+        /// `forgetKeyHandler`.
+        fn forget_key_handler(&self) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "forgetKeyHandler"))
+        }
+        /// `onInt`.
+        fn on_int(&self, handler: &rex::Closure<(i32,), i32>) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "onInt"))
+        }
+        /// `twice`.
+        fn twice(&self, f: &rex::Closure<(i32,), i32>, x: i32) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "twice"))
+        }
+        /// `mapPoints`.
+        fn map_points(&self, points: &[Point], transform: &rex::Closure<(Point,), Point>) -> rex::Result<Vec<Point>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "mapPoints"))
+        }
+        /// `each`.
+        fn each(&self, labels: &[String], visit: &rex::Closure<(i32, String), ()>) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "each"))
+        }
+        /// `mapTarget`.
+        fn map_target(&self, target: &Target, transform: &rex::Closure<(Target,), Target>) -> rex::Result<Target> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "mapTarget"))
+        }
+        /// `mapBytes`.
+        fn map_bytes(&self, bytes: &[u8], transform: &rex::Closure<(Vec<u8>,), Vec<u8>>) -> rex::Result<Vec<u8>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "mapBytes"))
+        }
+        /// `failNow`.
+        fn fail_now(&self, code: &str) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "failNow"))
+        }
+        /// `failPlain`.
+        fn fail_plain(&self, message: &str) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "failPlain"))
+        }
+        /// `makeToken`.
+        fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "makeToken"))
+        }
+        /// `maybeToken`.
+        fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "maybeToken"))
+        }
+        /// `tokenName`.
+        fn token_name(&self, token: Option<&rex::SharedRef>) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "tokenName"))
+        }
+        /// `withToken`.
+        fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "withToken"))
+        }
+        /// `fromClosure`.
+        fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "fromClosure"))
+        }
+        /// `emitToken`.
+        fn emit_token(&self, name: &str) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "emitToken"))
+        }
+        /// `hold`.
+        fn hold(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "hold"))
+        }
+        /// `held`.
+        fn held(&self) -> rex::Result<Option<rex::SharedRef>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "held"))
+        }
+        /// `describeObject`.
+        fn describe_object(&self, value: &rex::SharedRef) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "describeObject"))
+        }
+        /// `blockFor`.
+        fn block_for(&self, ms: i32) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "blockFor"))
+        }
+        /// Property `counter`.
+        fn counter(&self) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "counter"))
+        }
+        /// Sets property `counter`.
+        fn set_counter(&self, value: i32) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "counter"))
+        }
+        /// Property `title`.
+        fn title(&self) -> rex::Result<String> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "title"))
+        }
+        /// Property `currentToken`.
+        fn current_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "currentToken"))
+        }
+        /// Sets property `currentToken`.
+        fn set_current_token(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "currentToken"))
+        }
+    }
+
+    #[doc(hidden)]
+    pub struct RexTestInner {
+        mock: rex::mock::Slot<dyn RexTestMock>,
+        event_tick: rex::mock::Listeners<Tick>,
+        event_token: rex::mock::Listeners<rex::SharedRef>,
+    }
+
+    impl RexTest {
+        /// The module, which answers with the mock a test installed (`RexTest::mock`).
+        pub fn try_get() -> rex::Result<rex::Bound<RexTest>> {
+            static MODULE: rex::mock::Instance<RexTest> = rex::mock::Instance::new();
+            Ok(MODULE.get(|| RexTest { inner: RexTestInner { mock: rex::mock::Slot::new(), event_tick: rex::mock::Listeners::new(), event_token: rex::mock::Listeners::new() } }))
+        }
+
+        /// Makes `mock` answer every call of `RexTest` in this process, in place of the one before.
+        pub fn mock(mock: impl RexTestMock) {
+            Self::get().inner.mock.set(std::sync::Arc::new(mock));
+        }
+
+        /// Sends `tick` to its Rust listeners on this thread, as the Kotlin module would.
+        pub fn emit_tick_event(&self, payload: Tick) {
+            self.inner.event_tick.emit(payload);
+        }
+
+        /// Sends `token` to its Rust listeners on this thread, as the Kotlin module would.
+        pub fn emit_token_event(&self, payload: rex::SharedRef) {
+            self.inner.event_token.emit(payload);
+        }
+    }
+}
+
+impl RexTest {
+    /// `add`.
+    pub fn add(&self, a: i32, b: i32) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_add).int(a).int(b).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "add")?;
+            return mock.add(a, b);
+        }
+    }
 
-        /// `scale`.
-        pub fn scale(&self, x: f64, by: f64) -> rex::Result<f64> {
+    /// `scale`.
+    pub fn scale(&self, x: f64, by: f64) -> rex::Result<f64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_scale).double(x).double(by).invoke().map(|outcome| outcome.double());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "scale")?;
+            return mock.scale(x, by);
+        }
+    }
 
-        /// `isEven`.
-        pub fn is_even(&self, n: i64) -> rex::Result<bool> {
+    /// `isEven`.
+    pub fn is_even(&self, n: i64) -> rex::Result<bool> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_is_even).long(n).invoke().map(|outcome| outcome.bool());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "isEven")?;
+            return mock.is_even(n);
+        }
+    }
 
-        /// `greet`.
-        pub fn greet(&self, name: &str) -> rex::Result<String> {
+    /// `greet`.
+    pub fn greet(&self, name: &str) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_greet).arg(&name).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "greet")?;
+            return mock.greet(name);
+        }
+    }
 
-        /// `maybeGreet`.
-        pub fn maybe_greet(&self, name: Option<&str>) -> rex::Result<Option<String>> {
+    /// `maybeGreet`.
+    pub fn maybe_greet(&self, name: Option<&str>) -> rex::Result<Option<String>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_maybe_greet).arg(&name).invoke()?.opt_string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "maybeGreet")?;
+            return mock.maybe_greet(name);
+        }
+    }
 
-        /// `centroid`.
-        pub fn centroid(&self, points: &[Point]) -> rex::Result<Point> {
+    /// `centroid`.
+    pub fn centroid(&self, points: &[Point]) -> rex::Result<Point> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_centroid).arg(&points).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "centroid")?;
+            return mock.centroid(points);
+        }
+    }
 
-        /// `describe`.
-        pub fn describe(&self, mode: Mode, target: &Target) -> rex::Result<String> {
+    /// `describe`.
+    pub fn describe(&self, mode: Mode, target: &Target) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_describe).arg(&mode).arg(&target).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "describe")?;
+            return mock.describe(mode, target);
+        }
+    }
 
-        /// `pick`.
-        pub fn pick(&self, index: i32) -> rex::Result<Target> {
+    /// `pick`.
+    pub fn pick(&self, index: i32) -> rex::Result<Target> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_pick).int(index).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pick")?;
+            return mock.pick(index);
+        }
+    }
 
-        /// `doubleLater` (async: the call starts now; dropping the future cancels it).
-        pub fn double_later(&self, x: i32, delay_ms: i64) -> rex::AsyncCall<i32> {
+    /// `doubleLater` (async: the call starts now; dropping the future cancels it).
+    pub fn double_later(&self, x: i32, delay_ms: i64) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_double_later).int(x).long(delay_ms).start::<i32>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "doubleLater") {
+                Ok(mock) => mock.double_later(x, delay_ms),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `fail` (async: the call starts now; dropping the future cancels it).
-        pub fn fail(&self, code: &str) -> rex::AsyncCall<i32> {
+    /// `fail` (async: the call starts now; dropping the future cancels it).
+    pub fn fail(&self, code: &str) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_fail).arg(&code).start::<i32>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "fail") {
+                Ok(mock) => mock.fail(code),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `hang` (async: the call starts now; dropping the future cancels it).
-        pub fn hang(&self) -> rex::AsyncCall<i32> {
+    /// `hang` (async: the call starts now; dropping the future cancels it).
+    pub fn hang(&self) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_hang).start::<i32>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "hang") {
+                Ok(mock) => mock.hang(),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `tripleLater` (async: the call starts now; dropping the future cancels it).
-        pub fn triple_later(&self, x: i32, delay_ms: i64) -> rex::AsyncCall<i32> {
+    /// `tripleLater` (async: the call starts now; dropping the future cancels it).
+    pub fn triple_later(&self, x: i32, delay_ms: i64) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_triple_later).int(x).long(delay_ms).start::<i32>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "tripleLater") {
+                Ok(mock) => mock.triple_later(x, delay_ms),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `awaitClosure` (async: the call starts now; dropping the future cancels it).
-        pub fn await_closure(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32, timeout_ms: i64) -> rex::AsyncCall<String> {
+    /// `awaitClosure` (async: the call starts now; dropping the future cancels it).
+    pub fn await_closure(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32, timeout_ms: i64) -> rex::AsyncCall<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_await_closure).closure(f).int(x).long(timeout_ms).start::<String>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "awaitClosure") {
+                Ok(mock) => mock.await_closure(f, x, timeout_ms),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `relay` (async: the call starts now; dropping the future cancels it).
-        pub fn relay(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32) -> rex::AsyncCall<i32> {
+    /// `relay` (async: the call starts now; dropping the future cancels it).
+    pub fn relay(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_relay).closure(f).int(x).start::<i32>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "relay") {
+                Ok(mock) => mock.relay(f, x),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `onAsync`.
-        pub fn on_async(&self, handler: &rex::AsyncClosure<(i32,), i32>) -> rex::Result<()> {
+    /// `onAsync`.
+    pub fn on_async(&self, handler: &rex::AsyncClosure<(i32,), i32>) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_on_async).closure(handler).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "onAsync")?;
+            return mock.on_async(handler);
+        }
+    }
 
-        /// `callAsyncHandler` (async: the call starts now; dropping the future cancels it).
-        pub fn call_async_handler(&self, x: i32) -> rex::AsyncCall<String> {
+    /// `callAsyncHandler` (async: the call starts now; dropping the future cancels it).
+    pub fn call_async_handler(&self, x: i32) -> rex::AsyncCall<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_call_async_handler).int(x).start::<String>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "callAsyncHandler") {
+                Ok(mock) => mock.call_async_handler(x),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `awaitText` (async: the call starts now; dropping the future cancels it).
-        pub fn await_text(&self, f: &rex::AsyncClosure<(String,), String>, text: &str) -> rex::AsyncCall<i32> {
+    /// `awaitText` (async: the call starts now; dropping the future cancels it).
+    pub fn await_text(&self, f: &rex::AsyncClosure<(String,), String>, text: &str) -> rex::AsyncCall<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_await_text).closure(f).arg(&text).start::<i32>();
         }
+        rex::kotlin_mock! {
+            return match self.inner.mock.get(Self::NAME, "awaitText") {
+                Ok(mock) => mock.await_text(f, text),
+                Err(error) => rex::AsyncCall::ready(Err(error)),
+            };
+        }
+    }
 
-        /// `textLength`.
-        pub fn text_length(&self, f: &rex::Closure<(String,), i32>, text: &str) -> rex::Result<i32> {
+    /// `textLength`.
+    pub fn text_length(&self, f: &rex::Closure<(String,), i32>, text: &str) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_text_length).closure(f).arg(&text).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "textLength")?;
+            return mock.text_length(f, text);
+        }
+    }
 
-        /// `sumInts`.
-        pub fn sum_ints(&self, values: &[i32]) -> rex::Result<i64> {
+    /// `sumInts`.
+    pub fn sum_ints(&self, values: &[i32]) -> rex::Result<i64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_sum_ints).array(values).invoke().map(|outcome| outcome.long());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sumInts")?;
+            return mock.sum_ints(values);
+        }
+    }
 
-        /// `sumLongs`.
-        pub fn sum_longs(&self, values: &[i64]) -> rex::Result<i64> {
+    /// `sumLongs`.
+    pub fn sum_longs(&self, values: &[i64]) -> rex::Result<i64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_sum_longs).array(values).invoke().map(|outcome| outcome.long());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sumLongs")?;
+            return mock.sum_longs(values);
+        }
+    }
 
-        /// `sumFloats`.
-        pub fn sum_floats(&self, values: &[f32]) -> rex::Result<f64> {
+    /// `sumFloats`.
+    pub fn sum_floats(&self, values: &[f32]) -> rex::Result<f64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_sum_floats).array(values).invoke().map(|outcome| outcome.double());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sumFloats")?;
+            return mock.sum_floats(values);
+        }
+    }
 
-        /// `sumDoubles`.
-        pub fn sum_doubles(&self, values: &[f64]) -> rex::Result<f64> {
+    /// `sumDoubles`.
+    pub fn sum_doubles(&self, values: &[f64]) -> rex::Result<f64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_sum_doubles).array(values).invoke().map(|outcome| outcome.double());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "sumDoubles")?;
+            return mock.sum_doubles(values);
+        }
+    }
 
-        /// `countTrue`.
-        pub fn count_true(&self, values: &[bool]) -> rex::Result<i32> {
+    /// `countTrue`.
+    pub fn count_true(&self, values: &[bool]) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_count_true).array(values).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "countTrue")?;
+            return mock.count_true(values);
+        }
+    }
 
-        /// `scaleAll`.
-        pub fn scale_all(&self, label: &str, values: &[f64], factor: i32) -> rex::Result<String> {
+    /// `scaleAll`.
+    pub fn scale_all(&self, label: &str, values: &[f64], factor: i32) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_scale_all).arg(&label).array(values).int(factor).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "scaleAll")?;
+            return mock.scale_all(label, values, factor);
+        }
+    }
 
-        /// `emitTick`.
-        pub fn emit_tick(&self, count: i32) -> rex::Result<()> {
+    /// `emitTick`.
+    pub fn emit_tick(&self, count: i32) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_emit_tick).int(count).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "emitTick")?;
+            return mock.emit_tick(count);
+        }
+    }
 
-        /// `echoTick`.
-        pub fn echo_tick(&self, tick: &Tick) -> rex::Result<Tick> {
+    /// `echoTick`.
+    pub fn echo_tick(&self, tick: &Tick) -> rex::Result<Tick> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_echo_tick).arg(&tick).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "echoTick")?;
+            return mock.echo_tick(tick);
+        }
+    }
 
-        /// `threadName`.
-        pub fn thread_name(&self) -> rex::Result<String> {
+    /// `threadName`.
+    pub fn thread_name(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_thread_name).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "threadName")?;
+            return mock.thread_name();
+        }
+    }
 
-        /// `clipboardText`.
-        pub fn clipboard_text(&self) -> rex::Result<Option<String>> {
+    /// `clipboardText`.
+    pub fn clipboard_text(&self) -> rex::Result<Option<String>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_clipboard_text).invoke()?.opt_string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "clipboardText")?;
+            return mock.clipboard_text();
+        }
+    }
 
-        /// `checksum`.
-        pub fn checksum(&self, bytes: &[u8]) -> rex::Result<i64> {
+    /// `checksum`.
+    pub fn checksum(&self, bytes: &[u8]) -> rex::Result<i64> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_checksum).bytes(bytes).invoke().map(|outcome| outcome.long());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "checksum")?;
+            return mock.checksum(bytes);
+        }
+    }
 
-        /// `reversedBytes`.
-        pub fn reversed_bytes(&self, bytes: &[u8]) -> rex::Result<Vec<u8>> {
+    /// `reversedBytes`.
+    pub fn reversed_bytes(&self, bytes: &[u8]) -> rex::Result<Vec<u8>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_reversed_bytes).bytes(bytes).invoke()?.byte_array();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "reversedBytes")?;
+            return mock.reversed_bytes(bytes);
+        }
+    }
 
-        /// `blobSize`.
-        pub fn blob_size(&self, blob: &Blob) -> rex::Result<i32> {
+    /// `blobSize`.
+    pub fn blob_size(&self, blob: &Blob) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_blob_size).arg(&blob).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "blobSize")?;
+            return mock.blob_size(blob);
+        }
+    }
 
-        /// `makeBlob`.
-        pub fn make_blob(&self, name: &str, size: i32) -> rex::Result<Blob> {
+    /// `makeBlob`.
+    pub fn make_blob(&self, name: &str, size: i32) -> rex::Result<Blob> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_make_blob).arg(&name).int(size).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "makeBlob")?;
+            return mock.make_blob(name, size);
+        }
+    }
 
-        /// `totals`.
-        pub fn totals(&self, scores: &std::collections::HashMap<String, Vec<i32>>) -> rex::Result<std::collections::HashMap<String, i32>> {
+    /// `totals`.
+    pub fn totals(&self, scores: &std::collections::HashMap<String, Vec<i32>>) -> rex::Result<std::collections::HashMap<String, i32>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_totals).arg(&scores).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "totals")?;
+            return mock.totals(scores);
+        }
+    }
 
-        /// `pointCount`.
-        pub fn point_count(&self, points: &[Point], label: &str) -> rex::Result<String> {
+    /// `pointCount`.
+    pub fn point_count(&self, points: &[Point], label: &str) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_point_count).arg(&points).arg(&label).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pointCount")?;
+            return mock.point_count(points, label);
+        }
+    }
 
-        /// `manyPoints`.
-        pub fn many_points(&self, count: i32) -> rex::Result<Vec<Point>> {
+    /// `manyPoints`.
+    pub fn many_points(&self, count: i32) -> rex::Result<Vec<Point>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_many_points).int(count).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "manyPoints")?;
+            return mock.many_points(count);
+        }
+    }
 
-        /// `onKey`.
-        pub fn on_key(&self, handler: &rex::Closure<(KeyEvent,), bool>) -> rex::Result<()> {
+    /// `onKey`.
+    pub fn on_key(&self, handler: &rex::Closure<(KeyEvent,), bool>) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_on_key).closure(handler).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "onKey")?;
+            return mock.on_key(handler);
+        }
+    }
 
-        /// `pressKey`.
-        pub fn press_key(&self, code: i32) -> rex::Result<bool> {
+    /// `pressKey`.
+    pub fn press_key(&self, code: i32) -> rex::Result<bool> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_press_key).int(code).invoke().map(|outcome| outcome.bool());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pressKey")?;
+            return mock.press_key(code);
+        }
+    }
 
-        /// `pressKeyOnThread`.
-        pub fn press_key_on_thread(&self, code: i32) -> rex::Result<String> {
+    /// `pressKeyOnThread`.
+    pub fn press_key_on_thread(&self, code: i32) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_press_key_on_thread).int(code).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pressKeyOnThread")?;
+            return mock.press_key_on_thread(code);
+        }
+    }
 
-        /// `forgetKeyHandler`.
-        pub fn forget_key_handler(&self) -> rex::Result<()> {
+    /// `forgetKeyHandler`.
+    pub fn forget_key_handler(&self) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_forget_key_handler).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "forgetKeyHandler")?;
+            return mock.forget_key_handler();
+        }
+    }
 
-        /// `onInt`.
-        pub fn on_int(&self, handler: &rex::Closure<(i32,), i32>) -> rex::Result<()> {
+    /// `onInt`.
+    pub fn on_int(&self, handler: &rex::Closure<(i32,), i32>) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_on_int).closure(handler).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "onInt")?;
+            return mock.on_int(handler);
+        }
+    }
 
-        /// `twice`.
-        pub fn twice(&self, f: &rex::Closure<(i32,), i32>, x: i32) -> rex::Result<i32> {
+    /// `twice`.
+    pub fn twice(&self, f: &rex::Closure<(i32,), i32>, x: i32) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_twice).closure(f).int(x).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "twice")?;
+            return mock.twice(f, x);
+        }
+    }
 
-        /// `mapPoints`.
-        pub fn map_points(&self, points: &[Point], transform: &rex::Closure<(Point,), Point>) -> rex::Result<Vec<Point>> {
+    /// `mapPoints`.
+    pub fn map_points(&self, points: &[Point], transform: &rex::Closure<(Point,), Point>) -> rex::Result<Vec<Point>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_map_points).arg(&points).closure(transform).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "mapPoints")?;
+            return mock.map_points(points, transform);
+        }
+    }
 
-        /// `each`.
-        pub fn each(&self, labels: &[String], visit: &rex::Closure<(i32, String), ()>) -> rex::Result<i32> {
+    /// `each`.
+    pub fn each(&self, labels: &[String], visit: &rex::Closure<(i32, String), ()>) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_each).arg(&labels).closure(visit).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "each")?;
+            return mock.each(labels, visit);
+        }
+    }
 
-        /// `mapTarget`.
-        pub fn map_target(&self, target: &Target, transform: &rex::Closure<(Target,), Target>) -> rex::Result<Target> {
+    /// `mapTarget`.
+    pub fn map_target(&self, target: &Target, transform: &rex::Closure<(Target,), Target>) -> rex::Result<Target> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_map_target).arg(&target).closure(transform).invoke()?.decode();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "mapTarget")?;
+            return mock.map_target(target, transform);
+        }
+    }
 
-        /// `mapBytes`.
-        pub fn map_bytes(&self, bytes: &[u8], transform: &rex::Closure<(Vec<u8>,), Vec<u8>>) -> rex::Result<Vec<u8>> {
+    /// `mapBytes`.
+    pub fn map_bytes(&self, bytes: &[u8], transform: &rex::Closure<(Vec<u8>,), Vec<u8>>) -> rex::Result<Vec<u8>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_map_bytes).bytes(bytes).closure(transform).invoke()?.byte_array();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "mapBytes")?;
+            return mock.map_bytes(bytes, transform);
+        }
+    }
 
-        /// `failNow`.
-        pub fn fail_now(&self, code: &str) -> rex::Result<i32> {
+    /// `failNow`.
+    pub fn fail_now(&self, code: &str) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_fail_now).arg(&code).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "failNow")?;
+            return mock.fail_now(code);
+        }
+    }
 
-        /// `failPlain`.
-        pub fn fail_plain(&self, message: &str) -> rex::Result<i32> {
+    /// `failPlain`.
+    pub fn fail_plain(&self, message: &str) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_fail_plain).arg(&message).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "failPlain")?;
+            return mock.fail_plain(message);
+        }
+    }
 
-        /// `makeToken`.
-        pub fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
+    /// `makeToken`.
+    pub fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_make_token).arg(&name).invoke()?.shared_ref();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "makeToken")?;
+            return mock.make_token(name);
+        }
+    }
 
-        /// `maybeToken`.
-        pub fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
+    /// `maybeToken`.
+    pub fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_maybe_token).arg(&name).invoke().map(|outcome| outcome.opt_shared_ref());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "maybeToken")?;
+            return mock.maybe_token(name);
+        }
+    }
 
-        /// `tokenName`.
-        pub fn token_name(&self, token: Option<&rex::SharedRef>) -> rex::Result<String> {
+    /// `tokenName`.
+    pub fn token_name(&self, token: Option<&rex::SharedRef>) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_token_name).shared_ref(token).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "tokenName")?;
+            return mock.token_name(token);
+        }
+    }
 
-        /// `withToken`.
-        pub fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+    /// `withToken`.
+    pub fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_with_token).arg(&name).closure(r#use).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "withToken")?;
+            return mock.with_token(name, r#use);
+        }
+    }
 
-        /// `fromClosure`.
-        pub fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
+    /// `fromClosure`.
+    pub fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_from_closure).closure(make).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "fromClosure")?;
+            return mock.from_closure(make);
+        }
+    }
 
-        /// `emitToken`.
-        pub fn emit_token(&self, name: &str) -> rex::Result<()> {
+    /// `emitToken`.
+    pub fn emit_token(&self, name: &str) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_emit_token).arg(&name).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "emitToken")?;
+            return mock.emit_token(name);
+        }
+    }
 
-        /// `hold`.
-        pub fn hold(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+    /// `hold`.
+    pub fn hold(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_hold).shared_ref(value).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "hold")?;
+            return mock.hold(value);
+        }
+    }
 
-        /// `held`.
-        pub fn held(&self) -> rex::Result<Option<rex::SharedRef>> {
+    /// `held`.
+    pub fn held(&self) -> rex::Result<Option<rex::SharedRef>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_held).invoke().map(|outcome| outcome.opt_shared_ref());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "held")?;
+            return mock.held();
+        }
+    }
 
-        /// `describeObject`.
-        pub fn describe_object(&self, value: &rex::SharedRef) -> rex::Result<String> {
+    /// `describeObject`.
+    pub fn describe_object(&self, value: &rex::SharedRef) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_describe_object).shared_ref(value).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "describeObject")?;
+            return mock.describe_object(value);
+        }
+    }
 
-        /// `blockFor`.
-        pub fn block_for(&self, ms: i32) -> rex::Result<i32> {
+    /// `blockFor`.
+    pub fn block_for(&self, ms: i32) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.f_block_for).int(ms).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "blockFor")?;
+            return mock.block_for(ms);
+        }
+    }
 
-        /// Property `counter`.
-        pub fn counter(&self) -> rex::Result<i32> {
+    /// Property `counter`.
+    pub fn counter(&self) -> rex::Result<i32> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.get_counter).invoke().map(|outcome| outcome.int());
         }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "counter")?.counter();
+        }
+    }
 
-        /// Sets property `counter`.
-        pub fn set_counter(&self, value: i32) -> rex::Result<()> {
+    /// Sets property `counter`.
+    pub fn set_counter(&self, value: i32) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.set_counter).int(value).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "counter")?.set_counter(value);
+        }
+    }
 
-        /// Property `title`.
-        pub fn title(&self) -> rex::Result<String> {
+    /// Property `title`.
+    pub fn title(&self) -> rex::Result<String> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.get_title).invoke()?.string();
         }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "title")?.title();
+        }
+    }
 
-        /// Property `currentToken`.
-        pub fn current_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+    /// Property `currentToken`.
+    pub fn current_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.get_current_token).invoke().map(|outcome| outcome.opt_shared_ref());
         }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "currentToken")?.current_token();
+        }
+    }
 
-        /// Sets property `currentToken`.
-        pub fn set_current_token(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+    /// Sets property `currentToken`.
+    pub fn set_current_token(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+        rex::kotlin_native! {
             return rex::android::Call::new(&self.inner.set_current_token).shared_ref(value).invoke().map(|outcome| outcome.unit());
         }
+        rex::kotlin_mock! {
+            return self.inner.mock.get(Self::NAME, "currentToken")?.set_current_token(value);
+        }
+    }
 
-        /// Event `tick`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
-        /// Dropping the subscription removes the handler; no call starts after that.
-        pub fn on_tick<F: Fn(rex::Result<Tick>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+    /// Event `tick`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+    /// Dropping the subscription removes the handler; no call starts after that.
+    pub fn on_tick<F: Fn(rex::Result<Tick>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+        rex::kotlin_native! {
             return self.inner.module.subscribe::<Tick, F>("tick", "209b22071e999b1c", handler);
         }
+        rex::kotlin_mock! {
+            return Ok(self.inner.event_tick.subscribe(handler));
+        }
+    }
 
-        /// Event `token`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
-        /// Dropping the subscription removes the handler; no call starts after that.
-        pub fn on_token<F: Fn(rex::Result<rex::SharedRef>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+    /// Event `token`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+    /// Dropping the subscription removes the handler; no call starts after that.
+    pub fn on_token<F: Fn(rex::Result<rex::SharedRef>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+        rex::kotlin_native! {
             return self.inner.module.subscribe::<rex::SharedRef, F>("token", "3bbd0fc056ca1487", handler);
+        }
+        rex::kotlin_mock! {
+            return Ok(self.inner.event_token.subscribe(handler));
         }
     }
 }

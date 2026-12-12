@@ -97,12 +97,13 @@ manifest comes from `rex-apple-scan` (the Swift scanner, built on Expo's); Andro
 its trampolines.
 
 - **Types** are `primitive`, `optional`, `array`, `dictionary` (string keys), `ref` (with `refKind`: record, enum or
-  union) and Rex's `function` (a closure parameter). Records list their fields in wire order; enums their raw type and
+  union) and Rex's `function` (a closure parameter), `buffer` (a `RexBuffer`) and `sharedRef` (a platform object,
+  `name` its class). Records list their fields in wire order; enums their raw type and
   cases; unions their members.
 - **The canonical signature** (`rex.signature`) is the text both platforms compare: scalars by width (`bool`, `i8` to
   `i64`, `u8` to `u64`, `f32`, `f64`; Swift `Int` and Kotlin `Long` are both `i64`), `string`, `bytes`, `T?`, `[T]`,
   `{string:T}`, records `Name{field:T,...}`, enums `Name{raw|raw}`, unions `Name(Member:T|Tag:tag)`, closures
-  `fn(A,B)->R` (`async fn` for an async one), async members `async (A)->R`. It has no `throws`, since every Rust call
+  `fn(A,B)->R` (`async fn` for an async one), platform objects `ref`, async members `async (A)->R`. It has no `throws`, since every Rust call
   returns a `Result`, and no transport details (ABI, vtable index), so those never decide whether two platforms agree.
   Record layouts are inlined, so a changed field changes the text.
 - **Text** crosses as Expo's format does: ASCII bytes, or UTF-16LE when a string has a non-ASCII character. Non-ASCII
@@ -267,6 +268,86 @@ On Android a generated view's per-field access goes through `ByteBuffer`, which 
 frame touches many fields of a record, hence the snapshot mode (`snapshot()`, `load()`, `commit()`), with phase checks
 in debug builds. On Apple a view's access is one load or store, faster than the copy at every size.
 
+### Platform objects: Expo's `SharedRef<T>`
+
+Some values only the platform can make or use: an Android `Surface` that Rust turns into an `ANativeWindow`, a
+`SurfaceTexture`, a `HardwareBuffer`; on Apple a `CAMetalLayer`, an `IOSurface`, an `MTLTexture`. Rex has no type for
+any of them. It uses the type Expo already has for a native object that JavaScript holds by reference, `SharedRef<T>`,
+and hands Rust a reference to the object the `SharedRef` carries. Nothing in Rex knows what the object is.
+
+```kotlin
+@Rex fun attach(target: SharedRef<Surface>?)            // Rust -> Kotlin, member argument
+@Rex fun output(): SharedRef<Surface>                    // Kotlin -> Rust, member result
+@Rex fun onTarget(handler: (SharedRef<Surface>?) -> Unit) // Kotlin -> Rust as the closure's argument
+@Rex fun make(factory: () -> SharedRef<Surface>): Long   // Rust -> Kotlin as the closure's result
+@Event val onTarget = event<SharedRef<Surface>>()        // Kotlin -> Rust, event payload
+```
+
+- **Kotlin.** A `@Rex` member declares `SharedRef<T>` itself (nullable or not), for any class `T`. Expo Modules 2.0
+  makes `SharedRef` abstract, so Rex adds `dev.improve.rex.RexSharedRef<T>(ref)`, the concrete class Rex creates when
+  Rust hands an object over and that Kotlin code may use; any subclass may be passed where `SharedRef<T>` is declared.
+  A declared subclass (`SurfaceRef`) is a compile error, because Rex could not create one.
+- **Rust.** One type for every `T`: `rex::SharedRef`. The manifest records `T`'s class (kind `sharedRef`, `name`), and
+  Android's fingerprint includes it, so changing `T` fails at bind with `ERR_REX_DRIFT`. The canonical text both
+  platforms compare is `ref`, so an Android `SharedRef<Surface>` and an Apple `SharedRef<CAMetalLayer>` member agree.
+  An app that wants its own type (a `NativeWindow`) converts at the call site; the generator's extern types are not
+  needed for this.
+
+What Rust holds, and how it uses it:
+
+| | Android | Apple |
+| --- | --- | --- |
+| A `rex::SharedRef` owns | one JNI global reference to `ref`, the carried object (not the `SharedRef` wrapper) | one retain of `pointer`, the carried object |
+| Using it | `as_raw()`: the `jobject`, valid on every thread while the `SharedRef` lives, with `rex::android::env()`, the calling thread's `JNIEnv` (attached as a daemon if it was not) | `as_ptr()`: the object pointer (`id`, or a toll-free bridged CF type) |
+| `Clone` / `Drop` | `NewGlobalRef` / `DeleteGlobalRef`, on whatever thread drops it | retain / release |
+| Making one | `SharedRef::from_raw(object)` takes a global reference to a local or global reference valid on this thread; `from_local` also deletes the local one (what `ANativeWindow_toSurface` returns) | `from_raw` retains, `from_retained` adopts a +1 reference |
+
+**Ownership.** Every `rex::SharedRef` owns its own reference, and the object is not collected or freed while one is
+held, by either side. Whether the platform resource behind it is still usable is the object's business, not Rex's: a
+released `Surface` stays a valid Java object, and `ANativeWindow_fromSurface` on it returns null.
+
+**Crossing.** Where the value goes decides how:
+
+- A member's parameter, or a non-suspend member's result (or a property): its own JNI slot, shape code `P`.
+  librex-core wraps Rust's object in a new `RexSharedRef` for the call, and takes a global reference to the `ref` of a
+  `SharedRef` Kotlin returns.
+- A closure's parameter or result, or an event's payload: Expo's binary buffer, as an `i64` handle (a JNI global
+  reference; a retained pointer on Apple), after a presence byte when nullable. Expo's `SharedRefConverter` refuses
+  the buffer; Rex gives it this encoding, which only Rust reads, since JavaScript never takes a shared object
+  through the buffer.
+- The rule for handles in the buffer: **arguments and payloads are lent, results are given.** A handle Kotlin writes
+  for Rust (a closure's argument, an event's payload) is valid until that call or emit returns; Kotlin deletes it
+  then. Decoding it takes Rust's own reference, so any number of subscribers, or none, is fine. A handle Rust writes
+  as a closure's result is a new reference that Kotlin adopts when it reads the result.
+- Nowhere else: not inside a record, list, map or union, not as an async member's result, and not in a `suspend` or
+  `Promise` lambda. Each of those could leave a written handle unread (a cancelled call, a member that is not callable
+  from Rust), which would leak it. The compiler plugin reports them, pointing at the position.
+
+**Threads.** A global reference works on every thread, so a `SharedRef` is `Send` and `Sync`; the `JNIEnv` that uses
+it is per thread and never cached (see "the `JNIEnv` is never cached"). Holding a reference across calls, or using it
+from a thread that neither Rex nor the JVM made, is the ordinary case. Rust gets the env for the calling thread from
+`rex::android::env()`; a thread Rex had not attached is attached then.
+
+**The wrong object.** `rex::SharedRef` is untyped, so Rust can pass any object. Kotlin checks: a `SharedRef<T>`
+argument, or a closure result, whose object is not a `T` fails that call with Expo's `IllegalArgumentException` (code
+`java.lang.IllegalArgumentException`), before the module sees it.
+
+**Activities and hosts.** A `SharedRef` is tied to no activity and no host: it lives until Rust drops it, and dropping
+it after the `RexHost` closed is fine. An object whose resource belongs to an activity (a `SurfaceView`'s `Surface`)
+becomes unusable with it, so a module that hands such objects to Rust also reports their end, as
+`SurfaceHolder.Callback.surfaceDestroyed` does (pass `null` through the same closure) or through `perActivity` and
+`rex::android::on_activity`, and Rust drops its reference then.
+
+**JavaScript.** A `SharedRef` reaches JavaScript as Expo's shared object, unchanged. `RexSharedRef` is registered with
+Expo's registry under Expo's own class name, `SharedRef`.
+
+**Apple.** The same feature, specified and not built in Swift. Expo's Swift `SharedRef<PointerType>` carries
+`pointer`; Rex accepts `SharedRef<T>` with `T: AnyObject` in `@Rex` signatures, and `rex-apple-scan` writes the same
+`sharedRef` kind. The direct ABI passes an argument at +0 (Swift keeps it alive for the call) and returns a result at
++1 (`Unmanaged.passRetained`), which Rust adopts; the buffer carries the pointer as an `i64` under the lent/given rule
+above. Rust's half, `rex::SharedRef` on the Apple backend (`objc_retain`/`objc_release` and the codec), is built so
+the generated Rust compiles for both platforms; the macros and the scanner do not produce the kind yet.
+
 ### Maven group and the expo-modules-core patches
 
 Rex's Android fork is published under the group `dev.improve.rex`, with Expo's artifact ids and a version
@@ -287,6 +368,7 @@ Rex makes the two platforms look the same where they are the same, and does not 
 - **Unions** (`@Union`) are Android-only; Swift enums with associated values are not mapped.
 - **Properties**: Rust can set a Kotlin `var` but only read a Swift property.
 - **Kotlin lambdas box** primitive arguments and results; Swift closures do not.
+- **Platform objects** (`SharedRef<T>`) cross on Android; on Apple only Rust's half exists.
 
 ## Known issues
 

@@ -609,7 +609,7 @@ rex-codegen explain  REX0210                                             print a
   model, the checks and the canonical text). A declaration cannot mean one thing to `rustc` and another to the
   generator.
 - **Types from other crates** are resolved through the crate's path dependencies that are Rex crates, by reading
-  their declarations the same way.
+  their declarations the same way. A path dependency with no library, or a proc-macro crate, holds none and is skipped.
 - **Declarations must be written out.** A declaration produced by another macro is invisible to the generator. The
   macros detect this case when they can (an expansion with no source file) and report `REX0106`.
 - **Where it runs.** By hand; from Rex's Gradle plugin (`generateRex` before Kotlin compilation, `checkRex` in

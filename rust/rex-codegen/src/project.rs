@@ -64,8 +64,7 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
                 .as_array()
                 .is_some_and(|k| k.iter().any(|k| k == "lib" || k == "rlib" || k == "cdylib" || k == "staticlib"))
         })
-        .and_then(|t| t["src_path"].as_str())
-        .ok_or_else(|| format!("{}: no library target", manifest_path.display()))?;
+        .and_then(|t| t["src_path"].as_str());
     let mut project = Project {
         name: package["name"].as_str().unwrap_or_default().replace('-', "_"),
         root: root.clone(),
@@ -81,7 +80,12 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
             })
             .collect(),
     };
-    walk(Path::new(lib), true, &root, &mut project)?;
+    match lib {
+        Some(lib) => walk(Path::new(lib), true, &root, &mut project)?,
+        None if dependencies => return Err(format!("{}: no library target", manifest_path.display())),
+        // A dependency with no library, or whose library is a proc-macro crate, can hold no declarations.
+        None => return Ok(project),
+    }
     if project.kotlin_package.is_none() {
         project.kotlin_package =
             project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));

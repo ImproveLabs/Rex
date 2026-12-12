@@ -28,6 +28,10 @@ object RustKit {
   @JvmStatic external fun clipboard(api: Long, host: Long): String
   @JvmStatic external fun reentrant(api: Long, host: Long): String
   @JvmStatic external fun coexistence(api: Long, host: Long): String
+  @JvmStatic external fun sharedRefs(api: Long, host: Long): String
+  @JvmStatic external fun keepToken(api: Long, host: Long, name: String): String
+  @JvmStatic external fun dropToken(): Boolean
+  @JvmStatic external fun surfaceWindow(api: Long, host: Long): String
   @JvmStatic external fun counterSum(api: Long, host: Long): String
   @JvmStatic external fun counterSumUnaided(api: Long): String
   @JvmStatic external fun loaded(api: Long, host: Long, name: String): Boolean

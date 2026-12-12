@@ -678,10 +678,21 @@ rex::on_android! {
         f_map_bytes: rex::android::Function,
         f_fail_now: rex::android::Function,
         f_fail_plain: rex::android::Function,
+        f_make_token: rex::android::Function,
+        f_maybe_token: rex::android::Function,
+        f_token_name: rex::android::Function,
+        f_with_token: rex::android::Function,
+        f_from_closure: rex::android::Function,
+        f_emit_token: rex::android::Function,
+        f_hold: rex::android::Function,
+        f_held: rex::android::Function,
+        f_describe_object: rex::android::Function,
         f_block_for: rex::android::Function,
         get_counter: rex::android::Function,
         set_counter: rex::android::Function,
         get_title: rex::android::Function,
+        get_current_token: rex::android::Function,
+        set_current_token: rex::android::Function,
     }
 
     impl RexTest {
@@ -734,15 +745,27 @@ rex::on_android! {
             (rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e"),
             (rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd"),
             (rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd"),
+            (rex::android::Kind::Function, "makeToken", "(b)P#25057cb7bbe3e123"),
+            (rex::android::Kind::Function, "maybeToken", "(b)P#ab1f1b649382c319"),
+            (rex::android::Kind::Function, "tokenName", "(P)S#179d5aec405f32ad"),
+            (rex::android::Kind::Function, "withToken", "(bf)S#2c38cc6995059d88"),
+            (rex::android::Kind::Function, "fromClosure", "(f)S#41c74fe837250e1c"),
+            (rex::android::Kind::Function, "emitToken", "(b)V#9e64626da4582e49"),
+            (rex::android::Kind::Function, "hold", "(P)V#6ec831b5309eb5e8"),
+            (rex::android::Kind::Function, "held", "()P#3c3d80588e004bee"),
+            (rex::android::Kind::Function, "describeObject", "(P)S#69b97dbb560d5d31"),
             (rex::android::Kind::Function, "blockFor", "(I)I#82ba1d112ad22fb8"),
             (rex::android::Kind::Getter, "counter", "()I#b6b685a084509a00"),
             (rex::android::Kind::Setter, "counter", "(I)V#a2cf72fd08dcde78"),
             (rex::android::Kind::Getter, "title", "()S#1e5c2dbfbeb5543c"),
+            (rex::android::Kind::Getter, "currentToken", "()P#247fcdd8f84a1cc3"),
+            (rex::android::Kind::Setter, "currentToken", "(P)V#cbccae09fa4e112b"),
         ];
 
         /// What every event payload was generated against: (event, fingerprint).
         pub const EVENTS: &'static [(&'static str, &'static str)] = &[
             ("tick", "209b22071e999b1c"),
+            ("token", "3bbd0fc056ca1487"),
         ];
 
         /// The module bound to the process's current host (`rex::android::host`), bound again when the host changes.
@@ -808,10 +831,21 @@ rex::on_android! {
                     f_map_bytes: module.bind(rex::android::Kind::Function, "mapBytes", "(Bf)B#4859ef981519d32e")?,
                     f_fail_now: module.bind(rex::android::Kind::Function, "failNow", "(b)I#d7c17842d6bb1ccd")?,
                     f_fail_plain: module.bind(rex::android::Kind::Function, "failPlain", "(b)I#d7c17842d6bb1ccd")?,
+                    f_make_token: module.bind(rex::android::Kind::Function, "makeToken", "(b)P#25057cb7bbe3e123")?,
+                    f_maybe_token: module.bind(rex::android::Kind::Function, "maybeToken", "(b)P#ab1f1b649382c319")?,
+                    f_token_name: module.bind(rex::android::Kind::Function, "tokenName", "(P)S#179d5aec405f32ad")?,
+                    f_with_token: module.bind(rex::android::Kind::Function, "withToken", "(bf)S#2c38cc6995059d88")?,
+                    f_from_closure: module.bind(rex::android::Kind::Function, "fromClosure", "(f)S#41c74fe837250e1c")?,
+                    f_emit_token: module.bind(rex::android::Kind::Function, "emitToken", "(b)V#9e64626da4582e49")?,
+                    f_hold: module.bind(rex::android::Kind::Function, "hold", "(P)V#6ec831b5309eb5e8")?,
+                    f_held: module.bind(rex::android::Kind::Function, "held", "()P#3c3d80588e004bee")?,
+                    f_describe_object: module.bind(rex::android::Kind::Function, "describeObject", "(P)S#69b97dbb560d5d31")?,
                     f_block_for: module.bind(rex::android::Kind::Function, "blockFor", "(I)I#82ba1d112ad22fb8")?,
                     get_counter: module.bind(rex::android::Kind::Getter, "counter", "()I#b6b685a084509a00")?,
                     set_counter: module.bind(rex::android::Kind::Setter, "counter", "(I)V#a2cf72fd08dcde78")?,
                     get_title: module.bind(rex::android::Kind::Getter, "title", "()S#1e5c2dbfbeb5543c")?,
+                    get_current_token: module.bind(rex::android::Kind::Getter, "currentToken", "()P#247fcdd8f84a1cc3")?,
+                    set_current_token: module.bind(rex::android::Kind::Setter, "currentToken", "(P)V#cbccae09fa4e112b")?,
                     module,
                 },
             })
@@ -1061,6 +1095,51 @@ rex::on_android! {
             return rex::android::Call::new(&self.inner.f_fail_plain).arg(&message).invoke().map(|outcome| outcome.int());
         }
 
+        /// `makeToken`.
+        pub fn make_token(&self, name: &str) -> rex::Result<rex::SharedRef> {
+            return rex::android::Call::new(&self.inner.f_make_token).arg(&name).invoke()?.shared_ref();
+        }
+
+        /// `maybeToken`.
+        pub fn maybe_token(&self, name: Option<&str>) -> rex::Result<Option<rex::SharedRef>> {
+            return rex::android::Call::new(&self.inner.f_maybe_token).arg(&name).invoke().map(|outcome| outcome.opt_shared_ref());
+        }
+
+        /// `tokenName`.
+        pub fn token_name(&self, token: Option<&rex::SharedRef>) -> rex::Result<String> {
+            return rex::android::Call::new(&self.inner.f_token_name).shared_ref(token).invoke()?.string();
+        }
+
+        /// `withToken`.
+        pub fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> rex::Result<String> {
+            return rex::android::Call::new(&self.inner.f_with_token).arg(&name).closure(r#use).invoke()?.string();
+        }
+
+        /// `fromClosure`.
+        pub fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> rex::Result<String> {
+            return rex::android::Call::new(&self.inner.f_from_closure).closure(make).invoke()?.string();
+        }
+
+        /// `emitToken`.
+        pub fn emit_token(&self, name: &str) -> rex::Result<()> {
+            return rex::android::Call::new(&self.inner.f_emit_token).arg(&name).invoke().map(|outcome| outcome.unit());
+        }
+
+        /// `hold`.
+        pub fn hold(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+            return rex::android::Call::new(&self.inner.f_hold).shared_ref(value).invoke().map(|outcome| outcome.unit());
+        }
+
+        /// `held`.
+        pub fn held(&self) -> rex::Result<Option<rex::SharedRef>> {
+            return rex::android::Call::new(&self.inner.f_held).invoke().map(|outcome| outcome.opt_shared_ref());
+        }
+
+        /// `describeObject`.
+        pub fn describe_object(&self, value: &rex::SharedRef) -> rex::Result<String> {
+            return rex::android::Call::new(&self.inner.f_describe_object).shared_ref(value).invoke()?.string();
+        }
+
         /// `blockFor`.
         pub fn block_for(&self, ms: i32) -> rex::Result<i32> {
             return rex::android::Call::new(&self.inner.f_block_for).int(ms).invoke().map(|outcome| outcome.int());
@@ -1081,10 +1160,26 @@ rex::on_android! {
             return rex::android::Call::new(&self.inner.get_title).invoke()?.string();
         }
 
+        /// Property `currentToken`.
+        pub fn current_token(&self) -> rex::Result<Option<rex::SharedRef>> {
+            return rex::android::Call::new(&self.inner.get_current_token).invoke().map(|outcome| outcome.opt_shared_ref());
+        }
+
+        /// Sets property `currentToken`.
+        pub fn set_current_token(&self, value: Option<&rex::SharedRef>) -> rex::Result<()> {
+            return rex::android::Call::new(&self.inner.set_current_token).shared_ref(value).invoke().map(|outcome| outcome.unit());
+        }
+
         /// Event `tick`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
         /// Dropping the subscription removes the handler; no call starts after that.
         pub fn on_tick<F: Fn(rex::Result<Tick>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
             return self.inner.module.subscribe::<Tick, F>("tick", "209b22071e999b1c", handler);
+        }
+
+        /// Event `token`: the handler runs on the thread that sends it, with the payload or the error of decoding it.
+        /// Dropping the subscription removes the handler; no call starts after that.
+        pub fn on_token<F: Fn(rex::Result<rex::SharedRef>) + Send + Sync + 'static>(&self, handler: F) -> rex::Result<rex::Subscription> {
+            return self.inner.module.subscribe::<rex::SharedRef, F>("token", "3bbd0fc056ca1487", handler);
         }
     }
 }

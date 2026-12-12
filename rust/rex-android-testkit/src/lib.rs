@@ -489,6 +489,8 @@ pub mod buffer_layouts;
 pub mod buffers;
 #[path = "coexistence.rs"]
 pub mod coexistence;
+#[path = "shared_refs.rs"]
+pub mod shared_refs;
 
 #[path = "generated/rex_android_extra.rs"]
 #[allow(dead_code, unused, non_snake_case, clippy::all)]

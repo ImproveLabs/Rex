@@ -1955,6 +1955,237 @@
             }
           },
           {
+            "name": "makeToken",
+            "jsName": "makeToken",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "sharedRef",
+              "name": "rex.test.Token"
+            },
+            "rex": {
+              "shape": "(b)P",
+              "signature": "(String)->SharedRef<rex.test.Token>",
+              "fingerprint": "25057cb7bbe3e123"
+            }
+          },
+          {
+            "name": "maybeToken",
+            "jsName": "maybeToken",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "rex.test.Token"
+              }
+            },
+            "rex": {
+              "shape": "(b)P",
+              "signature": "(String?)->SharedRef<rex.test.Token>?",
+              "fingerprint": "ab1f1b649382c319"
+            }
+          },
+          {
+            "name": "tokenName",
+            "jsName": "tokenName",
+            "async": false,
+            "parameters": [
+              {
+                "name": "token",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "sharedRef",
+                    "name": "rex.test.Token"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(P)S",
+              "signature": "(SharedRef<rex.test.Token>?)->String",
+              "fingerprint": "179d5aec405f32ad"
+            }
+          },
+          {
+            "name": "withToken",
+            "jsName": "withToken",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              },
+              {
+                "name": "use",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [
+                    {
+                      "kind": "sharedRef",
+                      "name": "rex.test.Token"
+                    }
+                  ],
+                  "returns": {
+                    "kind": "primitive",
+                    "name": "String"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(bf)S",
+              "signature": "(String,fn(SharedRef<rex.test.Token>)->String)->String",
+              "fingerprint": "2c38cc6995059d88"
+            }
+          },
+          {
+            "name": "fromClosure",
+            "jsName": "fromClosure",
+            "async": false,
+            "parameters": [
+              {
+                "name": "make",
+                "type": {
+                  "kind": "function",
+                  "suspend": false,
+                  "parameters": [],
+                  "returns": {
+                    "kind": "optional",
+                    "wrapped": {
+                      "kind": "sharedRef",
+                      "name": "kotlin.Any"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(f)S",
+              "signature": "(fn()->SharedRef<kotlin.Any>?)->String",
+              "fingerprint": "41c74fe837250e1c"
+            }
+          },
+          {
+            "name": "emitToken",
+            "jsName": "emitToken",
+            "async": false,
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "kind": "primitive",
+                  "name": "String"
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(b)V",
+              "signature": "(String)->Unit",
+              "fingerprint": "9e64626da4582e49"
+            }
+          },
+          {
+            "name": "hold",
+            "jsName": "hold",
+            "async": false,
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "kind": "optional",
+                  "wrapped": {
+                    "kind": "sharedRef",
+                    "name": "kotlin.Any"
+                  }
+                }
+              }
+            ],
+            "rex": {
+              "shape": "(P)V",
+              "signature": "(SharedRef<kotlin.Any>?)->Unit",
+              "fingerprint": "6ec831b5309eb5e8"
+            }
+          },
+          {
+            "name": "held",
+            "jsName": "held",
+            "async": false,
+            "parameters": [],
+            "returns": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "kotlin.Any"
+              }
+            },
+            "rex": {
+              "shape": "()P",
+              "signature": "()->SharedRef<kotlin.Any>?",
+              "fingerprint": "3c3d80588e004bee"
+            }
+          },
+          {
+            "name": "describeObject",
+            "jsName": "describeObject",
+            "async": false,
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "kind": "sharedRef",
+                  "name": "kotlin.Any"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "String"
+            },
+            "rex": {
+              "shape": "(P)S",
+              "signature": "(SharedRef<kotlin.Any>)->String",
+              "fingerprint": "69b97dbb560d5d31"
+            }
+          },
+          {
             "name": "blockFor",
             "jsName": "blockFor",
             "async": false,
@@ -2013,6 +2244,29 @@
                 "fingerprint": "1e5c2dbfbeb5543c"
               }
             }
+          },
+          {
+            "name": "currentToken",
+            "jsName": "currentToken",
+            "type": {
+              "kind": "optional",
+              "wrapped": {
+                "kind": "sharedRef",
+                "name": "rex.test.Token"
+              }
+            },
+            "rex": {
+              "getter": {
+                "shape": "()P",
+                "signature": "()->SharedRef<rex.test.Token>?",
+                "fingerprint": "247fcdd8f84a1cc3"
+              },
+              "setter": {
+                "shape": "(P)V",
+                "signature": "(SharedRef<rex.test.Token>?)->Unit",
+                "fingerprint": "cbccae09fa4e112b"
+              }
+            }
           }
         ],
         "events": [
@@ -2028,6 +2282,19 @@
               "shape": "",
               "signature": "Tick{count:Int,label:String,at:Point{x:Double,y:Double}?}",
               "fingerprint": "209b22071e999b1c"
+            }
+          },
+          {
+            "name": "onToken",
+            "jsName": "token",
+            "payload": {
+              "kind": "sharedRef",
+              "name": "rex.test.Token"
+            },
+            "rex": {
+              "shape": "",
+              "signature": "SharedRef<rex.test.Token>",
+              "fingerprint": "3bbd0fc056ca1487"
             }
           }
         ]

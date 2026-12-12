@@ -21,6 +21,9 @@ import io.github.expo.modules.v2.module
 import rex.extra.ClipboardModule
 import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
+import dev.improve.rex.RexSharedRef
+import io.github.expo.modules.v2.SharedRef
+import java.lang.ref.WeakReference
 
 @Record
 data class Point(val x: Double, val y: Double)
@@ -52,6 +55,11 @@ sealed interface Target {
 }
 
 class RexTestError(override val code: String, message: String) : JavaScriptThrowable(message)
+
+/** A plain object a module hands Rust by reference (`SharedRef<Token>`): nothing Rex or Expo knows. */
+class Token(val name: String) {
+  override fun toString(): String = "Token($name)"
+}
 
 /**
  * The spike's module: one class, written once, that JavaScript (through Expo's unchanged JSI path)
@@ -339,6 +347,52 @@ class RexTestModule : Module() {
   /** Throws an exception with no code: Rust gets its class name as the code. */
   @Rex
   fun failPlain(message: String): Int = throw IllegalStateException(message)
+
+  // --- Platform objects: SharedRef<T> in either direction (SharedRefTest; DESIGN.md, "Platform objects") ---------
+
+  @Event
+  val onToken = event<SharedRef<Token>>()
+
+  /** The last token [makeToken] made, weakly: whether Rust's reference keeps it alive. */
+  @Volatile
+  var lastToken: WeakReference<Token>? = null
+
+  @Rex
+  fun makeToken(name: String): SharedRef<Token> = RexSharedRef(Token(name).also { lastToken = WeakReference(it) })
+
+  @Rex
+  fun maybeToken(name: String?): SharedRef<Token>? = name?.let { RexSharedRef(Token(it)) }
+
+  @Rex
+  fun tokenName(token: SharedRef<Token>?): String = token?.ref?.name ?: "none"
+
+  @Rex
+  fun withToken(name: String, use: (SharedRef<Token>) -> String): String = use(RexSharedRef(Token(name)))
+
+  @Rex
+  fun fromClosure(make: () -> SharedRef<Any>?): String = make()?.ref?.let { "${it.javaClass.simpleName}:$it" } ?: "null"
+
+  @Rex
+  fun emitToken(name: String) {
+    onToken(RexSharedRef(Token(name)))
+  }
+
+  @Volatile
+  private var held: SharedRef<Any>? = null
+
+  @Rex
+  fun hold(value: SharedRef<Any>?) {
+    held = value
+  }
+
+  @Rex
+  fun held(): SharedRef<Any>? = held
+
+  @Rex
+  fun describeObject(value: SharedRef<Any>): String = "${value.ref.javaClass.simpleName}:${value.ref}"
+
+  @Rex
+  var currentToken: SharedRef<Token>? = null
 
   private val inside = AtomicInteger()
   private val peak = AtomicInteger()

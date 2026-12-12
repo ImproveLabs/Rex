@@ -4,22 +4,23 @@ package rex.test
 import dev.improve.rex.Rex
 import dev.improve.rex.RexPin
 import dev.improve.rex.RexSpec
+import dev.improve.rex.RustOnly
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
 import rex.extra.shared.Placement
 
 @RexSpec(name = "Changes")
 abstract class ChangesSpec : Module() {
-  @Rex @RexPin(fingerprint = "902516fc0090c999", shape = "(b)b")
+  @Rex @RustOnly @RexPin(fingerprint = "902516fc0090c999", shape = "(b)b")
   abstract fun echo(change: Change): Change
 
-  @Rex @RexPin(fingerprint = "503666fddcf770c7", shape = "(bf)b")
+  @Rex @RustOnly @RexPin(fingerprint = "503666fddcf770c7", shape = "(bf)b")
   abstract fun relay(change: Change, through: ChangesRelayThrough): Change
 
-  @Rex @RexPin(fingerprint = "37f9863f8f38fd22", shape = "(b)V")
+  @Rex @RustOnly @RexPin(fingerprint = "37f9863f8f38fd22", shape = "(b)V")
   abstract fun announce(change: Change)
 
-  @Rex @RexPin(fingerprint = "a04397ce1dc42c8d", shape = "(b)b")
+  @Rex @RustOnly @RexPin(fingerprint = "a04397ce1dc42c8d", shape = "(b)b")
   abstract fun aim(aim: Aim): Aim
 
   @Rex @RexPin(fingerprint = "64e24a0c7bcff1ad", shape = "(b)b")
@@ -37,10 +38,10 @@ abstract class ChangesSpec : Module() {
   @Rex @RexPin(fingerprint = "15e78c52179a5869", shape = "()I")
   abstract fun seen(): Int
 
-  @Rex @get:RexPin(fingerprint = "6fd4410d95e8ffee", shape = "()b") @set:RexPin(fingerprint = "c4de66d41c700f7b", shape = "(b)V")
+  @Rex @RustOnly @get:RexPin(fingerprint = "6fd4410d95e8ffee", shape = "()b") @set:RexPin(fingerprint = "c4de66d41c700f7b", shape = "(b)V")
   abstract var last: Change?
 
-  @Event @RexPin(fingerprint = "b2e64399cff8e0d1")
+  @Event @RustOnly @RexPin(fingerprint = "b2e64399cff8e0d1")
   val onChange = event<Change>()
 
   @Event @RexPin(fingerprint = "4a83dc0853885ab7")

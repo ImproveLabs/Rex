@@ -37,6 +37,9 @@ pub struct RustTypes {
     /// For each type another crate owns ([`RustTypes::parse_files_using`]), the Kotlin package that crate writes it in:
     /// this crate uses it but writes no Swift, Kotlin or codec for it.
     elsewhere: Vec<Option<String>>,
+    /// The Kotlin package of each type this crate writes, when they go to several ([`RustTypes::place`]); a type
+    /// not here goes to the package [`RustTypes::kotlin`] is asked for.
+    placed: BTreeMap<String, String>,
 }
 
 impl RustTypes {
@@ -49,7 +52,13 @@ impl RustTypes {
     /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
     pub fn parse(source: &str) -> Result<RustTypes, String> {
         let (types, docs) = Self::read(source).map_err(|e| e.to_string())?;
-        let parsed = RustTypes { paths: vec![None; types.len()], elsewhere: vec![None; types.len()], types, docs };
+        let parsed = RustTypes {
+            paths: vec![None; types.len()],
+            elsewhere: vec![None; types.len()],
+            types,
+            docs,
+            placed: BTreeMap::new(),
+        };
         parsed.check_names()?;
         parsed.check_swift_names()?;
         Ok(parsed)
@@ -87,7 +96,7 @@ impl RustTypes {
                 paths.push(Some(file.path.to_string()));
             }
         }
-        let parsed = RustTypes { elsewhere: vec![None; types.len()], types, paths, docs };
+        let parsed = RustTypes { elsewhere: vec![None; types.len()], types, paths, docs, placed: BTreeMap::new() };
         let name = |e: String| if let [file] = files { format!("{}: {e}", file.name) } else { e };
         parsed.check_names().map_err(name)?;
         parsed.check_swift_names().map_err(name)?;
@@ -132,10 +141,26 @@ impl RustTypes {
             docs.extend(declarations.docs.clone());
             elsewhere.extend(declarations.types.iter().map(|_| Some(package.to_string())));
         }
-        let parsed = RustTypes { paths: vec![None; types.len()], elsewhere, types, docs };
+        let parsed = RustTypes { paths: vec![None; types.len()], elsewhere, types, docs, placed: BTreeMap::new() };
         parsed.check_names()?;
         parsed.check_swift_names()?;
         Ok(parsed)
+    }
+
+    /// Puts each named type in a Kotlin package: [`RustTypes::kotlin`] of a package writes only the types placed there
+    /// (and those placed nowhere), and imports the others.
+    pub fn place(&mut self, placed: BTreeMap<String, String>) {
+        self.placed = placed;
+    }
+
+    /// The packages this crate writes types in, besides `default`.
+    pub fn packages(&self) -> BTreeSet<String> {
+        self.placed.values().cloned().collect()
+    }
+
+    /// Whether the Kotlin of `ty` goes in `package`.
+    fn writes_in(&self, ty: &RustType, package: &str, default: &str) -> bool {
+        self.writes(ty) && self.placed.get(ty.name()).map_or(default, String::as_str) == package
     }
 
     /// Whether this crate writes `ty`'s Swift, Kotlin and codec: not when another crate owns it.
@@ -526,10 +551,16 @@ impl RustTypes {
     /// Rust: those are errors naming the field. A union JavaScript can't tell the cases of apart (see
     /// [`RustTypes::javascript_ambiguity`]) is a Rex `@RexUnion` instead, which only Kotlin and Rust pass.
     pub fn kotlin(&self, package: &str) -> Result<String, String> {
+        self.kotlin_in(package, package)
+    }
+
+    /// [`RustTypes::kotlin`] of the types placed in `package` ([`RustTypes::place`]), where the unplaced ones go to
+    /// `default`.
+    pub fn kotlin_in(&self, package: &str, default: &str) -> Result<String, String> {
         self.check_kotlin_names()?;
         let mut body = String::new();
         let (mut record, mut enumerable, mut union, mut tag, mut rex_union) = (false, false, false, false, false);
-        for ty in self.types.iter().filter(|t| self.writes(t)) {
+        for ty in self.types.iter().filter(|t| self.writes_in(t, package, default)) {
             body.push('\n');
             match ty {
                 RustType::Record { name, fields } => {
@@ -626,7 +657,7 @@ impl RustTypes {
         }
         // The types another crate owns that these use, from the package it writes them in.
         let mut used = BTreeSet::new();
-        for ty in self.types.iter().filter(|t| self.writes(t)) {
+        for ty in self.types.iter().filter(|t| self.writes_in(t, package, default)) {
             let mut named = Vec::new();
             match ty {
                 RustType::Record { fields, .. } => fields.iter().for_each(|(_, s)| s.names(&mut named)),
@@ -637,7 +668,10 @@ impl RustTypes {
             }
             for name in named {
                 let index = self.types.iter().position(|t| t.name() == name).expect("checked when parsed");
-                if let Some(owner) = self.elsewhere[index].as_deref().filter(|owner| *owner != package) {
+                let owner = self.elsewhere[index]
+                    .as_deref()
+                    .or_else(|| Some(self.placed.get(name.as_str()).map_or(default, String::as_str)));
+                if let Some(owner) = owner.filter(|owner| *owner != package) {
                     used.insert(format!("{owner}.{name}"));
                 }
             }

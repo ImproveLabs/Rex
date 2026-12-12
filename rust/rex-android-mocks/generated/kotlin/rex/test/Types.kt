@@ -6,7 +6,6 @@ import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Tag
 import io.github.expo.modules.v2.Union
 import dev.improve.rex.RexUnion
-import dev.improve.rex.ActivityId
 import rex.extra.shared.Anchor
 import rex.extra.shared.Placement
 
@@ -164,15 +163,3 @@ sealed interface Target {
   @Tag("none")
   data object None : Target
 }
-
-@Record
-data class ActivityChange(
-  val activity: ActivityId,
-  val state: String,
-)
-
-@Record
-data class Offset(
-  val dx: Double,
-  val dy: Double,
-)

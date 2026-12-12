@@ -156,18 +156,22 @@ pub trait RexBuffers {
 
 #[rex::module(kotlin = "rex.test.ChangesModule")]
 pub trait Changes {
+    #[rex(rust_only)]
     fn echo(&self, change: &Change) -> Change;
+    #[rex(rust_only)]
     fn relay(&self, change: &Change, through: &rex::Closure<(Change,), Change>) -> Change;
+    #[rex(rust_only)]
     fn announce(&self, change: &Change);
+    #[rex(rust_only)]
     fn aim(&self, aim: &Aim) -> Aim;
     fn place(&self, placement: &Placement) -> Placement;
     fn reanchor(&self, placement: &Placement, through: &rex::Closure<(Placement,), Anchor>) -> Placement;
     fn sizes(&self, sizes: &Sizes) -> Sizes;
     fn past_sizes(&self) -> Sizes;
     fn seen(&self) -> i32;
-    #[rex(get, set)]
+    #[rex(get, set, rust_only)]
     fn last(&self) -> Option<Change>;
-    #[rex(event)]
+    #[rex(event, rust_only)]
     fn change(payload: Change);
     #[rex(event)]
     fn placed(payload: Placement);

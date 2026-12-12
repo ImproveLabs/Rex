@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 [features]
-js = ["rex-macros/js"]
+js = ["rex-macros/js", "dep:async-executor", "dep:futures-lite", "dep:futures-util"]
 # The Android (JNI) backend on an Apple host: for tests that run the Kotlin modules on a desktop JVM.
 jvm = []
 # Mocks of the Swift modules (Apple backend): the generated API calls a Rust `<Module>Mock` instead of the module and
@@ -15,6 +15,9 @@ jvm = []
 mock = []
 
 [dependencies]
+async-executor = { version = "1.14", optional = true }
+futures-lite = { version = "2", optional = true }
+futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
 rex-buffer = { path = "../rex-buffer" }
 rex-macros = { path = "../rex-macros" }
 

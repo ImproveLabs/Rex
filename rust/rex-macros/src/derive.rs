@@ -10,6 +10,20 @@ use syn::{Data, DeriveInput, Fields};
 
 pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
     rex_decl::read_type(input, kind).map_err(|d| d.to_syn())?;
+    // An Arc in a value is a JS object handle. It has no representation in the binary codec.
+    fn handle(ty: &syn::Type) -> bool {
+        let syn::Type::Path(path) = ty else { return false };
+        let segment = path.path.segments.last().unwrap();
+        segment.ident == "Arc"
+            || matches!(&segment.arguments,syn::PathArguments::AngleBracketed(args) if args.args.iter().any(|arg|matches!(arg,syn::GenericArgument::Type(inner) if handle(inner))))
+    }
+    if match &input.data {
+        Data::Struct(s) => s.fields.iter().any(|f| handle(&f.ty)),
+        Data::Enum(e) => e.variants.iter().flat_map(|v| v.fields.iter()).any(|f| handle(&f.ty)),
+        _ => false,
+    } {
+        return Ok(TokenStream::new());
+    }
     let name = &input.ident;
     let label = name.to_string();
     Ok(match (&input.data, kind) {

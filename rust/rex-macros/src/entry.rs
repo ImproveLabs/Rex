@@ -16,16 +16,22 @@ pub(super) fn constant(args: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 pub(super) fn attribute(args: TokenStream, item: TokenStream) -> TokenStream {
-    match expand(args.into(), item.into()) {
+    match expand(args.into(), item.into(), false) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }
 }
 
-fn expand(args: proc_macro2::TokenStream, item: proc_macro2::TokenStream) -> syn::Result<proc_macro2::TokenStream> {
-    if let Ok(block) = syn::parse2::<syn::ItemImpl>(item.clone()) {
+fn expand(
+    args: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+    object: bool,
+) -> syn::Result<proc_macro2::TokenStream> {
+    if object || syn::parse2::<syn::ItemImpl>(item.clone()).is_ok() {
+        let mut block = syn::parse2::<syn::ItemImpl>(item.clone())?;
         let args = rex_decl::read_args(args).map_err(|d| d.to_syn())?;
-        let decl = rex_decl::read_rust_module(&block, &args).map_err(|d| d.to_syn())?;
+        let decl = (if object { rex_decl::read_rust_object } else { rex_decl::read_rust_module })(&block, &args)
+            .map_err(|d| d.to_syn())?;
         if let syn::Type::Path(path) = &decl.self_ty {
             let ident = &path.path.segments.last().unwrap().ident;
             written_out(
@@ -35,10 +41,17 @@ fn expand(args: proc_macro2::TokenStream, item: proc_macro2::TokenStream) -> syn
             .map_err(|d| d.to_syn())?;
         }
         #[cfg(feature = "js")]
-        let exports = crate::js::descriptor(&block, &decl);
+        let exports = crate::js::descriptor(&block, &decl, object);
         #[cfg(not(feature = "js"))]
         let exports = proc_macro2::TokenStream::new();
-        return Ok(quote::quote! {#item #exports});
+        if object {
+            for member in &mut block.items {
+                if let syn::ImplItem::Fn(method) = member {
+                    method.attrs.retain(|a| !a.path().is_ident("rex"));
+                }
+            }
+        }
+        return Ok(quote::quote! {#block #exports});
     }
     let item: syn::ItemTrait = syn::parse2(item)?;
     let texts = [
@@ -82,4 +95,30 @@ pub(super) fn derive(input: TokenStream, kind: rex_decl::Derive) -> TokenStream 
 
 pub(super) fn error_codes(input: TokenStream) -> TokenStream {
     syn::parse(input).and_then(crate::error_codes::expand).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+pub(super) fn object(args: TokenStream, item: TokenStream) -> TokenStream {
+    expand(args.into(), item.into(), true).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+pub(super) fn listener(args: TokenStream, item: TokenStream) -> TokenStream {
+    let expand = || -> syn::Result<_> {
+        syn::parse::<syn::parse::Nothing>(args)?;
+        let declaration = syn::parse::<syn::ItemTrait>(item)?;
+        let ident = &declaration.ident;
+        written_out(
+            ident,
+            [
+                (ident.span().source_text(), ident.to_string()),
+                (declaration.trait_token.span.source_text(), "trait".into()),
+            ],
+        )
+        .map_err(|e| e.to_syn())?;
+        let _decl = rex_decl::read_rust_listener(&declaration).map_err(|e| e.to_syn())?;
+        #[cfg(feature = "js")]
+        let generated = crate::js::listener(&declaration, &_decl);
+        #[cfg(not(feature = "js"))]
+        let generated = proc_macro2::TokenStream::new();
+        Ok(quote::quote!(#declaration #generated))
+    };
+    expand().unwrap_or_else(|e| e.to_compile_error()).into()
 }

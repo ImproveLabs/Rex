@@ -48,3 +48,13 @@ pub fn union(input: TokenStream) -> TokenStream {
 pub fn error_codes(input: TokenStream) -> TokenStream {
     entry::error_codes(input)
 }
+
+#[proc_macro_attribute]
+pub fn object(args: TokenStream, item: TokenStream) -> TokenStream {
+    entry::object(args, item)
+}
+
+#[proc_macro_attribute]
+pub fn listener(args: TokenStream, item: TokenStream) -> TokenStream {
+    entry::listener(args, item)
+}

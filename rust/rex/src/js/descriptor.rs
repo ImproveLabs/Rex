@@ -4,6 +4,7 @@ use super::abi::{Invoke, Span, VERSION};
 pub struct Member {
     name: Span,
     arity: u32,
+    flags: u32,
     invoke: Invoke,
 }
 
@@ -13,7 +14,17 @@ impl Member {
     /// # Safety
     /// `invoke` must obey rex_js.h and return only a handle from the supplied call, or null.
     pub const unsafe fn new(name: &'static str, arity: u32, invoke: Invoke) -> Self {
-        Self { name: Span::new(name), arity, invoke }
+        Self { name: Span::new(name), arity, flags: 0, invoke }
+    }
+
+    pub const fn asynchronous(mut self) -> Self {
+        self.flags |= 1;
+        self
+    }
+
+    pub const fn getter(mut self) -> Self {
+        self.flags |= 2;
+        self
     }
 }
 
@@ -22,19 +33,19 @@ pub struct Module {
     size: u32,
     version: u32,
     name: Span,
-    fingerprint: Span,
+    fingerprint: extern "C" fn() -> u64,
     members: *const Member,
     count: usize,
 }
 
 unsafe impl Sync for Module {}
 impl Module {
-    pub const fn new(name: &'static str, fingerprint: &'static str, members: &'static [Member]) -> Self {
+    pub const fn new(name: &'static str, fingerprint: extern "C" fn() -> u64, members: &'static [Member]) -> Self {
         Self {
             size: std::mem::size_of::<Self>() as u32,
             version: VERSION,
             name: Span::new(name),
-            fingerprint: Span::new(fingerprint),
+            fingerprint,
             members: members.as_ptr(),
             count: members.len(),
         }

@@ -4,10 +4,11 @@ use quote::{format_ident, quote};
 use rex_decl::RustModuleDecl;
 use syn::{ImplItem, ItemImpl, Visibility};
 
-pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl) -> TokenStream {
+pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> TokenStream {
     let ty = &decl.self_ty;
     let name = &decl.js_name;
-    let fingerprint = format!("{:016x}", rex_decl::rust_module::rust_module_fingerprint(decl));
+    let fingerprint = rex_decl::rust_module::rust_module_fingerprint(decl);
+    let deps = super::dependencies::functions(&decl.functions);
     // Keep raw identifiers as written in the original impl.
     let methods = item.items.iter().filter_map(|i| match i {
         ImplItem::Fn(f) if matches!(f.vis, Visibility::Public(_)) => Some(&f.sig.ident),
@@ -26,23 +27,58 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl) -> TokenStream {
             args.push(value);
         }
         let handle_error = function.error.as_ref().map(|_| quote! {.map_err(::rex::ErrorCodes::into_error)?});
+        let (receiver, invoke) = if object {
+            (quote!(let receiver=call.receiver::<#ty>()?;), quote!(receiver.#method(#(#args),*)))
+        } else {
+            (quote!(), quote!(<#ty>::#method(#(#args),*)))
+        };
+        let (body, flags) = if function.is_async {
+            (quote!(call.spawn(async move{let result=#invoke.await #handle_error;Ok(result)})), quote!(.asynchronous()))
+        } else {
+            let flags = function.is_getter.then(|| quote!(.getter()));
+            (quote!(let result=#invoke #handle_error;::rex::js::ToJs::to_js(result,call)), quote!(#flags))
+        };
         quote! {{
             unsafe extern "C" fn trampoline(api:*const ::rex::js::Api, raw:*mut ::std::ffi::c_void)
                 -> *const ::std::ffi::c_void {
                 unsafe {
                     ::rex::js::invoke(api,raw,|call|{
-                        #(#locals)*
-                        let result=<#ty>::#method(#(#args),*) #handle_error;
-                        ::rex::js::ToJs::to_js(result,call)
+                        #receiver #(#locals)* #body
                     })
                 }
             }
-            unsafe { ::rex::js::Member::new(#js_name, #arity, trampoline) }
+            unsafe { ::rex::js::Member::new(#js_name, #arity, trampoline) } #flags
         }}
     });
+    let module = quote! {{
+     extern "C" fn fingerprint()->u64{
+       let mut deps=::rex::js::Dependencies::default();
+       #deps
+       deps.finish(#fingerprint)
+     }
+     ::rex::js::Module::new(#name,fingerprint,&[#(#members),*])
+    }};
+    if !object {
+        return quote!(impl #ty{pub const REX_JS: ::rex::js::Module=#module;});
+    }
+    let rust_name = &decl.name;
     quote! {
-        impl #ty {
-            pub const REX_JS: ::rex::js::Module = ::rex::js::Module::new(#name,#fingerprint,&[#(#members),*]);
-        }
+    unsafe impl ::rex::js::Object for #ty{
+     fn descriptor()->&'static ::rex::js::Module{
+        static DESCRIPTOR: ::rex::js::Module=#module;
+        &DESCRIPTOR
+     }
+    }
+    impl ::rex::js::Visit for #ty{
+     fn visit(deps:&mut ::rex::js::Dependencies){
+     deps.add(#rust_name,#fingerprint); #deps
+     }
+    }
+    impl ::rex::js::Borrowed for #ty{type Owned=::std::sync::Arc<Self>;}
+    impl ::rex::js::ToJs for #ty{
+     fn to_js(self,call: ::rex::js::Call<'_>)->::rex::Result<::rex::js::Value<'_>>{
+     ::rex::js::ToJs::to_js(::std::sync::Arc::new(self),call)
+     }
+    }
     }
 }

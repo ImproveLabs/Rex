@@ -1,15 +1,20 @@
 #pragma once
 #include <optional>
 
-#include "Keys.h"
+#include "Host.h"
 
 namespace rex::js {
-// One per runtime. The owning host caches the returned modules alongside its other modules.
+struct Scope;
+// One per runtime. The owning host caches the returned modules alongside its
+// other modules.
 class Modules {
- public:
-  std::optional<facebook::jsi::Object> get(facebook::jsi::Runtime&, const std::string&);
+public:
+  void attach(facebook::jsi::Runtime &, Host);
+  void close(facebook::jsi::Runtime &);
+  std::optional<facebook::jsi::Object> get(facebook::jsi::Runtime &,
+                                           const std::string &);
 
- private:
-  std::shared_ptr<Keys> keys_;
+private:
+  std::shared_ptr<Scope> scope_;
 };
-}  // namespace rex::js
+} // namespace rex::js

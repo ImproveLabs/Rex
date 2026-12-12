@@ -5,6 +5,16 @@ use syn::{GenericArgument, PathArguments, Type};
 // Read an owned local even for a borrowed argument. Reconstruct borrows at the call site,
 // so the normal Rust borrow checker enforces that they cannot outlive the invocation.
 pub fn argument(ty: &Type, local: &syn::Ident) -> (TokenStream, TokenStream) {
+    if let Type::Path(path) = ty {
+        let last = path.path.segments.last().unwrap();
+        if let PathArguments::AngleBracketed(args) = &last.arguments {
+            if let Some(GenericArgument::Type(Type::TraitObject(listener))) = args.args.first() {
+                if last.ident == "Arc" {
+                    return (quote!(::std::boxed::Box<#listener>), quote!(::std::sync::Arc::<#listener>::from(#local)));
+                }
+            }
+        }
+    }
     match borrowed(ty, quote! {&#local}) {
         Some(pair) => pair,
         None => (quote! {#ty}, quote! {#local}),
@@ -19,7 +29,12 @@ fn borrowed(ty: &Type, reference: TokenStream) -> Option<(TokenStream, TokenStre
                 let element = &s.elem;
                 quote! {::std::vec::Vec<#element>}
             }
-            t => return Some((quote! {#t}, reference)),
+            t => {
+                return Some((
+                    quote! {<#t as ::rex::js::Borrowed>::Owned},
+                    quote!(::std::borrow::Borrow::<#t>::borrow(#reference)),
+                ))
+            }
         };
         return Some((owned, quote! {::std::ops::Deref::deref(#reference)}));
     }

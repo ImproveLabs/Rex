@@ -1,7 +1,7 @@
 //! Mirrors rex_js.h. All handles belong to one invocation.
 use std::ffi::c_void;
 
-pub(super) const VERSION: u32 = 1;
+pub(super) const VERSION: u32 = 2;
 pub(super) type Handle = *const c_void;
 pub(super) type Raw = *mut c_void;
 pub(super) type Invoke = unsafe extern "C" fn(*const Api, Raw) -> Handle;
@@ -25,6 +25,18 @@ pub(super) struct OwnedBytes {
     pub len: usize,
     pub capacity: usize,
     pub release: unsafe extern "C" fn(*mut u8, usize, usize),
+}
+
+#[repr(C)]
+pub(super) struct Owned {
+    pub data: Raw,
+    pub release: unsafe extern "C" fn(Raw),
+}
+
+#[repr(C)]
+pub(super) struct Job {
+    pub payload: Owned,
+    pub run: unsafe extern "C" fn(Raw, *const Api, Raw) -> Handle,
 }
 
 #[repr(C)]
@@ -61,4 +73,12 @@ pub struct Api {
     pub(super) set: unsafe extern "C" fn(Raw, Handle, usize, Handle) -> bool,
     pub(super) insert: unsafe extern "C" fn(Raw, Handle, Span, Handle) -> bool,
     pub(super) raise: unsafe extern "C" fn(Raw, Span, Span) -> (),
+    pub(super) receiver: unsafe extern "C" fn(Raw) -> Handle,
+    pub(super) wrap: unsafe extern "C" fn(Raw, *const super::Module, Owned) -> Handle,
+    pub(super) unwrap: unsafe extern "C" fn(Raw, Handle, *const super::Module, *mut bool) -> Raw,
+    pub(super) listen: unsafe extern "C" fn(Raw, Handle, *const Span, usize) -> Raw,
+    pub(super) notify: unsafe extern "C" fn(Raw, *const Handle, usize) -> bool,
+    pub(super) start: unsafe extern "C" fn(Raw, Owned) -> Raw,
+    pub(super) post: unsafe extern "C" fn(Raw, u32, Job),
+    pub(super) release: unsafe extern "C" fn(Raw),
 }

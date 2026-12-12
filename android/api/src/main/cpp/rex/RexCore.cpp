@@ -70,6 +70,11 @@ namespace rex::android {
       jmethodID bindingOverflowArguments = nullptr;
       jmethodID bindingOverflowResult = nullptr;
       jmethodID bufferPosition = nullptr;
+
+      // Platform objects (`P`): the RexSharedRef Rex wraps Rust's objects in, and SharedRef.getRef().
+      jclass rexSharedRef = nullptr;
+      jmethodID rexSharedRefInit = nullptr;
+      jmethodID sharedRefGet = nullptr;
     };
 
     // Filled in JNI_OnLoad, where FindClass sees the app's class loader. A Rust thread attached
@@ -285,7 +290,9 @@ REX_PIN(buffers, 22);
 REX_PIN(current_host, 23);
 REX_PIN(activity_subscribe, 24);
 REX_PIN(activity_unsubscribe, 25);
-static_assert(sizeof(rex_api) == 2 * sizeof(uint32_t) + 26 * sizeof(void*), "rex_api grew: pin the new entries above");
+REX_PIN(ref_new, 26);
+REX_PIN(ref_delete, 27);
+static_assert(sizeof(rex_api) == 2 * sizeof(uint32_t) + 28 * sizeof(void*), "rex_api grew: pin the new entries above");
 #undef REX_PIN
 
 struct rex_function {
@@ -304,6 +311,8 @@ struct rex_function {
   std::vector<std::pair<int, char>> arraySlots;
   // The slots that carry a Rex buffer (`X`): a global reference, checked open before the call.
   std::vector<int> bufferSlots;
+  // The slots that carry a platform object (`P`): Rust's reference to it, wrapped in a RexSharedRef for the call.
+  std::vector<int> refSlots;
 };
 
 struct rex_module {
@@ -365,7 +374,7 @@ namespace rex::android {
     // --- Members ---------------------------------------------------------------------------------
 
     /** Parses a shape (see RexMember): async flag, slot count, result code. False if Rust can't call it. */
-    bool parseShape(const std::string& shape, bool& async, int& slots, char& result, std::vector<int>& closureSlots, std::vector<std::pair<int, char>>& arraySlots, std::vector<int>& bufferSlots) {
+    bool parseShape(const std::string& shape, bool& async, int& slots, char& result, std::vector<int>& closureSlots, std::vector<std::pair<int, char>>& arraySlots, std::vector<int>& bufferSlots, std::vector<int>& refSlots) {
       size_t i = 0;
       async = !shape.empty() && shape[0] == 'a';
       if (async) {
@@ -395,6 +404,10 @@ namespace rex::android {
             break;
           case 'X':  // a Rex buffer: Rust passes its global reference
             bufferSlots.push_back(slots);
+            slots++;
+            break;
+          case 'P':  // a platform object: Rust passes its reference to the object, or null
+            refSlots.push_back(slots);
             slots++;
             break;
           default:
@@ -432,7 +445,7 @@ namespace rex::android {
       function->module = module;
       function->name = name;
       function->shape = shape;
-      if (!parseShape(shape, function->async, function->slots, function->result, function->closureSlots, function->arraySlots, function->bufferSlots)) {
+      if (!parseShape(shape, function->async, function->slots, function->result, function->closureSlots, function->arraySlots, function->bufferSlots, function->refSlots)) {
         setError(error, "ERR_REX_UNSUPPORTED_SHAPE", module->name + "." + name + " has the shape " + shape + ", which Rust cannot call yet");
         return nullptr;
       }
@@ -585,6 +598,14 @@ namespace rex::android {
       return object;
     }
 
+    /** A RexSharedRef carrying the object Rust passed in a `P` slot (a local reference), or null for null. */
+    jobject newSharedRef(JNIEnv* env, jobject object) {
+      if (object == nullptr) {
+        return nullptr;
+      }
+      return env->NewObject(gClasses.rexSharedRef, gClasses.rexSharedRefInit, object);
+    }
+
     /** The slots of one call with each closure slot turned into a RustFunction; frees them after. */
     struct ClosureArgs {
       JNIEnv* env;
@@ -599,6 +620,9 @@ namespace rex::android {
         for (const auto& [index, code]: function->arraySlots) {
           values[index].l = newArray(env, static_cast<const rex_bytes*>(slots[index].l), code);
         }
+        for (const int index: function->refSlots) {
+          values[index].l = newSharedRef(env, static_cast<jobject>(slots[index].l));
+        }
       }
       ~ClosureArgs() {
         for (const int index: function->closureSlots) {
@@ -611,6 +635,11 @@ namespace rex::android {
             env->DeleteLocalRef(values[slot.first].l);
           }
         }
+        for (const int index: function->refSlots) {
+          if (values[index].l != nullptr) {
+            env->DeleteLocalRef(values[index].l);
+          }
+        }
       }
     };
 
@@ -618,7 +647,7 @@ namespace rex::android {
       JNIEnv* env = static_cast<JNIEnv*>(envPointer);
       const auto* args = reinterpret_cast<const jvalue*>(slots);
       std::optional<ClosureArgs> closures;
-      if (!function->closureSlots.empty() || !function->arraySlots.empty()) [[unlikely]] {
+      if (!function->closureSlots.empty() || !function->arraySlots.empty() || !function->refSlots.empty()) [[unlikely]] {
         closures.emplace(env, function, slots);
         args = closures->values;
       }
@@ -703,6 +732,24 @@ namespace rex::android {
           out->len = static_cast<int64_t>(bytes.size());
           break;
         }
+        case 'P': {  // a platform object: Rust owns a new global reference to the object the SharedRef carries
+          jobject result = env->CallObjectMethodA(receiver, method, args);
+          if (env->ExceptionCheck()) {
+            break;
+          }
+          if (result == nullptr) {
+            out->is_null = 1;
+            break;
+          }
+          jobject object = env->CallObjectMethod(result, gClasses.sharedRefGet);
+          env->DeleteLocalRef(result);
+          if (env->ExceptionCheck()) {
+            break;
+          }
+          out->value.l = env->NewGlobalRef(object);
+          env->DeleteLocalRef(object);
+          break;
+        }
         case 'X': {  // a Rex buffer: Rust takes an owning global reference and the memory's address
           jobject result = env->CallObjectMethodA(receiver, method, args);
           if (env->ExceptionCheck()) {
@@ -780,6 +827,9 @@ namespace rex::android {
       }
       for (const auto& [index, code]: function->arraySlots) {
         args[index].l = newArray(env, static_cast<const rex_bytes*>(slots[index].l), code);  // freed by the frame
+      }
+      for (const int index: function->refSlots) {
+        args[index].l = newSharedRef(env, static_cast<jobject>(slots[index].l));  // freed by the frame
       }
       args[function->slots].l = handle;
       env->CallVoidMethodA(function->module->instance, function->method, args);
@@ -947,6 +997,26 @@ namespace rex::android {
       delete closure;  // drop(ctx) runs now, or when the last Kotlin lambda holding it is collected.
     }
 
+    // --- Platform objects (DESIGN.md, "Platform objects") ------------------------------------------------------
+
+    void* refNew(void* object, int32_t deleteLocal) {
+      if (object == nullptr) {
+        return nullptr;
+      }
+      JNIEnv* env = expo::kolibri::getEnv();
+      jobject global = env->NewGlobalRef(static_cast<jobject>(object));
+      if (deleteLocal != 0) {
+        env->DeleteLocalRef(static_cast<jobject>(object));
+      }
+      return global;
+    }
+
+    void refDelete(void* global) {
+      if (global != nullptr) {
+        expo::kolibri::getEnv()->DeleteGlobalRef(static_cast<jobject>(global));
+      }
+    }
+
     rex_error* errorNew(const char* code, const char* message) {
       return makeError(code != nullptr ? code : "ERR_REX_CLOSURE", message != nullptr ? message : "");
     }
@@ -992,6 +1062,8 @@ namespace rex::android {
       .current_host = currentHost,
       .activity_subscribe = activitySubscribe,
       .activity_unsubscribe = activityUnsubscribe,
+      .ref_new = refNew,
+      .ref_delete = refDelete,
     };
 
     // --- Natives of dev.improve.rex.RexNatives ---------------------------------------------------------
@@ -1132,6 +1204,25 @@ namespace rex::android {
       }
     }
 
+    // --- Natives of dev.improve.rex.RexRefs: a platform object's handle in the binary buffer --------------------
+
+    /** A global reference to [object], lent to Rust for one call or emit (RexRefs deletes it after). */
+    jlong nativeRefLend(JNIEnv* env, jclass, jobject object) {
+      return reinterpret_cast<jlong>(env->NewGlobalRef(object));
+    }
+
+    void nativeRefRelease(JNIEnv* env, jclass, jlong handle) {
+      env->DeleteGlobalRef(reinterpret_cast<jobject>(handle));
+    }
+
+    /** The object behind a global reference Rust gave (a closure's result), which this deletes. */
+    jobject nativeRefTake(JNIEnv* env, jclass, jlong handle) {
+      auto global = reinterpret_cast<jobject>(handle);
+      jobject local = env->NewLocalRef(global);
+      env->DeleteGlobalRef(global);
+      return local;
+    }
+
     jboolean nativeIsLoaded(JNIEnv* env, jclass, jstring name) {
       return isLibraryLoaded(toString(env, name).c_str()) != 0 ? JNI_TRUE : JNI_FALSE;
     }
@@ -1203,7 +1294,28 @@ namespace rex::android {
     };
     const jint result = env->RegisterNatives(natives, methods, sizeof(methods) / sizeof(methods[0]));
     env->DeleteLocalRef(natives);
-    return result == JNI_OK;
+    if (result != JNI_OK) {
+      return false;
+    }
+
+    // Platform objects: RexSharedRef wraps what Rust passes in a `P` slot; RexRefs encodes handles in the buffer.
+    c.rexSharedRef = globalClass(env, "dev/improve/rex/RexSharedRef");
+    jclass sharedRef = env->FindClass("io/github/expo/modules/v2/SharedRef");
+    jclass refs = env->FindClass("dev/improve/rex/RexRefs");
+    if (c.rexSharedRef == nullptr || sharedRef == nullptr || refs == nullptr) {
+      return false;
+    }
+    c.rexSharedRefInit = env->GetMethodID(c.rexSharedRef, "<init>", "(Ljava/lang/Object;)V");
+    c.sharedRefGet = env->GetMethodID(sharedRef, "getRef", "()Ljava/lang/Object;");
+    env->DeleteLocalRef(sharedRef);
+    const JNINativeMethod refMethods[] = {
+      {const_cast<char*>("nativeRefLend"), const_cast<char*>("(Ljava/lang/Object;)J"), reinterpret_cast<void*>(nativeRefLend)},
+      {const_cast<char*>("nativeRefRelease"), const_cast<char*>("(J)V"), reinterpret_cast<void*>(nativeRefRelease)},
+      {const_cast<char*>("nativeRefTake"), const_cast<char*>("(J)Ljava/lang/Object;"), reinterpret_cast<void*>(nativeRefTake)},
+    };
+    const jint refResult = env->RegisterNatives(refs, refMethods, sizeof(refMethods) / sizeof(refMethods[0]));
+    env->DeleteLocalRef(refs);
+    return refResult == JNI_OK && !env->ExceptionCheck();
   }
 } // namespace rex::android
 

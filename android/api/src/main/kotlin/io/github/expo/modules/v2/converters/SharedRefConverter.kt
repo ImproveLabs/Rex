@@ -1,5 +1,7 @@
 package io.github.expo.modules.v2.converters
 
+import dev.improve.rex.RexRefs
+import dev.improve.rex.RexSharedRef
 import io.github.expo.modules.v2.sharedobjects.SharedClassId
 import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.types.CppType
@@ -22,22 +24,32 @@ internal class SharedRefConverter(
   override fun fromJni(value: Any?): SharedRef<*>? =
     handleNullable(value) { bridgeValue ->
       val ref = bridgeValue as SharedRef<*>
-      if (!refClass.isInstance(ref.ref)) {
-        throw IllegalArgumentException(
-          "Expected a SharedRef<${refClass.simpleName}>, got ${ref.javaClass.simpleName} " +
-            "carrying a ${ref.ref.javaClass.simpleName}",
-        )
-      }
+      checkCarries(ref.ref, ref)
       ref
     }
 
   override fun toJni(value: SharedRef<*>?): Any? = value
 
+  // Rex: JavaScript never takes a shared object through the buffer, but Rust does, for a closure's argument or result
+  // and an event's payload: the carried object's handle (DESIGN.md, "Platform objects"). Written handles are lent for
+  // the call; read ones were given by Rust and are adopted.
   override fun writeToBuffer(buf: BinaryBuffer, value: SharedRef<*>?) {
-    error("No typed encoding for a shared ref (SharedRef<${refClass.name}>)")
+    buf.writePresent(value) { putLong(RexRefs.lend(it.ref)) }
   }
 
-  override fun readFromBuffer(buf: BinaryBuffer): SharedRef<*>? {
-    error("No typed decoding for a shared ref (SharedRef<${refClass.name}>)")
+  override fun readFromBuffer(buf: BinaryBuffer): SharedRef<*>? =
+    buf.readPresent {
+      val ref = RexRefs.take(getLong())
+      checkCarries(ref, null)
+      RexSharedRef(ref)
+    }
+
+  private fun checkCarries(ref: Any, wrapper: SharedRef<*>?) {
+    if (!refClass.isInstance(ref)) {
+      throw IllegalArgumentException(
+        "Expected a SharedRef<${refClass.simpleName}>, got ${wrapper?.javaClass?.simpleName ?: "one"} " +
+          "carrying a ${ref.javaClass.simpleName}",
+      )
+    }
   }
 }

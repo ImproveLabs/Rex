@@ -70,6 +70,8 @@ internal class RexEvents(private val host: RexHost) : AsyncContext(InlineSchedul
     payload: Any?,
   ) {
     val ids = snapshot[event] ?: return
+    // A platform object in the payload is lent to Rust's handlers until the emit returns (RexRefs).
+    val mark = RexRefs.mark()
     try {
       val length = Trampoline.writeResultTo(BinaryBuffer.newSharedView(), payload, descriptor)
       if (length < 0) {
@@ -79,6 +81,8 @@ internal class RexEvents(private val host: RexHost) : AsyncContext(InlineSchedul
       RexNatives.nativeEmit(ids, length)
     } catch (throwable: Throwable) {
       platformLogger.error("emitting '$name' to Rust failed", throwable)
+    } finally {
+      RexRefs.releaseTo(mark)
     }
   }
 

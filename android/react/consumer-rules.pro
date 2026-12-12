@@ -36,3 +36,7 @@
   static ** INSTANCE;
   public <methods>;
 }
+
+# Rex: platform objects (SharedRef<T>, shape code `P`). librex-core finds SharedRef by name and calls getRef(), and
+# the descriptor of a member that takes or returns one names the class.
+-keep class io.github.expo.modules.v2.SharedRef { public ** getRef(); }

@@ -7,6 +7,7 @@ import io.github.expo.kolibri.binary.BinaryBuffer
 import io.github.expo.modules.v2.JavaScriptThrowable
 import io.github.expo.modules.v2.binary.newSharedView
 import io.github.expo.modules.v2.converters.ForeignFunction
+import io.github.expo.modules.v2.converters.SharedRefConverter
 import io.github.expo.modules.v2.converters.FunctionSignature
 import io.github.expo.modules.v2.async.Promise
 import java.nio.BufferOverflowException
@@ -78,6 +79,17 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
   internal class Caller(internal val function: RustFunction, private val signature: FunctionSignature) {
     private val params = signature.params
     private val returns = signature.returns
+
+    /** Whether an argument is a platform object, whose handle is lent to Rust for the call ([RexRefs]). */
+    private val lends = params.any { it is SharedRefConverter }
+
+    /** Where this thread's lent handles end before the arguments are written, or -1 when none can be lent. */
+    fun mark(): Int = if (lends) RexRefs.mark() else -1
+
+    /** Deletes the handles this call lent, once Rust has returned. */
+    fun release(mark: Int) {
+      if (mark >= 0) RexRefs.releaseTo(mark)
+    }
 
     /** The thread's buffer from position 0, for the arguments. */
     fun begin(): BinaryBuffer = view().let { view ->
@@ -194,55 +206,75 @@ class RustFunction @CalledFromNative(by = "rex/RexCore.cpp") private constructor
 
   internal class Lambda1(private val caller: Caller) : Function1<Any?, Any?> {
     override fun invoke(p1: Any?): Any? {
-      val buffer = caller.begin()
+      val mark = caller.mark()
       try {
-        caller.arg(buffer, 0, p1)
-      } catch (_: BufferOverflowException) {
-        return caller.callLarge(arrayOf(p1))
+        val buffer = caller.begin()
+        try {
+          caller.arg(buffer, 0, p1)
+        } catch (_: BufferOverflowException) {
+          return caller.callLarge(arrayOf(p1))
+        }
+        return caller.finish(buffer)
+      } finally {
+        caller.release(mark)
       }
-      return caller.finish(buffer)
     }
   }
 
   internal class Lambda2(private val caller: Caller) : Function2<Any?, Any?, Any?> {
     override fun invoke(p1: Any?, p2: Any?): Any? {
-      val buffer = caller.begin()
+      val mark = caller.mark()
       try {
-        caller.arg(buffer, 0, p1)
-        caller.arg(buffer, 1, p2)
-      } catch (_: BufferOverflowException) {
-        return caller.callLarge(arrayOf(p1, p2))
+        val buffer = caller.begin()
+        try {
+          caller.arg(buffer, 0, p1)
+          caller.arg(buffer, 1, p2)
+        } catch (_: BufferOverflowException) {
+          return caller.callLarge(arrayOf(p1, p2))
+        }
+        return caller.finish(buffer)
+      } finally {
+        caller.release(mark)
       }
-      return caller.finish(buffer)
     }
   }
 
   internal class Lambda3(private val caller: Caller) : Function3<Any?, Any?, Any?, Any?> {
     override fun invoke(p1: Any?, p2: Any?, p3: Any?): Any? {
-      val buffer = caller.begin()
+      val mark = caller.mark()
       try {
-        caller.arg(buffer, 0, p1)
-        caller.arg(buffer, 1, p2)
-        caller.arg(buffer, 2, p3)
-      } catch (_: BufferOverflowException) {
-        return caller.callLarge(arrayOf(p1, p2, p3))
+        val buffer = caller.begin()
+        try {
+          caller.arg(buffer, 0, p1)
+          caller.arg(buffer, 1, p2)
+          caller.arg(buffer, 2, p3)
+        } catch (_: BufferOverflowException) {
+          return caller.callLarge(arrayOf(p1, p2, p3))
+        }
+        return caller.finish(buffer)
+      } finally {
+        caller.release(mark)
       }
-      return caller.finish(buffer)
     }
   }
 
   internal class Lambda4(private val caller: Caller) : Function4<Any?, Any?, Any?, Any?, Any?> {
     override fun invoke(p1: Any?, p2: Any?, p3: Any?, p4: Any?): Any? {
-      val buffer = caller.begin()
+      val mark = caller.mark()
       try {
-        caller.arg(buffer, 0, p1)
-        caller.arg(buffer, 1, p2)
-        caller.arg(buffer, 2, p3)
-        caller.arg(buffer, 3, p4)
-      } catch (_: BufferOverflowException) {
-        return caller.callLarge(arrayOf(p1, p2, p3, p4))
+        val buffer = caller.begin()
+        try {
+          caller.arg(buffer, 0, p1)
+          caller.arg(buffer, 1, p2)
+          caller.arg(buffer, 2, p3)
+          caller.arg(buffer, 3, p4)
+        } catch (_: BufferOverflowException) {
+          return caller.callLarge(arrayOf(p1, p2, p3, p4))
+        }
+        return caller.finish(buffer)
+      } finally {
+        caller.release(mark)
       }
-      return caller.finish(buffer)
     }
   }
 

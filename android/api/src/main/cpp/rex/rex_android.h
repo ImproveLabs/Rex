@@ -207,6 +207,17 @@ typedef struct rex_api {
    */
   int64_t (*activity_subscribe)(void* ctx, void (*fn)(void* ctx, int32_t id, int32_t created), rex_drop_fn drop);
   void (*activity_unsubscribe)(int64_t token);
+
+  /**
+   * Platform objects (`SharedRef<T>`, shape code `P`; DESIGN.md, "Platform objects"). ref_new returns a new JNI global
+   * reference to `object`, a local or global reference valid on the calling thread (null for null); with
+   * `delete_local` it then deletes `object`, a local reference. ref_delete deletes a global reference from ref_new or
+   * from a call's result, on any thread. A `P` argument slot carries a global (or local) reference to the object
+   * itself, which the core wraps in a `RexSharedRef` for the call; a `P` result carries a new global reference to the
+   * object the returned `SharedRef` carries, which the caller owns (`value.l`; `is_null` for null).
+   */
+  void* (*ref_new)(void* object, int32_t delete_local);
+  void (*ref_delete)(void* global);
 } rex_api;
 
 const rex_api* rex_android_api(void);

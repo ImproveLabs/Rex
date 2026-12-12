@@ -152,6 +152,7 @@ internal class RexSurface {
   private fun argumentCode(plan: ValuePlan): String = when {
     plan.buffered -> "b"
     isRexBuffer(plan) -> "X"
+    isSharedRef(plan) -> "P"
     // A lambda parameter: Rust passes a closure, Kotlin gets the plain lambda type.
     plan.kind == ValueKind.FUNCTION -> "f"
     isByteArray(plan) -> "B"
@@ -168,9 +169,14 @@ internal class RexSurface {
   private fun resultCode(plan: ValuePlan): String = when {
     plan.buffered -> "b"
     isRexBuffer(plan) -> "X"
+    isSharedRef(plan) -> "P"
     isByteArray(plan) -> "B"
     else -> jniCode(plan.jniType).toString()
   }
+
+  // A platform object (`SharedRef<T>`, nullable or not) rides its JNI slot (`P`): Rust holds a global reference to the
+  // object it carries (DESIGN.md, "Platform objects").
+  private fun isSharedRef(plan: ValuePlan): Boolean = plan.type.classFqName?.asString() == SHARED_REF
 
   // A non-null Rex buffer rides its JNI slot as itself (`X`): Rust holds a global reference to it and
   // its memory, shared, not copied (DESIGN.md, "Buffers").
@@ -215,6 +221,8 @@ internal class RexSurface {
       fqName in MAP_NAMES -> "Map<" + canonical(argument(bare, 0), seen) + "," + canonical(argument(bare, 1), seen) + ">"
       fqName == "kotlin.Array" -> "Array<" + canonical(argument(bare, 0), seen) + ">"
       fqName == Identifiers.FqNames.PROMISE.asString() -> "Promise<" + canonical(argument(bare, 0), seen) + ">"
+      // The carried class by its full name: changing it changes the fingerprint, so a stale binding fails at bind.
+      fqName == SHARED_REF -> "SharedRef<" + carriedClass(bare) + ">"
       fqName != null && FunctionTypes.isFunction(fqName) -> {
         val arguments = (bare as IrSimpleType).arguments.map { (it as IrTypeProjection).type }
         (if (FunctionTypes.isSuspendFunction(fqName)) "suspend " else "") +
@@ -267,6 +275,7 @@ internal class RexSurface {
         )
       }
       fqName == REX_BUFFER -> mapOf("kind" to "buffer")
+      fqName == SHARED_REF -> mapOf("kind" to "sharedRef", "name" to carriedClass(type))
       owner == null -> mapOf("kind" to "unknown", "name" to fqName)
       owner.hasAnnotation(Identifiers.FqNames.RECORD_ANNOTATION) -> ref(owner, "record").also { record(owner) }
       owner.kind == ClassKind.ENUM_CLASS -> ref(owner, "enum").also { enum(owner) }
@@ -274,6 +283,9 @@ internal class RexSurface {
       else -> mapOf("kind" to "unknown", "name" to fqName)
     }
   }
+
+  /** The class a `SharedRef<T>` carries: `T`'s full name. */
+  private fun carriedClass(type: IrType): String = argument(type, 0).classFqName?.asString() ?: "?"
 
   private fun ref(owner: IrClass, refKind: String) =
     mapOf("kind" to "ref", "name" to owner.name.asString(), "refKind" to refKind)
@@ -358,6 +370,7 @@ internal class RexSurface {
   private companion object {
     /// Shape codes of primitive-array arguments other than ByteArray (`B`), and their JNI descriptors.
     const val REX_BUFFER = "dev.improve.rex.RexBuffer"
+    const val SHARED_REF = "io.github.expo.modules.v2.SharedRef"
     val ARRAY_CODES = mapOf(
       "kotlin.IntArray" to 'N', "kotlin.LongArray" to 'G', "kotlin.FloatArray" to 'R', "kotlin.DoubleArray" to 'U',
       "kotlin.BooleanArray" to 'O',
@@ -413,6 +426,7 @@ internal fun jniDescriptor(shape: String): String {
       'U' -> out.append("[D")
       'O' -> out.append("[Z")
       'X' -> out.append("Ldev/improve/rex/RexBuffer;")
+      'P' -> out.append(SHARED_REF_DESCRIPTOR)
       'b' -> Unit
       else -> out.append(code)
     }
@@ -427,11 +441,15 @@ internal fun jniDescriptor(shape: String): String {
       result == "S" -> "Ljava/lang/String;"
       result == "B" -> "[B"
       result == "X" -> "Ldev/improve/rex/RexBuffer;"
+      result == "P" -> SHARED_REF_DESCRIPTOR
       else -> result
     },
   )
   return out.toString()
 }
+
+/** The JVM type of a platform-object slot (`P`): the erased `SharedRef`, whatever it carries. */
+private const val SHARED_REF_DESCRIPTOR = "Lio/github/expo/modules/v2/SharedRef;"
 
 /**
  * The one fingerprint function: FNV-1a, 64 bits, as 16 hex digits. It runs only here, at compile

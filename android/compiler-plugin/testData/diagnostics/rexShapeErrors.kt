@@ -7,6 +7,7 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.SharedRef
 import io.github.expo.modules.v2.TypedArray
 import io.github.expo.modules.v2.jsi.JavaScriptObject
 import io.github.expo.modules.v2.jsi.JavaScriptValue
@@ -15,6 +16,11 @@ import dev.improve.rex.RexModule
 
 @ExpoSharedObject
 class RexHandle : SharedObject()
+
+class Canvas
+
+@ExpoSharedObject
+class CanvasRef(canvas: Canvas) : SharedRef<Canvas>(canvas)
 
 @RexModule
 class RexChecked : Module() {
@@ -59,6 +65,31 @@ class RexChecked : Module() {
 
     @Rex
     var <!REX_MEMBER_WITH_JS_ONLY_TYPE!>held<!>: JavaScriptValue? = null
+
+    // Platform objects: a SharedRef on its own, in either direction.
+    @Rex
+    fun takesRef(target: SharedRef<Canvas>?, other: SharedRef<Canvas>) = Unit
+
+    @Rex
+    fun returnsRef(): SharedRef<Canvas> = TODO()
+
+    @Rex
+    fun refCallback(callback: (SharedRef<Canvas>?) -> SharedRef<Canvas>) = Unit
+
+    @Rex
+    var refProperty: SharedRef<Canvas>? = null
+
+    @Rex
+    fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refInList<!>(targets: List<SharedRef<Canvas>>) = Unit
+
+    @Rex
+    suspend fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refLater<!>(): SharedRef<Canvas> = TODO()
+
+    @Rex
+    fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refInSuspendCallback<!>(callback: suspend (SharedRef<Canvas>) -> Unit) = Unit
+
+    @Rex
+    fun <!REX_MEMBER_WITH_JS_ONLY_TYPE!>refSubclass<!>(target: CanvasRef) = Unit
 
     // The same members are fine as @JS.
     @JS

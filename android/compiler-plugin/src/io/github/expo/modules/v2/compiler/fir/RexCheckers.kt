@@ -47,18 +47,28 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
         val type = parameter.returnTypeRef.coneType
         if (type.isLambdaType()) type.typeArguments.mapNotNull { it.type } else listOf(type)
       } + declaration.returnTypeRef.coneType
-      check(declaration, types, context, reporter, direct(declaration))
+      val direct = direct(declaration)
+      check(declaration, types, context, reporter, direct, direct + lambdaDirect(declaration))
     }
 
     // The types a member takes or returns as itself: where a Rex buffer may stand (shape code `X`).
     private fun direct(declaration: FirFunction): List<ConeKotlinType> =
       declaration.valueParameters.map { it.returnTypeRef.coneType }.filterNot { it.isLambdaType() } +
         (if (declaration.status.isSuspend) emptyList() else listOf(declaration.returnTypeRef.coneType))
+
+    // What a non-suspend lambda parameter takes and returns as itself, a `Promise` result aside: where a platform
+    // object (a `SharedRef`) may also stand. Its handle rides the binary buffer, lent for the call or given as the
+    // result (DESIGN.md, "Platform objects").
+    private fun lambdaDirect(declaration: FirFunction): List<ConeKotlinType> =
+      declaration.valueParameters.map { it.returnTypeRef.coneType }
+        .filter { it.isLambdaType() && it.classId?.asString()?.startsWith("kotlin/coroutines/") != true }
+        .filterNot { lambda -> lambda.typeArguments.lastOrNull()?.type?.classId == Identifiers.Classes.Promise }
+        .flatMap { lambda -> lambda.typeArguments.mapNotNull { it.type } }
   }
 
   private object RexPropertyChecker : ExpoDeclarationChecker<FirProperty>() {
     override fun checkDeclaration(declaration: FirProperty, context: CheckerContext, reporter: DiagnosticReporter) {
-      declaration.returnTypeRef.coneType.let { check(declaration, listOf(it), context, reporter, listOf(it)) }
+      declaration.returnTypeRef.coneType.let { check(declaration, listOf(it), context, reporter, listOf(it), listOf(it)) }
     }
   }
 
@@ -69,6 +79,7 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
       context: CheckerContext,
       reporter: DiagnosticReporter,
       direct: List<ConeKotlinType> = emptyList(),
+      refDirect: List<ConeKotlinType> = emptyList(),
     ) {
       val session = context.session
       if (declaration.getAnnotationByClassId(Identifiers.Classes.RexAnnotation, session) == null) {
@@ -80,16 +91,29 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
         return
       }
       for (type in types) {
-        val reason = jsOnlyReason(type, session, direct.any { it === type }) ?: continue
+        val reason = jsOnlyReason(type, session, direct.any { it === type }, refDirect.any { it === type }) ?: continue
         reporter.reportOn(declaration.source, RexDiagnostics.REX_MEMBER_WITH_JS_ONLY_TYPE, reason, context)
         return
       }
     }
 
     /** Why [type], or a type nested in it, cannot cross to Rust; null when it can. */
-    fun jsOnlyReason(type: ConeKotlinType, session: FirSession, direct: Boolean = false): String? {
+    fun jsOnlyReason(type: ConeKotlinType, session: FirSession, direct: Boolean = false, refDirect: Boolean = false): String? {
       if (type.isLambdaType()) {
         return "a function type can only be a parameter: Kotlin cannot hand a lambda to Rust, nor take a lambda inside another value"
+      }
+      // Platform objects: Rust holds a reference to the object a SharedRef carries (DESIGN.md, "Platform objects"). The
+      // type argument is any class, which only Kotlin sees, so it is not checked as a value of its own.
+      if (type.classId == Identifiers.Classes.SharedRef) {
+        return when {
+          !refDirect ->
+            "a SharedRef crosses to Rust only on its own: as a parameter, a non-suspend result, a property, or a " +
+              "parameter or result of a non-suspend lambda - not inside another value, as an async result, or in a " +
+              "suspend or Promise lambda"
+          type.typeArguments.singleOrNull()?.type?.classId == null ->
+            "a SharedRef must name the class it carries, as SharedRef<Surface>"
+          else -> null
+        }
       }
       val classId = type.classId
       when (classId) {
@@ -109,6 +133,11 @@ class RexCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
         }
         if (symbol.isSubtypeOfClass(Identifiers.Classes.TypedArray, session)) {
           return "${symbol.classId.shortClassName} is a view of a JavaScript ArrayBuffer - take a primitive array"
+        }
+        if (symbol.isSubtypeOfClass(Identifiers.Classes.SharedRef, session)) {
+          val name = symbol.classId.shortClassName
+          return "declare SharedRef<T> itself, not $name: Rex creates a RexSharedRef when Rust hands an object over, " +
+            "and cannot create a $name"
         }
         if (symbol.isSubtypeOfClass(Identifiers.Classes.SharedObject, session)) {
           return "${symbol.classId.shortClassName} is a shared object, whose lifetime JavaScript's garbage collector owns (no Rust owner yet)"

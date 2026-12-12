@@ -36,7 +36,8 @@ pub trait Handles {
     #[rex(swift = "Token")]
     fn held_token(&self) -> Option<rex::SharedRef>;
     fn is_held(&self, #[rex(swift = "Token")] token: &rex::SharedRef) -> bool;
-    fn with_token(&self, name: &str, r#use: &rex::Closure<(rex::SharedRef,), String>) -> String;
+    fn with_token(&self, name: &str, #[rex(swift = "Token")] r#use: &rex::Closure<(rex::SharedRef,), String>)
+        -> String;
     fn from_closure(&self, make: &rex::Closure<(), Option<rex::SharedRef>>) -> String;
     fn announce_token(&self, name: &str);
     async fn name_later(&self, #[rex(swift = "Token")] token: &rex::SharedRef) -> String;
@@ -84,4 +85,3 @@ pub trait Shapes {
     #[rex(event)]
     fn drawn(payload: Shape);
 }
-

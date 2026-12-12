@@ -401,7 +401,11 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
   fn attach(&self, #[rex(kotlin = "android.view.Surface", swift = "CAMetalLayer")] target: Option<&rex::SharedRef>);
   ```
 
-  The Spec's parameter is `SharedRef<Surface>?` in Kotlin and `SharedRef<CAMetalLayer>?` in Swift. The positions a
+  The Spec's parameter is `SharedRef<Surface>?` in Kotlin and `SharedRef<CAMetalLayer>?` in Swift. The attribute on a
+  parameter names the class of every `SharedRef` in its type, a closure's arguments and result included
+  (`#[rex(kotlin = "dev.example.Token")] use: &rex::Closure<(rex::SharedRef,), String>` is a
+  `(SharedRef<Token>) -> String`); on the member it names the result's. A `SharedRef` the declaration names no class
+  for is `SharedRef<Any>` in Kotlin and `SharedRef<AnyObject>` in Swift. The positions a
   `SharedRef` may take and the lent-and-given ownership rule are DESIGN.md's, checked at the declaration
   (`REX0220`) instead of by each platform's compiler.
 

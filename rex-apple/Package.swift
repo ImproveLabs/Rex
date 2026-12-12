@@ -3,11 +3,9 @@
 import CompilerPluginSupport
 import PackageDescription
 
-// Rex for Apple platforms: the macros `@RexModule`, `@Rex` and `@RexRecord` (which run Expo's own
-// macro implementations from `../apple` for the JavaScript half and add the Rust half), the runtime
-// library RexCore that the Rust half calls, and the scanner that writes the manifest Rust's code
-// generator reads. Nothing here depends on expo-modules-core, React Native or a JavaScript engine;
-// the Expo half compiles only where expo-modules-core is present (see `RexCore/RexExpo.swift`).
+// Rex for Apple platforms: the macros expand the generated Swift Specs into bindings for Rust
+// and JavaScript. RexCore implements the runtime and RexNodeAPI supplies the optional Node half.
+// The Expo bindings compile where expo-modules-core is present (see RexCore/RexExpo.swift).
 let swiftSyntax: [Target.Dependency] = [
   .product(name: "SwiftSyntax", package: "swift-syntax"),
   .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

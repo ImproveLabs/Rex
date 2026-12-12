@@ -10,7 +10,7 @@ export const rexBenchCommand = defineCommand({
     description: "Benchmark a NodeSwift add-on against the same Swift library as a Rex module, in Bun and Node",
   },
   args: {
-    build: { type: "boolean", default: false, description: "Build both benchmark libraries (release) and the Rex manifest first" },
+    build: { type: "boolean", default: false, description: "Check the generated Rex files and build both benchmark libraries in release mode first" },
     runs: { type: "string", default: "3", description: "Processes per path and runtime" },
     paths: { type: "string", default: allPaths.join(","), description: `Which paths: ${allPaths.join(", ")}` },
     runtimes: { type: "string", default: allRuntimes.join(","), description: `Which runtimes: ${allRuntimes.join(", ")}` },

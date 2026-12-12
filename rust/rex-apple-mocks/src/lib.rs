@@ -5,6 +5,10 @@
 mod generated;
 pub use generated::*;
 
+/// The modules above, declared in Rust: `generated/` holds their Swift Specs and types.
+#[allow(dead_code)]
+mod declared;
+
 /// Describes each shape through the Swift module.
 pub fn describe_all(shapes: &[Shape]) -> rex::Result<Vec<String>> {
     // `&module` borrows the handle `try_get` returns, which has one shape on every backend (`rex::Bound`).

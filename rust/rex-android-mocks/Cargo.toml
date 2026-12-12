@@ -9,9 +9,14 @@ publish = false
 [dependencies]
 # No feature needed on a Mac (the Apple backend): there, a Kotlin module's generated API is its mock.
 rex = { path = "../rex" }
+rex-shared-types = { path = "../rex-shared-types" }
 
 [build-dependencies]
 rex-codegen = { path = "../rex-codegen" }
+
+# The Kotlin package `generated/kotlin` writes the types in.
+[package.metadata.rex]
+kotlin-package = "rex.test"
 
 [features]
 # `cargo test --features jvm,mock`: the same tests on the Android backend, every module a mock, with no JVM loaded.

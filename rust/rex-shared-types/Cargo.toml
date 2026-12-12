@@ -9,5 +9,6 @@ publish = false
 [dependencies]
 rex = { path = "../rex" }
 
-[build-dependencies]
-rex-codegen = { path = "../rex-codegen" }
+# The Kotlin package `generated/kotlin` writes the types in.
+[package.metadata.rex]
+kotlin-package = "rex.extra.shared"

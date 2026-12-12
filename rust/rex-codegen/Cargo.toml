@@ -11,4 +11,5 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Reads the Rust declarations of shared types (`swift-types`).
 syn = { version = "3", features = ["full"] }
+rex-decl = { path = "../rex-decl" }
 quote = "1"

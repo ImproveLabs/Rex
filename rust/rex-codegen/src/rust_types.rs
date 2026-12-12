@@ -14,52 +14,8 @@
 use crate::model::{Enum, Field, Manifest, Platform, Record, Ty, Union};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
-use syn::{Fields, GenericArgument, Item, PathArguments, Type, Visibility};
 
-/// A type that Rust declares, as Swift and the codec see it.
-#[derive(Debug, Clone)]
-pub enum RustType {
-    Record { name: String, fields: Vec<(String, Shape)> },
-    Enum { name: String, cases: Vec<String> },
-    Union { name: String, cases: Vec<UnionCase> },
-}
-
-/// A union variant: its Rust name, how it is written (`V`, `V(T)` or `V { x: T }`), and its values.
-#[derive(Debug, Clone)]
-pub struct UnionCase {
-    pub name: String,
-    pub style: CaseStyle,
-    pub values: Vec<(String, Shape)>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CaseStyle {
-    Unit,
-    Tuple,
-    Named,
-}
-
-/// A field type, by what crosses.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Shape {
-    Scalar(&'static str),
-    String,
-    Data,
-    Url,
-    Date,
-    Optional(Box<Shape>),
-    Array(Box<Shape>),
-    Dictionary(Box<Shape>),
-    Named(String),
-}
-
-impl RustType {
-    pub fn name(&self) -> &str {
-        match self {
-            RustType::Record { name, .. } | RustType::Enum { name, .. } | RustType::Union { name, .. } => name,
-        }
-    }
-}
+pub use rex_decl::{CaseStyle, RustType, Shape, UnionCase};
 
 /// One file of Rust-declared types, for [`RustTypes::parse_files`].
 pub struct TypesFile<'a> {
@@ -92,7 +48,7 @@ impl RustTypes {
 
     /// Reads every `pub struct` and `pub enum` of a Rust source file (a file of shared types).
     pub fn parse(source: &str) -> Result<RustTypes, String> {
-        let (types, docs) = Self::read(source)?;
+        let (types, docs) = Self::read(source).map_err(|e| e.to_string())?;
         let parsed = RustTypes { paths: vec![None; types.len()], elsewhere: vec![None; types.len()], types, docs };
         parsed.check_names()?;
         parsed.check_swift_names()?;
@@ -109,7 +65,7 @@ impl RustTypes {
         let mut docs = BTreeMap::new();
         let mut declared: BTreeMap<String, &TypesFile<'_>> = BTreeMap::new();
         for file in files {
-            let (read, file_docs) = Self::read(file.source).map_err(|e| format!("{}: {e}", file.name))?;
+            let (read, file_docs) = Self::read(file.source).map_err(|e| e.in_file(file.name))?;
             docs.extend(file_docs);
             for ty in read {
                 let mut names = vec![ty.name().to_string()];
@@ -162,6 +118,26 @@ impl RustTypes {
         Ok(parsed)
     }
 
+    /// The types of a crate's declarations (`own`), which this crate writes, and those of the Rex crates it uses, each
+    /// with the Kotlin package that crate writes them in.
+    pub fn from_declarations(
+        own: &rex_decl::Declarations,
+        used: &[(&rex_decl::Declarations, &str)],
+    ) -> Result<RustTypes, String> {
+        let mut types = own.types.clone();
+        let mut docs = own.docs.clone();
+        let mut elsewhere = vec![None; types.len()];
+        for (declarations, package) in used {
+            types.extend(declarations.types.iter().cloned());
+            docs.extend(declarations.docs.clone());
+            elsewhere.extend(declarations.types.iter().map(|_| Some(package.to_string())));
+        }
+        let parsed = RustTypes { paths: vec![None; types.len()], elsewhere, types, docs };
+        parsed.check_names()?;
+        parsed.check_swift_names()?;
+        Ok(parsed)
+    }
+
     /// Whether this crate writes `ty`'s Swift, Kotlin and codec: not when another crate owns it.
     fn writes(&self, ty: &RustType) -> bool {
         let index = self.types.iter().position(|t| t.name() == ty.name()).expect("a declared type");
@@ -175,81 +151,22 @@ impl RustTypes {
     }
 
     /// The `pub struct` and `pub enum` declarations of one source file, unchecked, and their doc comments.
-    fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), String> {
-        let file = syn::parse_file(source).map_err(|e| format!("not Rust: {e}"))?;
-        let mut types = Vec::new();
-        for item in &file.items {
-            match item {
-                Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
-                    let name = item.ident.to_string();
-                    no_generics(&name, &item.generics)?;
-                    let Fields::Named(fields) = &item.fields else {
-                        return Err(format!("the struct {name} has no named fields: a record needs them"));
-                    };
-                    let fields = fields
-                        .named
-                        .iter()
-                        .map(|field| {
-                            let field_name = field.ident.as_ref().unwrap().to_string();
-                            shape(&field.ty)
-                                .map(|s| (field_name.clone(), s))
-                                .map_err(|e| format!("{name}.{field_name}: {e}"))
-                        })
-                        .collect::<Result<_, _>>()?;
-                    types.push(RustType::Record { name, fields });
-                }
-                Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
-                    let name = item.ident.to_string();
-                    no_generics(&name, &item.generics)?;
-                    if item.variants.iter().all(|v| matches!(v.fields, Fields::Unit)) {
-                        if let Some(v) = item.variants.iter().find(|v| v.discriminant.is_some()) {
-                            return Err(format!(
-                                "{name}::{}: an enum crosses by its case name, not a discriminant",
-                                v.ident
-                            ));
-                        }
-                        types.push(RustType::Enum {
-                            name,
-                            cases: item.variants.iter().map(|v| v.ident.to_string()).collect(),
-                        });
-                        continue;
-                    }
-                    let mut cases = Vec::new();
-                    for variant in &item.variants {
-                        let case = variant.ident.to_string();
-                        let (style, values) = match &variant.fields {
-                            Fields::Unit => (CaseStyle::Unit, Vec::new()),
-                            Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-                                let s = shape(&fields.unnamed[0].ty).map_err(|e| format!("{name}::{case}: {e}"))?;
-                                (CaseStyle::Tuple, vec![("value".to_string(), s)])
-                            }
-                            Fields::Unnamed(_) => {
-                                return Err(format!(
-                                    "{name}::{case} carries several unnamed values: name them (`{case} {{ x: T, y: U }}`) or carry one record"
-                                ))
-                            }
-                            Fields::Named(fields) => {
-                                let values = fields
-                                    .named
-                                    .iter()
-                                    .map(|field| {
-                                        let field_name = field.ident.as_ref().unwrap().to_string();
-                                        shape(&field.ty)
-                                            .map(|s| (field_name.clone(), s))
-                                            .map_err(|e| format!("{name}::{case}.{field_name}: {e}"))
-                                    })
-                                    .collect::<Result<Vec<_>, _>>()?;
-                                (CaseStyle::Named, values)
-                            }
-                        };
-                        cases.push(UnionCase { name: case, style, values });
-                    }
-                    types.push(RustType::Union { name, cases });
-                }
-                _ => {}
+    fn read(source: &str) -> Result<(Vec<RustType>, BTreeMap<String, String>), rex_decl::Diagnostic> {
+        let file = syn::parse_file(source)?;
+        let types = rex_decl::read_types(&file.items)?;
+        // A file of types that has none with a Rex derive was written before derives: refuse it rather than write empty
+        // Kotlin and Swift over what it generated.
+        if types.is_empty() {
+            if let Some(item) = file.items.iter().find(|i| matches!(i, syn::Item::Struct(_) | syn::Item::Enum(_))) {
+                use syn::spanned::Spanned;
+                return Err(rex_decl::Diagnostic::new(
+                    rex_decl::codes::UNKNOWN_TYPE,
+                    item.span(),
+                    "declared types carry a Rex derive: `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union`",
+                ));
             }
         }
-        Ok((types, docs_of(&file)))
+        Ok((types, rex_decl::docs_of(&file.items)))
     }
 
     /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
@@ -409,9 +326,29 @@ impl RustTypes {
         manifest
     }
 
+    /// The declarations as the compiler plugin's Android manifest names them, for the Kotlin it generates from them
+    /// ([`crate::kotlin_binding`]): [`RustTypes::manifest_on`] Android, with Kotlin's union tags: a case without a value
+    /// by its `@Tag` (`room`), a case with values by its class, the Rust variant (`Window`).
+    pub fn kotlin_manifest(&self) -> Manifest {
+        let mut manifest = self.manifest_on(Platform::Android);
+        let unions = self.types.iter().filter_map(|t| match t {
+            RustType::Union { cases, .. } => Some(cases),
+            _ => None,
+        });
+        for (union, cases) in manifest.unions.iter_mut().zip(unions) {
+            for ((member, _), case) in union.members.iter_mut().zip(cases) {
+                if !case.values.is_empty() {
+                    *member = case.name.clone();
+                }
+            }
+        }
+        manifest
+    }
+
     /// The manifest type of a field shape.
     pub(crate) fn ty(&self, shape: &Shape) -> Ty {
         match shape {
+            Shape::Activity => Ty::Activity,
             Shape::Scalar(rust) => match *rust {
                 "bool" => Ty::Bool,
                 "i8" => Ty::I8,
@@ -531,6 +468,7 @@ impl RustTypes {
             Shape::Scalar(rust) => swift_scalar(rust).to_string(),
             Shape::String => "String".into(),
             Shape::Data => "Data".into(),
+            Shape::Activity => "ActivityId".into(),
             Shape::Url => "URL".into(),
             Shape::Date => "Date".into(),
             Shape::Optional(inner) => format!("{}?", self.swift_type(inner)),
@@ -550,6 +488,7 @@ impl RustTypes {
             Shape::Scalar(_) => "0".into(),
             Shape::String => "\"\"".into(),
             Shape::Data => "Data()".into(),
+            Shape::Activity => "ActivityId(0)".into(),
             Shape::Url => "URL(fileURLWithPath: \"/\")".into(),
             Shape::Date => "Date(timeIntervalSince1970: 0)".into(),
             Shape::Optional(_) => "nil".into(),
@@ -682,6 +621,9 @@ impl RustTypes {
         if rex_union {
             writeln!(out, "import dev.improve.rex.RexUnion").unwrap();
         }
+        if body.contains("ActivityId") {
+            writeln!(out, "import dev.improve.rex.ActivityId").unwrap();
+        }
         // The types another crate owns that these use, from the package it writes them in.
         let mut used = BTreeSet::new();
         for ty in self.types.iter().filter(|t| self.writes(t)) {
@@ -748,6 +690,7 @@ impl RustTypes {
             .into(),
             Shape::String => "String".into(),
             Shape::Data => "ByteArray".into(),
+            Shape::Activity => "ActivityId".into(),
             Shape::Url | Shape::Date => {
                 return Err("rex::Url and rex::Date have no Kotlin form: use a String or an i64".into())
             }
@@ -962,80 +905,6 @@ impl RustTypes {
     }
 }
 
-impl Shape {
-    fn names(&self, out: &mut Vec<String>) {
-        match self {
-            Shape::Named(name) => out.push(name.clone()),
-            Shape::Optional(inner) | Shape::Array(inner) | Shape::Dictionary(inner) => inner.names(out),
-            _ => {}
-        }
-    }
-}
-
-fn no_generics(name: &str, generics: &syn::Generics) -> Result<(), String> {
-    if generics.params.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("{name} is generic: a shared type is the same in every build, so it can't be"))
-    }
-}
-
-/// The shape of a Rust field type.
-fn shape(ty: &Type) -> Result<Shape, String> {
-    let Type::Path(path) = ty else {
-        return Err(format!("the type `{}` has no Swift form", quote_type(ty)));
-    };
-    let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
-    let last = path.path.segments.last().unwrap();
-    let argument = |index: usize| -> Result<&Type, String> {
-        let PathArguments::AngleBracketed(arguments) = &last.arguments else {
-            return Err(format!("`{}` needs its type arguments", quote_type(ty)));
-        };
-        match arguments.args.iter().filter(|a| matches!(a, GenericArgument::Type(_))).nth(index) {
-            Some(GenericArgument::Type(inner)) => Ok(inner),
-            _ => Err(format!("`{}` needs its type arguments", quote_type(ty))),
-        }
-    };
-    let last_name = last.ident.to_string();
-    let rex_path = segments.len() == 2 && segments[0] == "rex";
-    Ok(match last_name.as_str() {
-        "bool" | "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "f32" | "f64" if segments.len() == 1 => {
-            Shape::Scalar(match last_name.as_str() {
-                "bool" => "bool",
-                "i8" => "i8",
-                "i16" => "i16",
-                "i32" => "i32",
-                "i64" => "i64",
-                "u8" => "u8",
-                "u16" => "u16",
-                "u32" => "u32",
-                "u64" => "u64",
-                "f32" => "f32",
-                _ => "f64",
-            })
-        }
-        "String" => Shape::String,
-        "Url" if rex_path => Shape::Url,
-        "Date" if rex_path => Shape::Date,
-        "Option" => Shape::Optional(Box::new(shape(argument(0)?)?)),
-        "Vec" => match shape(argument(0)?)? {
-            Shape::Scalar("u8") => Shape::Data,
-            element => Shape::Array(Box::new(element)),
-        },
-        "HashMap" => {
-            if shape(argument(0)?)? != Shape::String {
-                return Err(format!("`{}`: a dictionary's keys are strings", quote_type(ty)));
-            }
-            Shape::Dictionary(Box::new(shape(argument(1)?)?))
-        }
-        "usize" | "isize" | "char" | "i128" | "u128" => {
-            return Err(format!("`{last_name}` has no Swift form: use a fixed-width integer or a String"))
-        }
-        _ if segments.len() == 1 && matches!(last.arguments, PathArguments::None) => Shape::Named(last_name),
-        _ => return Err(format!("the type `{}` has no Swift form", quote_type(ty))),
-    })
-}
-
 /// Kotlin's hard keywords, which a property can't be named without backticks.
 const KOTLIN_KEYWORDS: &[&str] = &[
     "as",
@@ -1138,11 +1007,6 @@ const SWIFT_KEYWORDS: &[&str] = &[
     "any",
 ];
 
-fn quote_type(ty: &Type) -> String {
-    use quote::ToTokens;
-    ty.to_token_stream().to_string()
-}
-
 fn swift_scalar(rust: &str) -> &'static str {
     match rust {
         "bool" => "Bool",
@@ -1171,73 +1035,6 @@ fn lower_camel_ident(name: &str) -> String {
         Some(first) => first.to_lowercase().chain(chars).collect(),
         None => String::new(),
     }
-}
-
-/// The doc comments (`///`) of a file's public declarations, keyed as [`RustTypes::doc`] reads them.
-fn docs_of(file: &syn::File) -> BTreeMap<String, String> {
-    let mut docs = BTreeMap::new();
-    let mut add = |key: String, attrs: &[syn::Attribute]| {
-        if let Some(doc) = doc_text(attrs) {
-            docs.insert(key, doc);
-        }
-    };
-    fn fields(owner: &str, fields: &Fields, add: &mut dyn FnMut(String, &[syn::Attribute])) {
-        match fields {
-            Fields::Named(named) => {
-                for field in &named.named {
-                    add(format!("{owner}.{}", field.ident.as_ref().unwrap()), &field.attrs);
-                }
-            }
-            Fields::Unnamed(unnamed) => {
-                for field in &unnamed.unnamed {
-                    add(format!("{owner}.value"), &field.attrs);
-                }
-            }
-            Fields::Unit => {}
-        }
-    }
-    for item in &file.items {
-        match item {
-            Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
-                let name = item.ident.to_string();
-                add(name.clone(), &item.attrs);
-                fields(&name, &item.fields, &mut add);
-            }
-            Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
-                let name = item.ident.to_string();
-                add(name.clone(), &item.attrs);
-                for variant in &item.variants {
-                    let case = format!("{name}::{}", variant.ident);
-                    add(case.clone(), &variant.attrs);
-                    fields(&case, &variant.fields, &mut add);
-                }
-            }
-            _ => {}
-        }
-    }
-    docs
-}
-
-/// The text of `///` comments (`#[doc = "..."]`), one line each with the space after `///` dropped.
-fn doc_text(attrs: &[syn::Attribute]) -> Option<String> {
-    let lines: Vec<String> = attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("doc"))
-        .filter_map(|attr| match &attr.meta {
-            syn::Meta::NameValue(syn::MetaNameValue {
-                value: syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }),
-                ..
-            }) => Some(text.value()),
-            _ => None,
-        })
-        .flat_map(|text| {
-            text.split('\n')
-                .map(|line| line.strip_prefix(' ').unwrap_or(line).trim_end().to_string())
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let text = lines.join("\n").trim_matches('\n').to_string();
-    (!text.is_empty()).then_some(text)
 }
 
 /// A Swift doc comment (`///`) of `doc` at `indent`, ending in a newline; nothing without one.

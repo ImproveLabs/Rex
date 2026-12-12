@@ -1,0 +1,175 @@
+//! Golden tests of the declaration reader: every row of REX.md 5.4 (its canonical text and Android transport) and
+//! every error code, each at the line and column of the declaration.
+
+use rex_decl::canonical::{fingerprint, member_text};
+use rex_decl::{codes, read_file, transport, MemberKind, TypeRef};
+
+const SOURCE: &str = r#"
+/// Where a counter starts.
+#[derive(Debug, rex::Record)]
+pub struct Start { pub at: i32, pub label: Option<String> }
+
+#[derive(rex::Enum)]
+pub enum Step { One, TenTimes }
+
+#[derive(rex::Union)]
+pub enum Anchor { Room, Window(i32), Hand { left: bool, offset: f64 } }
+
+/// Counts.
+#[rex::module(name = "Count", kotlin = "dev.example.CounterModule", swift = "Counter")]
+pub trait Counter {
+    /// Adds `by`.
+    fn add(&self, by: i32) -> i32;
+    fn reset(&self, start: &Start) -> rex::Result<()>;
+    async fn slowly(&self, steps: &[Step]) -> Vec<u8>;
+    fn watch(&self, handler: &rex::Closure<(i32, String), bool>);
+    #[rex(get, set)]
+    fn anchor(&self) -> Option<Anchor>;
+    #[rex(event, observed)]
+    fn changed(value: i32);
+}
+"#;
+
+#[test]
+fn a_trait_reads_as_its_members() {
+    let declarations = read_file(SOURCE).unwrap();
+    assert_eq!(declarations.types.len(), 3);
+    let [module] = &declarations.modules[..] else { panic!("one module") };
+    assert_eq!((module.name.as_str(), module.js_name.as_str()), ("Counter", "Count"));
+    assert_eq!(module.kotlin_package(), Some("dev.example"));
+    assert_eq!(module.swift.as_deref(), Some("Counter"));
+    assert_eq!(module.doc.as_deref(), Some("Counts."));
+    let names: Vec<_> = module.members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["add", "reset", "slowly", "watch", "anchor", "changed"]);
+    assert_eq!(module.members[0].doc.as_deref(), Some("Adds `by`."));
+    assert_eq!(module.members[1].returns, TypeRef::Unit);
+    assert_eq!(module.members[4].kind, MemberKind::Property { settable: true });
+    assert_eq!(module.members[5].kind, MemberKind::Event { observed: true });
+
+    let find = |name: &str| declarations.find(name);
+    let texts: Vec<String> = module.members.iter().map(|m| member_text(m, &find)).collect();
+    assert_eq!(
+        texts,
+        [
+            "(i32)->i32",
+            "(Start{at:i32,label:string?})->()",
+            "async ([Step{one|tenTimes}])->bytes",
+            "(fn(i32,string)->bool)->()",
+            "()->Anchor(Room:tag|Window:i32|Hand:Hand{left:bool,offset:f64})?",
+            "i32",
+        ]
+    );
+    let shapes: Vec<Option<String>> = module.members.iter().map(transport::member).collect();
+    assert_eq!(
+        shapes,
+        [Some("(I)I".into()), Some("(b)V".into()), Some("a(b)b".into()), Some("(f)V".into()), Some("()b".into()), None]
+    );
+    assert_eq!(transport::setter(&module.members[4]), "(b)V");
+    assert_eq!(fingerprint("(i32,i32)->i32"), fingerprint("(i32,i32)->i32"));
+    assert_eq!(fingerprint(""), "cbf29ce484222325");
+}
+
+/// One member `fn m(&self, p: <parameter>) -> <result>` of a module on both platforms.
+fn member(parameter: &str, result: &str) -> (String, String, String) {
+    let source = format!(
+        "#[derive(rex::Record)] pub struct R {{ pub x: i32 }}\n#[rex::module(kotlin = \"a.M\", swift = \"M\")]\npub trait M {{ fn m(&self, p: {parameter}) -> {result}; }}"
+    );
+    let declarations = read_file(&source).unwrap_or_else(|e| panic!("{parameter} -> {result}: {e}"));
+    let m = &declarations.modules[0].members[0];
+    let find = |name: &str| declarations.find(name);
+    (member_text(m, &find), transport::member(m).unwrap(), format!("{:?}", m.parameters[0].ty))
+}
+
+#[test]
+fn every_declared_type_has_its_text_and_transport() {
+    // (parameter, result, canonical text, shape)
+    let rows = [
+        ("bool", "bool", "(bool)->bool", "(Z)Z"),
+        ("i32", "i32", "(i32)->i32", "(I)I"),
+        ("i64", "i64", "(i64)->i64", "(J)J"),
+        ("u8", "u16", "(u8)->u16", "(I)I"),
+        ("u32", "u32", "(u32)->u32", "(J)J"),
+        ("f32", "f64", "(f32)->f64", "(F)D"),
+        ("&str", "String", "(string)->string", "(b)S"),
+        ("Option<&str>", "Option<String>", "(string?)->string?", "(b)S"),
+        ("&[u8]", "Vec<u8>", "(bytes)->bytes", "(B)B"),
+        ("&[i32]", "Vec<i32>", "([i32])->[i32]", "(N)b"),
+        ("&[i64]", "Vec<f32>", "([i64])->[f32]", "(G)b"),
+        ("&[f32]", "Vec<f64>", "([f32])->[f64]", "(R)b"),
+        ("&[f64]", "Vec<bool>", "([f64])->[bool]", "(U)b"),
+        ("&[bool]", "Vec<R>", "([bool])->[R{x:i32}]", "(O)b"),
+        ("&[R]", "Option<R>", "([R{x:i32}])->R{x:i32}?", "(b)b"),
+        ("Option<i32>", "Option<i64>", "(i32?)->i64?", "(b)b"),
+        ("&HashMap<String, i32>", "HashMap<String, R>", "({string:i32})->{string:R{x:i32}}", "(b)b"),
+        ("&R", "R", "(R{x:i32})->R{x:i32}", "(b)b"),
+        ("Option<&R>", "()", "(R{x:i32}?)->()", "(b)V"),
+        ("rex::ActivityId", "rex::ActivityId", "(activity)->activity", "(b)b"),
+        ("&rex::RexBuffer", "rex::RexBuffer", "(buffer)->buffer", "(X)X"),
+        ("&rex::SharedRef", "Option<rex::SharedRef>", "(ref)->ref?", "(P)P"),
+        ("&rex::Closure<(i32,), bool>", "()", "(fn(i32)->bool)->()", "(f)V"),
+        ("&rex::AsyncClosure<(String,), String>", "()", "(async fn(string)->string)->()", "(f)V"),
+    ];
+    for (parameter, result, text, shape) in rows {
+        let (actual_text, actual_shape, _) = member(parameter, result);
+        assert_eq!((actual_text.as_str(), actual_shape.as_str()), (text, shape), "{parameter} -> {result}");
+    }
+}
+
+/// The error a declaration gets: `line:column: [CODE] message`.
+fn error(source: &str) -> String {
+    read_file(source).err().unwrap_or_else(|| panic!("no error for {source}")).to_string()
+}
+
+fn module_error(body: &str) -> String {
+    error(&format!("#[rex::module(kotlin = \"a.M\")]\npub trait M {{\n{body}\n}}\n"))
+}
+
+#[test]
+fn every_code_is_raised_at_the_declaration() {
+    let cases: &[(&str, String)] = &[
+        (codes::SYNTAX, error("pub trait {")),
+        (codes::MODULE_SHAPE, error("#[rex::module]\npub trait M<T> {}")),
+        (codes::MODULE_SHAPE, module_error("    type T;")),
+        (codes::MEMBER_SHAPE, module_error("    fn f(&mut self);")),
+        (codes::MEMBER_SHAPE, module_error("    fn f(&self) {}")),
+        (codes::ATTRIBUTE, module_error("    #[rex(fast)]\n    fn f(&self);")),
+        (codes::ATTRIBUTE, error("#[rex::module(colour = \"red\")]\npub trait M {}")),
+        (codes::EVENT_SHAPE, module_error("    #[rex(event)]\n    fn e(&self);")),
+        (codes::EVENT_SHAPE, module_error("    #[rex(event)]\n    fn e(a: i32, b: i32);")),
+        (codes::CONDITIONAL, module_error("    #[cfg(test)]\n    fn f(&self);")),
+        (
+            codes::ARITY,
+            module_error("    fn f(&self, a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32, i: i32);"),
+        ),
+        (codes::PROPERTY_SHAPE, module_error("    #[rex(get)]\n    fn p(&self, a: i32) -> i32;")),
+        (codes::TYPE_SHAPE, error("#[derive(rex::Enum)]\npub enum E { A(i32) }")),
+        (codes::NO_FORM, module_error("    fn f(&self, n: usize);")),
+        (codes::UNKNOWN_TYPE, module_error("    fn f(&self, n: &other::Thing);")),
+        (codes::BORROWING, module_error("    fn f(&self, s: String);")),
+        (codes::BORROWING, module_error("    fn f(&self) -> &str;")),
+        (codes::NO_KOTLIN_WIDTH, module_error("    fn f(&self) -> u64;")),
+        (codes::NO_KOTLIN_TYPE, module_error("    fn f(&self, u: rex::Url);")),
+        (codes::CLOSURE_POSITION, module_error("    fn f(&self) -> rex::Closure<(), ()>;")),
+        (codes::CLOSURE_POSITION, module_error("    fn f(&self, c: Option<&rex::Closure<(), ()>>);")),
+        (codes::MAP_KEY, module_error("    fn f(&self, m: &HashMap<i32, i32>);")),
+        (codes::NO_KOTLIN_SLOT, module_error("    fn f(&self, b: Option<&rex::RexBuffer>);")),
+        (
+            codes::DUPLICATE_MEMBER,
+            module_error("    fn send_tick(&self);\n    #[rex(name = \"sendTick\")]\n    fn other(&self);"),
+        ),
+        (codes::RESERVED_NAME, module_error("    fn get(&self);")),
+        (codes::RESERVED_NAME, module_error("    fn when(&self);")),
+    ];
+    for (code, message) in cases {
+        assert!(message.contains(&format!("[{code}]")), "expected {code}: {message}");
+        assert!(rex_decl::codes::describe(code).is_some(), "{code} has no description");
+    }
+    assert_eq!(
+        module_error("    fn f(&mut self);"),
+        "3:10: [REX0102] `f` takes `&self`: a module is shared, so a member never takes it by value or `&mut`"
+    );
+    assert_eq!(
+        module_error("    fn f(&self, s: String);"),
+        "3:20: [REX0203] a parameter takes `String` borrowed\n= help: write `&str`"
+    );
+}

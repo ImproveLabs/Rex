@@ -197,8 +197,11 @@ pub fn lifetime(host: &Host) -> rex::Result<String> {
 
     // A buffer result Rust never reads: dropping the Outcome releases its reference.
     let raw = host.module(RexBuffers::NAME)?;
-    let fresh =
-        raw.bind(Kind::Function, "freshFrame", &RexBuffers::signatures().iter().find(|s| s.name == "freshFrame").unwrap().android().unwrap())?;
+    let fresh = raw.bind(
+        Kind::Function,
+        "freshFrame",
+        &RexBuffers::signatures().iter().find(|s| s.name == "freshFrame").unwrap().android().unwrap(),
+    )?;
     drop(Call::new(&fresh).invoke()?); // the Outcome, unread
     module.forget_frame()?;
     line(&mut out, "collected_after_unread_result", module.frame_collected()?);

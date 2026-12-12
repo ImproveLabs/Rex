@@ -58,7 +58,7 @@ pub const ALL: &[(&str, &str)] = &[
     (NO_KOTLIN_TYPE, "`rex::Url` and `rex::Date` have no Kotlin form: pass a string or milliseconds."),
     (CLOSURE_POSITION, "A closure is a member's parameter only: never optional, nested, a result or a field."),
     (MAP_KEY, "A map's keys are strings."),
-    (NO_KOTLIN_SLOT, "A nullable `rex::RexBuffer` has no Kotlin ownership slot: use a non-optional buffer and pass or return an empty buffer for absence."),
+    (NO_KOTLIN_SLOT, "Android buffer slots require a non-null buffer. Write `&rex::RexBuffer` for a parameter or `rex::RexBuffer` for a result, and use an empty buffer for absence if the API reserves that value."),
     (JAVASCRIPT_UNION, "A member JavaScript calls reaches a union JavaScript cannot tell the cases of apart."),
     (
         SHARED_REF_POSITION,

@@ -487,8 +487,8 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
 
 /// What a Kotlin implementation cannot take: widths with no slot, `Url` and `Date`, an optional buffer.
 fn check_kotlin(member: &Member) -> Result<()> {
-    let types = member.parameters.iter().map(|p| (&p.ty, p.span)).chain([(&member.returns, member.span)]);
-    for (ty, span) in types {
+    let types = member.parameters.iter().map(|p| (&p.ty, p.span, true)).chain([(&member.returns, member.span, false)]);
+    for (ty, span, parameter) in types {
         if ty.any(&|t| matches!(t, TypeRef::Scalar("i8" | "i16" | "u64"))) {
             return Err(Diagnostic::new(codes::NO_KOTLIN_WIDTH, span, "an integer with no Kotlin slot Rust can fill")
                 .help("use `i32` or `i64`, or mark the member `#[rex(apple)]`"));
@@ -498,12 +498,17 @@ fn check_kotlin(member: &Member) -> Result<()> {
                 .help("pass a string or milliseconds, or mark the member `#[rex(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Optional(inner) if **inner == TypeRef::Buffer)) {
+            let help = if parameter {
+                "take `&rex::RexBuffer` and pass an empty buffer for absence, or declare a separate member without the buffer parameter"
+            } else {
+                "return `rex::RexBuffer` and return an empty buffer for absence, or store a presence flag in the buffer if an empty payload has meaning"
+            };
             return Err(Diagnostic::new(
                 codes::NO_KOTLIN_SLOT,
                 span,
                 "a nullable `rex::RexBuffer` has no Kotlin slot that carries buffer ownership",
             )
-            .help("use a non-optional `rex::RexBuffer` and pass or return an empty buffer for absence"));
+            .help(help));
         }
     }
     Ok(())

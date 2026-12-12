@@ -439,7 +439,16 @@ fn nullable_kotlin_buffer_results_suggest_an_empty_buffer() {
     let manifest = door(&dir, "", source);
     let error = project::generate(&manifest, false).unwrap_err();
     assert!(error.contains("REX0209") && error.contains("Door::frame"), "{error}");
-    assert!(error.contains("return an empty buffer for absence"), "{error}");
+    assert!(
+        error.contains("return `rex::RexBuffer`") && error.contains("return an empty buffer for absence"),
+        "{error}"
+    );
+    let with_parameter = source
+        .replace("fn frame(&self) -> Option<rex::RexBuffer>;", "fn frame(&self, buffer: Option<&rex::RexBuffer>);");
+    let manifest = door(&dir, "", &with_parameter);
+    let error = project::generate(&manifest, false).unwrap_err();
+    assert!(error.contains("REX0209") && error.contains("take `&rex::RexBuffer`"), "{error}");
+    assert!(error.contains("separate member without the buffer parameter"), "{error}");
     let manifest = door(&dir, "", &source.replace("Option<rex::RexBuffer>", "rex::RexBuffer"));
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
     assert!(files["kotlin/a/DoorSpec.kt"].contains("shape = \"()X\""));

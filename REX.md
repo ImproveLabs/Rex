@@ -428,8 +428,10 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
 
 - `rex::RexBuffer` crosses by reference as it does today. Layouts are already declared in Rust (`rex-buffer`), with
   generated Kotlin and Swift views; they move into `generated/` with the rest (section 7). An Android-facing
-  signature uses a non-optional `rex::RexBuffer` because its JNI slot carries ownership of one buffer. Pass or
-  return an empty buffer to represent absence (`REX0209`).
+  signature uses `&rex::RexBuffer` for a parameter or `rex::RexBuffer` for a result. The JNI parameter lends a
+  live object and the result hands over one owning reference. A nullable variant would need to define absence
+  for both JNI slots and asynchronous completion. Reserve an empty buffer for absence (`REX0209`), offer a
+  separate member without the parameter, or put a presence flag in the returned buffer if an empty payload matters.
 - `rex::SharedRef` is the one type for a platform object. Rex still knows nothing about what the object is, so the
   declaration names the class each platform sees:
 
@@ -768,7 +770,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0205` | macro | `rex::Url` or `rex::Date` on a module with a Kotlin implementation |
 | `REX0206` | macro | a closure outside a member's parameter |
 | `REX0207` | macro | a map whose keys are not strings |
-| `REX0209` | macro | a nullable `rex::RexBuffer` on Android, where the JNI slot carries ownership of a non-null buffer. Pass or return an empty buffer for absence |
+| `REX0209` | macro, generator | a nullable buffer on Android. Take `&rex::RexBuffer` or return `rex::RexBuffer`, with an explicit convention for absence |
 | `REX0210` | generator | a member JavaScript calls reaches a union JavaScript cannot tell the cases of apart |
 | `REX0220` | macro | a `rex::SharedRef` inside another type, or in an async closure |
 | `REX0301` | generator | a shared output name, or a type reference with more than one candidate crate |

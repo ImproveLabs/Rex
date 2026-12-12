@@ -583,7 +583,10 @@ Rules:
 
 - **Lifetime.** Either side may drop its reference at any time; the memory is freed when the last reference goes.
   `close()` retires a buffer for new views and calls (`ERR_REX_BUFFER_CLOSED`); existing views keep working.
-- **Where.** A `RexBuffer` is a member's parameter or result, on its own and non-null; an `async`/`suspend` member
+- **Android absence.** Use `&rex::RexBuffer` for an argument and `rex::RexBuffer` for a result (`REX0209`).
+  An empty buffer can stand for absence when the API reserves it. Offer a separate member without the buffer
+  argument if emptiness has meaning, or store a presence flag in the returned buffer.
+- **Where.** A `RexBuffer` is a member's parameter or result, on its own; an `async`/`suspend` member
   may return one too (`suspend fun frameLater(): RexBuffer`, `func frameLater() async -> RexBuffer`), and Rust gets
   it as an `AsyncCall<RexBuffer>`. Rex takes Rust's reference as the call completes, so a call that completes and is
   dropped unawaited frees nothing early and leaks nothing. Not inside a record, list or map, a closure or a Kotlin

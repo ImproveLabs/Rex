@@ -38,3 +38,29 @@ fn a_path_dependency_that_is_a_proc_macro_crate_is_skipped() {
     assert!(error.ends_with("no library target"), "{error}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
+    let dir = scratch("dependency-kinds");
+    let types = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";
+    for (name, source) in [("hinge", types), ("frame", "#[derive(rex::Record)]\npub struct Frame {\n    pub width: f64,\n}\n")] {
+        write(
+            &dir.join(format!("{name}/Cargo.toml")),
+            &format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n"),
+        );
+        write(&dir.join(format!("{name}/src/lib.rs")), source);
+    }
+    write(
+        &dir.join("door/Cargo.toml"),
+        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nhinge = { path = \"../hinge\" }\n\n[dev-dependencies]\nhinge = { path = \"../hinge\", features = [] }\nframe = { path = \"../frame\" }\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn swing(&self, hinge: &Hinge) -> bool;\n}\n",
+    );
+    let project = project::read(&dir.join("door/Cargo.toml")).unwrap();
+    let names: Vec<&str> = project.dependencies.iter().map(|d| d.name.as_str()).collect();
+    assert_eq!(names, ["hinge"]);
+    project::files(&project).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -91,8 +91,13 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
             project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));
     }
     if dependencies {
+        let mut seen = std::collections::BTreeSet::new();
         for dependency in package["dependencies"].as_array().into_iter().flatten() {
             let Some(path) = dependency["path"].as_str() else { continue };
+            // The library can use only normal dependencies; one listed under several kinds or targets is read once.
+            if !dependency["kind"].is_null() || !seen.insert(path) {
+                continue;
+            }
             let read = read_with(&Path::new(path).join("Cargo.toml"), false)?;
             if !read.declarations.types.is_empty() || !read.declarations.modules.is_empty() {
                 project.dependencies.push(read);

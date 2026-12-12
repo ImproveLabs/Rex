@@ -88,13 +88,18 @@ add_subdirectory(expo-jsi)
 # #include <expo-modules-v2/...>, mirroring the kolibri/expo-jsi include-root convention.
 # CONFIGURE_DEPENDS makes the build re-glob when the set of files changes, so new sources are
 # picked up without editing this list.
+if (NOT DEFINED REX_JSI_DIR)
+  set(REX_JSI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../rex-apple/Sources/rex-jsi")
+endif ()
+get_filename_component(REX_JSI_INCLUDE_DIR "${REX_JSI_DIR}" DIRECTORY)
+
 file(GLOB_RECURSE EXPO_MODULES_V2_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/expo-modules-v2/*.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/rex-jsi/*.cpp"
+        "${REX_JSI_DIR}/*.cpp"
 )
 add_library(expo-modules-v2 SHARED ${EXPO_MODULES_V2_SOURCES})
 
-target_include_directories(expo-modules-v2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(expo-modules-v2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} "${REX_JSI_INCLUDE_DIR}")
 
 # Compile our own sources with the full warning set, and treat every warning as a hard error so
 # regressions can't slip in.

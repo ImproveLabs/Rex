@@ -17,6 +17,7 @@ publishing {
 }
 
 val cppDir = layout.projectDirectory.dir("src/main/cpp")
+val rexJsiDir = rootProject.layout.projectDirectory.dir("../rex-apple/Sources/rex-jsi")
 val nativeBuildDir = layout.buildDirectory.dir("native")
 val nativeLibsDir = layout.buildDirectory.dir("native-libs")
 val nativeBuildType = providers.gradleProperty("nativeBuildType").orElse("Release")
@@ -117,6 +118,7 @@ val configureNative by tasks.registering(Exec::class) {
   onlyIf { desktopNativeEnabled }
   dependsOn(unpackKolibriCpp, unpackHermesEnvJsi, unpackHermesEnvLibs)
   inputs.dir(cppDir)
+  inputs.dir(rexJsiDir)
   inputs.dir(kolibriCppDir)
   inputs.dir(hermesEnvJsiDir)
   inputs.dir(hermesEnvLibsDir)
@@ -133,6 +135,7 @@ val configureNative by tasks.registering(Exec::class) {
     "-DJSI_DIR=${hermesEnvJsiDir.get().asFile.path}",
     "-DHERMES_ENV_LIBS_DIR=${hermesEnvLibsDir.get().asFile.path}",
     "-DKOLIBRI_DIR=${kolibriCppDir.get().asFile.path}",
+    "-DREX_JSI_DIR=${rexJsiDir.asFile.path}",
     "-DJAVA_HOME=${System.getProperty("java.home")}",
   )
 }
@@ -141,6 +144,7 @@ val buildNative by tasks.registering(Exec::class) {
   onlyIf { desktopNativeEnabled }
   dependsOn(configureNative, unpackKolibriCpp, unpackHermesEnvJsi, unpackHermesEnvLibs)
   inputs.dir(cppDir)
+  inputs.dir(rexJsiDir)
   inputs.dir(kolibriCppDir)
   inputs.dir(hermesEnvJsiDir)
   inputs.dir(hermesEnvLibsDir)

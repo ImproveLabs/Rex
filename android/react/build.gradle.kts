@@ -45,6 +45,7 @@ mavenPublishing {
 // posting to the host's JS thread - live under this module's own src/main.
 val apiKotlinDir = rootProject.layout.projectDirectory.dir("api/src/main/kotlin")
 val apiCppDir = rootProject.layout.projectDirectory.dir("api/src/main/cpp")
+val rexJsiDir = rootProject.layout.projectDirectory.dir("../rex-apple/Sources/rex-jsi")
 
 android {
   namespace = "io.github.expo.modules.v2.react"
@@ -70,6 +71,7 @@ android {
           // The STL kolibri-android's prefab metadata demands, and the one React Native uses.
           "-DANDROID_STL=c++_shared",
           "-DEXPO_API_CPP_DIR=${apiCppDir.asFile.path}",
+          "-DREX_JSI_DIR=${rexJsiDir.asFile.path}",
           "-DEXPO_MODULES_V2_WERROR=ON",
         )
         targets += listOf("expo-modules-v2", "rex-core")
@@ -151,7 +153,10 @@ val cppSourcesZip by tasks.registering(Zip::class) {
   archiveClassifier = "cpp"
 
   from(apiCppDir) {
-    include("expo-modules-v2/**", "expo-jsi/**", "rex/**", "rex-jsi/**", "kolibri-patches/**")
+    include("expo-modules-v2/**", "expo-jsi/**", "rex/**", "kolibri-patches/**")
+  }
+  from(rexJsiDir) {
+    into("rex-jsi")
   }
   from(layout.projectDirectory.dir("src/main/cpp")) {
     include("expo-modules-v2-react/**", "CMakeLists.txt")

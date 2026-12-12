@@ -42,11 +42,20 @@ set(EXPO_MODULES_V2_REACT_NATIVE_FLAGS
         -DFOLLY_HAVE_XSI_STRERROR_R=1
 )
 
+if (NOT DEFINED REX_JSI_DIR)
+  if (EXISTS "${EXPO_API_CPP_DIR}/rex-jsi")
+    set(REX_JSI_DIR "${EXPO_API_CPP_DIR}/rex-jsi")
+  else ()
+    set(REX_JSI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../rex-apple/Sources/rex-jsi")
+  endif ()
+endif ()
+get_filename_component(REX_JSI_INCLUDE_DIR "${REX_JSI_DIR}" DIRECTORY)
+
 add_subdirectory(${EXPO_API_CPP_DIR}/expo-jsi expo-jsi-build)
 
 file(GLOB_RECURSE EXPO_MODULES_V2_SOURCES CONFIGURE_DEPENDS
         "${EXPO_API_CPP_DIR}/expo-modules-v2/*.cpp"
-        "${EXPO_API_CPP_DIR}/rex-jsi/*.cpp"
+        "${REX_JSI_DIR}/*.cpp"
 )
 list(REMOVE_ITEM EXPO_MODULES_V2_SOURCES "${EXPO_API_CPP_DIR}/expo-modules-v2/OnLoad.cpp")
 
@@ -94,6 +103,7 @@ add_library(expo-modules-v2 SHARED
 target_include_directories(expo-modules-v2 PRIVATE
         $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_INCLUDE_DIRECTORIES>
         ${EXPO_API_CPP_DIR}
+        "${REX_JSI_INCLUDE_DIR}"
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 

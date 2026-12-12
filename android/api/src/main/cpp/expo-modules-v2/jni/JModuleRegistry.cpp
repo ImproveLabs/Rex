@@ -27,6 +27,12 @@ namespace expo::modules::v2 {
 
     descriptor::ModuleDescriptorPayload descriptor =
       decoders::decodeModuleDescriptorPayload(reader, declaringClass);
+    // Rex: the module's `@RustOnly` event names (ModuleDescriptorEncoder.encodeModule).
+    const size_t rustOnlyCount = reader.readCount();
+    descriptor.rustOnlyEvents.reserve(rustOnlyCount);
+    for (size_t i = 0; i < rustOnlyCount; i++) {
+      descriptor.rustOnlyEvents.push_back(reader.readString());
+    }
     if (!reader.isOnEnd()) {
       throwInvalidArgument({"Trailing bytes in the module metadata payload"});
     }

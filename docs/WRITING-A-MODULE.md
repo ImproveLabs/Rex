@@ -275,7 +275,8 @@ drop(subscription); // removes the handler; no call starts after this
 - The start and stop hooks follow one listener count shared by Rust and JavaScript: start on its first listener,
   stop when the last leaves, whatever the order.
 - A payload that fails to decode reaches the handler as an `Err`.
-- `@RustOnly` (Android) keeps an event from JavaScript: only Rust hears it (section 4, unions).
+- `@RustOnly` (Android) keeps an event from JavaScript: only Rust hears it (section 4, unions). JavaScript's
+  `addListener` for it throws at once, saying the event is `@RustOnly`, rather than adding a listener that never fires.
 
 To hear several events of a module, implement its `<Module>Events` trait, which has one method per event that does
 nothing until implemented, and subscribe it once with `subscribe_all`. The one subscription removes them all when

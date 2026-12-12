@@ -57,6 +57,12 @@ namespace expo::modules::v2::objects {
       return -1;
     }
 
+    /**
+     * Rex: whether [name] is a `@RustOnly` event of this object - declared for Rust, which alone hears it, and left
+     * out of [events]. The emitter names it when JavaScript tries to listen.
+     */
+    [[nodiscard]] virtual bool isRustOnlyEvent(std::string_view /* name */) const { return false; }
+
     /** The declared event at [index], or null when the index is out of range. */
     [[nodiscard]] const descriptor::EventSpec* eventAt(const int index) const {
       const std::span<const descriptor::EventSpec> declared = events();

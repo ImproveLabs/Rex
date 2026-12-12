@@ -24,6 +24,9 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     lateinit var sharedClasses: List<ModuleSharedClassDefinition>
       private set
     lateinit var events: List<ModuleEventDefinition>
+
+    /** Rex: the names of the `@RustOnly` events, which JavaScript is told it cannot listen to. */
+    var rustOnlyEvents: List<String> = emptyList()
       private set
 
     init {
@@ -55,6 +58,7 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
       properties = definition.properties.filter { it.jsName !in rustOnly }
       sharedClasses = definition.sharedClasses
       events = definition.events.filter { it.jsName !in rustOnly }
+      rustOnlyEvents = definition.events.map { it.jsName }.filter { it in rustOnly }
       functions = definition.functions.filter { it.jsName !in rustOnly }
     }
   }
@@ -125,13 +129,14 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
     val entry = synchronized(modules) { modules[name] } ?: return null
     entry.define(name)
     try {
-      ModuleDescriptorEncoder.encode(
+      ModuleDescriptorEncoder.encodeModule(
         BinaryBuffer.newSharedView(),
         entry.functions,
         entry.properties,
         entry.sharedClasses,
         entry.events,
         moduleViews(name, entry.views),
+        entry.rustOnlyEvents,
       )
     } catch (overflow: BufferOverflowException) {
       throw IllegalArgumentException(

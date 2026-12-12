@@ -57,6 +57,12 @@ class JavaScriptAndRustTest {
       for (member in listOf("echo", "relay", "announce", "last")) {
         assertEquals("false", js.text("'$member' in expo.modules.Changes"), member)
       }
+      // Listening to a @RustOnly event fails at once, naming why, rather than never firing.
+      val listened = js.text(
+        "(() => { try { expo.modules.Changes.addListener('change', () => {}); return 'added' } " +
+          "catch (error) { return error.message } })()",
+      )
+      assertTrue("'change' is @RustOnly" in listened, listened)
     }
   }
 

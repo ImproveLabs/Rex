@@ -14,15 +14,15 @@ arm64 macOS host), **desktop JVM** (HotSpot, JDK 17, on the macOS host), **iOS s
 
 | Suite | Status | Command and place | Result |
 | --- | --- | --- | --- |
-| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 45 (with `PrimitiveClosureAllocationTest`), compiler-plugin 82 (with `rexRecursiveTypes`, `rexArityErrors`: closures and members past 8 arguments, `rexPrimitiveFunInterface`/`rexPrimitiveFunInterfaces`, and the `rexRustOnly` typegen golden), api 213, test-app 364: all pass |
-| Android, ART device suite (`android/rex-device`) | VERIFIED BY RUNNING | `am instrument` of the debug APKs (`connectedAndroidTest` equivalent); Android emulator, API 36 (shared, through a lease) | 36 tests pass, rerun on the final tree (2026-12-12, with the Kotlin mocks, `@RexUnion`, events trait, activity lookup and KDoc changes) |
+| Android, JVM: Rex runtime, compiler plugin, Expo API, Expo test app | VERIFIED BY RUNNING | `./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild --offline --continue` in `android/`; desktop JVM | rex-test 48, compiler-plugin 83, api 213, test-app 364: all pass (2026-12-12, every test module a Spec implementation from `rust/rex-android-mocks/generated`, Rust calling through `#[rex::module]`) |
+| Android, ART device suite (`android/rex-device`) | VERIFIED BY RUNNING | `am instrument` of the debug APKs (`connectedAndroidTest` equivalent); Android emulator, API 36 (shared, through a lease) | 42 tests pass (2026-12-12, Spec-first modules, the test kit on `#[rex::module]`; built with `-PrexAppId=rex.device.spec`) |
 | — coexistence with JNA and jni-rs (`CoexistenceTest`) | VERIFIED BY RUNNING | as above | 8/8: JNA and jni-rs attach/detach cycles on Rex's threads; a union and a `ByteArray` through closures; two-level re-entrancy, and one stored closure re-entering itself four frames deep; a `@Rex` call from a thread Rust did not spawn; two blocking calls on one instance from two threads; Kotlin errors reaching Rust with their codes (coded, plain, through a closure) |
 | — platform objects (`SharedRefTest`, `SharedRefSurfaceTest`) | VERIFIED BY RUNNING | as above | 3/3: a `SharedRef<T>` both ways through members, closures, a property and an event; the wrong class refused; Rust's reference keeping the object alive; a `Surface` to `ANativeWindow` on a Rust thread and back |
 | — activity lifecycle (`ActivityScopedTest`) | VERIFIED BY RUNNING | as above | passes, including Rust's own `rex::on_activity` |
 | — re-entrancy started by Kotlin (`ReentrancyTest`, `MainThreadReentrancyTest`) | VERIFIED BY RUNNING | as above, and the desktop JVM | Kotlin calls a Rust handler (on the device's main thread, a Kotlin thread, and the JVM test thread), the handler calls `pressKey`/`pressPrimitive`, which call the same handler again; every level returns (`key=true`, `primitive=2`), all on one thread; for a `(KeyEvent) -> Boolean` lambda and a primitive `fun interface`. Under mocks: `rex-android-mocks/tests/reentrancy.rs` |
 | — an activity known before `super.onCreate` (`EarlyActivityTest`) | VERIFIED BY RUNNING | as above | before `super.onCreate` the activity has its id, its `perActivity` state and is `currentActivity` when none was in front; one id, one state creation, one `created` for Rust's `on_activity` and for the module's event; `adopt()` on it does nothing |
 | — a second process (`SecondProcessTest`) | VERIFIED BY RUNNING | as above | passes: a `Service` in `:second` with no activity and no JavaScript starts its own host while the main process runs one; Rust calls its modules (`add=5`, `counterAfter=41`) and Kotlin calls Rust's closures there; the main process's counter stays 7 (nothing shared); `requireCurrentActivity()` gives `ERR_NO_ACTIVITY` and `reactContext` `ERR_NO_REACT_CONTEXT`; no React Native library loaded |
-| Expo 59 Android app (`android/rex-expo-app`) | VERIFIED BY RUNNING | `android/rex-expo-app/run-tests.sh`; Android emulator, API 36 (shared, through a lease) | debug: 9 tests pass; release with R8: 9 tests pass |
+| Expo 59 Android app (`android/rex-expo-app`) | VERIFIED BY RUNNING | `android/rex-expo-app/run-tests.sh`; Android emulator, API 36 (shared, through a lease) | debug: 9 tests pass (2026-12-12, the module a Spec implementation, its Rust on `#[rex::module]` with no manifest or build script); release with R8: 9 tests pass before that change, not rerun since |
 | Rust, Apple backend and codegen | VERIFIED BY RUNNING | `cargo test` in `rust/`; macOS host | rex 11; rex-codegen 2 + unions 3 + rust_types 5 + kotlin_types 6 + kotlin_mocks 1 + events_trait 1; rex-apple-fixture suites pass: counter, closures, shared_refs (platform objects both ways, lifetimes, the wrong class, the events trait), main_actor (9 checks, including the test that an async `@MainActor` member needs no cooperative-pool thread), buffers, events, threads, expo_host, expo_registration, expo_subclass, drift, unions, rust_types, language_mode |
 | Rust, Android backend on a JVM | VERIFIED BY RUNNING | `cargo test -p rex --features jvm`; macOS host, desktop JVM | 10 tests pass |
 | Rust against mocks, with no Swift built (`rust/rex-apple-mocks`) | VERIFIED BY RUNNING | `cargo test` in `rust/rex-apple-mocks` (its own workspace); macOS host | 21 tests pass (`mocks`, `held_closures`, `buffers`, and 16 at once in `parallel`); the test binary links no Swift (libSystem, libobjc, CoreFoundation) |
@@ -171,6 +171,27 @@ Where the rest of a down-call goes: `add` pays the thread's `JNIEnv` lookup (ask
 `CoexistenceTest`) and a virtual `CallIntMethodA` where the floor makes a static call with the env it was given. A
 `RexBuffer` result pays a global reference Rust owns and deletes on drop, which keeps the memory alive while Rust
 holds it; the floor keeps nothing. A view per call cost 6.6 µs because each sent the layout's canonical text to Kotlin.
+
+### Android: Spec-first against class-first
+
+Android emulator, API 36, release builds of `rex-device` (`ArtBenchmarkTest`), class-first (Rex `main` before S2) and
+Spec-first (`android-spec`) installed in turn in one session, two runs each, median of 7 rounds of 500,000 calls, ns
+per call (bytes per call).
+
+| Call | Class-first | Spec-first |
+| --- | --- | --- |
+| Rust → Kotlin `add(Int, Int)` | 42.3, 42.4 (0.2 B) | 41.5, 41.3 (0.2 B) |
+| Rust → Kotlin property get | 37.7, 38.2 | 37.5, 37.7 |
+| Rust → Kotlin `greet(String)` | 404, 397 (144 B) | 404, 406 (144 B) |
+| Rust → Kotlin `centroid(List<Point>)` | 294, 302 (232 B) | 295, 305 (232 B) |
+| Kotlin → Rust closure `(Int) -> Int` | 99.3, 97.2 (32 B) through a lambda | 12.2, 12.3 (0 B) through the generated `fun interface` |
+| Kotlin → Rust primitive `fun interface` `(Int) -> Int` | 14.1, 13.0 (0 B) | 12.4, 12.2 (0 B) |
+| Kotlin → Rust closure `(KeyEvent) -> Boolean` | 133.9, 131.9 (16 B) | 137.8, 138.8 (16 B) |
+| Floor: a static `external fun (I)I` | 9.5, 9.1 | 9.3, 9.4 |
+
+A member call costs the same: the trampoline calls the implementing class's override directly. Every closure with
+primitive types now takes the slot path. A closure with a record pays about 5 ns for the generated interface's wrapper
+around the boxed lambda until S7.
 
 ### Apple: Rust and Hermes calling Swift
 

@@ -100,58 +100,72 @@ thread-safety rule above still holds: Swift 5 mode only stops the compiler from 
 
 ## 2. A Kotlin module
 
-A module package is an Expo Modules 2.0 package (`expoModule { v2 true }`; the plugins resolve from Rex's
-`dev.improve.rex` artifacts, see [INTEGRATING.md](INTEGRATING.md)). Turn on the Rex manifest in its
-`android/build.gradle`:
+A Kotlin module is declared in Rust and implemented in Kotlin (REX.md, section 4). The declaration is a trait in the
+crate that calls the module:
 
-```groovy
-pluginManager.withPlugin('io.github.expo.modules.v2') {
-  extensions.getByName('expoModulesV2').rexManifest.set(true)
+```rust
+#[derive(Debug, Clone, PartialEq, rex::Record)]
+pub struct ClipItem {
+    pub text: String,
+    pub tags: Vec<String>,
+    pub score: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, rex::Enum)]
+pub enum ClipFormat {
+    Plain,
+    Rich,
+}
+
+#[rex::module(kotlin = "dev.example.clipboard.ClipboardModule")]
+pub trait Clipboard {
+    fn read(&self) -> Option<String>;
+    fn write(&self, text: &str);
+    fn format(&self, of: &str) -> ClipFormat;
+    fn round_trip(&self, item: &ClipItem) -> ClipItem;
+    #[rex(get)]
+    fn ready(&self) -> bool;
 }
 ```
 
+`rex-codegen generate --manifest-path <crate>/Cargo.toml` writes the crate's Kotlin into `generated/kotlin` (or the
+`kotlin-dir` of `[package.metadata.rex]`): the abstract `ClipboardSpec`, the records and enums in `Types.kt`, and a
+`fun interface` per closure signature in `Callbacks.kt`. Add that folder to the module package's sources
+(`android.sourceSets.main.java.srcDirs += '<crate>/generated/kotlin'`); the package is an Expo Modules 2.0 package
+(`expoModule { v2 true }`; the plugins resolve from Rex's `dev.improve.rex` artifacts, see
+[INTEGRATING.md](INTEGRATING.md)). The implementation extends the Spec:
+
 ```kotlin
-import dev.improve.rex.Rex
 import dev.improve.rex.RexModule
-import io.github.expo.modules.v2.Enumerable
-import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.Record
 
-@Record
-data class ClipItem(val text: String, val tags: List<String>, val score: Double?)
-
-enum class ClipFormat(val value: String) : Enumerable {
-  PLAIN("plain"),
-  RICH("rich-text"),
-}
-
-@RexModule(name = "Clipboard")
-class ClipboardModule : Module() {
+@RexModule
+class ClipboardModule : ClipboardSpec() {
   @Volatile private var text: String? = null
 
-  @Rex fun read(): String? = text
+  override fun read(): String? = text
 
-  @Rex fun write(text: String) {
+  override fun write(text: String) {
     this.text = text
   }
 
-  @Rex fun format(of: String): ClipFormat = if (of.startsWith("<")) ClipFormat.RICH else ClipFormat.PLAIN
+  override fun format(of: String): ClipFormat = if (of.startsWith("<")) ClipFormat.RICH else ClipFormat.PLAIN
 
-  @Rex fun roundTrip(item: ClipItem): ClipItem = item
+  override fun roundTrip(item: ClipItem): ClipItem = item
 
-  @Rex val ready: Boolean get() = true
+  override val ready: Boolean get() = true
 }
 ```
 
-- `@RexModule` takes `@ExpoModule`'s parameters (`name`, `classes`, `views`). Rex's annotations are in
-  `dev.improve.rex`; everything else is Expo's `io.github.expo.modules.v2`.
-- The compiler plugin checks `@Rex` members as it checks `@JS` ones, and also rejects JavaScript-only types
-  (`REX_MEMBER_WITH_JS_ONLY_TYPE`, pointing at `@JS`) and `@Rex` outside a `@RexModule`
-  (`REX_MEMBER_OUTSIDE_REX_MODULE`).
-- A Kotlin `var` gives Rust a getter and a setter (`counter()`, `set_counter(value)`).
-- `@Rex(name = "…")` renames a member for JavaScript.
-
-The two declarations above produce the same Rust API, because they agree type for type: see section 12.
+- The module's name is the Spec's (`@RexSpec(name = "Clipboard")`); `@RexModule` takes only `classes` and `views`.
+  Rex's annotations are in `dev.improve.rex`; everything else is Expo's `io.github.expo.modules.v2`.
+- The compiler plugin binds every Spec member (Rust's member table, its JNI trampolines and Expo's JavaScript binding)
+  to the class's override. Each member's fingerprint and JNI shape are pinned in the Spec (`@RexPin`); if the Kotlin
+  types would cross differently, the build fails (`REX_SPEC_TRANSPORT`).
+- `@Rex` and `@RexPin` appear only in a generated Spec, and events are declared there (section 6): written in the
+  implementation they are an error (`REX_MEMBER_OUTSIDE_SPEC`). A `@RexModule` class that extends no Spec is an
+  error too (`REX_MODULE_WITHOUT_SPEC`). To change what Rust can call, edit the declaration and generate again.
+- A `#[rex(get, set)]` property is a Kotlin `var`; Rust gets `counter()` and `set_counter(value)`.
+- `#[rex(name = "…")]` renames a member for Kotlin and JavaScript.
 
 ## 3. `@Rex` and `@JS`
 
@@ -243,8 +257,8 @@ Notes:
 
 ## 5. Async members and errors
 
-Swift `async` (and `async throws`) members and Kotlin `suspend` members, or members returning Expo's `Promise<T>`, are
-async calls from Rust:
+Swift `async` (and `async throws`) members, and on Android the `suspend` members a declaration's `async fn` generates,
+are async calls from Rust:
 
 ```rust
 async fn pick(&self, delay_ms: i64) -> String;   // in the #[rex::module] trait
@@ -265,7 +279,8 @@ class NothingToPick : JavaScriptThrowable("Nothing to pick") {
   override val code = "ERR_NOTHING_TO_PICK"
 }
 
-@Rex suspend fun pick(delayMs: Long): String {
+// The Spec has `abstract suspend fun pick(delayMs: Long): String`, from `async fn pick(&self, delay_ms: i64) -> String`.
+override suspend fun pick(delayMs: Long): String {
   delay(delayMs)
   return text ?: throw NothingToPick()
 }
@@ -307,14 +322,16 @@ public final class Clipboard: ClipboardSpec {
 On Apple the Spec gives the class one emit function per event, named after it, and, for an `observed` event, the
 hooks `<event>Observed()` and `<event>Unobserved()`, which do nothing until the class implements them.
 
-```kotlin
-@Event
-val onChanged = event<ClipItem>(
-  onStartObserving = { /* start watching */ },
-  onStopObserving = { /* stop watching */ },
-)
+On Android the event is declared in Rust (`#[rex(event, observed)] fn changed(payload: ClipItem);`) and lives in the
+Spec, `val onChanged = event<ClipItem>(onStartObserving = ::onChangedObserved, onStopObserving = ::onChangedUnobserved)`
+with two `protected open` hooks; the implementation overrides the hooks it needs and emits:
 
-@Rex fun write(text: String) {
+```kotlin
+override fun onChangedObserved() { /* start watching */ }
+
+override fun onChangedUnobserved() { /* stop watching */ }
+
+override fun write(text: String) {
   this.text = text
   onChanged.emit(ClipItem(text, emptyList(), null))
 }
@@ -335,7 +352,7 @@ drop(subscription); // removes the handler; no call starts after this
 - The start and stop hooks follow one listener count shared by Rust and JavaScript: start on its first listener,
   stop when the last leaves, whatever the order.
 - A payload that fails to decode reaches the handler as an `Err`.
-- `@RustOnly` (Android) keeps an event from JavaScript: only Rust hears it (section 4, unions). JavaScript's
+- `#[rex(rust_only)]` (`@RustOnly` in the Spec) keeps an event from JavaScript: only Rust hears it (section 4, unions). JavaScript's
   `addListener` for it throws at once, saying the event is `@RustOnly`, rather than adding a listener that never fires.
 
 To hear several events of a module, implement its `<Module>Events` trait, which has one method per event that does
@@ -386,8 +403,10 @@ only when that name is taken too. A member may share a name with a method of `<M
 
 ## 7. Closures
 
-A `@Rex` member may take a closure parameter. JavaScript passes a function, as in Expo; Rust passes a Rust closure;
-Kotlin and Swift code may pass a lambda. The module sees one plain closure either way.
+A member may take a closure parameter. JavaScript passes a function, as in Expo; Rust passes a Rust closure;
+Kotlin and Swift code may pass a lambda. On Android the declaration's `&rex::Closure<(A, …), R>` is a generated
+`fun interface` in the Spec's `Callbacks.kt` (one per signature, `suspend` for an `AsyncClosure`), called as a
+function; Swift sees a closure type.
 
 ```rust
 fn map(&self, items: &[String], transform: &rex::Closure<(String,), String>) -> Vec<String>;
@@ -405,11 +424,11 @@ public func mapAsync(text: String, transform: @escaping @Sendable (String) async
 ```
 
 ```kotlin
-@Rex fun apply(value: Int, f: (Int) -> Int): Int = f(value)
+// fn apply(&self, value: i32, f: &rex::Closure<(i32,), i32>) -> i32;
+override fun apply(value: Int, f: CallbacksApplyF): Int = f(value)
 
-@Rex suspend fun awaitClosure(f: suspend (Int) -> Int, x: Int): Int = f(x)
-
-@Rex fun relay(f: (Int) -> Promise<Int>, x: Int): Promise<Int> = f(x)
+// async fn await_closure(&self, f: &rex::AsyncClosure<(i32,), i32>, x: i32) -> i32;
+override suspend fun awaitClosure(f: CallbacksAwaitClosureF, x: Int): Int = f(x)
 ```
 
 ```rust
@@ -448,26 +467,12 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
 - **Arity.** A closure takes at most 8 arguments (`rex::MAX_CLOSURE_ARGUMENTS`), and a member at most 8 (Expo's
   `Trampoline.MAX_ARGUMENTS` on Android; REX0107 in the declaration). Past that, pass a record that holds the values.
   Each limit is an error when the declaration is read, never a runtime one, and it says to pass a record.
-- **Closures called every frame.** On Android a Kotlin lambda type boxes: `(Int) -> Int` is `Function1<Any?, Any?>` on
-  the JVM, so every call allocates its argument and result (32 bytes). Declare the parameter as a `fun interface`
-  whose method takes and returns only `Int`, `Long`, `Float`, `Double` and `Boolean` (or returns `Unit`), and Rust's
-  closure is called with nothing boxed and nothing allocated:
-
-  ```kotlin
-  fun interface FrameTick { fun tick(frame: Long, dt: Float): Boolean }
-
-  @Rex fun onFrame(tick: FrameTick) { this.tick = tick }   // Kotlin calls tick.tick(n, dt): no allocation
-  ```
-
-  Rust sees the same thing as for `(Long, Float) -> Boolean`: `&rex::Closure<(i64, f32), bool>`, the same canonical
-  text, the same `Closure::new`. Kotlin callers pass a lambda (`module.onFrame { n, dt -> ... }`), and JavaScript a
-  function, as for a lambda type. Up to 8 parameters; the interface must not be generic and its method not `suspend`.
-  Any other `fun interface` parameter is a compile error that says what to change (`JS_UNSUPPORTED_FUNCTION_SHAPE`).
-  Records and strings still cross through the buffer: use a lambda type for those. On an emulator a call costs
-  19 ns and 0 bytes, against 127 ns and 32 bytes through `(Int) -> Int` and 11 ns for a bare `external fun`.
-  A `fun interface` with nothing in, returning nothing or a `Boolean` (`fun interface Action { fun run() }`,
-  `fun interface Ready { fun ready(): Boolean }`), takes the same path and allocates nothing either: 0 bytes a call on
-  the desktop JVM and on the emulator (`PrimitiveClosureAllocationTest`, `ArtBenchmarkTest`).
+- **Closures called every frame.** On Android, a closure whose types are all `i32`, `i64`, `f32`, `f64` and `bool`
+  (returning one of those or nothing) is called with its values in 64-bit slots: nothing is boxed and nothing is
+  allocated, for every such generated interface (`PrimitiveClosureAllocationTest`, `ArtBenchmarkTest`). On an
+  emulator a call costs 12 ns and 0 bytes, against 9 ns for a bare `external fun`. A closure with a record or a
+  string still boxes and crosses through the buffer (16 bytes and 138 ns for `(KeyEvent) -> Boolean`) until REX.md's
+  stage S7.
 
   On Apple there is nothing to declare: a sync closure parameter whose types are all `Bool`, `Int32`, `Int`, `Int64`,
   `Float` and `Double` (or that returns nothing) is called that way already, with its values in 64-bit slots on the
@@ -598,13 +603,13 @@ A Rex module is one app-wide instance that Rust and every React host call. State
 `perActivity`:
 
 ```kotlin
-@RexModule(name = "Windows")
-class WindowsModule : Module() {
+@RexModule
+class WindowsModule : WindowsSpec() {   // fn activities(&self) -> Vec<rex::ActivityId>; fn title(&self, activity: rex::ActivityId) -> String;
   private val windows = perActivity { _, activity -> WindowState(activity) }
 
-  @Rex fun activities(): List<ActivityId> = windows.ids
+  override fun activities(): List<ActivityId> = windows.ids
 
-  @Rex fun title(activity: ActivityId): String = windows[activity].title
+  override fun title(activity: ActivityId): String = windows[activity].title
 }
 ```
 
@@ -652,11 +657,14 @@ A platform object (an Android `Surface`, a `Bitmap`, a `HardwareBuffer`, or a cl
 `SharedRef<T>`. Rust gets a reference to the object the `SharedRef` carries, and does with it what JNI or the NDK
 allows. Rex knows nothing about the object's type.
 
+The declaration names the class (`#[rex(kotlin = "android.view.Surface")]` on the parameter, result, property or
+payload), and the Spec carries it, `SharedRef<Any>` where none is named:
+
 ```kotlin
-@Rex fun attach(target: SharedRef<Surface>?) { … }             // Rust hands Kotlin an object, or null
-@Rex fun output(): SharedRef<Surface> = RexSharedRef(surface)   // Kotlin hands Rust one
-@Rex fun onTarget(handler: (SharedRef<Surface>?) -> Unit) { … }  // a closure's argument or result
-@Event val onFrame = event<SharedRef<HardwareBuffer>>()         // an event payload
+override fun attach(target: SharedRef<Surface>?) { … }             // Rust hands Kotlin an object, or null
+override fun output(): SharedRef<Surface> = RexSharedRef(surface)   // Kotlin hands Rust one
+override fun onTarget(handler: SurfacesOnTargetHandler) { … }       // a closure's argument or result
+onFrame.emit(RexSharedRef(buffer))                                   // an event payload, `event<SharedRef<HardwareBuffer>>()` in the Spec
 ```
 
 ```rust
@@ -726,6 +734,10 @@ module.attach(Some(&layer))?;                 // lent for the call: Swift retain
   Swift is linked.
 
 ## 12. Generating the Rust API
+
+A module implemented in Kotlin needs none of this section: its Rust API is `#[rex::module]`'s expansion of the
+declaration (section 2), and its Kotlin is `rex-codegen generate`'s. What follows is the manifest path, which Apple
+modules use until they are declared in Rust too.
 
 `rex-codegen` reads manifests in Expo's `scan-exports` format (schema version 13) with Rex's `rex` blocks, and writes
 one Rust file. Where the manifests come from:

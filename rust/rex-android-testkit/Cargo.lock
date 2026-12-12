@@ -41,11 +41,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rex-android-mocks"
+version = "0.1.0"
+dependencies = [
+ "rex",
+ "rex-shared-types",
+]
+
+[[package]]
 name = "rex-android-testkit"
 version = "0.1.0"
 dependencies = [
  "rex",
- "rex-codegen",
+ "rex-android-mocks",
  "rex-counter",
  "rex-shared-types",
 ]

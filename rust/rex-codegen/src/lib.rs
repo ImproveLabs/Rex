@@ -22,11 +22,18 @@ pub mod project;
 pub mod spec;
 
 mod rust_types;
+mod typescript;
 pub use rust_types::{RustType, RustTypes, TypesFile};
 
 use model::{Binding, Enum, Event, Field, Function, Manifest, Module, Platform, Property, Record, Ty, Union};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
+
+/// A whole-crate error in rustc's form, as a declaration's error is printed (REX.md section 8):
+/// `` error[CODE]: `place`: message ``, then `   = help: ...`.
+pub(crate) fn coded(code: &str, place: &str, message: impl std::fmt::Display, help: impl std::fmt::Display) -> String {
+    format!("error[{code}]: `{place}`: {message}\n   = help: {help}")
+}
 
 /// The Rust API of every module in the manifests (one JSON document per platform).
 pub fn generate(manifests: &[&str]) -> Result<String, String> {

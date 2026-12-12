@@ -4,9 +4,8 @@
 
 pub mod changes;
 
-#[path = "generated/rex_test_app.rs"]
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-pub mod generated;
+/// The modules and types the scenarios call, declared in Rust (`rex-android-mocks`, `#[rex::module]`).
+pub use rex_android_mocks as generated;
 
 use generated::{Blob, Clipboard, KeyEvent, Mode, Point, RexBuffers, RexTest, Target, Tick};
 use rex::android::{Call, Host, Kind};
@@ -72,7 +71,7 @@ pub fn sync_report(host: &Host) -> String {
     let _ = writeln!(out, "maybeGreetNone={}", show(m.maybe_greet(None)));
     let _ = writeln!(out, "centroid={}", show(m.centroid(&points)));
     let _ = writeln!(out, "describeIndex={}", show(m.describe(Mode::Fast, &Target::Index(7))));
-    let _ = writeln!(out, "describeAt={}", show(m.describe(Mode::Slow, &Target::At(generated::At { x: 1.0, y: 2.0 }))));
+    let _ = writeln!(out, "describeAt={}", show(m.describe(Mode::Slow, &Target::At { x: 1.0, y: 2.0 })));
     let _ = writeln!(out, "describeNone={}", show(m.describe(Mode::Fast, &Target::None)));
     let _ = writeln!(out, "pick={} {} {}", show(m.pick(4)), show(m.pick(3)), show(m.pick(-1)));
     let _ = writeln!(out, "counterBefore={}", show(m.counter()));
@@ -250,13 +249,24 @@ pub fn drift_report(host: &Host, module: &str) -> String {
     let _ =
         writeln!(out, "bind_as={}", RexTest::bind_as(host, module).err().map(|e| e.to_string()).unwrap_or("ok".into()));
     let target = host.module(module).expect("module");
-    for (kind, name, signature) in RexTest::SIGNATURES {
-        let result = target.bind(*kind, name, signature);
+    for signature in RexTest::signatures() {
+        let name = signature.name;
+        let kind = match signature.kind {
+            rex::wire::Kind::Event => {
+                // Only `tick` carries a `Tick`: the drifted module declares no other event.
+                if name != "tick" {
+                    continue;
+                }
+                let result = target.subscribe::<Tick, _>(name, &signature.fingerprint(), |_| {});
+                let _ = writeln!(out, "event {name}: {}", result.err().map(|e| e.to_string()).unwrap_or("ok".into()));
+                continue;
+            }
+            rex::wire::Kind::Function => Kind::Function,
+            rex::wire::Kind::Getter => Kind::Getter,
+            rex::wire::Kind::Setter => Kind::Setter,
+        };
+        let result = target.bind(kind, name, &signature.android().expect("a Kotlin member has a shape"));
         let _ = writeln!(out, "{kind:?} {name}: {}", result.err().map(|e| e.to_string()).unwrap_or("ok".into()));
-    }
-    for (event, fingerprint) in RexTest::EVENTS {
-        let result = target.subscribe::<Tick, _>(event, fingerprint, |_| {});
-        let _ = writeln!(out, "event {event}: {}", result.err().map(|e| e.to_string()).unwrap_or("ok".into()));
     }
 
     // Without the fingerprint (the shape alone, which is all JNI itself could check), the changed
@@ -330,7 +340,7 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_emit(
     count: i32,
 ) -> JString {
     let m = RexTest::bind(&host(api, h)).expect("bind");
-    let results: Vec<String> = (1..=count).map(|i| show(m.emit_tick(i))).collect();
+    let results: Vec<String> = (1..=count).map(|i| show(m.send_tick(i))).collect();
     new_string(env, &results.join(","))
 }
 
@@ -425,9 +435,10 @@ pub fn reentrant_report(host: &Host) -> String {
     drop(subscription);
     // A result held across another call on the same thread points into memory that call reused.
     let module = host.module("RexTest").expect("module");
-    let signature = |name: &str| RexTest::SIGNATURES.iter().find(|(_, n, _)| *n == name).unwrap().2;
-    let centroid = module.function("centroid", signature("centroid")).expect("centroid");
-    let greet = module.function("greet", signature("greet")).expect("greet");
+    let signatures = RexTest::signatures();
+    let signature = |name: &str| signatures.iter().find(|s| s.name == name).unwrap().android().unwrap();
+    let centroid = module.function("centroid", &signature("centroid")).expect("centroid");
+    let greet = module.function("greet", &signature("greet")).expect("greet");
     let held = Call::new(&centroid).arg(&[Point { x: 1.0, y: 2.0 }][..]).invoke().expect("call");
     let _ = Call::new(&greet).arg("next").invoke().expect("call").string();
     let stale = held.decode::<Point>().map(|_| ()).map_err(|e| e.code);
@@ -622,9 +633,24 @@ pub mod coexistence;
 #[path = "shared_refs.rs"]
 pub mod shared_refs;
 
-#[path = "generated/rex_android_extra.rs"]
-#[allow(dead_code, unused, non_snake_case, clippy::all)]
-pub mod android_extra;
+use rex_android_mocks as android_extra;
+
+/// `Reaches`: every case of the union `Reach` (a tag, a case of one named value, a case of two) through a parameter
+/// and a result.
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_reaches(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {
+    use generated::{Reach, Reaches};
+    let host = host(api, h);
+    let report = match Reaches::bind(&host) {
+        Ok(reaches) => [Reach::Nowhere, Reach::Start { online: true }, Reach::Start { online: false }, Reach::Span { from: 1, to: 2 }]
+            .iter()
+            .map(|reach| show(reaches.widen(reach)))
+            .collect::<Vec<_>>()
+            .join(" "),
+        Err(error) => format!("bind failed: {error}"),
+    };
+    new_string(env, &report)
+}
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_rex_test_RustKit_uptime(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {

@@ -496,3 +496,56 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     out.push_str("}\n");
     out
 }
+
+// MARK: - Registration
+
+/// The name of a crate's registration object: `rex_counter` writes `RexCounterModules`.
+pub fn modules_object(krate: &str) -> String {
+    format!("{}Modules", pascal(krate))
+}
+
+/// `<Crate>Modules.kt` of one package (REX.md 6.6): the implementing classes of the crate's modules whose Spec is in
+/// `package`, in declaration order, for `RexAndroidContext.start(application, modules)`. Each class is checked against
+/// its Spec where it is listed, so a class that does not exist or does not extend its Spec fails to compile here.
+pub fn kotlin_modules(header: &str, krate: &str, package: &str, modules: &[&ModuleDecl]) -> String {
+    let object = modules_object(krate);
+    let mut out = format!("// {header}\npackage {package}\n\nimport io.github.expo.modules.v2.Module\n\n");
+    writeln!(
+        out,
+        "/** The modules {krate} declares in `{package}`, for `RexAndroidContext.start(application, {object}.modules)`. */"
+    )
+    .unwrap();
+    writeln!(out, "object {object} {{\n  val modules: List<Class<out Module>> = listOf(").unwrap();
+    for module in modules {
+        let class = module.kotlin.as_deref().unwrap_or_default();
+        let class = class.rsplit_once('.').map_or(class, |(_, simple)| simple);
+        writeln!(out, "    implementing<{}Spec>({class}::class.java),", module.name).unwrap();
+    }
+    out.push_str("  )\n\n  private fun <S : Module> implementing(implementation: Class<out S>): Class<out Module> = implementation\n}\n");
+    out
+}
+
+/// `<Crate>Modules.swift` (REX.md 6.6): the vtable of every module the crate implements in Swift, in declaration
+/// order, through the function `@RexModule` exports it with (`_rexVTable_<Class>`, the C symbol
+/// `rex_apple_<Class>_vtable`). Calling `vtables()` once at start keeps each through a link with dead stripping; a class
+/// that does not exist fails to compile here.
+pub fn swift_modules(header: &str, krate: &str, modules: &[&ModuleDecl]) -> String {
+    let object = modules_object(krate);
+    let mut out = format!("// {header}\n\n");
+    writeln!(
+        out,
+        "/// The modules {krate} declares for Apple, by the vtables Rust binds them through. Call `vtables()` once at\n\
+         /// start so that a link with dead stripping keeps every module."
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "nonisolated public enum {object} {{\n  public static func vtables() -> [UnsafeRawPointer] {{\n    ["
+    )
+    .unwrap();
+    for module in modules {
+        writeln!(out, "      _rexVTable_{}(),", module.swift.as_deref().unwrap_or_default()).unwrap();
+    }
+    out.push_str("    ]\n  }\n}\n");
+    out
+}

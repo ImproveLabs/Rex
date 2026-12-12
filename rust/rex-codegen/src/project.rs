@@ -4,7 +4,8 @@
 //! crate's `generated/` folder from them, and with `check` compares instead.
 
 use crate::spec::{self, Callbacks, Crate};
-use crate::RustTypes;
+use crate::{coded, RustTypes};
+use rex_decl::codes::{PACKAGE, SHARED_PACKAGE, STALE};
 use rex_decl::{Declarations, RustType, TypeRef};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -28,16 +29,44 @@ pub struct Project {
     pub output_dirs: BTreeMap<String, String>,
 }
 
+/// The keys `[package.metadata.rex]` may hold, each a string.
+const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir"];
+
 fn metadata(manifest_path: &Path) -> Result<serde_json::Value, String> {
+    let place = manifest_path.display().to_string();
+    let failed =
+        |message: String| coded(PACKAGE, &place, message, "fix the manifest so that `cargo metadata` reads it");
     let output = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
         .arg(manifest_path)
         .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+        .map_err(|e| failed(format!("`cargo metadata` did not run: {e}")))?;
     if !output.status.success() {
-        return Err(format!("cargo metadata {}: {}", manifest_path.display(), String::from_utf8_lossy(&output.stderr)));
+        return Err(failed(format!("`cargo metadata` failed: {}", String::from_utf8_lossy(&output.stderr).trim())));
     }
-    serde_json::from_slice(&output.stdout).map_err(|e| format!("cargo metadata: {e}"))
+    serde_json::from_slice(&output.stdout).map_err(|e| failed(format!("`cargo metadata`: {e}")))
+}
+
+/// The manifest of the workspace member `package` in the workspace of `manifest_path` (`--package`).
+pub fn manifest_of(manifest_path: &Path, package: &str) -> Result<PathBuf, String> {
+    let metadata = metadata(manifest_path)?;
+    let members: Vec<&serde_json::Value> = metadata["workspace_members"].as_array().into_iter().flatten().collect();
+    metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| members.contains(&&p["id"]))
+        .find(|p| p["name"] == package)
+        .and_then(|p| p["manifest_path"].as_str())
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            coded(
+                PACKAGE,
+                &manifest_path.display().to_string(),
+                format!("the workspace has no package `{package}`"),
+                "name a workspace member, as `cargo metadata` lists it",
+            )
+        })
 }
 
 /// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rex crates it depends on by path.
@@ -53,7 +82,28 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
         .and_then(|packages| {
             packages.iter().find(|p| p["manifest_path"].as_str().map(Path::new) == Some(manifest_path.as_path()))
         })
-        .ok_or_else(|| format!("{}: no package", manifest_path.display()))?;
+        .ok_or_else(|| {
+            coded(
+                PACKAGE,
+                &manifest_path.display().to_string(),
+                "the manifest is a workspace with no package of its own",
+                "give the package with `--package <name>`, or the package's own `--manifest-path`",
+            )
+        })?;
+    let place = format!("{} [package.metadata.rex]", manifest_path.display());
+    for (key, value) in package["metadata"]["rex"].as_object().into_iter().flatten() {
+        if !METADATA_KEYS.contains(&key.as_str()) {
+            return Err(coded(
+                PACKAGE,
+                &place,
+                format!("Rex has no setting `{key}`"),
+                format!("the settings are {}", METADATA_KEYS.join(", ")),
+            ));
+        }
+        if !value.is_string() {
+            return Err(coded(PACKAGE, &place, format!("`{key}` is not a string"), format!("write `{key} = \"...\"`")));
+        }
+    }
     let root = manifest_path.parent().unwrap().to_path_buf();
     let lib = package["targets"]
         .as_array()
@@ -82,7 +132,14 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
     };
     match lib {
         Some(lib) => walk(Path::new(lib), true, &root, &mut project)?,
-        None if dependencies => return Err(format!("{}: no library target", manifest_path.display())),
+        None if dependencies => {
+            return Err(coded(
+                PACKAGE,
+                &manifest_path.display().to_string(),
+                "the package has no library target, where Rex reads declarations from",
+                "declare the modules and types in the crate's `src/lib.rs`",
+            ))
+        }
         // A dependency with no library, or whose library is a proc-macro crate, can hold no declarations.
         None => return Ok(project),
     }
@@ -159,6 +216,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
         .collect();
     let kotlin_package = project.kotlin_package.clone().unwrap_or_default();
     let mut types = RustTypes::from_declarations(&project.declarations, &dependencies)?;
+    check_known_types(&project.declarations, &types)?;
     check_javascript_unions(&project.declarations, &types)?;
     let unplaced = BTreeMap::new();
     let krate = Crate {
@@ -191,10 +249,14 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
         if project.kotlin_package_declared {
             return Ok(kotlin_package.clone());
         }
-        Err(format!(
-            "{what} is used by Kotlin modules of several packages ({}): name the package it goes to with \
-             `kotlin-package` in [package.metadata.rex]",
-            packages.iter().cloned().collect::<Vec<_>>().join(", ")
+        Err(coded(
+            SHARED_PACKAGE,
+            what,
+            format!(
+                "Kotlin modules of several packages use it ({})",
+                packages.iter().cloned().collect::<Vec<_>>().join(", ")
+            ),
+            "name the package it goes to with `kotlin-package = \"...\"` in `[package.metadata.rex]`",
         ))
     };
     let mut placed = BTreeMap::new();
@@ -219,6 +281,23 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             spec::kotlin_spec_file(&krate, module, body)?,
         );
     }
+    // Registration (REX.md 6.6): Kotlin's list per package, as Gradle may compile each package's folder on its own;
+    // Swift's in one file, as a Swift target is one module.
+    let mut by_package: BTreeMap<&str, Vec<&rex_decl::ModuleDecl>> = BTreeMap::new();
+    for (module, _) in &bodies {
+        by_package.entry(module.kotlin_package().unwrap()).or_default().push(module);
+    }
+    let object = spec::modules_object(&project.name);
+    for (package, modules) in by_package {
+        out.insert(
+            format!("kotlin/{}/{object}.kt", package.replace('.', "/")),
+            spec::kotlin_modules(&header, &project.name, package, &modules),
+        );
+    }
+    let apple: Vec<&rex_decl::ModuleDecl> = project.declarations.modules.iter().filter(|m| m.swift.is_some()).collect();
+    if !apple.is_empty() {
+        out.insert(format!("swift/{object}.swift"), spec::swift_modules(&header, &project.name, &apple));
+    }
     let callback_packages: BTreeSet<&String> = callbacks.uses().filter_map(|(name, _)| placed.get(name)).collect();
     for package in callback_packages {
         let body = callbacks.kotlin(&header, package, &[], &placed);
@@ -227,6 +306,9 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             format!("kotlin/{}/Callbacks.kt", package.replace('.', "/")),
             callbacks.kotlin(&header, package, &imports, &placed),
         );
+    }
+    for (path, text) in crate::typescript::files(&krate, &header, &types) {
+        out.insert(format!("typescript/{path}"), text);
     }
     if !project.declarations.types.is_empty() {
         let own_header = |text: String| match text.split_once('\n') {
@@ -303,44 +385,74 @@ fn type_packages(declarations: &Declarations) -> BTreeMap<String, BTreeSet<Strin
 }
 
 /// REX0210: a member JavaScript calls must not reach a union JavaScript cannot tell the cases of apart.
-fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
-    fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(String, String)> {
-        if open.iter().any(|n| n == name) {
-            return None;
-        }
-        let ty = types.types.iter().find(|t| t.name() == name)?;
-        open.push(name.to_string());
-        let mut inner = Vec::new();
-        let found = match ty {
-            RustType::Union { cases, .. } => match types.javascript_ambiguity(cases) {
-                Some(reason) => Some((name.to_string(), reason)),
-                None => {
-                    cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut inner));
-                    None
-                }
-            },
-            RustType::Record { fields, .. } => {
-                fields.iter().for_each(|(_, s)| s.names(&mut inner));
+/// The union `name` reaches (itself included) that JavaScript cannot tell the cases of apart, and why.
+pub(crate) fn javascript_ambiguity_of(types: &RustTypes, name: &str) -> Option<(String, String)> {
+    ambiguous(types, name, &mut Vec::new())
+}
+
+fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(String, String)> {
+    if open.iter().any(|n| n == name) {
+        return None;
+    }
+    let ty = types.types.iter().find(|t| t.name() == name)?;
+    open.push(name.to_string());
+    let mut inner = Vec::new();
+    let found = match ty {
+        RustType::Union { cases, .. } => match types.javascript_ambiguity(cases) {
+            Some(reason) => Some((name.to_string(), reason)),
+            None => {
+                cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut inner));
                 None
             }
-            RustType::Enum { .. } => None,
-        };
-        let found = found.or_else(|| inner.iter().find_map(|n| ambiguous(types, n, open)));
-        open.pop();
-        found
+        },
+        RustType::Record { fields, .. } => {
+            fields.iter().for_each(|(_, s)| s.names(&mut inner));
+            None
+        }
+        RustType::Enum { .. } => None,
+    };
+    let found = found.or_else(|| inner.iter().find_map(|n| ambiguous(types, n, open)));
+    open.pop();
+    found
+}
+
+/// REX0202: every type a member names is declared, in this crate or a Rex crate it depends on by path.
+fn check_known_types(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
+    for module in &declarations.modules {
+        for member in &module.members {
+            let mut named = Vec::new();
+            member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
+            names(&member.returns, &mut named);
+            if let Some(unknown) = named.iter().find(|n| !types.declares(n)) {
+                return Err(coded(
+                    rex_decl::codes::UNKNOWN_TYPE,
+                    &format!("{}::{}", module.name, member.name),
+                    format!("no Rex type is named `{unknown}`"),
+                    format!(
+                        "declare `{unknown}` with `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union`, in this crate \
+                         or a Rex crate it depends on by path"
+                    ),
+                ));
+            }
+        }
     }
+    Ok(())
+}
+
+fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
     for module in declarations.modules.iter().filter(|m| !m.rust_only) {
         for member in module.members.iter().filter(|m| !m.rust_only) {
             let mut named = Vec::new();
             member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
             names(&member.returns, &mut named);
-            if let Some((union, reason)) = named.iter().find_map(|n| ambiguous(types, n, &mut Vec::new())) {
-                return Err(format!(
-                    "[{}] {}.{} reaches the union {union}, which JavaScript cannot tell the cases of apart ({reason})\n\
-                     = help: mark it `#[rex(rust_only)]`, or give the cases values JavaScript tells apart",
+            if let Some((union, reason)) = named.iter().find_map(|n| javascript_ambiguity_of(types, n)) {
+                return Err(coded(
                     rex_decl::codes::JAVASCRIPT_UNION,
-                    module.name,
-                    member.name
+                    &format!("{}::{}", module.name, member.name),
+                    format!(
+                        "it reaches the union `{union}`, which JavaScript cannot tell the cases of apart ({reason})"
+                    ),
+                    "mark the member `#[rex(rust_only)]`, or give the cases values JavaScript tells apart",
                 ));
             }
         }
@@ -377,13 +489,17 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
     let project = read(manifest_path)?;
     let files = files(&project)?;
     let mut changed = Vec::new();
+    // Each stale file with the declarations whose text differs in it.
+    let mut stale_files = Vec::new();
     let mut written = std::collections::BTreeSet::new();
     let relative = |path: &Path| path.strip_prefix(&project.root).unwrap_or(path).display().to_string();
     for (path, text) in &files {
         let target = target(&project, path);
         written.insert(target.clone());
-        if std::fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
+        let old = std::fs::read_to_string(&target).ok();
+        if old.as_deref() != Some(text.as_str()) {
             changed.push(relative(&target));
+            stale_files.push((relative(&target), changed_declarations(&project, old.as_deref().unwrap_or(""), text)));
             if !check {
                 std::fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
                 std::fs::write(&target, text).map_err(|e| format!("{}: {e}", target.display()))?;
@@ -399,6 +515,8 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
                 continue;
             }
             changed.push(relative(&stale));
+            let old = std::fs::read_to_string(&stale).unwrap_or_default();
+            stale_files.push((relative(&stale), changed_declarations(&project, &old, "")));
             if !check {
                 std::fs::remove_file(&stale).map_err(|e| e.to_string())?;
             }
@@ -407,13 +525,49 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
     changed.sort();
     changed.dedup();
     if check && !changed.is_empty() {
-        return Err(format!(
-            "generated files are stale: {}. Run `rex-codegen generate --manifest-path {}`",
-            changed.join(", "),
-            manifest_path.display()
+        stale_files.sort();
+        stale_files.dedup();
+        let list: Vec<String> = stale_files
+            .iter()
+            .map(|(file, names)| match names.is_empty() {
+                true => format!("\n  {file}"),
+                false => format!("\n  {file} ({})", names.join(", ")),
+            })
+            .collect();
+        return Err(coded(
+            STALE,
+            &project.name,
+            format!("these generated files differ from what the declarations produce:{}", list.concat()),
+            format!("run `rex-codegen generate --manifest-path {}` and commit the result", manifest_path.display()),
         ));
     }
     Ok(changed)
+}
+
+/// The crate's modules and types (its own and its dependencies') named on a line that is in one of `old` and `new`
+/// and not the other: the declarations whose change made a file stale.
+fn changed_declarations(project: &Project, old: &str, new: &str) -> Vec<String> {
+    let (old_lines, new_lines): (BTreeSet<&str>, BTreeSet<&str>) = (old.lines().collect(), new.lines().collect());
+    let words: BTreeSet<&str> = old_lines
+        .symmetric_difference(&new_lines)
+        .flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_'))
+        .collect();
+    let projects = std::iter::once(project).chain(&project.dependencies);
+    let mut names: Vec<String> = Vec::new();
+    for declarations in projects.map(|p| &p.declarations) {
+        let modules = declarations.modules.iter().map(|m| (m.name.as_str(), &m.members));
+        for (module, members) in modules {
+            let spec = format!("{module}Spec");
+            if words.contains(module) || words.contains(spec.as_str()) {
+                names.push(module.to_string());
+            } else if let Some(member) = members.iter().find(|m| words.contains(m.js_name.as_str())) {
+                names.push(format!("{module}::{}", member.name));
+            }
+        }
+        names.extend(declarations.types.iter().map(|t| t.name()).filter(|n| words.contains(n)).map(str::to_string));
+    }
+    names.dedup();
+    names
 }
 
 /// Whether Rex wrote `path`: its first line says so.

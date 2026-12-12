@@ -643,9 +643,11 @@ fn unwrap_result(ty: &Type) -> &Type {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Position {
+pub(crate) enum Position {
     /// A member's parameter: borrowed where the type has a borrowed form.
     Parameter,
+    /// A Rust module's parameter may use an owned or borrowed value.
+    RustParameter,
     /// Behind `&` as a member's parameter: `&Record`, `&rex::Closure<..>`.
     Borrowed,
     /// Inside `Option` as a member's parameter: `Option<&str>`, `Option<&Record>`.
@@ -657,12 +659,12 @@ enum Position {
 
 /// A member type: owned (`String`, `Vec<T>`, `Record`) where it is a result or inside another type, borrowed where it
 /// is a parameter (`&str`, `&[T]`, `&Record`, `Option<&T>`, `&rex::Closure<(A,), R>`).
-fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
+pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     let at = |code: &'static str, message: String| Diagnostic::new(code, ty.span(), message);
     let written = quote_type(ty);
     match ty {
         Type::Reference(reference) => {
-            if !matches!(position, Position::Parameter | Position::OptionalParameter) {
+            if !matches!(position, Position::Parameter | Position::OptionalParameter | Position::RustParameter) {
                 return Err(at(codes::BORROWING, format!("`{written}`: only a member's parameter is borrowed"))
                     .help("write the owned type: `String`, `Vec<T>`, `T`"));
             }
@@ -754,8 +756,11 @@ fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
         "ActivityId" if rex => TypeRef::Activity,
         "Option" if bare => {
             let inner = argument(0)?;
-            let inner_position =
-                if position == Position::Parameter { Position::OptionalParameter } else { Position::Nested };
+            let inner_position = match position {
+                Position::RustParameter => Position::RustParameter,
+                Position::Parameter => Position::OptionalParameter,
+                _ => Position::Nested,
+            };
             if let Type::Path(p) = inner {
                 if p.path.segments.last().is_some_and(|s| s.ident == "Closure" || s.ident == "AsyncClosure") {
                     return Err(at(codes::CLOSURE_POSITION, "a closure is never optional".into())

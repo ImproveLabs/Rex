@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::{Diagnostic, ModuleDecl, RustType};
+use crate::{Diagnostic, ErrorCodesDecl, ModuleDecl, RustModuleDecl, RustType, UnionTag};
 
 /// A direct Rust import from an external crate, by the imported type name.
 pub type TypeImports = BTreeMap<String, String>;
@@ -12,6 +12,10 @@ pub struct Declarations {
     /// Doc comments by [`docs_of`](crate::docs_of)'s keys.
     pub docs: BTreeMap<String, String>,
     pub modules: Vec<ModuleDecl>,
+    pub rust_modules: Vec<RustModuleDecl>,
+    pub rust_module_imports: BTreeMap<String, TypeImports>,
+    pub union_tags: BTreeMap<String, UnionTag>,
+    pub error_codes: Vec<ErrorCodesDecl>,
     pub type_imports: BTreeMap<String, TypeImports>,
     pub module_imports: BTreeMap<String, TypeImports>,
     /// Types under a cfg gate, which are errors only when a member reaches them.
@@ -30,6 +34,10 @@ impl Declarations {
         self.types.extend(other.types);
         self.docs.extend(other.docs);
         self.modules.extend(other.modules);
+        self.rust_modules.extend(other.rust_modules);
+        self.rust_module_imports.extend(other.rust_module_imports);
+        self.union_tags.extend(other.union_tags);
+        self.error_codes.extend(other.error_codes);
         self.type_imports.extend(other.type_imports);
         self.module_imports.extend(other.module_imports);
         self.conditional_types.extend(other.conditional_types);

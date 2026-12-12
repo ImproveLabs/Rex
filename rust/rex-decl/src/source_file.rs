@@ -1,13 +1,10 @@
 use crate::types::{derive_in, read_type_input, type_input};
 use crate::{
-    conditional, conditional_attribute, conditional_contains, derived, docs_of, read_args, read_module,
-    ConditionalType, Declarations, Result, TypeImports,
+    conditional, conditional_attribute, conditional_contains, derived, docs_of, read_args, read_error_codes,
+    read_module, read_rust_module, read_union_tag, ConditionalType, Declarations, Result, RustType, TypeImports,
 };
 
-/// Whether a trait is a module declaration: it carries `#[rex::module]` (or `#[module]`, imported).
-fn module_attribute(item: &syn::ItemTrait) -> Option<&syn::Attribute> {
-    item.attrs.iter().find(|attr| is_module_attribute(&attr.meta))
-}
+use crate::error_codes::is_error_codes;
 
 fn is_module_attribute(meta: &syn::Meta) -> bool {
     let segments: Vec<String> = meta.path().segments.iter().map(|s| s.ident.to_string()).collect();
@@ -63,16 +60,27 @@ fn read_items(
         let gate = parent.or_else(|| input.attrs.iter().find(|attr| attr.path().is_ident("cfg")));
         if let Some(gate) = gate.filter(|_| {
             derived(&input.attrs).is_some()
+                || input.attrs.iter().any(|attr| is_error_codes(&attr.meta))
                 || conditional_contains(&input.attrs, |meta| derive_in(meta).is_some()).is_some()
         }) {
             let name = input.ident.to_string();
             let diagnostic = conditional(gate).within(format!("{prefix}{name}"));
             out.conditional_types.insert(name, ConditionalType { diagnostic, file: None });
-        } else if let Some(ty) = read_type_input(&input)? {
+            continue;
+        }
+        if let Some(ty) = read_type_input(&input)? {
+            if matches!(ty, RustType::Union { .. }) {
+                out.union_tags.insert(ty.name().to_string(), read_union_tag(&input)?);
+            }
             if !imports.is_empty() {
                 out.type_imports.insert(ty.name().to_string(), imports.clone());
             }
             out.types.push(ty);
+        }
+        if input.attrs.iter().any(|attr| is_error_codes(&attr.meta)) {
+            let error = read_error_codes(&input)?;
+            out.type_imports.insert(error.name.clone(), imports.clone());
+            out.error_codes.push(error);
         }
     }
     out.docs.extend(docs_of(items));
@@ -82,7 +90,7 @@ fn read_items(
                 if let Some(attr) = conditional_contains(&item.attrs, is_module_attribute) {
                     return Err(conditional(attr).within(item.ident.to_string()));
                 }
-                if let Some(attr) = module_attribute(item) {
+                if let Some(attr) = item.attrs.iter().find(|attr| is_module_attribute(&attr.meta)) {
                     if let Some(gate) = parent {
                         return Err(conditional(gate).within(format!("{prefix}{}", item.ident)));
                     }
@@ -95,6 +103,33 @@ fn read_items(
                         out.module_imports.insert(module.name.clone(), imports.clone());
                     }
                     out.modules.push(module);
+                }
+            }
+            syn::Item::Impl(item) => {
+                use syn::spanned::Spanned;
+                let place = || format!("{prefix}{}", crate::quote_type(&item.self_ty));
+                if let Some(attr) = conditional_contains(&item.attrs, is_module_attribute) {
+                    return Err(conditional(attr).within(place()));
+                }
+                if let Some(attr) = item.attrs.iter().find(|attr| is_module_attribute(&attr.meta)) {
+                    if let Some(gate) = parent {
+                        return Err(crate::Diagnostic::new(
+                            crate::codes::CONDITIONAL,
+                            gate.span(),
+                            "a Rust module impl is unconditional",
+                        )
+                        .within(place())
+                        .help("keep the impl unconditional and put the conditional code in the function bodies"));
+                    }
+                    let args = match &attr.meta {
+                        syn::Meta::List(list) => read_args(list.tokens.clone())?,
+                        _ => Vec::new(),
+                    };
+                    let module = read_rust_module(item, &args)?;
+                    if !imports.is_empty() {
+                        out.rust_module_imports.insert(module.name.clone(), imports.clone());
+                    }
+                    out.rust_modules.push(module);
                 }
             }
             syn::Item::Mod(module) => {

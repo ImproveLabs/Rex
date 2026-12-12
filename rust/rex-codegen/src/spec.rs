@@ -144,7 +144,7 @@ fn kotlin_type(ty: &TypeRef, classes: &Classes, top: bool, closure: &mut dyn FnM
         TypeRef::Map(inner) => format!("Map<String, {}>", kotlin_type(inner, classes, false, closure)),
         TypeRef::Named(name) => name.clone(),
         TypeRef::Buffer => "RexBuffer".into(),
-        TypeRef::SharedRef => format!("SharedRef<{}>", classes.kotlin.as_deref().unwrap_or("*")),
+        TypeRef::SharedRef => format!("SharedRef<{}>", classes.kotlin.as_deref().unwrap_or("Any")),
         TypeRef::Activity => "ActivityId".into(),
         TypeRef::Closure { .. } => closure(ty),
     }
@@ -231,17 +231,17 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
         let (pin, setter) = pins(krate, member);
         let rust_only = if member.rust_only { " @RustOnly" } else { "" };
         body.push_str(&kdoc(member.doc.as_deref(), "  "));
-        let mut closure = |ty: &TypeRef, parameter: &str| -> String {
+        let mut closure = |ty: &TypeRef, parameter: &str, classes: &Classes| -> String {
             let TypeRef::Closure { parameters, result, is_async } = ty else { unreachable!() };
             let mut never = |_: &TypeRef| -> String { unreachable!("a closure inside a closure") };
             let arguments: Vec<String> = parameters
                 .iter()
                 .enumerate()
-                .map(|(i, p)| format!("arg{i}: {}", kotlin_type(p, &Classes::default(), false, &mut never)))
+                .map(|(i, p)| format!("arg{i}: {}", kotlin_type(p, classes, false, &mut never)))
                 .collect();
             let result = match &**result {
                 TypeRef::Unit => String::new(),
-                other => format!(": {}", kotlin_type(other, &Classes::default(), false, &mut never)),
+                other => format!(": {}", kotlin_type(other, classes, false, &mut never)),
             };
             let suspend = if *is_async { "suspend " } else { "" };
             let signature = format!("{suspend}operator fun invoke({}){result}", arguments.join(", "));
@@ -254,7 +254,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                     .parameters
                     .iter()
                     .map(|p| {
-                        let ty = kotlin_type(&p.ty, &p.classes, true, &mut |t| closure(t, &p.name));
+                        let ty = kotlin_type(&p.ty, &p.classes, true, &mut |t| closure(t, &p.name, &p.classes));
                         format!("{}: {ty}", p.js_name)
                     })
                     .collect();
@@ -300,13 +300,13 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                 let payload = kotlin_type(member.payload(), &classes, false, &mut |_| unreachable!());
                 let property = member.kotlin_event();
                 let initializer = if observed {
-                    format!("event(onStartObserving = ::{property}Observed, onStopObserving = ::{property}Unobserved)")
+                    format!("event<{payload}>(onStartObserving = ::{property}Observed, onStopObserving = ::{property}Unobserved)")
                 } else {
-                    "event()".into()
+                    format!("event<{payload}>()")
                 };
                 writeln!(
                     body,
-                    "  @Event{rust_only} @RexPin(fingerprint = \"{}\")\n  val {property}: Event<{payload}> = {initializer}",
+                    "  @Event{rust_only} @RexPin(fingerprint = \"{}\")\n  val {property} = {initializer}",
                     pin.fingerprint
                 )
                 .unwrap();
@@ -360,13 +360,9 @@ fn swift_type(ty: &TypeRef, classes: &Classes) -> String {
         TypeRef::SharedRef => format!("SharedRef<{}>", classes.swift.as_deref().unwrap_or("AnyObject")),
         TypeRef::Activity => "ActivityId".into(),
         TypeRef::Closure { parameters, result, is_async } => {
-            let parameters: Vec<String> = parameters.iter().map(|p| swift_type(p, &Classes::default())).collect();
+            let parameters: Vec<String> = parameters.iter().map(|p| swift_type(p, classes)).collect();
             let effects = if *is_async { "async throws" } else { "throws" };
-            format!(
-                "@escaping @Sendable ({}) {effects} -> {}",
-                parameters.join(", "),
-                swift_type(result, &Classes::default())
-            )
+            format!("@escaping @Sendable ({}) {effects} -> {}", parameters.join(", "), swift_type(result, classes))
         }
     }
 }

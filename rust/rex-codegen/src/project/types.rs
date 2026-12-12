@@ -1,0 +1,243 @@
+//! Resolves each type to its declaring crate before pinning its layout or emitting its name.
+
+use super::{names, Project};
+use crate::coded;
+use rex_decl::codes::{DUPLICATE_TYPE, UNKNOWN_TYPE};
+use rex_decl::{Declarations, RustType};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+pub(super) fn projects_in_scope(project: &Project) -> Result<BTreeMap<&Path, &Project>, String> {
+    fn add<'a>(project: &'a Project, projects: &mut BTreeMap<&'a Path, &'a Project>) -> Result<(), String> {
+        if projects.insert(&project.root, project).is_some() {
+            return Ok(());
+        }
+        let mut names = BTreeMap::new();
+        for (ty, file) in project.declarations.types.iter().zip(&project.type_files) {
+            let name = ty.name();
+            if let Some(previous) = names.insert(name, file) {
+                return Err(coded(
+                    DUPLICATE_TYPE,
+                    &format!("{}::{name}", project.name),
+                    format!("declarations in `{previous}` and `{file}` share this crate's type name"),
+                    "give each Rex type in this crate a distinct name",
+                ));
+            }
+        }
+        for dependency in &project.dependencies {
+            add(dependency, projects)?;
+        }
+        Ok(())
+    }
+    let mut projects = BTreeMap::new();
+    add(project, &mut projects)?;
+    Ok(projects)
+}
+
+/// The Swift output namespace known to the generator. SwiftPM collects the subdirectories of
+/// `Sources/<target>` into one module. For other layouts an explicit shared output directory is known.
+fn swift_type_scope(project: &Project) -> Option<PathBuf> {
+    if !project.declarations.modules.iter().any(|module| module.swift.is_some()) {
+        return None;
+    }
+    let directory = project.output_dirs.get("swift").map_or("generated/swift", String::as_str);
+    let path = project.root.join(directory);
+    let path = path.canonicalize().unwrap_or_else(|_| {
+        let mut normalized = PathBuf::new();
+        for component in path.components() {
+            match component {
+                std::path::Component::ParentDir => {
+                    normalized.pop();
+                }
+                std::path::Component::CurDir => {}
+                component => normalized.push(component),
+            }
+        }
+        normalized
+    });
+    Some(
+        path.ancestors()
+            .find(|ancestor| {
+                ancestor.parent().is_some_and(|parent| {
+                    parent.file_name().is_some_and(|name| name == "Sources")
+                        && parent.parent().is_some_and(|root| root.join("Package.swift").is_file())
+                })
+            })
+            .map(Path::to_path_buf)
+            .unwrap_or(path),
+    )
+}
+
+pub(super) fn check_type_collisions(
+    projects: &BTreeMap<&Path, &Project>,
+    layouts: &BTreeMap<&Path, BTreeMap<String, String>>,
+) -> Result<(), String> {
+    let mut emitted = BTreeMap::new();
+    for (root, project) in projects {
+        let swift = swift_type_scope(project);
+        for ty in &project.declarations.types {
+            let name = ty.name();
+            let package = &layouts[root][name];
+            let scopes = [
+                (!package.is_empty()).then(|| format!("Kotlin package `{package}`")),
+                swift.as_ref().map(|path| format!("Swift module at `{}`", path.display())),
+            ];
+            for scope in scopes.into_iter().flatten() {
+                if let Some(previous) = emitted.insert((scope.clone(), name), project.name.as_str()) {
+                    return Err(coded(
+                        DUPLICATE_TYPE,
+                        name,
+                        format!("`{previous}::{name}` and `{}::{name}` both generate into {scope}", project.name),
+                        "rename a type or give the crates separate output namespaces",
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+struct TypeSelection<'a> {
+    root: &'a Project,
+    owners: BTreeMap<String, &'a Project>,
+}
+
+impl<'a> TypeSelection<'a> {
+    fn owner(
+        scope: &'a Project,
+        site: &str,
+        name: &str,
+        imports: Option<&rex_decl::TypeImports>,
+    ) -> Result<&'a Project, String> {
+        let unknown = || {
+            coded(
+                UNKNOWN_TYPE,
+                site,
+                format!("no Rex type is named `{name}` in `{}` or its path dependencies", scope.name),
+                "declare it with a Rex derive in the crate or a Rex crate it depends on by path",
+            )
+        };
+        if let Some(path) =
+            imports.and_then(|imports| imports.get(name)).and_then(|import| scope.dependency_imports.get(import))
+        {
+            return scope
+                .dependencies
+                .iter()
+                .find(|dependency| {
+                    Some(&dependency.root) == path.as_ref() && dependency.declarations.find(name).is_some()
+                })
+                .ok_or_else(unknown);
+        }
+        if scope.declarations.find(name).is_some() {
+            return Ok(scope);
+        }
+        let mut matches = scope.dependencies.iter().filter(|dep| dep.declarations.find(name).is_some());
+        let owner = matches.next().ok_or_else(unknown)?;
+        if let Some(other) = matches.next() {
+            return Err(coded(
+                DUPLICATE_TYPE,
+                site,
+                format!("`{}::{name}` and `{}::{name}` are both candidates for `{name}`", owner.name, other.name),
+                "import the type from its declaring crate with `use`",
+            ));
+        }
+        Ok(owner)
+    }
+
+    fn require(
+        &mut self,
+        scope: &'a Project,
+        site: &str,
+        name: &str,
+        imports: Option<&rex_decl::TypeImports>,
+    ) -> Result<(), String> {
+        let owner = Self::owner(scope, site, name, imports)?;
+        if let Some(first) = self.owners.get(name) {
+            if first.root == owner.root {
+                return Ok(());
+            }
+            return Err(coded(
+                DUPLICATE_TYPE,
+                site,
+                format!(
+                    "`{}::{name}` and `{}::{name}` both reach the generated types of `{}`",
+                    first.name, owner.name, self.root.name
+                ),
+                "give one of the referenced types a distinct Rex name",
+            ));
+        }
+        self.owners.insert(name.to_string(), owner);
+        let declaration = owner.declarations.find(name).expect("resolved the owner");
+        let imports = owner.declarations.type_imports.get(declaration.name());
+        for (field, shape) in type_fields(declaration) {
+            let mut nested = Vec::new();
+            shape.names(&mut nested);
+            for name in nested {
+                self.require(owner, &field, &name, imports)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn type_fields(ty: &RustType) -> Vec<(String, &rex_decl::Shape)> {
+    let name = ty.name();
+    match ty {
+        RustType::Record { fields, .. } => {
+            fields.iter().map(|(field, shape)| (format!("{name}.{field}"), shape)).collect()
+        }
+        RustType::Union { cases, .. } => cases
+            .iter()
+            .flat_map(|case| {
+                case.values.iter().map(move |(field, shape)| (format!("{name}::{}.{field}", case.name), shape))
+            })
+            .collect(),
+        RustType::Enum { .. } => Vec::new(),
+    }
+}
+
+pub(super) fn selected_dependencies(project: &Project) -> Result<Vec<(&Path, Declarations)>, String> {
+    let mut selection = TypeSelection { root: project, owners: BTreeMap::new() };
+    for ty in &project.declarations.types {
+        selection.require(project, ty.name(), ty.name(), None)?;
+    }
+    for module in &project.declarations.modules {
+        for member in &module.members {
+            let mut named = Vec::new();
+            member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
+            names(&member.returns, &mut named);
+            let site = format!("{}::{}", module.name, member.name);
+            for name in named {
+                selection.require(project, &site, &name, project.declarations.module_imports.get(&module.name))?;
+            }
+        }
+    }
+
+    let mut by_owner = BTreeMap::new();
+    for owner in selection.owners.values().filter(|owner| owner.root != project.root) {
+        by_owner.insert(owner.root.as_path(), *owner);
+    }
+    Ok(by_owner
+        .into_iter()
+        .map(|(path, owner)| {
+            let types: Vec<_> = owner
+                .declarations
+                .types
+                .iter()
+                .filter(|ty| selection.owners.get(ty.name()).is_some_and(|selected| selected.root == owner.root))
+                .cloned()
+                .collect();
+            let docs = owner
+                .declarations
+                .docs
+                .iter()
+                .filter(|(key, _)| {
+                    let name = key.split(['.', ':']).next().unwrap_or_default();
+                    selection.owners.get(name).is_some_and(|selected| selected.root == owner.root)
+                })
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect();
+            (path, Declarations { types, docs, ..Declarations::default() })
+        })
+        .collect())
+}

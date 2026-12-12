@@ -10,6 +10,8 @@ use rex_decl::{Declarations, RustType, TypeRef};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+mod types;
+
 /// One crate's declarations.
 pub struct Project {
     /// The crate's directory.
@@ -19,12 +21,14 @@ pub struct Project {
     pub declarations: Declarations,
     /// Each module's file, relative to the crate.
     pub files: BTreeMap<String, String>,
+    type_files: Vec<String>,
     /// The Kotlin package of the crate's types: `[package.metadata.rex] kotlin-package`, else the first module's.
     pub kotlin_package: Option<String>,
     /// Whether `kotlin-package` is set, rather than taken from the first module.
     pub kotlin_package_declared: bool,
     /// The Rex crates this one depends on (by path).
     pub dependencies: Vec<Project>,
+    dependency_imports: BTreeMap<String, Option<PathBuf>>,
     /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]`.
     pub output_dirs: BTreeMap<String, String>,
 }
@@ -71,11 +75,20 @@ pub fn manifest_of(manifest_path: &Path, package: &str) -> Result<PathBuf, Strin
 
 /// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rex crates it depends on by path.
 pub fn read(manifest_path: &Path) -> Result<Project, String> {
-    read_with(manifest_path, true)
+    read_with(manifest_path, &mut Vec::new())
 }
 
-fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String> {
+fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Project, String> {
     let manifest_path = manifest_path.canonicalize().map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    if ancestors.contains(&manifest_path) {
+        return Err(coded(
+            PACKAGE,
+            &manifest_path.display().to_string(),
+            "cyclic Rex path dependency",
+            "remove the dependency cycle",
+        ));
+    }
+    let root_project = ancestors.is_empty();
     let metadata = metadata(&manifest_path)?;
     let package = metadata["packages"]
         .as_array()
@@ -120,9 +133,11 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
         root: root.clone(),
         declarations: Declarations::default(),
         files: BTreeMap::new(),
+        type_files: Vec::new(),
         kotlin_package: package["metadata"]["rex"]["kotlin-package"].as_str().map(str::to_string),
         kotlin_package_declared: package["metadata"]["rex"]["kotlin-package"].is_string(),
         dependencies: Vec::new(),
+        dependency_imports: BTreeMap::new(),
         output_dirs: ["kotlin", "swift", "typescript"]
             .into_iter()
             .filter_map(|l| {
@@ -131,8 +146,8 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
             .collect(),
     };
     match lib {
-        Some(lib) => walk(Path::new(lib), true, &root, &mut project)?,
-        None if dependencies => {
+        Some(lib) => walk(Path::new(lib), true, &root, &mut project, None)?,
+        None if root_project => {
             return Err(coded(
                 PACKAGE,
                 &manifest_path.display().to_string(),
@@ -147,39 +162,80 @@ fn read_with(manifest_path: &Path, dependencies: bool) -> Result<Project, String
         project.kotlin_package =
             project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));
     }
-    if dependencies {
+    if root_project || !project.declarations.types.is_empty() || !project.declarations.modules.is_empty() {
+        ancestors.push(manifest_path);
         let mut seen = std::collections::BTreeSet::new();
         for dependency in package["dependencies"].as_array().into_iter().flatten() {
-            let Some(path) = dependency["path"].as_str() else { continue };
-            // The library can use only normal dependencies; one listed under several kinds or targets is read once.
-            if !dependency["kind"].is_null() || !seen.insert(path) {
+            if !dependency["kind"].is_null() {
                 continue;
             }
-            let read = read_with(&Path::new(path).join("Cargo.toml"), false)?;
+            let import = dependency["rename"]
+                .as_str()
+                .or_else(|| dependency["name"].as_str())
+                .unwrap_or_default()
+                .replace('-', "_");
+            let Some(path) = dependency["path"].as_str() else {
+                project.dependency_imports.insert(import, None);
+                continue;
+            };
+            let path = Path::new(path);
+            let path = path.canonicalize().map_err(|error| format!("{}: {error}", path.display()))?;
+            project.dependency_imports.insert(import, Some(path.clone()));
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            let read = read_with(&path.join("Cargo.toml"), ancestors)?;
             if !read.declarations.types.is_empty() || !read.declarations.modules.is_empty() {
                 project.dependencies.push(read);
             }
         }
+        ancestors.pop();
     }
     Ok(project)
 }
 
 /// Reads `file` and the files its `mod` items name. `owns_directory`: a crate root or `mod.rs`, whose submodules are
 /// beside it; another file's are in the directory of its name.
-fn walk(file: &Path, owns_directory: bool, root: &Path, project: &mut Project) -> Result<(), String> {
+fn walk(
+    file: &Path,
+    owns_directory: bool,
+    root: &Path,
+    project: &mut Project,
+    conditional: Option<(&syn::Attribute, &str)>,
+) -> Result<(), String> {
     let source = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let relative = file.strip_prefix(root).unwrap_or(file).display().to_string();
     let parsed = syn::parse_file(&source).map_err(|e| rex_decl::Diagnostic::from(e).in_file(&relative))?;
     let directory = if owns_directory { file.parent().unwrap().to_path_buf() } else { file.with_extension("") };
+    let conditional =
+        conditional.or_else(|| rex_decl::conditional_attribute(&parsed.attrs).map(|attr| (attr, relative.as_str())));
     let declarations = rex_decl::read_file(&source).map_err(|e| e.in_file(&relative))?;
     for module in &declarations.modules {
         project.files.insert(module.name.clone(), relative.clone());
     }
+    if let Some((attr, parent)) = conditional {
+        let declaration = declarations
+            .types
+            .first()
+            .map(RustType::name)
+            .or_else(|| declarations.modules.first().map(|module| module.name.as_str()));
+        if let Some(name) = declaration {
+            return Err(rex_decl::conditional(attr).within(name).in_file(parent));
+        }
+    }
+    project.type_files.extend(declarations.types.iter().map(|_| relative.clone()));
     project.declarations.extend(declarations);
-    walk_items(&parsed.items, &directory, root, project)
+    walk_items(&parsed.items, &directory, root, &relative, project, conditional)
 }
 
-fn walk_items(items: &[syn::Item], directory: &Path, root: &Path, project: &mut Project) -> Result<(), String> {
+fn walk_items(
+    items: &[syn::Item],
+    directory: &Path,
+    root: &Path,
+    relative: &str,
+    project: &mut Project,
+    conditional: Option<(&syn::Attribute, &str)>,
+) -> Result<(), String> {
     for item in items {
         let syn::Item::Mod(module) = item else { continue };
         let explicit = module.attrs.iter().find(|a| a.path().is_ident("path")).and_then(|a| match &a.meta {
@@ -190,16 +246,18 @@ fn walk_items(items: &[syn::Item], directory: &Path, root: &Path, project: &mut 
             _ => None,
         });
         let name = module.ident.to_string();
+        let conditional =
+            conditional.or_else(|| rex_decl::conditional_attribute(&module.attrs).map(|attr| (attr, relative)));
         match &module.content {
             // Inline modules were read with their file; their `mod` files are in a directory of their name.
-            Some((_, items)) => walk_items(items, &directory.join(&name), root, project)?,
+            Some((_, items)) => walk_items(items, &directory.join(&name), root, relative, project, conditional)?,
             None => {
                 if let Some(path) = explicit {
-                    walk(&directory.join(path), true, root, project)?;
+                    walk(&directory.join(path), true, root, project, conditional)?;
                 } else if directory.join(format!("{name}.rs")).exists() {
-                    walk(&directory.join(format!("{name}.rs")), false, root, project)?;
+                    walk(&directory.join(format!("{name}.rs")), false, root, project, conditional)?;
                 } else {
-                    walk(&directory.join(&name).join("mod.rs"), true, root, project)?;
+                    walk(&directory.join(&name).join("mod.rs"), true, root, project, conditional)?;
                 }
             }
         }
@@ -207,16 +265,47 @@ fn walk_items(items: &[syn::Item], directory: &Path, root: &Path, project: &mut 
     Ok(())
 }
 
+fn shared_kotlin_package(project: &Project, what: &str, packages: &BTreeSet<String>) -> Result<String, String> {
+    if project.kotlin_package_declared {
+        return Ok(project.kotlin_package.clone().unwrap_or_default());
+    }
+    Err(coded(
+        SHARED_PACKAGE,
+        what,
+        format!(
+            "Kotlin modules of several packages use it ({})",
+            packages.iter().cloned().collect::<Vec<_>>().join(", ")
+        ),
+        "name the package it goes to with `kotlin-package = \"...\"` in `[package.metadata.rex]`",
+    ))
+}
+
+fn kotlin_type_placements(project: &Project) -> Result<BTreeMap<String, String>, String> {
+    type_packages(&project.declarations)
+        .into_iter()
+        .map(|(name, packages)| {
+            let package = match packages.len() {
+                0 => project.kotlin_package.clone().unwrap_or_default(),
+                1 => packages.into_iter().next().unwrap(),
+                _ => shared_kotlin_package(project, &name, &packages)?,
+            };
+            Ok((name, package))
+        })
+        .collect()
+}
+
 /// The files of `generated/`, by their path inside it.
 pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
-    let dependencies: Vec<(&Declarations, &str)> = project
-        .dependencies
-        .iter()
-        .map(|d| (&d.declarations, d.kotlin_package.as_deref().unwrap_or_default()))
-        .collect();
+    let projects = types::projects_in_scope(project)?;
+    let layouts = projects
+        .values()
+        .map(|owner| kotlin_type_placements(owner).map(|packages| (owner.root.as_path(), packages)))
+        .collect::<Result<BTreeMap<_, _>, _>>()?;
+    types::check_type_collisions(&projects, &layouts)?;
+    let selected = types::selected_dependencies(project)?;
+    let dependencies: Vec<_> = selected.iter().map(|(owner, declarations)| (declarations, &layouts[owner])).collect();
     let kotlin_package = project.kotlin_package.clone().unwrap_or_default();
-    let mut types = RustTypes::from_declarations(&project.declarations, &dependencies)?;
-    check_known_types(&project.declarations, &types)?;
+    let mut types = RustTypes::from_declarations(&project.declarations, &dependencies);
     check_javascript_unions(&project.declarations, &types)?;
     let unplaced = BTreeMap::new();
     let krate = Crate {
@@ -246,32 +335,14 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
 
     // Each type and callback goes to the package of the modules that use it; one that modules of several packages use
     // goes to `kotlin-package`, as does one no module uses.
-    let shared = |what: &str, packages: &BTreeSet<String>| -> Result<String, String> {
-        if project.kotlin_package_declared {
-            return Ok(kotlin_package.clone());
-        }
-        Err(coded(
-            SHARED_PACKAGE,
-            what,
-            format!(
-                "Kotlin modules of several packages use it ({})",
-                packages.iter().cloned().collect::<Vec<_>>().join(", ")
-            ),
-            "name the package it goes to with `kotlin-package = \"...\"` in `[package.metadata.rex]`",
-        ))
-    };
-    let mut placed = BTreeMap::new();
-    for (name, packages) in type_packages(&project.declarations) {
-        let package = match packages.len() {
-            0 => kotlin_package.clone(),
-            1 => packages.first().unwrap().clone(),
-            _ => shared(&name, &packages)?,
-        };
-        placed.insert(name, package);
-    }
+    let mut placed = layouts[project.root.as_path()].clone();
     types.place(placed.clone());
     for (name, packages) in callbacks.uses() {
-        let package = if packages.len() == 1 { packages.first().unwrap().clone() } else { shared(name, packages)? };
+        let package = if packages.len() == 1 {
+            packages.first().unwrap().clone()
+        } else {
+            shared_kotlin_package(project, name, packages)?
+        };
         placed.insert(name.to_string(), package);
     }
     let krate = Crate { placed: &placed, ..krate };
@@ -415,29 +486,6 @@ fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(S
     let found = found.or_else(|| inner.iter().find_map(|n| ambiguous(types, n, open)));
     open.pop();
     found
-}
-
-/// REX0202: every type a member names is declared, in this crate or a Rex crate it depends on by path.
-fn check_known_types(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
-    for module in &declarations.modules {
-        for member in &module.members {
-            let mut named = Vec::new();
-            member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
-            names(&member.returns, &mut named);
-            if let Some(unknown) = named.iter().find(|n| !types.declares(n)) {
-                return Err(coded(
-                    rex_decl::codes::UNKNOWN_TYPE,
-                    &format!("{}::{}", module.name, member.name),
-                    format!("no Rex type is named `{unknown}`"),
-                    format!(
-                        "declare `{unknown}` with `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union`, in this crate \
-                         or a Rex crate it depends on by path"
-                    ),
-                ));
-            }
-        }
-    }
-    Ok(())
 }
 
 fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {

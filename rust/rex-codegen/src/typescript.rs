@@ -300,16 +300,18 @@ fn list(element: &str) -> String {
 }
 
 /// A field's type in TypeScript.
-fn shape(shape: &Shape) -> String {
+fn shape(shape: &Shape, in_union: bool) -> String {
     match shape {
         Shape::Scalar(name) => scalar(name).to_string(),
         Shape::String | Shape::Url => "string".to_string(),
         Shape::Data => "Uint8Array".to_string(),
         Shape::Date => "Date".to_string(),
         Shape::Activity => "number".to_string(),
-        Shape::Optional(inner) => format!("{} | null", self::shape(inner)),
-        Shape::Array(inner) => list(&self::shape(inner)),
-        Shape::Dictionary(inner) => format!("Record<string, {}>", self::shape(inner)),
+        Shape::Optional(inner) => format!("{} | null", self::shape(inner, in_union)),
+        Shape::Array(inner) => list(&self::shape(inner, in_union)),
+        // TypeScript permits recursion through a literal index signature, but not through a mapped type alias.
+        Shape::Dictionary(inner) if in_union => format!("{{ [key: string]: {} }}", self::shape(inner, in_union)),
+        Shape::Dictionary(inner) => format!("Record<string, {}>", self::shape(inner, in_union)),
         Shape::Named(name) => name.clone(),
     }
 }
@@ -334,7 +336,7 @@ fn types_file(header: &str, types: &RustTypes, carried: &BTreeSet<String>) -> St
                 for (field, field_shape) in fields {
                     let notes = if i64_shape(field_shape) { vec![I64_NOTE.to_string()] } else { vec![] };
                     out.push_str(&doc("  ", types.doc(&format!("{name}.{field}")), &notes));
-                    writeln!(out, "  {}: {};", lower_camel(field), shape(field_shape)).unwrap();
+                    writeln!(out, "  {}: {};", lower_camel(field), shape(field_shape, false)).unwrap();
                 }
                 out.push_str("};\n");
             }
@@ -362,10 +364,10 @@ fn types_file(header: &str, types: &RustTypes, carried: &BTreeSet<String>) -> St
                     out.push_str(&doc("  ", types.doc(&format!("{name}::{}", case.name)), &[]));
                     let value = match case.values.as_slice() {
                         [] => format!("{:?}", lower_camel_ident(&case.name)),
-                        [(_, value)] => shape(value),
+                        [(_, value)] => shape(value, true),
                         values => {
                             let fields: Vec<String> =
-                                values.iter().map(|(f, s)| format!("{}: {}", lower_camel(f), shape(s))).collect();
+                                values.iter().map(|(f, s)| format!("{}: {}", lower_camel(f), shape(s, true))).collect();
                             format!("{{ {} }}", fields.join("; "))
                         }
                     };

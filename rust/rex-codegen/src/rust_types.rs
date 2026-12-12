@@ -10,7 +10,6 @@
 //! `Option<T>`, `HashMap<String, T>`, `rex::Url`, `rex::Date` and the other declared types. Anything else is an
 //! error naming the type and the field.
 
-use rex_decl::codes::{DUPLICATE_TYPE, RESERVED_NAME, UNKNOWN_TYPE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
@@ -40,20 +39,19 @@ impl RustTypes {
     /// with the Kotlin package that crate writes them in.
     pub fn from_declarations(
         own: &rex_decl::Declarations,
-        used: &[(&rex_decl::Declarations, &str)],
-    ) -> Result<RustTypes, String> {
+        used: &[(&rex_decl::Declarations, &BTreeMap<String, String>)],
+    ) -> RustTypes {
         let mut types = own.types.clone();
         let mut docs = own.docs.clone();
         let mut elsewhere = vec![None; types.len()];
         for (declarations, package) in used {
             types.extend(declarations.types.iter().cloned());
-            docs.extend(declarations.docs.clone());
-            elsewhere.extend(declarations.types.iter().map(|_| Some(package.to_string())));
+            for (name, doc) in &declarations.docs {
+                docs.entry(name.clone()).or_insert_with(|| doc.clone());
+            }
+            elsewhere.extend(declarations.types.iter().map(|ty| Some(package[ty.name()].clone())));
         }
-        let parsed = RustTypes { elsewhere, types, docs, placed: BTreeMap::new() };
-        parsed.check_names()?;
-        parsed.check_swift_names()?;
-        Ok(parsed)
+        RustTypes { elsewhere, types, docs, placed: BTreeMap::new() }
     }
 
     /// Puts each named type in a Kotlin package: [`RustTypes::kotlin`] of a package writes only the types placed there
@@ -71,99 +69,6 @@ impl RustTypes {
     fn writes(&self, ty: &RustType) -> bool {
         let index = self.types.iter().position(|t| t.name() == ty.name()).expect("a declared type");
         self.elsewhere[index].is_none()
-    }
-
-    /// Every name the declarations put in a manifest: the types, and the record of each union case with two or more
-    /// values (named after the case). The module bindings use these as declared.
-    /// Whether a type of this name is declared, here or in a dependency.
-    pub fn declares(&self, name: &str) -> bool {
-        self.types.iter().any(|t| t.name() == name)
-    }
-
-    pub fn names(&self) -> Vec<String> {
-        let mut names = Vec::new();
-        for ty in &self.types {
-            names.push(ty.name().to_string());
-            if let RustType::Union { cases, .. } = ty {
-                names.extend(cases.iter().filter(|c| c.values.len() > 1).map(|c| c.name.clone()));
-            }
-        }
-        names
-    }
-
-    fn check_names(&self) -> Result<(), String> {
-        let mut seen = BTreeMap::new();
-        for name in self.names() {
-            if seen.insert(name.clone(), ()).is_some() {
-                return Err(crate::coded(
-                    DUPLICATE_TYPE,
-                    &name,
-                    "two declarations name it",
-                    "rename one: a union case with two or more values is a record of the case's name, and a type of a \
-                     dependency counts too",
-                ));
-            }
-        }
-        for ty in &self.types {
-            let mut named = Vec::new();
-            match ty {
-                RustType::Record { fields, .. } => fields.iter().for_each(|(_, s)| s.names(&mut named)),
-                RustType::Union { cases, .. } => {
-                    cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut named))
-                }
-                RustType::Enum { .. } => {}
-            }
-            for name in named {
-                if !self.types.iter().any(|t| t.name() == name) {
-                    return Err(crate::coded(
-                        UNKNOWN_TYPE,
-                        ty.name(),
-                        format!("it uses `{name}`, which no declaration of the crate or its Rex dependencies names"),
-                        format!(
-                            "declare `{name}` with a Rex derive, in this crate or a Rex crate it depends on by path"
-                        ),
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Swift names that would need backticks in the generated Swift: rename them in Rust. Only Swift's hard keywords
-    /// are refused, by `rex-decl`'s list, as the macros refuse a member's name; `open` or `any` is a legal name.
-    fn check_swift_names(&self) -> Result<(), String> {
-        let check = |what: String, swift: String| {
-            if rex_decl::names::SWIFT_KEYWORDS.contains(&swift.as_str()) {
-                Err(crate::coded(RESERVED_NAME, &what, format!("`{swift}` is a Swift keyword"), "rename it"))
-            } else {
-                Ok(())
-            }
-        };
-        for ty in &self.types {
-            match ty {
-                RustType::Record { name, fields } => {
-                    for (field, _) in fields {
-                        check(format!("{name}.{field}"), lower_camel(field))?;
-                    }
-                }
-                RustType::Enum { name, cases } => {
-                    for case in cases {
-                        check(format!("{name}::{case}"), lower_camel_ident(case))?;
-                    }
-                }
-                RustType::Union { name, cases } => {
-                    for case in cases {
-                        check(format!("{name}::{}", case.name), lower_camel_ident(&case.name))?;
-                        if case.style == CaseStyle::Named {
-                            for (field, _) in &case.values {
-                                check(format!("{name}::{}.{field}", case.name), lower_camel(field))?;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Ok(())
     }
 
     fn find(&self, name: &str) -> Option<&RustType> {
@@ -186,7 +91,7 @@ impl RustTypes {
                         writeln!(
                             out,
                             "  public var {}: {} = {}",
-                            lower_camel(field),
+                            swift_identifier(&lower_camel(field)),
                             Self::swift_type(shape),
                             self.default(shape, 0)?
                         )
@@ -199,7 +104,7 @@ impl RustTypes {
                     writeln!(out, "nonisolated public enum {name}: String, Sendable, RexEnum {{").unwrap();
                     for case in cases {
                         out.push_str(&swift_doc(self.doc(&format!("{name}::{case}")), "  "));
-                        writeln!(out, "  case {}", lower_camel_ident(case)).unwrap();
+                        writeln!(out, "  case {}", swift_identifier(&lower_camel_ident(case))).unwrap();
                     }
                     writeln!(out, "}}").unwrap();
                 }
@@ -207,7 +112,7 @@ impl RustTypes {
                     out.push_str(&swift_doc(self.doc(name), ""));
                     writeln!(out, "@RexUnion\nnonisolated public enum {name} {{").unwrap();
                     for case in cases {
-                        let swift_case = lower_camel_ident(&case.name);
+                        let swift_case = swift_identifier(&lower_camel_ident(&case.name));
                         out.push_str(&swift_doc(self.union_case_doc(name, case).as_deref(), "  "));
                         match case.style {
                             CaseStyle::Unit => writeln!(out, "  case {swift_case}").unwrap(),
@@ -219,7 +124,11 @@ impl RustTypes {
                                     .values
                                     .iter()
                                     .map(|(field, shape)| {
-                                        format!("{}: {}", lower_camel(field), Self::swift_type(shape))
+                                        format!(
+                                            "{}: {}",
+                                            swift_identifier(&lower_camel(field)),
+                                            Self::swift_type(shape)
+                                        )
                                     })
                                     .collect();
                                 writeln!(out, "  case {swift_case}({})", values.join(", ")).unwrap()
@@ -282,10 +191,10 @@ impl RustTypes {
             Shape::Dictionary(_) => "[:]".into(),
             Shape::Named(name) => match self.find(name) {
                 Some(RustType::Record { .. }) => format!("{name}()"),
-                Some(RustType::Enum { cases, .. }) => format!(".{}", lower_camel_ident(&cases[0])),
+                Some(RustType::Enum { cases, .. }) => format!(".{}", swift_identifier(&lower_camel_ident(&cases[0]))),
                 Some(RustType::Union { cases, .. }) => {
                     let case = &cases[0];
-                    let swift_case = lower_camel_ident(&case.name);
+                    let swift_case = swift_identifier(&lower_camel_ident(&case.name));
                     match case.style {
                         CaseStyle::Unit => format!(".{swift_case}"),
                         CaseStyle::Tuple => format!(".{swift_case}({})", self.default(&case.values[0].1, depth + 1)?),
@@ -294,7 +203,11 @@ impl RustTypes {
                                 .values
                                 .iter()
                                 .map(|(field, shape)| {
-                                    Ok(format!("{}: {}", lower_camel(field), self.default(shape, depth + 1)?))
+                                    Ok(format!(
+                                        "{}: {}",
+                                        swift_identifier(&lower_camel(field)),
+                                        self.default(shape, depth + 1)?
+                                    ))
                                 })
                                 .collect::<Result<Vec<_>, String>>()?;
                             format!(".{swift_case}({})", values.join(", "))
@@ -309,7 +222,6 @@ impl RustTypes {
     /// [`RustTypes::kotlin`] of the types placed in `package` ([`RustTypes::place`]), where the unplaced ones go to
     /// `default`.
     pub fn kotlin_in(&self, package: &str, default: &str) -> Result<String, String> {
-        self.check_kotlin_names()?;
         let mut body = String::new();
         let (mut record, mut enumerable, mut union, mut tag, mut rex_union) = (false, false, false, false, false);
         for ty in self.types.iter().filter(|t| self.writes_in(t, package, default)) {
@@ -371,8 +283,12 @@ impl RustTypes {
                                     (case, value) => case.map(str::to_string).or(value),
                                 };
                                 body.push_str(&kdoc(doc.as_deref(), "  "));
-                                writeln!(body, "  @JvmInline\n  value class {variant}(val {value}: {ty}) : {name}\n")
-                                    .unwrap();
+                                writeln!(
+                                    body,
+                                    "  @JvmInline\n  value class {variant}(val {}: {ty}) : {name}\n",
+                                    kotlin_identifier(&value)
+                                )
+                                .unwrap();
                             }
                             values => {
                                 record = true;
@@ -423,7 +339,7 @@ impl RustTypes {
                 let owner = self.elsewhere[index]
                     .as_deref()
                     .or_else(|| Some(self.placed.get(name.as_str()).map_or(default, String::as_str)));
-                if let Some(owner) = owner.filter(|owner| *owner != package) {
+                if let Some(owner) = owner.filter(|owner| !owner.is_empty() && *owner != package) {
                     used.insert(format!("{owner}.{name}"));
                 }
             }
@@ -447,7 +363,7 @@ impl RustTypes {
             };
             out.push_str(&kdoc(doc.as_deref(), "  "));
             let ty = self.kotlin_type(shape).map_err(|e| format!("{field}: {e}"))?;
-            writeln!(out, "  val {}: {ty},", lower_camel(field)).unwrap();
+            writeln!(out, "  val {}: {ty},", kotlin_identifier(&lower_camel(field))).unwrap();
         }
         Ok(out)
     }
@@ -570,68 +486,15 @@ impl RustTypes {
         }
         None
     }
-
-    /// Kotlin names that would need backticks: rename them in Rust.
-    fn check_kotlin_names(&self) -> Result<(), String> {
-        let check = |what: String, kotlin: String| {
-            if KOTLIN_KEYWORDS.contains(&kotlin.as_str()) {
-                Err(format!("{what} is `{kotlin}` in Kotlin, a keyword: rename it"))
-            } else {
-                Ok(())
-            }
-        };
-        for ty in &self.types {
-            match ty {
-                RustType::Record { name, fields } => {
-                    for (field, _) in fields {
-                        check(format!("{name}.{field}"), lower_camel(field))?;
-                    }
-                }
-                RustType::Enum { .. } => {}
-                RustType::Union { name, cases } => {
-                    for case in cases.iter().filter(|c| c.style == CaseStyle::Named) {
-                        for (field, _) in &case.values {
-                            check(format!("{name}::{}.{field}", case.name), lower_camel(field))?;
-                        }
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
 }
 
-/// Kotlin's hard keywords, which a property can't be named without backticks.
-const KOTLIN_KEYWORDS: &[&str] = &[
-    "as",
-    "break",
-    "class",
-    "continue",
-    "do",
-    "else",
-    "false",
-    "for",
-    "fun",
-    "if",
-    "in",
-    "interface",
-    "is",
-    "null",
-    "object",
-    "package",
-    "return",
-    "super",
-    "this",
-    "throw",
-    "true",
-    "try",
-    "typealias",
-    "typeof",
-    "val",
-    "var",
-    "when",
-    "while",
-];
+fn kotlin_identifier(name: &str) -> String {
+    if rex_decl::names::KOTLIN_KEYWORDS.contains(&name) {
+        format!("`{name}`")
+    } else {
+        name.to_string()
+    }
+}
 
 /// A Rust variant (`OpenConnection`) as a Kotlin enum entry (`OPEN_CONNECTION`).
 fn screaming_snake(name: &str) -> String {
@@ -676,6 +539,14 @@ pub(crate) fn lower_camel(name: &str) -> String {
         }
     }
     out
+}
+
+fn swift_identifier(name: &str) -> String {
+    if rex_decl::names::SWIFT_KEYWORDS.contains(&name) {
+        format!("`{name}`")
+    } else {
+        name.to_string()
+    }
 }
 
 /// A Rust variant (`OnBattery`) as a Swift case (`onBattery`).

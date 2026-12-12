@@ -17,7 +17,7 @@ pub struct Crate<'a> {
     /// The Kotlin package this crate writes its types in.
     pub kotlin_types_package: &'a str,
     /// Types of Rex crates this one depends on, with the Kotlin package each writes them in.
-    pub dependencies: &'a [(&'a Declarations, &'a str)],
+    pub dependencies: &'a [(&'a Declarations, &'a BTreeMap<String, String>)],
     /// The Kotlin package of each of this crate's types and callbacks that is not in `kotlin_types_package`.
     pub placed: &'a BTreeMap<String, String>,
 }
@@ -35,7 +35,9 @@ impl Crate<'_> {
         if self.declarations.find(name).is_some() {
             return Some(self.kotlin_types_package);
         }
-        self.dependencies.iter().find(|(d, _)| d.find(name).is_some()).map(|(_, p)| *p)
+        self.dependencies
+            .iter()
+            .find_map(|(_, packages)| packages.get(name).map(String::as_str).filter(|package| !package.is_empty()))
     }
 
     pub fn header(&self, module: &ModuleDecl) -> String {

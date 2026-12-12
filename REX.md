@@ -371,7 +371,12 @@ Every type that crosses implements `rex::Wire`, either built in or by a derive. 
 - **One flat namespace per crate.** Kotlin, Swift and TypeScript have no Rust module paths, so two declared types
   with one name in a crate are an error naming both (`REX0301`).
 - **Types another crate owns.** A declaration may use a type from a dependency that is itself a Rex crate. The
-  owning crate generates the type's Kotlin and Swift once; the using crate imports it. Nothing is generated twice.
+  owning crate generates the type's Kotlin and Swift once. Types in different crates may share a name when their
+  output namespaces are distinct. Rex checks the actual Kotlin packages and the known Swift namespaces: a shared
+  output directory or subdirectories within one `Sources/<target>` directory. A collision names both declarations
+  and the destination (`REX0301`). Union cases with fields are nested in their union and do not occupy a top-level
+  name. A direct Rust `use` can identify which dependency owns a reference when several declare that name. Each
+  crate's generated TypeScript and manifest use a single spelling for each type they carry.
 - **JavaScript's rules are checked, not commented on.** A union JavaScript cannot tell the cases of apart (a case
   whose single value is optional, two cases JavaScript can't distinguish, a case holding another union) is generated
   as `@RexUnion`. Every member and event whose signature reaches such a union must be `#[rex(rust_only)]`;
@@ -411,7 +416,9 @@ async fn transform(&self, text: &str, with: &rex::AsyncClosure<(String,), String
 ### 5.6 Buffers and platform objects
 
 - `rex::RexBuffer` crosses by reference as it does today. Layouts are already declared in Rust (`rex-buffer`), with
-  generated Kotlin and Swift views; they move into `generated/` with the rest (section 7).
+  generated Kotlin and Swift views; they move into `generated/` with the rest (section 7). An Android-facing
+  signature uses a non-optional `rex::RexBuffer` because its JNI slot carries ownership of one buffer. Pass or
+  return an empty buffer to represent absence (`REX0209`).
 - `rex::SharedRef` is the one type for a platform object. Rex still knows nothing about what the object is, so the
   declaration names the class each platform sees:
 
@@ -491,8 +498,9 @@ pub trait Media {
 - **Overloads, generics, variadics.** One name, one signature.
 - **Views.** A view's props and functions stay JavaScript-only in the implementing class (PLAN.md, "Views under
   `@RexModule`").
-- **Conditional declarations.** A declaration under `#[cfg]` is an error (`REX0105`): platform targeting is
-  `#[rex(android)]` and `#[rex(apple)]`, which the generator can see.
+- **Conditional declarations.** Rex reports `REX0105` if `#[cfg]` or `#[cfg_attr]` can change a Rex declaration,
+  its attributes, fields, or cases. This includes a Rex derive or module attribute inside `#[cfg_attr]`. The
+  generator does not select Cargo features. Use `#[rex(android)]` and `#[rex(apple)]` to target individual members.
 
 ## 6. What Rex generates
 
@@ -594,7 +602,8 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   members or types reach: TypeScript's types are structural, so the copy is the same type as the owning crate's, and
   no file imports across crates. A record is an object type of its camel-cased fields; an enum the union of its
   camel-cased case names; a union the union of its cases as JavaScript passes them (a case with no value is its
-  camel-cased name, a case of one value is that value, a case of several an object of them).
+  camel-cased name, a case of one value is that value, a case of several an object of them). Dictionaries inside a
+  union case use a TypeScript index signature, which allows a value to refer back to the union.
 - `rust_only` modules, members and events are left out, and so is a union JavaScript cannot tell the cases of apart
   (section 5.4) and every type that reaches one: only Rust passes them. `i64` is `number` (Expo passes a `Long` as a
   double; values past 2^53 lose precision, which the TSDoc of such a member or field says); `u64` is `bigint`.
@@ -679,7 +688,10 @@ rex-codegen explain  REX0210                                             print a
   model, the checks and the canonical text). A declaration cannot mean one thing to `rustc` and another to the
   generator.
 - **Types from other crates** are resolved through the crate's path dependencies that are Rex crates, by reading
-  their declarations the same way. A path dependency with no library, or a proc-macro crate, holds none and is skipped.
+  their declarations the same way. Each referenced type must have a Rex declaration in its crate or an eligible path
+  dependency. The check follows member parameters and results, closure signatures, and every record field and union
+  payload, including nested collections. A path dependency with no library, or a proc-macro crate, holds none and is
+  skipped.
 - **Declarations must be written out.** A declaration produced by another macro is invisible to the generator. The
   macros detect this case when they can and report `REX0106`: a proc macro's output carries its call's span, so a
   declaration whose name or `trait`/`struct`/`enum` keyword does not read as itself in the source came from one. A
@@ -730,7 +742,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0102` | macro | a member's shape: `&self`, no body, no generics, not `unsafe`, `const` or variadic |
 | `REX0103` | macro | an attribute Rex does not know, or one in the wrong place |
 | `REX0104` | macro | an event's shape: no receiver, at most one payload, no result, not a property or `async` |
-| `REX0105` | macro | a declaration under `#[cfg]` |
+| `REX0105` | macro, generator | a conditional declaration or attribute |
 | `REX0106` | macro | a declaration another macro produced, which the generator cannot see |
 | `REX0107` | macro | more parameters than a platform call takes, for a member or a closure |
 | `REX0108` | macro | a property's shape: no parameters, not `async`, returns its value; a settable one is `#[rex(get, set)]` |
@@ -742,10 +754,10 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0205` | macro | `rex::Url` or `rex::Date` on a module with a Kotlin implementation |
 | `REX0206` | macro | a closure outside a member's parameter |
 | `REX0207` | macro | a map whose keys are not strings |
-| `REX0209` | macro | an optional `rex::RexBuffer` on a module with a Kotlin implementation |
+| `REX0209` | macro | a nullable `rex::RexBuffer` on Android, where the JNI slot carries ownership of a non-null buffer. Pass or return an empty buffer for absence |
 | `REX0210` | generator | a member JavaScript calls reaches a union JavaScript cannot tell the cases of apart |
 | `REX0220` | macro | a `rex::SharedRef` inside another type, or in an async closure |
-| `REX0301` | generator | two types of one name in a crate and its Rex dependencies |
+| `REX0301` | generator | a shared output name, or a type reference with more than one candidate crate |
 | `REX0302` | macro | two members that would share a generated name |
 | `REX0303` | macro, generator | a reserved name or a hard keyword of an implementing language |
 | `REX0401` | generator | a type or closure Kotlin modules of several packages use, with `kotlin-package` unset |
@@ -761,6 +773,8 @@ Names are checked at the declaration too: the reserved names of the generated AP
 JavaScript name, the event-emitter names a module object has on Bun and Node (`ERR_REX_RESERVED_NAME` today), and
 the hard keywords of each language the module is implemented in (`REX0303`), for which the fix is `#[rex(name = "…")]`.
 Modifier and contextual keywords (`open`, `data`, `value`, `override`, `final`, `get`, `set`, …) are legal names.
+Generated record and union fields use backticks where Kotlin or Swift needs them. A keyword in another language
+does not affect those declarations.
 
 ## 9. Implementations
 

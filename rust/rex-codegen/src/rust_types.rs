@@ -293,6 +293,25 @@ impl RustTypes {
         manifest
     }
 
+    /// The declarations as the compiler plugin's Android manifest names them, for the Kotlin it generates from them
+    /// ([`crate::kotlin_binding`]): [`RustTypes::manifest_on`] Android, with Kotlin's union tags: a case without a value
+    /// by its `@Tag` (`room`), a case with values by its class, the Rust variant (`Window`).
+    pub fn kotlin_manifest(&self) -> Manifest {
+        let mut manifest = self.manifest_on(Platform::Android);
+        let unions = self.types.iter().filter_map(|t| match t {
+            RustType::Union { cases, .. } => Some(cases),
+            _ => None,
+        });
+        for (union, cases) in manifest.unions.iter_mut().zip(unions) {
+            for ((member, _), case) in union.members.iter_mut().zip(cases) {
+                if !case.values.is_empty() {
+                    *member = case.name.clone();
+                }
+            }
+        }
+        manifest
+    }
+
     /// The manifest type of a field shape.
     pub(crate) fn ty(&self, shape: &Shape) -> Ty {
         match shape {

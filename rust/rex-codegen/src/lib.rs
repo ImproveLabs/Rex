@@ -16,6 +16,7 @@
 //! - Scalars and enums go by value; strings as `&str`, lists as `&[T]`, everything else by reference.
 //! - Closure parameters are `&rex::Closure<(A, B), R>` or `&rex::AsyncClosure<(A, B), R>`.
 
+pub mod kotlin_binding;
 pub mod model;
 
 mod rust_types;

@@ -258,7 +258,7 @@ impl<'a> Generator<'a> {
                 .records
                 .get(name)
                 .is_some_and(|(record, _)| record.fields.iter().all(|f| f.optional_on_wire || self.has_default(&f.ty))),
-            Ty::Enum(_) | Ty::Union(_) | Ty::Buffer | Ty::Activity | Ty::Function { .. } => false,
+            Ty::Enum(_) | Ty::Union(_) | Ty::Buffer | Ty::SharedRef(_) | Ty::Activity | Ty::Function { .. } => false,
             _ => true,
         }
     }
@@ -836,6 +836,7 @@ fn android_call(
             'B' => format!(".bytes({name})"),
             'N' | 'G' | 'R' | 'U' | 'O' => format!(".array({name})"),
             'X' => format!(".buffer({name})"),
+            'P' => format!(".shared_ref({name})"),
             other => return Err(format!("no Rust argument for the shape code {other}")),
         });
     }
@@ -855,6 +856,10 @@ fn android_call(
         'b' => format!("return {call}.invoke()?.decode();"),
         'B' => format!("return {call}.invoke()?.byte_array();"),
         'X' => format!("return {call}.invoke()?.buffer();"),
+        'P' if matches!(returns, Ty::Optional(_)) => {
+            format!("return {call}.invoke().map(|outcome| outcome.opt_shared_ref());")
+        }
+        'P' => format!("return {call}.invoke()?.shared_ref();"),
         other => return Err(format!("no Rust result for the shape code {other}")),
     })
 }
@@ -885,6 +890,7 @@ pub fn owned(ty: &Ty) -> Result<String, String> {
         Ty::Map(inner) => format!("std::collections::HashMap<String, {}>", owned(inner)?),
         Ty::Record(name) | Ty::Enum(name) | Ty::Union(name) => rust_type_name(name),
         Ty::Buffer => "rex::RexBuffer".into(),
+        Ty::SharedRef(_) => "rex::SharedRef".into(),
         Ty::Activity => "rex::android::ActivityId".into(),
         Ty::Function { .. } => return Err("a closure is a parameter only, not a value".into()),
     })
@@ -948,6 +954,8 @@ fn write_canonical(out: &mut String, ty: &Ty, manifest: &Manifest, open: &mut Ve
         Ty::Date => out.push_str("date"),
         Ty::Unit => out.push_str("()"),
         Ty::Buffer => out.push_str("buffer"),
+        // The carried class is each platform's own (a Surface, a CAMetalLayer): only that it is an object is shared.
+        Ty::SharedRef(_) => out.push_str("ref"),
         Ty::Activity => out.push_str("activity"),
         Ty::Optional(inner) => {
             write_canonical(out, inner, manifest, open);

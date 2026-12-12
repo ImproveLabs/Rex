@@ -10,8 +10,10 @@
 
 pub mod buffer;
 mod closures;
+mod shared_ref;
 pub use buffer::RexBuffer;
 pub use closures::{set_spawner, AsyncClosure, Closure, Task, REX_DROPPED};
+pub use shared_ref::SharedRef;
 
 use crate::codec::{decode_all, Decode, Reader, Writer};
 use crate::{Error, ErrorKind, Result};

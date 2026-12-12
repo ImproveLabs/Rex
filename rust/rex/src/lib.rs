@@ -34,12 +34,12 @@ pub use rex_buffer;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub mod apple;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
-pub use apple::{AsyncCall, AsyncClosure, Closure, RexBuffer, Subscription};
+pub use apple::{AsyncCall, AsyncClosure, Closure, RexBuffer, SharedRef, Subscription};
 
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 pub mod android;
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
-pub use android::{AsyncCall, AsyncClosure, Closure, RexBuffer, Subscription};
+pub use android::{AsyncCall, AsyncClosure, Closure, RexBuffer, SharedRef, Subscription};
 
 /// What a generated `Module::get()` returns: on Apple the module itself, bound once for the process (`&'static`); on
 /// Android the module bound to the current host, which a host change replaces (`Arc`). Both dereference to the

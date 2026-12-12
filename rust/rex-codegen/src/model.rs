@@ -71,6 +71,8 @@ pub enum Ty {
     Union(String),
     /// A Rex buffer: memory both sides share.
     Buffer,
+    /// A platform object: Kotlin's `SharedRef<T>`, Swift's `SharedRef<PointerType>`, by the carried class's name.
+    SharedRef(String),
     /// Android's `dev.improve.rex.ActivityId`.
     Activity,
     /// A closure parameter.
@@ -390,6 +392,7 @@ impl Reader {
             }
             "dictionary" => Ty::Map(Box::new(inner(&raw.value, "value")?)),
             "buffer" => Ty::Buffer,
+            "sharedRef" => Ty::SharedRef(raw.name.clone().ok_or("a 'sharedRef' type without a name")?),
             "ref" => {
                 let name = raw.name.clone().ok_or("a 'ref' type without a name")?;
                 if self.runtime_records.contains(&name) || name == "ActivityId" && self.platform == Platform::Android {

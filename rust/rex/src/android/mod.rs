@@ -7,6 +7,7 @@
 
 pub mod buffer;
 pub mod closure;
+mod shared_ref;
 pub mod sys;
 
 use std::cell::Cell;
@@ -22,6 +23,7 @@ use crate::codec::{Decode, Encode, Reader, Writer};
 use crate::{Error, Result};
 pub use buffer::RexBuffer;
 pub use closure::{pending_async_calls, AsyncClosure, Closure, ClosureArg};
+pub use shared_ref::{SharedRef, SharedRefArg};
 use sys::{rex_api, rex_bytes, rex_error, rex_function, rex_jvalue, rex_module, rex_result};
 
 thread_local! {
@@ -81,6 +83,18 @@ pub fn check_abi(version: u32, size: u32) -> Result<()> {
 
 /// librex-core's table, once found: from the first [`Host::from_raw`], or from the library itself ([`api`]).
 static API: OnceLock<&'static rex_api> = OnceLock::new();
+
+/// The calling thread's `JNIEnv*`, for JNI and NDK functions that take one (`ANativeWindow_fromSurface` with
+/// [`SharedRef::as_raw`]). Asked of the VM each time, never remembered; a thread the VM does not know is attached
+/// (as a daemon) first, as a Rex call would.
+pub fn env() -> Result<*mut c_void> {
+    let api = api()?;
+    let env = unsafe { (api.current_env)() };
+    if env.is_null() {
+        return Err(Error::new("ERR_REX_NO_ENV", "this thread could not be attached to the Java VM"));
+    }
+    Ok(env)
+}
 
 /// librex-core's table, found without Kotlin's help: `rex_android_api`, an exported symbol of librex-core, which
 /// the Kotlin runtime has loaded by the time a host exists. For Rust that is loaded by the app's own native library
@@ -253,7 +267,10 @@ impl Module {
         let api = self.inner.api;
         let name = cstring(name);
         // A RexBuffer result (`...)X#...`) carries a global reference that an unread Outcome must release.
-        let buffer_result = signature.split('#').next().is_some_and(|shape| shape.ends_with(")X"));
+        let shape = signature.split('#').next().unwrap_or_default();
+        let buffer_result = shape.ends_with(")X");
+        // A platform-object result (`...)P#...`) is a global reference that an unread Outcome must delete.
+        let ref_result = shape.ends_with(")P");
         let signature = cstring(signature);
         let bind = match kind {
             Kind::Function => api.function_bind,
@@ -265,7 +282,7 @@ impl Module {
         if raw.is_null() {
             return Err(unsafe { Error::take(api, error) });
         }
-        Ok(Function { api, raw, buffer_result, _module: self.inner.clone() })
+        Ok(Function { api, raw, buffer_result, ref_result, _module: self.inner.clone() })
     }
 
     pub fn function(&self, name: &str, signature: &str) -> Result<Function> {
@@ -326,6 +343,7 @@ pub struct Function {
     api: &'static rex_api,
     raw: *const rex_function,
     buffer_result: bool,
+    ref_result: bool,
     _module: Arc<ModuleInner>,
 }
 
@@ -422,6 +440,13 @@ impl<'f> Call<'f> {
         self.slot(rex_jvalue { l: buffer.as_raw() })
     }
 
+    /// A platform-object argument (shape code `P`): a [`SharedRef`], or an `Option<&SharedRef>` for a nullable
+    /// parameter. Kotlin receives a `RexSharedRef` carrying the same object. `value` must outlive the call.
+    #[inline]
+    pub fn shared_ref(self, value: impl SharedRefArg) -> Self {
+        self.slot(rex_jvalue { l: value.raw_object() })
+    }
+
     /// A buffered argument, encoded now on this thread's buffer.
     #[inline]
     pub fn arg<T: Encode + ?Sized>(mut self, value: &T) -> Self {
@@ -488,7 +513,8 @@ impl<'f> Call<'f> {
             next
         });
         let owns_buffer = self.function.buffer_result && result.is_null == 0;
-        Ok(Outcome { result, generation, api, owns_buffer })
+        let owns_ref = self.function.ref_result && result.is_null == 0;
+        Ok(Outcome { result, generation, api, owns_buffer, owns_ref })
     }
 
     /// Starts an async (`suspend`) member now. Dropping the returned future cancels the Kotlin coroutine; a call that
@@ -549,10 +575,16 @@ pub struct Outcome {
     /// Whether the result is a RexBuffer reference not yet adopted by `buffer()`: dropping the Outcome
     /// then releases it, so an unread buffer result never leaks.
     owns_buffer: bool,
+    /// Whether the result is a platform object's global reference not yet adopted by `shared_ref()`: dropping the
+    /// Outcome then deletes it.
+    owns_ref: bool,
 }
 
 impl Drop for Outcome {
     fn drop(&mut self) {
+        if self.owns_ref {
+            unsafe { (self.api.ref_delete)(self.result.value.l) }
+        }
         if self.owns_buffer {
             let raw = sys::rex_buffer_ref {
                 r#ref: unsafe { self.result.value.l },
@@ -622,6 +654,17 @@ impl Outcome {
             return Err(Error::new("ERR_REX_NULL", "a non-null ByteArray result was null"));
         }
         Ok(self.bytes()?.to_vec())
+    }
+
+    /// A `SharedRef<T>?` returned in its JNI slot (shape code `P`): the object it carries.
+    pub fn opt_shared_ref(mut self) -> Option<SharedRef> {
+        let owned = std::mem::replace(&mut self.owns_ref, false);
+        (owned && self.result.is_null == 0).then(|| SharedRef::adopt(self.api, unsafe { self.result.value.l }))
+    }
+
+    /// A `SharedRef<T>` returned in its JNI slot (shape code `P`): the object it carries.
+    pub fn shared_ref(self) -> Result<SharedRef> {
+        self.opt_shared_ref().ok_or_else(|| Error::new("ERR_REX_NULL", "a non-null SharedRef result was null"))
     }
 
     /// A `RexBuffer` returned in its JNI slot (shape code `X`): an owning handle on the same memory.

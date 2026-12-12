@@ -127,6 +127,10 @@ pub struct rex_api {
     pub activity_subscribe:
         unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(*mut c_void, i32, i32), rex_drop_fn) -> i64,
     pub activity_unsubscribe: unsafe extern "C" fn(i64),
+    /// Platform objects (rex_android.h): a new global reference to a local or global one (deleting the local one when
+    /// asked), and deleting a global reference.
+    pub ref_new: unsafe extern "C" fn(*mut c_void, i32) -> *mut c_void,
+    pub ref_delete: unsafe extern "C" fn(*mut c_void),
 }
 
 // The versioning rule in rex_android.h: every entry keeps its index; new ones are appended.
@@ -165,8 +169,10 @@ const _: () = {
     pin!(current_host, 23);
     pin!(activity_subscribe, 24);
     pin!(activity_unsubscribe, 25);
+    pin!(ref_new, 26);
+    pin!(ref_delete, 27);
     assert!(
-        std::mem::size_of::<rex_api>() == 8 + 26 * std::mem::size_of::<usize>(),
+        std::mem::size_of::<rex_api>() == 8 + 28 * std::mem::size_of::<usize>(),
         "rex_api grew: pin the new entries"
     );
 };

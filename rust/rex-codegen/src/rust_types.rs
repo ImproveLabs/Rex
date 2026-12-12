@@ -406,8 +406,10 @@ impl RustTypes {
             out.push('\n');
             match ty {
                 RustType::Record { name, fields } => {
+                    out.push_str(&swift_doc(self.doc(name), ""));
                     writeln!(out, "@RexRecord\nnonisolated public struct {name} {{").unwrap();
                     for (field, shape) in fields {
+                        out.push_str(&swift_doc(self.doc(&format!("{name}.{field}")), "  "));
                         writeln!(
                             out,
                             "  public var {}: {} = {}",
@@ -420,16 +422,20 @@ impl RustTypes {
                     writeln!(out, "}}").unwrap();
                 }
                 RustType::Enum { name, cases } => {
+                    out.push_str(&swift_doc(self.doc(name), ""));
                     writeln!(out, "nonisolated public enum {name}: String, Sendable, RexEnum {{").unwrap();
                     for case in cases {
+                        out.push_str(&swift_doc(self.doc(&format!("{name}::{case}")), "  "));
                         writeln!(out, "  case {}", lower_camel_ident(case)).unwrap();
                     }
                     writeln!(out, "}}").unwrap();
                 }
                 RustType::Union { name, cases } => {
+                    out.push_str(&swift_doc(self.doc(name), ""));
                     writeln!(out, "@RexUnion\nnonisolated public enum {name} {{").unwrap();
                     for case in cases {
                         let swift_case = lower_camel_ident(&case.name);
+                        out.push_str(&swift_doc(self.union_case_doc(name, case).as_deref(), "  "));
                         match case.style {
                             CaseStyle::Unit => writeln!(out, "  case {swift_case}").unwrap(),
                             CaseStyle::Tuple => {
@@ -450,6 +456,22 @@ impl RustTypes {
             }
         }
         Ok(out)
+    }
+
+    /// A union case's doc comment for Swift: the case's, then a `- name: doc` line per documented value (`value` for a
+    /// tuple case's one value), which Swift shows as the associated value's.
+    fn union_case_doc(&self, union: &str, case: &UnionCase) -> Option<String> {
+        let mut doc = self.doc(&format!("{union}::{}", case.name)).map(str::to_string);
+        for (field, _) in &case.values {
+            let Some(value_doc) = self.doc(&format!("{union}::{}.{field}", case.name)) else { continue };
+            let label = if case.style == CaseStyle::Tuple { "value".to_string() } else { lower_camel(field) };
+            let line = format!("- {label}: {}", value_doc.replace('\n', " "));
+            doc = Some(match doc {
+                Some(doc) => format!("{doc}\n\n{line}"),
+                None => line,
+            });
+        }
+        doc
     }
 
     fn swift_type(&self, shape: &Shape) -> String {
@@ -1122,6 +1144,14 @@ fn doc_text(attrs: &[syn::Attribute]) -> Option<String> {
         .collect();
     let text = lines.join("\n").trim_matches('\n').to_string();
     (!text.is_empty()).then_some(text)
+}
+
+/// A Swift doc comment (`///`) of `doc` at `indent`, ending in a newline; nothing without one.
+fn swift_doc(doc: Option<&str>, indent: &str) -> String {
+    let Some(doc) = doc else { return String::new() };
+    doc.lines()
+        .map(|line| if line.is_empty() { format!("{indent}///\n") } else { format!("{indent}/// {line}\n") })
+        .collect()
 }
 
 /// A KDoc comment of `doc` at `indent`, ending in a newline; nothing without one.

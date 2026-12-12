@@ -5,6 +5,7 @@ import RexCore
 import RexNodeAPI
 #endif
 
+/// A record: scalars, a string, an enum, a list, an optional record and bytes.
 @RexRecord
 nonisolated public struct Item {
   public var id: Int = 0
@@ -22,12 +23,14 @@ nonisolated public struct Location {
   public var shelf: Int32 = 0
 }
 
+/// An enum: crosses by its Swift case name (`needsRepair`).
 nonisolated public enum Condition: String, Sendable, RexEnum {
   case new
   case used
   case needsRepair
 }
 
+/// A union of every kind of variant: one value, one named value, two named values (the record `Moved`), and none.
 @RexUnion
 nonisolated public enum Change {
   case added(Item)
@@ -36,6 +39,7 @@ nonisolated public enum Change {
   case cleared
 }
 
+/// Nested types: a list of records, a dictionary of lists, an optional union.
 @RexRecord
 nonisolated public struct Stock {
   public var items: [Item] = []

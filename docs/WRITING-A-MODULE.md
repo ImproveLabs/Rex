@@ -702,8 +702,8 @@ rex_codegen::sync_with(&[&manifest], &out, check, &rex_codegen::Declared { path:
   fields, two carrying an `i32`, a `String` before a tag) is a `@RexUnion` instead, with a comment saying why: the
   members and events that use it must then be `@RustOnly` (section 4). Compile the module, then generate its
   bindings with `--rust-types`: the check above runs against the Kotlin manifest too. Doc comments (`///`) on the
-  declarations, their fields and their cases become KDoc on the Kotlin (a single value's doc as `@property`). The Swift
-  generator does not carry them yet.
+  declarations, their fields and their cases become KDoc on the Kotlin (a single value's doc as `@property`) and `///`
+  comments on the Swift (a union case's values as `- name: doc` lines under the case's).
 
 What is generated, per module:
 

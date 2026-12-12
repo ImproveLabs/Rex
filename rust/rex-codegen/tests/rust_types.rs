@@ -149,3 +149,48 @@ fn a_name_two_files_declare_is_an_error_naming_both() {
     );
     assert_eq!(error(&[file("a.rs", "crate::a", "pub struct A {")]).split(':').next(), Some("a.rs"));
 }
+
+#[test]
+fn rust_doc_comments_become_swift_doc_comments() {
+    let source = r#"
+/// Where a window is.
+///
+/// Rust and Swift both read it.
+pub struct Spot {
+    /// Metres from the floor.
+    pub height: f64,
+    pub label: String,
+}
+
+/// How fast.
+pub enum Speed {
+    /// Faster.
+    Fast,
+    Slow,
+}
+
+/// What changed.
+pub enum Change {
+    /// Opened, with its id.
+    Opened {
+        /// The window's id.
+        id: i32,
+        title: String,
+    },
+    /// Moved.
+    Moved(
+        /// Where to.
+        Spot,
+    ),
+    Gone,
+}
+"#;
+    let swift = RustTypes::parse(source).unwrap().swift().unwrap();
+    for expected in [
+        "/// Where a window is.\n///\n/// Rust and Swift both read it.\n@RexRecord\nnonisolated public struct Spot {\n  /// Metres from the floor.\n  public var height: Double = 0\n  public var label: String = \"\"\n}\n",
+        "/// How fast.\nnonisolated public enum Speed: String, Sendable, RexEnum {\n  /// Faster.\n  case fast\n  case slow\n}\n",
+        "/// What changed.\n@RexUnion\nnonisolated public enum Change {\n  /// Opened, with its id.\n  ///\n  /// - id: The window's id.\n  case opened(id: Int32, title: String)\n  /// Moved.\n  ///\n  /// - value: Where to.\n  case moved(Spot)\n  case gone\n}\n",
+    ] {
+        assert!(swift.contains(expected), "missing:\n{expected}\n---\n{swift}");
+    }
+}

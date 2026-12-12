@@ -344,6 +344,16 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
 ```
 
 - The closure runs inline on the thread that calls it. Re-entering the module from inside it works.
+- **Re-entrancy.** A closure may call back into the module, and that member may call the same closure again on the
+  same thread, any number of levels deep: Kotlin calls a key handler on the main thread, the handler calls a `@Rex`
+  member, the member calls the handler again, and every level returns its own value. Rex holds no lock across a
+  closure call and no closure is borrowed while it runs, for lambdas and primitive `fun interface`s alike, on
+  Android, Apple and under mocks. What you may not do is hold a lock of your own across the call: a module (or a
+  mock) that calls a stored handler while holding the mutex that guards it deadlocks when the handler re-enters a
+  member that takes it. Copy the handler out, release the lock, then call. In Rust,
+  `slot.lock().unwrap().clone().unwrap().call(..)` keeps the guard alive to the end of the statement: take the handler
+  in a `let` of its own first. Tests: `ReentrancyTest` (JVM and ART), `MainThreadReentrancyTest` (the device's main
+  thread), `rex-android-mocks/tests/reentrancy.rs`.
 - Dropping the Rust `Closure` revokes it: a later call fails with `ERR_REX_CLOSURE_DROPPED` and never crashes. A
   panic becomes `ERR_REX_PANIC`.
 - On Android, `Closure::new` uses the current host (`new_in(&host, …)` takes one explicitly), and `detach()` hands

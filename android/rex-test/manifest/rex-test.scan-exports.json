@@ -1854,6 +1854,29 @@
             }
           },
           {
+            "name": "pressPrimitive",
+            "jsName": "pressPrimitive",
+            "async": false,
+            "parameters": [
+              {
+                "name": "code",
+                "type": {
+                  "kind": "primitive",
+                  "name": "Int"
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "name": "Int"
+            },
+            "rex": {
+              "shape": "(I)I",
+              "signature": "(Int)->Int",
+              "fingerprint": "82ba1d112ad22fb8"
+            }
+          },
+          {
             "name": "primitives",
             "jsName": "primitives",
             "async": false,

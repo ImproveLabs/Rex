@@ -1331,6 +1331,7 @@ rex::kotlin_native! {
         f_forget_key_handler: rex::android::Function,
         f_on_int: rex::android::Function,
         f_on_primitive: rex::android::Function,
+        f_press_primitive: rex::android::Function,
         f_primitives: rex::android::Function,
         f_twice: rex::android::Function,
         f_map_points: rex::android::Function,
@@ -1401,6 +1402,7 @@ rex::kotlin_native! {
             (rex::android::Kind::Function, "forgetKeyHandler", "()V#c107dd62c1a8612a"),
             (rex::android::Kind::Function, "onInt", "(f)V#d69c0c7bcbe9d33e"),
             (rex::android::Kind::Function, "onPrimitive", "(f)V#d69c0c7bcbe9d33e"),
+            (rex::android::Kind::Function, "pressPrimitive", "(I)I#82ba1d112ad22fb8"),
             (rex::android::Kind::Function, "primitives", "(fffff)S#35c4694f4bca7ffe"),
             (rex::android::Kind::Function, "twice", "(fI)I#96d599fe4f282570"),
             (rex::android::Kind::Function, "mapPoints", "(bf)b#7e076367210fae06"),
@@ -1490,6 +1492,7 @@ rex::kotlin_native! {
                     f_forget_key_handler: module.bind(rex::android::Kind::Function, "forgetKeyHandler", "()V#c107dd62c1a8612a")?,
                     f_on_int: module.bind(rex::android::Kind::Function, "onInt", "(f)V#d69c0c7bcbe9d33e")?,
                     f_on_primitive: module.bind(rex::android::Kind::Function, "onPrimitive", "(f)V#d69c0c7bcbe9d33e")?,
+                    f_press_primitive: module.bind(rex::android::Kind::Function, "pressPrimitive", "(I)I#82ba1d112ad22fb8")?,
                     f_primitives: module.bind(rex::android::Kind::Function, "primitives", "(fffff)S#35c4694f4bca7ffe")?,
                     f_twice: module.bind(rex::android::Kind::Function, "twice", "(fI)I#96d599fe4f282570")?,
                     f_map_points: module.bind(rex::android::Kind::Function, "mapPoints", "(bf)b#7e076367210fae06")?,
@@ -1693,6 +1696,10 @@ rex::kotlin_mock! {
         /// `onPrimitive`.
         fn on_primitive(&self, handler: &rex::Closure<(i32,), i32>) -> rex::Result<()> {
             Err(rex::mock::not_mocked(RexTest::NAME, "onPrimitive"))
+        }
+        /// `pressPrimitive`.
+        fn press_primitive(&self, code: i32) -> rex::Result<i32> {
+            Err(rex::mock::not_mocked(RexTest::NAME, "pressPrimitive"))
         }
         /// `primitives`.
         fn primitives(&self, f: &rex::Closure<(i32,), i32>, mix: &rex::Closure<(i32, i64, f32, f64, bool), f64>, action: &rex::Closure<(), ()>, float_of: &rex::Closure<(i64,), f32>, test: &rex::Closure<(f64,), bool>) -> rex::Result<String> {
@@ -2329,6 +2336,17 @@ impl RexTest {
         rex::kotlin_mock! {
             let mock = self.inner.mock.get(Self::NAME, "onPrimitive")?;
             return mock.on_primitive(handler);
+        }
+    }
+
+    /// `pressPrimitive`.
+    pub fn press_primitive(&self, code: i32) -> rex::Result<i32> {
+        rex::kotlin_native! {
+            return rex::android::Call::new(&self.inner.f_press_primitive).int(code).invoke().map(|outcome| outcome.int());
+        }
+        rex::kotlin_mock! {
+            let mock = self.inner.mock.get(Self::NAME, "pressPrimitive")?;
+            return mock.press_primitive(code);
         }
     }
 

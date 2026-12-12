@@ -445,6 +445,81 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_reentrant(
     new_string(env, &reentrant_report(&host(api, h)))
 }
 
+/// Handlers Kotlin calls, which re-enter themselves through a `@Rex` member (`rex.test.Reentrancy`): a plain closure
+/// (`onKey`, `pressKey`) and a primitive `fun interface` (`onPrimitive`, `pressPrimitive`). Each logs its argument and
+/// its thread, then, above 0, calls the member that makes Kotlin call the same handler again with one less.
+pub struct Reentrant {
+    module: Arc<RexTest>,
+    _key: Closure<(KeyEvent,), bool>,
+    _primitive: Closure<(i32,), i32>,
+    seen: Arc<Mutex<Vec<String>>>,
+    threads: Arc<Mutex<Vec<std::thread::ThreadId>>>,
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_installReentrant(_: JNIEnv, _: *mut c_void, api: i64, h: i64) -> i64 {
+    let host = host(api, h);
+    let module = Arc::new(RexTest::bind(&host).expect("bind"));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let threads = Arc::new(Mutex::new(Vec::new()));
+    let note = {
+        let (seen, threads) = (seen.clone(), threads.clone());
+        move |line: String| {
+            // Each lock is taken and released here: nothing is held while the member re-enters.
+            seen.lock().unwrap().push(line);
+            let thread = std::thread::current().id();
+            let mut threads = threads.lock().unwrap();
+            if !threads.contains(&thread) {
+                threads.push(thread);
+            }
+        }
+    };
+    let key = {
+        let (module, note) = (module.clone(), note.clone());
+        Closure::new_in(&host, move |key: KeyEvent| {
+            note(format!("key {}", key.code));
+            if key.code > 0 {
+                module.press_key(key.code - 1).unwrap_or(false)
+            } else {
+                true
+            }
+        })
+    };
+    let primitive = {
+        let module = module.clone();
+        Closure::new_in(&host, move |code: i32| {
+            note(format!("primitive {code}"));
+            if code > 0 {
+                module.press_primitive(code - 1).map(|depth| depth + 1).unwrap_or(-1000)
+            } else {
+                0
+            }
+        })
+    };
+    module.on_key(&key).expect("onKey");
+    module.on_primitive(&primitive).expect("onPrimitive");
+    Box::into_raw(Box::new(Reentrant { module, _key: key, _primitive: primitive, seen, threads })) as i64
+}
+
+/// "seen=..|threads=N": what the handlers logged, in order, and on how many threads they ran.
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_reentrantLog(env: JNIEnv, _: *mut c_void, handle: i64) -> JString {
+    let reentrant = &*(handle as *const Reentrant);
+    let report = format!(
+        "seen={}|threads={}",
+        reentrant.seen.lock().unwrap().join(">"),
+        reentrant.threads.lock().unwrap().len()
+    );
+    new_string(env, &report)
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_rex_test_RustKit_dropReentrant(_: JNIEnv, _: *mut c_void, handle: i64) {
+    let reentrant = Box::from_raw(handle as *mut Reentrant);
+    let _ = reentrant.module.forget_key_handler();
+    drop(reentrant);
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn Java_rex_test_RustKit_coexistence(
     env: JNIEnv,

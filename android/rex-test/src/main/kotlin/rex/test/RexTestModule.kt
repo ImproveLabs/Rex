@@ -314,6 +314,10 @@ class RexTestModule : Module() {
     primitiveHandler = handler
   }
 
+  /** Calls the stored primitive handler, as [pressKey] calls the key handler: -1 when there is none. */
+  @Rex
+  fun pressPrimitive(code: Int): Int = primitiveHandler?.invoke(code) ?: -1
+
   /** Calls a primitive `fun interface` twice, and each of the other shapes once: the slot path, both ways. */
   @Rex
   fun primitives(f: IntToInt, mix: Mix, action: Action, floatOf: FloatOf, test: Test): String {

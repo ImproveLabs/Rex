@@ -1,6 +1,16 @@
-//! Platform objects on Apple platforms: one retain of the object an Expo `SharedRef<PointerType>` carries, its
-//! `pointer` (DESIGN.md, "Platform objects"). Only Rust's half exists: no Swift module declares a `SharedRef` member
-//! for Rust yet, so nothing on the Swift side hands one over (see DESIGN.md).
+//! Platform objects on Apple platforms: one retain of the object an Expo `SharedRef<RefType>` carries, its `ref`
+//! (DESIGN.md, "Platform objects").
+//!
+//! ```ignore
+//! let layer: rex::SharedRef = module.output()?;             // `@Rex func output() -> SharedRef<CAMetalLayer>`
+//! let pointer = layer.as_ptr();                              // the `CAMetalLayer *`, valid while `layer` lives
+//! module.attach(Some(&layer))?;                              // `@Rex func attach(_ target: SharedRef<CAMetalLayer>?)`
+//! ```
+//!
+//! The pointer crosses in the call's buffer as an `i64`. Arguments and payloads are lent, results are given: a
+//! member's argument is lent by Rust for the call ([`lend`]), a member's result is given to Rust, which adopts it
+//! ([`Module::call_shared_ref`](super::Module::call_shared_ref)); a closure's argument or an event's payload is lent by
+//! Swift (decoding takes Rust's own retain), a closure's result is given by Rust (encoding gives a retain).
 
 use std::ffi::c_void;
 
@@ -101,6 +111,79 @@ impl Decode for SharedRef {
     }
 }
 
+/// What a member's platform-object argument takes: a [`SharedRef`], or `None` for an optional parameter.
+pub trait SharedRefArg: Copy {
+    /// The object, or null.
+    fn raw_object(self) -> *mut c_void;
+    /// Whether the parameter is optional, so a presence byte goes first.
+    fn optional(self) -> bool;
+    /// A retain of the object, which keeps it alive past the call (`None` for `None`).
+    fn kept(self) -> Option<SharedRef>;
+}
+
+impl SharedRefArg for &SharedRef {
+    fn raw_object(self) -> *mut c_void {
+        self.raw
+    }
+    fn optional(self) -> bool {
+        false
+    }
+    fn kept(self) -> Option<SharedRef> {
+        Some(self.clone())
+    }
+}
+
+impl SharedRefArg for Option<&SharedRef> {
+    fn raw_object(self) -> *mut c_void {
+        self.map_or(std::ptr::null_mut(), |r| r.raw)
+    }
+    fn optional(self) -> bool {
+        true
+    }
+    fn kept(self) -> Option<SharedRef> {
+        self.cloned()
+    }
+}
+
+/// Writes a member's argument, lent: the bare pointer (+0), after a presence byte when the parameter is optional. The
+/// caller keeps `value` alive until the member has decoded it, which a call does by borrowing it for the call; Swift
+/// takes its own retain.
+pub fn lend(value: impl SharedRefArg, out: &mut Writer) {
+    let raw = value.raw_object();
+    if value.optional() {
+        out.put_u8(!raw.is_null() as u8);
+        if raw.is_null() {
+            return;
+        }
+    }
+    out.put_i64(raw as i64);
+}
+
+/// A member's result, given: a +1 pointer that Rust adopts.
+pub(crate) struct Given(pub SharedRef);
+
+impl Decode for Given {
+    fn decode(input: &mut Reader<'_>) -> Result<Self> {
+        let pointer = input.i64()? as usize as *mut c_void;
+        if pointer.is_null() {
+            return Err(Error::decode("a SharedRef pointer was null"));
+        }
+        Ok(Given(SharedRef { raw: pointer }))
+    }
+}
+
+/// An optional member's result, given: a presence byte, then a +1 pointer that Rust adopts.
+pub(crate) struct GivenOptional(pub Option<SharedRef>);
+
+impl Decode for GivenOptional {
+    fn decode(input: &mut Reader<'_>) -> Result<Self> {
+        if !input.bool()? {
+            return Ok(GivenOptional(None));
+        }
+        Ok(GivenOptional(Some(Given::decode(input)?.0)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +226,41 @@ mod tests {
 
         assert!(unsafe { SharedRef::from_raw(std::ptr::null_mut()) }.is_err());
         unsafe { CFRelease(object) };
+    }
+
+    #[test]
+    fn a_member_argument_is_lent_and_a_member_result_is_adopted() {
+        let object = unsafe { CFStringCreateWithCString(std::ptr::null(), c"another platform object".as_ptr(), UTF8) };
+        let count = || unsafe { CFGetRetainCount(object) };
+        let held = unsafe { SharedRef::from_retained(object) }.unwrap();
+        assert_eq!(count(), 1);
+
+        // Lent: the bare pointer, no retain; an optional one after a presence byte.
+        let mut writer = Writer::new();
+        lend(&held, &mut writer);
+        lend(Some(&held), &mut writer);
+        lend(None::<&SharedRef>, &mut writer);
+        assert_eq!(count(), 1);
+        let bytes = writer.into_bytes();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(reader.i64().unwrap() as usize as *mut c_void, object);
+        assert!(reader.bool().unwrap());
+        assert_eq!(reader.i64().unwrap() as usize as *mut c_void, object);
+        assert!(!reader.bool().unwrap());
+        assert_eq!(reader.remaining(), 0);
+
+        // Given: the result's +1 is adopted, not retained again.
+        let given = unsafe { objc_retain(object) };
+        assert_eq!(count(), 2);
+        let mut writer = Writer::new();
+        writer.put_u8(1);
+        writer.put_i64(given as i64);
+        let bytes = writer.into_bytes();
+        let adopted = crate::codec::decode_all::<GivenOptional>(&bytes).unwrap().0.unwrap();
+        assert_eq!((adopted.as_ptr(), count()), (object, 2));
+        drop(adopted);
+        assert_eq!(count(), 1);
+        assert!(crate::codec::decode_all::<GivenOptional>(&[0]).unwrap().0.is_none());
+        drop(held);
     }
 }

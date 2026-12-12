@@ -13,7 +13,7 @@ mod closures;
 mod shared_ref;
 pub use buffer::RexBuffer;
 pub use closures::{set_spawner, AsyncClosure, Closure, Task, REX_DROPPED};
-pub use shared_ref::SharedRef;
+pub use shared_ref::{lend, SharedRef, SharedRefArg};
 
 use crate::codec::{decode_all, Decode, Reader, Writer};
 use crate::{Error, ErrorKind, Result};
@@ -200,6 +200,17 @@ impl Module {
         decode_all(out.as_slice())
     }
 
+    /// Calls a buffer thunk whose result is a platform object (`SharedRef<T>`), which Swift gives with a retain that
+    /// the returned [`SharedRef`] adopts.
+    pub fn call_shared_ref(&self, index: usize, arguments: &Writer) -> Result<SharedRef> {
+        self.call::<shared_ref::Given>(index, arguments).map(|given| given.0)
+    }
+
+    /// [`Module::call_shared_ref`] for an optional result (`SharedRef<T>?`).
+    pub fn call_opt_shared_ref(&self, index: usize, arguments: &Writer) -> Result<Option<SharedRef>> {
+        self.call::<shared_ref::GivenOptional>(index, arguments).map(|given| given.0)
+    }
+
     /// Starts an async member. The call starts now, like a JavaScript promise; dropping the future
     /// before it completes cancels the Swift task.
     pub fn call_async<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
@@ -215,11 +226,23 @@ impl Module {
     /// `@MainActor` member. It runs when the main thread next drains its queue (its run loop, or `dispatch_main`); the
     /// thunk then finds itself on the main thread. Dropping the future first doesn't stop the call.
     pub fn call_on_main<R: Decode>(&self, index: usize, arguments: &Writer) -> AsyncCall<R> {
+        self.call_on_main_keeping(index, arguments, Vec::new())
+    }
+
+    /// [`Module::call_on_main`] for arguments that lend platform objects ([`lend`]): `kept` holds a retain of each
+    /// until the member has run, since the call outlives the caller's borrow.
+    pub fn call_on_main_keeping<R: Decode>(
+        &self,
+        index: usize,
+        arguments: &Writer,
+        kept: Vec<Option<SharedRef>>,
+    ) -> AsyncCall<R> {
         struct Job {
             thunk: BufferThunk,
             instance: usize,
             arguments: Vec<u8>,
             context: *mut c_void,
+            _kept: Vec<Option<SharedRef>>,
         }
         extern "C" fn run(job: *mut c_void) {
             let job = unsafe { Box::from_raw(job as *mut Job) };
@@ -239,6 +262,7 @@ impl Module {
             instance: self.instance as usize,
             arguments: arguments.bytes().to_vec(),
             context: Arc::into_raw(shared.clone()) as *mut c_void,
+            _kept: kept,
         });
         unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(job) as *mut c_void, run) };
         AsyncCall { shared, handle: std::ptr::null_mut(), local: None, _result: PhantomData }

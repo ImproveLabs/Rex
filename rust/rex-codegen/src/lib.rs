@@ -542,9 +542,11 @@ impl<'a> Generator<'a> {
         writeln!(out, "    /// The Swift module's signature, which the vtable must report (the drift check).").unwrap();
         writeln!(out, "    pub const SIGNATURE: &'static str = {:?};\n}}", apple.signature).unwrap();
 
-        // The Swift module, through its vtable.
+        // The Swift module, through its vtable. `unsafe extern`: the generated file compiles in an edition 2024 crate,
+        // which rejects a plain `extern` block, as in the earlier editions (Rust 1.82 and later).
         let mut native = String::new();
-        writeln!(native, "\nextern \"C\" {{\n    fn {}() -> *const rex::apple::VTable;\n}}", apple.symbol).unwrap();
+        writeln!(native, "\nunsafe extern \"C\" {{\n    fn {}() -> *const rex::apple::VTable;\n}}", apple.symbol)
+            .unwrap();
         writeln!(native, "\n#[doc(hidden)]\npub struct {name}Inner {{\n    module: rex::apple::Module,\n}}").unwrap();
         writeln!(
             native,

@@ -262,7 +262,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Adder_vtable() -> *const rex::apple::VTable;
         }
 
@@ -361,7 +361,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_BuildInfo_vtable() -> *const rex::apple::VTable;
         }
 
@@ -459,7 +459,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Callbacks_vtable() -> *const rex::apple::VTable;
         }
 
@@ -694,7 +694,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Clipboard_vtable() -> *const rex::apple::VTable;
         }
 
@@ -1106,7 +1106,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Inventory_vtable() -> *const rex::apple::VTable;
         }
 
@@ -1255,7 +1255,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_MainThread_vtable() -> *const rex::apple::VTable;
         }
 
@@ -1476,7 +1476,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_RexBuffers_vtable() -> *const rex::apple::VTable;
         }
 
@@ -1987,7 +1987,7 @@ rex::on_apple! {
     }
 
     rex::apple_native! {
-        extern "C" {
+        unsafe extern "C" {
             fn rex_apple_Shapes_vtable() -> *const rex::apple::VTable;
         }
 

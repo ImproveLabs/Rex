@@ -56,12 +56,15 @@ internal class FunctionConverter(
 
   private val primitive = descriptor.primitive
 
+  private val wrap = descriptor.wrap
+
   override fun fromJni(value: Any?): Any? = handleNullable(value) { handle ->
     if (primitive != null) {
       // A primitive `fun interface`: a Rust closure calls with nothing boxed; a JavaScript function boxes, as always.
       return@handleNullable primitive.factory(handle as? SlotFunction ?: BoxedSlotFunction(lambdaOf(handle), primitive))
     }
-    lambdaOf(handle)
+    val lambda = lambdaOf(handle)
+    wrap?.invoke(lambda) ?: lambda
   }
 
   private fun lambdaOf(handle: Any): Function<Any?> {

@@ -185,6 +185,8 @@ class TypeDescriptorPoet(
 
     primitiveFunctionDescriptor(type, isNullable)?.let { return it }
 
+    samFunctionDescriptor(type, isNullable)?.let { return it }
+
     containerDescriptor(type, isNullable, fqName)?.let { return it }
 
     return simpleDescriptor(type, isNullable)
@@ -221,6 +223,7 @@ class TypeDescriptorPoet(
         boolean(FunctionTypes.isSuspendFunction(fqName)),
         boolean(isNullable),
         IrSyntheticConstImpl.constNull(primitiveLambdaClass.owner.defaultType.makeNullable()),
+        IrSyntheticConstImpl.constNull(irBuiltIns.functionN(1).typeWith(irBuiltIns.anyType, irBuiltIns.anyType).makeNullable()),
       ),
     )
   }
@@ -269,7 +272,75 @@ class TypeDescriptorPoet(
           primitiveLambdaClass.owner.defaultType,
           listOf(string(sam.shape), primitiveFactory(type.makeNotNull(), sam)),
         ),
+        IrSyntheticConstImpl.constNull(irBuiltIns.functionN(1).typeWith(irBuiltIns.anyType, irBuiltIns.anyType).makeNullable()),
       ),
+    )
+  }
+
+  /**
+   * `TypeDescriptor.Function(params, returns, isSuspend, isNullable, null, wrap)` for any other closure `fun interface`
+   * (FunctionTypes.sam), such as a generated Spec's: it crosses as the lambda type of its method, and [wrap] makes the
+   * interface's object over that lambda (samFactory).
+   */
+  private fun samFunctionDescriptor(type: IrSimpleType, isNullable: Boolean): IrExpression? {
+    val sam = FunctionTypes.sam(type) ?: return null
+    val constructor = symbols.constructors.functionDescriptor
+    return constructorCall(
+      constructor = constructor,
+      type = constructor.owner.returnType,
+      arguments = listOf(
+        arrayOf(symbols.classes.typeDescriptorObjectLike.owner.defaultType, sam.parameters.map(::boxedDescriptorFor)),
+        boxedDescriptorFor(sam.returns),
+        boolean(sam.isSuspend),
+        boolean(isNullable),
+        IrSyntheticConstImpl.constNull(primitiveLambdaClass.owner.defaultType.makeNullable()),
+        samFactory(type.makeNotNull(), sam),
+      ),
+    )
+  }
+
+  /**
+   * `{ f: Any -> Sam { p0, p1 -> (f as FunctionN<..>).invoke(p0, p1) } }`, or with a suspend lambda over a
+   * `SuspendFunctionN` for a `suspend` method: the interface's object over the lambda that Rust's closure or
+   * JavaScript's function is. Its parent is set when the descriptor lands in its field (DescriptorFields).
+   */
+  private fun samFactory(samType: IrType, sam: FunctionTypes.Sam): IrExpression {
+    val factory = context.irFactory
+    val outer = factory.buildSyntheticFun {
+      name = SpecialNames.ANONYMOUS
+      returnType = irBuiltIns.anyType
+      visibility = DescriptorVisibilities.LOCAL
+      modality = Modality.FINAL
+      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
+    }
+    val function = outer.addValueParameter(Name.identifier("f"), irBuiltIns.anyType, IrDeclarationOrigin.DEFINED)
+    val inner = factory.buildSyntheticFun {
+      name = SpecialNames.ANONYMOUS
+      returnType = sam.returns
+      visibility = DescriptorVisibilities.LOCAL
+      modality = Modality.FINAL
+      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
+      isSuspend = sam.isSuspend
+    }.apply { parent = outer }
+    val parameters = sam.parameters.map { inner.addValueParameter(Name.identifier("p"), it, IrDeclarationOrigin.DEFINED) }
+    val arity = parameters.size
+    val functionClass = if (sam.isSuspend) irBuiltIns.suspendFunctionN(arity) else irBuiltIns.functionN(arity)
+    val functionType = functionClass.typeWith(sam.parameters + sam.returns)
+    val invoke = functionClass.declarations.filterIsInstance<IrSimpleFunction>().single { it.name.asString() == "invoke" }
+    val lambda = IrSyntheticTypeOperatorCallImpl(functionType, IrTypeOperator.CAST, functionType, function.get())
+    val call = callOn(invoke.symbol, lambda, parameters.map { it.get() }, sam.returns)
+    inner.body = factory.createSyntheticBlockBody().apply {
+      statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, inner.symbol, call)
+    }
+    val expression = IrSyntheticFunctionExpressionImpl(functionType, inner, IrStatementOrigin.LAMBDA)
+    val converted = IrSyntheticTypeOperatorCallImpl(samType, IrTypeOperator.SAM_CONVERSION, samType, expression)
+    outer.body = factory.createSyntheticBlockBody().apply {
+      statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, outer.symbol, converted)
+    }
+    return IrSyntheticFunctionExpressionImpl(
+      irBuiltIns.functionN(1).typeWith(irBuiltIns.anyType, irBuiltIns.anyType),
+      outer,
+      IrStatementOrigin.LAMBDA,
     )
   }
 

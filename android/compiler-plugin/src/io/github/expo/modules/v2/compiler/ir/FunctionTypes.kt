@@ -53,18 +53,34 @@ internal object FunctionTypes {
     val shape: String,
   )
 
-  fun primitiveSam(type: IrType): PrimitiveSam? {
+  /**
+   * A closure `fun interface` (REX.md 5.5, what a generated Spec's `Callbacks.kt` declares): a non-generic Kotlin
+   * `fun interface` whose one method, `suspend` or not, takes at most 8 parameters and no receiver. It crosses as the
+   * lambda type of its method does (shape code `f`): Rust's closure or JavaScript's function is the lambda, and
+   * the interface's object calls it ([TypeDescriptorPoet]). A primitive one ([primitiveSam]) calls without boxing.
+   */
+  class Sam(val method: IrSimpleFunction, val parameters: List<IrType>, val returns: IrType, val isSuspend: Boolean)
+
+  fun sam(type: IrType): Sam? {
     // Nullable or not: the caller reads that from the type itself.
     if ((type as? IrSimpleType)?.arguments?.isNotEmpty() == true) return null
     val owner = type.classOrNull?.owner ?: return null
     if (owner.kind != ClassKind.INTERFACE || !owner.isFun || owner.typeParameters.isNotEmpty()) return null
     val method = owner.functions.singleOrNull { it.modality == Modality.ABSTRACT } ?: return null
-    if (method.isSuspend || method.typeParameters.isNotEmpty()) return null
-    val parameters = method.parameters.filter { it.kind == IrParameterKind.Regular }.map { it.type }
+    if (method.typeParameters.isNotEmpty()) return null
     if (method.parameters.any { it.kind == IrParameterKind.ExtensionReceiver || it.kind == IrParameterKind.Context }) {
       return null
     }
+    val parameters = method.parameters.filter { it.kind == IrParameterKind.Regular }.map { it.type }
     if (parameters.size > MAX_PRIMITIVE_PARAMETERS) return null
+    return Sam(method, parameters, method.returnType, method.isSuspend)
+  }
+
+  fun primitiveSam(type: IrType): PrimitiveSam? {
+    val sam = sam(type) ?: return null
+    if (sam.isSuspend) return null
+    val method = sam.method
+    val parameters = sam.parameters
     val letters = parameters.map { letterOf(it) ?: return null }
     val returns = method.returnType
     val result = if (returns.classOrNull?.owner?.kotlinFqName?.asString() == "kotlin.Unit" && !returns.isMarkedNullable()) {
@@ -78,9 +94,16 @@ internal object FunctionTypes {
   private fun letterOf(type: IrType): Char? =
     if (type.isMarkedNullable()) null else PRIMITIVES[type.classOrNull?.owner?.kotlinFqName?.asString()]
 
-  /** A lambda type's parameters and result, or a primitive `fun interface`'s, or null for any other type. */
+  /** Whether [type] crosses as a function: a lambda type or a closure `fun interface`. */
+  fun isFunctionLike(type: IrType): Boolean =
+    type.classOrNull?.owner?.kotlinFqName?.asString()?.let(::isFunction) == true || sam(type) != null
+
+  /** Whether [type] is a suspend lambda type or a `fun interface` whose method is `suspend`. */
+  fun isSuspendLike(type: IrType): Boolean = isSuspendFunction(type) || sam(type)?.isSuspend == true
+
+  /** A lambda type's parameters and result, or a closure `fun interface`'s, or null for any other type. */
   fun parametersAndResult(type: IrType): Pair<List<IrType>, IrType>? {
-    primitiveSam(type)?.let { return it.parameters to it.returns }
+    sam(type)?.let { return it.parameters to it.returns }
     val fqName = type.classOrNull?.owner?.kotlinFqName?.asString() ?: return null
     if (!isFunction(fqName)) return null
     val arguments = (type as IrSimpleType).arguments.map { (it as IrTypeProjection).type }

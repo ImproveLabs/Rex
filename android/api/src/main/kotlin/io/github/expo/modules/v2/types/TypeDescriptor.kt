@@ -213,6 +213,11 @@ sealed interface TypeDescriptor {
      * which calls with nothing boxed. Null for a lambda type.
      */
     val primitive: PrimitiveLambda? = null,
+    /**
+     * For any other `fun interface` parameter (a generated Spec's closure type): makes the interface's object over the
+     * lambda its method's types describe. Null for a lambda type.
+     */
+    val wrap: ((Any) -> Any)? = null,
   ) : ObjectLike {
     @Volatile
     private var resolved: TypeConverter<*>? = null

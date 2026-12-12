@@ -202,7 +202,7 @@ internal class RexSurface(
     plan.buffered -> "b"
     isRexBuffer(plan) -> "X"
     isSharedRef(plan) -> "P"
-    // A lambda parameter: Rust passes a closure, Kotlin gets the plain lambda type.
+    // A closure parameter: Rust passes a closure, Kotlin gets the lambda type or the generated fun interface.
     plan.kind == ValueKind.FUNCTION -> "f"
     isByteArray(plan) -> "B"
     arrayCode(plan) != null -> arrayCode(plan)!!.toString()
@@ -273,9 +273,9 @@ internal class RexSurface(
       // The carried class by its full name: changing it changes the fingerprint, so a stale binding fails at bind.
       fqName == SHARED_REF -> "SharedRef<" + carriedClass(bare) + ">"
       // A primitive `fun interface` reads as the lambda type of its method: Rust takes the same closure for both.
-      fqName != null && (FunctionTypes.isFunction(fqName) || FunctionTypes.primitiveSam(bare) != null) -> {
+      fqName != null && FunctionTypes.isFunctionLike(bare) -> {
         val (parameters, result) = FunctionTypes.parametersAndResult(bare)!!
-        (if (FunctionTypes.isSuspendFunction(fqName)) "suspend " else "") +
+        (if (FunctionTypes.isSuspendLike(bare)) "suspend " else "") +
           parameters.joinToString(",", "fn(", ")") { canonical(it, seen) } + "->" + canonical(result, seen)
       }
       owner == null -> fqName ?: "?"
@@ -326,11 +326,11 @@ internal class RexSurface(
         mapOf("kind" to "array", "element" to node(argument(type, 0)))
       fqName in MAP_NAMES -> mapOf("kind" to "dictionary", "key" to node(argument(type, 0)), "value" to node(argument(type, 1)))
       fqName == Identifiers.FqNames.PROMISE.asString() -> mapOf("kind" to "promise", "wrapped" to node(argument(type, 0)))
-      fqName != null && (FunctionTypes.isFunction(fqName) || FunctionTypes.primitiveSam(type) != null) -> {
+      fqName != null && FunctionTypes.isFunctionLike(type) -> {
         val (parameters, result) = FunctionTypes.parametersAndResult(type)!!
         mapOf(
           "kind" to "function",
-          "suspend" to FunctionTypes.isSuspendFunction(fqName),
+          "suspend" to FunctionTypes.isSuspendLike(type),
           "parameters" to parameters.map(::node),
           "returns" to node(result),
         )

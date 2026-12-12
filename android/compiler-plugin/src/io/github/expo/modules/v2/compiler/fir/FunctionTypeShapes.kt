@@ -11,8 +11,8 @@ import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
-import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.isExtensionFunctionType
+import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.type
 
 private val FUNCTION_TYPE_NAME = Regex("kotlin/(coroutines/Suspend)?Function\\d+")
@@ -64,31 +64,28 @@ internal fun functionTypeShape(declaration: FirFunction, session: FirSession): S
   return null
 }
 
-private val PRIMITIVE_CLASS_IDS = setOf("kotlin/Int", "kotlin/Long", "kotlin/Float", "kotlin/Double", "kotlin/Boolean")
-
 /**
- * What is wrong with a `fun interface` parameter, if anything. One crosses as a function with nothing boxed when its
- * method takes up to 8 non-null `Int`, `Long`, `Float`, `Double` or `Boolean` and returns one of those or `Unit` (the
- * IR's `primitiveSam`); any other is refused here, naming the fix.
+ * What is wrong with a `fun interface` parameter, if anything. One crosses as the lambda type of its method (REX.md
+ * 5.5: a generated Spec's closure types are these), `suspend` or not; one whose method takes and returns only non-null
+ * `Int`, `Long`, `Float`, `Double` and `Boolean` (or returns `Unit`) calls with nothing boxed (the IR's
+ * `primitiveSam`).
  */
 private fun funInterfaceShape(type: ConeKotlinType, session: FirSession): String? {
   val symbol = type.toRegularClassSymbol(session) ?: return null
   if (symbol.classKind != ClassKind.INTERFACE || !symbol.resolvedStatus.isFun) return null
   val method = symbol.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull { it.resolvedStatus.modality == Modality.ABSTRACT }
     ?: return null
-  fun primitive(it: ConeKotlinType) = !it.isMarkedNullable && it.classId?.asString() in PRIMITIVE_CLASS_IDS
-  val returns = method.resolvedReturnType
-  val unit = !returns.isMarkedNullable && returns.classId?.asString() == "kotlin/Unit"
+  val types = method.valueParameterSymbols.map { it.resolvedReturnType } + method.resolvedReturnType
   return when {
-    symbol.typeParameterSymbols.isNotEmpty() -> "take a generic fun interface - a primitive one names its types"
-    method.resolvedStatus.isSuspend -> "take a fun interface whose method is suspend - use a suspend function type"
+    symbol.typeParameterSymbols.isNotEmpty() || method.typeParameterSymbols.isNotEmpty() ->
+      "take a generic fun interface - a closure names its types"
+    method.receiverParameterSymbol != null -> "take a fun interface whose method has a receiver - a closure passes its arguments by position"
     method.valueParameterSymbols.size > Identifiers.MAX_ARGUMENTS ->
       "take a fun interface whose method has more than ${Identifiers.MAX_ARGUMENTS} parameters - pass a @Record " +
         "that holds them instead"
-    method.receiverParameterSymbol != null || method.valueParameterSymbols.any { !primitive(it.resolvedReturnType) } ||
-      !(primitive(returns) || unit) ->
-      "take a fun interface whose method takes or returns a type other than Int, Long, Float, Double and Boolean - " +
-        "use a function type for other types"
+    types.any { it.containsLambdaType() } -> "take a fun interface that takes or returns a function type"
+    method.valueParameterSymbols.any { it.resolvedReturnType.classId == Identifiers.Classes.Promise } ->
+      "take a fun interface with a `Promise` parameter - JavaScript cannot receive one"
     else -> null
   }
 }

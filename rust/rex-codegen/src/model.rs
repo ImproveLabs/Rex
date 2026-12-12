@@ -9,6 +9,8 @@
 use serde::Deserialize;
 use std::fmt;
 
+pub use rex_declare::Ty;
+
 /// The most arguments a closure takes on any platform (`rex::MAX_CLOSURE_ARGUMENTS`, Rust's `Args` tuples), as many
 /// as a Kotlin lambda parameter may declare. The Swift macro and the Kotlin compiler plugin refuse wider ones first.
 pub const MAX_CLOSURE_ARGUMENTS: usize = 8;
@@ -46,57 +48,6 @@ impl fmt::Display for Platform {
             Platform::Apple => "apple",
             Platform::Android => "android",
         })
-    }
-}
-
-/// A type, the same for both platforms.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Ty {
-    Bool,
-    I8,
-    I16,
-    I32,
-    I64,
-    U8,
-    U16,
-    U32,
-    U64,
-    F32,
-    F64,
-    String,
-    /// Swift `Data`, Kotlin `ByteArray`: an i32 count and the raw bytes.
-    Bytes,
-    Url,
-    Date,
-    Unit,
-    Optional(Box<Ty>),
-    /// An array, list or set (`set`: a Swift `Set`, for TypeScript).
-    List(Box<Ty>),
-    /// A map with String keys.
-    Map(Box<Ty>),
-    Record(String),
-    Enum(String),
-    Union(String),
-    /// A Rex buffer: memory both sides share.
-    Buffer,
-    /// A platform object: Kotlin's `SharedRef<T>`, Swift's `SharedRef<PointerType>`, by the carried class's name.
-    SharedRef(String),
-    /// Android's `dev.improve.rex.ActivityId`.
-    Activity,
-    /// A closure parameter.
-    Function {
-        parameters: Vec<Ty>,
-        result: Box<Ty>,
-        is_async: bool,
-    },
-}
-
-impl Ty {
-    pub fn is_scalar(&self) -> bool {
-        matches!(
-            self,
-            Ty::Bool | Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64 | Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::F32 | Ty::F64
-        )
     }
 }
 

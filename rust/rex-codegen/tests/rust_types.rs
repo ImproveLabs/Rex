@@ -32,13 +32,13 @@ fn what_has_no_swift_form_is_an_error_naming_it() {
     let error = |source: &str| RustTypes::parse(source).err().unwrap_or_else(|| panic!("no error for {source}"));
     assert_eq!(
         error("pub struct A { pub n: usize }"),
-        "A.n: `usize` has no Swift form: use a fixed-width integer or a String"
+        "1:23: A.n: `usize` has no Swift form: use a fixed-width integer or a String"
     );
     assert_eq!(
         error("pub struct A<T> { pub n: T }"),
-        "A is generic: a shared type is the same in every build, so it can't be"
+        "1:13: A is generic: a shared type is the same in every build, so it can't be"
     );
-    assert!(error("pub enum E { Pair(i32, i32) }").starts_with("E::Pair carries several unnamed values"));
+    assert!(error("pub enum E { Pair(i32, i32) }").starts_with("1:18: E::Pair carries several unnamed values"));
     assert_eq!(error("pub struct A { pub b: B }"), "A uses B, which this file doesn't declare");
     assert_eq!(error("pub enum E { Default, Other }"), "E::Default is `default` in Swift, a keyword: rename it");
     assert_eq!(

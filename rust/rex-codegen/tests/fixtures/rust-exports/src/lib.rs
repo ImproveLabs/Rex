@@ -1,3 +1,3 @@
-mod declared;
+mod rex;
 
-pub use declared::*;
+pub use rex::*;

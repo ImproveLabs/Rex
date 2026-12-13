@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 #[derive(rex::Record)]
 pub struct Numbers {
     pub flag: bool,
@@ -62,80 +60,10 @@ pub enum Failure {
 
 pub struct RoundTrips;
 
-#[rex::module(name = "Check")]
-impl RoundTrips {
-    pub fn numbers(values: Numbers) -> Numbers {
-        values
-    }
-    pub fn bytes(data: &[u8]) -> Vec<u8> {
-        data.to_owned()
-    }
-    pub fn lists(input: &[Vec<bool>]) -> Vec<Vec<bool>> {
-        input.to_owned()
-    }
-    pub fn text(input: &str) -> String {
-        input.to_owned()
-    }
-    pub fn map(input: HashMap<String, Option<Vec<i32>>>) -> HashMap<String, Option<Vec<i32>>> {
-        input
-    }
-    pub fn mode(input: Mode) -> Mode {
-        input
-    }
-    pub fn status(input: Status) -> Status {
-        input
-    }
-    pub fn nested(items: Vec<Vec<Entry>>) -> Vec<Vec<Entry>> {
-        items
-    }
-    pub fn optional(input: Option<&str>) -> Option<String> {
-        input.map(str::to_owned)
-    }
-    pub fn count(input: Option<&[u8]>) -> Option<u32> {
-        input.map(|s| s.len() as u32)
-    }
-    pub fn progress(input: Option<&Progress>) -> Option<u32> {
-        input.map(|v| v.done)
-    }
-    pub fn remaining(input: &Progress) -> u32 {
-        input.total - input.done
-    }
-    pub fn url(input: rex::Url) -> rex::Url {
-        input
-    }
-    pub fn date(input: rex::Date) -> rex::Date {
-        input
-    }
-    pub fn integer(input_value: i64) -> i64 {
-        input_value
-    }
-    pub fn unsigned(input: u64) -> u64 {
-        input
-    }
-    pub fn byte(input: u8) -> u8 {
-        input
-    }
-    pub fn select(flag: bool, x: f64, y: f64) -> f64 {
-        if flag {
-            x
-        } else {
-            y
-        }
-    }
-    pub fn checked(value: i32) -> Result<i32, Failure> {
-        match value {
-            0 => Err(Failure::Missing { path: "café.txt".into(), progress: Some(Progress { done: 1, total: 3 }) }),
-            -1 => Err(Failure::Denied),
-            _ => Ok(Self::helper(value)),
-        }
-    }
-    pub async fn check_later() -> Result<(), Failure> {
-        Err(Failure::Failed { message: "Try again".into(), retry_after_ms: 50 })
-    }
-    pub fn crash() {
-        panic!("fixture panic")
-    }
-    fn helper(value: i32) -> i32 {
-        value + 1
+pub(crate) fn checked(value: i32) -> Result<i32, Failure> {
+    match value {
+        0 => Err(Failure::Missing { path: "café.txt".into(), progress: Some(Progress { done: 1, total: 3 }) }),
+        -1 => Err(Failure::Denied),
+        _ => Ok(value + 1),
     }
 }

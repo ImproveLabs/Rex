@@ -40,6 +40,7 @@ pub const STALE: &str = "REX0402";
 pub const PACKAGE: &str = "REX0403";
 pub const OUTPUT_COLLISION: &str = "REX0404";
 pub const CONSTANT_ATTRIBUTE: &str = "REX0112";
+pub const MODULE_FILE: &str = "REX0113";
 pub const CONSTANT_EXPRESSION: &str = "REX0216";
 pub const CONSTANT_OVERFLOW: &str = "REX0217";
 pub const CONSTANT_REPRESENTATION: &str = "REX0218";
@@ -49,6 +50,7 @@ pub const LIFETIME_POSITION: &str = "REX0219";
 pub const ALL: &[(&str, &str)] = &[
     (LIFETIME_POSITION, "Use Arc<Object> in supported containers and pass each listener as a direct Box<dyn Listener> or Arc<dyn Listener> parameter."),
     (CONSTANT_ATTRIBUTE, "A public constant lists one or more of typescript, kotlin and swift."),
+    (MODULE_FILE, "A Rex module is written in the crate's src/rex.rs."),
     (CONSTANT_EXPRESSION, "A constant uses an unsupported value, reference or expression."),
     (CONSTANT_OVERFLOW, "A numeric constant overflows its Rust type or uses invalid arithmetic."),
     (CONSTANT_REPRESENTATION, "An output language cannot represent the constant exactly."),

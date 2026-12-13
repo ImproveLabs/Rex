@@ -105,7 +105,7 @@
         "apple"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": "Counter"
     }
   ],

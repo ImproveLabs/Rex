@@ -2,7 +2,7 @@
 // Builds and runs the app-shaped Mac example (`examples/mac-app`) without Expo, in release:
 //
 // 1. Checks that the Specs in both Swift targets are the ones `rex-codegen` generates from the Rust declarations
-//    (`rust/src/declared.rs` for `MacAppModules`, `rust/app-info` for `MacApp`), then builds the Rust staticlib.
+//    (`rust/src/rex.rs` for `MacAppModules`, `rust/app-info` for `MacApp`), then builds the Rust staticlib.
 // 2. Links the Swift executable (Swift owns `main`) against the staticlib twice:
 //    - `default`: `swift build -c release`.
 //    - `dead-stripped`: every Swift target built with `-internalize-at-link` (without it, swiftc marks each public

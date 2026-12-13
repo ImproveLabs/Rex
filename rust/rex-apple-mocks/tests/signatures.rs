@@ -5,7 +5,7 @@ use rex_apple_mocks::*;
 
 #[test]
 fn the_macro_and_the_generator_agree() {
-    let declarations = rex_decl::read_file(include_str!("../src/declared.rs")).unwrap();
+    let declarations = rex_decl::read_file(include_str!("../src/rex.rs")).unwrap();
     let compiled = [
         ("Handles", Handles::signatures()),
         ("MainThread", MainThread::signatures()),

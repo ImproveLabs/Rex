@@ -1,5 +1,5 @@
-use crate::declared::{Point, RexSpike};
 use crate::jni::{host, JNIEnv};
+use crate::rex::{Point, RexSpike};
 use std::ffi::c_void;
 
 // Rust-to-Kotlin loops: 0 add, 1 greet, 2 centroid, 3 property get (`note`).

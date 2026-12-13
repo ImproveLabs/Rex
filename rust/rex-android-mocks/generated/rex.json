@@ -59,7 +59,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -96,7 +96,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -121,7 +121,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -446,7 +446,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -607,7 +607,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -1456,7 +1456,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -1541,7 +1541,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -1578,7 +1578,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     },
     {
@@ -1603,7 +1603,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": null
     }
   ],

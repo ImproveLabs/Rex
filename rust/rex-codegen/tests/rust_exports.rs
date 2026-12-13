@@ -39,7 +39,7 @@ fn both_module_kinds_match_the_checked_in_outputs() {
     assert_eq!(modules[0]["name"], "Device");
     let jobs = &modules[1];
     assert_eq!(jobs["implementation"], "rust");
-    assert_eq!(jobs["source"], "src/declared.rs");
+    assert_eq!(jobs["source"], "src/rex.rs");
     assert_eq!(jobs["members"][0]["parameters"][0]["typescriptType"], "bigint");
     assert_eq!(jobs["members"][0]["errorCodes"][1]["message"], "The queue is busy.");
     assert_eq!(jobs["members"][0]["errorCodes"][1]["fields"][0]["name"], "retryAfterMs");

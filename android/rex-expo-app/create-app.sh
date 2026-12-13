@@ -39,9 +39,9 @@ npm install --no-audit --no-fund
   :compiler-plugin:publishAllPublicationsToRexLocalRepository \
   :gradle-plugin:publishAllPublicationsToRexLocalRepository \
   :react:publishAllPublicationsToRexLocalRepository)
-mkdir -p "$APP/rex/rust"
+mkdir -p "$APP/rex/crates"
 for crate in rex rex-buffer rex-macros rex-decl rex-codegen; do
-  rsync -a --delete --exclude target "$REPO/rust/$crate/" "$APP/rex/rust/$crate/"
+  rsync -a --delete --exclude target "$REPO/crates/$crate/" "$APP/rex/crates/$crate/"
 done
 
 # 3. The local module package and the JS harness.

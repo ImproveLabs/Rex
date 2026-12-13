@@ -11,8 +11,8 @@ sourceSets {
     java.setSrcDirs(
       listOf(
         "src/main/kotlin",
-        "../../rust/rex-android-mocks/generated/kotlin/rex/extra",
-        "../../rust/rex-shared-types/generated/kotlin",
+        "../../crates/rex-android-mocks/generated/kotlin/rex/extra",
+        "../../crates/rex-shared-types/generated/kotlin",
       ),
     )
   }

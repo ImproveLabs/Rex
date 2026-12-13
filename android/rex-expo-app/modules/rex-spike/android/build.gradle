@@ -17,23 +17,23 @@ android {
     versionName "0.0.1"
     consumerProguardFiles 'consumer-rules.pro'
   }
-  // The Spec, records and closure types rex-codegen generates from ../rust/src/rex.rs
-  // (rex-codegen generate --manifest-path ../rust/Cargo.toml).
-  sourceSets.main.java.srcDirs += '../rust/generated/kotlin'
+  // The Spec, records and closure types rex-codegen generates from ../crates/rex-spike/src/rex.rs
+  // (rex-codegen generate --manifest-path ../crates/rex-spike/Cargo.toml).
+  sourceSets.main.java.srcDirs += '../crates/rex-spike/generated/kotlin'
 }
 
 dependencies {
   implementation 'com.facebook.react:react-android'
 }
 
-// The module's Rust crate, which declares the module (`#[rex::module]`, ../rust/src/rex.rs), built per variant
+// The module's Rust crate, which declares the module (`#[rex::module]`, ../crates/rex-spike/src/rex.rs), built per variant
 // and packed into the module's jniLibs (arm64-v8a).
 def ndkClang = { ->
   def sdk = System.getenv('ANDROID_HOME') ?: "${System.getProperty('user.home')}/Library/Android/sdk"
   def ndk = android.ndkVersion ?: '28.2.13676358'
   "${sdk}/ndk/${ndk}/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang"
 }
-def rustDir = file('../rust')
+def rustDir = file('../crates/rex-spike')
 ['debug', 'release'].each { variant ->
   def V = variant.capitalize()
   def jniOut = layout.buildDirectory.dir("rex-rust/${variant}/jniLibs").get().asFile

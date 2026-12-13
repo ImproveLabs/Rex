@@ -149,7 +149,7 @@ for (const file of ['include/rex_apple.h', 'include/rex_buffers.h', 'rex_buffers
 copy(path.join(rexApple, 'Sources/rex-jsi'), path.join(moduleDir, 'ios/rex-jsi'));
 copy(path.join(rexApple, 'Sources/RexExpoJSI'), path.join(moduleDir, 'ios/RexExpoJSI'));
 copy(rexMacros, path.join(moduleDir, 'ios/bin/RexMacros'));
-run('cargo', ['build', '-j', '4', '--release', '--target', 'aarch64-apple-ios-sim', '--manifest-path', path.join(here, 'rust/Cargo.toml')], {
+run('cargo', ['build', '-j', '4', '--release', '--target', 'aarch64-apple-ios-sim', '--manifest-path', path.join(here, 'crates/rex-spike/Cargo.toml')], {
   env: { ...process.env, CARGO_TARGET_DIR: cargoTarget },
 });
 const staticLibrary = path.join(cargoTarget, 'aarch64-apple-ios-sim/release/librex_spike.a');

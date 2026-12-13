@@ -7,8 +7,8 @@ license = "MIT"
 publish = false
 
 [dependencies]
-rex = { path = "../../../../../rust/rex" }
+rex = { path = "../../../../../crates/rex" }
 
 # Its Spec lands in the executable target, beside the class that implements it.
 [package.metadata.rex]
-swift-dir = "../../Sources/MacApp/Rex"
+swift-dir = "../../../Sources/MacApp/Rex"

@@ -8,8 +8,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-# Rex from Rust. create-app.sh copies the crates next to the app (rex/rust/).
-rex = { path = "../../../rex/rust/rex" }
+# Rex from Rust. create-app.sh copies the crates next to the app (rex/crates/).
+rex = { path = "../../../rex/crates/rex" }
 
 
 [workspace]

@@ -12,7 +12,7 @@ import PackageDescription
 // is a root package; a published package would ship the staticlib as a binary target (XCFramework).
 // `REX_SWIFT_LANGUAGE_MODE=5` builds every target of the example in Swift 5 mode (`scripts/check-swift5.mjs`).
 let languageMode: SwiftLanguageMode = Context.environment["REX_SWIFT_LANGUAGE_MODE"] == "5" ? .v5 : .v6
-let rustLibraryDirectory = Context.packageDirectory + "/rust/target/release"
+let rustLibraryDirectory = Context.packageDirectory + "/crates/target/release"
 
 let package = Package(
   name: "mac-app",

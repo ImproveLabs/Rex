@@ -17,7 +17,7 @@ import path from 'node:path';
 import url from 'node:url';
 
 const rexApple = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
-const rust = path.resolve(rexApple, '../rust');
+const rust = path.resolve(rexApple, '../crates');
 const swift5 = { ...process.env, REX_SWIFT_LANGUAGE_MODE: '5' };
 
 function run(command, args, options = {}) {

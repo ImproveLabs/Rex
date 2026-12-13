@@ -6,7 +6,7 @@ plugins {
 
 sourceSets {
   // The rex.test Specs, types and closure types rex-codegen generates from rex-android-mocks' declarations.
-  main { java.setSrcDirs(listOf("src/main/kotlin", "../../rust/rex-android-mocks/generated/kotlin/rex/test")) }
+  main { java.setSrcDirs(listOf("src/main/kotlin", "../../crates/rex-android-mocks/generated/kotlin/rex/test")) }
   test { java.setSrcDirs(listOf("src/test/kotlin", "src/sharedTest/kotlin")) }
 }
 
@@ -18,7 +18,7 @@ dependencies {
   testImplementation(libs.kotlin.test.junit5)
 }
 
-val rustDir = rootProject.layout.projectDirectory.dir("../rust")
+val rustDir = rootProject.layout.projectDirectory.dir(../crates")
 val rustTarget = rustDir.dir("rex-android-testkit/target")
 val sharedLibrarySuffix = if (System.getProperty("os.name").startsWith("Mac")) ".dylib" else ".so"
 val testkit = rustTarget.file("release/librex_android_testkit$sharedLibrarySuffix")

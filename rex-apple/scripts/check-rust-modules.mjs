@@ -38,23 +38,23 @@ function run(command, args, options = {}) {
 try {
   const hermesJsiDir = path.join(repo, 'android/api/build/hermes-env-jsi');
   const hermesLibsDir = path.join(repo, 'android/api/build/hermes-env-libs');
-  const hermesVmInclude = path.join(repo, 'rust/rex-js-tests/target/desktop/prefab/modules/hermesvm/include');
-  const hermesc = path.join(repo, 'rust/rex-js-tests/target/package/hermesc/osx-bin/hermesc');
+  const hermesVmInclude = path.join(repo, 'crates/rex-js-tests/target/desktop/prefab/modules/hermesvm/include');
+  const hermesc = path.join(repo, 'crates/rex-js-tests/target/package/hermesc/osx-bin/hermesc');
   if (!fs.existsSync(hermesJsiDir) || !fs.existsSync(path.join(hermesLibsDir, 'libhermes-test-env.dylib'))) {
     fail('Missing unpacked Hermes test env in android/api/build (run ./gradlew :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)');
   }
   if (!fs.existsSync(path.join(hermesVmInclude, 'hermes/hermes.h'))) {
-    fail('Missing hermesvm headers in rust/rex-js-tests/target/desktop/prefab/modules/hermesvm/include');
+    fail('Missing hermesvm headers in crates/rex-js-tests/target/desktop/prefab/modules/hermesvm/include');
   }
   if (!fs.existsSync(hermesc)) {
-    fail('Missing hermesc binary in rust/rex-js-tests/target/package/hermesc/osx-bin/hermesc');
+    fail('Missing hermesc binary in crates/rex-js-tests/target/package/hermesc/osx-bin/hermesc');
   }
 
   fs.mkdirSync(buildRoot, { recursive: true });
 
   // 1. Build the test Rust staticlib with RustCounter + HostProbe + Colliding.
   const rustTarget = path.join(buildRoot, 'cargo');
-  run('cargo', ['build', '-j', '4', '--manifest-path', path.join(testDir, 'rust/Cargo.toml')], {
+  run('cargo', ['build', '-j', '4', '--manifest-path', path.join(testDir, 'crates/rex-apple-rust-modules-test/Cargo.toml')], {
     env: { ...process.env, CARGO_TARGET_DIR: rustTarget },
   });
   const rustStaticLib = path.join(rustTarget, 'debug/librex_apple_rust_modules_test.a');

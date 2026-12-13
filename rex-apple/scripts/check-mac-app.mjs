@@ -43,13 +43,13 @@ const vtables = (binary) => [...run('nm', [binary]).matchAll(/ [Tt] _rex_apple_(
 const importsDlsym = (binary) => /_dlsym\b/.test(run('nm', ['-u', binary]));
 
 // 1. The Specs and the staticlib.
-for (const crate of ['rust', 'rust/app-info']) {
-  run('cargo', ['run', '-q', '-p', 'rex-codegen', '--bin', 'rex-codegen', '--', 'check', '--manifest-path', path.join(example, crate, 'Cargo.toml')], {
-    cwd: path.join(rexApple, '../rust'),
+for (const crate of ['mac-app-rust', 'mac-app-info']) {
+  run('cargo', ['run', '-q', '-p', 'rex-codegen', '--bin', 'rex-codegen', '--', 'check', '--manifest-path', path.join(example, 'crates', crate, 'Cargo.toml')], {
+    cwd: path.join(rexApple, '../crates'),
   });
 }
-run('cargo', ['build', '--release'], { cwd: path.join(example, 'rust') });
-const staticlib = path.join(example, 'rust/target/release/libmac_app_rust.a');
+run('cargo', ['build', '--release'], { cwd: path.join(example, 'crates') });
+const staticlib = path.join(example, 'crates/target/release/libmac_app_rust.a');
 const referenced = [...run('nm', [staticlib]).matchAll(/ U _rex_apple_(\w+)_vtable$/gm)].map((m) => m[1]).sort();
 assert(
   JSON.stringify(referenced) === '["AppInfo","Counter"]',

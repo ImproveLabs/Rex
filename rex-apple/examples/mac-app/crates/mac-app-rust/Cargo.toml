@@ -6,21 +6,17 @@ edition = "2021"
 license = "MIT"
 publish = false
 
-# Its own workspace: the example builds apart from `rust/` and keeps its own target directory.
-[workspace]
-members = [".", "app-info"]
-
 [lib]
 name = "mac_app_rust"
 crate-type = ["staticlib"]
 
 [dependencies]
-rex = { path = "../../../../rust/rex" }
-mac-app-info = { path = "app-info" }
+rex = { path = "../../../../../crates/rex" }
+mac-app-info = { path = "../mac-app-info" }
 
 # The Specs and types of the library target's modules land in that target.
 [package.metadata.rex]
-swift-dir = "../Sources/MacAppModules/Rex"
+swift-dir = "../../Sources/MacAppModules/Rex"
 
 [profile.release]
 # Dead stripping works on the final Swift link; these only keep the archive small.

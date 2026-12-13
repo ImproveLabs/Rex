@@ -1,4 +1,4 @@
-import { RustCounter, type RustCounterNextValueError } from "../../../rust/rex-counter/generated/typescript/RustCounter.gen";
+import { RustCounter, type RustCounterNextValueError } from "../../../crates/rex-counter/generated/typescript/RustCounter.gen";
 
 declare const expo: {
   modules: Record<string, any>;

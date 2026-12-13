@@ -6,6 +6,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, r
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import semver from "semver";
+import { REX_CRATES } from "../src/autolinking/crate.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const PLATFORMS = [
@@ -15,8 +16,6 @@ const PLATFORMS = [
   { os: "linux", cpu: "arm64", libc: "glibc" },
   { os: "win32", cpu: "x64" },
 ] as const;
-
-const RUST_CRATES = ["rex", "rex-macros", "rex-buffer", "rex-decl", "rex-codegen"] as const;
 
 const { values } = parseArgs({
   options: {
@@ -88,7 +87,7 @@ if (macrosBin) {
 // Rust: crate sources as a self-contained workspace for Cargo path patches and rex-codegen fallback builds.
 mkdirSync(join(distDir, "rust"), { recursive: true });
 const ignoreTarget = (src: string) => !src.endsWith("/target") && !src.includes("/target/");
-for (const crate of RUST_CRATES) {
+for (const crate of REX_CRATES) {
   cpSync(join(repoRoot, "rust", crate), join(distDir, "rust", crate), { recursive: true, filter: ignoreTarget });
 }
 if (existsSync(join(repoRoot, "rust/Cargo.lock"))) {
@@ -96,7 +95,7 @@ if (existsSync(join(repoRoot, "rust/Cargo.lock"))) {
 }
 writeFileSync(
   join(distDir, "rust/Cargo.toml"),
-  `[workspace]\nmembers = [${RUST_CRATES.map((c) => `"${c}"`).join(", ")}]\nresolver = "2"\n`,
+  `[workspace]\nmembers = [${REX_CRATES.map((c) => `"${c}"`).join(", ")}]\nresolver = "2"\n`,
 );
 
 // Templates for `rex new`.

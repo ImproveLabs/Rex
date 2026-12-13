@@ -1,6 +1,7 @@
 // Where the parts of Rex are: in the published package, or in a Rex checkout (hosts/node inside the repository).
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PACKAGE_NAME = "@improvelabs/rex";
@@ -70,15 +71,9 @@ export function rexPathsFor(projectRoot: string): RexPaths {
   return rexPaths();
 }
 
-/** Node's lookup directories for a package required from `dir` (as `Module._nodeModulePaths`). */
+/** Use the host's package search paths, including workspace and isolated installs. */
 export function nodeModulePaths(dir: string): string[] {
-  const paths: string[] = [];
-  for (let current = resolve(dir); ; current = dirname(current)) {
-    if (basename(current) !== "node_modules") {
-      paths.push(join(current, "node_modules"));
-    }
-    if (dirname(current) === current) return paths;
-  }
+  return createRequire(resolve(dir, "package.json")).resolve.paths(PACKAGE_NAME) ?? [];
 }
 
 export function realpath(path: string): string {

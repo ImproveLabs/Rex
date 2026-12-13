@@ -24,6 +24,7 @@ import {
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
 import { rexNodeTypesCommand } from "./rex-node-types-command.ts";
+import { REX_CRATES } from "../src/autolinking/crate.ts";
 
 function findProjectRoot(start: string): string {
   for (let dir = resolve(start); ; dir = dirname(dir)) {
@@ -33,7 +34,7 @@ function findProjectRoot(start: string): string {
 }
 
 function resolveCodegenManifests(cwd: string, crateArg: string | undefined, all: boolean, projectArg: string | undefined): string[] {
-  if (all) {
+  if (all || (!crateArg && !existsSync(join(cwd, "Cargo.toml")) && !readModuleConfig(cwd)?.crate)) {
     const projectRoot = findProjectRoot(projectArg ?? cwd);
     const resolution = resolveModules(projectRoot);
     const crates = [
@@ -112,7 +113,7 @@ export function runCargo(cargoArgs: string[], cwd = process.cwd()): number {
     `source.rex.registry=${tomlString("sparse+https://rex.invalid/")}`,
     `source.rex.replace-with=${tomlString("rex-none")}`,
     `source.rex-none.directory=${tomlString(emptyDir)}`,
-    `patch.rex.rex.path=${tomlString(join(rex.rust, "rex"))}`,
+    ...REX_CRATES.map((crate) => `patch.rex.${crate}.path=${tomlString(join(rex.rust, crate))}`),
   ];
   try {
     const projectRoot = findProjectRoot(cwd);
@@ -165,7 +166,7 @@ const explainCommand = defineCommand({
   },
   run({ args }) {
     const rex = rexPathsFor(process.cwd());
-    const binary = findCodegen(rex, codegenTargetDir(rex));
+    const binary = findCodegen(rex, codegenTargetDir(rex, process.cwd()));
     const status = runCodegen(binary, ["explain", args.code], process.cwd());
     if (status !== 0) process.exitCode = status;
   },

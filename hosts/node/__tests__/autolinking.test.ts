@@ -104,6 +104,22 @@ other-mod = { version = "*", registry = "rex" }
 });
 
 describe("resolve", () => {
+  test("follows a local module's dependencies and installed optional packages, ignoring optional peers and cycles", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    writeJson(join(app, "modules/top/package.json"), {
+      name: "top", dependencies: { child: "*" }, optionalDependencies: { optional: "*" },
+      peerDependencies: { peer: "*" }, peerDependenciesMeta: { peer: { optional: true } },
+    });
+    writeJson(join(app, "modules/top/rex-module.config.json"), {});
+    for (const name of ["child", "optional", "peer"]) {
+      const dir = join(app, "modules/top/node_modules", name);
+      writeJson(join(dir, "package.json"), { name, dependencies: { top: "*" } });
+      writeJson(join(dir, "rex-module.config.json"), {});
+    }
+    expect(resolveModules(app).modules.map((m) => m.name)).toEqual(["top", "child", "optional"]);
+  });
+
   test("resolves the fixture app's local modules", () => {
     const res = resolveModules(FIXTURE_APP);
     expect(res.modules.map((m) => m.name)).toEqual(["rex-fixture-clock", "rex-fixture-greeter"]);
@@ -183,6 +199,24 @@ describe("resolve", () => {
 });
 
 describe("link", () => {
+  test("a test library patches its dependencies without starting them or overwriting user files", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    for (const name of ["first", "second"]) {
+      const root = join(app, "modules", name);
+      writeJson(join(root, "rex-module.config.json"), { crate: "rust", start: "boot" });
+      const dep = name === "first" ? "second" : "rex-buffer";
+      writeFile(join(root, "rust/Cargo.toml"), `[package]\nname="${name}"\n[dependencies]\n${dep}={version="*",registry="rex"}\n`);
+    }
+    const link = linkCrate(resolveModules(app), { only: "first" });
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(Object.keys(manifest.patch.rex)).toEqual(["rex-buffer", "second"]);
+    expect(link.files["src/lib.rs"]).not.toContain("second::boot");
+    writeFile(join(link.dir, "src/lib.rs"), "// existing project");
+    expect(() => writeLinkCrate(link, app)).toThrow("refusing to overwrite");
+    expect(existsSync(join(link.dir, "Cargo.toml"))).toBe(false);
+  });
+
   test("generates link crate, patches rex, and handles --only test library", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), {
@@ -303,6 +337,19 @@ describe("rust-build helpers", () => {
 });
 
 describe("CLI", () => {
+  test("Node generates the scaffold, checks it and rejects stale TypeScript", () => {
+    const dir = join(makeTemp(), "native-example");
+    newModule(rexPaths(), { dir });
+    const run = (command: string) => spawnSync("node", [REX_CLI, command], { cwd: dir, encoding: "utf8" });
+    const generated = run("generate");
+    expect(generated.status, generated.stderr).toBe(0);
+    expect(run("check").status).toBe(0);
+    const file = join(dir, "src/generated/NativeExample.gen.ts");
+    expect(readFileSync(file, "utf8")).toContain("hello");
+    writeFileSync(file, "// stale");
+    expect(run("check").status).toBe(1);
+  }, 120_000);
+
   test("rex autolinking resolve and verify work under bun", () => {
     const res = spawnSync("bun", [REX_CLI, "autolinking", "resolve", "--project", FIXTURE_APP, "--json"], {
       encoding: "utf8",

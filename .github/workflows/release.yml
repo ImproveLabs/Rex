@@ -181,7 +181,8 @@ jobs:
         working-directory: hosts/node
         run: |
           node dist/bin/rex.js --help
-          REX_CODEGEN="$PWD/dist/platforms/linux-x64/bin/rex-codegen" node dist/bin/rex.js autolinking verify --project __tests__/autolinking/app
+          export REX_CODEGEN="$PWD/dist/platforms/linux-x64/bin/rex-codegen"
+          node dist/bin/rex.js autolinking verify --project __tests__/autolinking/app
           bun test __tests__/autolinking.test.ts
           test -x dist/apple/bin/RexMacros
           test -f dist/android/cpp/CMakeLists.txt

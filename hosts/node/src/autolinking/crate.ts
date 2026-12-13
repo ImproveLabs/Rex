@@ -7,6 +7,7 @@ import { ConfigError, readJson } from "./config.ts";
 
 /** The registry name module crates use for Rex's crates (docs/AUTOLINKING.md, "How a module crate depends on Rex"). */
 export const REX_REGISTRY = "rex";
+export const REX_CRATES = ["rex", "rex-macros", "rex-buffer", "rex-decl", "rex-codegen"] as const;
 
 export interface RexDependency {
   /** `"rex"` for the registry form, `undefined` for a path or other dependency. */
@@ -48,10 +49,13 @@ export function readCrate(dir: string): ResolvedCrate {
   const pkg = table(toml.package);
   if (typeof pkg.name !== "string") throw new ConfigError(`${manifest}: no [package] name`);
   const libName = table(toml.lib).name;
-  const dependencies = table(toml.dependencies);
+  const dependencies = [table(toml.dependencies), table(toml["build-dependencies"])];
+  for (const target of Object.values(table(toml.target))) {
+    dependencies.push(table(table(target).dependencies), table(table(target)["build-dependencies"]));
+  }
   let rex: RexDependency | undefined;
   const registryDependencies: string[] = [];
-  for (const [key, value] of Object.entries(dependencies)) {
+  for (const [key, value] of dependencies.flatMap((group) => Object.entries(group))) {
     const spec = typeof value === "string" ? { version: value } : table(value);
     const name = typeof spec.package === "string" ? spec.package : key;
     const registry = typeof spec.registry === "string" ? spec.registry : undefined;

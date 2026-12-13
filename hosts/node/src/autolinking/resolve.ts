@@ -52,6 +52,7 @@ interface PackageJson {
   name?: string;
   version?: string;
   dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
@@ -63,7 +64,8 @@ function readPackage(root: string): PackageJson {
 
 function dependencyNames(pkg: PackageJson, top: boolean): string[] {
   const peers = Object.keys(pkg.peerDependencies ?? {}).filter((n) => !pkg.peerDependenciesMeta?.[n]?.optional);
-  const names = [...Object.keys(pkg.dependencies ?? {}), ...(top ? Object.keys(pkg.devDependencies ?? {}) : []), ...peers];
+  const names = [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.optionalDependencies ?? {}),
+    ...(top ? Object.keys(pkg.devDependencies ?? {}) : []), ...peers];
   return [...new Set(names)].filter((n) => !IGNORED.some((pattern) => pattern.test(n)));
 }
 
@@ -118,15 +120,25 @@ export function resolveModules(projectRoot: string, options: ResolveOptions = {}
   const config = readAppConfig(root);
   const rex = options.rex ?? rexPathsFor(root);
   const excluded = new Set(config.autolinking.exclude);
+  const local = localModules(root, config, options.platform).filter((m) => !excluded.has(m.name));
+  const localNames = new Set(local.map((m) => m.name));
 
   // Breadth-first, so the shallowest copy of a package is the one kept, as Expo keeps it.
   const found = new Map<string, { root: string; depth: number; pkg: PackageJson }>();
   const others = new Map<string, Set<string>>();
-  const visited = new Set<string>();
+  const visited = new Set([root, ...local.map((m) => m.root)]);
   let queue = dependencyNames(readPackage(root), true).map((name) => ({ name, from: root }));
-  for (let depth = 0; depth <= MAX_DEPTH && queue.length > 0; depth++) {
+  for (let depth = 0; depth <= MAX_DEPTH && (depth === 0 || queue.length > 0); depth++) {
     const next: typeof queue = [];
+    if (depth === 0) {
+      for (const { root: from } of local) {
+        if (existsSync(join(from, "package.json"))) {
+          next.push(...dependencyNames(readPackage(from), false).map((name) => ({ name, from })));
+        }
+      }
+    }
     for (const { name, from } of queue) {
+      if (localNames.has(name)) continue;
       const dir = findPackage(name, from);
       if (!dir) continue;
       const seen = found.get(name);
@@ -142,11 +154,9 @@ export function resolveModules(projectRoot: string, options: ResolveOptions = {}
     queue = next;
   }
 
-  const local = localModules(root, config, options.platform);
-  const localNames = new Set(local.map((m) => m.name));
   const modules = [...local];
   for (const [name, { root: dir, depth, pkg }] of found) {
-    if (excluded.has(name) || localNames.has(name)) continue;
+    if (excluded.has(name)) continue;
     const moduleConfig = readModuleConfig(dir);
     if (moduleConfig) modules.push(module(dir, pkg, moduleConfig, false, depth, options.platform));
   }
@@ -190,6 +200,7 @@ export function resolutionJson(resolution: Resolution) {
       version: m.version,
       root: m.root,
       local: m.local,
+      start: m.start ?? null,
       crate: m.crate ? { dir: m.crate.dir, package: m.crate.package, lib: m.crate.lib } : null,
       android: m.android ?? null,
       apple: m.apple ?? null,

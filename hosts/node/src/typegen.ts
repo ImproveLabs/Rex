@@ -131,8 +131,6 @@ export function generate(options: GenerateOptions): string {
     }
   }
 
-  // A duplicate method has no unambiguous top-level owner. Keep both available on their modules.
-  const functions = new Map<string, string | null>();
   for (const module of modules) {
     const members = appleMembers(module).filter((member) => !member.rustOnly);
     line();
@@ -162,7 +160,6 @@ export function generate(options: GenerateOptions): string {
         line(`  readonly ${identifier(name)}: ${result};`);
         continue;
       }
-      functions.set(name, functions.has(name) ? null : module.name);
       // Async options follow all declared parameters, even when the last parameter accepts undefined.
       const required = member.async ? member.parameters.length : member.parameters.reduce(
         (last, p, i) => (p.swiftType.endsWith("?") ? last : i + 1), 0,
@@ -218,16 +215,6 @@ export function generate(options: GenerateOptions): string {
     line(`export function load${module.name}(): ${module.name}Module {`);
     line(`  return loadLibrary().module<${module.name}Module>(${JSON.stringify(module.javascriptName)});`);
     line("}");
-  }
-  // Never make a dynamically imported namespace thenable or shadow a loader dependency.
-  const taken = new Set([
-    "then", "loadLibrary", "loadRexLibrary", "library", "libraryFile", "packageRoot", "resolve",
-    "fileURLToPath", "host", "root", "packageFile", "URL", ...modules.map((m) => `load${m.name}`),
-  ]);
-  for (const [name, owner] of functions) {
-    if (!owner || taken.has(name) || parameterName(name) !== name) continue;
-    line();
-    line(`export const ${name}: ${owner}Module["${name}"] = (...args) => load${owner}().${name}(...args);`);
   }
   return `${out.join("\n")}\n`;
 }

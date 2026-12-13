@@ -87,7 +87,7 @@
           }
         ],
         "classes": [],
-        "file": "rexRustOnly.kt",
+        "file": "rexRs.kt",
         "accessLevel": "public",
         "platforms": [
           {
@@ -118,7 +118,7 @@
             ]
           }
         ],
-        "file": "rexRustOnly.kt",
+        "file": "rexRs.kt",
         "accessLevel": "public",
         "platforms": [
           {

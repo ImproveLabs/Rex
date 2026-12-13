@@ -109,11 +109,11 @@ namespace expo::modules::v2::events {
       const std::string name = args[0].getString(rt).utf8(rt);
       const int index = emitter.node->eventIndexOf(name);
       if (index < 0) {
-        if (emitter.node->isRustOnlyEvent(name)) {
+        if (emitter.node->isRsEvent(name)) {
           throwJSError(rt, {
             "'",
             name,
-            "' is @RustOnly: only Rust hears it, so JavaScript cannot listen to it - drop @RustOnly to emit it to "
+            "' is @RS: only Rust hears it, so JavaScript cannot listen to it - drop @RS to emit it to "
             "JavaScript too, if its payload can cross",
           });
         }

@@ -9,17 +9,17 @@ namespace expo::modules::v2 {
     std::vector<descriptor::HostPropertySpec> properties,
     std::vector<descriptor::SharedClassSpec> sharedClasses,
     std::vector<descriptor::EventSpec> events,
-    std::vector<std::string> rustOnlyEvents
+    std::vector<std::string> rsEvents
   ) : ObjectNativeState(std::move(state)),
       functions_(std::move(functions)),
       properties_(std::move(properties)),
       sharedClasses_(std::move(sharedClasses)),
       events_(std::move(events)),
-      rustOnlyEvents_(std::move(rustOnlyEvents)) {
+      rsEvents_(std::move(rsEvents)) {
   }
 
-  bool ModuleNativeState::isRustOnlyEvent(const std::string_view name) const {
-    for (const std::string& event : rustOnlyEvents_) {
+  bool ModuleNativeState::isRsEvent(const std::string_view name) const {
+    for (const std::string& event : rsEvents_) {
       if (event == name) {
         return true;
       }

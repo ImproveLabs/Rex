@@ -25,14 +25,14 @@ namespace expo::modules::v2 {
       std::vector<descriptor::HostPropertySpec> properties,
       std::vector<descriptor::SharedClassSpec> sharedClasses,
       std::vector<descriptor::EventSpec> events,
-      std::vector<std::string> rustOnlyEvents = {}
+      std::vector<std::string> rsEvents = {}
     );
 
     [[nodiscard]] const ModuleState& moduleState() const;
 
     [[nodiscard]] std::span<const descriptor::EventSpec> events() const override;
 
-    [[nodiscard]] bool isRustOnlyEvent(std::string_view name) const override;
+    [[nodiscard]] bool isRsEvent(std::string_view name) const override;
 
     [[nodiscard]] std::span<const descriptor::HostFunctionSpec> functions() const;
 
@@ -45,6 +45,6 @@ namespace expo::modules::v2 {
     std::vector<descriptor::HostPropertySpec> properties_;
     std::vector<descriptor::SharedClassSpec> sharedClasses_;
     std::vector<descriptor::EventSpec> events_;
-    std::vector<std::string> rustOnlyEvents_;
+    std::vector<std::string> rsEvents_;
   };
 } // namespace expo::modules::v2

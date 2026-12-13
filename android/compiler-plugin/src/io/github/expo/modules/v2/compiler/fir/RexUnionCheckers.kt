@@ -28,8 +28,8 @@ import org.jetbrains.kotlin.name.ClassId
 
 /**
  * Rex: a `@RexUnion` crosses between Kotlin and Rust only. A member or event JavaScript sees - `@JS`,
- * or `@Rex` and `@Event` without `@RustOnly` - may not reach one through its types (its parameters,
- * result, lambdas, type arguments, record fields or union variants). `@RustOnly` itself only means
+ * or `@Rex` and `@Event` without `@RS` - may not reach one through its types (its parameters,
+ * result, lambdas, type arguments, record fields or union variants). `@RS` itself only means
  * something on a `@Rex` member or an `@Event` of a `@RexModule`.
  */
 class RexUnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(session) {
@@ -71,7 +71,7 @@ class RexUnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(ses
         val owner = declaration.containingClass()
         val inRexModule = owner != null && owner.hasAnnotation(Identifiers.Classes.RexSpecAnnotation, session)
         if (js || !inRexModule || (rex && isEvent)) {
-          reporter.reportOn(declaration.source, RexDiagnostics.REX_RUST_ONLY_MISPLACED, context)
+          reporter.reportOn(declaration.source, RexDiagnostics.REX_RS_MISPLACED, context)
           return
         }
         return

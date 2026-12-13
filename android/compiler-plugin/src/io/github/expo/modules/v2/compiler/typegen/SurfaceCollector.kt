@@ -155,8 +155,8 @@ internal class SurfaceCollector(context: IrPluginContext, private val symbols: S
       described.filterKeys { it !in declared }.toList()
 
   private fun module(moduleClass: IrClass): ExportedModule {
-    // Rex: what only Rust calls or hears (`@RustOnly`) has no TypeScript.
-    val exported = members.of(moduleClass).filterNot { it.rustOnly }
+    // Rex: what only Rust calls or hears (`@RS`) has no TypeScript.
+    val exported = members.of(moduleClass).filterNot { it.isRs }
     return ExportedModule(
       name = moduleClass.qualifiedName,
       jsName = moduleClass.moduleJsName(),

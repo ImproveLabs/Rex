@@ -129,7 +129,7 @@ fun box(): String {
     val inner = nested.payload as? UnionValue
     if (nested.index != 1 || inner?.index != 3 || inner.payload != 4) return "Fail: Nested crossed as ${nested.index}/${nested.payload}"
 
-    val rustOnly = rsExports(Changes())
-    if (rustOnly != setOf("change", "apply", "each")) return "Fail: Rust-only exports are $rustOnly"
+    val isRs = rsExports(Changes())
+    if (isRs != setOf("change", "apply", "each")) return "Fail: Rust-only exports are $isRs"
     return "OK"
 }

@@ -53,7 +53,7 @@ import io.github.expo.kolibri.binary.BinaryBuffer
  *   propNames: stringList             // i32 count + count x string
  * }
  * [reportsMemoryPressure: bool]       // shared classes only, see [encodeSharedClass]
- * [rustOnlyEventCount: i32, names]  // modules only (Rex), see [encodeModule]
+ * [rsEventCount: i32, names]  // modules only (Rex), see [encodeModule]
  * ```
  */
 internal object ModuleDescriptorEncoder {
@@ -75,8 +75,8 @@ internal object ModuleDescriptorEncoder {
   }
 
   /**
-   * A module's exports, followed by the names of its `@RustOnly` events (Rex): JavaScript cannot listen to them, and
-   * the emitter says why when it tries (`rustOnlyEventCount: i32`, then each name as a string).
+   * A module's exports, followed by the names of its `@RS` events (Rex): JavaScript cannot listen to them, and
+   * the emitter says why when it tries (`rsEventCount: i32`, then each name as a string).
    */
   fun encodeModule(
     buf: BinaryBuffer,
@@ -85,11 +85,11 @@ internal object ModuleDescriptorEncoder {
     sharedClasses: List<ModuleSharedClassDefinition>,
     events: List<ModuleEventDefinition>,
     views: List<ModuleView>,
-    rustOnlyEvents: List<String>,
+    rsEvents: List<String>,
   ): Int {
     return buf.writeDescriptor(functions, properties, sharedClasses, events, views) {
-      putInt(rustOnlyEvents.size)
-      rustOnlyEvents.forEach { putString(it) }
+      putInt(rsEvents.size)
+      rsEvents.forEach { putString(it) }
     }
   }
 

@@ -27,8 +27,8 @@ internal sealed interface Exported {
   val jsName: String
   val needsTrampoline: Boolean
 
-  /** Rex: `@RustOnly` (or a `rustOnly` Spec) - declared for Rust, left out of JavaScript's registry and types. */
-  val rustOnly: Boolean
+  /** Rex: `@RS` (or an `rs` Spec) - declared for Rust, left out of JavaScript's registry and types. */
+  val isRs: Boolean
 
   /** Rex: declared by the module's generated Spec, so Rust binds it too. */
   val rex: Boolean
@@ -45,7 +45,7 @@ internal class ExportedFunction(
   val returnsPromise: Boolean,
   /** Rex: the Spec member [function] implements, which carries the declaration's annotations; null for `@JS`. */
   val spec: IrSimpleFunction? = null,
-  override val rustOnly: Boolean = false,
+  override val isRs: Boolean = false,
 ) : Exported {
   var trampolineName: String? = null
 
@@ -68,7 +68,7 @@ internal class ExportedProperty(
   val isConstant: Boolean = false,
   /** Rex: the Spec property [property] implements; null for `@JS`. */
   val spec: IrProperty? = null,
-  override val rustOnly: Boolean = false,
+  override val isRs: Boolean = false,
 ) : Exported {
   var trampolineBase: String? = null
 
@@ -91,7 +91,7 @@ internal class ExportedEvent(
   val property: IrProperty,
   val payload: ValuePlan,
   override val rex: Boolean = false,
-  override val rustOnly: Boolean = false,
+  override val isRs: Boolean = false,
 ) : Exported {
 
   override val needsTrampoline: Boolean
@@ -121,10 +121,10 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
 
   /** The events a generated Spec declares, which the Spec binds itself, as their owner. */
   fun specEvents(spec: IrClass): List<ExportedEvent> {
-    val rustOnlyModule = spec.isRsSpec()
+    val rsModule = spec.isRsSpec()
     return spec.declarations.filterIsInstance<IrProperty>().mapNotNull { declaration ->
       declaration.getAnnotation(Identifiers.FqNames.EVENT_ANNOTATION)?.let { annotation ->
-        event(declaration, annotation, BufferChoice.AUTO, rex = true, rustOnlyModule)
+        event(declaration, annotation, BufferChoice.AUTO, rex = true, rsModule)
       }
     }
   }
@@ -165,7 +165,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
    * called. A Spec carries no `@BufferMode`: transport is the declaration's (REX.md 10.2).
    */
   private fun specMembers(spec: IrClass, implementation: IrClass): List<Exported> {
-    val rustOnlyModule = spec.isRsSpec()
+    val rsModule = spec.isRsSpec()
     return spec.declarations.mapNotNull { declaration ->
       when (declaration) {
         is IrSimpleFunction -> {
@@ -184,14 +184,14 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
               override, declaration, BufferChoice.AUTO,
               jsName = declaration.name.asString(),
               spec = null,
-              rustOnly = false,
+              isRs = false,
             )
           }
           function(
             override, declaration, BufferChoice.AUTO,
             jsName = declaration.name.asString(),
             spec = declaration,
-            rustOnly = rustOnlyModule || isRs,
+            isRs = rsModule || isRs,
           )
         }
 
@@ -201,7 +201,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
           event(
             declaration, annotation, BufferChoice.AUTO,
             rex = !isJs,
-            rustOnlyModule = rustOnlyModule || isRs,
+            rsModule = rsModule || isRs,
           )
         } ?: if (
           declaration.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION) ||
@@ -219,7 +219,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
               declaration.name.asString(), BufferChoice.AUTO,
               isConstant = false,
               spec = null,
-              rustOnly = false,
+              isRs = false,
             )
           }
           val override = implementation.declarations.filterIsInstance<IrProperty>()
@@ -230,7 +230,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
             override, declaration.name.asString(), BufferChoice.AUTO,
             isConstant = false,
             spec = declaration,
-            rustOnly = rustOnlyModule || declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
+            isRs = rsModule || declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
           )
         } else {
           null
@@ -264,7 +264,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
     classChoice: BufferChoice,
     jsName: String,
     spec: IrSimpleFunction? = null,
-    rustOnly: Boolean = false,
+    isRs: Boolean = false,
   ): ExportedFunction {
     val function = declared
     val bufferMode = function.getAnnotation(Identifiers.FqNames.BUFFER_MODE_ANNOTATION)
@@ -294,7 +294,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
       result = policy.plan(promised ?: function.returnType, returnChoice, Crossing.RESULT),
       returnsPromise = promised != null,
       spec = spec,
-      rustOnly = rustOnly || (spec == null && function.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
+      isRs = isRs || (spec == null && function.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
     )
   }
 
@@ -312,7 +312,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
     annotation: IrConstructorCall,
     classChoice: BufferChoice,
     rex: Boolean = false,
-    rustOnlyModule: Boolean = false,
+    rsModule: Boolean = false,
   ): ExportedEvent {
     val eventType = property.getter?.returnType as? IrSimpleType
       ?: error("@Event: ${property.name} has no getter")
@@ -332,7 +332,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
       property = property,
       payload = policy.plan(payloadType, choice, Crossing.RESULT),
       rex = rex,
-      rustOnly = rustOnlyModule || property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
+      isRs = rsModule || property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
     )
   }
 
@@ -354,7 +354,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
     classChoice: BufferChoice,
     isConstant: Boolean,
     spec: IrProperty? = null,
-    rustOnly: Boolean = false,
+    isRs: Boolean = false,
   ): ExportedProperty {
     val getter = property.getter
       ?: error("@JS: ${"${property.name} has no getter"}")
@@ -377,7 +377,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
       setterPlan = property.isVar.ifTrue { policy.plan(type, choice, Crossing.INBOUND) },
       isConstant = isConstant,
       spec = spec,
-      rustOnly = rustOnly || (spec == null && property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
+      isRs = isRs || (spec == null && property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
     )
   }
 

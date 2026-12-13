@@ -16,7 +16,7 @@ namespace expo::modules::v2::descriptor {
     std::vector<SharedClassSpec> sharedClasses;
     std::vector<EventSpec> events;
     std::vector<ViewSpec> views;
-    /** Rex: the names of the module's `@RustOnly` events, which JavaScript cannot listen to (modules only). */
-    std::vector<std::string> rustOnlyEvents;
+    /** Rex: the names of the module's `@RS` events, which JavaScript cannot listen to (modules only). */
+    std::vector<std::string> rsEvents;
   };
 } // namespace expo::modules::v2::descriptor

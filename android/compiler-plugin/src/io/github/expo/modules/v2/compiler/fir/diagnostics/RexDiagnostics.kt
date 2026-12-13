@@ -24,7 +24,7 @@ object RexDiagnostics : ExpoDiagnosticsContainer() {
   val REX_UNION_IN_JAVASCRIPT by error1<KtDeclaration, String>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
-  val REX_RUST_ONLY_MISPLACED by error0<KtDeclaration>(
+  val REX_RS_MISPLACED by error0<KtDeclaration>(
     SourceElementPositioningStrategies.DECLARATION_NAME,
   )
   val REX_UNSIGNED_INTEGER by error2<KtDeclaration, String, String>(
@@ -65,7 +65,7 @@ object RexDiagnosticMessages : BaseDiagnosticRendererFactory() {
       CommonRenderers.STRING,
     )
     put(
-      RexDiagnostics.REX_RUST_ONLY_MISPLACED,
+      RexDiagnostics.REX_RS_MISPLACED,
       "@RS only applies to a @Rex member, an @Event, or a generated @RexSpec member with no @JS",
     )
     put(

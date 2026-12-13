@@ -26,7 +26,7 @@ namespace expo::modules::v2::decoders {
       .events = std::move(events),
       .views = std::move(views),
       // Rex: a module's trailer, read by JModuleRegistry after the shared payload.
-      .rustOnlyEvents = {}
+      .rsEvents = {}
     };
   }
 }

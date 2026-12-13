@@ -276,7 +276,7 @@ namespace expo::modules::v2::jsi {
         std::move(desc->properties),
         std::move(desc->sharedClasses),
         std::move(desc->events),
-        std::move(desc->rustOnlyEvents)
+        std::move(desc->rsEvents)
       );
 
       objects::RuntimeObjects* table = objects::RuntimeObjects::find(rt);

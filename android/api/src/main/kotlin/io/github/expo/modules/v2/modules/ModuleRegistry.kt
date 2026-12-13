@@ -25,8 +25,8 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
       private set
     lateinit var events: List<ModuleEventDefinition>
 
-    /** Rex: the names of the `@RustOnly` events, which JavaScript is told it cannot listen to. */
-    var rustOnlyEvents: List<String> = emptyList()
+    /** Rex: the names of the `@RS` events, which JavaScript is told it cannot listen to. */
+    var rsEvents: List<String> = emptyList()
       private set
 
     init {
@@ -52,13 +52,13 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
       }
     }
 
-    // Rex: what only Rust calls or hears (`@RustOnly`) is not JavaScript's.
+    // Rex: what only Rust calls or hears (`@RS`) is not JavaScript's.
     private fun adopt(definition: ModuleBuilder) {
       val rs = definition.rs
       properties = definition.properties.filter { it.jsName !in rs }
       sharedClasses = definition.sharedClasses
       events = definition.events.filter { it.jsName !in rs }
-      rustOnlyEvents = definition.events.map { it.jsName }.filter { it in rs }
+      rsEvents = definition.events.map { it.jsName }.filter { it in rs }
       functions = definition.functions.filter { it.jsName !in rs }
     }
   }
@@ -136,7 +136,7 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
         entry.sharedClasses,
         entry.events,
         moduleViews(name, entry.views),
-        entry.rustOnlyEvents,
+        entry.rsEvents,
       )
     } catch (overflow: BufferOverflowException) {
       throw IllegalArgumentException(

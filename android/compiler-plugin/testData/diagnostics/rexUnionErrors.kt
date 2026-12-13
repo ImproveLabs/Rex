@@ -107,12 +107,12 @@ abstract class RexUnionChecked : Module() {
     // @RS belongs on a @Rex member or an @Event.
     @JS
     @RS
-    fun <!REX_RUST_ONLY_MISPLACED!>jsOnly<!>() = Unit
+    fun <!REX_RS_MISPLACED!>jsOnly<!>() = Unit
 }
 
 @ExpoModule
 class NotRex : Module() {
     @Event
     @RS
-    val <!REX_RUST_ONLY_MISPLACED!>onNothing<!> = event<Int>()
+    val <!REX_RS_MISPLACED!>onNothing<!> = event<Int>()
 }

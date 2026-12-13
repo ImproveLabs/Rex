@@ -47,7 +47,7 @@ internal class ModuleDefinitionPoet(
         is ExportedEvent -> declareEvent(export, builder.get(), owner)
       }
       // Rex: declared for Rust to bind, kept from JavaScript's registry.
-      if (export.rustOnly) {
+      if (export.isRs) {
         val markRs = checkNotNull(symbols.functions.builderRs) {
           "@RS needs a runtime whose ModuleBuilder has rs(jsName)"
         }

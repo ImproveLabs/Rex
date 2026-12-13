@@ -111,10 +111,6 @@ writes:
 - an events map;
 - one `XModule extends RexModule<Events>` interface per module;
 - a lazy loader (`loadX()`) that embeds each class and its vtable fingerprints, so it needs no manifest at run time.
-- a named function for each uniquely named method that can safely be exported. For example,
-  `import * as clipboard from "./clipboard.gen.ts"` lets you call `clipboard.pick(100)`.
-  The first call opens the library. Use `loadX()` for properties, event listeners, methods shared by
-  multiple modules, and names reserved by JavaScript or the loader (including `then`).
 
 `--relative package` (the default) resolves the library path from the package root, `--relative module` from the
 generated file. With `--relative import`, `--library` is a module specifier: the loader imports its default export (a

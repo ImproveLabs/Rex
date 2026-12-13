@@ -10,7 +10,8 @@ publish = false
 crate-type = ["staticlib"]
 
 [dependencies]
-rex = { path = "../../../../rust/rex" }
+rex = { path = "../../../../rust/rex", features = ["js"] }
+rex-counter = { path = "../../../../rust/rex-counter", features = ["js"] }
 
 # The Specs and types land beside the module's Swift sources.
 [package.metadata.rex]

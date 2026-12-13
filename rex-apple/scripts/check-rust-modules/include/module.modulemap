@@ -1,0 +1,4 @@
+module HermesHarness {
+  header "hermes_harness.h"
+  export *
+}

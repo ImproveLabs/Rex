@@ -116,10 +116,38 @@ async function run(pass, name) {
   if (pass === 1) benchmark(name, M);
 }
 
+function testRustModules() {
+  const names = Object.keys(globalThis.expo?.modules ?? {});
+  check('RustCounter enumerated in expo.modules', names.includes('RustCounter'), names.join(','));
+  const RC = globalThis.expo?.modules?.RustCounter;
+  const required = requireNativeModule('RustCounter');
+  check('RustCounter exposed on expo.modules and cached', RC === required && typeof RC?.nextValue === 'function');
+  check('RustCounter.nextValue works from Hermes', RC.nextValue(41) === 42 && RC.nextValue(10, 5) === 15);
+  let overflowCode = null;
+  try {
+    RC.nextValue(0x7fffffff, 1);
+  } catch (error) {
+    overflowCode = error?.code ?? null;
+  }
+  check('RustCounter overflow throws ERR_COUNTER_OVERFLOW', overflowCode === 'ERR_COUNTER_OVERFLOW', String(overflowCode));
+  let argCode = null;
+  try {
+    RC.nextValue('bad');
+  } catch (error) {
+    argCode = error?.code ?? null;
+  }
+  check('RustCounter invalid arg throws ERR_REX_ARGUMENT', argCode === 'ERR_REX_ARGUMENT', String(argCode));
+}
+
 async function main() {
   const pass = H.pass();
   log(`REX pass ${pass} appContext=${H.appContextId()}`);
   check('Unbound (no Rust binding) from Hermes', requireNativeModule('Unbound').triple(5) === 15);
+  try {
+    testRustModules();
+  } catch (error) {
+    check('RustCounter threw', false, String(error && error.stack ? error.stack : error));
+  }
   for (const name of MODULES) {
     try {
       await run(pass, name);

@@ -3,13 +3,21 @@ use crate::declared::{Spike, SpikeLegacy, SpikePoint};
 use std::ffi::c_char;
 use std::hint::black_box;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
+
+static RUST_JS_REGISTERED: OnceLock<Result<(), String>> = OnceLock::new();
 
 /// The members that every spike module has (`Spike`, and the `Module` subclass), by module name.
 macro_rules! spike_modules {
     ($($name:literal => $module:ty),* $(,)?) => {
         fn early_report() -> rex::Result<String> {
+            let registration = RUST_JS_REGISTERED.get_or_init(|| {
+                rex::js::register(&[&rex_counter::RustCounter::REX_JS]).map_err(|error| error.to_string())
+            });
+            if let Err(error) = registration {
+                return Err(rex::Error::new("ERR_REX_REGISTRATION", error.clone()));
+            }
             let names = [$($name),*];
             let parts = [$({
                 let module = <$module>::try_get()?;

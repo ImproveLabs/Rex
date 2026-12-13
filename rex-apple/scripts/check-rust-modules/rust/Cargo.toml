@@ -1,0 +1,14 @@
+[package]
+name = "rex-apple-rust-modules-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+rex = { path = "../../../../rust/rex", features = ["js"] }
+rex-counter = { path = "../../../../rust/rex-counter", features = ["js"] }
+
+[workspace]

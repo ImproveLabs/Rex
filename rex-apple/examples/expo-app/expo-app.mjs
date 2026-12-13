@@ -79,8 +79,8 @@ checkDisk();
 fs.mkdirSync(work, { recursive: true });
 
 // 1. Host tools.
-run('swift', ['build', '-c', 'release', '--product', 'ExpoModulesMacrosTool'], { cwd: apple });
-run('swift', ['build', '-c', 'release', '--target', 'RexCore'], { cwd: rexApple });
+run('swift', ['build', '-j', '4', '-c', 'release', '--product', 'ExpoModulesMacrosTool'], { cwd: apple });
+run('swift', ['build', '-j', '4', '-c', 'release', '--target', 'RexCore'], { cwd: rexApple });
 const macrosTool = path.join(apple, '.build/release/ExpoModulesMacrosTool');
 const rexMacros = path.join(rexApple, '.build/release/RexMacros');
 
@@ -146,8 +146,10 @@ for (const file of fs.readdirSync(path.join(rexApple, 'Sources/RexCore'))) {
 for (const file of ['include/rex_apple.h', 'include/rex_buffers.h', 'rex_buffers.c']) {
   copy(path.join(rexApple, 'Sources/RexCoreC', file), path.join(moduleDir, 'ios/RexCoreC', path.basename(file)));
 }
+copy(path.join(rexApple, 'Sources/rex-jsi'), path.join(moduleDir, 'ios/rex-jsi'));
+copy(path.join(rexApple, 'Sources/RexExpoJSI'), path.join(moduleDir, 'ios/RexExpoJSI'));
 copy(rexMacros, path.join(moduleDir, 'ios/bin/RexMacros'));
-run('cargo', ['build', '--release', '--target', 'aarch64-apple-ios-sim', '--manifest-path', path.join(here, 'rust/Cargo.toml')], {
+run('cargo', ['build', '-j', '4', '--release', '--target', 'aarch64-apple-ios-sim', '--manifest-path', path.join(here, 'rust/Cargo.toml')], {
   env: { ...process.env, CARGO_TARGET_DIR: cargoTarget },
 });
 const staticLibrary = path.join(cargoTarget, 'aarch64-apple-ios-sim/release/librex_spike.a');
@@ -183,6 +185,7 @@ run(
     '-configuration', 'Release',
     '-sdk', 'iphonesimulator',
     '-destination', 'generic/platform=iOS Simulator',
+    '-jobs', '4',
     '-derivedDataPath', derivedData,
     'ARCHS=arm64',
     'ONLY_ACTIVE_ARCH=YES',

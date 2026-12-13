@@ -5,6 +5,22 @@ use crate::rust_counter::{CounterError, RustCounter};
 pub trait Adder {
     /// The sum of `a` and `b`, wrapping on overflow.
     fn add(&self, a: i32, b: i32) -> i32;
+
+    /// Callable from JavaScript only; Rust has no caller API for it.
+    #[rex(js)]
+    fn bump_from_js(&self);
+
+    /// Callable from Rust only; TypeScript and JavaScript's registry omit it.
+    #[rex(rs)]
+    fn bump_from_rust(&self, by: i32) -> i32;
+
+    /// Rust-only event; JavaScript cannot subscribe.
+    #[rex(event, rs)]
+    fn rust_tick(by: i32);
+
+    /// JavaScript-only event; Rust cannot subscribe.
+    #[rex(event, js)]
+    fn js_tick(value: i32);
 }
 
 #[rex::module]

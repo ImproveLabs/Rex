@@ -8,7 +8,7 @@
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
-use rex_decl::{transport, Member, MemberKind, ModuleDecl, TypeRef};
+use rex_decl::{transport, Audience, Member, MemberKind, ModuleDecl, TypeRef};
 use syn::{Ident, Type};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -22,6 +22,15 @@ pub fn expand(item: &syn::ItemTrait, decl: &ModuleDecl) -> TokenStream {
     let name = &item.ident;
     let js_name = &decl.js_name;
     let doc = doc(decl.doc.as_deref());
+    if decl.audience == Audience::Js {
+        return quote! {
+            #doc
+            #vis struct #name;
+            impl #name {
+                pub const NAME: &'static str = #js_name;
+            }
+        };
+    }
     let inner = format_ident!("{}Inner", decl.name);
     let android = api(decl, vis, Platform::Android);
     let apple = api(decl, vis, Platform::Apple);
@@ -94,6 +103,7 @@ fn api(decl: &ModuleDecl, vis: &syn::Visibility, platform: Platform) -> TokenStr
     let members: Vec<&Member> = decl
         .members
         .iter()
+        .filter(|m| m.callable_from_rust(decl))
         .filter(|m| match platform {
             Platform::Android => m.on_android(),
             Platform::Apple => m.on_apple(),

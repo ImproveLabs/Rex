@@ -186,9 +186,10 @@ fn check_union_uses<'a>(projects: &BTreeMap<&'a Path, &'a Project>) -> Result<()
                 )?;
             }
         }
-        for module in project.declarations.modules.iter().filter(|m| !m.rust_only) {
+        for module in project.declarations.modules.iter().filter(|m| m.audience != rex_decl::Audience::Rs) {
             for member in module.members.iter().filter(|m| {
-                !m.rust_only && (module.kotlin.is_some() && m.on_android() || module.swift.is_some() && m.on_apple())
+                m.exported_to_javascript(module)
+                    && (module.kotlin.is_some() && m.on_android() || module.swift.is_some() && m.on_apple())
             }) {
                 let roots = member.parameters.iter().map(|p| &p.ty).chain([&member.returns]);
                 let site = format!("{}::{}::{}", project.name, module.name, member.name);
@@ -209,7 +210,7 @@ fn check_union_uses<'a>(projects: &BTreeMap<&'a Path, &'a Project>) -> Result<()
             codes::UNION_JS_SHAPES,
             &format!("{}::{name}", owner.name),
             format!("`{rust}` uses the tagged JavaScript shape and `{platform}` uses the platform JavaScript shape"),
-            "declare separate unions for the two shapes or mark the platform member `#[rex(rust_only)]`",
+            "declare separate unions for the two shapes or mark the platform member `#[rex(rs)]`",
         ));
     }
     Ok(())

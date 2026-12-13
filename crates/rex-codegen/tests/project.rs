@@ -78,7 +78,7 @@ fn registration_lists_each_package_s_modules_and_every_apple_module() {
         &dir.join("door_bell/src/lib.rs"),
         "#[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn open(&self) -> bool;\n}\n\n\
          #[rex::module(kotlin = \"b.BellModule\")]\npub trait Bell {\n    fn ring(&self);\n}\n\n\
-         #[rex::module(kotlin = \"a.LockModule\", swift = \"Lock\", rust_only)]\npub trait Lock {\n    fn turn(&self);\n}\n",
+         #[rex::module(kotlin = \"a.LockModule\", swift = \"Lock\", rs)]\npub trait Lock {\n    fn turn(&self);\n}\n",
     );
     let files = project::files(&project::read(&dir.join("door_bell/Cargo.toml")).unwrap()).unwrap();
     let a = &files["kotlin/a/DoorBellModules.kt"];
@@ -100,7 +100,7 @@ fn rex_json_holds_each_member_s_text_and_the_fingerprint_the_specs_pin() {
         "#[derive(rex::Record)]\npub struct Size {\n    pub width: i32,\n}\n\n\
          #[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    \
          fn open(&self, size: Size) -> bool;\n    #[rex(get, set)]\n    fn width(&self) -> i32;\n    \
-         #[rex(android, rust_only)]\n    fn lock(&self);\n}\n",
+         #[rex(android, rs)]\n    fn lock(&self);\n}\n",
     );
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
     let text = &files["rex.json"];
@@ -118,7 +118,7 @@ fn rex_json_holds_each_member_s_text_and_the_fingerprint_the_specs_pin() {
     assert!(files["swift/DoorSpec.swift"].contains(fingerprint), "{}", files["swift/DoorSpec.swift"]);
     assert_eq!(door["members"][1]["setter"]["text"], "(i32)->()");
     let lock = &door["members"][2];
-    assert_eq!((lock["rustOnly"].as_bool(), &lock["platforms"]), (Some(true), &serde_json::json!(["android"])));
+    assert_eq!((lock["rs"].as_bool(), &lock["platforms"]), (Some(true), &serde_json::json!(["android"])));
     assert!(lock.get("parameters").is_none());
     assert_eq!(
         json["types"][0],
@@ -197,7 +197,7 @@ pub trait Door {
     fn swing(&self, hinge: &Hinge, knocks: &[Option<Knock>]) -> Option<Knock>;
     #[rex(android)]
     async fn slam(&self, at: i64);
-    #[rex(rust_only)]
+    #[rex(rs)]
     fn muffle(&self, muffled: &Muffled);
     #[rex(get, set)]
     fn open(&self) -> bool;
@@ -207,7 +207,7 @@ pub trait Door {
     fn closed();
 }
 
-#[rex::module(kotlin = "a.LockModule", rust_only)]
+#[rex::module(kotlin = "a.LockModule", rs)]
 pub trait Lock {
     fn turn(&self);
 }

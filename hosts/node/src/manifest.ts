@@ -11,7 +11,8 @@ export interface ManifestModule {
   javascriptName: string;
   swift: string | null;
   platforms: string[];
-  rustOnly: boolean;
+  rs: boolean;
+  js: boolean;
   members: ManifestMember[];
 }
 
@@ -25,7 +26,8 @@ interface ManifestMember {
   kind: "function" | "property" | "event";
   async: boolean;
   platforms: string[];
-  rustOnly: boolean;
+  rs: boolean;
+  js: boolean;
   fingerprint: string;
   setter?: { fingerprint: string };
 }
@@ -59,7 +61,9 @@ export function readManifest(document: unknown): Manifest {
 }
 
 export function nodeModules(manifest: Manifest): (ManifestModule & { swift: string })[] {
-  return manifest.modules.filter((module): module is ManifestModule & { swift: string } => module.swift !== null && !module.rustOnly);
+  return manifest.modules.filter(
+    (module): module is ManifestModule & { swift: string } => module.swift !== null && !module.rs && !module.js,
+  );
 }
 
 export function appleMembers(module: ManifestModule): AppleMember[] {

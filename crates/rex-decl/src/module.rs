@@ -26,8 +26,8 @@ pub struct ModuleDecl {
     pub kotlin: Option<String>,
     /// The Swift implementing class.
     pub swift: Option<String>,
-    /// JavaScript never sees the module.
-    pub rust_only: bool,
+    /// Who may use the module (`rs` / `js` on `#[rex::module(...)]`, else both).
+    pub audience: Audience,
     pub doc: Option<String>,
     pub members: Vec<Member>,
     pub span: Span,
@@ -69,6 +69,25 @@ pub enum Only {
     Apple,
 }
 
+/// Who may call or hear a module or member: JavaScript and Rust (default), Rust only (`#[rex(rs)]`), or JavaScript only (`#[rex(js)]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Audience {
+    #[default]
+    Both,
+    Rs,
+    Js,
+}
+
+impl Audience {
+    pub fn parse_flag(name: &str) -> Option<Self> {
+        match name {
+            "rs" => Some(Self::Rs),
+            "js" => Some(Self::Js),
+            _ => None,
+        }
+    }
+}
+
 /// One method of the trait: a function, a property or an event.
 #[derive(Debug, Clone)]
 pub struct Member {
@@ -87,7 +106,8 @@ pub struct Member {
     pub returns_syntax: Option<Type>,
     /// The error enum used to generate native exception declarations.
     pub throws: Option<syn::TypePath>,
-    pub rust_only: bool,
+    /// When set, overrides the module's [`Audience`].
+    pub audience: Option<Audience>,
     pub only: Option<Only>,
     pub main_actor: bool,
     /// The classes a `SharedRef` result carries (`#[rex(kotlin = "...", swift = "...")]` on the member).
@@ -112,6 +132,20 @@ impl Member {
 
     pub fn on_apple(&self) -> bool {
         self.only != Some(Only::Android)
+    }
+
+    pub fn audience_in(&self, module: &ModuleDecl) -> Audience {
+        self.audience.unwrap_or(module.audience)
+    }
+
+    /// Rust's generated caller API and mocks include the member.
+    pub fn callable_from_rust(&self, module: &ModuleDecl) -> bool {
+        module.audience != Audience::Js && self.audience_in(module) != Audience::Js
+    }
+
+    /// Kotlin, Swift and TypeScript expose the member to JavaScript.
+    pub fn exported_to_javascript(&self, module: &ModuleDecl) -> bool {
+        module.audience != Audience::Rs && self.audience_in(module) != Audience::Rs
     }
 }
 
@@ -177,7 +211,7 @@ impl TypeRef {
 /// The names the generated Rust API uses itself, which no member may take.
 const RESERVED: &[&str] = &["get", "try_get", "bind", "bind_as", "raw", "mock", "subscribe_all", "signatures"];
 
-/// Reads a module trait and its attribute's arguments (`kotlin = "...", swift = "...", name = "...", rust_only`).
+/// Reads a module trait and its attribute's arguments (`kotlin = "...", swift = "...", name = "...", `rs` / `js`).
 /// An error names the module, and the member when it is about one.
 pub fn read_module(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
     read_module_in(item, args).map_err(|d| d.within(item.ident.to_string()))
@@ -189,11 +223,13 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
         js_name: item.ident.to_string(),
         kotlin: None,
         swift: None,
-        rust_only: false,
+        audience: Audience::Both,
         doc: doc_text(&item.attrs),
         members: Vec::new(),
         span: item.ident.span(),
     };
+    let mut module_rs = false;
+    let mut module_js = false;
     for arg in args {
         match (arg.name.as_str(), &arg.value) {
             ("name", Some(value)) => module.js_name = value.clone(),
@@ -209,15 +245,33 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
                 module.kotlin = Some(value.clone())
             }
             ("swift", Some(value)) => module.swift = Some(value.clone()),
-            ("rust_only", None) => module.rust_only = true,
+            ("rs", None) => module_rs = true,
+            ("js", None) => module_js = true,
+            ("rust_only", None) => {
+                return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "use `rs` instead of `rust_only`")
+                    .help("write `rs` on `#[rex::module(...)]` or `#[rex(rs)]` on a member"));
+            }
             _ => {
                 return Err(unknown_argument(
                     arg,
-                    "the module attribute takes `name`, `kotlin`, `swift` and `rust_only`",
+                    "the module attribute takes `name`, `kotlin`, `swift`, `rs` and `js`",
                 ))
             }
         }
     }
+    if module_rs && module_js {
+        return Err(Diagnostic::new(
+            codes::AUDIENCE_CONFLICT,
+            module.span,
+            "a module cannot be both `rs` and `js`",
+        )
+        .help("pick one audience for the whole module, or leave both off for JavaScript and Rust"));
+    }
+    module.audience = match (module_rs, module_js) {
+        (true, false) => Audience::Rs,
+        (false, true) => Audience::Js,
+        _ => Audience::Both,
+    };
     if !item.generics.params.is_empty() || item.generics.where_clause.is_some() {
         return Err(Diagnostic::new(
             codes::MODULE_SHAPE,
@@ -311,13 +365,15 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
         returns: TypeRef::Unit,
         returns_syntax: None,
         throws: None,
-        rust_only: module.rust_only,
+        audience: None,
         only: None,
         main_actor: false,
         classes: Classes::default(),
         span: signature.ident.span(),
     };
     let (mut get, mut set, mut event, mut observed) = (false, false, false, false);
+    let mut member_rs = false;
+    let mut member_js = false;
     for arg in rex_args(&method.attrs)? {
         match (arg.name.as_str(), &arg.value) {
             ("throws", Some(value)) if member.throws.is_none() => {
@@ -327,7 +383,12 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             ("observed", None) => observed = true,
             ("get", None) => get = true,
             ("set", None) => set = true,
-            ("rust_only", None) => member.rust_only = true,
+            ("rs", None) => member_rs = true,
+            ("js", None) => member_js = true,
+            ("rust_only", None) => {
+                return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "use `rs` instead of `rust_only`")
+                    .help("write `#[rex(rs)]` for Rust-only members, or `#[rex(js)]` for JavaScript-only"));
+            }
             ("android", None) => member.only = Some(Only::Android),
             ("apple", None) => member.only = Some(Only::Apple),
             ("main_actor", None) => member.main_actor = true,
@@ -337,11 +398,41 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             _ => {
                 return Err(unknown_argument(
                     &arg,
-                    "a member takes `event`, `observed`, `get`, `set`, `rust_only`, `android`, `apple`, `main_actor`, \
+                    "a member takes `event`, `observed`, `get`, `set`, `rs`, `js`, `android`, `apple`, `main_actor`, \
                      `name`, `throws(Error)`, and `kotlin` and `swift` for a `SharedRef` result",
                 ))
             }
         }
+    }
+    if member_rs && member_js {
+        return Err(Diagnostic::new(
+            codes::AUDIENCE_CONFLICT,
+            signature.ident.span(),
+            "a member cannot be both `rs` and `js`",
+        )
+        .help("pick `#[rex(rs)]` or `#[rex(js)]`, or leave both off for JavaScript and Rust"));
+    }
+    member.audience = match (member_rs, member_js) {
+        (true, false) => Some(Audience::Rs),
+        (false, true) => Some(Audience::Js),
+        _ => None,
+    };
+    let effective = member.audience_in(module);
+    if module.audience == Audience::Js && effective == Audience::Rs {
+        return Err(Diagnostic::new(
+            codes::AUDIENCE_CONFLICT,
+            signature.ident.span(),
+            "a JavaScript-only module cannot declare Rust-only members",
+        )
+        .help("remove `#[rex(rs)]` or declare the member in a module without `js`"));
+    }
+    if module.audience == Audience::Rs && effective == Audience::Js {
+        return Err(Diagnostic::new(
+            codes::AUDIENCE_CONFLICT,
+            signature.ident.span(),
+            "a Rust-only module cannot declare JavaScript-only members",
+        )
+        .help("remove `#[rex(js)]` or declare the member in a module without `rs`"));
     }
     let shape = |message: String| Diagnostic::new(codes::MEMBER_SHAPE, signature.ident.span(), message);
     if let Some(body) = &method.default {
@@ -837,7 +928,7 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     })
 }
 
-/// Reads the arguments of an attribute (`kotlin = "a.B", rust_only`).
+/// Reads the arguments of an attribute (`kotlin = "a.B", rs`).
 pub fn read_args(args: proc_macro2::TokenStream) -> Result<Vec<Arg>> {
     use syn::parse::Parser;
     let mut out = Vec::new();

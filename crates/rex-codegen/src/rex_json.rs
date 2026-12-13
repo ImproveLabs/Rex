@@ -7,7 +7,15 @@
 use rex_decl::canonical;
 use rex_decl::names::raw_value;
 use rex_decl::rust_module::rust_function_text;
-use rex_decl::{Member, MemberKind, ModuleDecl, Only, RustModuleDecl, RustType, TypeRef};
+use rex_decl::{Audience, Member, MemberKind, ModuleDecl, Only, RustModuleDecl, RustType, TypeRef};
+
+fn audience_json(audience: Audience) -> (Value, Value) {
+    match audience {
+        Audience::Both => (json!(false), json!(false)),
+        Audience::Rs => (json!(true), json!(false)),
+        Audience::Js => (json!(false), json!(true)),
+    }
+}
 use serde_json::{json, Value};
 
 use crate::project::RustExports;
@@ -112,7 +120,8 @@ fn rust_module(krate: &Crate<'_>, module: &RustModuleDecl, exports: &RustExports
         "members": rust_members(&module.name, &module.functions, exports),
         "name": module.name,
         "platforms": ["android"],
-        "rustOnly": false,
+        "js": false,
+        "rs": false,
         "source": krate.files.get(&module.name),
         "swift": null,
     })
@@ -163,7 +172,8 @@ fn rust_members(name: &str, functions: &[rex_decl::RustFunction], exports: &Rust
                 "name": function.name,
                 "parameters": parameters,
                 "platforms": ["android"],
-                "rustOnly": false,
+                "js": false,
+                "rs": false,
                 "text": text,
                 "typescriptReturnType": ts_type(&function.returns, &mut BTreeSet::new(), None),
             })
@@ -177,13 +187,15 @@ fn platforms(android: bool, apple: bool) -> Vec<&'static str> {
 
 fn module(krate: &Crate<'_>, module: &ModuleDecl) -> Value {
     let members: Vec<Value> = module.members.iter().map(|m| member(krate, module, m)).collect();
+    let (rs, js) = audience_json(module.audience);
     json!({
         "javascriptName": module.js_name,
+        "js": js,
         "kotlin": module.kotlin,
         "members": members,
         "name": module.name,
         "platforms": platforms(module.kotlin.is_some(), module.swift.is_some()),
-        "rustOnly": module.rust_only,
+        "rs": rs,
         "source": krate.files.get(&module.name),
         "swift": module.swift,
     })
@@ -198,14 +210,16 @@ fn member(krate: &Crate<'_>, module: &ModuleDecl, member: &Member) -> Value {
     };
     let android = module.kotlin.is_some() && member.only != Some(Only::Apple);
     let apple = module.swift.is_some() && member.only != Some(Only::Android);
+    let (rs, js) = audience_json(member.audience_in(module));
     let mut out = vec![
         ("async", json!(member.is_async)),
         ("fingerprint", json!(pin.fingerprint)),
         ("javascriptName", json!(member.js_name)),
+        ("js", js),
         ("kind", json!(kind)),
         ("name", json!(member.name)),
         ("platforms", json!(platforms(android, apple))),
-        ("rustOnly", json!(member.rust_only || module.rust_only)),
+        ("rs", rs),
         ("text", json!(pin.text)),
     ];
     if apple {

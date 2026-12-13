@@ -227,7 +227,7 @@ pub trait Handles {
     fn token(#[rex(swift = "Token")] payload: rex::SharedRef);
 }
 
-#[rex::module(swift = "Inventory", rust_only)]
+#[rex::module(swift = "Inventory", rs)]
 pub trait Inventory {
     fn apply(&self, change: &Change) -> Stock;
     fn condition(&self, id: i64) -> Option<Condition>;
@@ -252,7 +252,7 @@ pub trait MainThread {
     fn release_cooperative_pool(&self, blocked: i64);
 }
 
-#[rex::module(swift = "Shapes", rust_only)]
+#[rex::module(swift = "Shapes", rs)]
 pub trait Shapes {
     fn describe(&self, shape: &Shape) -> String;
     fn round_trip(&self, shape: &Shape) -> Shape;

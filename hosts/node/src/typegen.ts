@@ -138,7 +138,7 @@ export function generate(options: GenerateOptions): string {
     "fileURLToPath", "host", "root", "packageFile", "URL", ...modules.map((m) => `load${m.name}`),
   ]);
   for (const module of modules) {
-    const members = appleMembers(module).filter((member) => !member.rustOnly);
+    const members = appleMembers(module).filter((member) => !member.rs);
     line();
     const events = `${module.name}Events`;
     line(`/** The events of \`${module.javascriptName}\`, for \`addListener\`. */`);

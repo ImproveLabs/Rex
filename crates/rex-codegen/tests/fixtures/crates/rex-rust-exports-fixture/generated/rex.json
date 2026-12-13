@@ -3,18 +3,20 @@
   "modules": [
     {
       "javascriptName": "Device",
+      "js": false,
       "kotlin": "example.DeviceModule",
       "members": [
         {
           "async": false,
           "fingerprint": "1dc38455397a9071",
           "javascriptName": "available",
+          "js": false,
           "kind": "function",
           "name": "available",
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "()->bool"
         }
       ],
@@ -22,7 +24,7 @@
       "platforms": [
         "android"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": null
     },
@@ -30,6 +32,7 @@
       "fingerprint": "9e67a7717df89927",
       "implementation": "rust",
       "javascriptName": "JobQueue",
+      "js": false,
       "kotlin": null,
       "members": [
         {
@@ -60,6 +63,7 @@
           "errorType": "JobError",
           "fingerprint": "a5cf7e20c7958d48",
           "javascriptName": "status",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "status",
@@ -72,7 +76,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "status(jobId:u64)->Status throws JobError",
           "typescriptReturnType": "Status"
         },
@@ -83,6 +87,7 @@
           "errorType": null,
           "fingerprint": "42073e0486c5d1bf",
           "javascriptName": "enqueue",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "enqueue",
@@ -99,7 +104,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "enqueue(options:Options,priority:Priority?)->i64",
           "typescriptReturnType": "number"
         },
@@ -110,6 +115,7 @@
           "errorType": null,
           "fingerprint": "5ef6988d160345d6",
           "javascriptName": "echoStates",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "echo_states",
@@ -122,7 +128,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "echoStates(states:[Status?])->[Status?]",
           "typescriptReturnType": "(Status | null)[]"
         }
@@ -131,7 +137,7 @@
       "platforms": [
         "android"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": null
     }

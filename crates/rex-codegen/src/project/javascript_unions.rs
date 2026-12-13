@@ -37,8 +37,8 @@ fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(S
 }
 
 pub(super) fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
-    for module in declarations.modules.iter().filter(|m| !m.rust_only) {
-        for member in module.members.iter().filter(|m| !m.rust_only) {
+    for module in declarations.modules.iter().filter(|m| m.audience != rex_decl::Audience::Rs) {
+        for member in module.members.iter().filter(|m| m.exported_to_javascript(module)) {
             let mut named = Vec::new();
             member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
             names(&member.returns, &mut named);
@@ -49,7 +49,7 @@ pub(super) fn check_javascript_unions(declarations: &Declarations, types: &RustT
                     format!(
                         "it reaches the union `{union}`, which JavaScript cannot tell the cases of apart ({reason})"
                     ),
-                    "mark the member `#[rex(rust_only)]`, or give the cases values JavaScript tells apart",
+                    "mark the member `#[rex(rs)]`, or give the cases values JavaScript tells apart",
                 ));
             }
         }

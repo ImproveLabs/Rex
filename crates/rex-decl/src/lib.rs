@@ -27,7 +27,8 @@ pub use declarations::{ConditionalType, Declarations, TypeImports};
 pub use diagnostic::{Diagnostic, Result};
 pub use error_codes::{read_error_codes, ErrorCode, ErrorCodesDecl, MessagePart};
 pub use module::{
-    read_args, read_module, Arg, Classes, Member, MemberKind, ModuleDecl, Only, Parameter, TypeRef, MAX_ARGUMENTS,
+    read_args, read_module, Arg, Audience, Classes, Member, MemberKind, ModuleDecl, Only, Parameter, TypeRef,
+    MAX_ARGUMENTS,
 };
 pub use rust_module::{read_rust_listener, ListenerDecl};
 pub use rust_module::{read_rust_module, read_rust_object, RustFunction, RustModuleDecl, RustParameter};

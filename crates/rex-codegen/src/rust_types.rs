@@ -256,7 +256,7 @@ impl RustTypes {
                     let ambiguity = self.javascript_ambiguity(cases);
                     if let Some(reason) = &ambiguity {
                         rex_union = true;
-                        writeln!(body, "// JavaScript can't pass it: {reason}. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.").unwrap();
+                        writeln!(body, "// JavaScript can't pass it: {reason}. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RS, or give the cases values JavaScript tells apart to make it an @Union.").unwrap();
                     } else {
                         union = true;
                     }

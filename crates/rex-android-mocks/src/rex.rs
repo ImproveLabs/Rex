@@ -120,9 +120,9 @@ pub enum ClipboardError {
 pub trait Clipboard {
     fn write(&self, value: &str);
     fn read(&self) -> String;
-    #[rex(throws(ClipboardError), rust_only)]
+    #[rex(throws(ClipboardError), rs)]
     fn entry(&self, name: &str) -> String;
-    #[rex(throws(ClipboardError), rust_only)]
+    #[rex(throws(ClipboardError), rs)]
     async fn entry_later(&self) -> String;
 }
 
@@ -169,22 +169,22 @@ pub trait RexBuffers {
 
 #[rex::module(kotlin = "rex.test.ChangesModule")]
 pub trait Changes {
-    #[rex(rust_only)]
+    #[rex(rs)]
     fn echo(&self, change: &Change) -> Change;
-    #[rex(rust_only)]
+    #[rex(rs)]
     fn relay(&self, change: &Change, through: &rex::Closure<(Change,), Change>) -> Change;
-    #[rex(rust_only)]
+    #[rex(rs)]
     fn announce(&self, change: &Change);
-    #[rex(rust_only)]
+    #[rex(rs)]
     fn aim(&self, aim: &Aim) -> Aim;
     fn place(&self, placement: &Placement) -> Placement;
     fn reanchor(&self, placement: &Placement, through: &rex::Closure<(Placement,), Anchor>) -> Placement;
     fn sizes(&self, sizes: &Sizes) -> Sizes;
     fn past_sizes(&self) -> Sizes;
     fn seen(&self) -> i32;
-    #[rex(get, set, rust_only)]
+    #[rex(get, set, rs)]
     fn last(&self) -> Option<Change>;
-    #[rex(event, rust_only)]
+    #[rex(event, rs)]
     fn change(payload: Change);
     #[rex(event)]
     fn placed(payload: Placement);

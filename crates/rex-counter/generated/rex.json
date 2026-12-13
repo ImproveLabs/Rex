@@ -3,12 +3,14 @@
   "modules": [
     {
       "javascriptName": "Adder",
+      "js": false,
       "kotlin": "rex.test.AdderModule",
       "members": [
         {
           "async": false,
           "fingerprint": "25fd7a39db4873e3",
           "javascriptName": "add",
+          "js": false,
           "kind": "function",
           "name": "add",
           "parameters": [
@@ -25,9 +27,88 @@
             "android",
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int32",
           "text": "(i32,i32)->i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "cbb5c99de7cd13d6",
+          "javascriptName": "bumpFromJs",
+          "js": true,
+          "kind": "function",
+          "name": "bump_from_js",
+          "parameters": [],
+          "platforms": [
+            "android",
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Void",
+          "text": "()->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "8c5845ef0b64766d",
+          "javascriptName": "bumpFromRust",
+          "js": false,
+          "kind": "function",
+          "name": "bump_from_rust",
+          "parameters": [
+            {
+              "name": "by",
+              "swiftType": "Int32"
+            }
+          ],
+          "platforms": [
+            "android",
+            "apple"
+          ],
+          "rs": true,
+          "swiftReturnType": "Int32",
+          "text": "(i32)->i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "2af2b3192b419145",
+          "javascriptName": "rustTick",
+          "js": false,
+          "kind": "event",
+          "name": "rust_tick",
+          "parameters": [
+            {
+              "name": "by",
+              "swiftType": "Int32"
+            }
+          ],
+          "platforms": [
+            "android",
+            "apple"
+          ],
+          "rs": true,
+          "swiftReturnType": "Void",
+          "text": "i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "2af2b3192b419145",
+          "javascriptName": "jsTick",
+          "js": true,
+          "kind": "event",
+          "name": "js_tick",
+          "parameters": [
+            {
+              "name": "value",
+              "swiftType": "Int32"
+            }
+          ],
+          "platforms": [
+            "android",
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Void",
+          "text": "i32"
         }
       ],
       "name": "Adder",
@@ -35,7 +116,7 @@
         "android",
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Adder"
     },
@@ -43,6 +124,7 @@
       "fingerprint": "7423078b6de5ded4",
       "implementation": "rust",
       "javascriptName": "RustCounter",
+      "js": false,
       "kotlin": null,
       "members": [
         {
@@ -67,6 +149,7 @@
           "errorType": "CounterError",
           "fingerprint": "7f79fa2cfe7f2d5c",
           "javascriptName": "nextValue",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "next_value",
@@ -83,7 +166,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "nextValue(current:i32,step:i32?)->i32 throws CounterError",
           "typescriptReturnType": "number"
         }
@@ -92,7 +175,7 @@
       "platforms": [
         "android"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": null
     }

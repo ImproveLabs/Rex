@@ -101,7 +101,7 @@ fn conflicting_union_shapes_name_the_members_through_nested_types() {
     for part in [codes::UNION_JS_SHAPES, "sample::State", "Local::update", "Remote::state", "help:"] {
         assert!(error.contains(part), "{error}");
     }
-    let manifest = project_file(&dir, &source.replace("fn state(&self)", "#[rex(rust_only)] fn state(&self)"));
+    let manifest = project_file(&dir, &source.replace("fn state(&self)", "#[rex(rs)] fn state(&self)"));
     project::generate(&manifest, false).unwrap();
     project::generate(&manifest, true).unwrap();
     let _ = std::fs::remove_dir_all(dir);
@@ -163,7 +163,7 @@ fn invalid_tags_cases_and_error_types_have_actionable_diagnostics() {
 }
 
 #[test]
-fn rust_only_crates_write_no_native_facades() {
+fn rs_crates_write_no_native_facades() {
     let dir = scratch("no-native");
     let manifest = project_file(
         &dir,

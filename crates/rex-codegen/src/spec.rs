@@ -3,7 +3,7 @@
 //! every closure signature (`Callbacks.kt`). Text in, text out: nothing here compiles Kotlin or Swift.
 
 use rex_decl::canonical::{self, fingerprint};
-use rex_decl::{transport, Classes, Declarations, Member, MemberKind, ModuleDecl, RustType, TypeRef};
+use rex_decl::{transport, Audience, Classes, Declarations, Member, MemberKind, ModuleDecl, RustType, TypeRef};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -211,8 +211,9 @@ const KOTLIN_IMPORTS: &[(&str, &str)] = &[
     ("Record", "io.github.expo.modules.v2.Record"),
     ("RexErrorFields", "dev.improve.rex.RexErrorFields"),
     ("RexPin", "dev.improve.rex.RexPin"),
+    ("JS", "io.github.expo.modules.v2.JS"),
     ("RexSpec", "dev.improve.rex.RexSpec"),
-    ("RustOnly", "dev.improve.rex.RustOnly"),
+    ("RS", "dev.improve.rex.RS"),
     ("SharedRef", "io.github.expo.modules.v2.SharedRef"),
 ];
 
@@ -248,10 +249,10 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
     let package = module.kotlin_package().ok_or_else(|| format!("{} names no Kotlin class", module.name))?;
     let mut body = String::new();
     body.push_str(&kdoc(module.doc.as_deref(), ""));
-    if module.rust_only {
-        writeln!(body, "@RexSpec(name = \"{}\", rustOnly = true)", module.js_name).unwrap();
-    } else {
-        writeln!(body, "@RexSpec(name = \"{}\")", module.js_name).unwrap();
+    match module.audience {
+        Audience::Both => writeln!(body, "@RexSpec(name = \"{}\")", module.js_name).unwrap(),
+        Audience::Rs => writeln!(body, "@RexSpec(name = \"{}\", rs = true)", module.js_name).unwrap(),
+        Audience::Js => writeln!(body, "@RexSpec(name = \"{}\", js = true)", module.js_name).unwrap(),
     }
     writeln!(body, "abstract class {}Spec : Module() {{", module.name).unwrap();
     let mut first = true;
@@ -261,7 +262,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
         }
         first = false;
         let (pin, setter) = pins(krate, member);
-        let rust_only = if member.rust_only { " @RustOnly" } else { "" };
+        let audience = member.audience_in(module);
         body.push_str(&kdoc(member.doc.as_deref(), "  "));
         let mut closure = |ty: &TypeRef, classes: &Classes| -> String {
             let TypeRef::Closure { parameters, result, is_async } = ty else { unreachable!() };
@@ -300,37 +301,56 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                     ty => format!(": {}", kotlin_type(ty, &member.classes, false, &mut |_| unreachable!())),
                 };
                 let suspend = if member.is_async { "suspend " } else { "" };
+                let pins = match audience {
+                    Audience::Js => String::new(),
+                    _ => format!(
+                        " @RexPin(fingerprint = \"{}\", shape = \"{}\")",
+                        pin.fingerprint,
+                        pin.shape.unwrap_or_default()
+                    ),
+                };
+                let marker = match audience {
+                    Audience::Both => "@Rex",
+                    Audience::Rs => "@RS",
+                    Audience::Js => "@JS",
+                };
                 writeln!(
                     body,
-                    "  @Rex{rust_only} @RexPin(fingerprint = \"{}\", shape = \"{}\")\n  abstract {suspend}fun {}({}){returns}",
-                    pin.fingerprint,
-                    pin.shape.unwrap_or_default(),
+                    "  {marker}{pins}\n  abstract {suspend}fun {}({}){returns}",
                     member.js_name,
                     parameters.join(", ")
                 )
                 .unwrap();
             }
-            MemberKind::Property { .. } => {
+            MemberKind::Property { settable } => {
                 let ty = kotlin_type(&member.returns, &member.classes, false, &mut |_| unreachable!());
-                let mut pins = format!(
-                    "@get:RexPin(fingerprint = \"{}\", shape = \"{}\")",
-                    pin.fingerprint,
-                    pin.shape.unwrap_or_default()
-                );
-                let keyword = match setter {
-                    Some(setter) => {
-                        write!(
-                            pins,
-                            " @set:RexPin(fingerprint = \"{}\", shape = \"{}\")",
-                            setter.fingerprint,
-                            setter.shape.unwrap_or_default()
-                        )
-                        .unwrap();
-                        "var"
-                    }
-                    None => "val",
+                let marker = match audience {
+                    Audience::Both => "@Rex",
+                    Audience::Rs => "@RS",
+                    Audience::Js => "@JS",
                 };
-                writeln!(body, "  @Rex{rust_only} {pins}\n  abstract {keyword} {}: {ty}", member.js_name).unwrap();
+                let pin_attrs = match audience {
+                    Audience::Js => String::new(),
+                    _ => {
+                        let mut pins = format!(
+                            " @get:RexPin(fingerprint = \"{}\", shape = \"{}\")",
+                            pin.fingerprint,
+                            pin.shape.unwrap_or_default()
+                        );
+                        if let Some(setter) = setter.as_ref() {
+                            write!(
+                                pins,
+                                " @set:RexPin(fingerprint = \"{}\", shape = \"{}\")",
+                                setter.fingerprint,
+                                setter.shape.as_deref().unwrap_or_default()
+                            )
+                            .unwrap();
+                        }
+                        pins
+                    }
+                };
+                let keyword = if settable { "var" } else { "val" };
+                writeln!(body, "  {marker}{pin_attrs}\n  abstract {keyword} {}: {ty}", member.js_name).unwrap();
             }
             MemberKind::Event { observed } => {
                 let classes = member.parameters.first().map(|p| p.classes.clone()).unwrap_or_default();
@@ -341,12 +361,12 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                 } else {
                     format!("event<{payload}>()")
                 };
-                writeln!(
-                    body,
-                    "  @Event{rust_only} @RexPin(fingerprint = \"{}\")\n  val {property} = {initializer}",
-                    pin.fingerprint
-                )
-                .unwrap();
+                let (marker, pin_attr) = match audience {
+                    Audience::Both => ("@Event", format!(" @RexPin(fingerprint = \"{}\")", pin.fingerprint)),
+                    Audience::Rs => ("@Event @RS", format!(" @RexPin(fingerprint = \"{}\")", pin.fingerprint)),
+                    Audience::Js => ("@Event @JS", String::new()),
+                };
+                writeln!(body, "  {marker}{pin_attr}\n  val {property} = {initializer}").unwrap();
                 if observed {
                     writeln!(body, "  protected open fun {property}Observed() {{}}\n  protected open fun {property}Unobserved() {{}}").unwrap();
                 }
@@ -426,15 +446,21 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     let members: Vec<&Member> = module.members.iter().filter(|m| m.on_apple()).collect();
     let mut fingerprints = Vec::new();
     let mut requirements = String::new();
-    let (mut events, mut observed, mut rust_only) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut events, mut observed, mut rs, mut js) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for member in &members {
         let (pin, setter) = pins(krate, member);
-        fingerprints.push(format!("\"{}\": \"{}\"", member.js_name, pin.fingerprint));
-        if let Some(setter) = setter {
-            fingerprints.push(format!("\"set:{}\": \"{}\"", member.js_name, setter.fingerprint));
+        let audience = member.audience_in(module);
+        if audience != Audience::Js {
+            fingerprints.push(format!("\"{}\": \"{}\"", member.js_name, pin.fingerprint));
+            if let Some(setter) = setter {
+                fingerprints.push(format!("\"set:{}\": \"{}\"", member.js_name, setter.fingerprint));
+            }
         }
-        if member.rust_only && !module.rust_only {
-            rust_only.push(member.js_name.clone());
+        if audience == Audience::Rs && module.audience != Audience::Rs {
+            rs.push(member.js_name.clone());
+        }
+        if audience == Audience::Js && module.audience != Audience::Js {
+            js.push(member.js_name.clone());
         }
         requirements.push_str(&swift_doc(member.doc.as_deref(), "  "));
         let actor = if member.main_actor { "@MainActor " } else { "" };
@@ -501,15 +527,23 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
         .unwrap();
     writeln!(
         out,
-        "  events: {},\n  observed: {},\n  rustOnly: {}",
+        "  events: {},\n  observed: {},\n  rs: {},\n  js: {}",
         swift_list(&events),
         swift_list(&observed),
-        swift_list(&rust_only)
+        swift_list(&rs),
+        swift_list(&js)
     )
     .unwrap();
-    if module.rust_only {
-        out.truncate(out.len() - 1);
-        out.push_str(",\n  rustOnlyModule: true\n");
+    match module.audience {
+        Audience::Both => out.push_str(")\n"),
+        Audience::Rs => {
+            out.truncate(out.len() - 1);
+            out.push_str(",\n  rsModule: true\n)\n");
+        }
+        Audience::Js => {
+            out.truncate(out.len() - 1);
+            out.push_str(",\n  jsModule: true\n)\n");
+        }
     }
     // `nonisolated`: under `-default-isolation MainActor` the protocol, and every class implementing it, would be
     // main-actor-isolated (REX.md, Appendix A).

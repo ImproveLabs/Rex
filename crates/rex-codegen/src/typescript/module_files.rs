@@ -1,6 +1,6 @@
 //! The TypeScript a crate's declarations give JavaScript (REX.md 6.5): `<Module>.gen.ts` for each module JavaScript can
 //! call, with the module's type, its event map and its registry name, and `types.gen.ts` with the records, enums and unions.
-//! `rust_only` modules, members and events are left out, and so is a type JavaScript cannot carry (one that reaches a
+//! `rs` modules, members and events are left out, and so is a type JavaScript cannot carry (one that reaches a
 //! union JavaScript cannot tell the cases of apart).
 
 use super::rust_exports;
@@ -22,7 +22,12 @@ pub fn files(
     exports: &RustExports<'_>,
 ) -> Result<BTreeMap<String, String>, String> {
     let mut out = BTreeMap::new();
-    let modules: Vec<&ModuleDecl> = krate.declarations.modules.iter().filter(|m| !m.rust_only).collect();
+    let modules: Vec<&ModuleDecl> = krate
+        .declarations
+        .modules
+        .iter()
+        .filter(|m| m.audience != rex_decl::Audience::Rs)
+        .collect();
     for module in &modules {
         out.insert(format!("{}.gen.ts", module.name), module_file(&krate.header(module), module));
     }
@@ -48,7 +53,7 @@ pub fn files(
 }
 
 fn visible(module: &ModuleDecl) -> impl Iterator<Item = &Member> {
-    module.members.iter().filter(|m| !m.rust_only)
+    module.members.iter().filter(|m| m.exported_to_javascript(module))
 }
 
 /// The types `types.gen.ts` declares: the crate's own that JavaScript can carry, and every type those and the modules'

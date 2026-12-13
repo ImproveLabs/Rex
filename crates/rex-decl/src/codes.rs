@@ -45,6 +45,7 @@ pub const CONSTANT_EXPRESSION: &str = "REX0216";
 pub const CONSTANT_OVERFLOW: &str = "REX0217";
 pub const CONSTANT_REPRESENTATION: &str = "REX0218";
 pub const LIFETIME_POSITION: &str = "REX0219";
+pub const AUDIENCE_CONFLICT: &str = "REX0114";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
@@ -61,6 +62,7 @@ pub const ALL: &[(&str, &str)] = &[
         "A member takes `&self`, names its parameters, has no body, and is not generic, unsafe or variadic.",
     ),
     (ATTRIBUTE, "An attribute or attribute argument Rex does not know, or a value it does not take."),
+    (AUDIENCE_CONFLICT, "A declaration is marked both `rs` and `js`, or a member conflicts with its module's audience."),
     (EVENT_SHAPE, "An event (`#[rex(event)]`) has no receiver, at most one payload parameter, and no result."),
     (CONDITIONAL, "A conditional Rex declaration or attribute, including a cfg-gated type a member uses: declare it unconditionally. Target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member."),
     (

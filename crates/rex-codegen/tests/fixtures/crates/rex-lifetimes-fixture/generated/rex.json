@@ -11,6 +11,7 @@
           "errorType": null,
           "fingerprint": "8108b26754294ff1",
           "javascriptName": "started",
+          "js": false,
           "kind": "function",
           "minArity": 0,
           "name": "started",
@@ -18,7 +19,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "started()->()",
           "typescriptReturnType": "void"
         },
@@ -29,6 +30,7 @@
           "errorType": null,
           "fingerprint": "8b1890ae4e49a501",
           "javascriptName": "stopped",
+          "js": false,
           "kind": "function",
           "minArity": 0,
           "name": "stopped",
@@ -36,7 +38,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "stopped()->()",
           "typescriptReturnType": "void"
         }
@@ -53,6 +55,7 @@
           "errorType": null,
           "fingerprint": "774c670449b8447a",
           "javascriptName": "changed",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "changed",
@@ -65,7 +68,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "changed(bytes:u64)->()",
           "typescriptReturnType": "void"
         }
@@ -78,6 +81,7 @@
       "fingerprint": "df7a9687b3202cb4",
       "implementation": "rust",
       "javascriptName": "Downloads",
+      "js": false,
       "kotlin": null,
       "members": [
         {
@@ -87,6 +91,7 @@
           "errorType": null,
           "fingerprint": "4ec2477ff3638488",
           "javascriptName": "start",
+          "js": false,
           "kind": "function",
           "minArity": 2,
           "name": "start",
@@ -103,7 +108,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "start(url:string,listener:Progress)->Download",
           "typescriptReturnType": "Download"
         },
@@ -114,6 +119,7 @@
           "errorType": null,
           "fingerprint": "503319dc9bbfe812",
           "javascriptName": "observe",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "observe",
@@ -126,7 +132,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "observe(listener:Lifecycle)->()",
           "typescriptReturnType": "void"
         },
@@ -137,6 +143,7 @@
           "errorType": null,
           "fingerprint": "a8579cad9675ceb2",
           "javascriptName": "size",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "size",
@@ -149,7 +156,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "async size(url:string)->u64?",
           "typescriptReturnType": "bigint | null"
         },
@@ -160,6 +167,7 @@
           "errorType": null,
           "fingerprint": "b16ca3cdb2a3bf59",
           "javascriptName": "group",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "group",
@@ -172,7 +180,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "group(items:[Download])->DownloadGroup",
           "typescriptReturnType": "DownloadGroup"
         },
@@ -183,6 +191,7 @@
           "errorType": null,
           "fingerprint": "2199e5b1f7ae5820",
           "javascriptName": "active",
+          "js": false,
           "kind": "function",
           "minArity": 0,
           "name": "active",
@@ -195,7 +204,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "active(item:Download?)->DownloadState",
           "typescriptReturnType": "DownloadState"
         },
@@ -206,6 +215,7 @@
           "errorType": null,
           "fingerprint": "56796d01d85e318f",
           "javascriptName": "cancel",
+          "js": false,
           "kind": "function",
           "minArity": 1,
           "name": "cancel",
@@ -218,7 +228,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "cancel(item:Download)->()",
           "typescriptReturnType": "void"
         }
@@ -227,7 +237,7 @@
       "platforms": [
         "android"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": null
     }
@@ -243,6 +253,7 @@
           "errorType": null,
           "fingerprint": "aa603eed1b0f9fb7",
           "javascriptName": "received",
+          "js": false,
           "kind": "property",
           "minArity": 0,
           "name": "received",
@@ -250,7 +261,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "get received()->u64",
           "typescriptReturnType": "bigint"
         },
@@ -261,6 +272,7 @@
           "errorType": null,
           "fingerprint": "1e0a43e7ebfbe510",
           "javascriptName": "cancel",
+          "js": false,
           "kind": "function",
           "minArity": 0,
           "name": "cancel",
@@ -268,7 +280,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "cancel()->()",
           "typescriptReturnType": "void"
         },
@@ -279,6 +291,7 @@
           "errorType": null,
           "fingerprint": "d33953b162fbbf70",
           "javascriptName": "finished",
+          "js": false,
           "kind": "function",
           "minArity": 0,
           "name": "finished",
@@ -286,7 +299,7 @@
           "platforms": [
             "android"
           ],
-          "rustOnly": false,
+          "rs": false,
           "text": "async finished()->u64",
           "typescriptReturnType": "bigint"
         }

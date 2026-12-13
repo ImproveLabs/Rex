@@ -2,8 +2,10 @@
 // plugin + :rex-link + Maven repository, Apple CocoaPods hook + RexCore sources + RexMacros, Rust crate
 // sources, and templates) and the per-platform @improvelabs/rex-<os>-<cpu> rex-codegen packages under
 // dist/platforms/.
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import semver from "semver";
 import pkg from "../package.json" with { type: "json" };
 
 const PLATFORMS = [
@@ -16,23 +18,31 @@ const PLATFORMS = [
 
 const RUST_CRATES = ["rex", "rex-macros", "rex-buffer", "rex-decl", "rex-codegen"] as const;
 
-function option(name: string): string | undefined {
-  const idx = process.argv.indexOf(name);
-  return idx >= 0 ? process.argv[idx + 1] : undefined;
-}
+const { values } = parseArgs({
+  options: {
+    version: { type: "string" },
+    maven: { type: "string" },
+    macros: { type: "string" },
+    "codegen-dir": { type: "string" },
+  },
+});
 
 const nodeRoot = resolve(import.meta.dir, "..");
 const repoRoot = resolve(nodeRoot, "../..");
 const distDir = join(nodeRoot, "dist");
 
-const version = option("--version") ?? pkg.version;
-const mavenDir = option("--maven") ?? (existsSync(join(repoRoot, "maven")) ? join(repoRoot, "maven") : undefined);
+const version = values.version ?? pkg.version;
+if (semver.valid(version) !== version) throw new Error(`invalid release version: ${version}`);
+const mavenDir = values.maven ?? [join(nodeRoot, "android/maven"), join(repoRoot, "maven")].find(existsSync);
 const macrosBin =
-  option("--macros") ??
+  values.macros ??
   (existsSync(join(repoRoot, "rex-apple/.build/release/RexMacros"))
     ? join(repoRoot, "rex-apple/.build/release/RexMacros")
     : undefined);
-const codegenDir = option("--codegen-dir");
+const codegenDir = values["codegen-dir"];
+for (const part of ["android", "apple", "rust", "templates", "platforms"]) {
+  rmSync(join(distDir, part), { recursive: true, force: true });
+}
 
 const { private: _sourceOnly, scripts: _scripts, devDependencies: _devDeps, files: _files, ...metadata } = pkg;
 const compiled = (paths: Record<string, string>) =>
@@ -43,23 +53,33 @@ const compiled = (paths: Record<string, string>) =>
 const bin = compiled(pkg.bin);
 for (const path of Object.values(bin)) chmodSync(join(distDir, path), 0o755);
 for (const file of ["README.md", "LICENSE"]) copyFileSync(join(nodeRoot, file), join(distDir, file));
+copyFileSync(join(repoRoot, "NOTICE"), join(distDir, "NOTICE"));
 
 // Android: Gradle autolinking plugin, :rex-link, and optional built Maven repository.
-const ignoreGradle = (src: string) => !src.endsWith("/.gradle") && !src.endsWith("/build") && !src.includes("/.gradle/");
+const ignoreGradle = (src: string) => ![".gradle", ".cxx", ".kotlin", "build"].includes(basename(src));
 cpSync(join(nodeRoot, "android/autolinking"), join(distDir, "android/autolinking"), { recursive: true, filter: ignoreGradle });
 cpSync(join(nodeRoot, "android/link"), join(distDir, "android/link"), { recursive: true, filter: ignoreGradle });
-if (mavenDir && existsSync(mavenDir)) {
+// Mirror the cpp classifier's layout so standalone apps can compile the same bridge as Expo.
+for (const source of ["api", "react"]) {
+  for (const lang of ["cpp", "kotlin"]) {
+    cpSync(join(repoRoot, "android", source, "src/main", lang), join(distDir, "android", lang), { recursive: true });
+  }
+}
+cpSync(join(repoRoot, "rex-apple/Sources/rex-jsi"), join(distDir, "android/cpp/rex-jsi"), { recursive: true });
+copyFileSync(join(repoRoot, "android/LICENSE.txt"), join(distDir, "android/LICENSE.txt"));
+if (mavenDir) {
   cpSync(mavenDir, join(distDir, "android/maven"), { recursive: true });
 }
 
 // Apple: CocoaPods hook, RexCore podspec + sources, and optional RexMacros binary.
 mkdirSync(join(distDir, "apple"), { recursive: true });
+copyFileSync(join(repoRoot, "apple/LICENSE"), join(distDir, "apple/LICENSE"));
 copyFileSync(join(nodeRoot, "apple/rex_modules.rb"), join(distDir, "apple/rex_modules.rb"));
 copyFileSync(join(repoRoot, "rex-apple/RexCore.podspec"), join(distDir, "apple/RexCore.podspec"));
 for (const dir of ["RexCore", "RexCoreC", "rex-jsi", "RexExpoJSI"]) {
   cpSync(join(repoRoot, "rex-apple/Sources", dir), join(distDir, "apple", dir), { recursive: true });
 }
-if (macrosBin && existsSync(macrosBin)) {
+if (macrosBin) {
   mkdirSync(join(distDir, "apple/bin"), { recursive: true });
   copyFileSync(macrosBin, join(distDir, "apple/bin/RexMacros"));
   chmodSync(join(distDir, "apple/bin/RexMacros"), 0o755);
@@ -82,6 +102,16 @@ writeFileSync(
 // Templates for `rex new`.
 cpSync(join(nodeRoot, "templates"), join(distDir, "templates"), { recursive: true });
 
+// Expo's own host needs the same instance-sharing changes as the source examples. Its plugin is
+// an independent Gradle build, so resolve the app's installed Maven repository from that build too.
+const androidPatch = readFileSync(join(repoRoot, "android/rex-expo-app/expo-modules-core-59.patch"), "utf8")
+  .replace("app's rex/maven by create-app.sh. This directory is <app>/node_modules/expo-modules-core/expo-module-gradle-plugin.",
+    "app's installed @improvelabs/rex package.")
+  .replace('rootDir.resolve("../../../rex/maven")',
+    `File(providers.exec { workingDir(gradle.startParameter.currentDir); commandLine("node", "-p", "require.resolve('@improvelabs/rex/package.json')") }.standardOutput.asText.get().trim()).parentFile.resolve("android/maven")`);
+const applePatch = readFileSync(join(repoRoot, "rex-apple/patches/expo-modules-core+59.0.0.patch"), "utf8");
+writeFileSync(join(distDir, "expo-modules-core+59.0.0.patch"), androidPatch + applePatch);
+
 const optionalDependencies = Object.fromEntries(
   PLATFORMS.map((p) => [`@improvelabs/rex-${p.os}-${p.cpu}`, version]),
 );
@@ -94,7 +124,7 @@ writeFileSync(
       version,
       exports: compiled(pkg.exports),
       bin,
-      files: ["src", "bin", "android", "apple", "rust", "templates", "README.md", "LICENSE"],
+      files: ["src", "bin", "android", "apple", "rust", "templates", "expo-modules-core+59.0.0.patch", "README.md", "LICENSE", "NOTICE"],
       optionalDependencies,
     },
     null,
@@ -104,14 +134,13 @@ writeFileSync(
 
 // Platform packages for prebuilt rex-codegen binaries.
 const platformsRoot = join(distDir, "platforms");
-rmSync(platformsRoot, { recursive: true, force: true });
 for (const platform of PLATFORMS) {
   const id = `${platform.os}-${platform.cpu}`;
   const dir = join(platformsRoot, id);
   mkdirSync(join(dir, "bin"), { recursive: true });
   const exe = platform.os === "win32" ? "rex-codegen.exe" : "rex-codegen";
   const srcBin = codegenDir ? join(codegenDir, id, exe) : undefined;
-  if (srcBin && existsSync(srcBin)) {
+  if (srcBin) {
     const destBin = join(dir, "bin", exe);
     copyFileSync(srcBin, destBin);
     if (platform.os !== "win32") chmodSync(destBin, 0o755);

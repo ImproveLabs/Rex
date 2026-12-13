@@ -16,7 +16,7 @@ module Rex
       'node'
     end
 
-    def self.find_cli(project_root)
+    def self.find_cli
       pkg_root = File.expand_path('..', __dir__)
       pkg_json = JSON.parse(File.read(File.join(pkg_root, 'package.json')))
       bin_rel = (pkg_json['bin'] && pkg_json['bin']['rex']) || 'bin/rex.js'
@@ -25,7 +25,7 @@ module Rex
 
     def self.resolve(project_root)
       node = find_node
-      cli = find_cli(project_root)
+      cli = find_cli
       output = IO.popen([node, cli, 'autolinking', 'resolve', '--platform', 'apple', '--project', project_root, '--json'], &:read)
       raise "rex autolinking resolve failed (exit #{$?.exitstatus})" unless $?.success?
       JSON.parse(output)
@@ -54,7 +54,7 @@ module Rex
       File.exist?(File.join(project_root, 'node_modules', 'expo-modules-core', 'package.json'))
     end
 
-    def self.write_link_pod(resolution, node_exec, podfile_root)
+    def self.write_link_pod(resolution, node_exec)
       project_root = resolution['projectRoot']
       link = resolution['link']
       link_dir = File.join(project_root, '.rex', 'apple')
@@ -72,7 +72,9 @@ module Rex
 
           @implementation RexLinkBoot
           + (void)load {
-            rex_link_start();
+            if (!rex_link_start()) {
+              [NSException raise:@"RexLink" format:@"Rust module registration failed"];
+            }
           }
           @end
         OBJC
@@ -141,9 +143,8 @@ def use_rex_modules!(options = {})
   podfile_root = Pod::Config.instance.project_root
   project_root = options[:project_root] || Rex::Autolinking.find_project_root(podfile_root)
   resolution = Rex::Autolinking.resolve(project_root)
-  Rex::Autolinking.current_resolution = resolution
-
   use_expo = options.key?(:expo) ? options[:expo] : Rex::Autolinking.detect_expo(@current_target_definition, project_root)
+  Rex::Autolinking.current_resolution = resolution.merge('expo' => use_expo)
   rex_core_subspec = use_expo ? 'RexCore/Expo' : 'RexCore/Core'
 
   unless @current_target_definition.dependencies.any? { |d| d.name == 'RexCore' || d.name.start_with?('RexCore/') }
@@ -161,7 +162,7 @@ def use_rex_modules!(options = {})
     pod pod_name, :path => File.dirname(apple['podspec'])
   end
 
-  link_dir = Rex::Autolinking.write_link_pod(resolution, Rex::Autolinking.find_node, podfile_root)
+  link_dir = Rex::Autolinking.write_link_pod(resolution, Rex::Autolinking.find_node)
   pod 'RexLink', :path => link_dir unless @current_target_definition.dependencies.any? { |d| d.name == 'RexLink' }
 end
 
@@ -169,6 +170,7 @@ def rex_module_dependencies(s)
   s.dependency 'RexCore/Core'
   resolution = Rex::Autolinking.current_resolution
   return unless resolution
+  s.dependency 'ExpoModulesCore' if resolution['expo']
 
   macros = resolution['rex']['apple']['macros']
   modulemap = resolution['rex']['apple']['modulemap']

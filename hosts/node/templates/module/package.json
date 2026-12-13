@@ -8,6 +8,7 @@
   "types": "src/index.ts",
   "files": [
     "src",
+    ".cargo/config.toml",
     "rust/Cargo.toml",
     "rust/src",
     "rust/generated",
@@ -20,6 +21,7 @@
   ],
   "scripts": {
     "generate": "rex generate",
+    "prepack": "rex generate",
     "check": "rex check"
   },
   "peerDependencies": {

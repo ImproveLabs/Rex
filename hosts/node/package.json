@@ -2,7 +2,7 @@
   "name": "@improvelabs/rex",
   "version": "0.1.0",
   "private": true,
-  "description": "Rex for Bun and Node: load a Swift @RexModule library through its generated Node-API half and call its @Rex members, with generated TypeScript types",
+  "description": "Declare modules in Rust, generate Swift, Kotlin and TypeScript bindings, and autolink them in native apps. Includes the Bun and Node host.",
   "license": "MIT",
   "repository": {
     "type": "git",

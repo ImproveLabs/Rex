@@ -74,10 +74,14 @@ jobs:
 
   build-apple:
     name: Build RexMacros (darwin)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
 
       - name: Build RexMacros
         working-directory: rex-apple
@@ -105,7 +109,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install NDK 27.1.12297006
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "cmake;3.22.1"
+        run: sdkmanager "platforms;android-36" "ndk;27.1.12297006" "cmake;3.22.1"
 
       - name: Publish :react, :gradle-plugin, and :compiler-plugin per Kotlin version
         working-directory: android
@@ -159,9 +163,10 @@ jobs:
 
       - name: Build and stage packages
         working-directory: hosts/node
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           bun install --frozen-lockfile
-          VERSION="${{ inputs.version }}"
           if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
           fi
@@ -176,6 +181,12 @@ jobs:
         working-directory: hosts/node
         run: |
           node dist/bin/rex.js --help
+          REX_CODEGEN="$PWD/dist/platforms/linux-x64/bin/rex-codegen" node dist/bin/rex.js autolinking verify --project __tests__/autolinking/app
+          bun test __tests__/autolinking.test.ts
+          test -x dist/apple/bin/RexMacros
+          test -f dist/android/cpp/CMakeLists.txt
+          test -d dist/android/maven/dev/improve/rex/expo-modules-v2-react
+          npm pack ./dist --dry-run
           for dir in dist/platforms/*; do
             test -f "$dir/package.json"
             ls "$dir/bin/"
@@ -188,6 +199,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for dir in dist/platforms/*; do
-            npm publish "$dir" --provenance --access public
+            npm publish "./$dir" --provenance --access public
           done
-          npm publish dist --provenance --access public
+          npm publish ./dist --provenance --access public

@@ -184,7 +184,7 @@ export function resolutionJson(resolution: Resolution) {
       root: rex.root,
       version: rex.version,
       cli: rex.cli,
-      rust: rex.rust,
+      crates: rex.crates,
       android: rex.android,
       apple: rex.apple,
     },

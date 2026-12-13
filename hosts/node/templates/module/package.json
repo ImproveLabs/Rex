@@ -9,9 +9,9 @@
   "files": [
     "src",
     ".cargo/config.toml",
-    "rust/Cargo.toml",
-    "rust/src",
-    "rust/generated",
+    "crates/__CRATE__/Cargo.toml",
+    "crates/__CRATE__/src",
+    "crates/__CRATE__/generated",
     "android/build.gradle",
     "android/src",
     "android/generated",

@@ -13,8 +13,8 @@ bench/results/quick.md
 /dist/
 __tests__/autolinking/app/.rex/
 __tests__/autolinking/app/node_modules/
-__tests__/autolinking/app/modules/*/rust/target/
-__tests__/autolinking/app/modules/*/rust/Cargo.lock
+__tests__/autolinking/app/modules/*/crates/*/target/
+__tests__/autolinking/app/modules/*/crates/*/Cargo.lock
 __tests__/autolinking/app/modules/*/android/build/
 __tests__/autolinking/app/modules/*/android/.gradle/
 __tests__/autolinking/app/android/.gradle/
@@ -34,4 +34,4 @@ apple/bin/
 /apple/RexCoreC/
 /apple/rex-jsi/
 /apple/RexExpoJSI/
-/rust/
+/crates/

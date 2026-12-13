@@ -1,5 +1,5 @@
 {
-  "crate": "rust",
+  "crate": "crates/__CRATE__",
   "android": { "project": "android" },
   "apple": { "podspec": "ios/__MODULE__.podspec" }
 }

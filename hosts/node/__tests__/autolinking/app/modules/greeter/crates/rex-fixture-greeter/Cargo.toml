@@ -8,13 +8,13 @@ publish = false
 rex = { version = "*", registry = "rex" }
 
 [package.metadata.rex]
-kotlin-dir = "../android/generated"
-swift-dir = "../ios/generated"
-typescript-dir = "../src/generated"
+kotlin-dir = "../../android/generated"
+swift-dir = "../../ios/generated"
+typescript-dir = "../../src/generated"
 
 # The module's own builds take Rex from this checkout. In an app, the link crate patches `rex` instead: Cargo
 # ignores [patch] in a dependency.
 [patch.rex]
-rex = { path = "../../../../../../../../rust/rex" }
+rex = { path = "../../../../../../../../crates/rex" }
 
 [workspace]

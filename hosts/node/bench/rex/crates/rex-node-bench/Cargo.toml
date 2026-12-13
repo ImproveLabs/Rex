@@ -1,7 +1,7 @@
 [package]
-name = "rex-node-fixture"
+name = "rex-node-bench"
 version = "0.1.0"
-description = "The declarations of the Node host's test modules (fixture/Sources/RexNodeFixture)"
+description = "The declaration of the Node benchmark module (bench/rex/Sources/BenchRex)"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -10,7 +10,7 @@ publish = false
 [workspace]
 
 [dependencies]
-rex = { path = "../../../../rust/rex" }
+rex = { path = "../../../../../crates/rex" }
 
 [package.metadata.rex]
-swift-dir = "../Sources/RexNodeFixture/Rex"
+swift-dir = "../../Sources/BenchRex/Rex"

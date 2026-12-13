@@ -38,7 +38,7 @@ const macrosBin =
   values.macros ??
   ["RexMacros", "RexMacros-tool"].map((name) => join(repoRoot, "rex-apple/.build/release", name)).find(existsSync);
 const codegenDir = values["codegen-dir"];
-for (const part of ["android", "apple", "rust", "templates", "platforms"]) {
+for (const part of ["android", "apple", "crates", "templates", "platforms"]) {
   rmSync(join(distDir, part), { recursive: true, force: true });
 }
 
@@ -83,17 +83,17 @@ if (macrosBin) {
   chmodSync(join(distDir, "apple/bin/RexMacros"), 0o755);
 }
 
-// Rust: crate sources as a self-contained workspace for Cargo path patches and rex-codegen fallback builds.
-mkdirSync(join(distDir, "rust"), { recursive: true });
+// Crates: sources as a self-contained workspace for Cargo path patches and rex-codegen fallback builds.
+mkdirSync(join(distDir, "crates"), { recursive: true });
 const ignoreTarget = (src: string) => !src.endsWith("/target") && !src.includes("/target/");
 for (const crate of REX_CRATES) {
-  cpSync(join(repoRoot, "rust", crate), join(distDir, "rust", crate), { recursive: true, filter: ignoreTarget });
+  cpSync(join(repoRoot, "crates", crate), join(distDir, "crates", crate), { recursive: true, filter: ignoreTarget });
 }
-if (existsSync(join(repoRoot, "rust/Cargo.lock"))) {
-  copyFileSync(join(repoRoot, "rust/Cargo.lock"), join(distDir, "rust/Cargo.lock"));
+if (existsSync(join(repoRoot, "crates/Cargo.lock"))) {
+  copyFileSync(join(repoRoot, "crates/Cargo.lock"), join(distDir, "crates/Cargo.lock"));
 }
 writeFileSync(
-  join(distDir, "rust/Cargo.toml"),
+  join(distDir, "crates/Cargo.toml"),
   `[workspace]\nmembers = [${REX_CRATES.map((c) => `"${c}"`).join(", ")}]\nresolver = "2"\n`,
 );
 
@@ -122,7 +122,7 @@ writeFileSync(
       version,
       exports: compiled(pkg.exports),
       bin,
-      files: ["src", "bin", "android", "apple", "rust", "templates", "expo-modules-core+59.0.0.patch", "README.md", "LICENSE", "NOTICE"],
+      files: ["src", "bin", "android", "apple", "crates", "templates", "expo-modules-core+59.0.0.patch", "README.md", "LICENSE", "NOTICE"],
       optionalDependencies,
     },
     null,

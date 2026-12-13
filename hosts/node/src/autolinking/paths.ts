@@ -13,7 +13,7 @@ export interface RexPaths {
   /** `true` in a Rex checkout, where the crates and Apple sources are outside the package. */
   checkout: boolean;
   /** The directory holding the crates (`rex`, `rex-macros`, ..., `rex-codegen`). */
-  rust: string;
+  crates: string;
   /** The CLI entry point, run with Node (or Bun). */
   cli: string;
   android: { autolinking: string; link: string; maven: string };
@@ -37,7 +37,7 @@ export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.met
     version: string;
     bin?: Record<string, string>;
   };
-  const checkout = !existsSync(join(root, "rust", "rex", "Cargo.toml"));
+  const checkout = !existsSync(join(root, "crates", "rex", "Cargo.toml"));
   const repo = resolve(root, "../..");
   const appleSources = checkout ? join(repo, "rex-apple", "Sources") : join(root, "apple");
   const packagedMaven = join(root, "android", "maven");
@@ -45,7 +45,7 @@ export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.met
     root,
     version: pkg.version,
     checkout,
-    rust: checkout ? join(repo, "rust") : join(root, "rust"),
+    crates: checkout ? join(repo, "crates") : join(root, "crates"),
     cli: join(root, pkg.bin?.rex ?? "bin/rex.js"),
     android: {
       autolinking: join(root, "android", "autolinking"),

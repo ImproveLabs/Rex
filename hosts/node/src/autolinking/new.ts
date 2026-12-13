@@ -60,6 +60,6 @@ export function newModule(rex: RexPaths, options: NewModuleOptions): string[] {
   };
   copy(join(rex.templates, "module"), dir);
   write(join(dir, ".cargo", "config.toml"), cargoConfig());
-  write(join(dir, ".gitignore"), "node_modules/\nrust/target/\nrust/Cargo.lock\n");
+  write(join(dir, ".gitignore"), "node_modules/\ncrates/target/\ncrates/Cargo.lock\n");
   return written;
 }

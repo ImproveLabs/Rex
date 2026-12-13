@@ -76,7 +76,7 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   if (javascriptModules.length > 0) fromRegistry.add("rex");
   for (const name of [...fromRegistry].sort()) {
     if (REX_CRATES.some((builtin) => builtin === name)) {
-      patch[name] = { path: path(join(rex.rust, name)) };
+      patch[name] = { path: path(join(rex.crates, name)) };
     } else {
       const crate = byPackage.get(name);
       if (!crate) throw new Error(`a module crate depends on ${name} from the rex registry, but no linked module provides it`);

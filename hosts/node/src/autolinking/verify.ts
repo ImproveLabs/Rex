@@ -24,7 +24,7 @@ export function verify(resolution: Resolution): Problem[] {
     });
   }
   const checkCrate = (crate: ResolvedCrate, own: boolean) => {
-    if (crate.rex && crate.rex.registry !== REX_REGISTRY && !crate.rex.path?.startsWith(resolution.rex.rust)) {
+    if (crate.rex && crate.rex.registry !== REX_REGISTRY && !crate.rex.path?.startsWith(resolution.rex.crates)) {
       problems.push({
         where: at(join(crate.dir, "Cargo.toml")),
         message: `depends on rex other than from the rex registry: write rex = { version = "*", registry = "${REX_REGISTRY}" }`,

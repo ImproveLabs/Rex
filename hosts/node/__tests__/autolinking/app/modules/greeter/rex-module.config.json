@@ -1,5 +1,5 @@
 {
-  "crate": "rust",
+  "crate": "crates/rex-fixture-greeter",
   "start": "start",
   "android": { "project": "android" },
   "apple": { "podspec": "ios/RexFixtureGreeter.podspec" }

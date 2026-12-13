@@ -30,14 +30,14 @@ export function buildCodegen(rex: RexPaths, targetDir: string): string {
     process.env.CARGO ?? "cargo",
     ["build", "--release", "-p", "rex-codegen", "--bin", "rex-codegen", "--message-format=json-render-diagnostics"],
     {
-      cwd: rex.rust,
+      cwd: rex.crates,
       env: { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir },
       stdio: ["ignore", "pipe", "inherit"],
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024,
     },
   );
-  if (result.status !== 0) throw new Error(`building rex-codegen in ${rex.rust} failed (exit ${result.status})`);
+  if (result.status !== 0) throw new Error(`building rex-codegen in ${rex.crates} failed (exit ${result.status})`);
   for (const line of result.stdout.split("\n").reverse()) {
     if (!line.startsWith("{")) continue;
     const message = JSON.parse(line) as { reason: string; executable?: string | null; target?: { name: string } };
@@ -49,7 +49,7 @@ export function buildCodegen(rex: RexPaths, targetDir: string): string {
 }
 
 export function codegenTargetDir(rex: RexPaths, projectRoot?: string): string {
-  if (rex.checkout) return join(rex.rust, "target");
+  if (rex.checkout) return join(rex.crates, "target");
   return projectRoot ? join(projectRoot, ".rex", "target") : join(tmpdir(), "rex-codegen-target");
 }
 

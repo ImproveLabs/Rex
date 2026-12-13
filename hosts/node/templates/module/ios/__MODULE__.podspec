@@ -1,4 +1,4 @@
-# A Rex module's pod: its Swift and the Swift Spec generated from ../rust/src/rex.rs. Its Rust is linked by the
+# A Rex module's pod: its Swift and the Swift Spec generated from ../crates/__CRATE__/src/rex.rs. Its Rust is linked by the
 # app (RexLink), so the pod vendors no library.
 Pod::Spec.new do |s|
   s.name           = '__MODULE__'

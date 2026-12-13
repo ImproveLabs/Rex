@@ -8,9 +8,9 @@ publish = false
 rex = { version = "*", registry = "rex", features = ["js"] }
 
 [package.metadata.rex]
-typescript-dir = "../src/generated"
+typescript-dir = "../../src/generated"
 
 [patch.rex]
-rex = { path = "../../../../../../../../rust/rex" }
+rex = { path = "../../../../../../../../crates/rex" }
 
 [workspace]

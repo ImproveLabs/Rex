@@ -113,7 +113,7 @@ export function runCargo(cargoArgs: string[], cwd = process.cwd()): number {
     `source.rex.registry=${tomlString("sparse+https://rex.invalid/")}`,
     `source.rex.replace-with=${tomlString("rex-none")}`,
     `source.rex-none.directory=${tomlString(emptyDir)}`,
-    ...REX_CRATES.map((crate) => `patch.rex.${crate}.path=${tomlString(join(rex.rust, crate))}`),
+    ...REX_CRATES.map((crate) => `patch.rex.${crate}.path=${tomlString(join(rex.crates, crate))}`),
   ];
   try {
     const projectRoot = findProjectRoot(cwd);

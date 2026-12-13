@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import {
   androidEnv,
@@ -204,9 +204,9 @@ describe("link", () => {
     writeJson(join(app, "package.json"), { name: "app" });
     for (const name of ["first", "second"]) {
       const root = join(app, "modules", name);
-      writeJson(join(root, "rex-module.config.json"), { crate: "rust", start: "boot" });
+      writeJson(join(root, "rex-module.config.json"), { crate: `crates/${name}`, start: "boot" });
       const dep = name === "first" ? "second" : "rex-buffer";
-      writeFile(join(root, "rust/Cargo.toml"), `[package]\nname="${name}"\n[dependencies]\n${dep}={version="*",registry="rex"}\n`);
+      writeFile(join(root, `crates/${name}/Cargo.toml`), `[package]\nname="${name}"\n[dependencies]\n${dep}={version="*",registry="rex"}\n`);
     }
     const link = linkCrate(resolveModules(app), { only: "first" });
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
@@ -221,20 +221,20 @@ describe("link", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), {
       name: "app",
-      rex: { link: { library: "app_link", crates: ["rust/core"] } },
+      rex: { link: { library: "app_link", crates: ["crates/app-core"] } },
     });
     writeFile(
-      join(app, "rust/core/Cargo.toml"),
+      join(app, "crates/app-core/Cargo.toml"),
       `[package]\nname = "app-core"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`,
     );
-    writeFile(join(app, "rust/core/.cargo/config.toml"), "");
+    writeFile(join(app, "crates/app-core/.cargo/config.toml"), "");
     writeJson(join(app, "modules/m1/package.json"), { name: "mod-one", version: "0.1.0" });
-    writeJson(join(app, "modules/m1/rex-module.config.json"), { crate: "rust", start: "boot" });
+    writeJson(join(app, "modules/m1/rex-module.config.json"), { crate: "crates/mod-one", start: "boot" });
     writeFile(
-      join(app, "modules/m1/rust/Cargo.toml"),
+      join(app, "modules/m1/crates/mod-one/Cargo.toml"),
       `[package]\nname = "mod-one"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`,
     );
-    writeJson(join(app, "modules/m1/rust/generated/rex.json"), {
+    writeJson(join(app, "modules/m1/crates/mod-one/generated/rex.json"), {
       modules: [{ name: "Clock", implementation: "rust", platforms: ["android", "apple"] }],
     });
 
@@ -279,12 +279,12 @@ describe("verify", () => {
       peerDependencies: { "@improvelabs/rex": "^99.0.0" },
     });
     writeJson(join(app, "node_modules/bad-mod/rex-module.config.json"), {
-      crate: "rust",
+      crate: "crates/bad-mod",
       android: { project: "android" },
       apple: { podspec: "ios/Missing.podspec" },
     });
     writeFile(
-      join(app, "node_modules/bad-mod/rust/Cargo.toml"),
+      join(app, "node_modules/bad-mod/crates/bad-mod/Cargo.toml"),
       `[package]\nname = "bad-mod"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = "0.1.0"\n`,
     );
 
@@ -303,7 +303,8 @@ describe("new", () => {
     const files = newModule(rexPaths(), { dir, name: "@acme/hello", kotlinPackage: "com.acme.hello" });
     expect(files.length).toBeGreaterThan(5);
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(`"name": "@acme/hello"`);
-    expect(readFileSync(join(dir, "rust/Cargo.toml"), "utf8")).toContain(`registry = "rex"`);
+    expect(readFileSync(join(dir, "crates/hello/Cargo.toml"), "utf8")).toContain(`registry = "rex"`);
+    expect(readFileSync(join(dir, "rex-module.config.json"), "utf8")).toContain(`"crate": "crates/hello"`);
     expect(readFileSync(join(dir, "android/build.gradle"), "utf8")).toContain(`namespace "com.acme.hello"`);
     expect(readFileSync(join(dir, "ios/Hello.swift"), "utf8")).toContain(`public final class Hello: HelloSpec`);
     expect(existsSync(join(dir, ".cargo/config.toml"))).toBe(true);
@@ -368,4 +369,22 @@ describe("CLI", () => {
     expect(created.status, created.stderr).toBe(0);
     expect(existsSync(join(outDir, "rex-module.config.json"))).toBe(true);
   });
+});
+
+test("tracked crate directories match their [package] name", () => {
+  const repo = resolve(import.meta.dirname, "../../..");
+  const manifests = spawnSync("git", ["ls-files", "*Cargo.toml"], { cwd: repo, encoding: "utf8" }).stdout
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+  const violations: string[] = [];
+  for (const file of manifests) {
+    const manifest = join(repo, file);
+    const toml = parseToml(readFileSync(manifest, "utf8")) as { package?: { name?: string } };
+    const name = toml.package?.name;
+    if (typeof name !== "string") continue;
+    const folder = basename(dirname(manifest));
+    if (folder !== name) violations.push(`${file} ([package] name = ${name})`);
+  }
+  expect(violations).toEqual([]);
 });

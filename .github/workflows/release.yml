@@ -85,7 +85,10 @@ jobs:
 
       - name: Build RexMacros
         working-directory: rex-apple
-        run: swift build -c release --target RexCore
+        # SwiftPM links the macro, built as a dependency of RexCore, as RexMacros-tool.
+        run: |
+          swift build -c release --target RexCore
+          [ -x .build/release/RexMacros ] || cp .build/release/RexMacros-tool .build/release/RexMacros
 
       - uses: actions/upload-artifact@v4
         with:

@@ -33,11 +33,10 @@ const distDir = join(nodeRoot, "dist");
 const version = values.version ?? pkg.version;
 if (semver.valid(version) !== version) throw new Error(`invalid release version: ${version}`);
 const mavenDir = values.maven ?? [join(nodeRoot, "android/maven"), join(repoRoot, "maven")].find(existsSync);
+// SwiftPM links a macro target built as a dependency as `<name>-tool`.
 const macrosBin =
   values.macros ??
-  (existsSync(join(repoRoot, "rex-apple/.build/release/RexMacros"))
-    ? join(repoRoot, "rex-apple/.build/release/RexMacros")
-    : undefined);
+  ["RexMacros", "RexMacros-tool"].map((name) => join(repoRoot, "rex-apple/.build/release", name)).find(existsSync);
 const codegenDir = values["codegen-dir"];
 for (const part of ["android", "apple", "rust", "templates", "platforms"]) {
   rmSync(join(distDir, part), { recursive: true, force: true });

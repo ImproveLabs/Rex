@@ -22,6 +22,14 @@ endif ()
 if (NOT DEFINED EXPO_API_LIBS_DIR)
   set(EXPO_API_LIBS_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../api/build/native-libs")
 endif ()
+if (NOT DEFINED REX_JSI_DIR)
+  if (EXISTS "${EXPO_API_CPP_DIR}/rex-jsi")
+    set(REX_JSI_DIR "${EXPO_API_CPP_DIR}/rex-jsi")
+  else ()
+    set(REX_JSI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../rex-apple/Sources/rex-jsi")
+  endif ()
+endif ()
+get_filename_component(REX_JSI_INCLUDE_DIR "${REX_JSI_DIR}" DIRECTORY)
 
 # Gradle injects -DJAVA_HOME (the JNI headers come from it). IDE CMake syncs configure this file
 # directly without any -D vars, so derive it from the environment or the macOS java_home helper.
@@ -69,6 +77,7 @@ set_target_properties(expo-api-bridge PROPERTIES
 target_include_directories(expo-api-bridge INTERFACE
         ${EXPO_API_CPP_DIR}
         ${EXPO_API_CPP_DIR}/expo-jsi
+        "${REX_JSI_INCLUDE_DIR}"
         ${KOLIBRI_DIR}
         ${JAVA_HOME}/include
         ${JAVA_HOME}/include/${JNI_MD_SUBDIR}

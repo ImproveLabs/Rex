@@ -30,7 +30,10 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_counterSumUnaided(
 #[no_mangle]
 pub unsafe extern "system" fn Java_rex_test_RustKit_adderAudience(env: JNIEnv, _: *mut c_void, api: i64, h: i64) -> JString {
     let _ = rex::android::init(api, h);
-    new_string(env, &show(adder_audience()))
+    match adder_audience() {
+        Ok(report) => new_string(env, &report),
+        Err(error) => new_string(env, &format!("Err({})", error.code)),
+    }
 }
 
 fn adder_audience() -> rex::Result<String> {

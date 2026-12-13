@@ -136,6 +136,14 @@ impl RexBuffer {
     }
 }
 
+/// In the binary buffer (a closure's result): a handle Kotlin adopts when it reads the value, with one more reference.
+impl crate::Encode for RexBuffer {
+    fn encode(&self, out: &mut crate::Writer) {
+        let r#ref = unsafe { (self.buffers.retain)(self.raw.r#ref) };
+        out.put_i64(r#ref as i64);
+    }
+}
+
 /// From the binary buffer (an async member's result): a handle Kotlin lent until the call completes, of which this
 /// takes a reference of its own. Fails for a closed buffer, as a hand-over does.
 impl crate::Decode for RexBuffer {

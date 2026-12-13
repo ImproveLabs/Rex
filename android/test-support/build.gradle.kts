@@ -44,6 +44,7 @@ val hermesEnvLibsDir = project(":api").layout.buildDirectory.dir("hermes-env-lib
 val kolibriCppDir = project(":api").layout.buildDirectory.dir("kolibri-cpp")
 val apiCppDir = project(":api").layout.projectDirectory.dir("src/main/cpp")
 val apiNativeLibsDir = project(":api").layout.buildDirectory.dir("native-libs")
+val rexJsiDir = rootProject.layout.projectDirectory.dir("../rex-apple/Sources/rex-jsi")
 
 val configureNative by tasks.registering(Exec::class) {
   onlyIf { desktopNativeEnabled }
@@ -70,6 +71,7 @@ val configureNative by tasks.registering(Exec::class) {
     "-DKOLIBRI_DIR=${kolibriCppDir.get().asFile.path}",
     "-DEXPO_API_CPP_DIR=${apiCppDir.asFile.path}",
     "-DEXPO_API_LIBS_DIR=${apiNativeLibsDir.get().asFile.path}",
+    "-DREX_JSI_DIR=${rexJsiDir.asFile.path}",
     "-DJAVA_HOME=${System.getProperty("java.home")}",
   )
 }

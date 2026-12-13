@@ -120,7 +120,7 @@ fn read_items(
                 if hidden.is_some() {
                     continue;
                 }
-                let languages = if let Some(attr) = exports.first() {
+                let export = if let Some(attr) = exports.first() {
                     if exports.len() != 1 {
                         return Err(crate::Diagnostic::new(
                             crate::codes::CONSTANT_ATTRIBUTE,
@@ -134,13 +134,13 @@ fn read_items(
                         syn::Meta::List(list) => read_args(list.tokens.clone())?,
                         _ => Vec::new(),
                     };
-                    crate::constant_languages(item, &args)?
+                    crate::constant_export(item, &args)?
                 } else {
-                    Vec::new()
+                    crate::ConstantExport::default()
                 };
                 out.constants.push(crate::Constant {
                     item: item.clone(),
-                    languages,
+                    export,
                     module: prefix.to_string(),
                     file: String::new(),
                     imports: constant_imports.clone(),

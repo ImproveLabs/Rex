@@ -105,7 +105,7 @@ pub const ALL: &[(&str, &str)] = &[
         "The crate cannot be read: `cargo metadata` fails, it has no library target, or `[package.metadata.rex]` \
          holds a key or value Rex does not know.",
     ),
-    (OUTPUT_COLLISION, "Two generated files have the same destination: choose distinct output directories."),
+    (OUTPUT_COLLISION, "Generated files or exported names collide: choose distinct destinations or export names."),
 ];
 
 /// The description of `code`.

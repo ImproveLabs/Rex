@@ -220,57 +220,7 @@ pub(crate) fn doc(indent: &str, doc: Option<&str>, notes: &[String]) -> String {
 
 /// A parameter's name, with `_` after a word JavaScript reserves.
 pub(crate) fn parameter_name(name: &str) -> String {
-    const RESERVED: &[&str] = &[
-        "arguments",
-        "await",
-        "break",
-        "case",
-        "catch",
-        "class",
-        "const",
-        "continue",
-        "debugger",
-        "default",
-        "delete",
-        "do",
-        "else",
-        "enum",
-        "eval",
-        "export",
-        "extends",
-        "false",
-        "finally",
-        "for",
-        "function",
-        "if",
-        "implements",
-        "import",
-        "in",
-        "instanceof",
-        "interface",
-        "let",
-        "new",
-        "null",
-        "package",
-        "private",
-        "protected",
-        "public",
-        "return",
-        "static",
-        "super",
-        "switch",
-        "this",
-        "throw",
-        "true",
-        "try",
-        "typeof",
-        "var",
-        "void",
-        "while",
-        "with",
-        "yield",
-    ];
-    if RESERVED.contains(&name) {
+    if rex_decl::names::is_javascript_reserved(name) {
         format!("{name}_")
     } else {
         name.to_string()

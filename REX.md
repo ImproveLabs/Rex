@@ -405,12 +405,26 @@ A public Rust constant can also be read from generated source. List the language
 pub const NAME_LENGTH: u32 = 48;
 ```
 
-Rex writes `constants.gen.ts`, or a `<Crate>Constants` object in Kotlin and enum in Swift. TypeScript keeps the
-Rust name and imports nothing. Values can be fixed-width numbers, booleans, strings, arrays, slices and
-named Rex record literals. The generator evaluates literals, crate constant references, arithmetic, shifts,
-parentheses, unary minus and numeric casts. It reports unsupported expressions, invalid arithmetic, and
-values the destination cannot represent exactly. TypeScript emits integers above 2^53 in magnitude as
-`bigint` literals. Constants are checked for output drift independently of module fingerprints.
+Rex writes `constants.gen.ts`, or a `<Crate>Constants` object in Kotlin and enum in Swift. Values can
+be numbers, booleans, strings, arrays, slices and named Rex record literals. The generator evaluates
+literals, crate constant references, arithmetic, shifts, parentheses, unary minus and numeric casts.
+It reports unsupported expressions, invalid arithmetic, and values the destination cannot represent
+exactly. Constants are checked for output drift independently of module fingerprints.
+
+TypeScript exports `usize`, `isize`, `u64` and `i64` as numbers. Values outside
+`±Number.MAX_SAFE_INTEGER` produce an error naming the constant. Wider 128-bit Rust integers can
+still generate `bigint` literals. Tuples become readonly TypeScript tuples, including inside arrays
+and slices. `Option<T>` becomes `T | null`, with `Some(value)` exporting the value and `None` exporting
+`null`.
+
+```rust
+#[rex::constant(typescript, name = "PACK_MANIFEST")]
+pub const MANIFEST: &[(&str, usize)] = &[("core", 2), ("extras", 1)];
+```
+
+The generated file contains `export const PACK_MANIFEST = [["core", 2], ["extras", 1]] as const;`.
+Use `name = "…"` to choose a TypeScript export name. If two constants export the same name, Rex
+reports both Rust paths. The rename applies to TypeScript, and Rust code still uses `MANIFEST`.
 
 ### 5.5 Closures
 
@@ -795,7 +809,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0109` | macro | a declared type's shape: a record is a struct with named fields, an enum's variants are units |
 | `REX0110` | macro, generator | a Rust-implemented module or object needs an inherent impl of a concrete named type |
 | `REX0111` | macro, generator | a Rust export must be safe and use named parameters and concrete types. Object methods and synchronous listener methods take immutable `&self` |
-| `REX0112` | macro, generator | a constant export must be public, unconditional and list one or more of TypeScript, Kotlin and Swift |
+| `REX0112` | macro, generator | a constant export must be public, unconditional and list one or more of TypeScript, Kotlin and Swift, with an optional valid TypeScript name |
 | `REX0113` | macro | a `#[rex::module]` trait or impl is outside the crate's `src/rex.rs` |
 | `REX0201` | macro | a type with no Kotlin, Swift or JavaScript form |
 | `REX0202` | macro, generator | an unknown type: a path Rex does not know, or a name no Rex crate declares |
@@ -822,7 +836,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0401` | generator | a type or closure Kotlin modules of several packages use, with `kotlin-package` unset |
 | `REX0402` | generator (`check`) | `generated/` differs from what the declarations produce |
 | `REX0403` | generator | the package cannot be read: `cargo metadata` fails, no library, an unknown setting |
-| `REX0404` | generator | two generated files would occupy the same destination |
+| `REX0404` | generator | generated files share a destination or exported constants share a name |
 - The platform compilers keep the errors that are theirs: a missing or mistyped override is Kotlin's or Swift's own
   error, pointing at the implementing class.
 - Run-time codes keep their `ERR_REX_*` names (DESIGN.md). The ones a declaration can now rule out at compile time

@@ -16,6 +16,12 @@ pub(super) enum Number {
 
 impl Numeric {
     pub(super) fn named(name: &str) -> Option<Self> {
+        if name == "isize" {
+            return Some(Self::Signed(isize::BITS));
+        }
+        if name == "usize" {
+            return Some(Self::Unsigned(usize::BITS));
+        }
         let width = name.get(1..)?.parse().ok()?;
         match (name.as_bytes().first()?, width) {
             (b'i', 8 | 16 | 32 | 64 | 128) => Some(Self::Signed(width)),
@@ -38,6 +44,16 @@ impl Numeric {
     fn signed_bounds(self) -> (i128, i128) {
         let max = i128::MAX >> (128 - self.width());
         (-max - 1, max)
+    }
+
+    pub(super) fn limit(self, name: &str) -> Option<Number> {
+        match (self, name) {
+            (Self::Signed(_), "MIN") => Some(Number::Signed(self.signed_bounds().0)),
+            (Self::Signed(_), "MAX") => Some(Number::Signed(self.signed_bounds().1)),
+            (Self::Unsigned(_), "MIN") => Some(Number::Unsigned(0)),
+            (Self::Unsigned(_), "MAX") => Some(Number::Unsigned(self.mask())),
+            _ => None,
+        }
     }
 
     fn checked(self, value: Number) -> Option<Number> {

@@ -5,6 +5,7 @@
 //! The trait becomes the module's caller API and mock (`module`); the derives write the codec and canonical text of a
 //! type (`derive`).
 
+mod constant;
 mod derive;
 mod entry;
 mod error_codes;

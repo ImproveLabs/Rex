@@ -11,6 +11,8 @@ pub(super) enum Kind {
     Bool,
     Text,
     List(Box<Kind>),
+    Tuple(Vec<Kind>),
+    Optional(Box<Kind>),
     Record(String),
 }
 
@@ -20,6 +22,8 @@ pub(super) enum Value {
     Bool(bool),
     Text(String),
     List(Box<Kind>, Vec<Value>),
+    Tuple(Vec<Value>),
+    Optional(Option<Box<Value>>),
     Record(Vec<(String, Value)>),
 }
 
@@ -103,10 +107,16 @@ impl<'a> Evaluator<'a> {
                 Kind::Numeric(n) => Some(n),
                 _ => None,
             },
-            Expr::Path(path) => match kind(&self.resolve(&path.path, scope)?.item.ty).ok()? {
-                Kind::Numeric(n) => Some(n),
-                _ => None,
-            },
+            Expr::Path(path) => {
+                if let Some(entry) = self.resolve(&path.path, scope) {
+                    match kind(&entry.item.ty).ok()? {
+                        Kind::Numeric(n) => Some(n),
+                        _ => None,
+                    }
+                } else {
+                    integer_limit(&path.path).map(|(ty, _)| ty)
+                }
+            }
             Expr::Binary(binary) => self.hint(&binary.left, scope).or_else(|| {
                 (!matches!(binary.op, BinOp::Shl(_) | BinOp::Shr(_))).then(|| self.hint(&binary.right, scope)).flatten()
             }),
@@ -118,27 +128,54 @@ impl<'a> Evaluator<'a> {
         let kind = ty.map(kind).transpose()?;
         let bad = || expression(expr.span(), "this expression is not supported for a Rex constant");
         match expr {
-            Expr::Reference(r)
-                if r.mutability.is_none()
-                    && matches!(kind, Some(Kind::List(_)))
-                    && matches!(&*r.expr, Expr::Array(_) | Expr::Paren(_) | Expr::Group(_)) =>
-            {
+            Expr::Reference(r) if r.mutability.is_none() && matches!(kind, Some(Kind::List(_))) => {
                 self.eval(&r.expr, ty, scope)
             }
             Expr::Paren(p) => self.eval(&p.expr, ty, scope),
             Expr::Group(p) => self.eval(&p.expr, ty, scope),
             Expr::Path(path) if path.qself.is_none() => {
-                let entry = self
-                    .resolve(&path.path, scope)
-                    .ok_or_else(|| expression(path.span(), "this reference does not name a constant in the crate"))?;
-                if kind.is_some() && kind != Some(self::kind(&entry.item.ty)?) {
-                    return Err(expression(path.span(), "the referenced constant has a different Rust type"));
+                if let Some(entry) = self.resolve(&path.path, scope) {
+                    if kind.is_some() && kind != Some(self::kind(&entry.item.ty)?) {
+                        return Err(expression(path.span(), "the referenced constant has a different Rust type"));
+                    }
+                    self.evaluate(entry).map_err(|mut error| {
+                        error.span = path.span();
+                        error.message =
+                            format!("cannot evaluate referenced constant {}: {}", key(entry), error.message);
+                        error
+                    })
+                } else if matches!(kind, Some(Kind::Optional(_))) && option_variant(&path.path, "None") {
+                    Ok(Value::Optional(None))
+                } else if let Some((numeric, number)) = integer_limit(&path.path) {
+                    if kind.is_some() && kind != Some(Kind::Numeric(numeric)) {
+                        return Err(expression(path.span(), "numeric types differ; write an explicit cast"));
+                    }
+                    Ok(Value::Number(numeric, number))
+                } else {
+                    Err(expression(path.span(), "this reference does not name a constant in the crate"))
                 }
-                self.evaluate(entry).map_err(|mut error| {
-                    error.span = path.span();
-                    error.message = format!("cannot evaluate referenced constant {}: {}", key(entry), error.message);
-                    error
-                })
+            }
+            Expr::Call(call) if matches!(kind, Some(Kind::Optional(_))) => {
+                let Expr::Path(path) = &*call.func else { return Err(bad()) };
+                if path.qself.is_some() || !option_variant(&path.path, "Some") || call.args.len() != 1 {
+                    return Err(bad());
+                }
+                let inner = rex_decl::option_inner(ungroup(ty.unwrap())).expect("option type");
+                let value = self.eval(&call.args[0], Some(inner), scope)?;
+                Ok(Value::Optional(Some(Box::new(value))))
+            }
+            Expr::Tuple(tuple) => {
+                let Some(Type::Tuple(ty)) = ty.map(ungroup) else { return Err(bad()) };
+                if tuple.elems.len() != ty.elems.len() {
+                    return Err(expression(tuple.span(), "the tuple length differs from its Rust type"));
+                }
+                let items = tuple
+                    .elems
+                    .iter()
+                    .zip(&ty.elems)
+                    .map(|(expr, ty)| self.eval(expr, Some(ty), scope))
+                    .collect::<Result<_, _>>()?;
+                Ok(Value::Tuple(items))
             }
             Expr::Lit(literal) => match (&literal.lit, &kind) {
                 (Lit::Bool(value), Some(Kind::Bool)) => Ok(Value::Bool(value.value)),
@@ -150,11 +187,7 @@ impl<'a> Evaluator<'a> {
                 let Some(Kind::List(element)) = kind else { return Err(bad()) };
                 let element_ty = list_element(ty.unwrap()).expect("list type");
                 if let Some(array_ty) = array_type(ty.unwrap()) {
-                    let length = match self.numeric(&array_ty.len, Some(Numeric::Unsigned(64)), scope)? {
-                        Value::Number(_, n) => n.as_u128(),
-                        _ => None,
-                    };
-                    if length != Some(array.elems.len() as u128) {
+                    if self.array_len(&array_ty.len, scope)? != array.elems.len() {
                         return Err(expression(array.span(), "the array length differs from its Rust type"));
                     }
                 }
@@ -194,6 +227,13 @@ impl<'a> Evaluator<'a> {
             }
             _ => Err(bad()),
         }
+    }
+
+    fn array_len(&mut self, expr: &Expr, scope: &str) -> Result<usize, Diagnostic> {
+        self.number(expr, Some(Numeric::Unsigned(usize::BITS)), scope)?
+            .as_u128()
+            .and_then(|value| usize::try_from(value).ok())
+            .ok_or_else(|| expression(expr.span(), "the array length must fit usize"))
     }
 
     fn numeric(&mut self, expr: &Expr, expected: Option<Numeric>, scope: &str) -> Result<Value, Diagnostic> {
@@ -293,8 +333,15 @@ fn contains_float(expr: &Expr) -> bool {
     }
 }
 
-fn kind(ty: &Type) -> Result<Kind, Diagnostic> {
+pub(super) fn kind(ty: &Type) -> Result<Kind, Diagnostic> {
+    let ty = ungroup(ty);
+    if let Some(inner) = rex_decl::option_inner(ty) {
+        return Ok(Kind::Optional(Box::new(kind(inner)?)));
+    }
     match ty {
+        Type::Tuple(tuple) => {
+            return Ok(Kind::Tuple(tuple.elems.iter().map(kind).collect::<Result<_, _>>()?));
+        }
         Type::Path(path) if path.qself.is_none() => {
             let last = path.path.segments.last().unwrap();
             if last.arguments.is_empty() {
@@ -319,7 +366,7 @@ fn kind(ty: &Type) -> Result<Kind, Diagnostic> {
 }
 
 fn list_element(ty: &Type) -> Option<&Type> {
-    match ty {
+    match ungroup(ty) {
         Type::Array(array) => Some(&array.elem),
         Type::Slice(slice) => Some(&slice.elem),
         Type::Reference(reference) if reference.mutability.is_none() => list_element(&reference.elem),
@@ -328,14 +375,44 @@ fn list_element(ty: &Type) -> Option<&Type> {
 }
 
 fn array_type(ty: &Type) -> Option<&syn::TypeArray> {
-    match ty {
+    match ungroup(ty) {
         Type::Array(array) => Some(array),
         Type::Reference(reference) if reference.mutability.is_none() => array_type(&reference.elem),
         _ => None,
     }
 }
 
+fn ungroup(ty: &Type) -> &Type {
+    match ty {
+        Type::Paren(ty) => ungroup(&ty.elem),
+        Type::Group(ty) => ungroup(&ty.elem),
+        _ => ty,
+    }
+}
+
+fn option_variant(path: &syn::Path, variant: &str) -> bool {
+    let names: Vec<_> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+    let names: Vec<_> = names.iter().map(String::as_str).collect();
+    match names.as_slice() {
+        [name] | ["Option", name] | ["core" | "std", "option", "Option", name] | ["core" | "std", "option", name] => {
+            *name == variant
+        }
+        _ => false,
+    }
+}
+
+fn integer_limit(path: &syn::Path) -> Option<(Numeric, Number)> {
+    let names: Vec<_> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+    let names: Vec<_> = names.iter().map(String::as_str).collect();
+    let (ty, bound) = match names.as_slice() {
+        [ty, bound] | ["core" | "std", "primitive", ty, bound] => (ty, bound),
+        _ => return None,
+    };
+    let numeric = Numeric::named(ty)?;
+    Some((numeric, numeric.limit(bound)?))
+}
+
 fn expression(span: proc_macro2::Span, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(codes::CONSTANT_EXPRESSION, span, message)
-        .help("use literals, arrays, named Rex record literals, + - * / %, shifts, parentheses, unary minus, crate constants or numeric casts")
+        .help("use literals, arrays, tuples, Some, None, named Rex record literals, + - * / %, shifts, parentheses, unary minus, crate constants or numeric casts")
 }

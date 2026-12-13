@@ -125,8 +125,10 @@ fn changed_declarations(project: &Project, old: &str, new: &str) -> Vec<String> 
             declarations
                 .constants
                 .iter()
-                .filter(|entry| !entry.languages.is_empty())
-                .map(|entry| entry.item.ident.to_string())
+                .filter(|entry| !entry.export.languages.is_empty())
+                .flat_map(|entry| {
+                    std::iter::once(entry.item.ident.to_string()).chain(entry.export.typescript_name.iter().cloned())
+                })
                 .filter(|name| words.contains(name.as_str())),
         );
     }

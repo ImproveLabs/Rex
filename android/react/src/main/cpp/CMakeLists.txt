@@ -93,6 +93,9 @@ target_compile_definitions(rex-core PRIVATE $<TARGET_PROPERTY:kolibri-android::k
 target_link_options(rex-core PRIVATE
         "LINKER:--whole-archive" "${REX_KOLIBRI_ARCHIVE}" "LINKER:--no-whole-archive"
         -Wl,--pack-dyn-relocs=android
+        # Release compiles with -flto above; the link must run the LTO linker too. Without it,
+        # x86_64 RelWithDebInfo leaves thread_local in RexCore.cpp as undefined __tls_get_addr.
+        $<$<NOT:$<CONFIG:Debug>>:-flto>
 )
 
 add_library(expo-modules-v2 SHARED

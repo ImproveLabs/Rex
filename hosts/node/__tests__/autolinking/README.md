@@ -24,6 +24,7 @@ rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios-s
   :app:assembleDebug :app:buildRexRustRelease :app:buildRexRustDebugTest0
 
 swift build --package-path rex-apple -c release --target RexCore
+# RexCore pulls in RexMacros; CocoaPods only adds the macro plugin when the binary exists at pod install time.
 (cd "$app/ios" && pod install && xcodebuild -workspace RexFixtureApp.xcworkspace \
   -scheme RexFixtureApp -configuration Debug -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build)

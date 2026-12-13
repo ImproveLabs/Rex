@@ -38,6 +38,16 @@ bool rex_expo_js_attach(
     RexExpoJsHost host,
     char* _Nullable* _Nullable outError);
 
+/// Scalar-argument variant of `rex_expo_js_attach` for callers without a C module import.
+bool rex_expo_js_attach_callbacks(
+    RexExpoJsBridge* _Nonnull bridge,
+    void* _Nonnull runtimePointer,
+    void* _Nullable context,
+    RexExpoJsPostFn _Nullable post,
+    RexExpoJsReportFn _Nullable report,
+    RexExpoJsReleaseHostFn _Nullable release,
+    char* _Nullable* _Nullable outError);
+
 /// Looks up and caches a Rust module object, writing it into `outObjectPointer` (`jsi::Object *`).
 /// Returns `true` when found, `false` with `*outError == NULL` when missing, or `false` with `*outError != NULL` on error.
 bool rex_expo_js_get(

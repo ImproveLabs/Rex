@@ -1,4 +1,0 @@
-module RexExpoJSI {
-  header "rex_expo_jsi.h"
-  export *
-}

@@ -185,8 +185,66 @@ extension RexBuffer: JavaScriptEncodable, JavaScriptDecodable {
   }
 }
 
-#if canImport(RexExpoJSI)
-import RexExpoJSI
+#if REX_EXPO_JSI
+private typealias RexExpoJsTaskFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
+private typealias RexExpoJsPostFn = @convention(c) (
+  UnsafeMutableRawPointer?,
+  RexExpoJsTaskFn,
+  UnsafeMutableRawPointer?,
+  RexExpoJsTaskFn
+) -> Void
+private typealias RexExpoJsReportFn = @convention(c) (
+  UnsafeMutableRawPointer?,
+  UnsafeMutableRawPointer,
+  UnsafeRawPointer
+) -> Void
+private typealias RexExpoJsReleaseHostFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
+
+@_silgen_name("rex_expo_js_create")
+private func rex_expo_js_create() -> OpaquePointer
+
+@_silgen_name("rex_expo_js_attach_callbacks")
+private func rex_expo_js_attach_callbacks(
+  _ bridge: OpaquePointer,
+  _ runtimePointer: UnsafeMutableRawPointer,
+  _ context: UnsafeMutableRawPointer?,
+  _ post: RexExpoJsPostFn?,
+  _ report: RexExpoJsReportFn?,
+  _ release: RexExpoJsReleaseHostFn?,
+  _ outError: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+) -> Bool
+
+@_silgen_name("rex_expo_js_get")
+private func rex_expo_js_get(
+  _ bridge: OpaquePointer,
+  _ runtimePointer: UnsafeMutableRawPointer,
+  _ name: UnsafePointer<CChar>,
+  _ outObjectPointer: UnsafeMutableRawPointer,
+  _ outError: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+) -> Bool
+
+@_silgen_name("rex_expo_js_has_module")
+private func rex_expo_js_has_module(_ name: UnsafePointer<CChar>) -> Bool
+
+@_silgen_name("rex_expo_js_module_names")
+private func rex_expo_js_module_names(
+  _ outNames: UnsafeMutablePointer<UnsafeMutablePointer<UnsafePointer<CChar>>?>
+) -> Int
+
+@_silgen_name("rex_expo_js_free_module_names")
+private func rex_expo_js_free_module_names(
+  _ names: UnsafeMutablePointer<UnsafePointer<CChar>>?,
+  _ count: Int
+)
+
+@_silgen_name("rex_expo_js_close")
+private func rex_expo_js_close(_ bridge: OpaquePointer)
+
+@_silgen_name("rex_expo_js_destroy")
+private func rex_expo_js_destroy(_ bridge: OpaquePointer)
+
+@_silgen_name("rex_expo_js_free_string")
+private func rex_expo_js_free_string(_ str: UnsafeMutablePointer<CChar>?)
 
 nonisolated private final class _RexRustHostTarget: @unchecked Sendable {
   typealias ScheduleFn = @convention(c) (
@@ -270,31 +328,37 @@ nonisolated public final class _RexRustModulesBridge: NSObject, _RexRustModulesP
       scheduleFn: scheduleFn,
       reportErrorFn: reportErrorFn
     )
-    let host = RexExpoJsHost(
-      context: Unmanaged.passRetained(target).toOpaque(),
-      post: { hostContext, run, taskContext, destroy in
-        guard let hostContext else {
-          return
-        }
-        let target = Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).takeUnretainedValue()
-        target.scheduleFn(target.schedulerPointer, run, taskContext, destroy)
-      },
-      report: { hostContext, rtPointer, jsErrorPointer in
-        guard let hostContext else {
-          return
-        }
-        let target = Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).takeUnretainedValue()
-        target.reportErrorFn(rtPointer, jsErrorPointer)
-      },
-      release: { hostContext in
-        guard let hostContext else {
-          return
-        }
-        Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).release()
+    let hostContext = Unmanaged.passRetained(target).toOpaque()
+    let postFn: RexExpoJsPostFn = { hostContext, run, taskContext, destroy in
+      guard let hostContext else {
+        return
       }
-    )
+      let target = Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).takeUnretainedValue()
+      target.scheduleFn(target.schedulerPointer, run, taskContext, destroy)
+    }
+    let reportFn: RexExpoJsReportFn = { hostContext, rtPointer, jsErrorPointer in
+      guard let hostContext else {
+        return
+      }
+      let target = Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).takeUnretainedValue()
+      target.reportErrorFn(rtPointer, jsErrorPointer)
+    }
+    let releaseFn: RexExpoJsReleaseHostFn = { hostContext in
+      guard let hostContext else {
+        return
+      }
+      Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).release()
+    }
     var errorPtr: UnsafeMutablePointer<CChar>?
-    let attached = rex_expo_js_attach(bridge, runtimePointer, host, &errorPtr)
+    let attached = rex_expo_js_attach_callbacks(
+      bridge,
+      runtimePointer,
+      hostContext,
+      postFn,
+      reportFn,
+      releaseFn,
+      &errorPtr
+    )
     if let errorPtr {
       errorMessage.pointee = String(cString: errorPtr) as NSString
       rex_expo_js_free_string(errorPtr)

@@ -122,6 +122,17 @@ bool rex_expo_js_attach(
   }
 }
 
+bool rex_expo_js_attach_callbacks(
+    RexExpoJsBridge* bridge,
+    void* runtimePointer,
+    void* context,
+    RexExpoJsPostFn post,
+    RexExpoJsReportFn report,
+    RexExpoJsReleaseHostFn release,
+    char** outError) {
+  return rex_expo_js_attach(bridge, runtimePointer, RexExpoJsHost{context, post, report, release}, outError);
+}
+
 bool rex_expo_js_get(
     RexExpoJsBridge* bridge,
     void* runtimePointer,

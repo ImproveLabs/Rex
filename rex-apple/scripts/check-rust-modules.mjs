@@ -249,7 +249,6 @@ public protocol _RexRustModulesRuntime: NSObjectProtocol, Sendable {
   );
   const cModuleFlags = [
     '-Xcc', `-fmodule-map-file=${path.join(buildRoot, 'rex_core_c.modulemap')}`,
-    '-Xcc', `-fmodule-map-file=${path.join(rexExpoJsiDir, 'include/module.modulemap')}`,
     '-Xcc', `-fmodule-map-file=${path.join(testDir, 'include/module.modulemap')}`,
   ];
   const rexCoreSources = fs
@@ -259,6 +258,7 @@ public protocol _RexRustModulesRuntime: NSObjectProtocol, Sendable {
 
   run(swiftc, [
     '-swift-version', '6',
+    '-DREX_EXPO_JSI',
     ...swiftBase,
     ...cModuleFlags,
     ...libraryFlags('RexCore'),

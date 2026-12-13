@@ -24,7 +24,7 @@ Pod::Spec.new do |s|
     'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
     'HEADER_SEARCH_PATHS' => '"${PODS_TARGET_SRCROOT}/rex-jsi" "${PODS_TARGET_SRCROOT}/RexExpoJSI/include"',
-    'OTHER_SWIFT_FLAGS' => '$(inherited) -Xfrontend -internalize-at-link -load-plugin-executable "${PODS_TARGET_SRCROOT}/bin/RexMacros#RexMacros" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexCoreC/module.modulemap" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexExpoJSI/include/module.modulemap"',
+    'OTHER_SWIFT_FLAGS' => '$(inherited) -DREX_EXPO_JSI -Xfrontend -internalize-at-link -load-plugin-executable "${PODS_TARGET_SRCROOT}/bin/RexMacros#RexMacros" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexCoreC/module.modulemap"',
   }
   # The modules that import RexCore see its C types (RexCoreC) and expand its macros too.
   s.user_target_xcconfig = {

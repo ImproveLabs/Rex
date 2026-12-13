@@ -1,6 +1,7 @@
 require 'fileutils'
 require 'json'
 require 'pathname'
+require 'shellwords'
 
 module Rex
   module Autolinking
@@ -60,50 +61,43 @@ module Rex
       link_dir = File.join(project_root, '.rex', 'apple')
       FileUtils.mkdir_p(link_dir)
 
-      boot_m = if link['autoStart']
-        <<~OBJC
-          #import <Foundation/Foundation.h>
-          #include <stdbool.h>
+      header = <<~OBJC
+        #import <Foundation/Foundation.h>
+        @interface RexLinkBoot : NSObject
+        + (BOOL)start;
+        @end
+      OBJC
+      boot_m = <<~OBJC
+        #import "RexLinkBoot.h"
+        #include <stdbool.h>
+        extern bool rex_link_start(void);
 
-          extern bool rex_link_start(void);
-
-          @interface RexLinkBoot : NSObject
-          @end
-
-          @implementation RexLinkBoot
-          + (void)load {
-            if (!rex_link_start()) {
-              [NSException raise:@"RexLink" format:@"Rust module registration failed"];
-            }
+        @implementation RexLinkBoot
+        + (void)load {
+          if (#{link['autoStart'] ? 'YES' : 'NO'} && ![self start]) {
+            [NSException raise:@"RexLink" format:@"Rust module registration failed"];
           }
-          @end
-        OBJC
-      else
-        <<~OBJC
-          #import <Foundation/Foundation.h>
-          #include <stdbool.h>
-
-          extern bool rex_link_start(void);
-
-          @interface RexLinkBoot : NSObject
-          @end
-
-          @implementation RexLinkBoot
-          + (BOOL)start {
-            return rex_link_start() ? YES : NO;
-          }
-          @end
-        OBJC
+        }
+        + (BOOL)start {
+          return rex_link_start() ? YES : NO;
+        }
+        @end
+      OBJC
+      { 'RexLinkBoot.h' => header, 'RexLinkBoot.m' => boot_m }.each do |file, contents|
+        path = File.join(link_dir, file)
+        File.write(path, contents) unless File.exist?(path) && File.read(path) == contents
       end
-      boot_path = File.join(link_dir, 'RexLinkBoot.m')
-      File.write(boot_path, boot_m) unless File.exist?(boot_path) && File.read(boot_path) == boot_m
 
       lib_dir_expr = "#{pods_relative(link_dir)}/lib/${PLATFORM_NAME}-${CONFIGURATION}"
       modulemap = resolution['rex']['apple']['modulemap']
       other_swift_flags = "$(inherited)#{modulemap && File.exist?(modulemap) ? " -Xcc -fmodule-map-file=\"#{pods_relative(modulemap)}\"" : ''}"
       cli = resolution['rex']['cli']
       library = link['library']
-      script = "\"#{node_exec}\" \"#{cli}\" rust build --platform apple --project \"#{project_root}\" --out \"${PODS_TARGET_SRCROOT}/lib/${PLATFORM_NAME}-${CONFIGURATION}\""
+      command = Shellwords.join([node_exec, cli, 'rust', 'build', '--platform', 'apple', '--project', project_root])
+      script = <<~SH
+        export PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"
+        #{command} --out "${PODS_TARGET_SRCROOT}/lib/${PLATFORM_NAME}-${CONFIGURATION}"
+      SH
 
       podspec = <<~RUBY
         Pod::Spec.new do |s|
@@ -115,8 +109,9 @@ module Rex
           s.homepage         = 'https://github.com/ImproveLabs/Rex'
           s.platforms        = { :ios => '18.0', :osx => '15.0' }
           s.source           = { git: '' }
-          s.source_files     = 'RexLinkBoot.m'
+          s.source_files     = 'RexLinkBoot.{h,m}'
           s.static_framework = true
+          s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 
           s.script_phase = {
             :name => 'Build Rex Rust library',

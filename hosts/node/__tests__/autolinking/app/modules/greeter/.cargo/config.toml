@@ -10,4 +10,3 @@ replace-with = "rex-none"
 
 [source.rex-none]
 directory = ".cargo"
-

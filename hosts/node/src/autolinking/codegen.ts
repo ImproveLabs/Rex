@@ -1,6 +1,6 @@
 // rex-codegen, found as the CLI runs it: $REX_CODEGEN, the platform package, or built from the package's crates.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,6 +16,7 @@ const exe = (name: string) => (process.platform === "win32" ? `${name}.exe` : na
 function prebuilt(rex: RexPaths): string | undefined {
   try {
     const manifest = createRequire(join(rex.root, "package.json")).resolve(`${platformPackageName()}/package.json`);
+    if (JSON.parse(readFileSync(manifest, "utf8")).version !== rex.version) return undefined;
     const binary = join(dirname(manifest), "bin", exe("rex-codegen"));
     return existsSync(binary) ? binary : undefined;
   } catch {

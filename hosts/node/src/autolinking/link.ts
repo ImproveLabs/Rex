@@ -113,7 +113,7 @@ ${stringify({
     [REX_REGISTRY]: { registry: url, "replace-with": "rex-none" },
     "rex-none": { directory: ".cargo" },
   },
-})}
+}).trimEnd()}
 `;
 }
 

@@ -18,7 +18,7 @@ dependencies {
   testImplementation(libs.kotlin.test.junit5)
 }
 
-val rustDir = rootProject.layout.projectDirectory.dir(../crates")
+val rustDir = rootProject.layout.projectDirectory.dir("../crates")
 val rustTarget = rustDir.dir("rex-android-testkit/target")
 val sharedLibrarySuffix = if (System.getProperty("os.name").startsWith("Mac")) ".dylib" else ".so"
 val testkit = rustTarget.file("release/librex_android_testkit$sharedLibrarySuffix")

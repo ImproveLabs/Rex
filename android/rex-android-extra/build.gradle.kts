@@ -7,7 +7,7 @@ plugins {
   id("org.jetbrains.kotlin.android")
 }
 
-val rustDir = rootProject.layout.projectDirectory.dir(../crates")
+val rustDir = rootProject.layout.projectDirectory.dir("../crates")
 
 android {
   namespace = "dev.improve.rex.extra"

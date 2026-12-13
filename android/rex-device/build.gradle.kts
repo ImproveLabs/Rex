@@ -8,7 +8,7 @@ plugins {
 }
 
 val rexTest = rootProject.layout.projectDirectory.dir("rex-test")
-val rustDir = rootProject.layout.projectDirectory.dir(../crates")
+val rustDir = rootProject.layout.projectDirectory.dir("../crates")
 val testkitDir = rustDir.dir("rex-android-testkit")
 val rustJniLibs = layout.buildDirectory.dir("rust-jniLibs")
 val ndkDir = File(

@@ -1,0 +1,193 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'npm package version (defaults to tag without leading v)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build and stage packages without publishing to npm'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-codegen:
+    name: Build rex-codegen (${{ matrix.id }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: darwin-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            exe: rex-codegen
+          - id: darwin-x64
+            runner: macos-15
+            target: x86_64-apple-darwin
+            exe: rex-codegen
+          - id: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            exe: rex-codegen
+          - id: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            exe: rex-codegen
+          - id: win32-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: rex-codegen.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build rex-codegen
+        working-directory: rust
+        run: cargo build --release --target ${{ matrix.target }} -p rex-codegen --bin rex-codegen
+
+      - name: Stage binary
+        shell: bash
+        run: |
+          mkdir -p staged/${{ matrix.id }}
+          cp rust/target/${{ matrix.target }}/release/${{ matrix.exe }} staged/${{ matrix.id }}/${{ matrix.exe }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codegen-${{ matrix.id }}
+          path: staged/${{ matrix.id }}/${{ matrix.exe }}
+          if-no-files-found: error
+
+  build-apple:
+    name: Build RexMacros (darwin)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build RexMacros
+        working-directory: rex-apple
+        run: swift build -c release --target RexCore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-macros
+          path: rex-apple/.build/release/RexMacros
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android Maven repository
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK 27.1.12297006
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "cmake;3.22.1"
+
+      - name: Publish :react, :gradle-plugin, and :compiler-plugin per Kotlin version
+        working-directory: android
+        run: |
+          MAVEN_OUT="$GITHUB_WORKSPACE/maven"
+          ./gradlew -PskipHermesEnvBuild -PrexMavenRepo="$MAVEN_OUT" \
+            :gradle-plugin:publishAllPublicationsToRexLocalRepository \
+            :react:publishAllPublicationsToRexLocalRepository
+          while IFS= read -r kv; do
+            [ -z "$kv" ] && continue
+            ./gradlew -PkotlinVersion="$kv" -PskipHermesEnvBuild -PrexMavenRepo="$MAVEN_OUT" \
+              :compiler-plugin:publishAllPublicationsToRexLocalRepository
+          done < gradle/kotlin-versions.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-maven
+          path: maven
+          if-no-files-found: error
+
+  publish:
+    name: Stage and publish @improvelabs/rex
+    needs: [build-codegen, build-apple, build-android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          registry-url: 'https://registry.npmjs.org'
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Stage codegen binaries
+        run: |
+          mkdir -p codegen
+          for dir in artifacts/codegen-*; do
+            id="${dir#artifacts/codegen-}"
+            mkdir -p "codegen/$id"
+            cp -a "$dir"/. "codegen/$id/"
+          done
+
+      - name: Build and stage packages
+        working-directory: hosts/node
+        run: |
+          bun install --frozen-lockfile
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+          ARGS=(--maven "$GITHUB_WORKSPACE/artifacts/android-maven" --macros "$GITHUB_WORKSPACE/artifacts/rex-macros/RexMacros" --codegen-dir "$GITHUB_WORKSPACE/codegen")
+          if [ -n "$VERSION" ]; then
+            ARGS+=(--version "$VERSION")
+          fi
+          ./node_modules/.bin/tsc -p tsconfig.build.json
+          bun scripts/package.ts "${ARGS[@]}"
+
+      - name: Verify staged packages
+        working-directory: hosts/node
+        run: |
+          node dist/bin/rex.js --help
+          for dir in dist/platforms/*; do
+            test -f "$dir/package.json"
+            ls "$dir/bin/"
+          done
+
+      - name: Publish platform packages and @improvelabs/rex
+        if: ${{ !inputs.dry_run && startsWith(github.ref, 'refs/tags/v') }}
+        working-directory: hosts/node
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for dir in dist/platforms/*; do
+            npm publish "$dir" --provenance --access public
+          done
+          npm publish dist --provenance --access public

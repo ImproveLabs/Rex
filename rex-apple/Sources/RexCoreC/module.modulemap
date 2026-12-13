@@ -1,0 +1,5 @@
+module RexCoreC {
+  header "include/rex_apple.h"
+  header "include/rex_buffers.h"
+  export *
+}

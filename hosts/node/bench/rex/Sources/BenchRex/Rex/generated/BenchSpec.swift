@@ -11,7 +11,8 @@ import RexNodeAPI
   fingerprints: ["add": "72fa60253074a7b8", "echo": "2123e67055ed68cf", "asyncNoop": "2cd2611256a03739", "asyncEcho": "a3080d65aa0dd447", "onMain": "2cd2611256a03739", "stateJSON": "204ba11d407bb18c", "stateRecord": "6a1d88484b7f2440", "emitTicks": "321f7c4288706a27", "tick": "b1d4b93ee855a5d0"],
   events: ["tick"],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol BenchSpec: RexModuleSpec {
   func add(a: Int, b: Int) throws -> Int

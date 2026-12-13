@@ -11,7 +11,8 @@ import RexNodeAPI
   fingerprints: ["add": "72fa60253074a7b8", "noop": "cbb5c99de7cd13d6", "negate": "f5f6b40488a06bd3", "wide": "cef6210f15ef4535", "unsignedMax": "6898ec51b56bf90e", "isPositive": "8e6d689b01698d77", "half": "6a62e9f8e6773c45", "flip": "490413898821d50d", "mix": "5d3b4ec64bb2b1a0", "big": "15f1a05217a2ceea", "increment": "15f1a05217a2ceea", "echo": "2123e67055ed68cf", "reversed": "e21a5c116e1e13e5", "child": "6ec6bc74893b1c18", "later": "d5cf59b3065c39c9", "maybe": "84e3689564bf61cd", "sorted": "246cdf11394f5951", "unique": "8c6e45bb55ff2a0f", "counts": "0dccee6b950ca856", "nested": "5ea5c1b881080855", "roundTrip": "a6a2472af0c5701d", "kind": "469d1436584d661c", "bigInt64": "15f1a05217a2ceea", "optionalTail": "cc1e3f807fe85ad7", "fail": "dd1343629047a0a8", "failTyped": "15f1a05217a2ceea", "failPlain": "cbb5c99de7cd13d6", "delay": "de4fa9530b15b4ed", "asyncEcho": "a3080d65aa0dd447", "asyncNoop": "abf2f7f049d9720e", "asyncFail": "a3080d65aa0dd447", "waitForCancel": "2cd2611256a03739", "onMain": "2cd2611256a03739", "emitTicks": "c2a9c29c81e058db", "ping": "cbb5c99de7cd13d6", "version": "204ba11d407bb18c", "counter": "15f1a05217a2ceea", "cancellations": "15f1a05217a2ceea", "hooks": "44ef2a7647bc6e76", "tick": "b1d4b93ee855a5d0", "pinged": "07e11f07b4a6665a"],
   events: ["tick", "pinged"],
   observed: ["tick", "pinged"],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol EverythingSpec: RexModuleSpec {
   func add(a: Int, b: Int) throws -> Int

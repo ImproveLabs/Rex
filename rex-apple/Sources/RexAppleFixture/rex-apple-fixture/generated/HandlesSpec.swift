@@ -14,7 +14,6 @@ import RexNodeAPI
   rs: [],
   js: []
 )
-)
 nonisolated public protocol HandlesSpec: RexModuleSpec {
   func makeToken(name: String) throws -> SharedRef<Token>
   func maybeToken(name: String?) throws -> SharedRef<Token>?

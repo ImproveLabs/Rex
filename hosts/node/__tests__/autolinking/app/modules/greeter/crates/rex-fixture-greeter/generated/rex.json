@@ -3,12 +3,14 @@
   "modules": [
     {
       "javascriptName": "Greeter",
+      "js": false,
       "kotlin": "dev.rexfixture.greeter.GreeterModule",
       "members": [
         {
           "async": false,
           "fingerprint": "2123e67055ed68cf",
           "javascriptName": "greet",
+          "js": false,
           "kind": "function",
           "name": "greet",
           "parameters": [
@@ -21,7 +23,7 @@
             "android",
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(string)->string"
         }
@@ -31,7 +33,7 @@
         "android",
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Greeter"
     }

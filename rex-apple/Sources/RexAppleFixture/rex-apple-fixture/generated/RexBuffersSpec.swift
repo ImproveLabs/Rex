@@ -14,7 +14,6 @@ import RexNodeAPI
   rs: [],
   js: []
 )
-)
 nonisolated public protocol RexBuffersSpec: RexModuleSpec {
   func frame() throws -> RexBuffer
   func exchange(tick: Int32) throws

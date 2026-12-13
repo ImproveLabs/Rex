@@ -3,12 +3,14 @@
   "modules": [
     {
       "javascriptName": "Counter",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "cef6210f15ef4535",
           "javascriptName": "increment",
+          "js": false,
           "kind": "function",
           "name": "increment",
           "parameters": [
@@ -20,7 +22,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "(i64)->i64"
         },
@@ -28,13 +30,14 @@
           "async": false,
           "fingerprint": "15f1a05217a2ceea",
           "javascriptName": "current",
+          "js": false,
           "kind": "function",
           "name": "current",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "()->i64"
         },
@@ -42,6 +45,7 @@
           "async": false,
           "fingerprint": "2123e67055ed68cf",
           "javascriptName": "describe",
+          "js": false,
           "kind": "function",
           "name": "describe",
           "parameters": [
@@ -53,7 +57,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(string)->string"
         },
@@ -61,6 +65,7 @@
           "async": true,
           "fingerprint": "d74bd43e5480f8cd",
           "javascriptName": "settle",
+          "js": false,
           "kind": "function",
           "name": "settle",
           "parameters": [
@@ -72,7 +77,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "async (i64)->string"
         },
@@ -80,6 +85,7 @@
           "async": false,
           "fingerprint": "08825238513a3f45",
           "javascriptName": "ticked",
+          "js": false,
           "kind": "event",
           "name": "ticked",
           "parameters": [
@@ -91,7 +97,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "Tick{value:i64,label:string}"
         }
@@ -100,25 +106,27 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Counter"
     },
     {
       "javascriptName": "Unused",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "15f1a05217a2ceea",
           "javascriptName": "ping",
+          "js": false,
           "kind": "function",
           "name": "ping",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "()->i64"
         }
@@ -127,7 +135,7 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Unused"
     }

@@ -15,7 +15,6 @@ import RexNodeAPI
   js: [],
   rsModule: true
 )
-)
 nonisolated public protocol InventorySpec: RexModuleSpec {
   func apply(change: Change) throws -> Stock
   func condition(id: Int) throws -> Condition?

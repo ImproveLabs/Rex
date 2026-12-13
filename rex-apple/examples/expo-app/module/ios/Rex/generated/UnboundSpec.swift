@@ -12,7 +12,8 @@ import RexNodeAPI
   fingerprints: ["triple": "cef6210f15ef4535"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol UnboundSpec: RexModuleSpec {
   func triple(value: Int) throws -> Int

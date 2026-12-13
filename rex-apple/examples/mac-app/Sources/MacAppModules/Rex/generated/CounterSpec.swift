@@ -12,7 +12,8 @@ import RexNodeAPI
   fingerprints: ["increment": "cef6210f15ef4535", "current": "15f1a05217a2ceea", "describe": "2123e67055ed68cf", "settle": "d74bd43e5480f8cd", "ticked": "08825238513a3f45"],
   events: ["ticked"],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol CounterSpec: RexModuleSpec {
   /// Adds `amount` and returns the new value, sending `ticked`.

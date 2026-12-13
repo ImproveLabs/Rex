@@ -12,7 +12,8 @@ import RexNodeAPI
   fingerprints: ["greet": "2123e67055ed68cf"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol GreeterSpec: RexModuleSpec {
   func greet(name: String) throws -> String

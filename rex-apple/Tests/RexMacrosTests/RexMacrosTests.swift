@@ -13,7 +13,7 @@ private let clipboardSpec = """
     fingerprints: ["add": "00000000000000a1", "echo": "00000000000000a2", "pick": "00000000000000a3", "ready": "00000000000000a4", "title": "00000000000000a5", "set:title": "00000000000000a5", "peek": "00000000000000a6", "map": "00000000000000a7", "secret": "00000000000000a8", "changed": "00000000000000b1", "cleared": "00000000000000b2"],
     events: ["changed", "cleared"],
     observed: ["changed"],
-    rustOnly: ["secret"]
+    rs: ["secret"]
   )
   nonisolated public protocol ClipboardSpec: RexModuleSpec {
     func add(a: Int, b: Int) throws -> Int
@@ -104,7 +104,7 @@ struct RexSpecTests {
   @Test
   func `The JavaScript half matches Expo's expansion of the same members on an @ExpoModule class`() {
     let spec = """
-      @RexSpec(name: "Counter", implementation: Counter.self, fingerprints: ["add": "0000000000000001", "label": "0000000000000002"], events: [], observed: [], rustOnly: [])
+      @RexSpec(name: "Counter", implementation: Counter.self, fingerprints: ["add": "0000000000000001", "label": "0000000000000002"], events: [], observed: [], rs: [])
       public protocol CounterSpec: RexModuleSpec {
         func add(a: Int, b: Int) throws -> Int
         func label(count: Int) async throws -> String
@@ -145,7 +145,7 @@ struct RexSpecTests {
   func `A Spec with no implementation argument is refused`() {
     let rex = expand(
       """
-      @RexSpec(name: "Counter", fingerprints: [:], events: [], observed: [], rustOnly: [])
+      @RexSpec(name: "Counter", fingerprints: [:], events: [], observed: [], rs: [])
       public protocol CounterSpec: RexModuleSpec {
         func add(a: Int, b: Int) throws -> Int
       }

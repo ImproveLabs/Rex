@@ -9,12 +9,11 @@ import RexNodeAPI
 @RexSpec(
   name: "Adder",
   implementation: Adder.self,
-  fingerprints: ["add": "25fd7a39db4873e3", "bumpFromRust": "8c5845ef0b64766d", "rustTick": "2af2b3192b419145"],
+  fingerprints: ["add": "25fd7a39db4873e3", "bumpFromJs": "cbb5c99de7cd13d6", "bumpFromRust": "8c5845ef0b64766d", "rustTick": "2af2b3192b419145", "jsTick": "2af2b3192b419145"],
   events: ["rustTick", "jsTick"],
   observed: [],
   rs: ["bumpFromRust", "rustTick"],
   js: ["bumpFromJs", "jsTick"]
-)
 )
 nonisolated public protocol AdderSpec: RexModuleSpec {
   /// The sum of `a` and `b`, wrapping on overflow.

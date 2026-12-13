@@ -29,6 +29,6 @@ abstract class AdderSpec : Module() {
   val onRustTick = event<Int>()
 
   /** JavaScript-only event; Rust cannot subscribe. */
-  @Event @JS
+  @Event @RexPin(fingerprint = "2af2b3192b419145")
   val onJsTick = event<Int>()
 }

@@ -10,7 +10,7 @@ publish = false
 [workspace]
 
 [dependencies]
-rex = { path = "../../../../../crates/rex" }
+rex = { path = "../../../../../../crates/rex" }
 
 [package.metadata.rex]
 swift-dir = "../../Sources/BenchRex/Rex"

@@ -14,7 +14,6 @@ import RexNodeAPI
   rs: [],
   js: []
 )
-)
 nonisolated public protocol CallbacksSpec: RexModuleSpec {
   func map(items: [String], transform: @escaping @Sendable (String) throws -> String) throws -> [String]
   func adjust(item: ClipItem, change: @escaping @Sendable (ClipItem, Int) throws -> ClipItem) throws -> ClipItem

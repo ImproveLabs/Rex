@@ -11,7 +11,7 @@
 /// Binds a Spec: the protocol Rex generates from a module declared in Rust (REX.md, Appendix A). It implements the
 /// events (the emit functions and the listener hooks' defaults) and generates, from the requirements, the Rust half
 /// (the vtable and one C thunk per member, calling `implementation`), Expo's JavaScript half (Expo's own expansion of
-/// the requirements, without the `rustOnly` ones) and, without Expo, the Bun and Node half under `REX_NODE`.
+/// the requirements, without the `rs` ones) and, without Expo, the Bun and Node half under `REX_NODE`.
 @attached(extension, names: arbitrary)
 @attached(peer, names: prefixed(_rexSpec_), prefixed(_rexNode_))
 public macro RexSpec(
@@ -93,7 +93,7 @@ public macro RexUnion() = #externalMacro(module: "RexMacros", type: "RexExpoUnio
 /// Binds a Spec: the protocol Rex generates from a module declared in Rust (REX.md, Appendix A). It implements the
 /// events (the emit functions and the listener hooks' defaults) and generates, from the requirements, the Rust half
 /// (the vtable and one C thunk per member, calling `implementation`), Expo's JavaScript half (Expo's own expansion of
-/// the requirements, without the `rustOnly` ones) and, without Expo, the Bun and Node half under `REX_NODE`.
+/// the requirements, without the `rs` ones) and, without Expo, the Bun and Node half under `REX_NODE`.
 @attached(extension, names: arbitrary)
 @attached(peer, names: prefixed(_rexSpec_), prefixed(_rexNode_))
 public macro RexSpec(

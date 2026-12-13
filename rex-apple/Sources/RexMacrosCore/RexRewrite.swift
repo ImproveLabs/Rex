@@ -45,7 +45,7 @@ public struct RexRewrite {
   /// code to bind: `@RexSpec(…)` becomes `@ExpoModule("<name>")`, `protocol` becomes `final class` without the
   /// refined protocols, each requirement JavaScript calls gets `@JS` and a body, a sync `@MainActor` one is `async`
   /// to Expo (as Rex's sync main-actor members are: DESIGN.md, "Apple: main-actor members"), and the events, their
-  /// hooks and the `rustOnly` members are left out.
+  /// hooks and the `rs` members are left out.
   public static func spec(_ protocolDecl: ProtocolDeclSyntax, model: RexModuleModel) -> RexRewrite {
     var edits: [Edit] = []
     let base = protocolDecl.position.utf8Offset

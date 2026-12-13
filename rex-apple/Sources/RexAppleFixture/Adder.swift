@@ -5,7 +5,18 @@ import RexCore
 /// targets.
 @RexModule
 public final class Adder: AdderSpec {
+  private var jsBumps: Int32 = 0
+
   public func add(a: Int32, b: Int32) -> Int32 {
     a &+ b
+  }
+
+  public func bumpFromJs() throws {
+    jsBumps &+= 1
+  }
+
+  public func bumpFromRust(by: Int32) throws -> Int32 {
+    rustTick(by)
+    return jsBumps &+ by
   }
 }

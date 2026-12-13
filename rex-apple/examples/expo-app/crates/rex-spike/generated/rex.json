@@ -3,12 +3,14 @@
   "modules": [
     {
       "javascriptName": "Spike",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "72fa60253074a7b8",
           "javascriptName": "add",
+          "js": false,
           "kind": "function",
           "name": "add",
           "parameters": [
@@ -24,7 +26,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "(i64,i64)->i64"
         },
@@ -32,6 +34,7 @@
           "async": false,
           "fingerprint": "2123e67055ed68cf",
           "javascriptName": "echo",
+          "js": false,
           "kind": "function",
           "name": "echo",
           "parameters": [
@@ -43,7 +46,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(string)->string"
         },
@@ -51,6 +54,7 @@
           "async": false,
           "fingerprint": "967c391f0a770ead",
           "javascriptName": "roundTrip",
+          "js": false,
           "kind": "function",
           "name": "round_trip",
           "parameters": [
@@ -62,7 +66,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SpikePoint",
           "text": "(SpikePoint{x:f64,y:f64,label:string,tags:[string]})->SpikePoint{x:f64,y:f64,label:string,tags:[string]}"
         },
@@ -70,13 +74,14 @@
           "async": false,
           "fingerprint": "cbb5c99de7cd13d6",
           "javascriptName": "noop",
+          "js": false,
           "kind": "function",
           "name": "noop",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "()->()"
         },
@@ -84,13 +89,14 @@
           "async": false,
           "fingerprint": "204ba11d407bb18c",
           "javascriptName": "instanceId",
+          "js": false,
           "kind": "property",
           "name": "instance_id",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "()->string"
         },
@@ -98,13 +104,14 @@
           "async": false,
           "fingerprint": "15f1a05217a2ceea",
           "javascriptName": "creations",
+          "js": false,
           "kind": "property",
           "name": "creations",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "()->i64"
         },
@@ -112,13 +119,14 @@
           "async": false,
           "fingerprint": "44ef2a7647bc6e76",
           "javascriptName": "hooks",
+          "js": false,
           "kind": "property",
           "name": "hooks",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "[String]",
           "text": "()->[string]"
         },
@@ -126,13 +134,14 @@
           "async": false,
           "fingerprint": "cbb5c99de7cd13d6",
           "javascriptName": "clearHooks",
+          "js": false,
           "kind": "function",
           "name": "clear_hooks",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "()->()"
         },
@@ -140,6 +149,7 @@
           "async": false,
           "fingerprint": "72cd3d4469fe65b1",
           "javascriptName": "ping",
+          "js": false,
           "kind": "function",
           "name": "ping",
           "parameters": [
@@ -151,7 +161,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "(string)->()"
         },
@@ -159,6 +169,7 @@
           "async": false,
           "fingerprint": "1080e929df2d368b",
           "javascriptName": "pinged",
+          "js": false,
           "kind": "event",
           "name": "pinged",
           "parameters": [
@@ -170,7 +181,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "SpikePoint{x:f64,y:f64,label:string,tags:[string]}"
         }
@@ -179,18 +190,20 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Spike"
     },
     {
       "javascriptName": "SpikeLegacy",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "72fa60253074a7b8",
           "javascriptName": "add",
+          "js": false,
           "kind": "function",
           "name": "add",
           "parameters": [
@@ -206,7 +219,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "(i64,i64)->i64"
         },
@@ -214,6 +227,7 @@
           "async": false,
           "fingerprint": "2123e67055ed68cf",
           "javascriptName": "echo",
+          "js": false,
           "kind": "function",
           "name": "echo",
           "parameters": [
@@ -225,7 +239,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(string)->string"
         },
@@ -233,6 +247,7 @@
           "async": false,
           "fingerprint": "967c391f0a770ead",
           "javascriptName": "roundTrip",
+          "js": false,
           "kind": "function",
           "name": "round_trip",
           "parameters": [
@@ -244,7 +259,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SpikePoint",
           "text": "(SpikePoint{x:f64,y:f64,label:string,tags:[string]})->SpikePoint{x:f64,y:f64,label:string,tags:[string]}"
         },
@@ -252,13 +267,14 @@
           "async": false,
           "fingerprint": "cbb5c99de7cd13d6",
           "javascriptName": "noop",
+          "js": false,
           "kind": "function",
           "name": "noop",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "()->()"
         },
@@ -266,13 +282,14 @@
           "async": false,
           "fingerprint": "204ba11d407bb18c",
           "javascriptName": "instanceId",
+          "js": false,
           "kind": "property",
           "name": "instance_id",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "()->string"
         },
@@ -280,13 +297,14 @@
           "async": false,
           "fingerprint": "15f1a05217a2ceea",
           "javascriptName": "creations",
+          "js": false,
           "kind": "property",
           "name": "creations",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "()->i64"
         },
@@ -294,13 +312,14 @@
           "async": false,
           "fingerprint": "44ef2a7647bc6e76",
           "javascriptName": "hooks",
+          "js": false,
           "kind": "property",
           "name": "hooks",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "[String]",
           "text": "()->[string]"
         },
@@ -308,13 +327,14 @@
           "async": false,
           "fingerprint": "44ef2a7647bc6e76",
           "javascriptName": "definitionHooks",
+          "js": false,
           "kind": "property",
           "name": "definition_hooks",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "[String]",
           "text": "()->[string]"
         },
@@ -322,13 +342,14 @@
           "async": false,
           "fingerprint": "cbb5c99de7cd13d6",
           "javascriptName": "clearHooks",
+          "js": false,
           "kind": "function",
           "name": "clear_hooks",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "()->()"
         },
@@ -336,6 +357,7 @@
           "async": false,
           "fingerprint": "72cd3d4469fe65b1",
           "javascriptName": "ping",
+          "js": false,
           "kind": "function",
           "name": "ping",
           "parameters": [
@@ -347,7 +369,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "(string)->()"
         },
@@ -355,6 +377,7 @@
           "async": false,
           "fingerprint": "1080e929df2d368b",
           "javascriptName": "pinged",
+          "js": false,
           "kind": "event",
           "name": "pinged",
           "parameters": [
@@ -366,7 +389,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "SpikePoint{x:f64,y:f64,label:string,tags:[string]}"
         }
@@ -375,18 +398,20 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "SpikeLegacy"
     },
     {
       "javascriptName": "Unbound",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "cef6210f15ef4535",
           "javascriptName": "triple",
+          "js": false,
           "kind": "function",
           "name": "triple",
           "parameters": [
@@ -398,7 +423,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "(i64)->i64"
         }
@@ -407,7 +432,7 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Unbound"
     }

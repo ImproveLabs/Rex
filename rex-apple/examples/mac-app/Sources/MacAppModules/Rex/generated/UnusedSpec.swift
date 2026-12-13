@@ -13,7 +13,8 @@ import RexNodeAPI
   fingerprints: ["ping": "15f1a05217a2ceea"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol UnusedSpec: RexModuleSpec {
   func ping() throws -> Int

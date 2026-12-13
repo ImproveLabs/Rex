@@ -13,7 +13,8 @@ import RexNodeAPI
   fingerprints: ["add": "72fa60253074a7b8", "echo": "2123e67055ed68cf", "roundTrip": "967c391f0a770ead", "noop": "cbb5c99de7cd13d6", "instanceId": "204ba11d407bb18c", "creations": "15f1a05217a2ceea", "hooks": "44ef2a7647bc6e76", "clearHooks": "cbb5c99de7cd13d6", "ping": "72cd3d4469fe65b1", "pinged": "1080e929df2d368b"],
   events: ["pinged"],
   observed: ["pinged"],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol SpikeSpec: RexModuleSpec {
   func add(a: Int, b: Int) throws -> Int

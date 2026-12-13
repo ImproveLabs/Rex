@@ -649,12 +649,12 @@ public final class RexEventDispatcher: @unchecked Sendable {
     _dispatchToJavaScript(event, _RexUnchecked(payload).take())
   }
 
-  /// Sends a Rust-only event (`rustOnly`) without a payload.
+  /// Sends a Rust-only event (`rs`) without a payload.
   public func _emitToRust(_ event: String) {
     deliverToRust(event) { _ in }
   }
 
-  /// Sends a Rust-only event (`rustOnly`).
+  /// Sends a Rust-only event (`rs`).
   public func _emitToRust<Payload: RexEncodable>(_ event: String, _ payload: Payload) {
     deliverToRust(event) { payload.rexEncode(into: &$0) }
   }

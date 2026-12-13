@@ -14,7 +14,6 @@ import RexNodeAPI
   rs: [],
   js: []
 )
-)
 nonisolated public protocol ClipboardSpec: RexModuleSpec {
   func add(a: Int, b: Int) throws -> Int
   func scale(value: Double, factor: Float) throws -> Double

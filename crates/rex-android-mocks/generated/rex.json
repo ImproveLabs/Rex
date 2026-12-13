@@ -124,6 +124,58 @@
           ],
           "rs": false,
           "text": "(i32,i32)->i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "cbb5c99de7cd13d6",
+          "javascriptName": "bumpFromJs",
+          "js": true,
+          "kind": "function",
+          "name": "bump_from_js",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "()->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "8c5845ef0b64766d",
+          "javascriptName": "bumpFromRust",
+          "js": false,
+          "kind": "function",
+          "name": "bump_from_rust",
+          "platforms": [
+            "android"
+          ],
+          "rs": true,
+          "text": "(i32)->i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "2af2b3192b419145",
+          "javascriptName": "rustTick",
+          "js": false,
+          "kind": "event",
+          "name": "rust_tick",
+          "platforms": [
+            "android"
+          ],
+          "rs": true,
+          "text": "i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "2af2b3192b419145",
+          "javascriptName": "jsTick",
+          "js": true,
+          "kind": "event",
+          "name": "js_tick",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "i32"
         }
       ],
       "name": "Adder",

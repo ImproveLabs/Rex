@@ -14,7 +14,6 @@ import RexNodeAPI
   rs: [],
   js: []
 )
-)
 nonisolated public protocol MainThreadSpec: RexModuleSpec {
   @MainActor func isMainThread() async throws -> Bool
   @MainActor func setTitle(title: String) async throws -> String

@@ -3,19 +3,21 @@
   "modules": [
     {
       "javascriptName": "AppInfo",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "204ba11d407bb18c",
           "javascriptName": "name",
+          "js": false,
           "kind": "function",
           "name": "name",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "()->string"
         },
@@ -23,6 +25,7 @@
           "async": false,
           "fingerprint": "cef6210f15ef4535",
           "javascriptName": "double",
+          "js": false,
           "kind": "function",
           "name": "double",
           "parameters": [
@@ -34,7 +37,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "(i64)->i64"
         }
@@ -43,7 +46,7 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "AppInfo"
     }

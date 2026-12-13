@@ -14,7 +14,6 @@ import RexNodeAPI
   rs: [],
   js: []
 )
-)
 nonisolated public protocol BuildInfoSpec: RexModuleSpec {
   var swiftLanguageMode: Int32 { get }
 }

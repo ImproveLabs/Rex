@@ -12,7 +12,8 @@ import RexNodeAPI
   fingerprints: ["name": "204ba11d407bb18c", "double": "cef6210f15ef4535"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol AppInfoSpec: RexModuleSpec {
   func name() throws -> String

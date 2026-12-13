@@ -11,7 +11,8 @@ import RexNodeAPI
   fingerprints: ["increment": "cef6210f15ef4535", "current": "15f1a05217a2ceea"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol CounterSpec: RexModuleSpec {
   func increment(step: Int) throws -> Int

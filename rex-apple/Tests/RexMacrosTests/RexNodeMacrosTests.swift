@@ -20,7 +20,7 @@ private let geometrySpec = """
     fingerprints: ["noop": "0000000000000001", "fail": "0000000000000002", "area": "0000000000000003", "move": "0000000000000004", "later": "0000000000000005", "fetch": "0000000000000006", "version": "0000000000000007", "scale": "0000000000000008", "set:scale": "0000000000000008", "peek": "0000000000000009", "secret": "000000000000000a", "tick": "000000000000000b", "ping": "000000000000000c"],
     events: ["tick", "ping"],
     observed: [],
-    rustOnly: ["secret"]
+    rs: ["secret"]
   )
   nonisolated public protocol GeometrySpec: RexModuleSpec {
     func noop() throws
@@ -132,7 +132,7 @@ struct RexNodeMacrosTests {
   func `a member passing a SharedRef says it can't run on Node, and an event carrying one is left out`() {
     let new = expand(
       """
-      @RexSpec(name: "Store", implementation: Store.self, fingerprints: ["make": "0000000000000001", "item": "0000000000000002", "changed": "0000000000000003"], events: ["item", "changed"], observed: [], rustOnly: [])
+      @RexSpec(name: "Store", implementation: Store.self, fingerprints: ["make": "0000000000000001", "item": "0000000000000002", "changed": "0000000000000003"], events: ["item", "changed"], observed: [], rs: [])
       public protocol StoreSpec: RexModuleSpec {
         func make() throws -> SharedRef<Item>
         func item(_ payload: SharedRef<Item>)

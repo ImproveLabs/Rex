@@ -12,7 +12,8 @@ import RexNodeAPI
   fingerprints: ["increment": "cef6210f15ef4535", "value": "15f1a05217a2ceea", "hooks": "44ef2a7647bc6e76", "clearHooks": "cbb5c99de7cd13d6", "hasAppContext": "1dc38455397a9071", "changed": "2ae1af192b331746"],
   events: ["changed"],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
 )
 nonisolated public protocol CounterSpec: RexModuleSpec {
   /// Adds `amount`, sends `changed` with the new value and returns it.

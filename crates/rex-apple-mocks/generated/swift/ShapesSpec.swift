@@ -15,7 +15,6 @@ import RexNodeAPI
   js: [],
   rsModule: true
 )
-)
 nonisolated public protocol ShapesSpec: RexModuleSpec {
   func describe(shape: Shape) throws -> String
   func roundTrip(shape: Shape) throws -> Shape

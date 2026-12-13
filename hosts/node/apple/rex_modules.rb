@@ -97,6 +97,8 @@ module Rex
       File.write(boot_path, boot_m) unless File.exist?(boot_path) && File.read(boot_path) == boot_m
 
       lib_dir_expr = "#{pods_relative(link_dir)}/lib/${PLATFORM_NAME}-${CONFIGURATION}"
+      modulemap = resolution['rex']['apple']['modulemap']
+      other_swift_flags = "$(inherited)#{modulemap && File.exist?(modulemap) ? " -Xcc -fmodule-map-file=\"#{pods_relative(modulemap)}\"" : ''}"
       cli = resolution['rex']['cli']
       library = link['library']
       script = "\"#{node_exec}\" \"#{cli}\" rust build --platform apple --project \"#{project_root}\" --out \"${PODS_TARGET_SRCROOT}/lib/${PLATFORM_NAME}-${CONFIGURATION}\""
@@ -123,6 +125,7 @@ module Rex
           s.user_target_xcconfig = {
             'LIBRARY_SEARCH_PATHS' => "$(inherited) \\"#{lib_dir_expr}\\"",
             'OTHER_LDFLAGS' => "$(inherited) -ObjC -l#{library}",
+            'OTHER_SWIFT_FLAGS' => #{other_swift_flags.inspect},
           }
         end
       RUBY

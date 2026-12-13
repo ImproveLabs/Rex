@@ -18,10 +18,13 @@ Pod::Spec.new do |s|
   s.default_subspec = 'Core'
 
   s.subspec 'Core' do |ss|
-    ss.source_files = "#{prefix}RexCore/*.swift", "#{prefix}RexCoreC/rex_buffers.c"
+    # The descriptor registry is independent of JSI. Rust registers at load even in a native-only host.
+    ss.source_files = "#{prefix}RexCore/*.swift", "#{prefix}RexCoreC/rex_buffers.c", "#{prefix}rex-jsi/Registry.cpp"
+    ss.libraries = 'c++'
     ss.preserve_paths = "#{prefix}RexCoreC/**", 'bin/**', '.build/release/RexMacros'
     ss.pod_target_xcconfig = {
       'DEFINES_MODULE' => 'YES',
+      'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
       'SWIFT_COMPILATION_MODE' => 'wholemodule',
       'HEADER_SEARCH_PATHS' => "\"${PODS_TARGET_SRCROOT}/#{prefix}RexCoreC/include\"",
       'OTHER_SWIFT_FLAGS' => "$(inherited) -Xfrontend -internalize-at-link#{macros_flag} -Xcc -fmodule-map-file=\"${PODS_TARGET_SRCROOT}/#{prefix}RexCoreC/module.modulemap\"",

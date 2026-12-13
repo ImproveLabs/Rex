@@ -4,12 +4,21 @@
 #include <mutex>
 
 namespace {
-std::mutex lock;
-std::map<std::string, const RexJsModule*> modules;
-bool sealed = false;
+// Objective-C +load may register modules before C++ global constructors run.
+struct Registry {
+  std::mutex lock;
+  std::map<std::string, const RexJsModule*> modules;
+  bool sealed = false;
+};
+
+Registry& registry() {
+  static Registry instance;
+  return instance;
+}
 }  // namespace
 
 extern "C" size_t rex_js_register(const RexJsModule* const* descriptors, size_t count) try {
+  auto& [lock, modules, sealed] = registry();
   std::lock_guard guard(lock);
   auto next = modules;
   for (size_t i = 0; i < count; ++i) {
@@ -26,6 +35,7 @@ extern "C" size_t rex_js_register(const RexJsModule* const* descriptors, size_t 
 
 namespace rex::js {
 const RexJsModule* find(const std::string& name) {
+  auto& [lock, modules, sealed] = registry();
   std::lock_guard guard(lock);
   sealed = true;
   auto it = modules.find(name);
@@ -33,6 +43,7 @@ const RexJsModule* find(const std::string& name) {
 }
 
 std::vector<std::string> names() {
+  auto& [lock, modules, sealed] = registry();
   std::lock_guard guard(lock);
   sealed = true;
   std::vector<std::string> result;

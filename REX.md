@@ -993,7 +993,7 @@ generator, so a module still class-first is converted with `cargo run -p rex-cod
 
 ## 16. Modules implemented in Rust
 
-The same Rust declarations drive the JavaScript bindings and the native descriptors. Android and desktop Hermes use the shared JSI bridge. Node-API is future work.
+The same Rust declarations drive the JavaScript bindings and the native descriptors. Android, Apple and desktop Hermes use the shared JSI bridge. Node-API is future work.
 
 ### Declaration
 
@@ -1044,8 +1044,12 @@ A thrown `Error` with `code` and `message`. `E: rex::ErrorCodes` gives the decla
 ### Runtime
 
 Enable `rex`'s `js` feature in the app. On Android, call `rex::js::register` after loading
-`libexpo-modules-v2.so` and before the first module lookup. See the [RustCounter sample](rust/rex-counter/src/rust_counter.rs)
-and the [Hermes harness](rust/rex-js-tests/README.md).
+`libexpo-modules-v2.so` and before the first module lookup. On Apple, `RexCore` compiles `rex-jsi`
+and `RexExpoJSI` statically into the app and installs the bridge when Expo prepares `expo.modules`:
+call `rex::js::register` from the static Rust entry point before React Native starts without loading
+a separate dynamic library, and a Rust module cannot share a name with a Swift module. See the
+[RustCounter sample](rust/rex-counter/src/rust_counter.rs) and the
+[Hermes harness](rust/rex-js-tests/README.md).
 
 - One fixed C++ bridge, the same for every module, no generated C++ and no generated JavaScript that converts values.
 - Each module has a static C descriptor: size and version first, module name, fingerprint, and per member its name, arity, getter and async flags and an `extern "C"` function pointer.

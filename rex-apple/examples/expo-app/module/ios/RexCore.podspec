@@ -13,14 +13,18 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
+  s.dependency 'React-jsi'
 
-  # rex_buffers.c is RexCoreC's buffer block, which Swift and the Rust library both call.
-  s.source_files = 'RexCore/*.swift', 'RexCoreC/rex_buffers.c'
-  s.preserve_paths = 'RexCoreC/**', 'bin/**'
+  # rex_buffers.c is RexCoreC's buffer block, which Swift and the Rust library both call; rex-jsi and RexExpoJSI back Rust-implemented JS modules.
+  s.source_files = 'RexCore/*.swift', 'RexCoreC/rex_buffers.c', 'rex-jsi/*.cpp', 'RexExpoJSI/*.cpp'
+  s.preserve_paths = 'RexCoreC/**', 'rex-jsi/**', 'RexExpoJSI/**', 'bin/**'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
+    'USE_HEADERMAP' => 'YES',
+    'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
-    'OTHER_SWIFT_FLAGS' => '$(inherited) -Xfrontend -internalize-at-link -load-plugin-executable "${PODS_TARGET_SRCROOT}/bin/RexMacros#RexMacros" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexCoreC/module.modulemap"',
+    'HEADER_SEARCH_PATHS' => '"${PODS_TARGET_SRCROOT}/rex-jsi" "${PODS_TARGET_SRCROOT}/RexExpoJSI/include"',
+    'OTHER_SWIFT_FLAGS' => '$(inherited) -Xfrontend -internalize-at-link -load-plugin-executable "${PODS_TARGET_SRCROOT}/bin/RexMacros#RexMacros" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexCoreC/module.modulemap" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexExpoJSI/include/module.modulemap"',
   }
   # The modules that import RexCore see its C types (RexCoreC) and expand its macros too.
   s.user_target_xcconfig = {

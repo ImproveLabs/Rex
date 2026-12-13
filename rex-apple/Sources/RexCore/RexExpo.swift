@@ -184,4 +184,145 @@ extension RexBuffer: JavaScriptEncodable, JavaScriptDecodable {
     return buffer
   }
 }
+
+#if canImport(RexExpoJSI)
+import RexExpoJSI
+
+nonisolated private final class _RexRustHostTarget: @unchecked Sendable {
+  typealias ScheduleFn = @convention(c) (
+    UnsafeMutableRawPointer,
+    @convention(c) (UnsafeMutableRawPointer?) -> Void,
+    UnsafeMutableRawPointer?,
+    @convention(c) (UnsafeMutableRawPointer?) -> Void
+  ) -> Void
+  typealias ReportErrorFn = @convention(c) (UnsafeMutableRawPointer, UnsafeRawPointer) -> Void
+
+  let schedulerPointer: UnsafeMutableRawPointer
+  let scheduleFn: ScheduleFn
+  let reportErrorFn: ReportErrorFn
+
+  init(scheduler: AnyObject, scheduleFn: UnsafeRawPointer, reportErrorFn: UnsafeRawPointer) {
+    self.schedulerPointer = Unmanaged.passRetained(scheduler).toOpaque()
+    self.scheduleFn = unsafeBitCast(scheduleFn, to: ScheduleFn.self)
+    self.reportErrorFn = unsafeBitCast(reportErrorFn, to: ReportErrorFn.self)
+  }
+
+  deinit {
+    Unmanaged<AnyObject>.fromOpaque(schedulerPointer).release()
+  }
+}
+
+nonisolated private final class _RexRustRuntimeBridge: NSObject, _RexRustModulesRuntime, @unchecked Sendable {
+  private let bridge: OpaquePointer
+  private let runtimePointer: UnsafeMutableRawPointer
+
+  init(bridge: OpaquePointer, runtimePointer: UnsafeMutableRawPointer) {
+    self.bridge = bridge
+    self.runtimePointer = runtimePointer
+    super.init()
+  }
+
+  deinit {
+    rex_expo_js_destroy(bridge)
+  }
+
+  @objc(materializeModuleNamed:intoObjectPointer:errorMessage:)
+  func materializeModule(
+    named name: String,
+    intoObjectPointer objectPointer: UnsafeMutableRawPointer,
+    errorMessage: AutoreleasingUnsafeMutablePointer<NSString?>
+  ) -> Bool {
+    var errorPtr: UnsafeMutablePointer<CChar>?
+    let found = name.withCString { cName in
+      rex_expo_js_get(bridge, runtimePointer, cName, objectPointer, &errorPtr)
+    }
+    if let errorPtr {
+      errorMessage.pointee = String(cString: errorPtr) as NSString
+      rex_expo_js_free_string(errorPtr)
+      return false
+    }
+    return found
+  }
+
+  @objc
+  func close() {
+    rex_expo_js_close(bridge)
+  }
+}
+
+@objc(_RexRustModulesBridge)
+nonisolated public final class _RexRustModulesBridge: NSObject, _RexRustModulesProviding {
+  @objc(createRuntimeForPointer:scheduler:scheduleFn:reportErrorFn:errorMessage:)
+  public static func createRuntime(
+    forPointer runtimePointer: UnsafeMutableRawPointer,
+    scheduler: AnyObject?,
+    scheduleFn: UnsafeRawPointer?,
+    reportErrorFn: UnsafeRawPointer?,
+    errorMessage: AutoreleasingUnsafeMutablePointer<NSString?>
+  ) -> _RexRustModulesRuntime? {
+    guard let scheduler, let scheduleFn, let reportErrorFn else {
+      errorMessage.pointee = "Rex Rust modules require an async JavaScript scheduler and error reporter"
+      return nil
+    }
+    let bridge = rex_expo_js_create()
+    let target = _RexRustHostTarget(
+      scheduler: scheduler,
+      scheduleFn: scheduleFn,
+      reportErrorFn: reportErrorFn
+    )
+    let host = RexExpoJsHost(
+      context: Unmanaged.passRetained(target).toOpaque(),
+      post: { hostContext, run, taskContext, destroy in
+        guard let hostContext else {
+          return
+        }
+        let target = Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).takeUnretainedValue()
+        target.scheduleFn(target.schedulerPointer, run, taskContext, destroy)
+      },
+      report: { hostContext, rtPointer, jsErrorPointer in
+        guard let hostContext else {
+          return
+        }
+        let target = Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).takeUnretainedValue()
+        target.reportErrorFn(rtPointer, jsErrorPointer)
+      },
+      release: { hostContext in
+        guard let hostContext else {
+          return
+        }
+        Unmanaged<_RexRustHostTarget>.fromOpaque(hostContext).release()
+      }
+    )
+    var errorPtr: UnsafeMutablePointer<CChar>?
+    let attached = rex_expo_js_attach(bridge, runtimePointer, host, &errorPtr)
+    if let errorPtr {
+      errorMessage.pointee = String(cString: errorPtr) as NSString
+      rex_expo_js_free_string(errorPtr)
+    }
+    guard attached else {
+      rex_expo_js_destroy(bridge)
+      return nil
+    }
+    return _RexRustRuntimeBridge(bridge: bridge, runtimePointer: runtimePointer)
+  }
+
+  @objc(hasModuleNamed:)
+  public static func hasModule(named name: String) -> Bool {
+    name.withCString { rex_expo_js_has_module($0) }
+  }
+
+  @objc(getModuleNames)
+  public static func getModuleNames() -> [String] {
+    var namesPtr: UnsafeMutablePointer<UnsafePointer<CChar>>?
+    let count = rex_expo_js_module_names(&namesPtr)
+    guard count > 0, let namesPtr else {
+      return []
+    }
+    defer {
+      rex_expo_js_free_module_names(namesPtr, count)
+    }
+    return (0..<count).map { String(cString: namesPtr[$0]) }
+  }
+}
+#endif
 #endif

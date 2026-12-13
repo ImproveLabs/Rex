@@ -413,7 +413,11 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
       const script = join(mkdtempSync(join(tmpdir(), "rex-node-exit-")), "script.ts");
       writeFileSync(script, `import { loadRexLibrary, hostStats } from ${JSON.stringify(index)};\nconst e = loadRexLibrary(${JSON.stringify(nodeFixture)}).module("Everything");\n${source}`);
       const started = Date.now();
-      const result = spawnSync(process.execPath, [script], { encoding: "utf8", timeout: 20_000 });
+      const result = spawnSync(process.execPath, [script], {
+        encoding: "utf8",
+        timeout: 20_000,
+        env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
+      });
       return { ...result, ms: Date.now() - started };
     };
     // A pending call keeps the process alive until it settles; then the process exits by itself.

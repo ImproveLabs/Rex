@@ -1,0 +1,743 @@
+//! The project reader on crates laid out on disk.
+
+use rex_codegen::project;
+use std::path::{Path, PathBuf};
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("rex-codegen-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn a_path_dependency_that_is_a_proc_macro_crate_is_skipped() {
+    let dir = scratch("proc-macro-dependency");
+    write(
+        &dir.join("door-derive/Cargo.toml"),
+        "[package]\nname = \"door-derive\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nproc-macro = true\n\n[workspace]\n",
+    );
+    write(&dir.join("door-derive/src/lib.rs"), "");
+    write(
+        &dir.join("door/Cargo.toml"),
+        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\ndoor-derive = { path = \"../door-derive\" }\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self, wide: bool) -> bool;\n}\n",
+    );
+    let project = project::read(&dir.join("door/Cargo.toml")).unwrap();
+    assert_eq!(project.declarations.modules[0].name, "Door");
+    assert!(project.dependencies.is_empty());
+    // The crate itself still needs a library.
+    let error = project::read(&dir.join("door-derive/Cargo.toml")).err().unwrap();
+    assert!(error.contains("error[REX0403]") && error.contains("no library target"), "{error}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
+    let dir = scratch("dependency-kinds");
+    let types = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";
+    for (name, source) in
+        [("hinge", types), ("frame", "#[derive(rex::Record)]\npub struct Frame {\n    pub width: f64,\n}\n")]
+    {
+        write(
+            &dir.join(format!("{name}/Cargo.toml")),
+            &format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n"),
+        );
+        write(&dir.join(format!("{name}/src/lib.rs")), source);
+    }
+    write(
+        &dir.join("door/Cargo.toml"),
+        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nhinge = { path = \"../hinge\" }\n\n[dev-dependencies]\nhinge = { path = \"../hinge\", features = [] }\nframe = { path = \"../frame\" }\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn swing(&self, hinge: &Hinge) -> bool;\n}\n",
+    );
+    let project = project::read(&dir.join("door/Cargo.toml")).unwrap();
+    let names: Vec<&str> = project.dependencies.iter().map(|d| d.name.as_str()).collect();
+    assert_eq!(names, ["hinge"]);
+    project::files(&project).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn registration_lists_each_package_s_modules_and_every_apple_module() {
+    let dir = scratch("registration");
+    write(
+        &dir.join("door_bell/Cargo.toml"),
+        "[package]\nname = \"door_bell\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door_bell/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn open(&self) -> bool;\n}\n\n\
+         #[rex::module(kotlin = \"b.BellModule\")]\npub trait Bell {\n    fn ring(&self);\n}\n\n\
+         #[rex::module(kotlin = \"a.LockModule\", swift = \"Lock\", rust_only)]\npub trait Lock {\n    fn turn(&self);\n}\n",
+    );
+    let files = project::files(&project::read(&dir.join("door_bell/Cargo.toml")).unwrap()).unwrap();
+    let a = &files["kotlin/a/DoorBellModules.kt"];
+    assert!(a.contains("package a\n"), "{a}");
+    assert!(a.contains("    implementing<DoorSpec>(DoorModule::class.java),\n    implementing<LockSpec>(LockModule::class.java),\n"), "{a}");
+    assert!(!a.contains("BellSpec"), "{a}");
+    assert!(files["kotlin/b/DoorBellModules.kt"].contains("    implementing<BellSpec>(BellModule::class.java),\n  )"));
+    let swift = &files["swift/DoorBellModules.swift"];
+    assert!(swift.contains("    [\n      _rexVTable_Door(),\n      _rexVTable_Lock(),\n    ]\n"), "{swift}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rex_json_holds_each_member_s_text_and_the_fingerprint_the_specs_pin() {
+    let dir = scratch("rex-json");
+    let manifest = door(
+        &dir,
+        "kotlin-package = \"a\"",
+        "#[derive(rex::Record)]\npub struct Size {\n    pub width: i32,\n}\n\n\
+         #[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    \
+         fn open(&self, size: Size) -> bool;\n    #[rex(get, set)]\n    fn width(&self) -> i32;\n    \
+         #[rex(android, rust_only)]\n    fn lock(&self);\n}\n",
+    );
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let text = &files["rex.json"];
+    assert!(text.lines().nth(1).unwrap().contains("Generated by Rex from door (src). Do not edit."), "{text}");
+    let json: serde_json::Value = serde_json::from_str(text).unwrap();
+    let door = &json["modules"][0];
+    assert_eq!(door["kotlin"], "a.DoorModule");
+    assert_eq!(door["platforms"], serde_json::json!(["android", "apple"]));
+    let open = &door["members"][0];
+    assert_eq!(open["text"], "(Size{width:i32})->bool");
+    assert_eq!(open["parameters"], serde_json::json!([{ "name": "size", "swiftType": "Size" }]));
+    assert_eq!(open["swiftReturnType"], "Bool");
+    let fingerprint = open["fingerprint"].as_str().unwrap();
+    assert!(files["kotlin/a/DoorSpec.kt"].contains(fingerprint), "{}", files["kotlin/a/DoorSpec.kt"]);
+    assert!(files["swift/DoorSpec.swift"].contains(fingerprint), "{}", files["swift/DoorSpec.swift"]);
+    assert_eq!(door["members"][1]["setter"]["text"], "(i32)->()");
+    let lock = &door["members"][2];
+    assert_eq!((lock["rustOnly"].as_bool(), &lock["platforms"]), (Some(true), &serde_json::json!(["android"])));
+    assert!(lock.get("parameters").is_none());
+    assert_eq!(
+        json["types"][0],
+        serde_json::json!({
+            "fields": [{ "name": "width", "swiftType": "Int32" }],
+            "kind": "record", "layout": "Size{width:i32}", "name": "Size"
+        })
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn swift_keywords_in_fields_only_need_backticks_in_swift() {
+    let dir = scratch("swift-names");
+    let record = |fields: &str| {
+        format!(
+            "#[derive(rex::Record)]\npub struct Latch {{\n{fields}}}\n\n\
+             #[rex::module(swift = \"Door\")]\npub trait Door {{\n    fn latch(&self) -> Latch;\n}}\n"
+        )
+    };
+    let manifest = door(&dir, "", &record("    pub open: bool,\n    pub some: bool,\n    pub any: bool,\n"));
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["swift/Types.swift"].contains("var open: Bool"), "{}", files["swift/Types.swift"]);
+    let source = record("    pub extension: bool,\n    pub r#as: i32,\n");
+    let manifest = door(&dir, "", &source);
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["swift/Types.swift"].contains("var `extension`: Bool"));
+    assert!(files["swift/Types.swift"].contains("var `as`: Int32"));
+    let source = source.replace("swift = \"Door\"", "kotlin = \"a.DoorModule\"");
+    let manifest = door(&dir, "", &source);
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["kotlin/a/Types.kt"].contains("val extension: Boolean"));
+    assert!(files["kotlin/a/Types.kt"].contains("val `as`: Int"));
+    assert!(!files.contains_key("swift/Types.swift"));
+    let manifest =
+        door(&dir, "swift-dir = \"SwiftTypes\"", "#[derive(rex::Record)] pub struct Latch { extension: bool }");
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["swift/Types.swift"].contains("var `extension`: Bool"));
+    assert!(!files.keys().any(|path| path.starts_with("kotlin/")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn typescript_leaves_out_what_javascript_cannot_call_or_carry() {
+    let dir = scratch("typescript");
+    write(
+        &dir.join("hinge/Cargo.toml"),
+        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("hinge/src/lib.rs"),
+        "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle_degrees: f64,\n}\n",
+    );
+    write(
+        &dir.join("door/Cargo.toml"),
+        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nhinge = { path = \"../hinge\" }\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        r#"#[derive(rex::Union)]
+pub enum Knock {
+    Once,
+    Times(i32),
+}
+
+/// JavaScript can't tell `Maybe(None)` from nothing.
+#[derive(rex::Union)]
+pub enum Muffled {
+    Maybe(Option<i32>),
+}
+
+/// A door.
+#[rex::module(kotlin = "a.DoorModule", swift = "Door")]
+pub trait Door {
+    /// Swings it.
+    fn swing(&self, hinge: &Hinge, knocks: &[Option<Knock>]) -> Option<Knock>;
+    #[rex(android)]
+    async fn slam(&self, at: i64);
+    #[rex(rust_only)]
+    fn muffle(&self, muffled: &Muffled);
+    #[rex(get, set)]
+    fn open(&self) -> bool;
+    #[rex(event)]
+    fn knocked(payload: Knock);
+    #[rex(event)]
+    fn closed();
+}
+
+#[rex::module(kotlin = "a.LockModule", rust_only)]
+pub trait Lock {
+    fn turn(&self);
+}
+"#,
+    );
+    let files = project::files(&project::read(&dir.join("door/Cargo.toml")).unwrap()).unwrap();
+    assert!(!files.contains_key("typescript/Lock.gen.ts"));
+    assert_eq!(
+        files["typescript/Door.gen.ts"],
+        r#"// Generated by Rex from door::Door (src/lib.rs). Do not edit.
+import type { Hinge, Knock } from "./types.gen";
+
+/** The events of `Door`, by name, for `addListener`. */
+export type DoorEvents = {
+  knocked: (event: Knock) => void;
+  closed: () => void;
+};
+
+/** A door. */
+export type DoorModule = {
+  /** Swings it. */
+  swing(hinge: Hinge, knocks: (Knock | null)[]): Knock | null;
+  /**
+   * Android only: `undefined` on Apple.
+   * An `i64` crosses as a JavaScript number: values past 2^53 lose precision.
+   */
+  slam?(at: number): Promise<void>;
+  open: boolean;
+  /** Listens to one of `DoorEvents`, until `remove()`. */
+  addListener<E extends keyof DoorEvents>(event: E, listener: DoorEvents[E]): { remove(): void };
+};
+
+/** JavaScript's name for `Door`: `requireNativeModule<DoorModule>(Door.name)`. */
+export const Door = { name: "Door" } as const;
+"#
+    );
+    assert_eq!(
+        files["typescript/types.gen.ts"],
+        r#"// Generated by Rex from door (src). Do not edit.
+
+/**
+ * JavaScript passes a case as its value: a case with none is its name, a case of one value that
+ * value, a case of several an object of them.
+ */
+export type Knock =
+  | "once"
+  | number;
+
+export type Hinge = {
+  angleDegrees: number;
+};
+"#
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A crate named `door` in `dir` with `metadata` under `[package.metadata.rex]` and `source` as its library.
+fn door(dir: &Path, metadata: &str, source: &str) -> PathBuf {
+    let manifest = dir.join("door/Cargo.toml");
+    write(
+        &manifest,
+        &format!(
+            "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\n{metadata}\n\n\
+             [workspace]\n"
+        ),
+    );
+    write(&dir.join("door/src/lib.rs"), source);
+    manifest
+}
+
+#[test]
+fn the_generator_s_own_checks_name_the_declaration_and_the_fix() {
+    let dir = scratch("generator-diagnostics");
+    let error = |metadata: &str, source: &str| {
+        let manifest = door(&dir, metadata, source);
+        project::read(&manifest).and_then(|p| project::files(&p)).err().unwrap_or_else(|| panic!("no error: {source}"))
+    };
+    let hinge = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";
+    let cases = [
+        (
+            "REX0202",
+            "`Door::open`",
+            error("", "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self) -> Option<Hinge>;\n}\n"),
+        ),
+        (
+            "REX0202",
+            "`Frame.hinge`",
+            error("", "#[derive(rex::Record)]\npub struct Frame {\n    pub hinge: Hinge,\n}\n"),
+        ),
+        (
+            "REX0301",
+            "`door::Hinge`",
+            error("", &format!("{hinge}\nmod more {{\n#[derive(rex::Enum)]\npub enum Hinge {{ Left }}\n}}\n")),
+        ),
+        (
+            "REX0401",
+            "`Hinge`",
+            error(
+                "",
+                &format!(
+                    "{hinge}\n#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {{\n    fn open(&self, h: &Hinge);\n}}\n\n\
+                     #[rex::module(kotlin = \"b.BellModule\")]\npub trait Bell {{\n    fn ring(&self, h: &Hinge);\n}}\n"
+                ),
+            ),
+        ),
+        ("REX0403", "[package.metadata.rex]`", error("kotlin-pakage = \"a\"", hinge)),
+        ("REX0403", "[package.metadata.rex]`", error("kotlin-dir = 1", hinge)),
+    ];
+    for (code, place, message) in cases {
+        assert!(message.starts_with(&format!("error[{code}]: ")), "expected {code}: {message}");
+        assert!(message.contains(place), "expected {place}: {message}");
+        assert!(message.contains("\n   = help: "), "no help: {message}");
+        assert!(rex_decl::codes::describe(code).is_some(), "{code} has no description");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn check_names_the_stale_files_and_the_declarations_that_changed_them() {
+    let dir = scratch("stale");
+    let manifest =
+        door(&dir, "", "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self) -> bool;\n}\n");
+    project::generate(&manifest, false).unwrap();
+    project::generate(&manifest, true).unwrap();
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self, wide: bool) -> bool;\n}\n",
+    );
+    let error = project::generate(&manifest, true).err().unwrap();
+    assert!(error.starts_with("error[REX0402]: `door`: "), "{error}");
+    assert!(error.contains("\n  generated/kotlin/a/DoorSpec.kt (Door::open)\n"), "{error}");
+    assert!(error.contains("\n   = help: run `rex-codegen generate"), "{error}");
+    // `--package` finds a member of the workspace its manifest names.
+    assert_eq!(
+        project::manifest_of(&manifest, "door").unwrap().canonicalize().unwrap(),
+        manifest.canonicalize().unwrap()
+    );
+    assert!(project::manifest_of(&manifest, "bell").unwrap_err().contains("error[REX0403]"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn recursive_union_and_regular_sample_types_compile_with_tsc() {
+    let dir = scratch("typescript-recursion");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+#[derive(rex::Union)]
+pub enum Value {
+    Empty,
+    Fields { entries: std::collections::HashMap<String, Value> },
+}
+
+#[rex::module(swift = "Door")]
+pub trait Door {
+    fn read(&self) -> Value;
+}
+"#,
+    );
+    project::generate(&manifest, false).unwrap();
+    let output = dir.join("door/generated/typescript");
+    assert!(std::fs::read_to_string(output.join("types.gen.ts")).unwrap().contains("{ [key: string]: Value }"));
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let local_tsc = repo.join("hosts/node/node_modules/.bin/tsc");
+    let tsc = std::env::var_os("TSC").unwrap_or_else(|| {
+        if local_tsc.is_file() {
+            local_tsc.into_os_string()
+        } else {
+            "tsc".into()
+        }
+    });
+    let status = std::process::Command::new(tsc)
+        .args(["--noEmit", "--strict", "--target", "ES2022"])
+        .arg(output.join("Door.gen.ts"))
+        .arg(repo.join("crates/rex-android-mocks/generated/typescript/RexTest.gen.ts"))
+        .output()
+        .expect("TypeScript is required for this test: install the Node host dependencies or set TSC");
+    assert!(
+        status.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&status.stdout),
+        String::from_utf8_lossy(&status.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn conditional_rex_attributes_and_unresolved_nested_fields_are_errors() {
+    let dir = scratch("conditional-declarations");
+    for (source, declaration) in [
+        ("#[cfg_attr(feature = \"x\", derive(rex::Enum))] pub enum Mode { Ready }", "Mode"),
+        ("#[cfg_attr(feature = \"x\", cfg_attr(feature = \"y\", derive(Clone, rex::Enum)))] pub enum Mode { Ready }", "Mode"),
+        ("#[cfg_attr(feature = \"x\", rex::module(swift = \"Door\"))] pub trait Door { fn open(&self); }", "Door"),
+        ("#[rex::module(swift = \"Door\")] pub trait Door { #[cfg_attr(feature = \"x\", rex(get))] fn open(&self) -> bool; }", "Door::open"),
+        ("#[derive(rex::Record)] pub struct Frame { #[cfg(feature = \"x\")] width: i32 }", "Frame.width"),
+        ("#[cfg(feature = \"x\")] mod hidden { #[derive(rex::Enum)] pub enum Mode { Ready } }
+           #[rex::module(swift = \"Door\")] pub trait Door { fn mode(&self) -> Mode; }", "hidden::Mode"),
+    ] {
+        let manifest = door(&dir, "", source);
+        let error = project::generate(&manifest, false).unwrap_err();
+        assert!(error.contains("REX0105") && error.contains(declaration), "{error}");
+        assert!(!dir.join("door/generated").exists());
+    }
+    let manifest = door(&dir, "", "#[derive(rex::Union)] pub enum DoorState { Ready { mode: Option<Vec<Mode>> } }");
+    let error = project::generate(&manifest, false).unwrap_err();
+    assert!(error.contains("REX0202") && error.contains("DoorState::Ready.mode") && error.contains("Mode"), "{error}");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+        #[derive(rex::Enum)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+        pub enum Mode { Ready }
+    "#,
+    );
+    project::generate(&manifest, false).unwrap();
+    assert!(std::fs::read_to_string(dir.join("door/generated/typescript/types.gen.ts"))
+        .unwrap()
+        .contains("export type Mode"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn nullable_kotlin_buffer_results_suggest_an_empty_buffer() {
+    let dir = scratch("nullable-buffer");
+    let source = "#[rex::module(kotlin = \"a.DoorModule\")] pub trait Door {
+        fn frame(&self) -> Option<rex::RexBuffer>;
+    }";
+    let manifest = door(&dir, "", source);
+    let error = project::generate(&manifest, false).unwrap_err();
+    assert!(error.contains("REX0209") && error.contains("Door::frame"), "{error}");
+    assert!(
+        error.contains("return `rex::RexBuffer`") && error.contains("return an empty buffer for absence"),
+        "{error}"
+    );
+    let with_parameter = source
+        .replace("fn frame(&self) -> Option<rex::RexBuffer>;", "fn frame(&self, buffer: Option<&rex::RexBuffer>);");
+    let manifest = door(&dir, "", &with_parameter);
+    let error = project::generate(&manifest, false).unwrap_err();
+    assert!(error.contains("REX0209") && error.contains("take `&rex::RexBuffer`"), "{error}");
+    assert!(error.contains("separate member without the buffer parameter"), "{error}");
+    let manifest = door(&dir, "", &source.replace("Option<rex::RexBuffer>", "rex::RexBuffer"));
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["kotlin/a/DoorSpec.kt"].contains("shape = \"()X\""));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn types_from_distinct_crates_collide_only_in_a_shared_output_namespace() {
+    let dir = scratch("crate-type-names");
+    write(&dir.join("swift/Package.swift"), "// Targets use the default Sources layout.\n");
+    let dependency = |crate_name: &str, package: &str, swift_dir: &str, field: &str| {
+        let manifest = dir.join(crate_name).join("Cargo.toml");
+        write(&manifest, &format!(
+            "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\nswift-dir = \"{swift_dir}\"\n\n[workspace]\n"
+        ));
+        write(
+            &dir.join(crate_name).join("src/lib.rs"),
+            &format!(
+                r#"
+            #[derive(rex::Record)]
+            pub struct State {{ {field}: bool }}
+            #[rex::module(kotlin = "{package}.Door", swift = "Door")]
+            pub trait Door {{
+                fn state(&self) -> State;
+            }}
+        "#
+            ),
+        );
+        project::generate(&manifest, false).unwrap();
+        project::generate(&manifest, true).unwrap();
+    };
+    dependency("inside", "example.inside", "../swift/Sources/Inside/Rex", "locked");
+    dependency("outside", "example.outside", "../swift/Sources/Outside/Rex", "covered");
+    let source = r#"
+        use selected::State;
+        #[rex::module(kotlin = "example.consumer.Portal")]
+        pub trait Portal {
+            fn state(&self) -> State;
+        }
+    "#;
+    let manifest = door(&dir, "", source);
+    let manifest_text = std::fs::read_to_string(&manifest).unwrap();
+    write(&manifest, &format!(
+        "{manifest_text}\n[dependencies]\nselected = {{ package = \"inside\", path = \"../inside\" }}\noutside = {{ path = \"../outside\" }}\n"
+    ));
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["kotlin/example/consumer/PortalSpec.kt"].contains("import example.inside.State"));
+    assert!(files["rex.json"].contains("State{locked:bool}"));
+    assert!(!files["rex.json"].contains("covered"));
+
+    write(&dir.join("door/src/lib.rs"), &source.replace("use selected::State;", ""));
+    let ambiguity = project::files(&project::read(&manifest).unwrap()).unwrap_err();
+    assert!(
+        ambiguity.contains("both candidates")
+            && ambiguity.contains("inside::State")
+            && ambiguity.contains("outside::State")
+            && ambiguity.contains("with `use`"),
+        "{ambiguity}"
+    );
+    write(&dir.join("door/src/lib.rs"), source);
+
+    dependency("outside", "example.inside", "../swift/Sources/Outside/Rex", "covered");
+    let error = project::generate(&manifest, true).unwrap_err();
+    assert!(
+        error.contains("REX0301")
+            && error.contains("inside::State")
+            && error.contains("outside::State")
+            && error.contains("Kotlin package `example.inside`"),
+        "{error}"
+    );
+    dependency("outside", "example.outside", "../swift/Sources/Inside/OtherRex", "covered");
+    let error = project::generate(&manifest, true).unwrap_err();
+    assert!(
+        error.contains("REX0301")
+            && error.contains("inside::State")
+            && error.contains("outside::State")
+            && error.contains("Swift module")
+            && error.contains("Sources/Inside"),
+        "{error}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn shared_output_cleans_only_the_owners_files_and_refuses_collisions() {
+    let dir = scratch("shared-outputs");
+    let metadata =
+        "kotlin-dir = \"../shared/kotlin\"\nswift-dir = \"../shared/swift\"\ntypescript-dir = \"../shared/ts\"";
+    let make = |name: &str, module: &str| {
+        let crate_dir = dir.join(name);
+        let manifest = crate_dir.join("Cargo.toml");
+        write(&manifest, &format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[package.metadata.rex]\n{metadata}\n"
+        ));
+        write(
+            &crate_dir.join("src/lib.rs"),
+            &format!(
+            "#[rex::module(swift = \"{module}\", kotlin = \"shared.{module}\")] pub trait {module} {{ fn run(&self); }}"
+        ),
+        );
+        manifest
+    };
+    let left = make("left", "Left");
+    let right = make("right", "Right");
+    project::generate(&left, false).unwrap();
+    project::generate(&right, false).unwrap();
+    project::generate(&left, true).unwrap();
+    project::generate(&right, true).unwrap();
+    let left_spec = dir.join("shared/swift/generated/LeftSpec.swift");
+    let right_spec = dir.join("shared/swift/generated/RightSpec.swift");
+    let original = std::fs::read_to_string(&left_spec).unwrap();
+    let right = make("right", "Left");
+    for check in [true, false] {
+        let error = project::generate(&right, check).unwrap_err();
+        assert!(error.contains("REX0404") && error.contains("`left`") && error.contains("`right`"), "{error}");
+        assert_eq!(std::fs::read_to_string(&left_spec).unwrap(), original);
+        assert!(right_spec.exists());
+    }
+    let right = make("right", "Door");
+    project::generate(&right, false).unwrap();
+    assert!(!right_spec.exists());
+    assert_eq!(std::fs::read_to_string(left_spec).unwrap(), original);
+    project::generate(&left, true).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn platform_types_follow_transitive_member_usage() {
+    let dir = scratch("platform-types");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+        #[derive(rex::Record)]
+        pub struct Activity { id: rex::ActivityId }
+        #[derive(rex::Record)]
+        pub struct Activities { values: Vec<Activity> }
+        #[derive(rex::Record)]
+        pub struct Snapshot { when: rex::Date }
+        #[derive(rex::Record)]
+        pub struct Shared { count: i32 }
+        #[rex::module(kotlin = "doors.Door", swift = "Door")]
+        pub trait Door {
+            #[rex(android)]
+            fn activities(&self) -> Activities;
+            #[rex(apple)]
+            fn snapshot(&self) -> Snapshot;
+            fn shared(&self) -> Shared;
+        }
+    "#,
+    );
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let kotlin = &files["kotlin/doors/Types.kt"];
+    assert!(
+        kotlin.contains("class Activity(") && kotlin.contains("class Activities(") && kotlin.contains("class Shared(")
+    );
+    assert!(!kotlin.contains("Snapshot"));
+    let swift = &files["swift/Types.swift"];
+    assert!(swift.contains("struct Snapshot") && swift.contains("struct Shared"));
+    assert!(!swift.contains("Activity"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn callback_names_follow_signatures_instead_of_member_order() {
+    let dir = scratch("callback-name");
+    let source = r#"
+        #[rex::module(kotlin = "doors.Door", swift = "Door")]
+        pub trait Door {
+            fn later(&self, handler: &rex::Closure<(i32,), bool>);
+            fn async_handler(&self, handler: &rex::AsyncClosure<(i32,), bool>);
+        }
+    "#;
+    let manifest = door(&dir, "", source);
+    let before = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let next = source.replace("fn later", "fn earlier(&self, another: &rex::Closure<(i32,), bool>); fn later");
+    let manifest = door(&dir, "", &next);
+    let after = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let callbacks = "kotlin/doors/Callbacks.kt";
+    assert_eq!(before[callbacks], after[callbacks]);
+    let name = after[callbacks].split("fun interface RexCallback_").nth(1).unwrap().split_whitespace().next().unwrap();
+    assert!(name.starts_with("Int_To_Boolean_"));
+    assert!(after["kotlin/doors/DoorSpec.kt"].contains(&format!("another: RexCallback_{name}")));
+    assert!(after[callbacks].contains("RexAsyncCallback_Int_To_Boolean_"));
+    assert!(after["swift/DoorSpec.swift"].contains("@escaping @Sendable (Int32) throws -> Bool"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn module_files_follow_rust_paths_and_skip_test_modules() {
+    let dir = scratch("rust-module-path");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+        mod ordinary;
+        #[path = "elsewhere/entry.rs"] mod renamed;
+        #[cfg(test)] mod no_test_file;
+        #[cfg(test)] mod inline_test {
+            #[rex::module(swift = "Ignored")] pub trait Ignored { fn foo(&self); }
+            mod also_missing;
+        }
+    "#,
+    );
+    let src = dir.join("door/src");
+    write(
+        &src.join("ordinary.rs"),
+        r#"
+        #[path = "sibling.rs"] mod sibling;
+        mod inline { #[path = "child.rs"] mod child; }
+        #[path = "redirected"] mod special { mod nested; }
+    "#,
+    );
+    let declarations = [
+        ("sibling.rs", "Sibling"),
+        ("ordinary/inline/child.rs", "Child"),
+        ("redirected/nested.rs", "Nested"),
+        ("elsewhere/child.rs", "RenamedChild"),
+        ("folder/mod.rs", "Folder"),
+    ];
+    for (path, name) in declarations {
+        write(&src.join(path), &format!("#[rex::module(swift = \"{name}\")] pub trait {name} {{ fn open(&self); }}"));
+    }
+    write(&src.join("elsewhere/entry.rs"), "mod child; #[cfg(test)] mod tests;");
+    write(&src.join("sibling.rs"), "#[rex::module(swift = \"Sibling\")] pub trait Sibling { fn open(&self); } #[path = \"folder/mod.rs\"] mod folder;");
+    let project = project::read(&manifest).unwrap();
+    for (path, name) in declarations {
+        assert_eq!(project.files[name], format!("src/{path}"));
+    }
+    assert!(!project.files.contains_key("Ignored"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn conditional_types_are_ignored_until_a_member_reaches_them() {
+    let dir = scratch("conditional-type-usage");
+    let fixture = dir.join("door/src/records.rs");
+    write(
+        &fixture,
+        r#"
+        #[cfg(any(feature = "extra", test))]
+        #[derive(rex::Record)]
+        pub struct Gated { value: i32 }
+
+        #[derive(rex::Record)]
+        pub struct Wrapper { entries: Vec<Gated> }
+    "#,
+    );
+    let source = r#"
+        mod records;
+        #[rex::module(swift = "Door")]
+        pub trait Door { fn open(&self) -> bool; }
+    "#;
+    let manifest = door(&dir, "", source);
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files.values().all(|text| !text.contains("Gated") && !text.contains("Wrapper")));
+    for result in ["Gated", "Wrapper"] {
+        let manifest = door(&dir, "", &source.replace("-> bool", &format!("-> {result}")));
+        let error = project::generate(&manifest, false).unwrap_err();
+        assert!(error.contains("REX0105") && error.contains("Gated") && error.contains("src/records.rs:2:"), "{error}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn generate_migrates_only_owned_old_output_names() {
+    let dir = scratch("old-output-names");
+    let manifest = door(
+        &dir,
+        "swift-dir = \"../swift\"\ntypescript-dir = \"../ts\"",
+        "#[rex::module(swift = \"Door\")] pub trait Door { fn open(&self); }",
+    );
+    let old_ts = dir.join("ts/Door.ts");
+    let old_swift = dir.join("swift/DoorSpec.swift");
+    let foreign = dir.join("ts/Shared.ts");
+    let hand_written = dir.join("swift/Support.swift");
+    for path in [&old_ts, &old_swift] {
+        write(path, "// Generated by Rex from door::Door (src/lib.rs). Do not edit.\n");
+    }
+    write(&foreign, "// Generated by Rex from other::Shared (src/lib.rs). Do not edit.\n");
+    write(&hand_written, "// Hand-written Swift.\n");
+    assert!(project::generate(&manifest, true).unwrap_err().contains("REX0402"));
+    assert!(old_ts.exists() && old_swift.exists());
+    project::generate(&manifest, false).unwrap();
+    assert!(!old_ts.exists() && !old_swift.exists());
+    assert!(foreign.exists() && hand_written.exists());
+    assert!(dir.join("ts/Door.gen.ts").is_file());
+    assert!(dir.join("swift/generated/DoorSpec.swift").is_file());
+    project::generate(&manifest, true).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}

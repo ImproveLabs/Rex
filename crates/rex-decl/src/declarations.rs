@@ -1,0 +1,60 @@
+use std::collections::BTreeMap;
+
+use crate::{Diagnostic, ErrorCodesDecl, ModuleDecl, RustModuleDecl, RustType, UnionTag};
+
+/// A direct Rust import from an external crate, by the imported type name.
+pub type TypeImports = BTreeMap<String, String>;
+
+/// What Rust source declares: its types, their doc comments, and its modules.
+#[derive(Clone, Default)]
+pub struct Declarations {
+    pub types: Vec<RustType>,
+    /// Doc comments by [`docs_of`](crate::docs_of)'s keys.
+    pub docs: BTreeMap<String, String>,
+    pub modules: Vec<ModuleDecl>,
+    pub constants: Vec<crate::Constant>,
+    pub record_fields: BTreeMap<String, Vec<syn::Field>>,
+    pub union_fields: BTreeMap<String, Vec<syn::Field>>,
+    pub rust_objects: Vec<RustModuleDecl>,
+    pub rust_listeners: Vec<crate::ListenerDecl>,
+    pub rust_modules: Vec<RustModuleDecl>,
+    pub rust_module_imports: BTreeMap<String, TypeImports>,
+    pub union_tags: BTreeMap<String, UnionTag>,
+    pub error_codes: Vec<ErrorCodesDecl>,
+    pub type_imports: BTreeMap<String, TypeImports>,
+    pub module_imports: BTreeMap<String, TypeImports>,
+    /// Types under a cfg gate, which are errors only when a member reaches them.
+    pub conditional_types: BTreeMap<String, ConditionalType>,
+}
+
+#[derive(Clone)]
+pub struct ConditionalType {
+    pub diagnostic: Diagnostic,
+    pub file: Option<String>,
+}
+
+impl Declarations {
+    /// Adds another file's declarations.
+    pub fn extend(&mut self, other: Declarations) {
+        self.types.extend(other.types);
+        self.docs.extend(other.docs);
+        self.modules.extend(other.modules);
+        self.constants.extend(other.constants);
+        self.record_fields.extend(other.record_fields);
+        self.union_fields.extend(other.union_fields);
+        self.rust_objects.extend(other.rust_objects);
+        self.rust_listeners.extend(other.rust_listeners);
+        self.rust_modules.extend(other.rust_modules);
+        self.rust_module_imports.extend(other.rust_module_imports);
+        self.union_tags.extend(other.union_tags);
+        self.error_codes.extend(other.error_codes);
+        self.type_imports.extend(other.type_imports);
+        self.module_imports.extend(other.module_imports);
+        self.conditional_types.extend(other.conditional_types);
+    }
+
+    /// The declared type named `name`.
+    pub fn find(&self, name: &str) -> Option<&RustType> {
+        self.types.iter().find(|t| t.name() == name)
+    }
+}

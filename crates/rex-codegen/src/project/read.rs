@@ -1,0 +1,212 @@
+use super::walk::walk;
+use crate::coded;
+use rex_decl::codes::PACKAGE;
+use rex_decl::Declarations;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// One crate's declarations.
+pub struct Project {
+    /// The crate's directory.
+    pub root: PathBuf,
+    /// The crate's name as Rust spells it.
+    pub name: String,
+    pub declarations: Declarations,
+    /// Each module's file, relative to the crate.
+    pub files: BTreeMap<String, String>,
+    pub(super) type_files: Vec<String>,
+    /// The Kotlin package of the crate's types: `[package.metadata.rex] kotlin-package`, else the first module's.
+    pub kotlin_package: Option<String>,
+    /// Whether `kotlin-package` is set, rather than taken from the first module.
+    pub kotlin_package_declared: bool,
+    /// The Rex crates this one depends on (by path).
+    pub dependencies: Vec<Project>,
+    pub(super) dependency_imports: BTreeMap<String, Option<PathBuf>>,
+    /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]`.
+    pub output_dirs: BTreeMap<String, String>,
+}
+
+impl Project {
+    pub(super) fn output_root(&self, language: &str) -> PathBuf {
+        let Some(directory) = self.output_dirs.get(language) else {
+            return self.root.join("generated").join(language);
+        };
+        let directory = self.root.join(directory);
+        if language == "typescript" || directory.components().any(|part| part.as_os_str() == "generated") {
+            directory
+        } else {
+            directory.join("generated")
+        }
+    }
+
+    fn has_declarations(&self) -> bool {
+        !self.declarations.types.is_empty()
+            || !self.declarations.modules.is_empty()
+            || !self.declarations.rust_modules.is_empty()
+            || !self.declarations.rust_objects.is_empty()
+            || !self.declarations.rust_listeners.is_empty()
+            || !self.declarations.error_codes.is_empty()
+            || !self.declarations.conditional_types.is_empty()
+    }
+}
+
+/// The keys `[package.metadata.rex]` may hold, each a string.
+const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir"];
+
+fn metadata(manifest_path: &Path) -> Result<serde_json::Value, String> {
+    let place = manifest_path.display().to_string();
+    let failed =
+        |message: String| coded(PACKAGE, &place, message, "fix the manifest so that `cargo metadata` reads it");
+    let output = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
+        .arg(manifest_path)
+        .output()
+        .map_err(|e| failed(format!("`cargo metadata` did not run: {e}")))?;
+    if !output.status.success() {
+        return Err(failed(format!("`cargo metadata` failed: {}", String::from_utf8_lossy(&output.stderr).trim())));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|e| failed(format!("`cargo metadata`: {e}")))
+}
+
+/// The manifest of the workspace member `package` in the workspace of `manifest_path` (`--package`).
+pub fn manifest_of(manifest_path: &Path, package: &str) -> Result<PathBuf, String> {
+    let metadata = metadata(manifest_path)?;
+    let members: Vec<&serde_json::Value> = metadata["workspace_members"].as_array().into_iter().flatten().collect();
+    metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| members.contains(&&p["id"]))
+        .find(|p| p["name"] == package)
+        .and_then(|p| p["manifest_path"].as_str())
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            coded(
+                PACKAGE,
+                &manifest_path.display().to_string(),
+                format!("the workspace has no package `{package}`"),
+                "name a workspace member, as `cargo metadata` lists it",
+            )
+        })
+}
+
+/// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rex crates it depends on by path.
+pub fn read(manifest_path: &Path) -> Result<Project, String> {
+    read_with(manifest_path, &mut Vec::new())
+}
+
+fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Project, String> {
+    let manifest_path = manifest_path.canonicalize().map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    if ancestors.contains(&manifest_path) {
+        return Err(coded(
+            PACKAGE,
+            &manifest_path.display().to_string(),
+            "cyclic Rex path dependency",
+            "remove the dependency cycle",
+        ));
+    }
+    let root_project = ancestors.is_empty();
+    let metadata = metadata(&manifest_path)?;
+    let package = metadata["packages"]
+        .as_array()
+        .and_then(|packages| {
+            packages.iter().find(|p| p["manifest_path"].as_str().map(Path::new) == Some(manifest_path.as_path()))
+        })
+        .ok_or_else(|| {
+            coded(
+                PACKAGE,
+                &manifest_path.display().to_string(),
+                "the manifest is a workspace with no package of its own",
+                "give the package with `--package <name>`, or the package's own `--manifest-path`",
+            )
+        })?;
+    let place = format!("{} [package.metadata.rex]", manifest_path.display());
+    for (key, value) in package["metadata"]["rex"].as_object().into_iter().flatten() {
+        if !METADATA_KEYS.contains(&key.as_str()) {
+            return Err(coded(
+                PACKAGE,
+                &place,
+                format!("Rex has no setting `{key}`"),
+                format!("the settings are {}", METADATA_KEYS.join(", ")),
+            ));
+        }
+        if !value.is_string() {
+            return Err(coded(PACKAGE, &place, format!("`{key}` is not a string"), format!("write `{key} = \"...\"`")));
+        }
+    }
+    let root = manifest_path.parent().unwrap().to_path_buf();
+    let lib = package["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|t| {
+            t["kind"]
+                .as_array()
+                .is_some_and(|k| k.iter().any(|k| k == "lib" || k == "rlib" || k == "cdylib" || k == "staticlib"))
+        })
+        .and_then(|t| t["src_path"].as_str());
+    let mut project = Project {
+        name: package["name"].as_str().unwrap_or_default().replace('-', "_"),
+        root: root.clone(),
+        declarations: Declarations::default(),
+        files: BTreeMap::new(),
+        type_files: Vec::new(),
+        kotlin_package: package["metadata"]["rex"]["kotlin-package"].as_str().map(str::to_string),
+        kotlin_package_declared: package["metadata"]["rex"]["kotlin-package"].is_string(),
+        dependencies: Vec::new(),
+        dependency_imports: BTreeMap::new(),
+        output_dirs: ["kotlin", "swift", "typescript"]
+            .into_iter()
+            .filter_map(|l| {
+                package["metadata"]["rex"][format!("{l}-dir")].as_str().map(|d| (l.to_string(), d.to_string()))
+            })
+            .collect(),
+    };
+    match lib {
+        Some(lib) => walk(Path::new(lib), true, &root, &mut project, None, "")?,
+        None if root_project => {
+            return Err(coded(
+                PACKAGE,
+                &manifest_path.display().to_string(),
+                "the package has no library target, where Rex reads declarations from",
+                "declare the modules and types in the crate's `src/lib.rs`",
+            ))
+        }
+        // A dependency with no library, or whose library is a proc-macro crate, can hold no declarations.
+        None => return Ok(project),
+    }
+    if project.kotlin_package.is_none() {
+        project.kotlin_package =
+            project.declarations.modules.iter().find_map(|m| m.kotlin_package().map(str::to_string));
+    }
+    if root_project || project.has_declarations() {
+        ancestors.push(manifest_path);
+        let mut seen = std::collections::BTreeSet::new();
+        for dependency in package["dependencies"].as_array().into_iter().flatten() {
+            if !dependency["kind"].is_null() {
+                continue;
+            }
+            let import = dependency["rename"]
+                .as_str()
+                .or_else(|| dependency["name"].as_str())
+                .unwrap_or_default()
+                .replace('-', "_");
+            let Some(path) = dependency["path"].as_str() else {
+                project.dependency_imports.insert(import, None);
+                continue;
+            };
+            let path = Path::new(path);
+            let path = path.canonicalize().map_err(|error| format!("{}: {error}", path.display()))?;
+            project.dependency_imports.insert(import, Some(path.clone()));
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            let read = read_with(&path.join("Cargo.toml"), ancestors)?;
+            if read.has_declarations() {
+                project.dependencies.push(read);
+            }
+        }
+        ancestors.pop();
+    }
+    Ok(project)
+}

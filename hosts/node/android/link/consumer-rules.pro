@@ -1,0 +1,2 @@
+-keep class dev.improve.rex.link.RexLink { *; }
+-keep class dev.improve.rex.link.RexLinkInitProvider { *; }

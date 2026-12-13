@@ -1,0 +1,17 @@
+plugins {
+  id 'groovy'
+  id 'java-gradle-plugin'
+}
+
+gradlePlugin {
+  plugins {
+    autolinking {
+      id = 'dev.improve.rex.autolinking'
+      implementationClass = 'dev.improve.rex.autolinking.RexAutolinkingSettingsPlugin'
+    }
+    app {
+      id = 'dev.improve.rex.autolinking.app'
+      implementationClass = 'dev.improve.rex.autolinking.RexAutolinkingAppPlugin'
+    }
+  }
+}

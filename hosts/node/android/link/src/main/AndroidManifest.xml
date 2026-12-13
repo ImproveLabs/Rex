@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <provider
+      android:name="dev.improve.rex.link.RexLinkInitProvider"
+      android:authorities="${applicationId}.rex-link"
+      android:exported="false"
+      android:enabled="${rexLinkAutoStart}" />
+    <meta-data
+      android:name="dev.improve.rex.link.LIBRARY"
+      android:value="${rexLinkLibrary}" />
+    <meta-data
+      android:name="dev.improve.rex.link.REGISTERS_JS"
+      android:value="${rexLinkRegistersJavaScript}" />
+  </application>
+</manifest>

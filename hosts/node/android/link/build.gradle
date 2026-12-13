@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+}
+
+def sdkVersion = rootProject.extensions.extraProperties.has('compileSdkVersion')
+  ? rootProject.extensions.extraProperties.get('compileSdkVersion') as int
+  : 36
+
+def minSdkVal = rootProject.extensions.extraProperties.has('minSdkVersion')
+  ? rootProject.extensions.extraProperties.get('minSdkVersion') as int
+  : 24
+
+android {
+  namespace 'dev.improve.rex.link'
+  compileSdk sdkVersion
+
+  defaultConfig {
+    minSdk minSdkVal
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_11
+    targetCompatibility JavaVersion.VERSION_11
+  }
+}

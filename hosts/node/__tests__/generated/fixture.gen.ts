@@ -189,3 +189,71 @@ export function loadEverything(): EverythingModule {
 export function loadCounter(): CounterModule {
   return loadLibrary().module<CounterModule>("Counter");
 }
+
+export const add: EverythingModule["add"] = (...args) => loadEverything().add(...args);
+
+export const noop: EverythingModule["noop"] = (...args) => loadEverything().noop(...args);
+
+export const negate: EverythingModule["negate"] = (...args) => loadEverything().negate(...args);
+
+export const wide: EverythingModule["wide"] = (...args) => loadEverything().wide(...args);
+
+export const unsignedMax: EverythingModule["unsignedMax"] = (...args) => loadEverything().unsignedMax(...args);
+
+export const isPositive: EverythingModule["isPositive"] = (...args) => loadEverything().isPositive(...args);
+
+export const half: EverythingModule["half"] = (...args) => loadEverything().half(...args);
+
+export const flip: EverythingModule["flip"] = (...args) => loadEverything().flip(...args);
+
+export const mix: EverythingModule["mix"] = (...args) => loadEverything().mix(...args);
+
+export const big: EverythingModule["big"] = (...args) => loadEverything().big(...args);
+
+export const echo: EverythingModule["echo"] = (...args) => loadEverything().echo(...args);
+
+export const reversed: EverythingModule["reversed"] = (...args) => loadEverything().reversed(...args);
+
+export const child: EverythingModule["child"] = (...args) => loadEverything().child(...args);
+
+export const later: EverythingModule["later"] = (...args) => loadEverything().later(...args);
+
+export const maybe: EverythingModule["maybe"] = (...args) => loadEverything().maybe(...args);
+
+export const sorted: EverythingModule["sorted"] = (...args) => loadEverything().sorted(...args);
+
+export const unique: EverythingModule["unique"] = (...args) => loadEverything().unique(...args);
+
+export const counts: EverythingModule["counts"] = (...args) => loadEverything().counts(...args);
+
+export const nested: EverythingModule["nested"] = (...args) => loadEverything().nested(...args);
+
+export const roundTrip: EverythingModule["roundTrip"] = (...args) => loadEverything().roundTrip(...args);
+
+export const kind: EverythingModule["kind"] = (...args) => loadEverything().kind(...args);
+
+export const bigInt64: EverythingModule["bigInt64"] = (...args) => loadEverything().bigInt64(...args);
+
+export const optionalTail: EverythingModule["optionalTail"] = (...args) => loadEverything().optionalTail(...args);
+
+export const fail: EverythingModule["fail"] = (...args) => loadEverything().fail(...args);
+
+export const failTyped: EverythingModule["failTyped"] = (...args) => loadEverything().failTyped(...args);
+
+export const failPlain: EverythingModule["failPlain"] = (...args) => loadEverything().failPlain(...args);
+
+export const delay: EverythingModule["delay"] = (...args) => loadEverything().delay(...args);
+
+export const asyncEcho: EverythingModule["asyncEcho"] = (...args) => loadEverything().asyncEcho(...args);
+
+export const asyncNoop: EverythingModule["asyncNoop"] = (...args) => loadEverything().asyncNoop(...args);
+
+export const asyncFail: EverythingModule["asyncFail"] = (...args) => loadEverything().asyncFail(...args);
+
+export const waitForCancel: EverythingModule["waitForCancel"] = (...args) => loadEverything().waitForCancel(...args);
+
+export const onMain: EverythingModule["onMain"] = (...args) => loadEverything().onMain(...args);
+
+export const emitTicks: EverythingModule["emitTicks"] = (...args) => loadEverything().emitTicks(...args);
+
+export const ping: EverythingModule["ping"] = (...args) => loadEverything().ping(...args);

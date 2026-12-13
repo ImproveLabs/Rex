@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { generate } from "../src/typegen.ts";
-import { loadEverything, loadCounter, type Shape } from "./generated/fixture.gen.ts";
+import { add, asyncEcho, loadEverything, loadCounter, type Shape } from "./generated/fixture.gen.ts";
 
 const root = join(import.meta.dirname, "..");
 const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}/rex.json`), "utf8"));
@@ -24,6 +24,42 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(fresh, readFileSync(join(root, "__tests__/generated/fixture.gen.ts"), "utf8"));
     assert.match(fresh, /classes: \{/);
     assert.doesNotMatch(fresh, /rex\.json"\)/);
+  },
+
+  "named functions forward sync and async calls, leaving ambiguous names on their modules": async () => {
+    assert.equal(add(2, 3), 5);
+    assert.equal(await asyncEcho("x", {}), "x");
+    const api = await import("./generated/fixture.gen.ts");
+    assert.equal("increment" in api, false);
+    assert.equal("current" in api, false);
+  },
+
+  "reserved exports stay on their module": () => {
+    const document = manifest("RexNodeFixture");
+    const module = document.modules[0];
+    module.members = ["then", "loadLibrary", "loadEverything", "class", "not-valid"].map(
+      (javascriptName) => ({ ...module.members[0], javascriptName }),
+    );
+    const source = generate({ manifest: document, library: { path: "./test.node", base: "module" } });
+    assert.doesNotMatch(source, /export const (then|loadLibrary|loadEverything|class|not-valid)\b/);
+    assert.match(source, /  then\(/);
+  },
+
+  "importing named functions does not open the library": async () => {
+    const directory = mkdtempSync(join(tmpdir(), "rex-lazy-"));
+    try {
+      const source = generate({
+        manifest: manifest("RexNodeFixture"),
+        library: { path: "./missing.dylib", base: "module" },
+        runtime: pathToFileURL(join(root, "src/index.ts")).href,
+      });
+      writeFileSync(join(directory, "loader.ts"), source);
+      const api = await import(pathToFileURL(join(directory, "loader.ts")).href);
+      assert.equal(typeof api.add, "function");
+      assert.throws(() => api.add(2, 3), /missing.dylib/);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   },
 
   "the loader returns typed modules that call the generated functions": async () => {
@@ -98,6 +134,10 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
 
 // Calls the compiler must refuse (checked by the tsc case above, never run).
 export function wrongCalls() {
+  // @ts-expect-error: named exports preserve the required parameters
+  add(1);
+  // @ts-expect-error: named exports preserve the options type
+  asyncEcho("x", { signal: 1 });
   const e = loadEverything();
   // @ts-expect-error: a string is not an Int
   e.add("1", 2);

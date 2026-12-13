@@ -50,7 +50,7 @@ The generated Spec is a protocol carrying `@RexSpec`:
 
 ```swift
 // ClipboardSpec.swift, generated
-@RexSpec(name: "Clipboard", implementation: Clipboard.self, fingerprints: [...], events: [], observed: [], rustOnly: [])
+@RexSpec(name: "Clipboard", implementation: Clipboard.self, fingerprints: [...], events: [], observed: [], rs: [])
 nonisolated public protocol ClipboardSpec: RexModuleSpec {
   func read() throws -> String?
   func write(text: String) throws
@@ -187,7 +187,7 @@ class ClipboardModule : ClipboardSpec() {
 
 On Apple the left column is a member the Rust trait declares, which the class implements from its Spec; a
 `@JS` member is written on the `@RexModule` class itself, and Expo's macro expands it there. A member declared
-`#[rex(rust_only)]` (or a module declared `rust_only`) is left out of Expo's half and of Bun and Node: only Rust calls
+`#[rex(rs)]` (or a module declared `rs`) is left out of Expo's half and of Bun and Node: only Rust calls
 it. Both kinds of member live on the same instance, so a `@JS` member sees the state the Spec's members set.
 
 ## 4. Types
@@ -244,8 +244,8 @@ Notes:
   one takes every value of) and no case's single value may be nullable. A union only Kotlin and Rust pass is
   `@RexUnion` (`dev.improve.rex.RexUnion`) instead: the same sealed interface, codec and case order, without those
   rules. JavaScript can't pass one, so a member or event JavaScript sees can't use it, even inside a record, list or
-  lambda: that is a compile error (`REX_UNION_IN_JAVASCRIPT`). Mark such a `@Rex` member or `@Event` `@RustOnly`
-  (`dev.improve.rex.RustOnly`): Rust binds it as before, and JavaScript's registry and TypeScript leave it out.
+  lambda: that is a compile error (`REX_UNION_IN_JAVASCRIPT`). Mark such a `@Rex` member or `@Event` `@RS`
+  (`dev.improve.rex.RS`): Rust binds it as before, and JavaScript's registry and TypeScript leave it out.
 
   ```kotlin
   @RexUnion
@@ -256,8 +256,8 @@ Notes:
     data object Closed : Change
   }
 
-  @Event @RustOnly val onChange = event<Change>()
-  @Rex @RustOnly fun apply(change: Change, then: (Change) -> Unit) { ... }
+  @Event @RS val onChange = event<Change>()
+  @Rex @RS fun apply(change: Change, then: (Change) -> Unit) { ... }
   ```
 - Expo's codec does not accept `ShortArray` or `CharArray`, so Rex doesn't either.
 - `ByteArray`, primitive arrays, `RexBuffer` and `SharedRef` ride their own JNI slot on Android, with no size limit. Other values
@@ -360,8 +360,8 @@ drop(subscription); // removes the handler; no call starts after this
 - The start and stop hooks follow one listener count shared by Rust and JavaScript: start on its first listener,
   stop when the last leaves, whatever the order.
 - A payload that fails to decode reaches the handler as an `Err`.
-- `#[rex(rust_only)]` (`@RustOnly` in the Spec) keeps an event from JavaScript: only Rust hears it (section 4, unions). JavaScript's
-  `addListener` for it throws at once, saying the event is `@RustOnly`, rather than adding a listener that never fires.
+- `#[rex(rs)]` (`@RS` in the Spec) keeps an event from JavaScript: only Rust hears it (section 4, unions). JavaScript's
+  `addListener` for it throws at once, saying the event is `@RS`, rather than adding a listener that never fires.
 
 To hear several events of a module, implement its `<Module>Events` trait, which has one method per event that does
 nothing until implemented, and subscribe it once with `subscribe_all`. The one subscription removes them all when
@@ -802,7 +802,7 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
   Kotlin `Int` and a `u32` a `Long` (section 4); a `u64`, `rex::Url` or `rex::Date` has no Kotlin form and is an error
   naming the field. A union JavaScript can't tell the cases of apart (a case whose single value is optional, or one an
   earlier case takes every value of) is a `@RexUnion` instead, with a comment saying why: the members and events that
-  use it must be `#[rex(rust_only)]` (section 4), or the cases changed so that JavaScript tells them apart.
+  use it must be `#[rex(rs)]` (section 4), or the cases changed so that JavaScript tells them apart.
 - **Doc comments** (`///`) on the declarations, their members, fields and cases become KDoc, Swift `///` comments and
   TSDoc.
 - **Types another crate owns.** A crate uses another Rex crate's types through a path dependency in its `Cargo.toml`;
@@ -1052,7 +1052,7 @@ import RexNodeAPI
 #endif
 ```
 
-`@RexSpec` then also generates one Node-API function per member (`rust_only` ones aside). Copy the Rust crate’s
+`@RexSpec` then also generates one Node-API function per member (`rs` ones aside). Copy the Rust crate’s
 `generated/rex.json` beside the dynamic library as `rex.json`, then load it:
 
 ```ts

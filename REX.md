@@ -275,7 +275,7 @@ only the result changes, from `T` to `rex::Result<T>` (or `rex::AsyncCall<T>` fo
     name = "Counter",                                  // JavaScript and registry name; default: the trait's name
     kotlin = "dev.example.counter.CounterModule",      // the implementing class; its package is the Spec's package
     swift = "Counter",                                 // the implementing class
-    rust_only,                                         // optional: JavaScript never sees this module
+    rs,                                                // optional: JavaScript never sees this module
 )]
 pub trait Counter { /* members */ }
 ```
@@ -284,9 +284,10 @@ pub trait Counter { /* members */ }
   the module's mock (section 11), so code that calls it compiles and is tested on every host, as today.
 - The Spec is named `<Trait>Spec` on both platforms. The implementing class may have any name; Rex learns it from the
   attribute and generates the module's registration from it (section 6.6), so there is no list to maintain by hand.
-- `rust_only` on the module leaves it out of JavaScript's registry and of the TypeScript output. On a member or an
-  event it does the same for that one member. On Android, until S4's TypeScript output, the module itself is still
-  installed in each React host and listed in the plugin's report, with no member or event JavaScript can reach.
+- `rs` on the module leaves it out of JavaScript's registry and of the TypeScript output; `js` omits Rust's caller
+  API for the module. On a member or an event, `#[rex(rs)]` or `#[rex(js)]` scopes that one member. On Android, until
+  S4's TypeScript output, an `rs` module itself is still installed in each React host and listed in the plugin's
+  report, with no member or event JavaScript can reach.
 - The trait may not be generic, have supertraits, associated types or default method bodies.
 
 ### 5.2 Members
@@ -303,7 +304,8 @@ Member attributes, all optional:
 
 | Attribute | Effect |
 | --- | --- |
-| `#[rex(rust_only)]` | Rust calls it; JavaScript's registry and TypeScript leave it out. Required when a type in the signature has no JavaScript form (section 5.4); Rex says so at the declaration. |
+| `#[rex(rs)]` | Rust calls it; JavaScript's registry and TypeScript leave it out. Required when a type in the signature has no JavaScript form (section 5.4); Rex says so at the declaration. |
+| `#[rex(js)]` | JavaScript calls or hears it; Rust's generated API omits it. |
 | `#[rex(android)]`, `#[rex(apple)]` | The member exists on that platform only. It is absent from the other Spec, and calling it in a build for the other platform is a compile error (as `rex::on_android!` members are today). Under mocks it is always present. |
 | `#[rex(main_actor)]` | Apple: the Swift requirement is `@MainActor`. Rust gets the forms DESIGN.md describes (`name()` queued on the main queue, `name_now()` in place for a synchronous member). Android ignores it and documents that: members run on the calling thread. |
 | `#[rex(name = "…")]` | The member's name in Kotlin, Swift and JavaScript, where the default would be a keyword or a reserved name. |
@@ -389,9 +391,9 @@ Every type that crosses implements `rex::Wire`, either built in or by a derive. 
   crate's generated TypeScript and manifest use a single spelling for each type they carry.
 - **JavaScript's rules are checked, not commented on.** A union JavaScript cannot tell the cases of apart (a case
   whose single value is optional, two cases JavaScript can't distinguish, a case holding another union) is generated
-  as `@RexUnion`. Every member and event whose signature reaches such a union must be `#[rex(rust_only)]`;
+  as `@RexUnion`. Every member and event whose signature reaches such a union must be `#[rex(rs)]`;
   otherwise the declaration is an error (`REX0210`) that names the union, the case and the two fixes: mark the member
-  `rust_only`, or change the cases. Today this is a comment in generated Kotlin and a Kotlin compile error later.
+  `rs`, or change the cases. Today this is a comment in generated Kotlin and a Kotlin compile error later.
 - **Aliases and generics.** A signature names its types directly: a type alias, a generic parameter or a type from a
   crate that is not a Rex crate is an error at the declaration (`REX0202`).
 
@@ -620,7 +622,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 ### 6.3 The Kotlin Spec
 
 - An abstract class extending Expo's `Module`, annotated `@RexSpec`. It is an Expo Modules 2.0 module in every
-  respect except that its members are abstract: the same annotations (`@Rex`, `@Event`, `@RustOnly`), the same
+  respect except that its members are abstract: the same annotations (`@Rex`, `@Event`, `@RS`, `@JS`), the same
   types, the same lifecycle. An Expo developer reads it as an Expo module.
 - **The binding comes from the Spec.** Rex's compiler plugin builds the member table Rust binds against, and Expo's
   JavaScript binding, from the Spec's declarations, not from the implementing class. Kotlin does not copy annotations
@@ -664,7 +666,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   camel-cased case names; a union the union of its cases as JavaScript passes them (a case with no value is its
   camel-cased name, a case of one value is that value, a case of several an object of them). Dictionaries inside a
   union case use a TypeScript index signature, which allows a value to refer back to the union.
-- `rust_only` modules, members and events are left out, and so is a union JavaScript cannot tell the cases of apart
+- `rs` modules, members and events are left out, and so is a union JavaScript cannot tell the cases of apart
   (section 5.4) and every type that reaches one: only Rust passes them. `i64` is `number` (Expo passes a `Long` as a
   double; values past 2^53 lose precision, which the TSDoc of such a member or field says); `u64` is `bigint`.
   `Option<T>` is `T | null`. `rex::RexBuffer` and `rex::SharedRef` are `object` (an opaque handle, an `ArrayBuffer`
@@ -678,7 +680,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 The declaration names each implementing class, so the generator writes the module list:
 
 - `<Crate>` is the crate's name in PascalCase (`rex_counter` writes `RexCounterModules`). Modules are listed in
-  declaration order (files in module-tree order, items in source order), `rust_only` modules included: Rust calls them.
+  declaration order (files in module-tree order, items in source order), `rs` modules included: Rust calls them.
 - Kotlin: `<Crate>Modules.kt`, an object whose `modules: List<Class<out Module>>` lists the implementing classes for
   `RexAndroidContext.start(application, modules)`. One file is written in each package that holds a Spec of the
   crate, listing that package's modules, because a Gradle project may compile one package's folder and not another's;
@@ -707,9 +709,9 @@ cannot carry a comment):
 ```text
 { "generated": "Generated by Rex from <crate> (src). Do not edit.", "package": "<crate>",
   "modules": [ { "name", "javascriptName", "kotlin": "<class>" | null, "swift": "<class>" | null,
-                 "platforms": ["android", "apple"], "rustOnly", "source": "src/rex.rs",
+                 "platforms": ["android", "apple"], "rs", "source": "src/rex.rs",
                  "members": [ { "name", "javascriptName", "kind": "function" | "property" | "event",
-                                "async", "platforms", "rustOnly", "text", "fingerprint",
+                                "async", "platforms", "rs", "text", "fingerprint",
                                 "setter": { "text", "fingerprint" } (a settable property),
                                 "parameters": [ { "name", "swiftType" } ] (Apple),
                                 "swiftReturnType": "<Swift type>" (Apple) } ] } ],
@@ -718,7 +720,7 @@ cannot carry a comment):
                "values": ["<raw string>", ...] (enums) } ] }
 ```
 
-Everything is listed, `rust_only` included (a member of a `rust_only` module is `rust_only`); a member's `platforms`
+Everything is listed, `rs` included (a member of a `rs` module is `rs`); a member's `platforms`
 are its module's, less the other platform's for `#[rex(android)]` or `#[rex(apple)]`. `text` and `fingerprint` are
 exactly what the Specs pin. Apple member parameters and record fields use the generated Swift names and type
 spellings. A member with no result uses `Void`; an event’s parameter list describes its payload. The module and type
@@ -988,7 +990,7 @@ generator, so a module still class-first is converted with `cargo run -p rex-cod
    crate, that part is generated into `generated/crates/` and included by the macro. What users write does not change.
 4. **Editor cost.** `#[rex::module]` on a large trait expands to a large API. The expansion must stay cheap enough
    for rust-analyzer; the budget is 5 ms per module, measured in S1.
-5. **The 8-parameter limit** is Expo's. Lifting it for `rust_only` members is possible later and deliberately not
+5. **The 8-parameter limit** is Expo's. Lifting it for `rs` members is possible later and deliberately not
    specified, so that one rule holds for every member.
 6. **Spec members JavaScript calls on Android.** Expo's JavaScript binding must be generated from inherited,
    abstract declarations. The plugin reads annotations only on a module class's own members today; S2 changes that in
@@ -1152,12 +1154,12 @@ This appendix fixes that text. A change here changes all three together.
 ### Kotlin
 
 ```kotlin
-@RexSpec(name = "Counter")                                   // rustOnly = true for a Rust-only module
+@RexSpec(name = "Counter")                                   // rs = true for a Rust-only module
 abstract class CounterSpec : Module() {
   @Rex @RexPin(fingerprint = "51c3a9e07d2f4b16", shape = "(II)I")
   abstract fun add(a: Int, b: Int): Int
 
-  @Rex @RustOnly @RexPin(fingerprint = "…", shape = "(b)V")
+  @Rex @RS @RexPin(fingerprint = "…", shape = "(b)V")
   abstract fun apply(change: Change)
 
   @Rex @RexPin(fingerprint = "…", shape = "a(J)b")
@@ -1189,7 +1191,7 @@ abstract class CounterSpec : Module() {
   (`REX_SPEC_TRANSPORT`).
 - A property is two bound members, a getter `()T` and a setter `(T)V`, each pinned on its own accessor
   (`@get:RexPin`, `@set:RexPin`). An event has a fingerprint and no shape.
-- `@Rex`, `@RustOnly` and `@Event` keep their meaning. `@Rex` and `@RexPin` appear only in generated Specs: written
+- `@Rex`, `@RS`, `@JS` and `@Event` keep their meaning. `@Rex` and `@RexPin` appear only in generated Specs: written
   in any other class they are an error (`REX_MEMBER_OUTSIDE_SPEC`), and so is an `@Event` declared in a `@RexModule`
   class. A `@RexModule` class that extends no `@RexSpec` is an error too (`REX_MODULE_WITHOUT_SPEC`). The
   implementing class keeps Expo's own surface: `@JS` members, views and shared classes.
@@ -1211,7 +1213,7 @@ abstract class CounterSpec : Module() {
   fingerprints: ["add": "51c3a9e07d2f4b16", "apply": "…", "settle": "…", "count": "…", "ticked": "…", "changed": "…"],
   events: ["ticked", "changed"],
   observed: ["changed"],
-  rustOnly: ["apply"]
+  rs: ["apply"]
 )
 nonisolated public protocol CounterSpec: RexModuleSpec {
   func add(a: Int32, b: Int32) throws -> Int32
@@ -1231,7 +1233,7 @@ nonisolated public protocol CounterSpec: RexModuleSpec {
   0.9 ns measured), so the macro has to be told the class.
 - One attribute carries every binding detail, as arguments keyed by requirement name. A settable property pins its
   getter under its name and its setter under `set:<name>`. Requirements carry no
-  attribute of Rex's, only `@MainActor` on an isolated member. `rustOnlyModule: true` marks a Rust-only module.
+  attribute of Rex's, only `@MainActor` on an isolated member. `rsModule: true` marks a Rust-only module.
 - The protocol is `nonisolated`: in a target built with `-default-isolation MainActor` it would otherwise be
   main-actor-isolated, and so would every implementing class and its conformances.
 - A member's parameters are labeled with their names; an event takes its payload unlabeled.
@@ -1240,7 +1242,7 @@ nonisolated public protocol CounterSpec: RexModuleSpec {
 - The macro implements every requirement named in `events` (the emit function) and gives the `…Observed` and
   `…Unobserved` requirements of an `observed` event empty default implementations.
 - From the requirements the macro generates the Rust half, the Node half under `REX_NODE`, and Expo's JavaScript
-  half without the `rustOnly` members, each member carrying the fingerprint given.
+  half without the `rs` members, each member carrying the fingerprint given.
 - The implementing class is `@RexModule public final class X: XSpec`. Closure parameters are Swift closure types.
 
 ## Appendix B. Apple's vtable (ABI version 2)

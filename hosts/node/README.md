@@ -110,7 +110,13 @@ writes:
 - the enum unions;
 - an events map;
 - one `XModule extends RexModule<Events>` interface per module;
-- a lazy loader (`loadX()`) that embeds each class and its vtable fingerprints, so it needs no manifest at run time.
+- a module accessor (`loadX()`) with the class and vtable fingerprints embedded;
+- direct named exports of the module's functions, initialized when the generated file evaluates.
+
+Use `import defer * as clipboard from "./clipboard.gen.ts"` to defer initialization until a call
+such as `clipboard.pick(100)` in a runtime or bundler that supports deferred imports. Use `loadX()`
+for properties, listeners, methods shared by multiple modules, and names reserved by the loader or
+JavaScript (including `then`).
 
 `--relative package` (the default) resolves the library path from the package root, `--relative module` from the
 generated file. With `--relative import`, `--library` is a module specifier: the loader imports its default export (a

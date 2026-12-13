@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { generate } from "../src/typegen.ts";
-import { loadEverything, loadCounter, type Shape } from "./generated/fixture.gen.ts";
+import { add, asyncEcho, loadEverything, loadCounter, type Shape } from "./generated/fixture.gen.ts";
 
 const root = join(import.meta.dirname, "..");
 const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}/rex.json`), "utf8"));
@@ -24,6 +24,32 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(fresh, readFileSync(join(root, "__tests__/generated/fixture.gen.ts"), "utf8"));
     assert.match(fresh, /classes: \{/);
     assert.doesNotMatch(fresh, /rex\.json"\)/);
+  },
+
+  "named exports are the initialized module's own functions": async () => {
+    assert.equal(add, loadEverything().add);
+    assert.equal(asyncEcho, loadEverything().asyncEcho);
+    assert.equal(add(2, 3), 5);
+    assert.equal(await asyncEcho("x", {}), "x");
+    const api = await import("./generated/fixture.gen.ts");
+    assert.equal("increment" in api, false); // shared by Everything and Counter
+    assert.equal("current" in api, false); // property
+  },
+
+  "ordinary imports initialize the native module during evaluation": async () => {
+    const directory = mkdtempSync(join(tmpdir(), "rex-import-"));
+    try {
+      const source = generate({
+        manifest: manifest("RexNodeFixture"),
+        library: { path: "./missing.dylib", base: "module" },
+        runtime: pathToFileURL(join(root, "src/index.ts")).href,
+      });
+      const file = join(directory, "bindings.mts");
+      writeFileSync(file, source);
+      await assert.rejects(import(pathToFileURL(file).href), /missing.dylib/);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   },
 
   "the loader returns typed modules that call the generated functions": async () => {
@@ -72,7 +98,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(tsc.status, 0, tsc.stdout + tsc.stderr);
   },
 
-  "the generated loader loads lazily and returns typed modules": async () => {
+  "the generated loader returns typed modules": async () => {
     const everything = loadEverything();
     assert.equal(everything, loadEverything());
     const shape: Shape = everything.roundTrip({
@@ -98,6 +124,8 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
 
 // Calls the compiler must refuse (checked by the tsc case above, never run).
 export function wrongCalls() {
+  // @ts-expect-error: named exports retain the module method's signature
+  add(1);
   const e = loadEverything();
   // @ts-expect-error: a string is not an Int
   e.add("1", 2);

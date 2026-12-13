@@ -118,7 +118,7 @@ export interface CounterModule extends RexModule<CounterEvents> {
 
 let library: RexLibrary | undefined;
 
-/** Loads the library on first use (once per process). */
+/** Returns the shared library. */
 export function loadLibrary(): RexLibrary {
   library ??= loadRexLibrary(fileURLToPath(new URL("../fixtures/RexNodeFixture/libRexNodeFixture.dylib", import.meta.url)), {
     classes: {
@@ -180,12 +180,49 @@ export function loadLibrary(): RexLibrary {
   return library;
 }
 
-/** The `Everything` module, loading its library on first use. */
+/** The `Everything` module. */
 export function loadEverything(): EverythingModule {
   return loadLibrary().module<EverythingModule>("Everything");
 }
 
-/** The `Counter` module, loading its library on first use. */
+export const {
+  add,
+  noop,
+  negate,
+  wide,
+  unsignedMax,
+  isPositive,
+  half,
+  flip,
+  mix,
+  big,
+  echo,
+  reversed,
+  child,
+  later,
+  maybe,
+  sorted,
+  unique,
+  counts,
+  nested,
+  roundTrip,
+  kind,
+  bigInt64,
+  optionalTail,
+  fail,
+  failTyped,
+  failPlain,
+  delay,
+  asyncEcho,
+  asyncNoop,
+  asyncFail,
+  waitForCancel,
+  onMain,
+  emitTicks,
+  ping,
+} = loadEverything();
+
+/** The `Counter` module. */
 export function loadCounter(): CounterModule {
   return loadLibrary().module<CounterModule>("Counter");
 }

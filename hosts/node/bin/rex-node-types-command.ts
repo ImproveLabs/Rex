@@ -4,7 +4,7 @@ import { rexNodeTypes } from "./rex-node-types.ts";
 export const rexNodeTypesCommand = defineCommand({
   meta: {
     name: "rex-node-types",
-    description: "Generate TypeScript types and a lazy loader for a Rex library from its manifest",
+    description: "Generate TypeScript types and named functions for a Rex library from its manifest",
   },
   args: {
     manifest: { type: "positional", required: true, description: "The generated/rex.json manifest from rex-codegen" },

@@ -1067,7 +1067,7 @@ await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 - Values convert as Expo converts them (see [hosts/node/README.md](../hosts/node/README.md)).
 - An async member takes an optional trailing `{ signal }`; aborting rejects at once and cancels the Swift task.
 - The host checks the vtable fingerprints against the manifest and names the member if it finds drift.
-  `rex-node-types` writes TypeScript types and embeds the fingerprints in a lazy loader.
+  `rex-node-types` writes TypeScript types and exports native functions with embedded fingerprint checks.
 - Members that take closures, `RexBuffer`s or `SharedRef`s throw `ERR_REX_NOT_ON_NODE` on this path, and a setter
   isn't there.
 

@@ -1,5 +1,5 @@
-// Generates TypeScript types and lazy loaders from a crate's generated/rex.json.
-// The loaders embed the Apple vtable fingerprints so they can check the library on first use.
+// Generates TypeScript types and module bindings from a crate's generated/rex.json.
+// The loaders embed the Apple vtable fingerprints so they can check the library at initialization.
 import { appleMembers, moduleContract, nodeModules, readManifest, type Manifest } from "./manifest.ts";
 export { readManifest, type Manifest } from "./manifest.ts";
 
@@ -131,6 +131,12 @@ export function generate(options: GenerateOptions): string {
     }
   }
 
+  // Only unambiguous functions can be named exports. A "then" export breaks dynamic import.
+  const owners = new Map<string, string | null>();
+  const taken = new Set([
+    "then", "loadLibrary", "loadRexLibrary", "library", "libraryFile", "packageRoot", "resolve",
+    "fileURLToPath", "host", "root", "packageFile", "URL", ...modules.map((m) => `load${m.name}`),
+  ]);
   for (const module of modules) {
     const members = appleMembers(module).filter((member) => !member.rustOnly);
     line();
@@ -159,6 +165,9 @@ export function generate(options: GenerateOptions): string {
       if (member.kind === "property") {
         line(`  readonly ${identifier(name)}: ${result};`);
         continue;
+      }
+      if (!taken.has(name) && parameterName(name) === name) {
+        owners.set(name, owners.has(name) ? null : module.name);
       }
       // Async options follow all declared parameters, even when the last parameter accepts undefined.
       const required = member.async ? member.parameters.length : member.parameters.reduce(
@@ -192,7 +201,7 @@ export function generate(options: GenerateOptions): string {
   const place = (location: Location) => (location.base === "package" ? `packageFile(${JSON.stringify(location.path)})` : locate(location, "root"));
   line("let library: RexLibrary | undefined;");
   line();
-  line("/** Loads the library on first use (once per process). */");
+  line("/** Returns the shared library. */");
   line("export function loadLibrary(): RexLibrary {");
   line("  library ??= loadRexLibrary(" + place(options.library) + ", {");
   line("    classes: {");
@@ -211,10 +220,17 @@ export function generate(options: GenerateOptions): string {
   line("}");
   for (const module of modules) {
     line();
-    line(`/** The \`${module.name}\` module, loading its library on first use. */`);
+    line(`/** The \`${module.name}\` module. */`);
     line(`export function load${module.name}(): ${module.name}Module {`);
     line(`  return loadLibrary().module<${module.name}Module>(${JSON.stringify(module.javascriptName)});`);
     line("}");
+    const names = [...owners].filter(([, owner]) => owner === module.name).map(([name]) => name);
+    if (names.length) {
+      line();
+      line("export const {");
+      for (const name of names) line(`  ${name},`);
+      line(`} = load${module.name}();`);
+    }
   }
   return `${out.join("\n")}\n`;
 }

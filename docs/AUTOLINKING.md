@@ -43,6 +43,39 @@ belongs in source control. An app can include its own Rust crates with this opti
 }
 ```
 
+### Own your native library
+
+By default Rex builds the generated link crate as the app's shipped `cdylib` (Android) or static archive
+(Apple). Set `link.owner` to the path of your app's own native crate when you already have `JNI_OnLoad`, a
+custom startup order, or other natives in that library:
+
+```json
+{
+  "rex": {
+    "link": {
+      "owner": "crates/native",
+      "dir": ".rex/link",
+      "autoStart": true
+    }
+  }
+}
+```
+
+Rex still generates the link workspace at `link.dir`, but as an **rlib** named `rex_autolink` that lists every
+module and optional `link.crates` entry. Your crate depends on it by path, exports `rex_link_start` (and on
+Android `Java_dev_improve_rex_link_RexLink_nativeStart`) that call `rex_autolink::start()`, and is the library
+name RexLink loads (`shippedLibrary` in `rex autolinking resolve --json`). Gradle and CocoaPods build your
+crate instead of the generated cdylib. `rex autolinking verify` checks the owner path, crate types, link
+dependency, and that `src/lib.rs` calls the entry API (it cannot prove you call it from the right thread).
+
+Calling `rex_autolink::start()` twice prints `REX0501`; run `rex explain REX0501` for the remedy.
+
+### Extra native libraries on Android
+
+A module may ship additional `cdylib` crates alongside its main Rust crate (for example a layer loaded with
+`dlopen` at runtime). List them under `android.libraries` in `rex-module.config.json`; the Gradle plugin builds
+each for every app ABI and packages them into `jniLibs`. This is Android-only in Rex 0.3 (`REX0503`).
+
 ## Module authors and CLI
 
 Run `rex new my-module`, install its dependencies and run `rex generate` there. Edit `crates/src/rex.rs`,
@@ -54,7 +87,10 @@ An optional `start` names a public, zero-argument Rust function called once afte
 {
   "crate": "rust",
   "start": "start",
-  "android": { "project": "android" },
+  "android": {
+    "project": "android",
+    "libraries": [{ "crate": "crates/extra-layer" }]
+  },
   "apple": { "podspec": "ios/Greeter.podspec" }
 }
 ```
@@ -62,7 +98,7 @@ An optional `start` names a public, zero-argument Rust function called once afte
 | Command | Purpose |
 | --- | --- |
 | `rex generate [crate]`, `rex check [crate]` | Generate bindings or check for drift. At an app root the default covers local modules and app crates. Use `--all` to force this even in a Cargo project. |
-| `rex explain REX0203` | Print a generator diagnostic and its remedy. |
+| `rex explain REX0203` | Print a generator diagnostic and its remedy. Codes `REX05xx` cover autolinking. |
 | `rex autolinking resolve --json` | Inspect modules and paths. Gradle and CocoaPods pass `--platform android` or `--platform apple`. |
 | `rex autolinking verify` | Check config, duplicate installations, peer versions, native paths and generated files. |
 | `rex autolinking link` | Inspect the generated link crate without building it. |

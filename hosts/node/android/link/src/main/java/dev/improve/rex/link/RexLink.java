@@ -1,5 +1,6 @@
 package dev.improve.rex.link;
 
+import android.app.Application;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -32,20 +33,9 @@ public final class RexLink {
       throw new IllegalStateException("RexLink: missing " + META_LIBRARY + " metadata");
     }
     boolean registersJs = meta != null && readBoolean(meta, META_REGISTERS_JS);
-    start(library, registersJs);
-  }
-
-  public static synchronized void start(String library, boolean registersJs) {
-    if (started) return;
-    if (registersJs) {
-      try {
-        System.loadLibrary("expo-modules-v2");
-      } catch (UnsatisfiedLinkError ignored) {
-        // An app without Expo's JSI bridge does not ship libexpo-modules-v2.so.
-      }
-    }
+    RexModules.INSTANCE.start((Application) app, registersJs);
     System.loadLibrary(library);
-    nativeStart();
+    if (!nativeStart()) throw new IllegalStateException("RexLink: Rust module registration failed");
     started = true;
   }
 

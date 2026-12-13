@@ -1,14 +1,29 @@
 plugins {
   id 'com.android.library'
-  id 'expo-module-gradle-plugin'
-}
-
-expoModule {
-  v2 true
+  id 'org.jetbrains.kotlin.android'
+  id 'io.github.expo.modules.v2'
 }
 
 android {
   namespace "__KOTLIN_PACKAGE__"
-  // The Spec generated from ../rust/src/rex.rs (`rex generate`).
+  compileSdk 36
+  defaultConfig {
+    minSdk 24
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_11
+    targetCompatibility JavaVersion.VERSION_11
+  }
   sourceSets.main.java.srcDirs += 'generated'
+}
+
+kotlin {
+  jvmToolchain(17)
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+  }
+}
+
+dependencies {
+  api rootProject.ext.rexRuntime
 }

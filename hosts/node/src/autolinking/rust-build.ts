@@ -1,7 +1,7 @@
 // `rex rust build`: the link crate built for Android (per ABI, with the NDK's toolchain, as cargo-ndk sets it up)
 // or for Apple (per architecture, merged with lipo), at the paths Cargo reports.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type LinkCrate, linkCrate, writeLinkCrate } from "./link.ts";
 import type { Resolution } from "./resolve.ts";
@@ -64,7 +64,7 @@ export function androidEnv(ndk: string, abi: string, minSdk: number): Record<str
     // 16 KB pages (Android 15): the loader rejects a library aligned to 4 KB on those devices.
     [`CARGO_TARGET_${key}_RUSTFLAGS`]: "-C link-arg=-Wl,-z,max-page-size=16384",
     [`CC_${underscored}`]: clang,
-    [`CXX_${underscored}`]: `${clang}++`,
+    [`CXX_${underscored}`]: join(bin, `${target.clang}${minSdk}-clang++${exe}`),
     [`AR_${underscored}`]: join(bin, `llvm-ar${process.platform === "win32" ? ".exe" : ""}`),
     [`RANLIB_${underscored}`]: join(bin, `llvm-ranlib${process.platform === "win32" ? ".exe" : ""}`),
   };
@@ -115,9 +115,10 @@ export function buildAndroid(resolution: Resolution, build: AndroidBuild, only?:
   writeLinkCrate(crate, resolution.projectRoot);
   const targetDir = join(resolution.projectRoot, ".rex", "target");
   const out = resolve(build.out);
-  // The output directory is exactly the requested ABIs (AGP packages everything in it).
-  if (existsSync(out)) {
-    for (const entry of readdirSync(out)) if (!build.abis.includes(entry)) rmSync(join(out, entry), { recursive: true });
+  if (!build.abis.length) throw new Error("at least one Android ABI is required");
+  // --out may also contain other modules or user files. Only remove this library's stale ABI outputs.
+  for (const abi of Object.keys(ANDROID_ABIS)) {
+    if (!build.abis.includes(abi)) rmSync(join(out, abi, `lib${crate.library}.so`), { force: true });
   }
   return build.abis.map((abi) => {
     const env = androidEnv(build.ndk, abi, build.minSdk);
@@ -153,6 +154,7 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
     if (libs.length === 1) {
       copyIfChanged(libs[0]!, dest);
     } else {
+      mkdirSync(targetDir, { recursive: true });
       const merged = join(targetDir, `lib${crate.library}-${build.sdk}-${build.profile}.a`);
       const lipo = spawnSync("lipo", ["-create", ...libs, "-output", merged], { stdio: "inherit" });
       if (lipo.status !== 0) throw new Error("lipo failed");

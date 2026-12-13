@@ -27,9 +27,15 @@ class RexAutolinkingSettingsPlugin implements Plugin<Settings> {
       File dir = new File(android.project as String).canonicalFile
       moduleDirs.add(dir.absolutePath)
       String gradlePath = android.gradlePath as String
-      if (settings.findProject(dir) == null && settings.findProject(gradlePath) == null) {
-        settings.include(gradlePath)
-        settings.project(gradlePath).projectDir = dir
+      // Let the rest of settings.gradle (including Expo) include the project first.
+      settings.gradle.settingsEvaluated {
+        if (settings.findProject(dir) == null) {
+          if (settings.findProject(gradlePath) != null) {
+            throw new GradleException("Rex: ${gradlePath} is already assigned to another project")
+          }
+          settings.include(gradlePath)
+          settings.project(gradlePath).projectDir = dir
+        }
       }
     }
 
@@ -40,12 +46,18 @@ class RexAutolinkingSettingsPlugin implements Plugin<Settings> {
     }
 
     File mavenDir = new File(resolution.rex.android.maven as String)
-    if (mavenDir.isDirectory()) {
-      configureRepositories(settings, mavenDir)
-    }
+    String runtimeVersion = findPublishedVersion(new File(mavenDir, "dev/improve/rex/expo-modules-v2-react"))
+    if (!runtimeVersion) throw new GradleException("Rex: missing Android artifacts at ${mavenDir}")
+    configureRepositories(settings, mavenDir)
 
-    String appProjectPath = settings.providers.gradleProperty("rex.android.appProject").getOrElse(":app").get()
+    String appProjectPath = settings.providers.gradleProperty("rex.android.appProject").getOrElse(":app")
     settings.gradle.beforeProject { project ->
+      if (project == project.rootProject) {
+        project.ext.rexRuntime = "dev.improve.rex:expo-modules-v2-react:${runtimeVersion}".toString()
+      }
+      if (project.path == ":rex-link") {
+        project.ext.rexModuleDirs = moduleDirs
+      }
       if (project.path == appProjectPath) {
         project.extensions.extraProperties.set("rexAutolinkingResolution", resolution)
         project.extensions.extraProperties.set("rexAutolinkingModuleDirs", moduleDirs)
@@ -98,21 +110,21 @@ class RexAutolinkingSettingsPlugin implements Plugin<Settings> {
   private static void configureRepositories(Settings settings, File mavenDir) {
     URI mavenUri = mavenDir.toURI()
     def mode = settings.dependencyResolutionManagement.repositoriesMode.get()
-    if (mode != RepositoriesMode.PREFER_PROJECT) {
-      settings.dependencyResolutionManagement.repositories.maven { repo ->
-        repo.url = mavenUri
-      }
+    settings.dependencyResolutionManagement.repositories.maven { repo ->
+      repo.url = mavenUri
     }
     if (mode != RepositoriesMode.FAIL_ON_PROJECT_REPOS) {
-      settings.gradle.beforeProject { project ->
-        project.repositories.maven { repo ->
-          repo.url = mavenUri
+      settings.gradle.afterProject { project ->
+        if (!project.repositories.isEmpty()) {
+          project.repositories.maven { repo ->
+            repo.url = mavenUri
+          }
         }
       }
     }
 
     String gradlePluginVersion = findPublishedVersion(new File(mavenDir, "dev/improve/rex/expo-modules-v2-gradle-plugin"))
-    settings.gradle.beforeRootProject { rootProject ->
+    settings.gradle.rootProject { rootProject ->
       rootProject.buildscript.repositories.maven { repo ->
         repo.url = mavenUri
       }

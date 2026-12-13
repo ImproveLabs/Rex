@@ -1,7 +1,14 @@
 plugins {
   id 'com.android.library'
+  id 'org.jetbrains.kotlin.android'
+  id 'io.github.expo.modules.v2'
 }
 
+def abis = providers.gradleProperty("rex.android.abis")
+  .orElse(providers.gradleProperty("reactNativeArchitectures"))
+  .getOrElse("arm64-v8a").split(",").collect { it.trim() }
+def packaged = file("../cpp/CMakeLists.txt")
+def standalone = rootProject.findProject(":expo-modules-core") == null
 def sdkVersion = rootProject.extensions.extraProperties.has('compileSdkVersion')
   ? rootProject.extensions.extraProperties.get('compileSdkVersion') as int
   : 36
@@ -13,6 +20,22 @@ def minSdkVal = rootProject.extensions.extraProperties.has('minSdkVersion')
 android {
   namespace 'dev.improve.rex.link'
   compileSdk sdkVersion
+  if (standalone) {
+    // The Maven AAR leaves both libraries to the host so there is only one copy of Kolibri.
+    ndkVersion rootProject.ext.has('ndkVersion') ? rootProject.ext.ndkVersion : '28.2.13676358'
+    buildFeatures.prefab = true
+    externalNativeBuild {
+      cmake {
+        path = packaged.exists() ? packaged : file("../../../../android/react/src/main/cpp/CMakeLists.txt")
+        version = '3.22.1'
+      }
+    }
+    defaultConfig {
+      ndk.abiFilters.addAll(abis)
+      externalNativeBuild.cmake.arguments.add("-DANDROID_STL=c++_shared")
+    }
+    packaging.jniLibs.excludes += ['**/libjsi.so', '**/libc++_shared.so', '**/libreactnative.so', '**/libfbjni.so']
+  }
 
   defaultConfig {
     minSdk minSdkVal
@@ -22,5 +45,22 @@ android {
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_11
     targetCompatibility JavaVersion.VERSION_11
+  }
+}
+
+kotlin {
+  jvmToolchain(17)
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+  }
+}
+
+dependencies {
+  implementation rootProject.ext.rexRuntime
+  // Prefab needs the headers on the compile classpath. Match android/gradle/libs.versions.toml.
+  if (standalone) implementation 'com.facebook.react:react-android:0.88.1'
+  // The compiler expands discoveredExpoModules() from the modules on this classpath.
+  rexModuleDirs.each { dir ->
+    implementation rootProject.allprojects.find { it.projectDir.canonicalPath == dir }
   }
 }

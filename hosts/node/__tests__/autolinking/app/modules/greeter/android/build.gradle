@@ -1,15 +1,29 @@
-// An Expo Modules 2.0 package, as Expo autolinking or Rex autolinking includes it. Its Spec is generated from
-// ../rust/src/rex.rs into generated/ (`rex generate`); the Rust is built by the app, in its one Rust library.
 plugins {
   id 'com.android.library'
-  id 'expo-module-gradle-plugin'
-}
-
-expoModule {
-  v2 true
+  id 'org.jetbrains.kotlin.android'
+  id 'io.github.expo.modules.v2'
 }
 
 android {
   namespace "dev.rexfixture.greeter"
+  compileSdk 36
+  defaultConfig {
+    minSdk 24
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_11
+    targetCompatibility JavaVersion.VERSION_11
+  }
   sourceSets.main.java.srcDirs += 'generated'
+}
+
+kotlin {
+  jvmToolchain(17)
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+  }
+}
+
+dependencies {
+  api rootProject.ext.rexRuntime
 }

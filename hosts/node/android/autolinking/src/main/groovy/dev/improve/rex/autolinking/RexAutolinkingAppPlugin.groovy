@@ -32,6 +32,14 @@ class RexAutolinkingAppPlugin implements Plugin<Project> {
     def abisProvider = project.providers.gradleProperty("rex.android.abis")
       .orElse(project.providers.gradleProperty("reactNativeArchitectures"))
       .orElse("arm64-v8a")
+    androidComponents.finalizeDsl { dsl ->
+      def filters = dsl.defaultConfig.ndk.abiFilters
+      def abis = abisProvider.get().split(",").collect { it.trim() }
+      if (filters.isEmpty()) filters.addAll(abis)
+      if (!abis.containsAll(filters)) {
+        throw new org.gradle.api.GradleException("Set rex.android.abis to include the app's ABI filters: ${filters.join(',')}")
+      }
+    }
     def testModulesProvider = project.providers.gradleProperty("rex.android.testModules").orElse("")
     def ndkDirectoryProvider = androidComponents.sdkComponents.ndkDirectory
     List<String> crateDirs = (resolution.crates as List<String>) ?: []
@@ -85,6 +93,9 @@ class RexAutolinkingAppPlugin implements Plugin<Project> {
     task.profile.set(profile)
     task.testModule.set(testModule)
     task.outputDirectory.set(project.layout.buildDirectory.dir(outSubdir))
+    // Only Cargo can track the entire graph, including build scripts and transitive path dependencies.
+    // It reuses unchanged artifacts and Rex leaves identical JNI outputs untouched.
+    task.outputs.upToDateWhen { false }
     for (String crateDir : crateDirs) {
       task.crateSources.from(project.fileTree(crateDir) { tree ->
         tree.include("src/**", "Cargo.toml", "Cargo.lock", "build.rs", "generated/rex.json")

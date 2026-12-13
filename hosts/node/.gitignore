@@ -27,6 +27,7 @@ __tests__/autolinking/app/ios/Podfile.lock
 android/autolinking/.gradle/
 android/autolinking/build/
 android/link/build/
+android/link/.cxx/
 android/maven/
 apple/bin/
 /apple/RexCore/

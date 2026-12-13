@@ -11,6 +11,7 @@ mod error_codes;
 mod fields;
 #[cfg(feature = "js")]
 mod js;
+mod location;
 mod module;
 mod written_out;
 

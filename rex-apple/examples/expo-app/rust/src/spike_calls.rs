@@ -1,5 +1,5 @@
 use crate::c_strings::{give, text};
-use crate::declared::{Spike, SpikeLegacy, SpikePoint};
+use crate::rex::{Spike, SpikeLegacy, SpikePoint};
 use std::ffi::c_char;
 use std::hint::black_box;
 use std::sync::atomic::{AtomicI64, Ordering};

@@ -4,7 +4,7 @@ import RexCore
 import Synchronization
 
 /// The same members as `Spike`, on a class that subclasses Expo's `Module` with a `definition()` as
-/// existing Expo modules do, implementing the Spec generated from `rust/src/declared.rs`. Rex creates it before any app
+/// existing Expo modules do, implementing the Spec generated from `rust/src/rex.rs`. Rex creates it before any app
 /// context (BaseModule's `init(_detached:)` in the expo-modules-core patch) and Expo registers that one
 /// instance in each app context.
 @RexModule

@@ -18,16 +18,16 @@ The first consumer is VRCode, a spatial terminal app.
 
 ## Example
 
-Declare and re-export the Rust module in `src/lib.rs`.
+A crate's Rex modules are `src/rex.rs`. Declare and re-export the module in `src/lib.rs`.
 
 ```rust
 // src/lib.rs
-mod declared;
-pub use declared::*;
+mod rex;
+pub use rex::*;
 ```
 
 ```rust
-// src/declared.rs
+// src/rex.rs
 /// One change of the count.
 #[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct Tick {

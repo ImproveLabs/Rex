@@ -6,7 +6,7 @@ import RexNodeAPI
 import Synchronization
 
 /// The module of `rust/rex-apple-fixture/tests/rust_types.rs`: it passes types that Rust declares
-/// (`rust/rex-apple-fixture/src/declared.rs`).
+/// (`rust/rex-apple-fixture/src/rex.rs`).
 @RexModule
 public final class Inventory: InventorySpec {
   nonisolated private struct State: Sendable {

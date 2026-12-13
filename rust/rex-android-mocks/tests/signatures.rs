@@ -5,7 +5,7 @@ use rex_android_mocks::*;
 
 #[test]
 fn the_macro_and_the_generator_agree() {
-    let mut declarations = rex_decl::read_file(include_str!("../src/declared.rs")).unwrap();
+    let mut declarations = rex_decl::read_file(include_str!("../src/rex.rs")).unwrap();
     declarations.extend(rex_decl::read_file(include_str!("../../rex-shared-types/src/types.rs")).unwrap());
     let compiled = [
         ("Clipboard", Clipboard::signatures()),

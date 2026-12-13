@@ -36,7 +36,7 @@
         "apple"
       ],
       "rustOnly": false,
-      "source": "src/declared.rs",
+      "source": "src/rex.rs",
       "swift": "Adder"
     },
     {
@@ -83,7 +83,7 @@
         "android"
       ],
       "rustOnly": false,
-      "source": "src/rust_counter.rs",
+      "source": "src/rex.rs",
       "swift": null
     }
   ],

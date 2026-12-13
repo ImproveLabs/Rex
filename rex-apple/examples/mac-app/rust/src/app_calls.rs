@@ -1,5 +1,5 @@
-use crate::declared::{Counter, Tick};
 use crate::executor::block_on;
+use crate::rex::{Counter, Tick};
 use mac_app_info::AppInfo;
 use std::sync::{Arc, Mutex};
 

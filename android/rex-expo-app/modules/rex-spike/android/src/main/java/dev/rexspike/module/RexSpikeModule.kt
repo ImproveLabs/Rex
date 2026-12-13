@@ -53,7 +53,7 @@ object SpikeStats {
   }
 }
 
-/** The spike module's implementation of its Spec, `RexSpikeSpec`, which rex-codegen generates from `rust/src/declared.rs`. */
+/** The spike module's implementation of its Spec, `RexSpikeSpec`, which rex-codegen generates from `rust/src/rex.rs`. */
 @RexModule
 class RexSpikeModule : RexSpikeSpec() {
   init {

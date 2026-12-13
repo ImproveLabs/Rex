@@ -95,82 +95,62 @@ pub enum Choice {
 }
 
 pub struct Life;
-#[rex::module]
-impl Life {
-    pub fn item(value: u32) -> Item {
-        Item::new(value)
+
+pub(crate) fn item(value: u32) -> Item {
+    Item::new(value)
+}
+pub(crate) fn shared() -> Arc<Item> {
+    let mut weak = SHARED.lock().unwrap();
+    if let Some(item) = weak.upgrade() {
+        return item;
     }
-    pub fn shared() -> Arc<Item> {
-        let mut weak = SHARED.lock().unwrap();
-        if let Some(item) = weak.upgrade() {
-            return item;
-        }
-        let item = Arc::new(Item::new(42));
-        *weak = Arc::downgrade(&item);
-        item
+    let item = Arc::new(Item::new(42));
+    *weak = Arc::downgrade(&item);
+    item
+}
+pub(crate) fn read(value: &Item) -> u32 {
+    value.0
+}
+pub(crate) fn emit(first: Box<dyn Observe>, second: Arc<dyn Events>) {
+    first.changed(1);
+    second.started("start", &Progress { done: 1, total: 2 }, Some(&[5, 6]));
+    first.changed(2);
+    second.stopped(3);
+}
+pub(crate) async fn answer(value: &Item, listener: Box<dyn Observe>) -> Result<u32, Failure> {
+    listener.changed(value.0);
+    if value.0 == 0 {
+        Err(Failure::Denied)
+    } else {
+        Ok(value.0 + 1)
     }
-    pub fn read(value: &Item) -> u32 {
-        value.0
-    }
-    pub fn echo(value: Arc<Item>) -> Arc<Item> {
-        value
-    }
-    pub fn group(value: Group) -> Group {
-        value
-    }
-    pub fn bundle(value: Bundle) -> Bundle {
-        value
-    }
-    pub fn choice(value: Choice) -> Choice {
-        value
-    }
-    pub fn emit(first: Box<dyn Observe>, second: Arc<dyn Events>) {
-        first.changed(1);
-        second.started("start", &Progress { done: 1, total: 2 }, Some(&[5, 6]));
-        first.changed(2);
-        second.stopped(3);
-    }
-    pub fn send(listener: Box<dyn Observe>, n: u32) {
-        listener.changed(n);
-    }
-    pub async fn answer(value: &Item, listener: Box<dyn Observe>) -> Result<u32, Failure> {
-        listener.changed(value.0);
-        if value.0 == 0 {
-            Err(Failure::Denied)
-        } else {
-            Ok(value.0 + 1)
-        }
-    }
-    pub async fn fail() {
-        panic!("async panic")
-    }
-    pub fn subscribe(listener: Arc<dyn Observe>, generation: u32) -> Subscription {
-        let active = Arc::new(AtomicBool::new(true));
-        for i in 0..2 {
-            let active = active.clone();
-            let listener = listener.clone();
-            RUNNING.fetch_add(1, SeqCst);
-            std::thread::spawn(move || {
-                while active.load(SeqCst) {
-                    listener.changed(generation * 2 + i);
-                    std::thread::sleep(std::time::Duration::from_micros(50));
-                }
+}
+pub(crate) fn subscribe(listener: Arc<dyn Observe>, generation: u32) -> Subscription {
+    let active = Arc::new(AtomicBool::new(true));
+    for i in 0..2 {
+        let active = active.clone();
+        let listener = listener.clone();
+        RUNNING.fetch_add(1, SeqCst);
+        std::thread::spawn(move || {
+            while active.load(SeqCst) {
                 listener.changed(generation * 2 + i);
-                drop(listener);
-                RUNNING.fetch_sub(1, SeqCst);
-            });
-        }
-        Subscription(active)
+                std::thread::sleep(std::time::Duration::from_micros(50));
+            }
+            listener.changed(generation * 2 + i);
+            drop(listener);
+            RUNNING.fetch_sub(1, SeqCst);
+        });
     }
-    pub async fn off_thread() -> bool {
-        JS_THREAD.get().unwrap() != &std::thread::current().id()
-    }
-    pub fn live() -> u32 {
-        LIVE.load(SeqCst)
-    }
-    pub fn pending() -> u32 {
-        FUTURES.load(SeqCst)
-    }
+    Subscription(active)
+}
+pub(crate) async fn off_thread() -> bool {
+    JS_THREAD.get().unwrap() != &std::thread::current().id()
+}
+pub(crate) fn live() -> u32 {
+    LIVE.load(SeqCst)
+}
+pub(crate) fn pending() -> u32 {
+    FUTURES.load(SeqCst)
 }
 
 #[no_mangle]

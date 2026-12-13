@@ -7,11 +7,15 @@ pub struct Download;
 impl Download {
     /// Bytes received so far.
     #[rex(get)]
-    pub fn received(&self) -> u64 { 0 }
+    pub fn received(&self) -> u64 {
+        0
+    }
 
     pub fn cancel(&self) {}
 
-    pub async fn finished(&self) -> u64 { 0 }
+    pub async fn finished(&self) -> u64 {
+        0
+    }
 }
 
 #[rex::listener]

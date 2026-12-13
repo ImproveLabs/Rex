@@ -16,6 +16,9 @@ pub(super) fn constant(args: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 pub(super) fn attribute(args: TokenStream, item: TokenStream) -> TokenStream {
+    if let Err(error) = crate::location::enforce(&item) {
+        return error;
+    }
     match expand(args.into(), item.into(), false) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),

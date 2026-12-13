@@ -1,5 +1,5 @@
-use crate::declared::RexSpike;
 use crate::jni::{host, jni, new_string, show, JNIEnv, JString};
+use crate::rex::RexSpike;
 use rex::Closure;
 use std::ffi::c_void;
 use std::sync::Mutex;

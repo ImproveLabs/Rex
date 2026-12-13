@@ -1,5 +1,5 @@
-use crate::declared::{Ping, Point, RexSpike};
 use crate::jni::{get_string, host, jni, new_string, show, JNIEnv, JString};
+use crate::rex::{Ping, Point, RexSpike};
 use rex::{Result, Subscription};
 use std::ffi::c_void;
 use std::sync::Mutex;

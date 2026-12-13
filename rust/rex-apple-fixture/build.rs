@@ -1,5 +1,5 @@
 //! Builds the Swift side of the fixture (`rex-apple/`: the `RexAppleFixture` dylib) and links it. The modules' Swift
-//! Specs and types are generated from `src/declared.rs` by `rex-codegen generate` (REX.md, section 7).
+//! Specs and types are generated from `src/rex.rs` by `rex-codegen generate` (REX.md, section 7).
 use std::path::PathBuf;
 use std::process::Command;
 

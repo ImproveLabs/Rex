@@ -7,17 +7,16 @@ design is in [REX.md](../REX.md).
 
 ## 1. A Swift module
 
-A module is declared once in Rust. Put the `#[rex::module]` trait and its records and enums in
-`src/declared.rs`, and declare and re-export the module in `src/lib.rs`.
+A crate's Rex modules are `src/rex.rs`. Declare and re-export the module in `src/lib.rs`.
 
 ```rust
 // src/lib.rs
-mod declared;
-pub use declared::*;
+mod rex;
+pub use rex::*;
 ```
 
 ```rust
-// src/declared.rs
+// src/rex.rs
 #[derive(Debug, Clone, PartialEq, Default, rex::Record)]
 pub struct ClipItem {
     pub text: String,
@@ -112,7 +111,7 @@ A Kotlin module is declared in Rust and implemented in Kotlin (REX.md, section 4
 crate that calls the module:
 
 ```rust
-// src/declared.rs
+// src/rex.rs
 #[derive(Debug, Clone, PartialEq, rex::Record)]
 pub struct ClipItem {
     pub text: String,

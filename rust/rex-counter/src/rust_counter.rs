@@ -8,12 +8,8 @@ pub enum CounterError {
     Overflow,
 }
 
-#[rex::module]
-impl RustCounter {
-    /// Advances a counter by the supplied step, defaulting to one.
-    pub fn next_value(current: i32, step: Option<i32>) -> Result<i32, CounterError> {
-        current.checked_add(step.unwrap_or(1)).ok_or(CounterError::Overflow)
-    }
+pub(crate) fn next_value(current: i32, step: Option<i32>) -> Result<i32, CounterError> {
+    current.checked_add(step.unwrap_or(1)).ok_or(CounterError::Overflow)
 }
 
 #[cfg(test)]

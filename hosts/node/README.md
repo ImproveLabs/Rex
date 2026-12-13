@@ -1,8 +1,7 @@
 # @improvelabs/rex
 
 Rex for Bun and Node: loads a Swift `@RexModule` library through the Node-API half that `@RexSpec` generates, and
-calls its declared members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later. Not
-published to npm yet.
+calls its declared members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later.
 
 ```ts
 import { loadRexLibrary } from "@improvelabs/rex";
@@ -141,6 +140,12 @@ process, a stale manifest, main-actor members, and event-loop liveness and a cle
 Benchmark results are in `bench/results/`; [docs/STATUS.md](../../docs/STATUS.md) summarizes them. Run 1 also
 measured two rejected designs (a generic host over Rex's C table, in Swift and in Rust); they are kept only as
 evidence.
+
+## Publishing
+
+Run `bun run build` in `hosts/node`, then `npm pack ./dist` to inspect the package. Publish the tested
+tarball with `npm publish <tarball> --access public`. The source checkout stays private because Node
+cannot strip TypeScript in dependencies. The build emits JavaScript and type declarations.
 
 ## License
 

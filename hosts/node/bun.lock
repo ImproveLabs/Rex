@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@rex/node",
+      "name": "@improvelabs/rex",
       "dependencies": {
         "citty-universal": "0.2.2",
       },

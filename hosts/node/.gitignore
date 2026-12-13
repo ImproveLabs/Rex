@@ -10,3 +10,4 @@ bench/**/node_modules/
 bench/results/*.raw.json
 bench/results/latest.md
 bench/results/quick.md
+/dist/

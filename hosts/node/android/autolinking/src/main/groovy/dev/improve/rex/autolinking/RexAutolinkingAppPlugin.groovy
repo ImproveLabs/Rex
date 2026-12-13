@@ -21,7 +21,7 @@ class RexAutolinkingAppPlugin implements Plugin<Project> {
 
     Map link = resolution.link as Map
     project.android.defaultConfig.manifestPlaceholders.putAll([
-      rexLinkLibrary: link.library.toString(),
+      rexLinkLibrary: (link.shippedLibrary ?: link.library).toString(),
       rexLinkAutoStart: link.autoStart.toString(),
       rexLinkRegistersJavaScript: link.registersJavaScript.toString(),
     ])

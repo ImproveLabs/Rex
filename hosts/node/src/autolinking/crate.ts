@@ -18,6 +18,8 @@ export interface RexDependency {
 
 export interface ResolvedCrate {
   dir: string;
+  /** `[lib] crate-type` from Cargo.toml when present. */
+  crateTypes: string[];
   /** The package name (`[package] name`), the dependency key in the link crate. */
   package: string;
   /** The library name (`[lib] name`, else the package name with `-` as `_`), the name in Rust paths. */
@@ -48,7 +50,14 @@ export function readCrate(dir: string): ResolvedCrate {
   }
   const pkg = table(toml.package);
   if (typeof pkg.name !== "string") throw new ConfigError(`${manifest}: no [package] name`);
-  const libName = table(toml.lib).name;
+  const libTable = table(toml.lib);
+  const libName = libTable.name;
+  const crateType = libTable["crate-type"];
+  const crateTypes = Array.isArray(crateType)
+    ? crateType.filter((t): t is string => typeof t === "string")
+    : typeof crateType === "string"
+      ? [crateType]
+      : [];
   const dependencies = [table(toml.dependencies), table(toml["build-dependencies"])];
   for (const target of Object.values(table(toml.target))) {
     dependencies.push(table(table(target).dependencies), table(table(target)["build-dependencies"]));
@@ -71,6 +80,7 @@ export function readCrate(dir: string): ResolvedCrate {
   }
   return {
     dir,
+    crateTypes,
     package: pkg.name,
     lib: typeof libName === "string" ? libName : pkg.name.replaceAll("-", "_"),
     rex,

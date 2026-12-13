@@ -1,11 +1,12 @@
 // `rex autolinking verify`: what would make an app's link wrong, found before a build.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { APP_LINK_RLIB } from "./link-mode.ts";
 import semver from "semver";
 import { codegenTargetDir, findCodegen } from "./codegen.ts";
 import { readJson } from "./config.ts";
-import { REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
+import { readCrate, REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
 import { PACKAGE_NAME } from "./paths.ts";
 import type { Resolution } from "./resolve.ts";
 
@@ -57,7 +58,56 @@ export function verify(resolution: Resolution): Problem[] {
     }
   }
   for (const crate of resolution.appCrates) checkCrate(crate, true);
+
+  if (resolution.ownerCrate) {
+    const owner = resolution.ownerCrate;
+    checkCrate(owner, true);
+    const linkDir = resolve(resolution.projectRoot, resolution.config.link.dir);
+    if (!crateTypesInclude(owner, "cdylib") && !crateTypesInclude(owner, "staticlib")) {
+      problems.push({
+        where: at(join(owner.dir, "Cargo.toml")),
+        message: 'the owner crate must set [lib] crate-type to include "cdylib" (Android) and/or "staticlib" (Apple)',
+      });
+    }
+    const manifest = readFileSync(join(owner.dir, "Cargo.toml"), "utf8");
+    const linkDep = relative(owner.dir, linkDir).replaceAll("\\", "/");
+    if (!manifest.includes(linkDep) && !manifest.includes("rex-autolink") && !manifest.includes(APP_LINK_RLIB)) {
+      problems.push({
+        where: at(join(owner.dir, "Cargo.toml")),
+        message: `add a path dependency on the generated link crate at ${at(linkDir)}`,
+      });
+    }
+    const libRs = join(owner.dir, "src", "lib.rs");
+    if (existsSync(libRs)) {
+      const src = readFileSync(libRs, "utf8");
+      if (!src.includes("::start()") && !src.includes("rex_link_start")) {
+        problems.push({
+          where: at(libRs),
+          message: `call ${APP_LINK_RLIB}::start() (or export rex_link_start that does) from the app native entry point`,
+        });
+      }
+    } else {
+      problems.push({ where: at(owner.dir), message: "owner crate has no src/lib.rs" });
+    }
+  }
+
+  for (const extra of resolution.androidExtraLibraries) {
+    const crate = readCrate(extra.dir);
+    if (!crateTypesInclude(crate, "cdylib")) {
+      problems.push({
+        where: at(join(crate.dir, "Cargo.toml")),
+        message: `extra native library ${extra.lib} must be a cdylib crate`,
+      });
+    }
+    checkCrate(crate, false);
+  }
+
   return problems;
+}
+
+function crateTypesInclude(crate: ResolvedCrate, kind: string): boolean {
+  if (crate.crateTypes.length === 0) return kind === "cdylib";
+  return crate.crateTypes.includes(kind);
 }
 
 export function verifyCodegen(resolution: Resolution, binary = findCodegen(resolution.rex, codegenTargetDir(resolution.rex, resolution.projectRoot))): Problem[] {

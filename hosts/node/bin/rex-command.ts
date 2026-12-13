@@ -24,6 +24,7 @@ import {
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
 import { rexNodeTypesCommand } from "./rex-node-types-command.ts";
+import { explainAutolinking } from "../src/autolinking/explain.ts";
 import { REX_CRATES } from "../src/autolinking/crate.ts";
 
 function findProjectRoot(start: string): string {
@@ -165,6 +166,11 @@ const explainCommand = defineCommand({
     code: { type: "positional", required: true, description: "Diagnostic code" },
   },
   run({ args }) {
+    const autolinking = explainAutolinking(args.code);
+    if (autolinking) {
+      console.log(autolinking);
+      return;
+    }
     const rex = rexPathsFor(process.cwd());
     const binary = findCodegen(rex, codegenTargetDir(rex, process.cwd()));
     const status = runCodegen(binary, ["explain", args.code], process.cwd());

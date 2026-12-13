@@ -1,10 +1,13 @@
 export { buildCodegen, codegenTargetDir, findCodegen, platformPackageName, runCodegen } from "./codegen.ts";
 export { type AppConfig, appConfigSchema, ConfigError, MODULE_CONFIG_FILE, type ModuleConfig, moduleConfigSchema, readAppConfig, readModuleConfig } from "./config.ts";
 export { readCrate, REX_REGISTRY, type ResolvedCrate, type RexDependency } from "./crate.ts";
+export { explainAutolinking } from "./explain.ts";
 export { cargoConfig, type LinkCrate, type LinkOptions, linkCrate, writeLinkCrate } from "./link.ts";
+export { APP_LINK_RLIB, linkOwnership, shippedLibrary, type LinkOwnership, type ShippedLibrary } from "./link-mode.ts";
 export { newModule, type NewModuleOptions } from "./new.ts";
 export { nodeModulePaths, PACKAGE_NAME, realpath, type RexPaths, rexPaths, rexPathsFor } from "./paths.ts";
 export {
+  type AndroidExtraLibrary,
   type Duplicate,
   gradlePath,
   type Platform,

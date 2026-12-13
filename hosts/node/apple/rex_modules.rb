@@ -92,7 +92,7 @@ module Rex
       modulemap = resolution['rex']['apple']['modulemap']
       other_swift_flags = "$(inherited)#{modulemap && File.exist?(modulemap) ? " -Xcc -fmodule-map-file=\"#{pods_relative(modulemap)}\"" : ''}"
       cli = resolution['rex']['cli']
-      library = link['library']
+      library = link['shippedLibrary'] || link['library']
       command = Shellwords.join([node_exec, cli, 'rust', 'build', '--platform', 'apple', '--project', project_root])
       script = <<~SH
         export PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"

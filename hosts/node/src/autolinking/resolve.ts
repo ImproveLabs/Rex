@@ -8,6 +8,13 @@ import { nodeModulePaths, realpath, type RexPaths, rexPathsFor } from "./paths.t
 
 export type Platform = "android" | "apple";
 
+export interface AndroidExtraLibrary {
+  module: string;
+  dir: string;
+  package: string;
+  lib: string;
+}
+
 export interface ResolvedModule {
   name: string;
   version: string;
@@ -37,6 +44,9 @@ export interface Resolution {
   modules: ResolvedModule[];
   /** The app's own crates (`link.crates`). */
   appCrates: ResolvedCrate[];
+  /** The app-owned native library crate (`link.owner`), when set. */
+  ownerCrate?: ResolvedCrate;
+  androidExtraLibraries: AndroidExtraLibrary[];
   duplicates: Duplicate[];
 }
 
@@ -106,7 +116,13 @@ function localModules(projectRoot: string, config: AppConfig, platform?: Platfor
   return readdirSync(dir)
     .sort()
     .map((entry) => join(dir, entry))
-    .filter((root) => statSync(root).isDirectory())
+    .filter((root) => {
+      try {
+        return statSync(root).isDirectory();
+      } catch {
+        return false;
+      }
+    })
     .flatMap((root) => {
       const moduleConfig = readModuleConfig(root);
       if (!moduleConfig) return [];
@@ -165,12 +181,30 @@ export function resolveModules(projectRoot: string, options: ResolveOptions = {}
     .filter((m) => others.has(m.name))
     .map((m) => ({ name: m.name, roots: [m.root, ...[...others.get(m.name)!].sort()] }));
 
+  const ownerCrate = config.link.owner ? readCrate(resolve(root, config.link.owner)) : undefined;
+  const androidExtraLibraries: AndroidExtraLibrary[] = [];
+  if (options.platform !== "apple") {
+    for (const module of kept) {
+      for (const entry of module.config.android?.libraries ?? []) {
+        const crate = readCrate(resolve(module.root, entry.crate));
+        androidExtraLibraries.push({
+          module: module.name,
+          dir: crate.dir,
+          package: crate.package,
+          lib: crate.lib,
+        });
+      }
+    }
+  }
+
   return {
     projectRoot: root,
     config,
     rex,
     modules: kept,
     appCrates: config.link.crates.map((dir) => readCrate(resolve(root, dir))),
+    ownerCrate,
+    androidExtraLibraries,
     duplicates,
   };
 }
@@ -191,10 +225,16 @@ export function resolutionJson(resolution: Resolution) {
     link: {
       ...config.link,
       dir: resolve(projectRoot, config.link.dir),
+      owner: resolution.ownerCrate
+        ? { dir: resolution.ownerCrate.dir, package: resolution.ownerCrate.package, lib: resolution.ownerCrate.lib }
+        : null,
+      ownership: resolution.ownerCrate ? "app" : "rex",
+      shippedLibrary: resolution.ownerCrate?.lib ?? config.link.library,
       registersJavaScript: [...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates].some(
         (c) => c.rustModules.length > 0,
       ),
     },
+    androidExtraLibraries: resolution.androidExtraLibraries,
     modules: resolution.modules.map((m) => ({
       name: m.name,
       version: m.version,
@@ -205,7 +245,14 @@ export function resolutionJson(resolution: Resolution) {
       android: m.android ?? null,
       apple: m.apple ?? null,
     })),
-    crates: [...new Set([...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates].map((c) => c.dir))],
+    crates: [
+      ...new Set([
+        ...resolution.modules.flatMap((m) => m.crate ?? []),
+        ...resolution.appCrates,
+        ...(resolution.ownerCrate ? [resolution.ownerCrate] : []),
+        ...resolution.androidExtraLibraries.map((e) => ({ dir: e.dir })),
+      ].map((c) => c.dir)),
+    ],
     duplicates: resolution.duplicates,
   };
 }

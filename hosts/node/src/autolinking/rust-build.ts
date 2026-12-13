@@ -1,10 +1,15 @@
 // `rex rust build`: the link crate built for Android (per ABI, with the NDK's toolchain, as cargo-ndk sets it up)
 // or for Apple (per architecture, merged with lipo), at the paths Cargo reports.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
+import { readCrate, type ResolvedCrate } from "./crate.ts";
 import { type LinkCrate, linkCrate, writeLinkCrate } from "./link.ts";
-import type { Resolution } from "./resolve.ts";
+import { shippedLibrary } from "./link-mode.ts";
+import type { AndroidExtraLibrary, Resolution } from "./resolve.ts";
+
+const posix = (path: string) => path.split("\\").join("/");
 
 export type Profile = "debug" | "release";
 
@@ -76,29 +81,47 @@ interface CargoArtifact {
   filenames?: string[];
 }
 
-/** Builds the link crate for one target and returns the artifact Cargo reports for `kind`. */
-function cargoBuild(crate: LinkCrate, triple: string, kind: "cdylib" | "staticlib", profile: Profile, env: Record<string, string>, targetDir: string) {
+/** Builds one library crate for one target and returns the artifact Cargo reports for `kind`. */
+function cargoBuildCrate(
+  dir: string,
+  library: string,
+  triple: string,
+  kind: "cdylib" | "staticlib",
+  profile: Profile,
+  env: Record<string, string>,
+  targetDir: string,
+  workspacePackage?: string,
+) {
   const args = ["rustc", "--lib", "--crate-type", kind, "--target", triple, "--message-format=json-render-diagnostics"];
+  if (workspacePackage) args.push("-p", workspacePackage);
   if (profile === "release") args.push("--release");
   const result = spawnSync(process.env.CARGO ?? "cargo", args, {
-    cwd: crate.dir,
+    cwd: dir,
     env: { ...process.env, ...env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir },
     stdio: ["ignore", "pipe", "inherit"],
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`cargo ${args.join(" ")} failed (exit ${result.status}) in ${crate.dir}`);
+  if (result.status !== 0) throw new Error(`cargo ${args.join(" ")} failed (exit ${result.status}) in ${dir}`);
   const suffix = kind === "cdylib" ? /\.(so|dylib|dll)$/ : /\.(a|lib)$/;
   for (const line of result.stdout.split("\n").reverse()) {
     if (!line.startsWith("{")) continue;
     const message = JSON.parse(line) as CargoArtifact;
-    if (message.reason === "compiler-artifact" && message.target?.name === crate.library) {
+    if (message.reason === "compiler-artifact" && message.target?.name === library) {
       const file = message.filenames?.find((f) => suffix.test(f));
       if (file) return file;
     }
   }
-  throw new Error(`cargo reported no ${kind} for ${crate.library}`);
+  throw new Error(`cargo reported no ${kind} for ${library}`);
+}
+
+function cargoBuild(crate: LinkCrate, triple: string, kind: "cdylib" | "staticlib", profile: Profile, env: Record<string, string>, targetDir: string) {
+  return cargoBuildCrate(crate.dir, crate.library, triple, kind, profile, env, targetDir);
+}
+
+function cargoBuildResolved(crate: ResolvedCrate, triple: string, kind: "cdylib" | "staticlib", profile: Profile, env: Record<string, string>, targetDir: string) {
+  return cargoBuildCrate(crate.dir, crate.lib, triple, kind, profile, env, targetDir);
 }
 
 function copyIfChanged(from: string, to: string): boolean {
@@ -110,32 +133,137 @@ function copyIfChanged(from: string, to: string): boolean {
   return true;
 }
 
-export function buildAndroid(resolution: Resolution, build: AndroidBuild, only?: string): string[] {
-  const crate = linkCrate(resolution, { only });
-  writeLinkCrate(crate, resolution.projectRoot);
-  const targetDir = join(resolution.projectRoot, ".rex", "target");
-  const out = resolve(build.out);
-  if (!build.abis.length) throw new Error("at least one Android ABI is required");
-  // --out may also contain other modules or user files. Only remove this library's stale ABI outputs.
+function deployAndroidCdylib(abis: string[], out: string, library: string, buildFile: (abi: string, env: Record<string, string>) => string, build: AndroidBuild) {
   for (const abi of Object.keys(ANDROID_ABIS)) {
-    if (!build.abis.includes(abi)) rmSync(join(out, abi, `lib${crate.library}.so`), { force: true });
+    if (!abis.includes(abi)) rmSync(join(out, abi, `lib${library}.so`), { force: true });
   }
-  return build.abis.map((abi) => {
+  return abis.map((abi) => {
     const env = androidEnv(build.ndk, abi, build.minSdk);
-    const built = cargoBuild(crate, ANDROID_ABIS[abi]!.triple, "cdylib", build.profile, env, targetDir);
-    const dest = join(out, abi, `lib${crate.library}.so`);
+    const built = buildFile(abi, env);
+    const dest = join(out, abi, `lib${library}.so`);
     mkdirSync(join(out, abi), { recursive: true });
     copyIfChanged(built, dest);
     return dest;
   });
 }
 
+export interface AndroidRustBuildResult {
+  shipped: string[];
+  extras: string[];
+}
+
+export function buildAndroid(resolution: Resolution, build: AndroidBuild, only?: string, extra?: AndroidExtraLibrary): string[] {
+  const result = buildAndroidAll(resolution, build, only, extra);
+  return [...result.shipped, ...result.extras];
+}
+
+export function buildAndroidAll(resolution: Resolution, build: AndroidBuild, only?: string, extra?: AndroidExtraLibrary): AndroidRustBuildResult {
+  const link = linkCrate(resolution, { only });
+  writeLinkCrate(link, resolution.projectRoot);
+  const targetDir = join(resolution.projectRoot, ".rex", "target");
+  const out = resolve(build.out);
+  if (!build.abis.length) throw new Error("at least one Android ABI is required");
+
+  if (extra) {
+    const extraCrate = readExtraCrate(extra);
+    const shipped = deployAndroidCdylib(
+      build.abis,
+      out,
+      extraCrate.lib,
+      (abi, env) => cargoBuildResolved(extraCrate, ANDROID_ABIS[abi]!.triple, "cdylib", build.profile, env, targetDir),
+      build,
+    );
+    return { shipped, extras: [] };
+  }
+
+  const shippedLib = shippedLibrary(resolution);
+  const shippedName = only !== undefined ? link.library : shippedLib.library;
+  let shippedDir = only !== undefined ? link.dir : shippedLib.dir;
+  if (only === undefined && shippedLib.ownerCrate) {
+    shippedDir = ensureAppOwnedWorkspace(resolution, link);
+  }
+  const shipped = deployAndroidCdylib(
+    build.abis,
+    out,
+    shippedName,
+    (abi, env) =>
+      cargoBuildCrate(
+        shippedDir,
+        shippedName,
+        ANDROID_ABIS[abi]!.triple,
+        "cdylib",
+        build.profile,
+        env,
+        targetDir,
+        shippedLib.ownerCrate?.package,
+      ),
+    build,
+  );
+
+  const extras: string[] = [];
+  if (only === undefined) {
+    for (const entry of resolution.androidExtraLibraries) {
+      const extraCrate = readExtraCrate(entry);
+      extras.push(
+        ...deployAndroidCdylib(
+          build.abis,
+          out,
+          extraCrate.lib,
+          (abi, env) => cargoBuildResolved(extraCrate, ANDROID_ABIS[abi]!.triple, "cdylib", build.profile, env, targetDir),
+          build,
+        ),
+      );
+    }
+  }
+  return { shipped, extras };
+}
+
+function readExtraCrate(entry: AndroidExtraLibrary): ResolvedCrate {
+  return readCrate(entry.dir);
+}
+
+/** Cargo applies `[patch]` only at the workspace root; app-owned builds use a short-lived workspace under `.rex/native`. */
+function ensureAppOwnedWorkspace(resolution: Resolution, link: LinkCrate): string {
+  const owner = resolution.ownerCrate!;
+  const root = join(resolution.projectRoot, ".rex");
+  mkdirSync(root, { recursive: true });
+  const linkManifest = parseToml(link.files["Cargo.toml"]!) as { patch?: { rex?: Record<string, { path?: string }> } };
+  const patch: Record<string, { path: string }> = {};
+  for (const [name, spec] of Object.entries(linkManifest.patch?.rex ?? {})) {
+    if (!spec?.path) continue;
+    patch[name] = { path: posix(relative(root, resolve(link.dir, spec.path))) };
+  }
+  const ownerLink = join(root, "owner");
+  try {
+    if (lstatSync(ownerLink).isSymbolicLink()) rmSync(ownerLink);
+  } catch {
+    /* absent */
+  }
+  symlinkSync(owner.dir, ownerLink, "dir");
+  const workspaceToml = `${stringifyToml({
+    workspace: { resolver: "2", members: ["link", "owner"] },
+    ...(Object.keys(patch).length > 0 ? { patch: { rex: patch } } : {}),
+  })}\n`;
+  const path = join(root, "Cargo.toml");
+  if (!existsSync(path) || readFileSync(path, "utf8") !== workspaceToml) writeFileSync(path, workspaceToml);
+  const cargoDir = join(root, ".cargo");
+  mkdirSync(cargoDir, { recursive: true });
+  writeFileSync(join(cargoDir, "config.toml"), link.files[".cargo/config.toml"]!);
+  return root;
+}
+
 /** The environment Xcode leaves that breaks Cargo: host build scripts would link against the device SDK. */
 const XCODE_ENV = ["SDKROOT", "LIBRARY_PATH", "LD_RUNPATH_SEARCH_PATHS"];
 
 export function buildApple(resolution: Resolution, build: AppleBuild, only?: string): string {
-  const crate = linkCrate(resolution, { only });
-  writeLinkCrate(crate, resolution.projectRoot);
+  const link = linkCrate(resolution, { only });
+  writeLinkCrate(link, resolution.projectRoot);
+  const shippedLib = shippedLibrary(resolution);
+  const shippedName = only !== undefined ? link.library : shippedLib.library;
+  let shippedDir = only !== undefined ? link.dir : shippedLib.dir;
+  if (only === undefined && shippedLib.ownerCrate) {
+    shippedDir = ensureAppOwnedWorkspace(resolution, link);
+  }
   const targets = APPLE_TARGETS[build.sdk];
   if (!targets) throw new Error(`unknown Apple platform ${build.sdk} (known: ${Object.keys(APPLE_TARGETS).join(", ")})`);
   const triples = build.archs.map((arch) => {
@@ -147,15 +275,26 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
   for (const key of XCODE_ENV) delete process.env[key];
   try {
     const targetDir = join(resolution.projectRoot, ".rex", "target");
-    const libs = triples.map((triple) => cargoBuild(crate, triple, "staticlib", build.profile, {}, targetDir));
+    const libs = triples.map((triple) =>
+      cargoBuildCrate(
+        shippedDir,
+        shippedName,
+        triple,
+        "staticlib",
+        build.profile,
+        {},
+        targetDir,
+        shippedLib.ownerCrate?.package,
+      ),
+    );
     const out = resolve(build.out);
     mkdirSync(out, { recursive: true });
-    const dest = join(out, `lib${crate.library}.a`);
+    const dest = join(out, `lib${shippedName}.a`);
     if (libs.length === 1) {
       copyIfChanged(libs[0]!, dest);
     } else {
       mkdirSync(targetDir, { recursive: true });
-      const merged = join(targetDir, `lib${crate.library}-${build.sdk}-${build.profile}.a`);
+      const merged = join(targetDir, `lib${shippedName}-${build.sdk}-${build.profile}.a`);
       const lipo = spawnSync("lipo", ["-create", ...libs, "-output", merged], { stdio: "inherit" });
       if (lipo.status !== 0) throw new Error("lipo failed");
       copyIfChanged(merged, dest);

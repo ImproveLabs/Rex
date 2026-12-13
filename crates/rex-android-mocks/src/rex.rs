@@ -135,6 +135,18 @@ pub trait Placements {
 #[rex::module(kotlin = "rex.test.AdderModule")]
 pub trait Adder {
     fn add(&self, a: i32, b: i32) -> i32;
+
+    #[rex(js)]
+    fn bump_from_js(&self);
+
+    #[rex(rs)]
+    fn bump_from_rust(&self, by: i32) -> i32;
+
+    #[rex(event, rs)]
+    fn rust_tick(by: i32);
+
+    #[rex(event, js)]
+    fn js_tick(value: i32);
 }
 
 #[rex::module(kotlin = "rex.test.BufferModule")]

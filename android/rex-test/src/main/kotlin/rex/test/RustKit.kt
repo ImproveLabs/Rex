@@ -41,6 +41,8 @@ object RustKit {
   @JvmStatic external fun surfaceWindow(api: Long, host: Long): String
   @JvmStatic external fun counterSum(api: Long, host: Long): String
   @JvmStatic external fun counterSumUnaided(api: Long): String
+  @JvmStatic external fun adderAudience(api: Long, host: Long): String
+  fun adderAudience(host: RexHost) = adderAudience(RexHost.apiPointer, host.nativePointer)
   @JvmStatic external fun loaded(api: Long, host: Long, name: String): Boolean
   @JvmStatic external fun uptime(api: Long, host: Long): String
   @JvmStatic external fun reaches(api: Long, host: Long): String

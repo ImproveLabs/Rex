@@ -37,6 +37,20 @@ mod tests {
     use rex::ErrorCodes;
 
     #[test]
+    fn audience_splits_js_and_rs_members_and_events() {
+        let names: Vec<&str> = Adder::signatures().iter().map(|s| s.name.as_ref()).collect();
+        assert!(names.contains(&"add"));
+        assert!(names.contains(&"bumpFromRust"));
+        assert!(!names.contains(&"bumpFromJs"));
+        let event_names: Vec<&str> = Adder::signatures()
+            .iter()
+            .filter(|s| matches!(s.kind, rex::wire::Kind::Event))
+            .map(|s| s.name.as_ref())
+            .collect();
+        assert_eq!(event_names, ["rustTick"]);
+    }
+
+    #[test]
     fn works_without_a_runtime() {
         assert_eq!(RustCounter::next_value(8, None).ok(), Some(9));
         let error = RustCounter::next_value(i32::MAX, Some(2)).unwrap_err();

@@ -364,7 +364,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                 let (marker, pin_attr) = match audience {
                     Audience::Both => ("@Event", format!(" @RexPin(fingerprint = \"{}\")", pin.fingerprint)),
                     Audience::Rs => ("@Event @RS", format!(" @RexPin(fingerprint = \"{}\")", pin.fingerprint)),
-                    Audience::Js => ("@Event @JS", String::new()),
+                    Audience::Js => ("@Event", format!(" @RexPin(fingerprint = \"{}\")", pin.fingerprint)),
                 };
                 writeln!(body, "  {marker}{pin_attr}\n  val {property} = {initializer}").unwrap();
                 if observed {
@@ -450,11 +450,9 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     for member in &members {
         let (pin, setter) = pins(krate, member);
         let audience = member.audience_in(module);
-        if audience != Audience::Js {
-            fingerprints.push(format!("\"{}\": \"{}\"", member.js_name, pin.fingerprint));
-            if let Some(setter) = setter {
-                fingerprints.push(format!("\"set:{}\": \"{}\"", member.js_name, setter.fingerprint));
-            }
+        fingerprints.push(format!("\"{}\": \"{}\"", member.js_name, pin.fingerprint));
+        if let Some(setter) = setter {
+            fingerprints.push(format!("\"set:{}\": \"{}\"", member.js_name, setter.fingerprint));
         }
         if audience == Audience::Rs && module.audience != Audience::Rs {
             rs.push(member.js_name.clone());
@@ -547,7 +545,7 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     }
     // `nonisolated`: under `-default-isolation MainActor` the protocol, and every class implementing it, would be
     // main-actor-isolated (REX.md, Appendix A).
-    writeln!(out, ")\nnonisolated public protocol {}Spec: RexModuleSpec {{", module.name).unwrap();
+    writeln!(out, "nonisolated public protocol {}Spec: RexModuleSpec {{", module.name).unwrap();
     out.push_str(&requirements);
     out.push_str("}\n");
     out

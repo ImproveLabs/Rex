@@ -75,6 +75,24 @@ class JavaScriptAndRustTest {
   }
 
   @Test
+  fun `Adder keeps @RS and @JS members on the right sides`() {
+    runtime().use { js ->
+      assertEquals("false", js.text("'bumpFromRust' in expo.modules.Adder"))
+      js.evaluate("expo.modules.Adder.bumpFromJs()")
+      assertEquals("bump_from_rust=4 rust_tick=3", RustKit.adderAudience(host))
+      val rustTick = js.text(
+        "(() => { try { expo.modules.Adder.addListener('rustTick', () => {}); return 'added' } " +
+          "catch (error) { return error.message } })()",
+      )
+      assertTrue("'rustTick' is @RS" in rustTick, rustTick)
+      assertEquals(
+        "added",
+        js.text("(() => { expo.modules.Adder.addListener('jsTick', () => {}); return 'added' })()"),
+      )
+    }
+  }
+
+  @Test
   fun `JavaScript and Rust call one instance, and @JS members run on it too`() {
     runtime().use { js ->
       assertEquals("5", js.text("expo.modules.RexTest.add(2, 3)"))

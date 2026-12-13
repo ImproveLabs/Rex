@@ -58,7 +58,9 @@ pub use clipboard::Java_rex_test_RustKit_clipboard;
 pub use closures::{
     Java_rex_test_RustKit_closures, Java_rex_test_RustKit_detachedDropped, Java_rex_test_RustKit_installBenchClosures,
 };
-pub use counter::{Java_rex_test_RustKit_counterSum, Java_rex_test_RustKit_counterSumUnaided};
+pub use counter::{
+    Java_rex_test_RustKit_adderAudience, Java_rex_test_RustKit_counterSum, Java_rex_test_RustKit_counterSumUnaided,
+};
 pub use drift::Java_rex_test_RustKit_drift;
 pub use events::{
     Java_rex_test_RustKit_emit, Java_rex_test_RustKit_received, Java_rex_test_RustKit_subscribe,

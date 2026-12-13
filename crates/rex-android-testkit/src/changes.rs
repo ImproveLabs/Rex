@@ -2,7 +2,7 @@
 //! rex-android-mocks' declarations of the same types (`rust/rex-android-mocks/generated/kotlin/rex/test/Types.kt`);
 //! their derives write the Rust codec, and the generated bindings use them as they are. JavaScript can't tell their cases apart (two with the same fields, two carrying an `i32` or the same
 //! record, an optional single value), so their Kotlin is a `@RexUnion`, and the members and event that use them are
-//! `@RustOnly`.
+//! `@RS`.
 
 use crate::generated::{Change, Consent, Prompt, Sizes, WindowId};
 use rex_shared_types::types::{Anchor, Placement};

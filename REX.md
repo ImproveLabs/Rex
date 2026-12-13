@@ -968,7 +968,7 @@ hand in the form of Appendix A, and take the generator's output as soon as S0 em
 the equivalent `#[rex::module]` trait and type derives, since that generator already knew every member. The class
 then extends its Spec, its members gain `override` and lose their annotations, and its events move to the Spec. The
 compiler lists what is left. Modules are converted in one pass, not kept running on the old shape meanwhile. The tool
-is not part of Rex's shipped surface: it was `rex-convert` in `rust/rex-codegen`, and S5 removed it with the manifest
+is not part of Rex's shipped surface: it was `rex-convert` in `crates/rex-codegen`, and S5 removed it with the manifest
 generator, so a module still class-first is converted with `cargo run -p rex-codegen --bin rex-convert` at revision
 `f5ac3ccf`, the last that has it.
 
@@ -985,7 +985,7 @@ generator, so a module still class-first is converted with `cargo run -p rex-cod
    implementation writes one line per event (`override val onName = event<T>()`); a missing line is still a compile
    error. Resolved on Android (S2): the plugin binds the Spec's `event()` initializers, so events stay in the Spec.
 3. **Expansion in place.** If some part of the Rust caller API cannot be expanded without knowledge of the whole
-   crate, that part is generated into `generated/rust/` and included by the macro. What users write does not change.
+   crate, that part is generated into `generated/crates/` and included by the macro. What users write does not change.
 4. **Editor cost.** `#[rex::module]` on a large trait expands to a large API. The expansion must stay cheap enough
    for rust-analyzer; the budget is 5 ms per module, measured in S1.
 5. **The 8-parameter limit** is Expo's. Lifting it for `rust_only` members is possible later and deliberately not

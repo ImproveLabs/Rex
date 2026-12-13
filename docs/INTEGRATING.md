@@ -74,11 +74,11 @@ rules of its own for Rex.
 
 ```toml
 [dependencies]
-rex = { path = "../rex/rust/rex" }
-rex-buffer = { path = "../rex/rust/rex-buffer" }   # only if it declares buffer layouts
+rex = { path = "../rex/crates/rex" }
+rex-buffer = { path = "../rex/crates/rex-buffer" }   # only if it declares buffer layouts
 
 [build-dependencies]
-rex-codegen = { path = "../rex/rust/rex-codegen" }
+rex-codegen = { path = "../rex/crates/rex-codegen" }
 ```
 
 Build the library for each target the app ships: `aarch64-linux-android` (a `cdylib`, linked with the NDK's clang,

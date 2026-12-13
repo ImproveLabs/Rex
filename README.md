@@ -124,7 +124,7 @@ counter.addListener("ticked", (tick) => console.log(tick.count));
 await counter.settle(10);
 ```
 
-`rust/rex-counter` is the smallest real instance: `Adder::try_get()?.add(1, 2)`, against a Swift `Adder` and a Kotlin
+`crates/rex-counter` is the smallest real instance: `Adder::try_get()?.add(1, 2)`, against a Swift `Adder` and a Kotlin
 `AdderModule` that implement the Spec generated from one declaration.
 
 ## Layout
@@ -134,13 +134,13 @@ await counter.settle(10);
 | `apple/` | Expo's [expo-modules-macros](https://github.com/expo/expo-modules-macros), imported with history (macros and the `scan-exports` scanner). |
 | `android/` | Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android), imported with history (K2 compiler plugin, runtime, Gradle plugin). Rex's Android code is in `dev.improve.rex` inside it, and `android/api/src/main/cpp/rex/` holds `librex-core`, the C ABI Rust calls. |
 | `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `RexNodeAPI` Node half, examples and check scripts. The Bun and Node host uses the Rust crate’s `generated/rex.json`. |
-| `rust/rex` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
-| `rust/rex-decl`, `rust/rex-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rex::module]` and the type derives. |
-| `rust/rex-android-mocks`, `rust/rex-apple-mocks`, `rust/rex-shared-types` | Sample declarations with their committed `generated/` folders; Rex's own Kotlin and Swift test modules implement them. |
-| `rust/rex-codegen` | The generator: reads a crate's declarations and writes or checks its `generated/` folder (`generate`, `check`, `explain`). Library and CLI. |
-| `rust/rex-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |
-| `rust/rex-counter` | One declaration, one call site, both platforms. |
-| `rust/rex-apple-fixture`, `rust/rex-android-testkit` | The Rust end-to-end tests for each platform. |
+| `crates/rex` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
+| `crates/rex-decl`, `crates/rex-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rex::module]` and the type derives. |
+| `crates/rex-android-mocks`, `crates/rex-apple-mocks`, `crates/rex-shared-types` | Sample declarations with their committed `generated/` folders; Rex's own Kotlin and Swift test modules implement them. |
+| `crates/rex-codegen` | The generator: reads a crate's declarations and writes or checks its `generated/` folder (`generate`, `check`, `explain`). Library and CLI. |
+| `crates/rex-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |
+| `crates/rex-counter` | One declaration, one call site, both platforms. |
+| `crates/rex-apple-fixture`, `crates/rex-android-testkit` | The Rust end-to-end tests for each platform. |
 | `hosts/node/` | `@improvelabs/rex` contains the CLI, native autolinking, type generators and the Bun and Node host. |
 
 ## Requirements

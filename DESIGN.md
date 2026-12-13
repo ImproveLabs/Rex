@@ -80,16 +80,16 @@ for the process (Android: until the `RexHost` is closed).
 
 ### Rust
 
-- **`rust/rex`**: one crate with two backends, chosen by the target, never by a feature: `apple` on Apple targets,
+- **`crates/rex`**: one crate with two backends, chosen by the target, never by a feature: `apple` on Apple targets,
   `android` everywhere else. The `jvm` feature selects the Android backend on an Apple host, for tests that run the
   Kotlin modules on a desktop JVM. Shared between them: the codec, `Error`, closures, `AsyncCall`, `Subscription`,
   `RexBuffer`.
 - **One codec**: Expo's binary format as Android's trampolines read it (`i32` string prefix, ASCII or UTF-16LE;
   `i32` counts; a presence byte for optionals; records in field order; enums by raw value; unions by member index).
   Apple's thunks write the same bytes, so one Rust codec serves both platforms.
-- **`#[rex::module]`** (`rust/rex-macros`) expands a declaration into the module's struct, with one method per member
+- **`#[rex::module]`** (`crates/rex-macros`) expands a declaration into the module's struct, with one method per member
   whose body is chosen by the target, and its mock (REX.md 6.1). Nothing is generated for Rust or checked in.
-- **`rust/rex-codegen`** reads a crate's declarations with the same reader as the macros (`rust/rex-decl`) and writes
+- **`crates/rex-codegen`** reads a crate's declarations with the same reader as the macros (`crates/rex-decl`) and writes
   its `generated/` folder: the Specs, types, TypeScript, registration lists and `rex.json` (REX.md sections 6 and 7).
 
 ### The declaration is the contract
@@ -202,7 +202,7 @@ Rust links nothing from `librex-core`; it calls through the table. `REX_ANDROID_
 version, bumped for any incompatible change. Compatible changes only append entries, so `size` grows: a crate built
 against a longer table refuses an older core (`ERR_REX_ABI`), and a crate built against a shorter table works with a
 newer core. Every entry's index is pinned at compile time on both sides (`static_assert` in `RexCore.cpp`,
-`offset_of!` in `rust/rex/src/android/sys.rs`), with the table's total size, so an edit that moves an entry fails to
+`offset_of!` in `crates/rex/src/android/sys.rs`), with the table's total size, so an edit that moves an entry fails to
 build. `JNI_OnLoad` also compares the Kotlin classes' `RexAbi.VERSION` with the core's and refuses to load on a
 mismatch, since a consumer compiles `librex-core` from the AAR's C++ sources.
 
@@ -223,7 +223,7 @@ members declared `#[rex(main_actor)]`, which the Swift Spec makes `@MainActor`:
   executor first: `Task.immediate { @MainActor in … }` on macOS 26 and iOS 26 and later, `Task { @MainActor in … }`
   before. This is what NodeSwift's `mainActorPromise` does. From the main thread the body starts on the caller's
   stack; from another thread it is one main-queue job. A test blocks every thread of the cooperative pool and fails if
-  an async `@MainActor` member still needs it (`rust/rex-apple-fixture/tests/main_actor.rs`).
+  an async `@MainActor` member still needs it (`crates/rex-apple-fixture/tests/main_actor.rs`).
 - Async members isolated to another global actor start a plain task that hops to the actor. `JavaScriptActor` is
   refused (`rex-isolated`): it runs only while JavaScript runs. A property cannot be isolated
   (`rex-isolated-property`).

@@ -1004,7 +1004,7 @@ fn titles() {
 - The build script sees the crate's feature as `CARGO_FEATURE_MOCK`, and should then neither build nor link the
   Swift library. Cargo unifies features, so every crate of the same build that uses `rex` gets mocks: a workspace
   whose other members call the real modules builds the mocked crate on its own (`-p`), or gives it its own workspace
-  as `rust/rex-apple-mocks` and `rust/rex-android-mocks` do.
+  as `crates/rex-apple-mocks` and `crates/rex-android-mocks` do.
 - **Buffers.** A mock build, on either backend, allocates, shares, views and frees `RexBuffer`s itself, with the
   same rules as the real ones (64-aligned zeroed memory, a reference count, `close()`, the recorded layout and its
   drift): `RexBuffer::allocate(len)` needs no host or Kotlin there, `holders()` counts the references and

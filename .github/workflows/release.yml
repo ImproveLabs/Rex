@@ -57,14 +57,14 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build rex-codegen
-        working-directory: rust
+        working-directory: crates
         run: cargo build --release --target ${{ matrix.target }} -p rex-codegen --bin rex-codegen
 
       - name: Stage binary
         shell: bash
         run: |
           mkdir -p staged/${{ matrix.id }}
-          cp rust/target/${{ matrix.target }}/release/${{ matrix.exe }} staged/${{ matrix.id }}/${{ matrix.exe }}
+          cp crates/target/${{ matrix.target }}/release/${{ matrix.exe }} staged/${{ matrix.id }}/${{ matrix.exe }}
 
       - uses: actions/upload-artifact@v4
         with:

@@ -38,14 +38,14 @@ belongs in source control. An app can include its own Rust crates with this opti
 {
   "rex": {
     "autolinking": { "exclude": [], "localModules": "modules" },
-    "link": { "library": "rex_app", "crates": ["rust/core"], "dir": ".rex/link", "autoStart": true }
+    "link": { "library": "rex_app", "crates": ["crates/app-core"], "dir": ".rex/link", "autoStart": true }
   }
 }
 ```
 
 ## Module authors and CLI
 
-Run `rex new my-module`, install its dependencies and run `rex generate` there. Edit `rust/src/rex.rs`,
+Run `rex new my-module`, install its dependencies and run `rex generate` there. Edit `crates/src/rex.rs`,
 implement the generated Specs, and commit the outputs. The scaffold also generates them on `prepack`.
 A package opts in with `rex-module.config.json` next to `package.json`. Omit unused parts.
 An optional `start` names a public, zero-argument Rust function called once after registration.
@@ -100,7 +100,7 @@ An optional `start` names a public, zero-argument Rust function called once afte
   links components once. Rex generates a workspace with path dependencies and registers Rust implementations
   from each `generated/rex.json`. Module manifests use `rex = { version = "*", registry = "rex" }`.
   A local Cargo source with an empty index replacement and `[patch.rex]` map the name to the app's
-  installed `@improvelabs/rex/rust/rex`. This works through npm hoisting and avoids the unrelated crates.io
+  installed `@improvelabs/rex/crates/rex`. This works through npm hoisting and avoids the unrelated crates.io
   package. The same registry serves dependencies between linked module crates.
 
 ## Distribution

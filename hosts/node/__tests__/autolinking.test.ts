@@ -6,8 +6,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import {
   androidEnv,
+  APP_LINK_RLIB,
   appleBuildFromXcode,
   ConfigError,
+  explainAutolinking,
   gradlePath,
   linkCrate,
   newModule,
@@ -23,6 +25,7 @@ import {
 } from "../src/autolinking/index.ts";
 
 const FIXTURE_APP = resolve(import.meta.dirname, "autolinking/app");
+const FIXTURE_APP_OWNED = resolve(import.meta.dirname, "autolinking/app-owned");
 const REX_CLI = resolve(import.meta.dirname, "../bin/rex.ts");
 
 const temps: string[] = [];
@@ -135,8 +138,12 @@ describe("resolve", () => {
 
     const json = resolutionJson(res);
     expect(json.link.library).toBe("rex_fixture");
+    expect(json.link.shippedLibrary).toBe("rex_fixture");
+    expect(json.link.ownership).toBe("rex");
     expect(json.link.registersJavaScript).toBe(true);
-    expect(json.crates.length).toBe(2);
+    expect(json.androidExtraLibraries.length).toBe(1);
+    expect(json.androidExtraLibraries[0]!.lib).toBe("rex_fixture_greeter_layer");
+    expect(json.crates.length).toBeGreaterThanOrEqual(3);
     expect(resolutionText(res)).toContain("rex-fixture-clock@0.1.0");
   });
 
@@ -262,11 +269,32 @@ describe("link", () => {
     expect(only.library).toBe("mod_one_test");
     expect(only.files["src/lib.rs"]).not.toContain("app_core");
   });
+
+  test("app-owned mode emits an rlib link crate without JNI exports", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), {
+      name: "app",
+      rex: { link: { owner: "crates/native", dir: ".rex/link" } },
+    });
+    writeFile(
+      join(app, "crates/native/Cargo.toml"),
+      `[package]\nname = "native"\n[lib]\nname = "native"\ncrate-type = ["cdylib"]\n[dependencies]\nrex-autolink = { path = "../../.rex/link" }\n`,
+    );
+    writeFile(join(app, "crates/native/src/lib.rs"), "pub fn go() { let _ = rex_autolink::start(); }");
+    const link = linkCrate(resolveModules(app));
+    expect(link.library).toBe(APP_LINK_RLIB);
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(manifest.lib["crate-type"]).toEqual(["rlib"]);
+    expect(link.files["src/lib.rs"]).not.toContain("Java_dev_improve_rex_link_RexLink_nativeStart");
+    expect(link.files["src/lib.rs"]).toContain("REX0501");
+  });
 });
 
 describe("verify", () => {
-  test("passes on fixture app and catches problems", () => {
+  test("passes on fixture apps and catches problems", () => {
     expect(verify(resolveModules(FIXTURE_APP))).toEqual([]);
+    writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED)), FIXTURE_APP_OWNED);
+    expect(verify(resolveModules(FIXTURE_APP_OWNED))).toEqual([]);
 
     const app = makeTemp();
     writeJson(join(app, "package.json"), {
@@ -351,6 +379,13 @@ describe("CLI", () => {
     expect(run("check").status).toBe(1);
   }, 120_000);
 
+  test("rex explain includes autolinking codes", () => {
+    expect(explainAutolinking("REX0501")).toContain("more than once");
+    const out = spawnSync("bun", [REX_CLI, "explain", "REX0503"], { encoding: "utf8" });
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("Android-only");
+  });
+
   test("rex autolinking resolve and verify work under bun", () => {
     const res = spawnSync("bun", [REX_CLI, "autolinking", "resolve", "--project", FIXTURE_APP, "--json"], {
       encoding: "utf8",
@@ -363,6 +398,14 @@ describe("CLI", () => {
       encoding: "utf8",
     });
     expect(ver.status, ver.stderr).toBe(0);
+
+    const owned = spawnSync("bun", [REX_CLI, "autolinking", "resolve", "--project", FIXTURE_APP_OWNED, "--json"], {
+      encoding: "utf8",
+    });
+    expect(owned.status, owned.stderr).toBe(0);
+    const ownedJson = JSON.parse(owned.stdout) as { link: { ownership: string; shippedLibrary: string } };
+    expect(ownedJson.link.ownership).toBe("app");
+    expect(ownedJson.link.shippedLibrary).toBe("rex_fixture_owned");
 
     const outDir = join(makeTemp(), "cli-mod");
     const created = spawnSync("bun", [REX_CLI, "new", outDir, "--name", "cli-mod"], { encoding: "utf8" });

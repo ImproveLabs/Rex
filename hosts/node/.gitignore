@@ -11,6 +11,8 @@ bench/results/*.raw.json
 bench/results/latest.md
 bench/results/quick.md
 /dist/
+__tests__/autolinking/app-owned/.rex/
+__tests__/autolinking/app-owned/node_modules/
 __tests__/autolinking/app/.rex/
 __tests__/autolinking/app/node_modules/
 __tests__/autolinking/app/modules/*/crates/*/target/

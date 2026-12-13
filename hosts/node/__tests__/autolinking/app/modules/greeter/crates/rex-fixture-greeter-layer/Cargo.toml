@@ -1,0 +1,9 @@
+[package]
+name = "rex-fixture-greeter-layer"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "rex_fixture_greeter_layer"
+crate-type = ["cdylib"]

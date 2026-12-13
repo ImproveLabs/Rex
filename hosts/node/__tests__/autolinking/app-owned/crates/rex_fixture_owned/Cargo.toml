@@ -1,0 +1,12 @@
+[package]
+name = "rex-fixture-owned"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "rex_fixture_owned"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+rex-autolink = { path = "../../.rex/link" }

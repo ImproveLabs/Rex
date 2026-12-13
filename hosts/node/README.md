@@ -1,5 +1,19 @@
 # @improvelabs/rex
 
+Declare modules in Rust and implement the generated Specs in Kotlin and Swift. The package includes
+the `rex` CLI, Rust crates, Android Gradle plugins and runtime, Apple pods, and the Bun and Node host.
+See [Autolinking](https://github.com/ImproveLabs/Rex/blob/main/docs/AUTOLINKING.md) for app setup.
+
+```sh
+rex new my-module
+cd my-module
+bun install
+rex generate
+rex check
+```
+
+## Bun and Node host
+
 Rex for Bun and Node: loads a Swift `@RexModule` library through the Node-API half that `@RexSpec` generates, and
 calls its declared members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later.
 
@@ -143,9 +157,9 @@ evidence.
 
 ## Publishing
 
-Run `bun run build` in `hosts/node`, then `npm pack ./dist` to inspect the package. Publish the tested
-tarball with `npm publish <tarball> --access public`. The source checkout stays private because Node
-cannot strip TypeScript in dependencies. The build emits JavaScript and type declarations.
+Run `bun run build` in `hosts/node`, then `npm pack ./dist` to inspect a local build. Local builds include
+only the native artifacts present in the checkout. The release workflow supplies the Maven repository,
+Swift macro and platform generators and publishes all packages at the tag's version.
 
 ## License
 

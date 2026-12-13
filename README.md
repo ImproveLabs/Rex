@@ -141,7 +141,7 @@ await counter.settle(10);
 | `rust/rex-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |
 | `rust/rex-counter` | One declaration, one call site, both platforms. |
 | `rust/rex-apple-fixture`, `rust/rex-android-testkit` | The Rust end-to-end tests for each platform. |
-| `hosts/node/` | `@improvelabs/rex`: loads a Swift Rex library in Bun or Node, and generates TypeScript types. |
+| `hosts/node/` | `@improvelabs/rex` contains the CLI, native autolinking, type generators and the Bun and Node host. |
 
 ## Requirements
 
@@ -160,7 +160,8 @@ Rex's Android fork is published under the Maven group `dev.improve.rex` with Exp
 
 - [REX.md](REX.md): the specification. The other documents point at it rather than repeat it.
 - [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a declaration to calls from Rust and Bun.
-- [docs/INTEGRATING.md](docs/INTEGRATING.md): consuming Rex in an app.
+- [Autolinking and the Rex CLI](docs/AUTOLINKING.md) covers npm integration and module creation.
+- [Manual integration](docs/INTEGRATING.md) covers building Rex from a checkout.
 - [DESIGN.md](DESIGN.md): the runtime, and every place Rex departs from Expo and why.
 - [UPSTREAM.md](UPSTREAM.md): the pinned Expo versions, Rex's changes inside Expo's trees, and how to merge upstream.
 - [docs/STATUS.md](docs/STATUS.md): what is verified, and how.

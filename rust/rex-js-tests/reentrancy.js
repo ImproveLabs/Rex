@@ -22,6 +22,11 @@
   check(calls === 2, "a retained executor replaced another promise resolver");
   globalThis.Promise = NativePromise;
 
+  const failure = await expo.modules.Check.checkLater().catch(error => error);
+  check(failure instanceof Error && failure.code === 'ERR_FAILED' &&
+        failure.message === 'Try again' && failure.retryAfterMs === 50,
+        'async declared error lost its fields');
+
   let reasonReads = 0, handler, pending;
   const signal = {
     aborted: false,

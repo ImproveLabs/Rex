@@ -1,6 +1,6 @@
 use futures_executor::block_on;
 use rex::ErrorKind;
-use rex_apple_fixture::Clipboard;
+use rex_apple_fixture::{Clipboard, ClipboardError};
 use std::time::{Duration, Instant};
 
 #[test]
@@ -10,6 +10,7 @@ fn async_calls() {
     // A thrown error with a custom code.
     let error = block_on(clipboard.pick(1)).unwrap_err();
     assert_eq!((error.kind, error.code.as_str()), (ErrorKind::Thrown, "ERR_NOTHING_TO_PICK"));
+    assert!(matches!(ClipboardError::of(&error), Some(ClipboardError::NothingToPick { delay_ms: 1 })));
     assert_eq!(error.message, "Nothing to pick");
 
     // Success.

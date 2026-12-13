@@ -41,7 +41,7 @@ extern "C" {
  *   expo-modules-core compiles librex-core from the AAR's cpp zip. JNI_OnLoad compares RexAbi.VERSION with
  *   this version and refuses to load on a mismatch, naming both.
  */
-#define REX_ANDROID_ABI_VERSION 4
+#define REX_ANDROID_ABI_VERSION 5
 
 typedef union rex_jvalue {
   uint8_t z;
@@ -62,6 +62,8 @@ typedef struct rex_function rex_function;
 typedef struct rex_error {
   char* code;
   char* message;
+  uint8_t* fields;
+  size_t fields_len;
 } rex_error;
 
 typedef struct rex_result {

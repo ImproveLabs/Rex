@@ -11,7 +11,8 @@ pub(super) fn error_from_status(status: i32, bytes: &[u8]) -> Error {
     let mut reader = Reader::new(bytes);
     let code = String::decode(&mut reader).unwrap_or_else(|_| "ERR_UNKNOWN".into());
     let message = String::decode(&mut reader).unwrap_or_default();
-    let mut error = Error::new(code, message);
+    let fields = reader.bytes(reader.remaining()).unwrap_or_default().to_vec();
+    let mut error = Error::new(code, message).with_fields(fields);
     match status {
         REX_CANCELLED => error.kind = ErrorKind::Cancelled,
         REX_DECODE_ERROR => error.kind = ErrorKind::Decode,

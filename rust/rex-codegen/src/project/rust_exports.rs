@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rex_decl::{codes, quote_type, Diagnostic, ErrorCodesDecl, RustModuleDecl, RustType, TypeImports};
+use rex_decl::{codes, quote_type, Diagnostic, ErrorCodesDecl, RustType, TypeImports};
 use syn::spanned::Spanned;
 
 use crate::{coded, spec::Crate, typescript};
@@ -66,7 +66,14 @@ pub(super) fn read_rust_exports<'a>(
             types::names(&function.returns, &mut results);
             if let Some(error) = &function.error {
                 let site = format!("{}::{}", module.name, function.name);
-                let declaration = error_codes(project, module, error, &site)?;
+                let (_, declaration) = error_codes(
+                    project,
+                    &module.name,
+                    error,
+                    &site,
+                    project.declarations.rust_module_imports.get(&module.name),
+                )?;
+                error_names(declaration, &mut results);
                 exports.errors.insert((&module.name, &function.name), declaration);
             }
         }
@@ -79,7 +86,14 @@ pub(super) fn read_rust_exports<'a>(
             for function in &object.functions {
                 if let Some(error) = &function.error {
                     let site = format!("{}::{}", object.name, function.name);
-                    let declaration = error_codes(owner, object, error, &site)?;
+                    let (_, declaration) = error_codes(
+                        owner,
+                        &object.name,
+                        error,
+                        &site,
+                        owner.declarations.rust_module_imports.get(&object.name),
+                    )?;
+                    error_names(declaration, &mut results);
                     exports.errors.insert((&object.name, &function.name), declaration);
                 }
             }
@@ -92,14 +106,19 @@ pub(super) fn read_rust_exports<'a>(
     Ok(exports)
 }
 
-fn error_codes<'a>(
+pub(super) fn error_names(decl: &ErrorCodesDecl, out: &mut Vec<String>) {
+    decl.variants.iter().flat_map(|variant| &variant.fields).for_each(|(_, shape)| shape.names(out));
+}
+
+pub(super) fn error_codes<'a>(
     project: &'a Project,
-    module: &RustModuleDecl,
+    module: &str,
     ty: &syn::TypePath,
     site: &str,
-) -> Result<&'a ErrorCodesDecl, String> {
+    imports: Option<&TypeImports>,
+) -> Result<(&'a Project, &'a ErrorCodesDecl), String> {
     let name = ty.path.segments.last().unwrap().ident.to_string();
-    let imported = project.declarations.rust_module_imports.get(&module.name).and_then(|i| i.get(&name));
+    let imported = imports.and_then(|i| i.get(&name));
     let qualified = (ty.path.segments.len() > 1).then(|| ty.path.segments[0].ident.to_string());
     let dependency = qualified.as_ref().or(imported).and_then(|alias| project.dependency_imports.get(alias));
     let declares = |owner: &&Project| {
@@ -114,11 +133,11 @@ fn error_codes<'a>(
     if dependency.is_none() && owners.first().is_some_and(|owner| owner.root == project.root) {
         owners.truncate(1);
     }
-    let file = project.files.get(&module.name).map_or("src/lib.rs", String::as_str);
+    let file = project.files.get(module).map_or("src/lib.rs", String::as_str);
     match owners.as_slice() {
         [owner] => {
             if let Some(decl) = owner.declarations.error_codes.iter().find(|decl| decl.name == name) {
-                return Ok(decl);
+                return Ok((owner, decl));
             }
             let gate = &owner.declarations.conditional_types[&name];
             Err(gate.diagnostic.in_file(gate.file.as_deref().unwrap_or(file)))

@@ -224,12 +224,18 @@ public func _rexSelf<M: RexModule>(_ pointer: UnsafeRawPointer, as type: M.Type)
 
 // MARK: - Errors
 
+/// A declared error whose associated values use the Rex binary codec.
+public protocol RexErrorFields: CodedError {
+  func rexEncodeErrorFields(into writer: inout RexWriter)
+}
+
 /// Writes a thrown error as Rust's `RexError`: its code and its message. An Expo `Exception` or any
 /// `CodedError` keeps its code, as JavaScript receives it.
 public func _rexEncodeError(_ error: any Error, into writer: inout RexWriter) {
   if let coded = error as? any CodedError {
     coded.code.rexEncode(into: &writer)
     _rexErrorMessage(coded).rexEncode(into: &writer)
+    (coded as? any RexErrorFields)?.rexEncodeErrorFields(into: &writer)
   } else if error is CancellationError {
     "ERR_CANCELLED".rexEncode(into: &writer)
     "The task was cancelled".rexEncode(into: &writer)

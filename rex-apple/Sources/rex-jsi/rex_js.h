@@ -10,7 +10,7 @@ extern "C" {
 
 // Append entries and check size before use. Bump the version for incompatible
 // changes.
-#define REX_JS_VERSION 2
+#define REX_JS_VERSION 3
 
 typedef struct RexJsCall RexJsCall;
 typedef const void* RexJsHandle;
@@ -82,7 +82,7 @@ struct RexJsApi {
   bool (*set_item)(RexJsCall*, RexJsHandle, size_t, RexJsHandle);
   bool (*set)(RexJsCall*, RexJsHandle, size_t, RexJsHandle);
   bool (*insert)(RexJsCall*, RexJsHandle, RexJsSpan, RexJsHandle);
-  void (*raise)(RexJsCall*, RexJsSpan, RexJsSpan);
+  void (*raise)(RexJsCall*, RexJsSpan, RexJsSpan, RexJsHandle);
   RexJsHandle (*receiver)(RexJsCall*);
   RexJsHandle (*wrap)(RexJsCall*, const RexJsModule*, RexJsOwned);
   void* (*unwrap)(RexJsCall*, RexJsHandle, const RexJsModule*, bool* disposed);

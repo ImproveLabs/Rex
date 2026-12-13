@@ -26,6 +26,19 @@ impl<'a> Call<'a> {
         self.value(unsafe { (self.api.make_object)(self.raw) })
     }
 
+    #[doc(hidden)]
+    pub fn raise(self, code: &str, message: &str, fields: Option<Value<'a>>) -> Result<Value<'a>> {
+        unsafe {
+            (self.api.raise)(
+                self.raw,
+                Span::new(code),
+                Span::new(message),
+                fields.map_or(std::ptr::null(), |v| v.handle),
+            );
+        }
+        Err(host_error())
+    }
+
     #[inline]
     pub(super) fn value(self, handle: Handle) -> Result<Value<'a>> {
         if handle.is_null() {
@@ -63,6 +76,20 @@ pub unsafe fn invoke(api: *const Api, raw: Raw, f: impl for<'a> FnOnce(Call<'a>)
             Error::new("ERR_REX_PANIC", message)
         }
     };
-    (api.raise)(raw, Span::new(&error.code), Span::new(&error.message));
+    (api.raise)(raw, Span::new(&error.code), Span::new(&error.message), std::ptr::null());
     std::ptr::null()
+}
+
+/// A declared failure that can be thrown into a JavaScript call.
+#[doc(hidden)]
+pub trait JsError {
+    fn visit_errors(_: &mut super::Dependencies) {}
+
+    fn raise(self, call: Call<'_>) -> Result<Value<'_>>;
+}
+
+impl JsError for Error {
+    fn raise(self, _: Call<'_>) -> Result<Value<'_>> {
+        Err(self)
+    }
 }

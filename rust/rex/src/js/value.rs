@@ -68,6 +68,17 @@ impl<'a> Value<'a> {
         })
     }
 
+    #[doc(hidden)]
+    pub fn insert<T: ToJs>(self, key: &str, value: T) -> Result<()> {
+        let c = self.call;
+        let value = value.to_js(c)?;
+        if unsafe { (c.api.insert)(c.raw, self.handle, Span::new(key), value.handle) } {
+            Ok(())
+        } else {
+            Err(host_error())
+        }
+    }
+
     #[inline]
     pub fn set<T: ToJs>(self, key: &'static Key, value: T) -> Result<()> {
         let c = self.call;

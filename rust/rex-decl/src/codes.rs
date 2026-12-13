@@ -73,7 +73,7 @@ pub const ALL: &[(&str, &str)] = &[
     (RUST_RESULT, "A fallible Rust export declares `Result<T, E>`, with a named `E` that implements `rex::ErrorCodes`."),
     (UNION_TAG, "Set a union's JavaScript discriminator with one non-empty `#[rex(tag = \"kind\")]` on the enum."),
     (TAGGED_CASE, "A tagged union case has named fields or carries one record, and cannot reuse the tag as a field name."),
-    (ERROR_CODES, "A declared error enum uses unit variants with distinct, non-empty `#[rex(code = \"…\")]` values."),
+    (ERROR_CODES, "A declared error enum uses unit or named-field variants with distinct, non-empty `#[rex(code = \"…\")]` values."),
     (UNION_JS_SHAPES, "One union reaches JavaScript through both a Rust implementation and a platform implementation. Give each shape a separate union or keep the platform member Rust-only."),
     (NO_FORM, "The type has no Kotlin, Swift and JavaScript form."),
     (UNKNOWN_TYPE, "A named type that no Rex derive declares in the crate or a Rex crate it depends on."),

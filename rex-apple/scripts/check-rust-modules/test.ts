@@ -1,4 +1,4 @@
-import { RustCounter } from "../../../rust/rex-counter/generated/typescript/RustCounter.gen";
+import { RustCounter, type RustCounterNextValueError } from "../../../rust/rex-counter/generated/typescript/RustCounter.gen";
 
 declare const expo: {
   modules: Record<string, any>;
@@ -40,7 +40,21 @@ assert(RustCounter.nextValue(10, 5) === 15, "RustCounter.nextValue(10, 5) should
 assert(RustCounter.nextValue(-1, null) === 0, "RustCounter.nextValue(-1, null) should equal 0");
 
 // 3. Stage 1 error codes.
-assertThrowsCode(() => RustCounter.nextValue(0x7fffffff, 1), "ERR_COUNTER_OVERFLOW");
+try {
+  RustCounter.nextValue(0x7fffffff, 1);
+  throw new Error("expected counter overflow");
+} catch (caught: unknown) {
+  assert(caught instanceof Error, "overflow is an Error");
+  const error = caught as RustCounterNextValueError;
+  switch (error.code) {
+    case "ERR_COUNTER_OVERFLOW":
+      assert(error.current === 0x7fffffff && error.step === 1, "overflow kept its fields");
+      assert(error.message.includes("overflow"), "overflow kept its message");
+      break;
+    default:
+      throw new Error("unexpected counter error code");
+  }
+}
 assertThrowsCode(() => (RustCounter as any).nextValue("bad"), "ERR_REX_ARGUMENT");
 
 // 4. Swift + Rust collision throws.

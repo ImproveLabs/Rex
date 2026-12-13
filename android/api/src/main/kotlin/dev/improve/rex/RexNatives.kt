@@ -38,7 +38,7 @@ internal object RexNatives {
   @JvmStatic external fun nativeDestroyHost(pointer: Long)
 
   /** Settles the Rust call [id]: on success the result is the first [length] bytes of this thread's buffer. */
-  @JvmStatic external fun nativeComplete(id: Long, ok: Boolean, length: Int, code: String?, message: String?)
+  @JvmStatic external fun nativeComplete(id: Long, ok: Boolean, length: Int, code: String?, message: String?, fields: ByteArray?)
 
   /** Hands the first [length] bytes of this thread's buffer to each Rust subscription in [ids]. */
   @JvmStatic external fun nativeEmit(ids: LongArray, length: Int)

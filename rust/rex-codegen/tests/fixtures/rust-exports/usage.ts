@@ -1,4 +1,4 @@
-import { Jobs, type JobsStatusErrorCode } from "./generated/typescript/Jobs.gen";
+import { Jobs, type JobsStatusError, type JobsStatusErrorCode } from "./generated/typescript/Jobs.gen";
 import { Device, type DeviceModule } from "./generated/typescript/Device.gen";
 import type { Status, Priority } from "./generated/typescript/types.gen";
 
@@ -30,3 +30,20 @@ Jobs.echoStates([{ state: "running", progress: { bytes: 1n } }]);
 const missing: JobsStatusErrorCode = "ERR_UNKNOWN_JOB";
 declare const device: DeviceModule;
 void [missing, Device.name, device.available, describe];
+
+
+function report(error: JobsStatusError): string {
+  switch (error.code) {
+    case "ERR_UNKNOWN_JOB":
+      // @ts-expect-error The other variant's field is absent.
+      void error.retryAfterMs;
+      return error.jobId.toString();
+    case "ERR_QUEUE_BUSY":
+      return error.retryAfterMs.toFixed();
+    default: {
+      const exhaustive: never = error;
+      return exhaustive;
+    }
+  }
+}
+void report;

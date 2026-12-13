@@ -6,9 +6,16 @@ use syn::{ext::IdentExt, Field, Ident};
 // is used. Give each field a private trait so rustc can name the exact field,
 // including cases where the exported type comes from another crate.
 pub fn bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)]) -> (TokenStream, TokenStream) {
+    field_bounds(name, fields, quote!(::rex::js::FromJs + ::rex::js::ToJs + ::rex::js::Visit + ::rex::js::Snapshot))
+}
+
+pub fn error_bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)]) -> (TokenStream, TokenStream) {
+    field_bounds(name, fields, quote!(::rex::js::ToJs + ::rex::js::Visit))
+}
+
+fn field_bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)], traits: TokenStream) -> (TokenStream, TokenStream) {
     let mut checks = TokenStream::new();
     let mut predicates = Vec::new();
-    let traits = quote!(::rex::js::FromJs + ::rex::js::ToJs + ::rex::js::Visit + ::rex::js::Snapshot);
     for &(variant, f) in fields {
         let ty = &f.ty;
         if crate::fields::recursive(ty, name) {

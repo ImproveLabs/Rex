@@ -140,13 +140,24 @@ bool insert(Call* c, Handle h, Span key, Handle child) {
       .call(rt, value(h), String::createFromUtf8(rt, key.data, key.len), std::move(descriptor));
   return true;
 }
-void raise(Call* c, Span code, Span message) {
+void raise(Call* c, Span code, Span message, Handle fields) {
   if (c->exception) return;
   auto& rt = c->rt;
   auto error = rt.global()
                    .getPropertyAsFunction(rt, "Error")
                    .callAsConstructor(rt, String::createFromUtf8(rt, message.data, message.len));
   error.asObject(rt).setProperty(rt, "code", String::createFromUtf8(rt, code.data, code.len));
+  if (fields) {
+    auto object = value(fields).asObject(rt);
+    auto names = object.getPropertyNames(rt);
+    auto target = c->keep(Value(rt, error));
+    for (size_t i = 0; i < names.size(rt); ++i) {
+      auto key = names.getValueAtIndex(rt, i).asString(rt);
+      auto name = key.utf8(rt);
+      insert(c, target, {reinterpret_cast<const uint8_t*>(name.data()), name.size()},
+             c->keep(object.getProperty(rt, key)));
+    }
+  }
   throw JSError(rt, std::move(error));
 }
 }  // namespace

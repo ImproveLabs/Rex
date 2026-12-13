@@ -118,7 +118,7 @@ class NoJavaScriptTest {
   @Test
   fun `a module in another Gradle project is found with no list edited`() {
     assertTrue(host.instance("Clipboard") is ClipboardModule)
-    assertEquals("()|\"copied from Rust\"|Some(\"copied from Rust\")", RustKit.clipboard(host))
+    assertEquals("()|\"copied from Rust\"|Some(\"copied from Rust\")|true|true", RustKit.clipboard(host))
     // Every module got the Rex-owned context at creation, before any JavaScript runtime existed.
     assertTrue(host.moduleNames.all { host.instance(it)!!.context === host.context })
     assertEquals("copied from Rust", (host.instance("Clipboard") as ClipboardModule).read())

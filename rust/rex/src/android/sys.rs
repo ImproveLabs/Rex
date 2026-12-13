@@ -3,7 +3,7 @@
 
 use std::ffi::{c_char, c_void};
 
-pub const REX_ANDROID_ABI_VERSION: u32 = 4;
+pub const REX_ANDROID_ABI_VERSION: u32 = 5;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -23,6 +23,8 @@ pub union rex_jvalue {
 pub struct rex_error {
     pub code: *mut c_char,
     pub message: *mut c_char,
+    pub fields: *mut u8,
+    pub fields_len: usize,
 }
 
 #[repr(C)]

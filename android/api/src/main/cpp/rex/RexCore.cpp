@@ -43,6 +43,7 @@ namespace rex::android {
       jclass binding = nullptr;
       jclass member = nullptr;
       jclass calls = nullptr;
+      jmethodID errorFields = nullptr;
       jclass throwableHelper = nullptr;
       jclass rustFunction = nullptr;
       jclass callException = nullptr;
@@ -162,6 +163,8 @@ namespace rex::android {
       auto* error = static_cast<rex_error*>(std::malloc(sizeof(rex_error)));
       error->code = copyString(code);
       error->message = copyString(message);
+      error->fields = nullptr;
+      error->fields_len = 0;
       return error;
     }
 
@@ -175,11 +178,20 @@ namespace rex::android {
       return value == nullptr ? std::string{} : expo::kolibri::toStdString(env, value);
     }
 
+    std::vector<uint8_t> fieldBytes(JNIEnv* env, jbyteArray array) {
+      if (array == nullptr) return {};
+      std::vector<uint8_t> bytes(env->GetArrayLength(array));
+      if (!bytes.empty()) {
+        env->GetByteArrayRegion(array, 0, bytes.size(), reinterpret_cast<jbyte*>(bytes.data()));
+      }
+      return bytes;
+    }
+
     /**
      * If a Kotlin exception is pending: clears it and describes it the way Expo describes it to
      * JavaScript (`ThrowableHelper.describe`: code, message, stack).
      */
-    bool takeException(JNIEnv* env, std::string& code, std::string& message) {
+    bool takeException(JNIEnv* env, std::string& code, std::string& message, std::vector<uint8_t>& fields) {
       if (!env->ExceptionCheck()) [[likely]] {
         return false;
       }
@@ -201,6 +213,13 @@ namespace rex::android {
         env->DeleteLocalRef(jmessage);
         env->DeleteLocalRef(description);
       }
+      auto payload = static_cast<jbyteArray>(env->CallStaticObjectMethod(gClasses.calls, gClasses.errorFields, throwable));
+      if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+      } else if (payload != nullptr) {
+        fields = fieldBytes(env, payload);
+        env->DeleteLocalRef(payload);
+      }
       env->DeleteLocalRef(throwable);
       return true;
     }
@@ -208,10 +227,18 @@ namespace rex::android {
     bool takeException(JNIEnv* env, rex_error** error) {
       std::string code;
       std::string message;
-      if (!takeException(env, code, message)) {
+      std::vector<uint8_t> fields;
+      if (!takeException(env, code, message, fields)) {
         return false;
       }
       setError(error, code, message);
+      if (error != nullptr && !fields.empty()) {
+        (*error)->fields = static_cast<uint8_t*>(std::malloc(fields.size()));
+        if ((*error)->fields != nullptr) {
+          std::memcpy((*error)->fields, fields.data(), fields.size());
+          (*error)->fields_len = fields.size();
+        }
+      }
       return true;
     }
 
@@ -844,14 +871,15 @@ namespace rex::android {
 
       std::string code;
       std::string message;
-      if (takeException(env, code, message)) {
+      std::vector<uint8_t> fields;
+      if (takeException(env, code, message, fields)) {
         // The trampoline threw before a coroutine took over (an argument that did not decode):
         // settle the call with that error, as JavaScript's promise would be rejected.
         env->CallStaticVoidMethod(gClasses.calls, gClasses.callsForget, static_cast<jlong>(id));
         env->ExceptionClear();
         Pending pending{};
         if (takePending(id, pending)) {
-          pending.complete(pending.ctx, 0, nullptr, 0, code.c_str(), message.c_str());
+          pending.complete(pending.ctx, 0, fields.data(), fields.size(), code.c_str(), message.c_str());
         }
       }
       return id;
@@ -923,6 +951,7 @@ namespace rex::android {
       }
       std::free(error->code);
       std::free(error->message);
+      std::free(error->fields);
       std::free(error);
     }
 
@@ -1105,7 +1134,7 @@ namespace rex::android {
       }
     }
 
-    void nativeComplete(JNIEnv* env, jclass, jlong id, jboolean ok, jint length, jstring code, jstring message) {
+    void nativeComplete(JNIEnv* env, jclass, jlong id, jboolean ok, jint length, jstring code, jstring message, jbyteArray fields) {
       Pending pending{};
       if (!takePending(id, pending)) {
         return;  // Cancelled: Rust is no longer waiting.
@@ -1115,7 +1144,8 @@ namespace rex::android {
       } else {
         const std::string c = toString(env, code);
         const std::string m = toString(env, message);
-        pending.complete(pending.ctx, 0, nullptr, 0, c.c_str(), m.c_str());
+        const auto bytes = fieldBytes(env, fields);
+        pending.complete(pending.ctx, 0, bytes.data(), bytes.size(), c.c_str(), m.c_str());
       }
     }
 
@@ -1298,6 +1328,7 @@ namespace rex::android {
     c.callsHandle = env->GetStaticMethodID(c.calls, "handle", "(J)Lio/github/expo/modules/v2/async/PromiseHandle;");
     c.callsCancel = env->GetStaticMethodID(c.calls, "cancel", "(J)V");
     c.callsForget = env->GetStaticMethodID(c.calls, "forget", "(J)V");
+    c.errorFields = env->GetStaticMethodID(c.calls, "errorFields", "(Ljava/lang/Throwable;)[B");
     c.describe = env->GetStaticMethodID(c.throwableHelper, "describe", "(Ljava/lang/Throwable;)[Ljava/lang/String;");
     c.bindingOverflowBuffer = env->GetMethodID(c.binding, "overflowBuffer", "(I)Ljava/nio/ByteBuffer;");
     c.bindingOverflowArguments = env->GetMethodID(c.binding, "overflowArguments", "(Ljava/lang/String;Ljava/lang/String;Ljava/nio/ByteBuffer;)V");
@@ -1328,7 +1359,7 @@ namespace rex::android {
       {const_cast<char*>("nativeApi"), const_cast<char*>("()J"), reinterpret_cast<void*>(nativeApi)},
       {const_cast<char*>("nativeCreateHost"), const_cast<char*>("(Ldev/improve/rex/RexHost;)J"), reinterpret_cast<void*>(nativeCreateHost)},
       {const_cast<char*>("nativeDestroyHost"), const_cast<char*>("(J)V"), reinterpret_cast<void*>(nativeDestroyHost)},
-      {const_cast<char*>("nativeComplete"), const_cast<char*>("(JZILjava/lang/String;Ljava/lang/String;)V"), reinterpret_cast<void*>(nativeComplete)},
+      {const_cast<char*>("nativeComplete"), const_cast<char*>("(JZILjava/lang/String;Ljava/lang/String;[B)V"), reinterpret_cast<void*>(nativeComplete)},
       {const_cast<char*>("nativeEmit"), const_cast<char*>("([JI)V"), reinterpret_cast<void*>(nativeEmit)},
       {const_cast<char*>("nativeIsLoaded"), const_cast<char*>("(Ljava/lang/String;)Z"), reinterpret_cast<void*>(nativeIsLoaded)},
       {const_cast<char*>("nativeCallClosure"), const_cast<char*>("(Ldev/improve/rex/RustFunction;JI)I"), reinterpret_cast<void*>(nativeCallClosure)},

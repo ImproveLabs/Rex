@@ -79,7 +79,17 @@ import { RustCounter } from "../rex-counter/generated/typescript/RustCounter.gen
     throw Error("getter did not throw");
   } catch (e) { assert(e === sentinel, "original exception"); }
   assert(m.status({get type() { return m.status({type: "idle"}).type; }}).type === "idle", "re-entry");
-  throws(() => m.checked(0), "ERR_MISSING", "The source is missing.");
+  try {
+    m.checked(0);
+    throw new Error("expected a missing source");
+  } catch (error) {
+    assert(error instanceof Error, "declared failure is an Error");
+    assert(error.code === "ERR_MISSING", "declared code");
+    assert(error.message === "The source café.txt is missing.", "formatted message");
+    assert(error.path === "café.txt", "string field");
+    assert(error.progress.done === 1, "record field done");
+    assert(error.progress.total === 3, "record field total");
+  }
   throws(() => m.checked(-1), "ERR_DENIED", "Access denied");
   throws(() => m.crash(), "ERR_REX_PANIC", "fixture panic");
   assert(m.checked(2) === 3, "runtime survived");

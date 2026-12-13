@@ -173,6 +173,10 @@ open class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
     }
   }
 
+  internal open fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?, throwable: Throwable?) {
+    rejectOnJSThread(id, code, message, stack)
+  }
+
   /** Runs on the JS thread. */
   internal open fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
     val pointer = runtimePointer

@@ -14,8 +14,9 @@ impl Error {
         }
         let code = CStr::from_ptr((*error).code).to_string_lossy().into_owned();
         let message = CStr::from_ptr((*error).message).to_string_lossy().into_owned();
+        let fields = super::error_fields((*error).fields, (*error).fields_len);
         (api.error_free)(error);
-        Error::new(code, message)
+        Error::new(code, message).with_fields(fields)
     }
 }
 

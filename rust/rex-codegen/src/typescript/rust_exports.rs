@@ -46,7 +46,13 @@ pub(crate) fn module_file(
             let values = errors.variants.iter().map(|variant| literal(&variant.code)).collect::<Vec<_>>();
             let union = if values.is_empty() { "never".to_string() } else { values.join(" | ") };
             writeln!(codes, "export type {alias} = {union};").unwrap();
-            notes.push(format!("@throws An Error with a `{alias}` code."));
+            if errors.variants.iter().any(|variant| !variant.fields.is_empty()) {
+                let error = format!("{name}{}Error", upper_camel(&function.js_name));
+                error_union(&mut codes, &error, errors, &mut used);
+                notes.push(format!("@throws {{{error}}}"));
+            } else {
+                notes.push(format!("@throws An Error with a `{alias}` code."));
+            }
         }
         body.push_str(&doc("  ", function.doc.as_deref(), &notes));
         writeln!(body, "  {};", method(function, &mut used, Some(inputs))).unwrap();
@@ -100,6 +106,35 @@ pub(crate) fn module_file(
     out
 }
 
+pub(super) fn error_union(
+    out: &mut String,
+    name: &str,
+    errors: &rex_decl::ErrorCodesDecl,
+    used: &mut BTreeSet<String>,
+) {
+    writeln!(out, "export type {name} =").unwrap();
+    for (index, variant) in errors.variants.iter().enumerate() {
+        let mut fields = vec![format!("readonly code: {}", literal(&variant.code))];
+        let mut shadowed = Vec::new();
+        for (name, ty) in &variant.fields {
+            let mut names = Vec::new();
+            ty.names(&mut names);
+            used.extend(names);
+            if name == "message" {
+                continue;
+            }
+            let name = lower_camel(name);
+            if matches!(name.as_str(), "name" | "stack" | "cause") {
+                shadowed.push(literal(&name));
+            }
+            fields.push(format!("{}: {}", property(&name), shape(ty, true)));
+        }
+        let base = if shadowed.is_empty() { "Error".into() } else { format!("Omit<Error, {}>", shadowed.join(" | ")) };
+        let end = if index + 1 == errors.variants.len() { ";" } else { "" };
+        writeln!(out, "  | ({base} & {{ {} }}){end}", fields.join("; ")).unwrap();
+    }
+}
+
 fn parameters(function: &RustFunction, used: &mut BTreeSet<String>, inputs: Option<&str>) -> String {
     let mut options = "options".to_string();
     let mut parameters = function
@@ -135,6 +170,7 @@ fn method(function: &RustFunction, used: &mut BTreeSet<String>, inputs: Option<&
 pub(crate) fn lifetime_types(out: &mut String, exports: &RustExports<'_>, inputs: &str) {
     let mut ignored = BTreeSet::new();
     for (name, object) in &exports.lifetimes.objects {
+        let mut errors_out = String::new();
         out.push('\n');
         out.push_str(&doc("", object.doc.as_deref(), &[]));
         writeln!(out, "export interface {name} extends Disposable {{").unwrap();
@@ -142,6 +178,11 @@ pub(crate) fn lifetime_types(out: &mut String, exports: &RustExports<'_>, inputs
             let notes = exports
                 .errors(name, &function.name)
                 .map(|errors| {
+                    if errors.variants.iter().any(|variant| !variant.fields.is_empty()) {
+                        let alias = format!("{name}{}Error", upper_camel(&function.js_name));
+                        error_union(&mut errors_out, &alias, errors, &mut ignored);
+                        return format!("@throws {{{alias}}}");
+                    }
                     let codes = errors.variants.iter().map(|variant| literal(&variant.code)).collect::<Vec<_>>();
                     format!("@throws An Error with one of these codes: {}.", codes.join(", "))
                 })
@@ -151,6 +192,7 @@ pub(crate) fn lifetime_types(out: &mut String, exports: &RustExports<'_>, inputs
             writeln!(out, "  {};", method(function, &mut ignored, Some(inputs))).unwrap();
         }
         out.push_str("  dispose(): void;\n}\n");
+        out.push_str(&errors_out);
     }
     for (name, listener) in &exports.lifetimes.listeners {
         out.push('\n');

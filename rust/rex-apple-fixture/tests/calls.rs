@@ -44,6 +44,9 @@ fn calls() -> rex::Result<()> {
     assert_eq!(error.kind, ErrorKind::Thrown);
     assert_eq!(error.code, "ERR_CLIPBOARD_EMPTY");
     assert_eq!(error.message, "The clipboard is empty");
+    assert!(
+        matches!(ClipboardError::of(&error), Some(ClipboardError::Empty { message, attempts: 1 }) if message == "The clipboard is empty")
+    );
     Ok(())
 }
 

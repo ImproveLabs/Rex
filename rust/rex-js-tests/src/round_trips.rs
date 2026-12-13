@@ -51,11 +51,13 @@ pub struct Entry {
 
 #[derive(rex::ErrorCodes)]
 pub enum Failure {
-    /// The source is missing.
+    /// The source {path} is missing.
     #[rex(code = "ERR_MISSING")]
-    Missing,
+    Missing { path: String, progress: Option<Progress> },
     #[rex(code = "ERR_DENIED", message = "Access denied")]
     Denied,
+    #[rex(code = "ERR_FAILED")]
+    Failed { message: String, retry_after_ms: u32 },
 }
 
 pub struct RoundTrips;
@@ -122,10 +124,13 @@ impl RoundTrips {
     }
     pub fn checked(value: i32) -> Result<i32, Failure> {
         match value {
-            0 => Err(Failure::Missing),
+            0 => Err(Failure::Missing { path: "café.txt".into(), progress: Some(Progress { done: 1, total: 3 }) }),
             -1 => Err(Failure::Denied),
             _ => Ok(Self::helper(value)),
         }
+    }
+    pub async fn check_later() -> Result<(), Failure> {
+        Err(Failure::Failed { message: "Try again".into(), retry_after_ms: 50 })
     }
     pub fn crash() {
         panic!("fixture panic")

@@ -4,12 +4,14 @@ export type RustCounterModule = {
   /**
    * Advances a counter by the supplied step, defaulting to one.
    *
-   * @throws An Error with a `RustCounterNextValueErrorCode` code.
+   * @throws {RustCounterNextValueError}
    */
   nextValue(current: number, step?: number | null): number;
 };
 
 export type RustCounterNextValueErrorCode = "ERR_COUNTER_OVERFLOW";
+export type RustCounterNextValueError =
+  | (Error & { readonly code: "ERR_COUNTER_OVERFLOW"; current: number; step: number });
 
 const native = (globalThis as { expo?: { modules?: Record<string, Record<string, unknown>> } }).expo?.modules?.["RustCounter"];
 export const RustCounter = (native?.__rexFingerprint === "7423078b6de5ded4"

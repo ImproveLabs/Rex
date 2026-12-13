@@ -15,4 +15,8 @@ class ClipboardModule : ClipboardSpec() {
   }
 
   override fun read(): String = text
+
+  override fun entry(name: String): String = throw ClipboardMissingException(name, 120)
+
+  override suspend fun entryLater(): String = throw ClipboardBusyException("Try again", listOf("a", "b"))
 }

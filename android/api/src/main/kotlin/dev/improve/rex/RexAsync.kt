@@ -33,8 +33,8 @@ internal class RexAsyncContext : AsyncContext(InlineScheduler) {
     RexCalls.resolve(id, value, type)
   }
 
-  override fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
-    RexCalls.reject(id, code, message)
+  override fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?, throwable: Throwable?) {
+    RexCalls.reject(id, code, message, throwable?.rexFields())
   }
 }
 
@@ -43,6 +43,10 @@ internal class RexAsyncContext : AsyncContext(InlineScheduler) {
 object RexCalls {
   private val contexts = ThreadLocal.withInitial { RexAsyncContext() }
   private val pending = ConcurrentHashMap<Long, PromiseHandle>()
+
+  @JvmStatic
+  @CalledFromNative(by = "rex/RexCore.cpp")
+  fun errorFields(throwable: Throwable): ByteArray? = throwable.rexFields()
 
   /** The handle an async trampoline settles, for the Rust call [id]. */
   @JvmStatic
@@ -79,14 +83,14 @@ object RexCalls {
         reject(id, "ERR_REX_RESULT_TOO_LARGE", "The result does not fit the binary buffer")
         return
       }
-      RexNatives.nativeComplete(id, true, length, null, null)
+      RexNatives.nativeComplete(id, true, length, null, null, null)
     } finally {
       RexRefs.releaseTo(mark)
     }
   }
 
-  internal fun reject(id: Long, code: String, message: String) {
+  internal fun reject(id: Long, code: String, message: String, fields: ByteArray? = null) {
     pending.remove(id)
-    RexNatives.nativeComplete(id, false, 0, code, message)
+    RexNatives.nativeComplete(id, false, 0, code, message, fields)
   }
 }

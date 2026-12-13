@@ -5,6 +5,7 @@
 
 mod constants;
 mod error;
+mod error_types;
 pub mod project;
 mod rex_json;
 pub mod spec;

@@ -127,7 +127,19 @@ fn rust_members(name: &str, functions: &[rex_decl::RustFunction], exports: &Rust
             let error_codes: Vec<_> = errors
                 .into_iter()
                 .flat_map(|decl| &decl.variants)
-                .map(|variant| json!({ "code": variant.code, "message": variant.message }))
+                .map(|variant| {
+                    let mut value = json!({ "code": variant.code, "message": variant.message });
+                    if !variant.fields.is_empty() {
+                        value["fields"] = json!(variant
+                            .fields
+                            .iter()
+                            .map(|(name, ty)| {
+                                json!({ "name": lower_camel(name), "typescriptType": shape(ty, true) })
+                            })
+                            .collect::<Vec<_>>());
+                    }
+                    value
+                })
                 .collect::<Vec<_>>();
             let parameters: Vec<_> = function
                 .parameters

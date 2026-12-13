@@ -38,10 +38,22 @@
           "errorCodes": [
             {
               "code": "ERR_UNKNOWN_JOB",
+              "fields": [
+                {
+                  "name": "jobId",
+                  "typescriptType": "bigint"
+                }
+              ],
               "message": "The job has not been queued."
             },
             {
               "code": "ERR_QUEUE_BUSY",
+              "fields": [
+                {
+                  "name": "retryAfterMs",
+                  "typescriptType": "number"
+                }
+              ],
               "message": "The queue is busy."
             }
           ],

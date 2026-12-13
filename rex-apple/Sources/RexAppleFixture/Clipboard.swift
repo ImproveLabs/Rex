@@ -9,10 +9,6 @@ import Synchronization
 import ExpoModulesCore
 #endif
 
-nonisolated public final class ClipboardEmptyException: Exception, @unchecked Sendable {
-  public override var reason: String { "The clipboard is empty" }
-}
-
 /// The module that the Rust end-to-end tests call. Its state lives behind a lock, since Rust calls
 /// it from any thread.
 @RexModule
@@ -95,7 +91,7 @@ public final class Clipboard: ClipboardSpec {
 
   public func mustRead() throws -> String {
     guard let text = state.withLock({ $0.text }) else {
-      throw ClipboardEmptyException()
+      throw ClipboardError.empty(message: "The clipboard is empty", attempts: 1)
     }
     return text
   }
@@ -108,7 +104,7 @@ public final class Clipboard: ClipboardSpec {
       throw error
     }
     guard let text = state.withLock({ $0.text }) else {
-      throw Exception(name: "NothingToPick", description: "Nothing to pick", code: "ERR_NOTHING_TO_PICK")
+      throw ClipboardError.nothingToPick(delayMs: delayMs)
     }
     return text
   }

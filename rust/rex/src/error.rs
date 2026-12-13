@@ -8,6 +8,7 @@ pub struct Error {
     pub kind: ErrorKind,
     pub code: String,
     pub message: String,
+    fields: Vec<u8>,
 }
 
 /// What kind of failure an [`Error`] is. A module's own errors are `Thrown`.
@@ -35,11 +36,22 @@ impl Error {
     /// An error with a code; its kind follows from the code.
     pub fn new(code: impl Into<String>, message: impl Into<String>) -> Error {
         let code = code.into();
-        Error { kind: kind_of(&code), code, message: message.into() }
+        Self::with_kind(kind_of(&code), code, message)
     }
 
     pub fn with_kind(kind: ErrorKind, code: impl Into<String>, message: impl Into<String>) -> Error {
-        Error { kind, code: code.into(), message: message.into() }
+        Error { kind, code: code.into(), message: message.into(), fields: Vec::new() }
+    }
+
+    #[doc(hidden)]
+    pub fn with_fields(mut self, fields: Vec<u8>) -> Self {
+        self.fields = fields;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn fields(&self) -> &[u8] {
+        &self.fields
     }
 
     /// What an [`AsyncClosure`](crate::AsyncClosure)'s future returns to give up: the module's call waiting on it is

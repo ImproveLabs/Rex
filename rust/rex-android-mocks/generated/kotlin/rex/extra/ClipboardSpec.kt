@@ -4,6 +4,7 @@ package rex.extra
 import dev.improve.rex.Rex
 import dev.improve.rex.RexPin
 import dev.improve.rex.RexSpec
+import dev.improve.rex.RustOnly
 import io.github.expo.modules.v2.Module
 
 @RexSpec(name = "Clipboard")
@@ -13,4 +14,10 @@ abstract class ClipboardSpec : Module() {
 
   @Rex @RexPin(fingerprint = "204ba11d407bb18c", shape = "()S")
   abstract fun read(): String
+
+  @Rex @RustOnly @RexPin(fingerprint = "2123e67055ed68cf", shape = "(b)S")
+  abstract fun entry(name: String): String
+
+  @Rex @RustOnly @RexPin(fingerprint = "417bfa9a81eb6ae4", shape = "a()b")
+  abstract suspend fun entryLater(): String
 }

@@ -25,7 +25,7 @@ pub use conditional::{conditional, conditional_attribute, test_only};
 pub use constants::{constant_languages, Constant, ConstantLanguage};
 pub use declarations::{ConditionalType, Declarations, TypeImports};
 pub use diagnostic::{Diagnostic, Result};
-pub use error_codes::{read_error_codes, ErrorCode, ErrorCodesDecl};
+pub use error_codes::{read_error_codes, ErrorCode, ErrorCodesDecl, MessagePart};
 pub use module::{
     read_args, read_module, Arg, Classes, Member, MemberKind, ModuleDecl, Only, Parameter, TypeRef, MAX_ARGUMENTS,
 };

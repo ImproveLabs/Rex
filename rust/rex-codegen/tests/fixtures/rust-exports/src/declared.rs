@@ -34,9 +34,9 @@ pub enum Status {
 pub enum JobError {
     /// The job has not been queued.
     #[rex(code = "ERR_UNKNOWN_JOB")]
-    Unknown,
+    Unknown { job_id: u64 },
     #[rex(code = "ERR_QUEUE_BUSY", message = "The queue is busy.")]
-    Busy,
+    Busy { retry_after_ms: u32 },
 }
 
 pub struct Jobs;
@@ -46,8 +46,7 @@ pub struct Jobs;
 impl Jobs {
     /// Checks the state of one job.
     pub fn status(job_id: u64) -> Result<Status, JobError> {
-        let _ = job_id;
-        Err(JobError::Unknown)
+        Err(JobError::Unknown { job_id })
     }
 
     /// Queues one job.

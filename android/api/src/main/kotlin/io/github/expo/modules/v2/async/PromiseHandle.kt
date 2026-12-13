@@ -33,6 +33,7 @@ class PromiseHandle internal constructor(
   private var type: TypeDescriptor? = null
   private var buffered: Boolean = false
   private var rejected: Boolean = false
+  private var errorFields: Throwable? = null
 
   /** Rex: the coroutine [launch] started, so a host that drops the call can cancel it. */
   @Volatile
@@ -116,13 +117,9 @@ class PromiseHandle internal constructor(
       return
     }
 
-    // Described here, on the settling thread, so the JS thread only crosses the result over.
-    val code = if (throwable is CancellationException) {
-      CANCELLED_CODE
-    } else {
-      ThrowableHelper.codeOf(throwable)
-    }
+    val code = if (throwable is CancellationException) CANCELLED_CODE else ThrowableHelper.codeOf(throwable)
     value = arrayOf(code, ThrowableHelper.messageOf(throwable), throwable.stackTraceToString())
+    errorFields = throwable.takeIf { it is dev.improve.rex.RexErrorFields }
     rejected = true
     context.postSettle(this)
   }
@@ -136,7 +133,9 @@ class PromiseHandle internal constructor(
     if (rejected) {
       @Suppress("UNCHECKED_CAST")
       val description = outcome as Array<String>
-      context.rejectOnJSThread(id, description[0], description[1], description[2])
+      val fields = errorFields
+      errorFields = null
+      context.rejectOnJSThread(id, description[0], description[1], description[2], fields)
     } else {
       context.resolveOnJSThread(id, outcome, checkNotNull(type), buffered)
     }

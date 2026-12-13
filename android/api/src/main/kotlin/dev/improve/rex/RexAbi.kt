@@ -11,5 +11,5 @@ import io.github.expo.kolibri.CalledFromNative
 @CalledFromNative(by = "rex/RexCore.cpp")
 object RexAbi {
   @JvmField
-  val VERSION: Int = 4
+  val VERSION: Int = 5
 }

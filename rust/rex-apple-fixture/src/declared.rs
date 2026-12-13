@@ -148,6 +148,15 @@ pub trait Callbacks {
     fn twice(&self, value: i64) -> i64;
 }
 
+#[derive(rex::ErrorCodes)]
+pub enum ClipboardError {
+    #[rex(code = "ERR_CLIPBOARD_EMPTY")]
+    Empty { message: String, attempts: u32 },
+    /// Nothing to pick
+    #[rex(code = "ERR_NOTHING_TO_PICK")]
+    NothingToPick { delay_ms: i64 },
+}
+
 #[rex::module(swift = "Clipboard")]
 pub trait Clipboard {
     fn add(&self, a: i64, b: i64) -> i64;
@@ -160,7 +169,9 @@ pub trait Clipboard {
     fn store(&self, item: &ClipItem) -> i64;
     fn items(&self, tag: Option<&str>) -> Vec<ClipItem>;
     fn format(&self, text: &str) -> ClipFormat;
+    #[rex(throws(ClipboardError))]
     fn must_read(&self) -> String;
+    #[rex(throws(ClipboardError))]
     async fn pick(&self, delay_ms: i64) -> String;
     async fn clear(&self);
     fn simulate_java_script_listener(&self, event: &str, listening: bool);

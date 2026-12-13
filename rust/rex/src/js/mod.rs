@@ -15,7 +15,7 @@ mod value;
 
 #[doc(hidden)]
 pub use abi::Api;
-pub use call::{invoke, Call};
+pub use call::{invoke, Call, JsError};
 pub use conversion::{FromJs, ToJs};
 pub use descriptor::{Member, Module};
 pub use registration::register;

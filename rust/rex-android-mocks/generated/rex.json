@@ -28,6 +28,30 @@
           ],
           "rustOnly": false,
           "text": "()->string"
+        },
+        {
+          "async": false,
+          "fingerprint": "2123e67055ed68cf",
+          "javascriptName": "entry",
+          "kind": "function",
+          "name": "entry",
+          "platforms": [
+            "android"
+          ],
+          "rustOnly": true,
+          "text": "(string)->string"
+        },
+        {
+          "async": true,
+          "fingerprint": "417bfa9a81eb6ae4",
+          "javascriptName": "entryLater",
+          "kind": "function",
+          "name": "entry_later",
+          "platforms": [
+            "android"
+          ],
+          "rustOnly": true,
+          "text": "async ()->string"
         }
       ],
       "name": "Clipboard",

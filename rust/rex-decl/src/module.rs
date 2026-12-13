@@ -85,6 +85,8 @@ pub struct Member {
     pub returns: TypeRef,
     /// The result as written (unwrapped), for the macro; `None` for `()`.
     pub returns_syntax: Option<Type>,
+    /// The error enum used to generate native exception declarations.
+    pub throws: Option<syn::TypePath>,
     pub rust_only: bool,
     pub only: Option<Only>,
     pub main_actor: bool,
@@ -308,6 +310,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
         parameters: Vec::new(),
         returns: TypeRef::Unit,
         returns_syntax: None,
+        throws: None,
         rust_only: module.rust_only,
         only: None,
         main_actor: false,
@@ -317,6 +320,9 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
     let (mut get, mut set, mut event, mut observed) = (false, false, false, false);
     for arg in rex_args(&method.attrs)? {
         match (arg.name.as_str(), &arg.value) {
+            ("throws", Some(value)) if member.throws.is_none() => {
+                member.throws = Some(syn::parse_str(value)?);
+            }
             ("event", None) => event = true,
             ("observed", None) => observed = true,
             ("get", None) => get = true,
@@ -332,7 +338,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 return Err(unknown_argument(
                     &arg,
                     "a member takes `event`, `observed`, `get`, `set`, `rust_only`, `android`, `apple`, `main_actor`, \
-                     `name`, and `kotlin` and `swift` for a `SharedRef` result",
+                     `name`, `throws(Error)`, and `kotlin` and `swift` for a `SharedRef` result",
                 ))
             }
         }
@@ -838,7 +844,15 @@ pub fn read_args(args: proc_macro2::TokenStream) -> Result<Vec<Arg>> {
     let parser = syn::meta::parser(|meta| {
         let name = meta.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
         let span = meta.path.span();
-        if meta.input.peek(syn::Token![=]) {
+        if name == "throws" && meta.input.peek(syn::token::Paren) {
+            let contents;
+            syn::parenthesized!(contents in meta.input);
+            let path: syn::TypePath = contents.parse()?;
+            if !contents.is_empty() || path.qself.is_some() {
+                return Err(contents.error("expected one named error enum"));
+            }
+            out.push(Arg { name, value: Some(quote_type(&Type::Path(path))), span });
+        } else if meta.input.peek(syn::Token![=]) {
             let value: syn::LitStr = meta.value()?.parse()?;
             out.push(Arg { name, value: Some(value.value()), span });
         } else {

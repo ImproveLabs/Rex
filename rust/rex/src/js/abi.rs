@@ -1,7 +1,7 @@
 //! Mirrors rex_js.h. All handles belong to one invocation.
 use std::ffi::c_void;
 
-pub(super) const VERSION: u32 = 2;
+pub(super) const VERSION: u32 = 3;
 pub(super) type Handle = *const c_void;
 pub(super) type Raw = *mut c_void;
 pub(super) type Invoke = unsafe extern "C" fn(*const Api, Raw) -> Handle;
@@ -72,7 +72,7 @@ pub struct Api {
     pub(super) set_item: unsafe extern "C" fn(Raw, Handle, usize, Handle) -> bool,
     pub(super) set: unsafe extern "C" fn(Raw, Handle, usize, Handle) -> bool,
     pub(super) insert: unsafe extern "C" fn(Raw, Handle, Span, Handle) -> bool,
-    pub(super) raise: unsafe extern "C" fn(Raw, Span, Span) -> (),
+    pub(super) raise: unsafe extern "C" fn(Raw, Span, Span, Handle),
     pub(super) receiver: unsafe extern "C" fn(Raw) -> Handle,
     pub(super) wrap: unsafe extern "C" fn(Raw, *const super::Module, Owned) -> Handle,
     pub(super) unwrap: unsafe extern "C" fn(Raw, Handle, *const super::Module, *mut bool) -> Raw,

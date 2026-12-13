@@ -215,6 +215,31 @@ impl<'a> TypeSelection<'a> {
         Ok(None)
     }
 
+    fn require_error(
+        &mut self,
+        project: &'a Project,
+        module: &str,
+        site: &str,
+        ty: &syn::TypePath,
+        imports: Option<&rex_decl::TypeImports>,
+    ) -> Result<Option<String>, String> {
+        let (owner, error) = super::rust_exports::error_codes(project, module, ty, site, imports)?;
+        let imports = owner.declarations.type_imports.get(&error.name);
+        for variant in &error.variants {
+            for (field, shape) in &variant.fields {
+                let site = format!("{}::{}.{field}", error.name, variant.name);
+                let mut named = Vec::new();
+                shape.names(&mut named);
+                for name in named {
+                    if let Some(conditional) = self.require(owner, &site, &name, imports)? {
+                        return Ok(Some(conditional));
+                    }
+                }
+            }
+        }
+        Ok(None)
+    }
+
     fn require_functions(
         &mut self,
         project: &'a Project,
@@ -223,10 +248,14 @@ impl<'a> TypeSelection<'a> {
     ) -> Result<Option<String>, String> {
         for function in functions {
             let site = format!("{owner}::{}", function.name);
+            let imports = project.declarations.rust_module_imports.get(owner);
+            if let Some(ty) = &function.error {
+                if let Some(conditional) = self.require_error(project, owner, &site, ty, imports)? {
+                    return Ok(Some(conditional));
+                }
+            }
             for name in function_names(function) {
-                if let Some(error) =
-                    self.require(project, &site, &name, project.declarations.rust_module_imports.get(owner))?
-                {
+                if let Some(error) = self.require(project, &site, &name, imports)? {
                     return Ok(Some(error));
                 }
             }
@@ -281,10 +310,14 @@ pub(super) fn select_types(project: &Project) -> Result<SelectedTypes<'_>, Strin
             member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
             names(&member.returns, &mut named);
             let site = format!("{}::{}", module.name, member.name);
+            let imports = project.declarations.module_imports.get(&module.name);
+            if let Some(ty) = &member.throws {
+                if let Some(conditional) = selection.require_error(project, &module.name, &site, ty, imports)? {
+                    return Err(conditional);
+                }
+            }
             for name in named {
-                if let Some(conditional) =
-                    selection.require(project, &site, &name, project.declarations.module_imports.get(&module.name))?
-                {
+                if let Some(conditional) = selection.require(project, &site, &name, imports)? {
                     return Err(conditional);
                 }
             }

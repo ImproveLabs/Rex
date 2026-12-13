@@ -87,10 +87,7 @@ fn reach<'a>(
     let mut visited = BTreeSet::new();
     let mut objects = BTreeMap::new();
     let mut listeners = BTreeMap::new();
-    let imports = project.declarations.rust_module_imports.get(module);
-    for name in functions.iter().flat_map(types::function_names) {
-        pending.push((project, imports, name));
-    }
+    enqueue_functions(project, module, functions, &mut pending)?;
     while let Some((scope, imports, name)) = pending.pop() {
         let owner = types::declaring_project(scope, module, &name, imports)?;
         if !visited.insert((owner.root.as_path(), name.clone())) {
@@ -99,12 +96,12 @@ fn reach<'a>(
         let mut children = Vec::new();
         let imports = if let Some(object) = types::object(owner, &name) {
             objects.insert(object.name.as_str(), object);
-            children.extend(object.functions.iter().flat_map(types::function_names));
-            owner.declarations.rust_module_imports.get(&name)
+            enqueue_functions(owner, &name, &object.functions, &mut pending)?;
+            continue;
         } else if let Some(listener) = types::listener(owner, &name) {
             listeners.insert(listener.name.as_str(), listener);
-            children.extend(listener.functions.iter().flat_map(types::function_names));
-            owner.declarations.rust_module_imports.get(&name)
+            enqueue_functions(owner, &name, &listener.functions, &mut pending)?;
+            continue;
         } else {
             records.insert(name.clone());
             match owner.declarations.find(&name) {
@@ -119,6 +116,26 @@ fn reach<'a>(
         pending.extend(children.into_iter().map(|child| (owner, imports, child)));
     }
     Ok((objects, listeners))
+}
+
+fn enqueue_functions<'a>(
+    project: &'a Project,
+    module: &str,
+    functions: &[RustFunction],
+    pending: &mut Vec<(&'a Project, Option<&'a rex_decl::TypeImports>, String)>,
+) -> Result<(), String> {
+    let imports = project.declarations.rust_module_imports.get(module);
+    pending.extend(functions.iter().flat_map(types::function_names).map(|name| (project, imports, name)));
+    for function in functions {
+        let Some(ty) = &function.error else { continue };
+        let site = format!("{module}::{}", function.name);
+        let (owner, error) = super::rust_exports::error_codes(project, module, ty, &site, imports)?;
+        let imports = owner.declarations.type_imports.get(&error.name);
+        let mut names = Vec::new();
+        super::rust_exports::error_names(error, &mut names);
+        pending.extend(names.into_iter().map(|name| (owner, imports, name)));
+    }
+    Ok(())
 }
 
 fn validate_functions(owner: &Project, name: &str, functions: &[RustFunction], queued: bool) -> Result<(), String> {

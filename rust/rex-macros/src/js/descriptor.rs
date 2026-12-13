@@ -26,17 +26,29 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
             locals.push(quote! {let #local:#owned=call.argument(#index,#label)?;});
             args.push(value);
         }
-        let handle_error = function.error.as_ref().map(|_| quote! {.map_err(::rex::ErrorCodes::into_error)?});
         let (receiver, invoke) = if object {
             (quote!(let receiver=call.receiver::<#ty>()?;), quote!(receiver.#method(#(#args),*)))
         } else {
             (quote!(), quote!(<#ty>::#method(#(#args),*)))
         };
         let (body, flags) = if function.is_async {
-            (quote!(call.spawn(async move{let result=#invoke.await #handle_error;Ok(result)})), quote!(.asynchronous()))
+            let spawn = if function.error.is_some() {
+                quote!(call.spawn_fallible(async move { #invoke.await }))
+            } else {
+                quote!(call.spawn(async move { Ok(#invoke.await) }))
+            };
+            (spawn, quote!(.asynchronous()))
         } else {
             let flags = function.is_getter.then(|| quote!(.getter()));
-            (quote!(let result=#invoke #handle_error;::rex::js::ToJs::to_js(result,call)), quote!(#flags))
+            let result = if function.error.is_some() {
+                quote!(match #invoke {
+                    Ok(value) => ::rex::js::ToJs::to_js(value, call),
+                    Err(error) => ::rex::js::JsError::raise(error, call),
+                })
+            } else {
+                quote!(::rex::js::ToJs::to_js(#invoke, call))
+            };
+            (result, quote!(#flags))
         };
         quote! {{
             unsafe extern "C" fn trampoline(api:*const ::rex::js::Api, raw:*mut ::std::ffi::c_void)
@@ -52,9 +64,10 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
     });
     let module = quote! {{
      extern "C" fn fingerprint()->u64{
-       let mut deps=::rex::js::Dependencies::default();
+       let mut dependencies=::rex::js::Dependencies::default();
+       let deps = &mut dependencies;
        #deps
-       deps.finish(#fingerprint)
+       dependencies.finish(#fingerprint)
      }
      ::rex::js::Module::new(#name,fingerprint,&[#(#members),*])
     }};

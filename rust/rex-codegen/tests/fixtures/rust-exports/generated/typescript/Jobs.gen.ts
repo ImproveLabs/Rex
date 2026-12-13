@@ -6,7 +6,7 @@ export type JobsModule = {
   /**
    * Checks the state of one job.
    *
-   * @throws An Error with a `JobsStatusErrorCode` code.
+   * @throws {JobsStatusError}
    */
   status(jobId: bigint): Status;
   /**
@@ -20,6 +20,9 @@ export type JobsModule = {
 };
 
 export type JobsStatusErrorCode = "ERR_UNKNOWN_JOB" | "ERR_QUEUE_BUSY";
+export type JobsStatusError =
+  | (Error & { readonly code: "ERR_UNKNOWN_JOB"; jobId: bigint })
+  | (Error & { readonly code: "ERR_QUEUE_BUSY"; retryAfterMs: number });
 
 const native = (globalThis as { expo?: { modules?: Record<string, Record<string, unknown>> } }).expo?.modules?.["JobQueue"];
 export const Jobs = (native?.__rexFingerprint === "9e67a7717df89927"

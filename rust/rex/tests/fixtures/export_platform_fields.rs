@@ -25,3 +25,17 @@ impl Session {
         unreachable!()
     }
 }
+
+#[derive(rex::ErrorCodes)]
+pub enum ExportError {
+    #[rex(code = "ERR_ACTIVITY")]
+    Gone { activity: rex::ActivityId },
+}
+
+pub struct Activities;
+#[rex::module]
+impl Activities {
+    pub fn activity() -> Result<(), ExportError> {
+        Err(ExportError::Gone { activity: rex::ActivityId(1) })
+    }
+}

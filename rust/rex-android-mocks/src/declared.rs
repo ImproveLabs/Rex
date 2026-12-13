@@ -107,10 +107,23 @@ pub struct Offset {
     pub dy: f64,
 }
 
+#[derive(rex::ErrorCodes)]
+pub enum ClipboardError {
+    /// No clipboard entry named {name}
+    #[rex(code = "ERR_CLIPBOARD_ENTRY")]
+    Missing { name: String, retry_after_ms: u32 },
+    #[rex(code = "ERR_CLIPBOARD_BUSY")]
+    Busy { message: String, history: Vec<String> },
+}
+
 #[rex::module(kotlin = "rex.extra.ClipboardModule")]
 pub trait Clipboard {
     fn write(&self, value: &str);
     fn read(&self) -> String;
+    #[rex(throws(ClipboardError), rust_only)]
+    fn entry(&self, name: &str) -> String;
+    #[rex(throws(ClipboardError), rust_only)]
+    async fn entry_later(&self) -> String;
 }
 
 #[rex::module(kotlin = "rex.extra.PlacementsModule")]

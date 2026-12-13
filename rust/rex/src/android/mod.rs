@@ -26,3 +26,11 @@ pub use closure::{pending_async_calls, AsyncClosure, Closure, ClosureArg, HeldAs
 pub use host::{api, check_abi, env, host, init, library_api, Host, HostCache};
 pub use module::{Function, Kind, Module, Subscription};
 pub use shared_ref::{SharedRef, SharedRefArg};
+
+unsafe fn error_fields(data: *const u8, len: usize) -> Vec<u8> {
+    if len == 0 {
+        Vec::new()
+    } else {
+        std::slice::from_raw_parts(data, len).to_vec()
+    }
+}

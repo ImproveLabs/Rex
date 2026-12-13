@@ -82,6 +82,7 @@ rex = {{ path = {root:?}, features = ["js"] }}
         "`Change::Presented.activity` cannot cross the JavaScript bridge",
         "`Handles.buffer` cannot cross the JavaScript bridge",
         "`Handles.reference` cannot cross the JavaScript bridge",
+        "`ExportError::Gone.activity` cannot cross the JavaScript bridge",
     ] {
         assert!(stderr.contains(expected), "missing {expected} in {stderr}");
     }

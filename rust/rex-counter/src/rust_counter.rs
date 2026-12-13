@@ -5,14 +5,15 @@ pub struct RustCounter;
 pub enum CounterError {
     /// The result would overflow a signed 32-bit counter.
     #[rex(code = "ERR_COUNTER_OVERFLOW")]
-    Overflow,
+    Overflow { current: i32, step: i32 },
 }
 
 #[rex::module]
 impl RustCounter {
     /// Advances a counter by the supplied step, defaulting to one.
     pub fn next_value(current: i32, step: Option<i32>) -> Result<i32, CounterError> {
-        current.checked_add(step.unwrap_or(1)).ok_or(CounterError::Overflow)
+        let step = step.unwrap_or(1);
+        current.checked_add(step).ok_or(CounterError::Overflow { current, step })
     }
 }
 
@@ -26,6 +27,9 @@ mod tests {
         assert_eq!(RustCounter::next_value(8, None).ok(), Some(9));
         let error = RustCounter::next_value(i32::MAX, Some(2)).unwrap_err();
         assert_eq!(error.code(), "ERR_COUNTER_OVERFLOW");
-        assert!(matches!(CounterError::of(&error.into_error()), Some(CounterError::Overflow)));
+        assert!(matches!(
+            CounterError::of(&error.into_error()),
+            Some(CounterError::Overflow { current: i32::MAX, step: 2 })
+        ));
     }
 }

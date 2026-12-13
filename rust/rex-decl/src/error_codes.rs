@@ -23,6 +23,14 @@ pub struct ErrorCode {
     pub message: String,
     pub doc: Option<String>,
     pub span: Span,
+    pub fields: Vec<(String, crate::Shape)>,
+    pub template: Vec<MessagePart>,
+}
+
+#[derive(Clone, Debug)]
+pub enum MessagePart {
+    Text(String),
+    Field(String),
 }
 
 pub fn read_error_codes(input: &DeriveInput) -> Result<ErrorCodesDecl> {
@@ -36,7 +44,7 @@ pub fn read_error_codes(input: &DeriveInput) -> Result<ErrorCodesDecl> {
         }
         let Data::Enum(data) = &input.data else {
             return Err(at(input.ident.span(), "declared error codes are an enum")
-                .help("write an enum with one unit variant per error"));
+                .help("write an enum with one variant per error"));
         };
         if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
             return Err(at(input.generics.span(), "a declared error enum is never generic")
@@ -48,10 +56,32 @@ pub fn read_error_codes(input: &DeriveInput) -> Result<ErrorCodesDecl> {
             let variant_name = variant.ident.unraw().to_string();
             let place = format!("{name}::{variant_name}");
             let span = variant.ident.span();
-            if !matches!(variant.fields, Fields::Unit) {
-                return Err(at(span, "a declared error is a unit variant").within(&place).help(
-                    "make the variant a unit and declare its message with documentation or `#[rex(message = \"…\")]`",
-                ));
+            if matches!(variant.fields, Fields::Unnamed(_)) {
+                return Err(at(span, "a declared error is a unit or named-field variant")
+                    .within(&place)
+                    .help("name the variant's fields"));
+            }
+            let mut fields = Vec::new();
+            let mut properties = BTreeSet::new();
+            for field in &variant.fields {
+                let ident = field.ident.as_ref().unwrap();
+                let name = ident.unraw().to_string();
+                if let Some(attr) = conditional_attribute(&field.attrs) {
+                    return Err(crate::conditional(attr).within(format!("{place}.{name}")));
+                }
+                let property = crate::names::lower_camel(&name);
+                if property == "code" || !properties.insert(property) {
+                    return Err(at(
+                        ident.span(),
+                        "an error field must have a distinct property name and cannot be named code",
+                    )
+                    .within(format!("{place}.{name}")));
+                }
+                let shape = crate::shape(&field.ty).map_err(|e| e.within(format!("{place}.{name}")))?;
+                if name == "message" && shape != crate::Shape::String {
+                    return Err(at(ident.span(), "the message field must be a String").within(&place));
+                }
+                fields.push((name, shape));
             }
             if let Some(attr) = conditional_attribute(&variant.attrs) {
                 return Err(at(attr.span(), "a declared error is unconditional")
@@ -82,12 +112,49 @@ pub fn read_error_codes(input: &DeriveInput) -> Result<ErrorCodesDecl> {
                     .help("give each variant a distinct code"));
             }
             let doc = doc_text(&variant.attrs);
-            let message = message.or_else(|| doc.clone()).unwrap_or_else(|| code.clone());
-            variants.push(ErrorCode { name: variant_name, code, message, doc, span });
+            let explicit = message.or_else(|| doc.clone());
+            let template = match explicit.as_ref() {
+                Some(value)
+                    if matches!(variant.fields, Fields::Named(_))
+                        && !fields.iter().any(|(name, _)| name == "message") =>
+                {
+                    message_template(value, &fields).map_err(|problem| at(span, &problem).within(&place))?
+                }
+                _ => Vec::new(),
+            };
+            let message = explicit.unwrap_or_else(|| code.clone());
+            variants.push(ErrorCode { name: variant_name, code, message, doc, span, fields, template });
         }
         Ok(ErrorCodesDecl { name: name.clone(), doc: doc_text(&input.attrs), variants, span: input.ident.span() })
     };
     read().map_err(|error: Diagnostic| error.within(name))
+}
+
+fn message_template(value: &str, fields: &[(String, crate::Shape)]) -> std::result::Result<Vec<MessagePart>, String> {
+    let mut parts = Vec::new();
+    let mut text = String::new();
+    let mut chars = value.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '{' | '}' if chars.next_if_eq(&ch).is_some() => text.push(ch),
+            '{' => {
+                if !text.is_empty() {
+                    parts.push(MessagePart::Text(std::mem::take(&mut text)));
+                }
+                let name: String = std::iter::from_fn(|| chars.next_if(|&c| c != '}')).collect();
+                if chars.next_if_eq(&'}').is_none() || !fields.iter().any(|(field, _)| *field == name) {
+                    return Err(format!("error message template names an unknown or unclosed field: `{name}`"));
+                }
+                parts.push(MessagePart::Field(name));
+            }
+            '}' => return Err("unmatched `}` in the error message template".into()),
+            _ => text.push(ch),
+        }
+    }
+    if !text.is_empty() {
+        parts.push(MessagePart::Text(text));
+    }
+    Ok(parts)
 }
 
 /// Whether this attribute declares Rex error codes.

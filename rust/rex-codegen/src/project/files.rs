@@ -167,6 +167,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             out.insert("swift/Types.swift".to_string(), own_header(types.swift(apple)?));
         }
     }
+    write_native_errors(project, &krate, &types, &header, &mut out)?;
     for (path, text) in crate::constants::files(&own, &project.name, &kotlin_package, &header)? {
         if out.insert(path.clone(), text).is_some() {
             return Err(coded(
@@ -178,6 +179,46 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
         }
     }
     Ok(out)
+}
+
+fn write_native_errors(
+    project: &Project,
+    krate: &Crate<'_>,
+    types: &RustTypes,
+    header: &str,
+    out: &mut BTreeMap<String, String>,
+) -> Result<(), String> {
+    let mut kotlin = BTreeMap::new();
+    let mut swift = BTreeMap::new();
+    for module in &project.declarations.modules {
+        let imports = project.declarations.module_imports.get(&module.name);
+        for member in &module.members {
+            let Some(ty) = &member.throws else { continue };
+            let site = format!("{}::{}", module.name, member.name);
+            let (_, error) = super::rust_exports::error_codes(project, &module.name, ty, &site, imports)?;
+            if member.on_android() {
+                if let Some(package) = module.kotlin_package() {
+                    kotlin.insert((package, error.name.as_str()), error);
+                }
+            }
+            if member.on_apple() && module.swift.is_some() {
+                swift.insert(error.name.as_str(), error);
+            }
+        }
+    }
+    for ((package, name), error) in kotlin {
+        let body = crate::error_types::kotlin(types, error).map_err(|message| format!("{name}: {message}"))?;
+        let imports = spec::kotlin_imports(krate, package, &body);
+        let imports = imports.iter().map(|import| format!("import {import}\n")).collect::<String>();
+        out.insert(
+            format!("kotlin/{}/{name}.kt", package.replace('.', "/")),
+            format!("// {header}\npackage {package}\n\n{imports}\n{body}"),
+        );
+    }
+    for (name, error) in swift {
+        out.insert(format!("swift/{name}.swift"), crate::error_types::swift(header, error));
+    }
+    Ok(())
 }
 
 /// Types each platform needs, including types inside a member's records, unions and closures.
@@ -211,6 +252,12 @@ fn reach_member(declarations: &Declarations, member: &rex_decl::Member, used: &m
     let mut named = Vec::new();
     member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
     names(&member.returns, &mut named);
+    if let Some(ty) = &member.throws {
+        let name = ty.path.segments.last().unwrap().ident.to_string();
+        if let Some(error) = declarations.error_codes.iter().find(|error| error.name == name) {
+            super::rust_exports::error_names(error, &mut named);
+        }
+    }
     for name in named {
         reached(declarations, &name, used);
     }

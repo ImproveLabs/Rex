@@ -42,6 +42,7 @@ fn both_module_kinds_match_the_checked_in_outputs() {
     assert_eq!(jobs["source"], "src/declared.rs");
     assert_eq!(jobs["members"][0]["parameters"][0]["typescriptType"], "bigint");
     assert_eq!(jobs["members"][0]["errorCodes"][1]["message"], "The queue is busy.");
+    assert_eq!(jobs["members"][0]["errorCodes"][1]["fields"][0]["name"], "retryAfterMs");
     assert_eq!(jobs["members"][1]["minArity"], 1);
     assert!(files["typescript/Jobs.gen.ts"].contains(jobs["fingerprint"].as_str().unwrap()));
     assert_eq!(data["types"][3]["tag"], "state");

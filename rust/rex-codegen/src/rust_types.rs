@@ -374,7 +374,7 @@ impl RustTypes {
         Ok(out)
     }
 
-    fn kotlin_type(&self, shape: &Shape) -> Result<String, String> {
+    pub(crate) fn kotlin_type(&self, shape: &Shape) -> Result<String, String> {
         Ok(match shape {
             Shape::Scalar(rust) => match *rust {
                 "bool" => "Boolean",
@@ -494,7 +494,7 @@ impl RustTypes {
     }
 }
 
-fn kotlin_identifier(name: &str) -> String {
+pub(crate) fn kotlin_identifier(name: &str) -> String {
     if rex_decl::names::KOTLIN_KEYWORDS.contains(&name) {
         format!("`{name}`")
     } else {
@@ -547,7 +547,7 @@ pub(crate) fn lower_camel(name: &str) -> String {
     out
 }
 
-fn swift_identifier(name: &str) -> String {
+pub(crate) fn swift_identifier(name: &str) -> String {
     if rex_decl::names::SWIFT_KEYWORDS.contains(&name) {
         format!("`{name}`")
     } else {

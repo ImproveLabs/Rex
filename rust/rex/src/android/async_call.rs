@@ -40,7 +40,8 @@ pub(super) unsafe extern "C" fn complete<T: Decode>(
         Err(Error::new(
             CStr::from_ptr(code).to_string_lossy().into_owned(),
             CStr::from_ptr(message).to_string_lossy().into_owned(),
-        ))
+        )
+        .with_fields(super::error_fields(data, len)))
     };
     let waker = {
         let mut state = shared.state.lock().unwrap();

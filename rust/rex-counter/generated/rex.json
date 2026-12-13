@@ -51,6 +51,16 @@
           "errorCodes": [
             {
               "code": "ERR_COUNTER_OVERFLOW",
+              "fields": [
+                {
+                  "name": "current",
+                  "typescriptType": "number"
+                },
+                {
+                  "name": "step",
+                  "typescriptType": "number"
+                }
+              ],
               "message": "The result would overflow a signed 32-bit counter."
             }
           ],

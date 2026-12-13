@@ -478,27 +478,33 @@ use it as a scene key.
 
 ### 5.8 Errors (stage S6)
 
-Codes are the contract between an implementation and its callers, so they are declared:
+Declare the codes and any data an error carries on a Rust enum.
 
 ```rust
 #[derive(rex::ErrorCodes)]
-pub enum ClipboardError {
-    /// The clipboard holds nothing to paste.
-    #[rex(code = "ERR_CLIPBOARD_EMPTY")]
-    Empty,
-    #[rex(code = "ERR_CLIPBOARD_DENIED")]
+pub enum OpenError {
+    /// The file {path} does not exist.
+    #[rex(code = "ERR_NOT_FOUND")]
+    NotFound { path: String },
+    #[rex(code = "ERR_FAILED")]
+    Failed { message: String },
+    #[rex(code = "ERR_DENIED")]
     Denied,
 }
-
-#[rex(throws(ClipboardError))]
-fn read(&self) -> String;
 ```
 
-- Kotlin gets one exception class per variant (`ClipboardEmptyException`, a coded `JavaScriptThrowable`), Swift one
-  error enum with the codes, TypeScript a union of the code strings.
-- Rust still receives `rex::Result<T>`; `ClipboardError::of(&error)` returns the declared variant when the code
-  matches. `throws` documents a member's errors in every language and is not exhaustive: an implementation may still
-  throw anything, which reaches Rust as today.
+Each code is distinct. Fields follow the same conversion rules as record fields. A `message: String`
+field supplies the message. Otherwise Rex uses the variant's documentation, replacing each `{field}`
+with that field's displayed value. Rex checks field names at compile time. Use `{{` and `}}` for literal
+braces in a named-field variant's message template. A variant without documentation uses its code.
+An explicit `#[rex(message = "…")]` takes precedence over documentation.
+
+- A Rust export returns `Result<T, OpenError>`. JavaScript gets an `Error` with `code`, `message`, and
+  the variant's fields in lower camel case. The generated TypeScript error union narrows on `code`.
+- On a member implemented in Kotlin or Swift, `#[rex(throws(OpenError))]` generates Kotlin exception
+  classes with `val` properties and a Swift error enum with associated values. Rust still receives
+  `rex::Result<T>`. `OpenError::of(&error)` recovers a variant when the code matches and its fields
+  decode. Implementations may also throw other errors, which still reach Rust.
 
 ### 5.9 Objects (stage S8)
 
@@ -802,7 +808,7 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0211` | macro, generator | a fallible Rust export must declare `Result<T, E>` with a named error that implements `rex::ErrorCodes` |
 | `REX0212` | macro, generator | a union tag must be declared once, as a non-empty string |
 | `REX0213` | generator | a tagged case must have named fields or one record payload, with no field named after the tag |
-| `REX0214` | macro, generator | a declared error must be a unit variant with its own non-empty code, and each fallible export must name a declared error enum |
+| `REX0214` | macro, generator | a declared error uses unit or named-field variants with distinct non-empty codes and valid message templates, and each fallible Rust export must name a declared error enum |
 | `REX0215` | generator | a union reaches JavaScript through both a Rust implementation and a Kotlin or Swift implementation |
 | `REX0216` | generator | an unsupported constant expression, type or reference |
 | `REX0217` | generator | constant arithmetic is invalid or overflows its Rust type |

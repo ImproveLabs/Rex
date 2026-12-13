@@ -1,0 +1,88 @@
+// `rex autolinking verify`: what would make an app's link wrong, found before a build.
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import semver from "semver";
+import { codegenTargetDir, findCodegen } from "./codegen.ts";
+import { readJson } from "./config.ts";
+import { REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
+import { PACKAGE_NAME } from "./paths.ts";
+import type { Resolution } from "./resolve.ts";
+
+export interface Problem {
+  where: string;
+  message: string;
+}
+
+export function verify(resolution: Resolution): Problem[] {
+  const problems: Problem[] = [];
+  const at = (path: string) => relative(resolution.projectRoot, path) || ".";
+  for (const duplicate of resolution.duplicates) {
+    problems.push({
+      where: duplicate.name,
+      message: `installed more than once (${duplicate.roots.map(at).join(", ")}); the app links the first. Dedupe it.`,
+    });
+  }
+  const checkCrate = (crate: ResolvedCrate, own: boolean) => {
+    if (crate.rex && crate.rex.registry !== REX_REGISTRY && !crate.rex.path?.startsWith(resolution.rex.rust)) {
+      problems.push({
+        where: at(join(crate.dir, "Cargo.toml")),
+        message: `depends on rex other than from the rex registry: write rex = { version = "*", registry = "${REX_REGISTRY}" }`,
+      });
+    }
+    if (own && crate.rex?.registry === REX_REGISTRY && !hasCargoConfig(crate.dir)) {
+      problems.push({
+        where: at(crate.dir),
+        message: "names the rex registry but no .cargo/config.toml above it defines it (rex new writes one)",
+      });
+    }
+  };
+  for (const module of resolution.modules) {
+    if (module.crate) checkCrate(module.crate, module.local);
+    const pkg = existsSync(join(module.root, "package.json"))
+      ? (readJson(join(module.root, "package.json")) as { peerDependencies?: Record<string, string> })
+      : {};
+    const range = pkg.peerDependencies?.[PACKAGE_NAME];
+    if (range && !semver.satisfies(resolution.rex.version, range, { includePrerelease: true })) {
+      problems.push({
+        where: module.name,
+        message: `needs ${PACKAGE_NAME}@${range}, but the app has ${resolution.rex.version}`,
+      });
+    }
+    if (module.android && !existsSync(module.android.project)) {
+      problems.push({ where: module.name, message: `no Android project at ${at(module.android.project)}` });
+    }
+    if (module.apple && !existsSync(module.apple.podspec)) {
+      problems.push({ where: module.name, message: `no podspec at ${at(module.apple.podspec)}` });
+    }
+  }
+  for (const crate of resolution.appCrates) checkCrate(crate, true);
+  return problems;
+}
+
+export function verifyCodegen(resolution: Resolution, binary = findCodegen(resolution.rex, codegenTargetDir(resolution.rex, resolution.projectRoot))): Problem[] {
+  const problems: Problem[] = [];
+  const at = (path: string) => relative(resolution.projectRoot, path) || ".";
+  const crates = [...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates];
+  for (const crate of crates) {
+    const manifest = join(crate.dir, "Cargo.toml");
+    const result = spawnSync(binary, ["check", "--manifest-path", manifest], {
+      cwd: crate.dir,
+      encoding: "utf8",
+    });
+    if (result.error) {
+      problems.push({ where: at(crate.dir), message: result.error.message });
+    } else if (result.status !== 0) {
+      const detail = `${result.stderr ?? ""}${result.stdout ?? ""}`.trim();
+      problems.push({ where: at(crate.dir), message: detail || `rex-codegen check exited ${result.status}` });
+    }
+  }
+  return problems;
+}
+
+function hasCargoConfig(dir: string): boolean {
+  for (let current = resolve(dir); ; current = dirname(current)) {
+    if (existsSync(join(current, ".cargo", "config.toml"))) return true;
+    if (dirname(current) === current) return false;
+  }
+}

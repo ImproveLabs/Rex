@@ -1,0 +1,16 @@
+[package]
+name = "rex-fixture-clock"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rex = { version = "*", registry = "rex", features = ["js"] }
+
+[package.metadata.rex]
+typescript-dir = "../src/generated"
+
+[patch.rex]
+rex = { path = "../../../../../../../../rust/rex" }
+
+[workspace]

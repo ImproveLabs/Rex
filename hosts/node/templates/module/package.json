@@ -1,0 +1,31 @@
+{
+  "name": "__NPM_NAME__",
+  "version": "0.1.0",
+  "description": "A Rex module",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "src",
+    "rust/Cargo.toml",
+    "rust/src",
+    "rust/generated",
+    "android/build.gradle",
+    "android/src",
+    "android/generated",
+    "ios",
+    "rex-module.config.json",
+    "expo-module.config.json"
+  ],
+  "scripts": {
+    "generate": "rex generate",
+    "check": "rex check"
+  },
+  "peerDependencies": {
+    "@improvelabs/rex": "^__REX_VERSION__"
+  },
+  "devDependencies": {
+    "@improvelabs/rex": "__REX_VERSION__"
+  }
+}

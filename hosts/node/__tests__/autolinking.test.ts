@@ -1,0 +1,324 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parse as parseToml } from "smol-toml";
+import {
+  androidEnv,
+  appleBuildFromXcode,
+  ConfigError,
+  gradlePath,
+  linkCrate,
+  newModule,
+  readAppConfig,
+  readCrate,
+  readModuleConfig,
+  resolutionJson,
+  resolutionText,
+  resolveModules,
+  rexPaths,
+  verify,
+  writeLinkCrate,
+} from "../src/autolinking/index.ts";
+
+const FIXTURE_APP = resolve(import.meta.dirname, "autolinking/app");
+const REX_CLI = resolve(import.meta.dirname, "../bin/rex.ts");
+
+const temps: string[] = [];
+function makeTemp(prefix = "rex-autolink-test-"): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function writeJson(path: string, value: unknown) {
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
+}
+
+function writeFile(path: string, content: string) {
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, content);
+}
+
+describe("config", () => {
+  test("validates module and app configs strictly", () => {
+    const dir = makeTemp();
+    expect(readModuleConfig(dir)).toBeUndefined();
+
+    writeJson(join(dir, "rex-module.config.json"), { crate: "rust", start: "boot::init", android: { project: "android" } });
+    expect(readModuleConfig(dir)).toEqual({ crate: "rust", start: "boot::init", android: { project: "android" } });
+
+    writeJson(join(dir, "rex-module.config.json"), { crate: "rust", typo: true });
+    expect(() => readModuleConfig(dir)).toThrow(ConfigError);
+
+    writeJson(join(dir, "package.json"), { name: "app", rex: { link: { library: "my_app", autoStart: false } } });
+    expect(readAppConfig(dir)).toEqual({
+      autolinking: { exclude: [], localModules: "modules" },
+      link: { library: "my_app", crates: [], dir: ".rex/link", autoStart: false },
+    });
+
+    writeJson(join(dir, "package.json"), { name: "app", rex: { link: { library: "BadName" } } });
+    expect(() => readAppConfig(dir)).toThrow(ConfigError);
+  });
+});
+
+describe("crate", () => {
+  test("reads rex dependency, registry dependencies, and generated rex.json", () => {
+    const dir = makeTemp();
+    writeFile(
+      join(dir, "Cargo.toml"),
+      `[package]
+name = "my-mod"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "my_mod_lib"
+
+[dependencies]
+rex = { version = "*", registry = "rex", features = ["js"] }
+other-mod = { version = "*", registry = "rex" }
+`,
+    );
+    writeJson(join(dir, "generated/rex.json"), {
+      modules: [
+        { name: "RustJs", implementation: "rust", platforms: ["android", "apple"] },
+        { name: "NativeMod", kotlin: "dev.ex.NativeMod", swift: "NativeMod", platforms: ["android", "apple"] },
+      ],
+    });
+    const crate = readCrate(dir);
+    expect(crate.package).toBe("my-mod");
+    expect(crate.lib).toBe("my_mod_lib");
+    expect(crate.rex).toEqual({ registry: "rex", path: undefined, features: ["js"] });
+    expect(crate.registryDependencies).toEqual(["other-mod"]);
+    expect(crate.rustModules).toEqual(["RustJs"]);
+    expect(crate.kotlinModules).toEqual(["dev.ex.NativeMod"]);
+    expect(crate.swiftModules).toEqual(["NativeMod"]);
+  });
+});
+
+describe("resolve", () => {
+  test("resolves the fixture app's local modules", () => {
+    const res = resolveModules(FIXTURE_APP);
+    expect(res.modules.map((m) => m.name)).toEqual(["rex-fixture-clock", "rex-fixture-greeter"]);
+    expect(res.duplicates).toEqual([]);
+
+    const androidOnly = resolveModules(FIXTURE_APP, { platform: "android" });
+    expect(androidOnly.modules[1]!.android?.gradlePath).toBe(":rex-fixture-greeter");
+    expect(androidOnly.modules[1]!.apple).toBeUndefined();
+
+    const appleOnly = resolveModules(FIXTURE_APP, { platform: "apple" });
+    expect(appleOnly.modules[1]!.apple?.pod).toBe("RexFixtureGreeter");
+    expect(appleOnly.modules[1]!.android).toBeUndefined();
+
+    const json = resolutionJson(res);
+    expect(json.link.library).toBe("rex_fixture");
+    expect(json.link.registersJavaScript).toBe(true);
+    expect(json.crates.length).toBe(2);
+    expect(resolutionText(res)).toContain("rex-fixture-clock@0.1.0");
+  });
+
+  test("shallowest dependency wins, local overrides npm, exclude drops, symlinks resolve", () => {
+    const app = makeTemp();
+    const realStore = makeTemp("rex-store-");
+
+    // Store copy for @scope/shallow-mod (with android) and nested duplicate.
+    writeJson(join(realStore, "shallow/package.json"), { name: "@scope/mod-a", version: "1.2.0" });
+    writeJson(join(realStore, "shallow/rex-module.config.json"), { android: { project: "android" } });
+    writeFile(join(realStore, "shallow/android/build.gradle"), "");
+
+    writeJson(join(realStore, "nested/package.json"), { name: "@scope/mod-a", version: "1.0.0" });
+    writeJson(join(realStore, "nested/rex-module.config.json"), { android: { project: "android" } });
+    writeFile(join(realStore, "nested/android/build.gradle"), "");
+
+    writeJson(join(app, "node_modules/helper/package.json"), {
+      name: "helper",
+      version: "1.0.0",
+      dependencies: { "@scope/mod-a": "*" },
+    });
+    writeJson(join(app, "node_modules/excluded-mod/package.json"), { name: "excluded-mod", version: "1.0.0" });
+    writeJson(join(app, "node_modules/excluded-mod/rex-module.config.json"), {});
+
+    mkdirSync(join(app, "node_modules/@scope"), { recursive: true });
+    symlinkSync(join(realStore, "shallow"), join(app, "node_modules/@scope/mod-a"));
+    mkdirSync(join(app, "node_modules/helper/node_modules/@scope"), { recursive: true });
+    symlinkSync(join(realStore, "nested"), join(app, "node_modules/helper/node_modules/@scope/mod-a"));
+
+    // Local module overrides npm module of the same name.
+    writeJson(join(app, "node_modules/overridden/package.json"), { name: "overridden", version: "0.9.0" });
+    writeJson(join(app, "node_modules/overridden/rex-module.config.json"), {});
+    writeJson(join(app, "modules/overridden/package.json"), { name: "overridden", version: "2.0.0" });
+    writeJson(join(app, "modules/overridden/rex-module.config.json"), {});
+
+    writeJson(join(app, "package.json"), {
+      name: "test-app",
+      dependencies: {
+        "@scope/mod-a": "*",
+        helper: "*",
+        "excluded-mod": "*",
+        overridden: "*",
+      },
+      rex: {
+        autolinking: { exclude: ["excluded-mod"] },
+      },
+    });
+
+    const res = resolveModules(app);
+    expect(res.modules.map((m) => [m.name, m.version, m.local])).toEqual([
+      ["overridden", "2.0.0", true],
+      ["@scope/mod-a", "1.2.0", false],
+    ]);
+    expect(res.modules[1]!.android?.gradlePath).toBe(":scope_mod-a");
+    expect(gradlePath("@scope/mod-a")).toBe(":scope_mod-a");
+    expect(res.duplicates.length).toBe(1);
+    expect(res.duplicates[0]!.name).toBe("@scope/mod-a");
+    expect(res.duplicates[0]!.roots.length).toBe(2);
+  });
+});
+
+describe("link", () => {
+  test("generates link crate, patches rex, and handles --only test library", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), {
+      name: "app",
+      rex: { link: { library: "app_link", crates: ["rust/core"] } },
+    });
+    writeFile(
+      join(app, "rust/core/Cargo.toml"),
+      `[package]\nname = "app-core"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`,
+    );
+    writeFile(join(app, "rust/core/.cargo/config.toml"), "");
+    writeJson(join(app, "modules/m1/package.json"), { name: "mod-one", version: "0.1.0" });
+    writeJson(join(app, "modules/m1/rex-module.config.json"), { crate: "rust", start: "boot" });
+    writeFile(
+      join(app, "modules/m1/rust/Cargo.toml"),
+      `[package]\nname = "mod-one"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`,
+    );
+    writeJson(join(app, "modules/m1/rust/generated/rex.json"), {
+      modules: [{ name: "Clock", implementation: "rust", platforms: ["android", "apple"] }],
+    });
+
+    const res = resolveModules(app);
+    const link = linkCrate(res);
+    expect(link.library).toBe("app_link");
+    expect(link.javascriptModules).toEqual(["mod_one::Clock"]);
+    const cargoToml = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(cargoToml.dependencies.rex.features).toEqual(["js"]);
+    expect(cargoToml.patch.rex.rex.path).toBeTruthy();
+    const libRs = link.files["src/lib.rs"]!;
+    expect(libRs).toContain("pub use mod_one;");
+    expect(libRs).toContain("pub use app_core;");
+    expect(libRs).toContain("::rex::js::register(&[&mod_one::Clock::REX_JS])");
+    expect(libRs).toContain("mod_one::boot();");
+    expect(libRs).toContain("Java_dev_improve_rex_link_RexLink_nativeStart");
+
+    const written1 = writeLinkCrate(link, res.projectRoot);
+    expect(written1.length).toBe(4);
+    expect(existsSync(join(res.projectRoot, ".rex/.gitignore"))).toBe(true);
+    const written2 = writeLinkCrate(link, res.projectRoot);
+    expect(written2).toEqual([]);
+
+    const only = linkCrate(res, { only: "mod-one" });
+    expect(only.library).toBe("mod_one_test");
+    expect(only.files["src/lib.rs"]).not.toContain("app_core");
+  });
+});
+
+describe("verify", () => {
+  test("passes on fixture app and catches problems", () => {
+    expect(verify(resolveModules(FIXTURE_APP))).toEqual([]);
+
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), {
+      name: "app",
+      dependencies: { "bad-mod": "*" },
+    });
+    writeJson(join(app, "node_modules/bad-mod/package.json"), {
+      name: "bad-mod",
+      version: "1.0.0",
+      peerDependencies: { "@improvelabs/rex": "^99.0.0" },
+    });
+    writeJson(join(app, "node_modules/bad-mod/rex-module.config.json"), {
+      crate: "rust",
+      android: { project: "android" },
+      apple: { podspec: "ios/Missing.podspec" },
+    });
+    writeFile(
+      join(app, "node_modules/bad-mod/rust/Cargo.toml"),
+      `[package]\nname = "bad-mod"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = "0.1.0"\n`,
+    );
+
+    const problems = verify(resolveModules(app));
+    expect(problems.length).toBe(4);
+    expect(problems.map((p) => p.message).join("\n")).toContain("rex registry");
+    expect(problems.map((p) => p.message).join("\n")).toContain("99.0.0");
+    expect(problems.map((p) => p.message).join("\n")).toContain("no Android project");
+    expect(problems.map((p) => p.message).join("\n")).toContain("no podspec");
+  });
+});
+
+describe("new", () => {
+  test("scaffolds a Rex module package", () => {
+    const dir = join(makeTemp(), "rex-hello");
+    const files = newModule(rexPaths(), { dir, name: "@acme/hello", kotlinPackage: "com.acme.hello" });
+    expect(files.length).toBeGreaterThan(5);
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(`"name": "@acme/hello"`);
+    expect(readFileSync(join(dir, "rust/Cargo.toml"), "utf8")).toContain(`registry = "rex"`);
+    expect(readFileSync(join(dir, "android/build.gradle"), "utf8")).toContain(`namespace "com.acme.hello"`);
+    expect(readFileSync(join(dir, "ios/Hello.swift"), "utf8")).toContain(`public final class Hello: HelloSpec`);
+    expect(existsSync(join(dir, ".cargo/config.toml"))).toBe(true);
+    expect(() => newModule(rexPaths(), { dir })).toThrow(/not empty/);
+  });
+});
+
+describe("rust-build helpers", () => {
+  test("androidEnv sets NDK toolchain and 16 KB page flag", () => {
+    const ndk = makeTemp("fake-ndk-");
+    const hostTag = process.platform === "darwin" ? "darwin-x86_64" : process.platform === "win32" ? "windows-x86_64" : "linux-x86_64";
+    const bin = join(ndk, "toolchains/llvm/prebuilt", hostTag, "bin");
+    mkdirSync(bin, { recursive: true });
+    const clang = join(bin, `aarch64-linux-android24-clang${process.platform === "win32" ? ".cmd" : ""}`);
+    writeFileSync(clang, "");
+    chmodSync(clang, 0o755);
+
+    const env = androidEnv(ndk, "arm64-v8a", 24);
+    expect(env.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER).toBe(clang);
+    expect(env.CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS).toContain("max-page-size=16384");
+    expect(env.CC_aarch64_linux_android).toBe(clang);
+  });
+
+  test("appleBuildFromXcode reads Xcode environment", () => {
+    const build = appleBuildFromXcode(
+      { PLATFORM_NAME: "iphonesimulator", ARCHS: "arm64 x86_64", CONFIGURATION: "Release" },
+      "/tmp/out",
+    );
+    expect(build).toEqual({ sdk: "iphonesimulator", archs: ["arm64", "x86_64"], profile: "release", out: "/tmp/out" });
+  });
+});
+
+describe("CLI", () => {
+  test("rex autolinking resolve and verify work under bun", () => {
+    const res = spawnSync("bun", [REX_CLI, "autolinking", "resolve", "--project", FIXTURE_APP, "--json"], {
+      encoding: "utf8",
+    });
+    expect(res.status, res.stderr).toBe(0);
+    const parsed = JSON.parse(res.stdout) as { modules: { name: string }[] };
+    expect(parsed.modules.map((m) => m.name)).toEqual(["rex-fixture-clock", "rex-fixture-greeter"]);
+
+    const ver = spawnSync("bun", [REX_CLI, "autolinking", "verify", "--project", FIXTURE_APP, "--skip-codegen"], {
+      encoding: "utf8",
+    });
+    expect(ver.status, ver.stderr).toBe(0);
+
+    const outDir = join(makeTemp(), "cli-mod");
+    const created = spawnSync("bun", [REX_CLI, "new", outDir, "--name", "cli-mod"], { encoding: "utf8" });
+    expect(created.status, created.stderr).toBe(0);
+    expect(existsSync(join(outDir, "rex-module.config.json"))).toBe(true);
+  });
+});

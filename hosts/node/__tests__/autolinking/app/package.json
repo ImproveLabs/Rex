@@ -1,0 +1,12 @@
+{
+  "name": "rex-autolinking-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "description": "An app that links two Rex modules with no scripts of its own",
+  "dependencies": {
+    "@improvelabs/rex": "*"
+  },
+  "rex": {
+    "link": { "library": "rex_fixture" }
+  }
+}

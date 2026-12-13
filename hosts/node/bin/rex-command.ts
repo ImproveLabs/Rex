@@ -1,0 +1,313 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { defineCommand } from "citty-universal";
+import {
+  appleBuildFromXcode,
+  buildAndroid,
+  buildApple,
+  codegenTargetDir,
+  findCodegen,
+  linkCrate,
+  newModule,
+  type Platform,
+  type Profile,
+  readModuleConfig,
+  resolutionJson,
+  resolutionText,
+  resolveModules,
+  rexPathsFor,
+  runCodegen,
+  verify,
+  verifyCodegen,
+  writeLinkCrate,
+} from "../src/autolinking/index.ts";
+import { rexNodeTypesCommand } from "./rex-node-types-command.ts";
+
+function findProjectRoot(start: string): string {
+  for (let dir = resolve(start); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, "package.json"))) return dir;
+    if (dirname(dir) === dir) throw new Error(`no package.json above ${start}`);
+  }
+}
+
+function resolveCodegenManifests(cwd: string, crateArg: string | undefined, all: boolean, projectArg: string | undefined): string[] {
+  if (all) {
+    const projectRoot = findProjectRoot(projectArg ?? cwd);
+    const resolution = resolveModules(projectRoot);
+    const crates = [
+      ...resolution.modules.filter((m) => m.local && m.crate).map((m) => m.crate!.dir),
+      ...resolution.appCrates.map((c) => c.dir),
+    ];
+    const unique = [...new Set(crates)];
+    if (unique.length === 0) throw new Error(`no local module crates or link.crates in ${projectRoot}`);
+    return unique.map((dir) => join(dir, "Cargo.toml"));
+  }
+  if (crateArg) {
+    const target = resolve(cwd, crateArg);
+    return [target.endsWith("Cargo.toml") ? target : join(target, "Cargo.toml")];
+  }
+  const direct = join(cwd, "Cargo.toml");
+  if (existsSync(direct)) return [direct];
+  const modConfig = readModuleConfig(cwd);
+  if (modConfig?.crate) return [join(cwd, modConfig.crate, "Cargo.toml")];
+  throw new Error("pass a crate path or --all (no Cargo.toml or rex-module.config.json in current directory)");
+}
+
+function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean; package?: string; project?: string }) {
+  const cwd = process.cwd();
+  const projectRoot = args.project ? resolve(cwd, args.project) : existsSync(join(cwd, "package.json")) ? cwd : undefined;
+  const rex = rexPathsFor(projectRoot ?? cwd);
+  const manifests = resolveCodegenManifests(cwd, args.crate, args.all, args.project);
+  const binary = findCodegen(rex, codegenTargetDir(rex, projectRoot));
+  const subcommand = check ? "check" : "generate";
+  for (const manifest of manifests) {
+    if (!existsSync(manifest)) throw new Error(`no Cargo.toml at ${manifest}`);
+    const cliArgs = [subcommand, "--manifest-path", manifest];
+    if (args.package) cliArgs.push("--package", args.package);
+    const status = runCodegen(binary, cliArgs, dirname(manifest));
+    if (status !== 0) {
+      process.exitCode = status;
+      return;
+    }
+  }
+}
+
+function parsePlatform(value: string | undefined): Platform | undefined {
+  if (value === undefined) return undefined;
+  if (value === "android" || value === "apple") return value;
+  throw new Error(`--platform must be 'android' or 'apple', not '${value}'`);
+}
+
+function parseProfile(value: string | undefined): Profile {
+  const normalized = (value ?? "debug").toLowerCase();
+  if (normalized === "debug" || normalized === "release") return normalized;
+  throw new Error(`--profile must be 'debug' or 'release', not '${value}'`);
+}
+
+function findNdk(explicit?: string): string {
+  if (explicit) return explicit;
+  if (process.env.ANDROID_NDK_HOME) return process.env.ANDROID_NDK_HOME;
+  if (process.env.ANDROID_NDK_ROOT) return process.env.ANDROID_NDK_ROOT;
+  const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
+  if (sdk) {
+    const ndkRoot = join(sdk, "ndk");
+    if (existsSync(ndkRoot)) {
+      const versions = readdirSync(ndkRoot).sort();
+      const latest = versions.at(-1);
+      if (latest) return join(ndkRoot, latest);
+    }
+  }
+  throw new Error("no Android NDK found: pass --ndk or set ANDROID_NDK_HOME / ANDROID_HOME");
+}
+
+export function runCargo(cargoArgs: string[], cwd = process.cwd()): number {
+  const rex = rexPathsFor(cwd);
+  const emptyDir = join(tmpdir(), "rex-empty-registry");
+  mkdirSync(emptyDir, { recursive: true });
+  const tomlString = (value: string) => JSON.stringify(value);
+  const configs = [
+    `registries.rex.index=${tomlString("sparse+https://rex.invalid/")}`,
+    `source.rex.registry=${tomlString("sparse+https://rex.invalid/")}`,
+    `source.rex.replace-with=${tomlString("rex-none")}`,
+    `source.rex-none.directory=${tomlString(emptyDir)}`,
+    `patch.rex.rex.path=${tomlString(join(rex.rust, "rex"))}`,
+  ];
+  try {
+    const projectRoot = findProjectRoot(cwd);
+    const resolution = resolveModules(projectRoot);
+    for (const module of resolution.modules) {
+      if (module.crate) configs.push(`patch.rex.${module.crate.package}.path=${tomlString(module.crate.dir)}`);
+    }
+  } catch {
+    // Running outside an app package is fine: only Rex itself is patched.
+  }
+  const result = spawnSync(
+    process.env.CARGO ?? "cargo",
+    [...configs.flatMap((entry) => ["--config", entry]), ...cargoArgs],
+    { cwd, stdio: "inherit" },
+  );
+  if (result.error) throw result.error;
+  return result.status ?? 1;
+}
+
+const generateCommand = defineCommand({
+  meta: { name: "generate", description: "Generate Kotlin, Swift, TypeScript, and rex.json from Rust declarations" },
+  args: {
+    crate: { type: "positional", required: false, description: "Crate directory or Cargo.toml (defaults to current crate or module)" },
+    all: { type: "boolean", default: false, description: "Generate for every local module and link.crates in the app" },
+    package: { type: "string", alias: "p", description: "Cargo workspace package name" },
+    project: { type: "string", description: "App root directory (for --all)" },
+  },
+  run({ args }) {
+    runCodegenCommand(false, args);
+  },
+});
+
+const checkCommand = defineCommand({
+  meta: { name: "check", description: "Verify that generated files are up to date with Rust declarations" },
+  args: {
+    crate: { type: "positional", required: false, description: "Crate directory or Cargo.toml (defaults to current crate or module)" },
+    all: { type: "boolean", default: false, description: "Check every local module and link.crates in the app" },
+    package: { type: "string", alias: "p", description: "Cargo workspace package name" },
+    project: { type: "string", description: "App root directory (for --all)" },
+  },
+  run({ args }) {
+    runCodegenCommand(true, args);
+  },
+});
+
+const explainCommand = defineCommand({
+  meta: { name: "explain", description: "Explain a Rex diagnostic code (e.g. REX0203)" },
+  args: {
+    code: { type: "positional", required: true, description: "Diagnostic code" },
+  },
+  run({ args }) {
+    const rex = rexPathsFor(process.cwd());
+    const binary = findCodegen(rex, codegenTargetDir(rex));
+    const status = runCodegen(binary, ["explain", args.code], process.cwd());
+    if (status !== 0) process.exitCode = status;
+  },
+});
+
+const newCommand = defineCommand({
+  meta: { name: "new", description: "Scaffold a new Rex module package" },
+  args: {
+    dir: { type: "positional", required: true, description: "Directory to create for the module package" },
+    name: { type: "string", description: "npm package name (defaults to directory name)" },
+    module: { type: "string", description: "PascalCase module name (defaults to package name)" },
+    "kotlin-package": { type: "string", description: "Kotlin package name" },
+  },
+  run({ args }) {
+    const rex = rexPathsFor(process.cwd());
+    const files = newModule(rex, {
+      dir: args.dir,
+      name: args.name,
+      module: args.module,
+      kotlinPackage: args["kotlin-package"],
+    });
+    for (const file of files) console.log(`created ${file}`);
+  },
+});
+
+const autolinkingCommand = defineCommand({
+  meta: { name: "autolinking", description: "Resolve, verify, and generate the link crate for Rex modules" },
+  subCommands: {
+    resolve: defineCommand({
+      meta: { name: "resolve", description: "Print resolved Rex modules and paths" },
+      args: {
+        platform: { type: "string", description: "Filter native metadata for 'android' or 'apple'" },
+        json: { type: "boolean", default: false, description: "Output machine-readable JSON" },
+        project: { type: "string", description: "App root directory (defaults to current working directory)" },
+      },
+      run({ args }) {
+        const resolution = resolveModules(args.project ?? process.cwd(), { platform: parsePlatform(args.platform) });
+        console.log(args.json ? JSON.stringify(resolutionJson(resolution), null, 2) : resolutionText(resolution));
+      },
+    }),
+    verify: defineCommand({
+      meta: { name: "verify", description: "Verify module configs, duplicates, dependencies, and generated files" },
+      args: {
+        project: { type: "string", description: "App root directory (defaults to current working directory)" },
+        "skip-codegen": { type: "boolean", default: false, description: "Skip checking that generated files match Rust declarations" },
+      },
+      run({ args }) {
+        const resolution = resolveModules(args.project ?? process.cwd());
+        const problems = [...verify(resolution), ...(args["skip-codegen"] ? [] : verifyCodegen(resolution))];
+        if (problems.length > 0) {
+          for (const problem of problems) console.error(`${problem.where}: ${problem.message}`);
+          process.exitCode = 1;
+          return;
+        }
+        console.log(`verified ${resolution.modules.length} Rex module(s)`);
+      },
+    }),
+    link: defineCommand({
+      meta: { name: "link", description: "Generate the app's Rust link crate" },
+      args: {
+        project: { type: "string", description: "App root directory (defaults to current working directory)" },
+        only: { type: "string", description: "Link only the named module, as a per-module test library" },
+      },
+      run({ args }) {
+        const resolution = resolveModules(args.project ?? process.cwd());
+        const crate = linkCrate(resolution, { only: args.only });
+        writeLinkCrate(crate, resolution.projectRoot);
+        console.log(crate.dir);
+      },
+    }),
+  },
+});
+
+const rustCommand = defineCommand({
+  meta: { name: "rust", description: "Build the app's linked Rust library" },
+  subCommands: {
+    build: defineCommand({
+      meta: { name: "build", description: "Build the link crate for Android or Apple" },
+      args: {
+        platform: { type: "string", required: true, description: "Target platform: 'android' or 'apple'" },
+        project: { type: "string", description: "App root directory (defaults to current working directory)" },
+        out: { type: "string", description: "Output directory" },
+        profile: { type: "string", description: "Cargo profile: 'debug' or 'release'" },
+        abis: { type: "string", description: "Comma-separated Android ABIs (default: arm64-v8a)" },
+        ndk: { type: "string", description: "Android NDK directory" },
+        "min-sdk": { type: "string", description: "Android minSdk API level (default: 24)" },
+        sdk: { type: "string", description: "Apple PLATFORM_NAME (iphoneos, iphonesimulator, macosx, xros, xrsimulator)" },
+        archs: { type: "string", description: "Comma- or space-separated Apple archs (default: ARCHS env or arm64)" },
+        module: { type: "string", description: "Build a per-module test library for this package name" },
+      },
+      run({ args }) {
+        const platform = parsePlatform(args.platform)!;
+        const resolution = resolveModules(args.project ?? process.cwd(), { platform });
+        if (platform === "android") {
+          const out = args.out ?? join(resolution.projectRoot, ".rex", "android", "jniLibs");
+          const abis = (args.abis ?? "arm64-v8a").split(",").map((s) => s.trim()).filter(Boolean);
+          const minSdk = Number(args["min-sdk"] ?? 24);
+          if (!Number.isInteger(minSdk) || minSdk < 1) throw new Error(`invalid --min-sdk: ${args["min-sdk"]}`);
+          const built = buildAndroid(
+            resolution,
+            { abis, ndk: findNdk(args.ndk), minSdk, profile: parseProfile(args.profile), out },
+            args.module,
+          );
+          for (const file of built) console.log(file);
+        } else {
+          const out = args.out ?? join(resolution.projectRoot, ".rex", "apple", "lib");
+          const build = args.sdk
+            ? {
+                sdk: args.sdk,
+                archs: (args.archs ?? process.env.ARCHS ?? "arm64").split(/[\s,]+/).filter(Boolean),
+                profile: parseProfile(args.profile),
+                out,
+              }
+            : appleBuildFromXcode(process.env, out);
+          console.log(buildApple(resolution, build, args.module));
+        }
+      },
+    }),
+  },
+});
+
+const cargoCommand = defineCommand({
+  meta: { name: "cargo", description: "Run Cargo with the rex registry configured" },
+  run({ rawArgs }) {
+    const status = runCargo(rawArgs);
+    if (status !== 0) process.exitCode = status;
+  },
+});
+
+export const rexCommand = defineCommand({
+  meta: {
+    name: "rex",
+    description: "Rex CLI: codegen, autolinking, Rust builds, and scaffolding",
+  },
+  subCommands: {
+    generate: generateCommand,
+    check: checkCommand,
+    explain: explainCommand,
+    new: newCommand,
+    autolinking: autolinkingCommand,
+    rust: rustCommand,
+    cargo: cargoCommand,
+    "node-types": rexNodeTypesCommand,
+  },
+});

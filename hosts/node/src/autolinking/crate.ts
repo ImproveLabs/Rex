@@ -1,0 +1,95 @@
+// A module's or app's Rust crate, as autolinking needs it: read from Cargo.toml with smol-toml and from the
+// generated rex.json manifest.
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { parse } from "smol-toml";
+import { ConfigError, readJson } from "./config.ts";
+
+/** The registry name module crates use for Rex's crates (docs/AUTOLINKING.md, "How a module crate depends on Rex"). */
+export const REX_REGISTRY = "rex";
+
+export interface RexDependency {
+  /** `"rex"` for the registry form, `undefined` for a path or other dependency. */
+  registry?: string;
+  path?: string;
+  features: string[];
+}
+
+export interface ResolvedCrate {
+  dir: string;
+  /** The package name (`[package] name`), the dependency key in the link crate. */
+  package: string;
+  /** The library name (`[lib] name`, else the package name with `-` as `_`), the name in Rust paths. */
+  lib: string;
+  /** How the crate depends on `rex`, when it does. */
+  rex?: RexDependency;
+  /** Other crates it takes from the `rex` registry (module crates it depends on). */
+  registryDependencies: string[];
+  /** The `#[rex::module]` types implemented in Rust, from generated/rex.json. */
+  rustModules: string[];
+  /** The Kotlin classes implementing its modules on Android (`kotlin` in rex.json). */
+  kotlinModules: string[];
+  /** The Swift classes implementing its modules on Apple (`swift` in rex.json). */
+  swiftModules: string[];
+}
+
+type Table = Record<string, unknown>;
+const table = (value: unknown): Table => (value && typeof value === "object" ? (value as Table) : {});
+
+export function readCrate(dir: string): ResolvedCrate {
+  const manifest = join(dir, "Cargo.toml");
+  if (!existsSync(manifest)) throw new ConfigError(`${manifest}: no Cargo.toml`);
+  let toml: Table;
+  try {
+    toml = parse(readFileSync(manifest, "utf8")) as Table;
+  } catch (error) {
+    throw new ConfigError(`${manifest}: ${(error as Error).message}`);
+  }
+  const pkg = table(toml.package);
+  if (typeof pkg.name !== "string") throw new ConfigError(`${manifest}: no [package] name`);
+  const libName = table(toml.lib).name;
+  const dependencies = table(toml.dependencies);
+  let rex: RexDependency | undefined;
+  const registryDependencies: string[] = [];
+  for (const [key, value] of Object.entries(dependencies)) {
+    const spec = typeof value === "string" ? { version: value } : table(value);
+    const name = typeof spec.package === "string" ? spec.package : key;
+    const registry = typeof spec.registry === "string" ? spec.registry : undefined;
+    if (name === "rex") {
+      rex = {
+        registry,
+        path: typeof spec.path === "string" ? resolve(dir, spec.path) : undefined,
+        features: Array.isArray(spec.features) ? spec.features.filter((f): f is string => typeof f === "string") : [],
+      };
+    } else if (registry === REX_REGISTRY) {
+      registryDependencies.push(name);
+    }
+  }
+  return {
+    dir,
+    package: pkg.name,
+    lib: typeof libName === "string" ? libName : pkg.name.replaceAll("-", "_"),
+    rex,
+    registryDependencies,
+    ...manifestModules(dir),
+  };
+}
+
+interface ManifestModule {
+  name: string;
+  implementation?: string;
+  kotlin?: string;
+  swift?: string;
+  platforms?: string[];
+}
+
+function manifestModules(dir: string): Pick<ResolvedCrate, "rustModules" | "kotlinModules" | "swiftModules"> {
+  const path = join(dir, "generated", "rex.json");
+  const modules = existsSync(path) ? ((readJson(path) as { modules?: ManifestModule[] }).modules ?? []) : [];
+  const on = (m: ManifestModule, platform: string) => m.implementation !== "rust" && (m.platforms ?? []).includes(platform);
+  return {
+    rustModules: modules.filter((m) => m.implementation === "rust").map((m) => m.name),
+    kotlinModules: modules.flatMap((m) => (on(m, "android") && m.kotlin ? [m.kotlin] : [])),
+    swiftModules: modules.flatMap((m) => (on(m, "apple") && m.swift ? [m.swift] : [])),
+  };
+}

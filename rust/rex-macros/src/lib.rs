@@ -8,6 +8,7 @@
 mod derive;
 mod entry;
 mod error_codes;
+mod fields;
 #[cfg(feature = "js")]
 mod js;
 mod module;

@@ -105,14 +105,23 @@ pub fn conversions(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream
         }
         _ => unreachable!("checked by read_type"),
     };
-    let visit = super::dependencies::value(input);
-    let snapshot = super::snapshot::snapshot(input);
-    Ok(quote! { #visit #snapshot
-        impl ::rex::js::FromJs for #name{
+    let fields = crate::fields::fields(input);
+    let (checks, bounds) = super::bounds::bounds(name, &fields);
+    let types = fields.iter().map(|(_, f)| &f.ty);
+    let visit = quote! {
+        impl ::rex::js::Visit for #name #bounds {
+            fn visit(deps:&mut ::rex::js::Dependencies){#(deps.visit::<#types>();)*}
+        }
+    };
+    let snapshot = super::snapshot::snapshot(input, &bounds);
+    Ok(quote! { const _: () = {
+        #checks
+        #visit #snapshot
+        impl ::rex::js::FromJs for #name #bounds {
             fn from_js(value: ::rex::js::Value<'_>)->::rex::Result<Self>{#read}
         }
-        impl ::rex::js::ToJs for #name{
+        impl ::rex::js::ToJs for #name #bounds {
             fn to_js(self,call: ::rex::js::Call<'_>)->::rex::Result<::rex::js::Value<'_>>{#write}
         }
-    })
+    }; })
 }

@@ -32,3 +32,32 @@ impl Dependencies {
 pub trait Visit {
     fn visit(deps: &mut Dependencies);
 }
+
+// Traverse the same concrete types in fields and in function signatures.
+// Only named objects and listeners contribute entries to the fingerprint.
+macro_rules! scalar {
+    ($($ty:ty),*) => {
+        $(impl Visit for $ty {
+            fn visit(_: &mut Dependencies) {}
+        })*
+    };
+}
+scalar!((), bool, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, str, String, crate::Url, crate::Date);
+
+macro_rules! container {
+    ($($ty:ty),*) => {
+        $(impl<T: Visit + 'static> Visit for $ty {
+            fn visit(deps: &mut Dependencies) {deps.visit::<T>();}
+        })*
+    };
+}
+container!(Vec<T>, [T], Option<T>, std::collections::HashMap<String,T>);
+
+macro_rules! pointer {
+    ($($ty:ty),*) => {
+        $(impl<T: Visit + ?Sized + 'static> Visit for $ty {
+            fn visit(deps: &mut Dependencies) {deps.visit::<T>();}
+        })*
+    };
+}
+pointer!(&T, Box<T>, std::sync::Arc<T>);

@@ -2,6 +2,7 @@
 //! and Swift read and write for the generated types. A record is its fields in order; an enum its raw value, the
 //! variant's name in camel case, as a string; a union an `i32` case index and then the case's values.
 
+use crate::fields::{fields, recursive};
 use proc_macro2::TokenStream;
 use quote::quote;
 use rex_decl::names::raw_value;
@@ -11,22 +12,6 @@ use syn::{Data, DeriveInput, Fields};
 pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
     rex_decl::read_type(input, kind).map_err(|d| d.to_syn())?;
     let name = &input.ident;
-    let all: Vec<_> = match &input.data {
-        Data::Struct(s) => s.fields.iter().map(|f| &f.ty).collect(),
-        Data::Enum(e) => e.variants.iter().flat_map(|v| v.fields.iter()).map(|f| &f.ty).collect(),
-        _ => unreachable!(),
-    };
-    // A recursive field relies on the impl being derived. Requiring that
-    // impl as a precondition of itself would make trait resolution loop.
-    fn recursive(ty: &syn::Type, name: &syn::Ident) -> bool {
-        let syn::Type::Path(path) = ty else { return false };
-        let segment = path.path.segments.last().unwrap();
-        if segment.ident == *name || segment.ident == "Self" {
-            return true;
-        }
-        let syn::PathArguments::AngleBracketed(args) = &segment.arguments else { return false };
-        args.args.iter().any(|a| matches!(a,syn::GenericArgument::Type(t) if recursive(t,name)))
-    }
     let codec = |ty: &syn::Type| {
         if recursive(ty, name) {
             quote!(<() as rex::fields::Field<#ty>>)
@@ -34,7 +19,7 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
             quote!(<__RexCodec as rex::fields::Field<#ty>>)
         }
     };
-    let all = all.into_iter().filter(|t| !recursive(t, name));
+    let all = fields(input).into_iter().map(|(_, field)| &field.ty).filter(|t| !recursive(t, name));
     let bounds = quote! {where Self:rex::fields::Fields<Codec=__RexCodec>,#(__RexCodec:rex::fields::Field<#all>,)*};
 
     let label = name.to_string();

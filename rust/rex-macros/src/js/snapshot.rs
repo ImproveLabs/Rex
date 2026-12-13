@@ -2,7 +2,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields};
 
-pub fn snapshot(input: &DeriveInput) -> TokenStream {
+pub fn snapshot(input: &DeriveInput, bounds: &TokenStream) -> TokenStream {
     let name = &input.ident;
     let arm = |case: TokenStream, fields: &Fields| match fields {
         Fields::Unit => quote!(#case=>#case),
@@ -25,7 +25,7 @@ pub fn snapshot(input: &DeriveInput) -> TokenStream {
         _ => unreachable!(),
     };
     quote! {
-      impl ::rex::js::Snapshot for #name{
+      impl ::rex::js::Snapshot for #name #bounds {
          fn snapshot(&self)->Self{ match self{#(#arms),*} }
       }
     }

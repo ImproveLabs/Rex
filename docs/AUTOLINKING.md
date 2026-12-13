@@ -68,7 +68,10 @@ name RexLink loads (`shippedLibrary` in `rex autolinking resolve --json`). Gradl
 crate instead of the generated cdylib. `rex autolinking verify` checks the owner path, crate types, link
 dependency, and that `src/lib.rs` calls the entry API (it cannot prove you call it from the right thread).
 
-Calling `rex_autolink::start()` twice prints `REX0501`; run `rex explain REX0501` for the remedy.
+Call `rex_autolink::start()` from your own `JNI_OnLoad` when app setup must run before RexLink's
+`nativeStart`; the first call runs registration and module `start` hooks, and RexLink's later call is a
+no-op that returns the same result. `rex explain REX0501` describes calling `start()` too late (Rex does
+not detect that automatically).
 
 ### Extra native libraries on Android
 

@@ -286,7 +286,16 @@ describe("link", () => {
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
     expect(manifest.lib["crate-type"]).toEqual(["rlib"]);
     expect(link.files["src/lib.rs"]).not.toContain("Java_dev_improve_rex_link_RexLink_nativeStart");
-    expect(link.files["src/lib.rs"]).toContain("REX0501");
+    expect(link.files["src/lib.rs"]).toContain("Later calls return the first result");
+    expect(link.files["src/lib.rs"]).not.toContain("REX0501");
+  });
+
+  test("start() in the generated link crate is idempotent", () => {
+    const link = linkCrate(resolveModules(FIXTURE_APP));
+    const libRs = link.files["src/lib.rs"]!;
+    expect(libRs).toContain("static RESULT: std::sync::OnceLock<bool>");
+    expect(libRs).toContain("RESULT.get_or_init(run)");
+    expect(libRs).not.toContain("AtomicBool");
   });
 });
 
@@ -380,7 +389,7 @@ describe("CLI", () => {
   }, 120_000);
 
   test("rex explain includes autolinking codes", () => {
-    expect(explainAutolinking("REX0501")).toContain("more than once");
+    expect(explainAutolinking("REX0501")).toContain("before rex_autolink::start()");
     const out = spawnSync("bun", [REX_CLI, "explain", "REX0503"], { encoding: "utf8" });
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("Android-only");

@@ -16,10 +16,22 @@ pub extern "system" fn Java_dev_improve_rex_link_RexLink_nativeStart(
     rex_autolink::start() as u8
 }
 
-/// The app's own entry point (Rex still expects RexLink to load this library).
+/// App-owned JNI entry (dev.rexfixture.app.OwnerNative.version).
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rexfixture_app_OwnerNative_version(
+    _env: *mut c_void,
+    _class: *mut c_void,
+) -> i32 {
+    1
+}
+
+/// Runs Rex autolinking before RexLink.nativeStart; later start() calls are idempotent.
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub unsafe extern "system" fn JNI_OnLoad(_vm: *mut c_void, _reserved: *mut c_void) -> i32 {
-    let _ = rex_autolink::start();
+    if !rex_autolink::start() {
+        return -1;
+    }
     0x0001_0006
 }

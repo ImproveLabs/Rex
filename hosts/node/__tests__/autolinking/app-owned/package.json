@@ -8,7 +8,7 @@
   },
   "rex": {
     "link": {
-      "owner": "crates/rex_fixture_owned",
+      "owner": "crates/rex-fixture-owned",
       "dir": ".rex/link",
       "autoStart": true
     }

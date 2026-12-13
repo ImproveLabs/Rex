@@ -162,15 +162,10 @@ ${register}${hooks}    ok
 }
 
 /// Registers the JavaScript modules implemented in Rust and runs each module's start hook, once.
+/// Later calls return the first result without re-running (for example JNI_OnLoad then RexLink.nativeStart).
 pub fn start() -> bool {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    static CALLED: AtomicBool = AtomicBool::new(false);
-    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if CALLED.swap(true, Ordering::SeqCst) {
-        eprintln!("error[REX0501]: Rex autolinking start was called more than once");
-        return false;
-    }
-    *OK.get_or_init(run)
+    static RESULT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *RESULT.get_or_init(run)
 }
 ${entryExports}`;
 }

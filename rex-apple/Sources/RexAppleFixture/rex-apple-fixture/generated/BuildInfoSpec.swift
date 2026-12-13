@@ -11,7 +11,9 @@ import RexNodeAPI
   fingerprints: ["swiftLanguageMode": "15e78c52179a5869"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
+)
 )
 nonisolated public protocol BuildInfoSpec: RexModuleSpec {
   var swiftLanguageMode: Int32 { get }

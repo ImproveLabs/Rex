@@ -19,16 +19,17 @@ annotation class RexModule(
 
 /**
  * A generated Spec: the abstract `Module` a [RexModule] class extends, written by `rex-codegen` from a
- * `#[rex::module]` trait (REX.md, Appendix A). [name] is the module's JavaScript and registry name; [rustOnly] keeps
- * the whole module from JavaScript. Every Rust-callable member and event of a module is declared here.
+ * `#[rex::module]` trait (REX.md, Appendix A). [name] is the module's JavaScript and registry name; [rs] keeps the
+ * whole module from JavaScript; [js] keeps Rust from calling it. Every Rust-callable member and event of a module is
+ * declared here.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
-annotation class RexSpec(val name: String, val rustOnly: Boolean = false)
+annotation class RexSpec(val name: String, val rs: Boolean = false, val js: Boolean = false)
 
 /**
  * A member of a generated [RexSpec] that JavaScript and Rust both call: exported to JavaScript exactly like
- * [io.github.expo.modules.v2.JS] (unless [RustOnly]), and bound by Rust through the module's member table. It may be
+ * [io.github.expo.modules.v2.JS], and bound by Rust through the module's member table. It may be
  * called from any thread. Written anywhere but a Spec it is an error (`REX_MEMBER_OUTSIDE_SPEC`).
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
@@ -56,16 +57,16 @@ annotation class RexPin(val fingerprint: String, val shape: String = "")
  * fields, or the same type) and a case's single value may be nullable, because Rust names the case.
  *
  * JavaScript can't pass one. A member or event exposed to JavaScript whose types reach a `@RexUnion`
- * is a compile error: mark it [RustOnly]. Its codec, variants and case order are `@Union`'s.
+ * is a compile error: mark it [RS]. Its codec, variants and case order are `@Union`'s.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
 annotation class RexUnion
 
 /**
- * A `@Rex` member or `@Event` of a [RexSpec] that only Rust calls or hears: JavaScript does not
- * see it, and no TypeScript is generated for it. Its types may then reach a [RexUnion].
+ * A member or `@Event` of a [RexSpec] that only Rust calls or hears: JavaScript does not see it, and no TypeScript
+ * is generated for it. Its types may then reach a [RexUnion]. Stands alone, not beside `@Rex`.
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-annotation class RustOnly
+annotation class RS

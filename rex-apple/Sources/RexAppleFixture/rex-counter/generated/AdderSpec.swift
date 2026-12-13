@@ -9,12 +9,22 @@ import RexNodeAPI
 @RexSpec(
   name: "Adder",
   implementation: Adder.self,
-  fingerprints: ["add": "25fd7a39db4873e3"],
-  events: [],
+  fingerprints: ["add": "25fd7a39db4873e3", "bumpFromRust": "8c5845ef0b64766d", "rustTick": "2af2b3192b419145"],
+  events: ["rustTick", "jsTick"],
   observed: [],
-  rustOnly: []
+  rs: ["bumpFromRust", "rustTick"],
+  js: ["bumpFromJs", "jsTick"]
+)
 )
 nonisolated public protocol AdderSpec: RexModuleSpec {
   /// The sum of `a` and `b`, wrapping on overflow.
   func add(a: Int32, b: Int32) throws -> Int32
+  /// Callable from JavaScript only; Rust has no caller API for it.
+  func bumpFromJs() throws
+  /// Callable from Rust only; TypeScript and JavaScript's registry omit it.
+  func bumpFromRust(by: Int32) throws -> Int32
+  /// Rust-only event; JavaScript cannot subscribe.
+  func rustTick(_ by: Int32)
+  /// JavaScript-only event; Rust cannot subscribe.
+  func jsTick(_ value: Int32)
 }

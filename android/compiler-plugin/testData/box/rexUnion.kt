@@ -6,7 +6,7 @@ import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.Record
 import io.github.expo.modules.v2.Union
-import io.github.expo.modules.v2.boxsupport.rustOnlyExports
+import io.github.expo.modules.v2.boxsupport.rsExports
 import io.github.expo.modules.v2.types.TypeDescriptor
 import io.github.expo.modules.v2.types.anyConverter
 import io.github.expo.modules.v2.unions.UnionValue
@@ -15,7 +15,7 @@ import dev.improve.rex.RexModule
 import dev.improve.rex.RexPin
 import dev.improve.rex.RexSpec
 import dev.improve.rex.RexUnion
-import dev.improve.rex.RustOnly
+import dev.improve.rex.RS
 
 /**
  * Rex: a `@RexUnion` crosses by case index, so it may have cases JavaScript could not tell apart (two
@@ -66,16 +66,16 @@ sealed interface Reply {
     data class Asked(val question: String, val consent: Consent, val previous: Consent?) : Reply
 }
 
-/** Members and events that use one are `@RustOnly`: declared for Rust, left out of JavaScript's registry. */
+/** Members and events that use one are `@RS`: declared for Rust, left out of JavaScript's registry. */
 @RexSpec(name = "Changes")
 abstract class ChangesSpec : Module() {
-    @Event @RustOnly @RexPin(fingerprint = "0000000000000001")
+    @Event @RS @RexPin(fingerprint = "0000000000000001")
     val onChange = event<Change>()
 
-    @Rex @RustOnly @RexPin(fingerprint = "0000000000000002", shape = "(b)b")
+    @RS @RexPin(fingerprint = "0000000000000002", shape = "(b)b")
     abstract fun apply(change: Change): Change
 
-    @Rex @RustOnly @RexPin(fingerprint = "0000000000000003", shape = "(f)V")
+    @RS @RexPin(fingerprint = "0000000000000003", shape = "(f)V")
     abstract fun each(handler: (Change) -> Unit)
 
     @Rex @RexPin(fingerprint = "0000000000000004", shape = "()I")
@@ -129,7 +129,7 @@ fun box(): String {
     val inner = nested.payload as? UnionValue
     if (nested.index != 1 || inner?.index != 3 || inner.payload != 4) return "Fail: Nested crossed as ${nested.index}/${nested.payload}"
 
-    val rustOnly = rustOnlyExports(Changes())
+    val rustOnly = rsExports(Changes())
     if (rustOnly != setOf("change", "apply", "each")) return "Fail: Rust-only exports are $rustOnly"
     return "OK"
 }

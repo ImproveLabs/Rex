@@ -66,16 +66,17 @@ class RexUnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(ses
       val session = context.session
       val js = declaration.getAnnotationByClassId(Identifiers.Classes.JSAnnotation, session) != null
       val rex = declaration.getAnnotationByClassId(Identifiers.Classes.RexAnnotation, session) != null
-      val rustOnly = declaration.getAnnotationByClassId(Identifiers.Classes.RustOnlyAnnotation, session) != null
-      if (rustOnly) {
+      val rs = declaration.getAnnotationByClassId(Identifiers.Classes.RSAnnotation, session) != null
+      if (rs) {
         val owner = declaration.containingClass()
         val inRexModule = owner != null && owner.hasAnnotation(Identifiers.Classes.RexSpecAnnotation, session)
-        if (js || !(rex || isEvent) || !inRexModule) {
+        if (js || !inRexModule || (rex && isEvent)) {
           reporter.reportOn(declaration.source, RexDiagnostics.REX_RUST_ONLY_MISPLACED, context)
           return
         }
+        return
       }
-      val exposed = js || ((rex || isEvent) && !rustOnly)
+      val exposed = js || rex || isEvent
       if (!exposed) {
         return
       }

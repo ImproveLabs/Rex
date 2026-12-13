@@ -11,7 +11,9 @@ import RexNodeAPI
   fingerprints: ["add": "72fa60253074a7b8", "scale": "7228e7bcaec95566", "read": "5c3477b4922ef329", "write": "72cd3d4469fe65b1", "echo": "2123e67055ed68cf", "roundTrip": "c341a36a13dd39cd", "noop": "cbb5c99de7cd13d6", "store": "ac7d380c31a84c70", "items": "f2071da3181c6fe7", "format": "a5c21a5a085bd089", "mustRead": "204ba11d407bb18c", "pick": "d74bd43e5480f8cd", "clear": "abf2f7f049d9720e", "simulateJavaScriptListener": "724d174a3811ccdd", "clearAndNotify": "cbb5c99de7cd13d6", "ready": "1dc38455397a9071", "changeCount": "15f1a05217a2ceea", "cancellations": "15f1a05217a2ceea", "hooks": "44ef2a7647bc6e76", "changed": "7d4b19a5e0f51653", "cleared": "07e11f07b4a6665a"],
   events: ["changed", "cleared"],
   observed: ["changed", "cleared"],
-  rustOnly: []
+  rs: [],
+  js: []
+)
 )
 nonisolated public protocol ClipboardSpec: RexModuleSpec {
   func add(a: Int, b: Int) throws -> Int

@@ -41,7 +41,7 @@ struct RexSpec {
         Diagnostic(
           node: node,
           message: RexDiagnostic(
-            "@RexSpec takes name: \"…\", implementation: <Class>.self, fingerprints: [\"member\": \"<16 hex digits>\"], and the lists events, observed and rustOnly, each written out as rex-codegen writes them",
+            "@RexSpec takes name: \"…\", implementation: <Class>.self, fingerprints: [\"member\": \"<16 hex digits>\"], and the lists events, observed, rs and js, each written out as rex-codegen writes them",
             id: "rexspec-arguments"
           )
         )
@@ -57,7 +57,7 @@ struct RexSpec {
 
   /// The members JavaScript sees.
   var javaScriptMembers: [RexMemberModel] {
-    model.rustOnly ? [] : model.members.filter { !$0.rustOnly }
+    model.rsModule ? [] : model.members.filter { !$0.rs }
   }
 }
 
@@ -103,7 +103,7 @@ private func specExtension(_ spec: RexSpec, type: some TypeSyntaxProtocol, javaS
     if let event = model.events.first(where: { $0.name == name }) {
       let parameter = function.signature.parameterClause.parameters.first
       let argument = parameter.map { ($0.secondName ?? $0.firstName).text }
-      let javaScript = !event.rustOnly && !model.rustOnly
+      let javaScript = !event.rs && !model.rsModule
       let body = argument.map { "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)), \($0))" }
         ?? "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)))"
       members.append("nonisolated public func \(name)\(function.signature.parameterClause.trimmedDescription) {\n\(body)\n}")
@@ -142,7 +142,7 @@ extension RexSpecMacro: PeerMacro {
     in context: some MacroExpansionContext
   ) throws -> [DeclSyntax] {
     guard let spec = RexSpec(node, declaration, in: RexSilentContext(base: context)) else { return [] }
-    return [rustHalf(of: spec)] + (spec.model.rustOnly ? [] : [rexNodeDefinition(of: spec)])
+    return [rustHalf(of: spec)] + (spec.model.rsModule ? [] : [rexNodeDefinition(of: spec)])
   }
 }
 
@@ -354,7 +354,7 @@ func thunk(for member: RexMemberModel, spec: RexSpec) -> String {
 /// `_rexDecorateSpec`: Expo's `_decorateModule`, computed by `ExpoModuleMacro` itself over the requirements rewritten
 /// as the `@JS` members of an `@ExpoModule` class (`RexRewrite.spec`), so the binding is Expo's code.
 func javaScriptHalf(of spec: RexSpec, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-  guard !spec.model.rustOnly, !spec.javaScriptMembers.isEmpty else { return [] }
+  guard !spec.model.rsModule, !spec.javaScriptMembers.isEmpty else { return [] }
   let rewrite = RexRewrite.spec(spec.declaration, model: spec.model)
   let mapped = RexMappedContext(base: context, rewrites: [rewrite])
   let rewrittenClass = rewrite.rewritten.as(ClassDeclSyntax.self)!

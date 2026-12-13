@@ -13,8 +13,10 @@ public struct RexModuleModel: Sendable {
   public var events: [RexEventModel]
   /// The Spec protocol (`<Module>Spec`).
   public var spec: String
-  /// `rustOnlyModule: true`: JavaScript never sees the module.
-  public var rustOnly: Bool
+  /// `rsModule: true`: JavaScript never sees the module.
+  public var rsModule: Bool
+  /// `jsModule: true`: Rust binds nothing; JavaScript sees every member.
+  public var jsModule: Bool
 }
 
 public enum RexABI: String, Sendable {
@@ -79,8 +81,10 @@ public struct RexMemberModel: Sendable {
   public var isolation: String? = nil
   /// The fingerprint the Spec pins (REX.md, section 10.3).
   public var fingerprint: UInt64 = 0
-  /// Named in `rustOnly`: JavaScript's bindings leave it out.
-  public var rustOnly: Bool = false
+  /// Named in `rs`: JavaScript's bindings leave it out.
+  public var rs: Bool = false
+  /// Named in `js`: Rust's bindings leave it out.
+  public var js: Bool = false
 
   /// The name in the vtable: the requirement's, or `set:<name>` for a setter.
   public var vtableName: String { kind == .setter ? "set:" + name : name }
@@ -104,8 +108,10 @@ public struct RexEventModel: Sendable {
   public var fingerprint: UInt64 = 0
   /// Named in `observed`: the Spec has `<name>Observed()` and `<name>Unobserved()`.
   public var observed: Bool = false
-  /// Named in `rustOnly`: JavaScript doesn't hear it.
-  public var rustOnly: Bool = false
+  /// Named in `rs`: JavaScript doesn't hear it.
+  public var rs: Bool = false
+  /// Named in `js`: Rust doesn't hear it.
+  public var js: Bool = false
 }
 
 public struct RexRecordModel: Sendable {
@@ -234,7 +240,8 @@ public struct RexModelReader {
             payloadType: payload?.trimmedDescription,
             fingerprint: fingerprint(arguments, name, at: funcDecl.name),
             observed: arguments.observed.contains(name),
-            rustOnly: arguments.rustOnly.contains(name)
+            rs: arguments.rs.contains(name),
+            js: arguments.js.contains(name)
           )
         )
         continue
@@ -245,7 +252,8 @@ public struct RexModelReader {
       for var member in readMember(decl) {
         member.index = members.count
         member.fingerprint = fingerprint(arguments, member.vtableName, at: memberNameToken(decl) ?? TokenSyntax.identifier(member.name))
-        member.rustOnly = arguments.rustOnly.contains(member.name)
+        member.rs = arguments.rs.contains(member.name)
+        member.js = arguments.js.contains(member.name)
         members.append(member)
       }
     }
@@ -255,7 +263,8 @@ public struct RexModelReader {
       members: members,
       events: events,
       spec: protocolDecl.name.text,
-      rustOnly: arguments.rustOnlyModule
+      rsModule: arguments.rsModule,
+      jsModule: arguments.jsModule
     )
   }
 
@@ -748,8 +757,10 @@ public struct RexSpecArguments: Sendable {
   public var fingerprints: [String: String]
   public var events: [String]
   public var observed: [String]
-  public var rustOnly: [String]
-  public var rustOnlyModule: Bool
+  public var rs: [String]
+  public var js: [String]
+  public var rsModule: Bool
+  public var jsModule: Bool
 
   /// Reads the attribute; nil when an argument isn't written as Appendix A writes it.
   public init?(_ attribute: AttributeSyntax) {
@@ -759,8 +770,10 @@ public struct RexSpecArguments: Sendable {
     var fingerprints: [String: String]?
     var events: [String] = []
     var observed: [String] = []
-    var rustOnly: [String] = []
-    var rustOnlyModule = false
+    var rs: [String] = []
+    var js: [String] = []
+    var rsModule = false
+    var jsModule = false
     for argument in arguments {
       let expression = argument.expression
       switch argument.label?.text {
@@ -784,8 +797,10 @@ public struct RexSpecArguments: Sendable {
         }
       case "events": events = stringArray(expression) ?? []
       case "observed": observed = stringArray(expression) ?? []
-      case "rustOnly": rustOnly = stringArray(expression) ?? []
-      case "rustOnlyModule": rustOnlyModule = expression.trimmedDescription == "true"
+      case "rs": rs = stringArray(expression) ?? []
+      case "js": js = stringArray(expression) ?? []
+      case "rsModule": rsModule = expression.trimmedDescription == "true"
+      case "jsModule": jsModule = expression.trimmedDescription == "true"
       default: return nil
       }
     }
@@ -795,8 +810,10 @@ public struct RexSpecArguments: Sendable {
     self.fingerprints = fingerprints
     self.events = events
     self.observed = observed
-    self.rustOnly = rustOnly
-    self.rustOnlyModule = rustOnlyModule
+    self.rs = rs
+    self.js = js
+    self.rsModule = rsModule
+    self.jsModule = jsModule
   }
 }
 

@@ -61,12 +61,12 @@ object RexDiagnosticMessages : BaseDiagnosticRendererFactory() {
     put(
       RexDiagnostics.REX_UNION_IN_JAVASCRIPT,
       "{0} is a @RexUnion, which only Rust can pass - JavaScript can't tell its cases apart. Mark the " +
-        "member @RustOnly to keep it from JavaScript, or make the union an @Union",
+        "member @RS to keep it from JavaScript, or make the union an @Union",
       CommonRenderers.STRING,
     )
     put(
       RexDiagnostics.REX_RUST_ONLY_MISPLACED,
-      "@RustOnly only applies to a @Rex member or an @Event of a generated @RexSpec class",
+      "@RS only applies to a @Rex member, an @Event, or a generated @RexSpec member with no @JS",
     )
     put(
       RexDiagnostics.REX_UNSIGNED_INTEGER,

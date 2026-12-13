@@ -121,7 +121,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
 
   /** The events a generated Spec declares, which the Spec binds itself, as their owner. */
   fun specEvents(spec: IrClass): List<ExportedEvent> {
-    val rustOnlyModule = spec.isRustOnlySpec()
+    val rustOnlyModule = spec.isRsSpec()
     return spec.declarations.filterIsInstance<IrProperty>().mapNotNull { declaration ->
       declaration.getAnnotation(Identifiers.FqNames.EVENT_ANNOTATION)?.let { annotation ->
         event(declaration, annotation, BufferChoice.AUTO, rex = true, rustOnlyModule)
@@ -165,25 +165,63 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
    * called. A Spec carries no `@BufferMode`: transport is the declaration's (REX.md 10.2).
    */
   private fun specMembers(spec: IrClass, implementation: IrClass): List<Exported> {
-    val rustOnlyModule = spec.isRustOnlySpec()
+    val rustOnlyModule = spec.isRsSpec()
     return spec.declarations.mapNotNull { declaration ->
       when (declaration) {
         is IrSimpleFunction -> {
-          if (declaration.correspondingPropertySymbol != null || !declaration.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION)) {
+          if (declaration.correspondingPropertySymbol != null) {
+            return@mapNotNull null
+          }
+          val isRs = declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)
+          val isRex = declaration.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION)
+          val isJs = declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
+          if (!isRs && !isRex && !isJs) {
             return@mapNotNull null
           }
           val override = implementation.overrideOf(declaration)
+          if (isJs) {
+            return@mapNotNull function(
+              override, declaration, BufferChoice.AUTO,
+              jsName = declaration.name.asString(),
+              spec = null,
+              rustOnly = false,
+            )
+          }
           function(
             override, declaration, BufferChoice.AUTO,
             jsName = declaration.name.asString(),
             spec = declaration,
-            rustOnly = rustOnlyModule || declaration.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION),
+            rustOnly = rustOnlyModule || isRs,
           )
         }
 
         is IrProperty -> declaration.getAnnotation(Identifiers.FqNames.EVENT_ANNOTATION)?.let { annotation ->
-          event(declaration, annotation, BufferChoice.AUTO, rex = true, rustOnlyModule)
-        } ?: if (declaration.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION)) {
+          val isRs = declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)
+          val isJs = declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
+          event(
+            declaration, annotation, BufferChoice.AUTO,
+            rex = !isJs,
+            rustOnlyModule = rustOnlyModule || isRs,
+          )
+        } ?: if (
+          declaration.hasAnnotation(Identifiers.FqNames.REX_ANNOTATION) ||
+          declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION) ||
+          declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
+        ) {
+          val isRs = declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)
+          val isJs = declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
+          if (isJs) {
+            return@mapNotNull property(
+              implementation.declarations.filterIsInstance<IrProperty>()
+                .firstOrNull { !it.isFakeOverride && declaration.symbol in it.overriddenSymbols }
+                ?: declaration.takeIf { it.modality != Modality.ABSTRACT }
+                ?: error("Rex: ${implementation.kotlinFqName} does not override ${declaration.name} of its Spec"),
+              declaration.name.asString(), BufferChoice.AUTO,
+              isConstant = false,
+              spec = null,
+              rustOnly = false,
+            )
+          }
           val override = implementation.declarations.filterIsInstance<IrProperty>()
             .firstOrNull { !it.isFakeOverride && declaration.symbol in it.overriddenSymbols }
             ?: declaration.takeIf { it.modality != Modality.ABSTRACT }
@@ -192,7 +230,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
             override, declaration.name.asString(), BufferChoice.AUTO,
             isConstant = false,
             spec = declaration,
-            rustOnly = rustOnlyModule || declaration.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION),
+            rustOnly = rustOnlyModule || declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
           )
         } else {
           null
@@ -256,7 +294,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
       result = policy.plan(promised ?: function.returnType, returnChoice, Crossing.RESULT),
       returnsPromise = promised != null,
       spec = spec,
-      rustOnly = rustOnly || (spec == null && function.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION)),
+      rustOnly = rustOnly || (spec == null && function.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
     )
   }
 
@@ -294,7 +332,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
       property = property,
       payload = policy.plan(payloadType, choice, Crossing.RESULT),
       rex = rex,
-      rustOnly = rustOnlyModule || property.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION),
+      rustOnly = rustOnlyModule || property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
     )
   }
 
@@ -339,7 +377,7 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
       setterPlan = property.isVar.ifTrue { policy.plan(type, choice, Crossing.INBOUND) },
       isConstant = isConstant,
       spec = spec,
-      rustOnly = rustOnly || (spec == null && property.hasAnnotation(Identifiers.FqNames.RUST_ONLY_ANNOTATION)),
+      rustOnly = rustOnly || (spec == null && property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
     )
   }
 
@@ -375,9 +413,9 @@ internal fun IrClass.rexSpec(): IrClass? =
     type.classOrNull?.owner?.takeIf { it.hasAnnotation(Identifiers.FqNames.REX_SPEC_ANNOTATION) }
   }
 
-/** Rex: whether this Spec is `@RexSpec(rustOnly = true)`: JavaScript sees none of the module's members. */
-internal fun IrClass.isRustOnlySpec(): Boolean =
-  (getAnnotation(Identifiers.FqNames.REX_SPEC_ANNOTATION)?.argumentByName(Identifiers.Names.ARG_RUST_ONLY) as? IrConst)
+/** Rex: whether this Spec is `@RexSpec(rs = true)`: JavaScript sees none of the module's members. */
+internal fun IrClass.isRsSpec(): Boolean =
+  (getAnnotation(Identifiers.FqNames.REX_SPEC_ANNOTATION)?.argumentByName(Identifiers.Names.ARG_RS) as? IrConst)
     ?.value == true
 
 /**

@@ -63,7 +63,7 @@ public struct RexRewrite {
     if let inheritance = protocolDecl.inheritanceClause {
       replace(inheritance, with: "")
     }
-    let javaScript = Set(model.members.filter { !$0.rustOnly }.map(\.name))
+    let javaScript = Set(model.members.filter { !$0.rs }.map(\.name))
     for item in protocolDecl.memberBlock.members {
       let decl = item.decl
       guard let name = memberName(decl), javaScript.contains(name) else {

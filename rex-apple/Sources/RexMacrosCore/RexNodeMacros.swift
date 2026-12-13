@@ -23,7 +23,7 @@ func rexNodeDefinition(of spec: RexSpec) -> DeclSyntax {
   let className = model.className
   let members = spec.javaScriptMembers.filter { $0.kind != .setter }.compactMap { rexNodeMember($0, spec: spec) }
   // An event whose payload is a platform object has no Node form yet: JavaScript on Bun and Node doesn't hear it.
-  let events = model.events.filter { !$0.rustOnly && !($0.payloadType?.contains("SharedRef") ?? false) }.map { event in
+  let events = model.events.filter { !$0.rs && !($0.payloadType?.contains("SharedRef") ?? false) }.map { event in
     event.payloadType.map { ".payload(\(stringLiteral(event.name)), (\($0)).self)" } ?? ".bare(\(stringLiteral(event.name)))"
   }
   let membersList = members.isEmpty ? "[]" : "[\n\(members.joined(separator: ",\n"))\n]"

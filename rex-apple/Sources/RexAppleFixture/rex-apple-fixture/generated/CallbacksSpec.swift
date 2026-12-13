@@ -11,7 +11,9 @@ import RexNodeAPI
   fingerprints: ["map": "f2b0353e0bfea511", "adjust": "7890d7470f3dd996", "count": "fdce863c4eba26c7", "store": "d6daed07656f6364", "callStored": "2123e67055ed68cf", "releaseStored": "cbb5c99de7cd13d6", "iterate": "9e01d2eba267fc3a", "mapAsync": "07ff779e4323644d", "spread": "66a546421eda64ab", "mix": "d6b74bc10b1e9f98", "twice": "cef6210f15ef4535"],
   events: [],
   observed: [],
-  rustOnly: []
+  rs: [],
+  js: []
+)
 )
 nonisolated public protocol CallbacksSpec: RexModuleSpec {
   func map(items: [String], transform: @escaping @Sendable (String) throws -> String) throws -> [String]

@@ -54,12 +54,12 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
 
     // Rex: what only Rust calls or hears (`@RustOnly`) is not JavaScript's.
     private fun adopt(definition: ModuleBuilder) {
-      val rustOnly = definition.rustOnly
-      properties = definition.properties.filter { it.jsName !in rustOnly }
+      val rs = definition.rs
+      properties = definition.properties.filter { it.jsName !in rs }
       sharedClasses = definition.sharedClasses
-      events = definition.events.filter { it.jsName !in rustOnly }
-      rustOnlyEvents = definition.events.map { it.jsName }.filter { it in rustOnly }
-      functions = definition.functions.filter { it.jsName !in rustOnly }
+      events = definition.events.filter { it.jsName !in rs }
+      rustOnlyEvents = definition.events.map { it.jsName }.filter { it in rs }
+      functions = definition.functions.filter { it.jsName !in rs }
     }
   }
 

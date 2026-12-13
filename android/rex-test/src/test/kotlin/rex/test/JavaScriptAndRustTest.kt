@@ -46,7 +46,7 @@ class JavaScriptAndRustTest {
   private fun HermesRuntime.text(script: String): String = evaluate("String($script)").getString()
 
   @Test
-  fun `a @RexUnion crosses Kotlin and Rust both ways, unions inside it too, and @RustOnly members stay out of JavaScript`() {
+  fun `a @RexUnion crosses Kotlin and Rust both ways, unions inside it too, and @RS members stay out of JavaScript`() {
     val report = RustKit.changes(host)
     assertFalse("FAILED" in report, report)
     assertEquals(31, report.lines().count { it.endsWith(": ok") }, report)
@@ -65,12 +65,12 @@ class JavaScriptAndRustTest {
       for (member in listOf("echo", "relay", "announce", "last")) {
         assertEquals("false", js.text("'$member' in expo.modules.Changes"), member)
       }
-      // Listening to a @RustOnly event fails at once, naming why, rather than never firing.
+      // Listening to a @RS event fails at once, naming why, rather than never firing.
       val listened = js.text(
         "(() => { try { expo.modules.Changes.addListener('change', () => {}); return 'added' } " +
           "catch (error) { return error.message } })()",
       )
-      assertTrue("'change' is @RustOnly" in listened, listened)
+      assertTrue("'change' is @RS" in listened, listened)
     }
   }
 

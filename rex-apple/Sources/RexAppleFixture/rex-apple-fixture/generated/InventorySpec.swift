@@ -11,8 +11,10 @@ import RexNodeAPI
   fingerprints: ["apply": "3f57fedb88f6d8d7", "condition": "670d0a6a36cd8525", "echo": "377567e46dd6068d", "changed": "670e0f9a50167ec9"],
   events: ["changed"],
   observed: [],
-  rustOnly: [],
-  rustOnlyModule: true
+  rs: [],
+  js: [],
+  rsModule: true
+)
 )
 nonisolated public protocol InventorySpec: RexModuleSpec {
   func apply(change: Change) throws -> Stock

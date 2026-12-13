@@ -20,8 +20,10 @@ public macro RexSpec(
   fingerprints: [String: String],
   events: [String] = [],
   observed: [String] = [],
-  rustOnly: [String] = [],
-  rustOnlyModule: Bool = false
+  rs: [String] = [],
+  js: [String] = [],
+  rsModule: Bool = false,
+  jsModule: Bool = false
 ) = #externalMacro(module: "RexMacros", type: "RexExpoSpecMacro")
 
 /// The class that implements a Spec: `@RexModule public final class X: XSpec`. It is an Expo module whose JavaScript
@@ -100,8 +102,10 @@ public macro RexSpec(
   fingerprints: [String: String],
   events: [String] = [],
   observed: [String] = [],
-  rustOnly: [String] = [],
-  rustOnlyModule: Bool = false
+  rs: [String] = [],
+  js: [String] = [],
+  rsModule: Bool = false,
+  jsModule: Bool = false
 ) = #externalMacro(module: "RexMacros", type: "RexSpecMacro")
 
 /// The class that implements a Spec: `@RexModule public final class X: XSpec`, registered with Rex.

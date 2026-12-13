@@ -7,7 +7,7 @@ import rex.extra.shared.Placement
 /**
  * A union Rust declares (rex-android-mocks' declarations, generated into `Types.kt` as a `@RexUnion`)
  * through every kind of member, both ways: a parameter and a result, a closure's argument and result, a property and
- * an event. JavaScript can't pass it, so each is `@RustOnly`.
+ * an event. JavaScript can't pass it, so each is `@RS`.
  */
 @RexModule
 class ChangesModule : ChangesSpec() {

@@ -68,7 +68,7 @@ enum class Mode(val value: String) : Enumerable {
   SLOW("slow"),
 }
 
-// JavaScript can't pass it: At holds the union Target, and JavaScript can't pick a case inside a case. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.
+// JavaScript can't pass it: At holds the union Target, and JavaScript can't pick a case inside a case. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RS, or give the cases values JavaScript tells apart to make it an @Union.
 @RexUnion
 sealed interface Aim {
   @JvmInline
@@ -85,7 +85,7 @@ sealed interface Aim {
   data object Away : Aim
 }
 
-// JavaScript can't pass it: Placed's single value is optional, and JavaScript's null would pick no case. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RustOnly, or give the cases values JavaScript tells apart to make it an @Union.
+// JavaScript can't pass it: Placed's single value is optional, and JavaScript's null would pick no case. Not an error: Kotlin and Rust pass a @RexUnion; mark the members that use it @RS, or give the cases values JavaScript tells apart to make it an @Union.
 @RexUnion
 sealed interface Change {
   @Record

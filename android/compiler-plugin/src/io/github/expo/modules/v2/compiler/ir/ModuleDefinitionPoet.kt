@@ -48,11 +48,11 @@ internal class ModuleDefinitionPoet(
       }
       // Rex: declared for Rust to bind, kept from JavaScript's registry.
       if (export.rustOnly) {
-        val rustOnly = checkNotNull(symbols.functions.builderRustOnly) {
-          "@RustOnly needs a runtime whose ModuleBuilder has rustOnly(jsName)"
+        val markRs = checkNotNull(symbols.functions.builderRs) {
+          "@RS needs a runtime whose ModuleBuilder has rs(jsName)"
         }
         body.statements += callOn(
-          function = rustOnly,
+          function = markRs,
           receiver = builder.get(),
           arguments = listOf(poet.string(export.jsName)),
           returnType = irBuiltIns.unitType,

@@ -3,12 +3,14 @@
   "modules": [
     {
       "javascriptName": "Handles",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "8f25183eaf5bf7ef",
           "javascriptName": "makeToken",
+          "js": false,
           "kind": "function",
           "name": "make_token",
           "parameters": [
@@ -20,7 +22,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>",
           "text": "(string)->ref"
         },
@@ -28,6 +30,7 @@
           "async": false,
           "fingerprint": "a0e821151fb0233b",
           "javascriptName": "maybeToken",
+          "js": false,
           "kind": "function",
           "name": "maybe_token",
           "parameters": [
@@ -39,7 +42,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>?",
           "text": "(string?)->ref?"
         },
@@ -47,6 +50,7 @@
           "async": false,
           "fingerprint": "8f25183eaf5bf7ef",
           "javascriptName": "makeStranger",
+          "js": false,
           "kind": "function",
           "name": "make_stranger",
           "parameters": [
@@ -58,7 +62,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Stranger>",
           "text": "(string)->ref"
         },
@@ -66,6 +70,7 @@
           "async": false,
           "fingerprint": "0ba371ebbb44c45a",
           "javascriptName": "tokenName",
+          "js": false,
           "kind": "function",
           "name": "token_name",
           "parameters": [
@@ -77,7 +82,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(ref?)->string"
         },
@@ -85,6 +90,7 @@
           "async": false,
           "fingerprint": "6e646e0d3c88ea32",
           "javascriptName": "isAlive",
+          "js": false,
           "kind": "function",
           "name": "is_alive",
           "parameters": [
@@ -96,7 +102,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Bool",
           "text": "(string)->bool"
         },
@@ -104,6 +110,7 @@
           "async": false,
           "fingerprint": "d476bee3c4eade04",
           "javascriptName": "hold",
+          "js": false,
           "kind": "function",
           "name": "hold",
           "parameters": [
@@ -115,7 +122,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "(ref?)->()"
         },
@@ -123,13 +130,14 @@
           "async": false,
           "fingerprint": "fc4e66cd7eb0f9ab",
           "javascriptName": "heldToken",
+          "js": false,
           "kind": "function",
           "name": "held_token",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>?",
           "text": "()->ref?"
         },
@@ -137,6 +145,7 @@
           "async": false,
           "fingerprint": "c5663a826f0c4ae4",
           "javascriptName": "isHeld",
+          "js": false,
           "kind": "function",
           "name": "is_held",
           "parameters": [
@@ -148,7 +157,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Bool",
           "text": "(ref)->bool"
         },
@@ -156,6 +165,7 @@
           "async": false,
           "fingerprint": "1218740a3c5faab5",
           "javascriptName": "withToken",
+          "js": false,
           "kind": "function",
           "name": "with_token",
           "parameters": [
@@ -171,7 +181,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(string,fn(ref)->string)->string"
         },
@@ -179,6 +189,7 @@
           "async": false,
           "fingerprint": "93037f78617605fa",
           "javascriptName": "fromClosure",
+          "js": false,
           "kind": "function",
           "name": "from_closure",
           "parameters": [
@@ -190,7 +201,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(fn()->ref?)->string"
         },
@@ -198,6 +209,7 @@
           "async": false,
           "fingerprint": "72cd3d4469fe65b1",
           "javascriptName": "announceToken",
+          "js": false,
           "kind": "function",
           "name": "announce_token",
           "parameters": [
@@ -209,7 +221,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "(string)->()"
         },
@@ -217,6 +229,7 @@
           "async": true,
           "fingerprint": "d5cfd1c19d6ecbc5",
           "javascriptName": "nameLater",
+          "js": false,
           "kind": "function",
           "name": "name_later",
           "parameters": [
@@ -228,7 +241,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "async (ref)->string"
         },
@@ -236,6 +249,7 @@
           "async": true,
           "fingerprint": "7ab284272ef4dcb7",
           "javascriptName": "tokenLater",
+          "js": false,
           "kind": "function",
           "name": "token_later",
           "parameters": [
@@ -247,7 +261,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>",
           "text": "async (string)->ref"
         },
@@ -255,6 +269,7 @@
           "async": true,
           "fingerprint": "d2a8cd36645c0b83",
           "javascriptName": "maybeTokenLater",
+          "js": false,
           "kind": "function",
           "name": "maybe_token_later",
           "parameters": [
@@ -266,7 +281,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>?",
           "text": "async (string?)->ref?"
         },
@@ -274,6 +289,7 @@
           "async": false,
           "fingerprint": "8f25183eaf5bf7ef",
           "javascriptName": "tokenOnMain",
+          "js": false,
           "kind": "function",
           "name": "token_on_main",
           "parameters": [
@@ -285,7 +301,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>",
           "text": "(string)->ref"
         },
@@ -293,6 +309,7 @@
           "async": false,
           "fingerprint": "3fd9a5d6cd1003fd",
           "javascriptName": "nameOnMain",
+          "js": false,
           "kind": "function",
           "name": "name_on_main",
           "parameters": [
@@ -304,7 +321,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "(ref)->string"
         },
@@ -312,13 +329,14 @@
           "async": false,
           "fingerprint": "15f1a05217a2ceea",
           "javascriptName": "describedCount",
+          "js": false,
           "kind": "property",
           "name": "described_count",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "()->i64"
         },
@@ -326,13 +344,14 @@
           "async": false,
           "fingerprint": "fc4e66cd7eb0f9ab",
           "javascriptName": "current",
+          "js": false,
           "kind": "property",
           "name": "current",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "SharedRef<Token>?",
           "text": "()->ref?"
         },
@@ -340,6 +359,7 @@
           "async": false,
           "fingerprint": "89e9c01960f4c582",
           "javascriptName": "token",
+          "js": false,
           "kind": "event",
           "name": "token",
           "parameters": [
@@ -351,7 +371,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "ref"
         }
@@ -360,25 +380,27 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "Handles"
     },
     {
       "javascriptName": "MainThread",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": true,
           "fingerprint": "2cd2611256a03739",
           "javascriptName": "isMainThread",
+          "js": false,
           "kind": "function",
           "name": "is_main_thread",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Bool",
           "text": "async ()->bool"
         },
@@ -386,6 +408,7 @@
           "async": true,
           "fingerprint": "a3080d65aa0dd447",
           "javascriptName": "setTitle",
+          "js": false,
           "kind": "function",
           "name": "set_title",
           "parameters": [
@@ -397,7 +420,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "async (string)->string"
         },
@@ -405,13 +428,14 @@
           "async": true,
           "fingerprint": "417bfa9a81eb6ae4",
           "javascriptName": "currentTitle",
+          "js": false,
           "kind": "function",
           "name": "current_title",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "async ()->string"
         },
@@ -419,13 +443,14 @@
           "async": true,
           "fingerprint": "285c0e4eb106eaa2",
           "javascriptName": "titleLength",
+          "js": false,
           "kind": "function",
           "name": "title_length",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "async ()->i64"
         },
@@ -433,13 +458,14 @@
           "async": false,
           "fingerprint": "204ba11d407bb18c",
           "javascriptName": "peekTitle",
+          "js": false,
           "kind": "function",
           "name": "peek_title",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "String",
           "text": "()->string"
         },
@@ -447,13 +473,14 @@
           "async": false,
           "fingerprint": "15f1a05217a2ceea",
           "javascriptName": "occupyCooperativePool",
+          "js": false,
           "kind": "function",
           "name": "occupy_cooperative_pool",
           "parameters": [],
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Int",
           "text": "()->i64"
         },
@@ -461,6 +488,7 @@
           "async": false,
           "fingerprint": "321f7c4288706a27",
           "javascriptName": "releaseCooperativePool",
+          "js": false,
           "kind": "function",
           "name": "release_cooperative_pool",
           "parameters": [
@@ -472,7 +500,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": false,
+          "rs": false,
           "swiftReturnType": "Void",
           "text": "(i64)->()"
         }
@@ -481,18 +509,20 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": false,
+      "rs": false,
       "source": "src/rex.rs",
       "swift": "MainThread"
     },
     {
       "javascriptName": "Shapes",
+      "js": false,
       "kotlin": null,
       "members": [
         {
           "async": false,
           "fingerprint": "146c1774ef09b4a6",
           "javascriptName": "describe",
+          "js": false,
           "kind": "function",
           "name": "describe",
           "parameters": [
@@ -504,7 +534,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "String",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->string"
         },
@@ -512,6 +542,7 @@
           "async": false,
           "fingerprint": "661a9dfb255e59f5",
           "javascriptName": "roundTrip",
+          "js": false,
           "kind": "function",
           "name": "round_trip",
           "parameters": [
@@ -523,7 +554,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "Shape",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         },
@@ -531,6 +562,7 @@
           "async": false,
           "fingerprint": "132e57935761bb31",
           "javascriptName": "all",
+          "js": false,
           "kind": "function",
           "name": "all",
           "parameters": [
@@ -542,7 +574,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "[Shape]",
           "text": "([Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))])->[Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))]"
         },
@@ -550,6 +582,7 @@
           "async": false,
           "fingerprint": "c94152bdc89f7318",
           "javascriptName": "first",
+          "js": false,
           "kind": "function",
           "name": "first",
           "parameters": [
@@ -561,7 +594,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "Shape?",
           "text": "([Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))])->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))?"
         },
@@ -569,6 +602,7 @@
           "async": false,
           "fingerprint": "a913d9383301e1db",
           "javascriptName": "transform",
+          "js": false,
           "kind": "function",
           "name": "transform",
           "parameters": [
@@ -584,7 +618,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "Shape",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)),fn(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         },
@@ -592,6 +626,7 @@
           "async": true,
           "fingerprint": "3df5e29cd0444e8d",
           "javascriptName": "later",
+          "js": false,
           "kind": "function",
           "name": "later",
           "parameters": [
@@ -603,7 +638,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "Shape",
           "text": "async (Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         },
@@ -611,6 +646,7 @@
           "async": false,
           "fingerprint": "353797422da8c0c8",
           "javascriptName": "announce",
+          "js": false,
           "kind": "function",
           "name": "announce",
           "parameters": [
@@ -622,7 +658,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "Void",
           "text": "(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)))->()"
         },
@@ -630,6 +666,7 @@
           "async": false,
           "fingerprint": "636bc73a9a806fc3",
           "javascriptName": "drawn",
+          "js": false,
           "kind": "event",
           "name": "drawn",
           "parameters": [
@@ -641,7 +678,7 @@
           "platforms": [
             "apple"
           ],
-          "rustOnly": true,
+          "rs": true,
           "swiftReturnType": "Void",
           "text": "Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
         }
@@ -650,7 +687,7 @@
       "platforms": [
         "apple"
       ],
-      "rustOnly": true,
+      "rs": true,
       "source": "src/rex.rs",
       "swift": "Shapes"
     }

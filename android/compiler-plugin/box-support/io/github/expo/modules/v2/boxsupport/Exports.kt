@@ -308,6 +308,6 @@ private const val DEFINE = "define$GENERATED_SUFFIX"
 private const val TRAMPOLINE = "__trampoline$GENERATED_SUFFIX"
 private const val CONSTRUCTOR = "__construct$GENERATED_SUFFIX"
 
-/** Rex: the exports of [module] that only Rust calls or hears (`@RustOnly`), which JavaScript's registry leaves out. */
-fun rustOnlyExports(module: Module): Set<String> =
-  ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }.rustOnly.toSet()
+/** Rex: the exports of [module] that only Rust calls or hears (`@RS`), which JavaScript's registry leaves out. */
+fun rsExports(module: Module): Set<String> =
+  ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }.rs.toSet()

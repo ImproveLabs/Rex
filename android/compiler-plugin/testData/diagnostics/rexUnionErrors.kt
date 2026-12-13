@@ -11,7 +11,7 @@ import io.github.expo.modules.v2.Union
 import dev.improve.rex.Rex
 import dev.improve.rex.RexSpec
 import dev.improve.rex.RexUnion
-import dev.improve.rex.RustOnly
+import dev.improve.rex.RS
 
 // Accepted: cases JavaScript could not tell apart, and a nullable single value. Rust names the case.
 @RexUnion
@@ -74,15 +74,15 @@ sealed interface Asked {
 abstract class RexUnionChecked : Module() {
     // Rust-only: accepted.
     @Rex
-    @RustOnly
+    @RS
     fun apply(moved: Moved): Moved = moved
 
     @Rex
-    @RustOnly
+    @RS
     fun listen(handler: (List<Moved>) -> Unit) = Unit
 
     @Event
-    @RustOnly
+    @RS
     val onMoved = event<Moved>()
 
     // Exposed to JavaScript: each names the union.
@@ -104,15 +104,15 @@ abstract class RexUnionChecked : Module() {
     @JS
     fun <!REX_UNION_IN_JAVASCRIPT!>scripted<!>(moved: Moved) = Unit
 
-    // @RustOnly belongs on a @Rex member or an @Event.
+    // @RS belongs on a @Rex member or an @Event.
     @JS
-    @RustOnly
+    @RS
     fun <!REX_RUST_ONLY_MISPLACED!>jsOnly<!>() = Unit
 }
 
 @ExpoModule
 class NotRex : Module() {
     @Event
-    @RustOnly
+    @RS
     val <!REX_RUST_ONLY_MISPLACED!>onNothing<!> = event<Int>()
 }

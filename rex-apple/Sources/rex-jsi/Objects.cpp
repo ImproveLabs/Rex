@@ -77,8 +77,15 @@ Object& Scope::prototype(const RexJsModule* type) {
         state->object.reset();
         return Value::undefined();
       });
-  auto symbol = rt.global().getPropertyAsObject(rt, "Symbol").getProperty(rt, "dispose");
-  if (symbol.isSymbol()) proto.setProperty(rt, PropNameID::forSymbol(rt, symbol.getSymbol(rt)), dispose);
+  // Hermes has no Symbol.dispose yet. `using`, as Babel and Bun lower it, falls back to
+  // Symbol.for("Symbol.dispose"), so Rex defines that symbol when the engine lacks it.
+  auto symbols = rt.global().getPropertyAsObject(rt, "Symbol");
+  auto symbol = symbols.getProperty(rt, "dispose");
+  if (!symbol.isSymbol()) {
+    symbol = symbols.getPropertyAsFunction(rt, "for").call(rt, String::createFromAscii(rt, "Symbol.dispose"));
+    symbols.setProperty(rt, "dispose", symbol);
+  }
+  proto.setProperty(rt, PropNameID::forSymbol(rt, symbol.getSymbol(rt)), dispose);
   proto.setProperty(rt, "dispose", std::move(dispose));
   auto name = text(type->name);
   if (auto it = expected.find(name); it != expected.end()) {

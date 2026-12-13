@@ -22,7 +22,6 @@
     try { await p; } catch (e) { return e; }
     throw Error('expected rejection');
   }
-  if (!Symbol.dispose) Symbol.dispose = Symbol('dispose');
   check(await m.offThread(), 'first poll on JS');
   const shared = m.shared();
   check(shared === m.shared() && shared === m.echo(shared) && shared.value === 42, 'identity');
@@ -33,6 +32,8 @@
   const o = m.item(5);
   const later = o.later('item');
   check(m.read(o) === 5 && o.add(4) === 9, 'methods');
+  // Rex defines Symbol.dispose when the engine lacks it, as `using` lowered by Babel or Bun expects.
+  check(typeof Symbol.dispose === 'symbol' && typeof o[Symbol.dispose] === 'function', 'Symbol.dispose');
   o[Symbol.dispose](); o.dispose();
   throws(() => o.add(2), 'ERR_REX_DISPOSED', 'Item');
   throws(() => o.value, 'ERR_REX_DISPOSED', 'Item');

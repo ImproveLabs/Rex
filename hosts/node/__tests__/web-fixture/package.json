@@ -5,6 +5,9 @@
   "dependencies": {
     "@improvelabs/rex": "workspace:*"
   },
+  "imports": {
+    "@improvelabs/rex/web": "../../src/web/index.ts"
+  },
   "rex": {
     "link": { "library": "rex_link" }
   }

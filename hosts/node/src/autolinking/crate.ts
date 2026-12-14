@@ -28,8 +28,10 @@ export interface ResolvedCrate {
   rex?: RexDependency;
   /** Other crates it takes from the `rex` registry (module crates it depends on). */
   registryDependencies: string[];
-  /** The `#[rex::module]` types implemented in Rust, from generated/rex.json. */
+  /** Pure Rust `#[rex::module] impl` types (registered as `REX_JS` and `REX_WEB`). */
   rustModules: string[];
+  /** Every wasm buffer module, including `#[rex::object]` types (`REX_WEB` only). */
+  rustWebModules: string[];
   /** The Kotlin classes implementing its modules on Android (`kotlin` in rex.json). */
   kotlinModules: string[];
   /** The Swift classes implementing its modules on Apple (`swift` in rex.json). */
@@ -97,12 +99,20 @@ interface ManifestModule {
   platforms?: string[];
 }
 
-function manifestModules(dir: string): Pick<ResolvedCrate, "rustModules" | "kotlinModules" | "swiftModules"> {
+function manifestModules(
+  dir: string,
+): Pick<ResolvedCrate, "rustModules" | "rustWebModules" | "kotlinModules" | "swiftModules"> {
   const path = join(dir, "generated", "rex.json");
-  const modules = existsSync(path) ? ((readJson(path) as { modules?: ManifestModule[] }).modules ?? []) : [];
+  const manifest = existsSync(path)
+    ? (readJson(path) as { modules?: ManifestModule[]; objects?: { name: string }[] })
+    : {};
+  const modules = manifest.modules ?? [];
+  const objects = manifest.objects ?? [];
   const on = (m: ManifestModule, platform: string) => m.implementation !== "rust" && (m.platforms ?? []).includes(platform);
+  const rustModules = modules.filter((m) => m.implementation === "rust").map((m) => m.name);
   return {
-    rustModules: modules.filter((m) => m.implementation === "rust").map((m) => m.name),
+    rustModules,
+    rustWebModules: [...rustModules, ...objects.map((object) => object.name)],
     kotlinModules: modules.flatMap((m) => (on(m, "android") && m.kotlin ? [m.kotlin] : [])),
     swiftModules: modules.flatMap((m) => (on(m, "apple") && m.swift ? [m.swift] : [])),
   };

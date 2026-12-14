@@ -13,6 +13,9 @@ describe("rex web browser", () => {
       entrypoints: [join(fixtureRoot, "browser-test.ts")],
       outdir: www,
       target: "browser",
+      alias: {
+        "@improvelabs/rex/web": join(import.meta.dir, "../src/web/index.ts"),
+      },
     });
     writeFileSync(
       join(www, "index.html"),

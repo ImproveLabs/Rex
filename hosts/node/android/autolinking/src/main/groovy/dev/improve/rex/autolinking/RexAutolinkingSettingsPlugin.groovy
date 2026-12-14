@@ -74,14 +74,12 @@ class RexAutolinkingSettingsPlugin implements Plugin<Settings> {
     if (explicit != null) {
       return new File(explicit).canonicalFile
     }
-    if (new File(settings.rootDir, "package.json").isFile()) {
-      return settings.rootDir.canonicalFile
+    for (File dir = settings.rootDir.canonicalFile; dir != null; dir = dir.parentFile) {
+      if (new File(dir, "package.json").isFile()) {
+        return dir
+      }
     }
-    File parent = settings.rootDir.parentFile
-    if (parent != null && new File(parent, "package.json").isFile()) {
-      return parent.canonicalFile
-    }
-    throw new GradleException("Rex autolinking: no package.json in ${settings.rootDir} or its parent")
+    throw new GradleException("Rex autolinking: no package.json above ${settings.rootDir}")
   }
 
   private static String resolveNode(Settings settings) {

@@ -1,7 +1,7 @@
 //! `<RustModule>.gen.web.ts`: wasm binary calls into pure-Rust modules (`REX_WEB`).
 
 use super::module_files::{doc, parameter_name, ts_type, I64_NOTE};
-use super::web_module_files::{decode_return, encode_one};
+use super::web_codec;
 use crate::project::RustExports;
 use crate::spec::Crate;
 use rex_decl::{RustFunction, RustModuleDecl, TypeRef};
@@ -53,7 +53,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
         if function.is_async || !web_supported(function) {
             continue;
         }
-        body.push_str(&web_function(function, &registry, &mut used, inputs)?);
+        body.push_str(&web_function(krate, function, &registry, &mut used, inputs)?);
     }
 
     body.push_str("};\n");
@@ -82,6 +82,7 @@ fn web_supported(function: &RustFunction) -> bool {
 }
 
 fn web_function(
+    krate: &Crate<'_>,
     function: &RustFunction,
     registry: &str,
     used: &mut BTreeSet<String>,
@@ -110,10 +111,10 @@ fn web_function(
     let encode = function
         .parameters
         .iter()
-        .map(|p| encode_one(&p.ty, &parameter_name(&p.js_name)))
-        .collect::<Vec<_>>()
+        .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
+        .collect::<Result<Vec<_>, _>>()?
         .join(" ");
-    let decode = decode_return(&function.returns)?;
+    let decode = web_codec::decode_type(krate, &function.returns)?;
     if function.returns == TypeRef::Unit {
         writeln!(
             out,

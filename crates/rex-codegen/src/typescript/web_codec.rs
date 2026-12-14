@@ -1,0 +1,256 @@
+//! Expo binary encode/decode snippets for generated `.gen.web.ts` files.
+
+use crate::spec::Crate;
+use rex_decl::names::lower_camel;
+use rex_decl::{CaseStyle, RustType, Shape, TypeRef, UnionCase};
+use std::collections::BTreeSet;
+use std::fmt::Write;
+
+pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String, String> {
+    encode_type_with(krate, ty, var, &mut BTreeSet::new())
+}
+
+pub fn decode_type(krate: &Crate<'_>, ty: &TypeRef) -> Result<String, String> {
+    decode_type_with(krate, ty, &mut BTreeSet::new())
+}
+
+fn encode_type_with(
+    krate: &Crate<'_>,
+    ty: &TypeRef,
+    var: &str,
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    match ty {
+        TypeRef::Scalar(name) => Ok(match name.as_ref() {
+            "bool" => format!("w.writeBool({var});"),
+            "f32" | "f64" => format!("w.writeF64({var});"),
+            "u64" => format!("w.writeF64(Number({var}));"),
+            _ => format!("w.writeI32({var});"),
+        }),
+        TypeRef::String | TypeRef::Url => Ok(format!("w.writeString({var});")),
+        TypeRef::Bytes => Ok(format!("w.writeBytes({var});")),
+        TypeRef::Date => Ok(format!("w.writeDate({var});")),
+        TypeRef::Optional(inner) => Ok(format!(
+            "w.writeOptional({var}, (v) => {{ {} }});",
+            encode_type_with(krate, inner, "v", stack)?
+        )),
+        TypeRef::List(inner) => Ok(format!(
+            "w.writeList({var}, (v) => {{ {} }});",
+            encode_type_with(krate, inner, "v", stack)?
+        )),
+        TypeRef::Map(inner) => Ok(format!(
+            "w.writeStringMap({var}, (v) => {{ {} }});",
+            encode_type_with(krate, inner, "v", stack)?
+        )),
+        TypeRef::Named(name) => encode_named_with(krate, name, var, stack),
+        TypeRef::Unit => Ok(String::new()),
+        TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef => Ok(format!(
+            "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
+        )),
+        TypeRef::Closure { .. } => Ok(
+            "throw Object.assign(new Error(\"closures are not supported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" });"
+                .into(),
+        ),
+    }
+}
+
+fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String>) -> Result<String, String> {
+    Ok(match ty {
+        TypeRef::Scalar(name) => match name.as_ref() {
+            "bool" => "r.readBool()".to_string(),
+            "f32" | "f64" => "r.readF64()".to_string(),
+            "u64" => "BigInt(r.readF64())".to_string(),
+            _ => "r.readI32()".to_string(),
+        },
+        TypeRef::String | TypeRef::Url => "r.readString()".to_string(),
+        TypeRef::Bytes => "r.readBytes()".to_string(),
+        TypeRef::Date => "r.readDate()".to_string(),
+        TypeRef::Optional(inner) => format!(
+            "r.readOptional(() => {})",
+            decode_type_with(krate, inner, stack)?
+        ),
+        TypeRef::List(inner) => format!("r.readList(() => {})", decode_type_with(krate, inner, stack)?),
+        TypeRef::Map(inner) => format!(
+            "r.readStringMap(() => {})",
+            decode_type_with(krate, inner, stack)?
+        ),
+        TypeRef::Named(name) => decode_named_with(krate, name, stack)?,
+        TypeRef::Unit => String::new(),
+        TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef | TypeRef::Closure { .. } => {
+            "(() => { throw Object.assign(new Error(\"unsupported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }); })()"
+                .to_string()
+        }
+    })
+}
+
+fn encode_named_with(
+    krate: &Crate<'_>,
+    name: &str,
+    var: &str,
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    if !stack.insert(name.to_string()) {
+        return Ok(format!("w.writeRecord({var}, () => {{ /* {name} */ }});"));
+    }
+    let rust_ty = krate
+        .find(name)
+        .ok_or_else(|| format!("unknown declared type `{name}` for web encode"))?;
+    let out = match rust_ty {
+        RustType::Record { fields, .. } => {
+            let parts: Vec<String> = fields
+                .iter()
+                .map(|(field, shape)| {
+                    let field_var = format!("{var}.{}", lower_camel(field));
+                    encode_shape_with(krate, shape, &field_var, stack)
+                })
+                .collect::<Result<_, _>>()?;
+            Ok(format!("w.writeRecord({var}, () => {{ {} }});", parts.join(" ")))
+        }
+        RustType::Enum { .. } => Ok(format!("w.writeString({var});")),
+        RustType::Union { cases, .. } => encode_union_value(krate, name, cases, var, stack),
+    };
+    stack.remove(name);
+    out
+}
+
+fn decode_named_with(krate: &Crate<'_>, name: &str, stack: &mut BTreeSet<String>) -> Result<String, String> {
+    if !stack.insert(name.to_string()) {
+        return Ok(format!("r.readRecord(() => ({{}} as {name}))"));
+    }
+    let rust_ty = krate
+        .find(name)
+        .ok_or_else(|| format!("unknown declared type `{name}` for web decode"))?;
+    let out = match rust_ty {
+        RustType::Record { fields, .. } => {
+            let parts: Vec<String> = fields
+                .iter()
+                .map(|(field, shape)| -> Result<String, String> {
+                    let id = lower_camel(field);
+                    Ok(format!("{id}: {}", decode_shape_with(krate, shape, stack)?))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(format!("r.readRecord(() => ({{ {} }}))", parts.join(", ")))
+        }
+        RustType::Enum { .. } => Ok("r.readString()".to_string()),
+        RustType::Union { cases, .. } => decode_union_value(krate, name, cases, stack),
+    };
+    stack.remove(name);
+    out
+}
+
+fn encode_shape_with(krate: &Crate<'_>, shape: &Shape, var: &str, stack: &mut BTreeSet<String>) -> Result<String, String> {
+    encode_type_with(krate, &shape_to_typeref(shape), var, stack)
+}
+
+fn decode_shape_with(krate: &Crate<'_>, shape: &Shape, stack: &mut BTreeSet<String>) -> Result<String, String> {
+    decode_type_with(krate, &shape_to_typeref(shape), stack)
+}
+
+fn shape_to_typeref(shape: &Shape) -> TypeRef {
+    match shape {
+        Shape::Scalar(name) => TypeRef::Scalar(name),
+        Shape::String | Shape::Url => TypeRef::String,
+        Shape::Data => TypeRef::Bytes,
+        Shape::Date => TypeRef::Date,
+        Shape::Activity => TypeRef::Activity,
+        Shape::Optional(inner) => TypeRef::Optional(Box::new(shape_to_typeref(inner))),
+        Shape::Array(inner) => TypeRef::List(Box::new(shape_to_typeref(inner))),
+        Shape::Dictionary(inner) => TypeRef::Map(Box::new(shape_to_typeref(inner))),
+        Shape::Named(name) => TypeRef::Named(name.clone()),
+    }
+}
+
+fn encode_union_value(
+    krate: &Crate<'_>,
+    name: &str,
+    cases: &[UnionCase],
+    var: &str,
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    let tag = krate.union_tag(name).expect("union has a tag");
+    let tag_prop = lower_camel(&tag.name);
+    let mut arms = String::new();
+    for (index, case) in cases.iter().enumerate() {
+        let discriminant = rex_decl::names::raw_value(&case.name);
+        writeln!(
+            arms,
+            "if ({var}.{tag} === {discrim}) {{ w.writeI32({index}); {payload} }}",
+            var = var,
+            tag = tag_prop,
+            discrim = serde_json::to_string(&discriminant).unwrap(),
+            index = index,
+            payload = encode_union_payload(krate, case, var, stack)?
+        )
+        .unwrap();
+    }
+    Ok(format!(
+        "{{ {arms} else {{ throw Object.assign(new Error(\"unknown {name} case\"), {{ code: \"ERR_REX_ARGUMENT\" }}); }} }}"
+    ))
+}
+
+fn encode_union_payload(
+    krate: &Crate<'_>,
+    case: &UnionCase,
+    var: &str,
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    Ok(match case.style {
+        CaseStyle::Unit => String::new(),
+        CaseStyle::Tuple => {
+            let (_, shape) = &case.values[0];
+            let inner = format!("{var}.value");
+            encode_shape_with(krate, shape, &inner, stack)?
+        }
+        CaseStyle::Named => case
+            .values
+            .iter()
+            .map(|(field, shape)| {
+                let inner = format!("{var}.{}", lower_camel(field));
+                encode_shape_with(krate, shape, &inner, stack)
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .join(" "),
+    })
+}
+
+fn decode_union_value(
+    krate: &Crate<'_>,
+    name: &str,
+    cases: &[UnionCase],
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    let tag = krate.union_tag(name).expect("union has a tag");
+    let tag_prop = lower_camel(&tag.name);
+    let mut arms = String::new();
+    for (index, case) in cases.iter().enumerate() {
+        let discriminant = rex_decl::names::raw_value(&case.name);
+        let payload = decode_union_payload(krate, case, stack)?;
+        writeln!(
+            arms,
+            "case {index}: return {{ {tag}: {disc}{payload} }};",
+            index = index,
+            tag = tag_prop,
+            disc = serde_json::to_string(&discriminant).unwrap(),
+            payload = payload
+        )
+        .unwrap();
+    }
+    Ok(format!(
+        "(() => {{ const index = r.readI32(); switch (index) {{ {arms} default: throw Object.assign(new Error(\"unknown {name} case\"), {{ code: \"ERR_REX_DECODE\" }}); }} }})()"
+    ))
+}
+
+fn decode_union_payload(krate: &Crate<'_>, case: &UnionCase, stack: &mut BTreeSet<String>) -> Result<String, String> {
+    Ok(match case.style {
+        CaseStyle::Unit => String::new(),
+        CaseStyle::Tuple => format!(", value: {}", decode_shape_with(krate, &case.values[0].1, stack)?),
+        CaseStyle::Named => case
+            .values
+            .iter()
+            .map(|(field, shape)| -> Result<String, String> {
+                Ok(format!(", {}: {}", lower_camel(field), decode_shape_with(krate, shape, stack)?))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .join(""),
+    })
+}

@@ -63,8 +63,8 @@ export class Writer {
     }
   }
 
-  writeRecord<T>(_value: T, _write: () => void) {
-    throw new Error("structured records are not encoded on web yet");
+  writeRecord<T>(_value: T, write: () => void) {
+    write();
   }
 
   toUint8Array() {

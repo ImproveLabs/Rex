@@ -1,6 +1,7 @@
 //! `<Module>.gen.web.ts`: the web implementation of a module's TypeScript API (calls wasm through `rexWebInvoke`).
 
 use super::module_files::{doc, parameter_name, ts_type, visible, I64_NOTE};
+use super::web_codec;
 use crate::spec::Crate;
 use rex_decl::{Member, MemberKind, ModuleDecl, TypeRef};
 use std::collections::BTreeSet;
@@ -70,10 +71,10 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 let encode = member
                     .parameters
                     .iter()
-                    .map(|p| encode_one(&p.ty, &parameter_name(&p.js_name)))
-                    .collect::<Vec<_>>()
+                    .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
+                    .collect::<Result<Vec<_>, _>>()?
                     .join(" ");
-                let decode = decode_return(&member.returns)?;
+                let decode = web_codec::decode_type(krate, &member.returns)?;
                 if member.returns == TypeRef::Unit {
                     writeln!(
                         body,
@@ -107,7 +108,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     "    const bytes = rexWebInvoke({0}, {1}, new Uint8Array(0)); const r = new Reader(bytes); return {2};",
                     registry,
                     encode_string(&member.js_name),
-                    decode_return(&member.returns)?,
+                    web_codec::decode_type(krate, &member.returns)?,
                 )
                 .unwrap();
                 writeln!(body, "  }},").unwrap();
@@ -116,7 +117,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                         body,
                         "  set {0}(value) {{ const w = new Writer(); {1}; rexWebInvoke({2}, {3}, w.toUint8Array()); }},",
                         member.js_name,
-                        encode_one(&member.returns, "value"),
+                        web_codec::encode_type(krate, &member.returns, "value")?,
                         registry,
                         encode_string(&format!("set:{}", member.js_name)),
                     )
@@ -165,71 +166,4 @@ fn web_notes(member: &Member) -> Vec<String> {
 
 fn encode_string(value: &str) -> String {
     serde_json::to_string(value).unwrap()
-}
-
-pub(crate) fn encode_one(ty: &TypeRef, var: &str) -> String {
-    match ty {
-        TypeRef::Scalar(name) => match name.as_ref() {
-            "bool" => format!("w.writeBool({var});"),
-            "f32" | "f64" => format!("w.writeF64({var});"),
-            "u64" => format!("w.writeF64(Number({var}));"),
-            _ => format!("w.writeI32({var});"),
-        },
-        TypeRef::String | TypeRef::Url => format!("w.writeString({var});"),
-        TypeRef::Bytes => format!("w.writeBytes({var});"),
-        TypeRef::Date => format!("w.writeDate({var});"),
-        TypeRef::Optional(inner) => format!(
-            "w.writeOptional({var}, (v) => {{ {enc} }});",
-            enc = encode_one(inner, "v")
-        ),
-        TypeRef::List(inner) => format!(
-            "w.writeList({var}, (v) => {{ {enc} }});",
-            enc = encode_one(inner, "v")
-        ),
-        TypeRef::Map(inner) => format!(
-            "w.writeStringMap({var}, (v) => {{ {enc} }});",
-            enc = encode_one(inner, "v")
-        ),
-        TypeRef::Named(name) => format!(
-            "w.writeRecord({var}, () => {{ throw new Error(\"encode {name}\"); }});"
-        ),
-        TypeRef::Unit => String::new(),
-        TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef => {
-            format!("throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});")
-        }
-        TypeRef::Closure { .. } => {
-            "throw Object.assign(new Error(\"closures are not supported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" });".to_string()
-        }
-    }
-}
-
-pub(crate) fn decode_return(ty: &TypeRef) -> Result<String, String> {
-    Ok(match ty {
-        TypeRef::Scalar(name) => match name.as_ref() {
-            "bool" => "r.readBool()".to_string(),
-            "f32" | "f64" => "r.readF64()".to_string(),
-            "u64" => "BigInt(r.readF64())".to_string(),
-            _ => "r.readI32()".to_string(),
-        },
-        TypeRef::String | TypeRef::Url => "r.readString()".to_string(),
-        TypeRef::Bytes => "r.readBytes()".to_string(),
-        TypeRef::Date => "r.readDate()".to_string(),
-        TypeRef::Optional(inner) => format!(
-            "r.readOptional(() => {})",
-            decode_return(inner)?
-        ),
-        TypeRef::List(inner) => format!(
-            "r.readList(() => {})",
-            decode_return(inner)?
-        ),
-        TypeRef::Map(inner) => format!(
-            "r.readStringMap(() => {})",
-            decode_return(inner)?
-        ),
-        TypeRef::Named(name) => format!("r.readRecord(() => {{ throw new Error(\"decode {name}\"); }})"),
-        TypeRef::Unit => String::new(),
-        TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef | TypeRef::Closure { .. } => {
-            "(() => { throw Object.assign(new Error(\"unsupported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }); })()".to_string()
-        }
-    })
 }

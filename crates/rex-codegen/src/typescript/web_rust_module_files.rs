@@ -41,6 +41,13 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
         "import type {{ {name}Module }} from \"./{name}.gen\";\n"
     )
     .unwrap();
+    for object in object_deps(krate, module) {
+        writeln!(
+            body,
+            "import {{ encode{object}, decode{object} }} from \"./{object}.gen.web.ts\";"
+        )
+        .unwrap();
+    }
 
     body.push_str(&doc(
         "",
@@ -50,7 +57,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     writeln!(body, "export const {name}: {name}Module = {{").unwrap();
 
     for function in &module.functions {
-        if function.is_async || !web_supported(function) {
+        if function.is_async || !web_supported(krate, function) {
             continue;
         }
         body.push_str(&web_function(krate, function, &registry, &mut used, inputs)?);
@@ -71,12 +78,33 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     Ok(out)
 }
 
-fn web_supported(function: &RustFunction) -> bool {
+fn object_deps(krate: &Crate<'_>, module: &RustModuleDecl) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for function in &module.functions {
+        collect_object_types(krate, &function.returns, &mut names);
+        for parameter in &function.parameters {
+            collect_object_types(krate, &parameter.ty, &mut names);
+        }
+    }
+    names
+}
+
+fn collect_object_types(krate: &Crate<'_>, ty: &TypeRef, out: &mut BTreeSet<String>) {
+    match ty {
+        TypeRef::Named(name) if krate.is_object(name) => {
+            out.insert(name.clone());
+        }
+        TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Map(inner) => {
+            collect_object_types(krate, inner, out);
+        }
+        _ => {}
+    }
+}
+
+fn web_supported(krate: &Crate<'_>, function: &RustFunction) -> bool {
     let ok = |ty: &TypeRef| {
-        !matches!(
-            ty,
-            TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef | TypeRef::Closure { .. }
-        )
+        !matches!(ty, TypeRef::Activity | TypeRef::SharedRef)
+            && !ty.any(&|t| matches!(t, TypeRef::Named(name) if krate.is_listener(name)))
     };
     function.parameters.iter().all(|p| ok(&p.ty)) && ok(&function.returns)
 }

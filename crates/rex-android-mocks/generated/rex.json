@@ -65,7 +65,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "Placements",
@@ -105,7 +106,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "Adder",
@@ -184,7 +186,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "RexBuffers",
@@ -536,7 +539,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "Changes",
@@ -710,7 +714,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "RexTest",
@@ -1629,7 +1634,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "ActivityServices",
@@ -1721,7 +1727,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "Uptime",
@@ -1761,7 +1768,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     },
     {
       "javascriptName": "Reaches",
@@ -1788,7 +1796,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     }
   ],
   "package": "rex_android_mocks",

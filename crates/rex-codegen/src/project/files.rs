@@ -159,7 +159,13 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     for (path, text) in crate::typescript::web_files(&krate, &header, &web_modules)? {
         out.insert(format!("typescript/{path}"), text);
     }
-    if !project.declarations.rust_modules.is_empty() {
+    if !project.declarations.rust_objects.is_empty() {
+        let objects: Vec<&rex_decl::RustModuleDecl> = project.declarations.rust_objects.iter().collect();
+        for (path, text) in crate::typescript::web_object_files(&krate, &header, &objects, &exports)? {
+            out.insert(format!("typescript/{path}"), text);
+        }
+    }
+    if !project.declarations.rust_modules.is_empty() || !project.declarations.rust_objects.is_empty() {
         let mut carried = crate::typescript::reachable_types(&krate, {
             let mut pending = Vec::new();
             for module in &project.declarations.rust_modules {

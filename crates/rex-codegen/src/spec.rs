@@ -28,6 +28,17 @@ impl Crate<'_> {
         self.declarations.find(name).or_else(|| self.dependencies.iter().find_map(|(d, _)| d.find(name)))
     }
 
+    pub(crate) fn is_object(&self, name: &str) -> bool {
+        self.declarations.rust_objects.iter().any(|object| object.name == name)
+    }
+
+    pub(crate) fn is_listener(&self, name: &str) -> bool {
+        self.declarations
+            .rust_listeners
+            .iter()
+            .any(|listener| listener.name == name)
+    }
+
     /// The Kotlin package of a declared type: this crate's, or the dependency's that declares it.
     fn kotlin_package_of(&self, name: &str) -> Option<&str> {
         if let Some(package) = self.placed.get(name) {

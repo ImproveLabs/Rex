@@ -55,12 +55,14 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   }
   const unique = [...new Map(crates.map((c) => [c.package, c])).values()];
   const javascriptModules = unique.flatMap((c) => c.rustModules.map((name) => `${c.lib}::${name}`));
+  const webBufferModules = unique.flatMap((c) => c.rustWebModules.map((name) => `${c.lib}::${name}`));
   const starts = modules.flatMap((m) => m.start ?? []);
   const path = (target: string) => posix(relative(dir, target));
 
   const dependencies: Record<string, unknown> = {};
   if (web) {
-    dependencies.rex = { version: "*", registry: REX_REGISTRY, features: javascriptModules.length > 0 ? ["js"] : [] };
+    const needsJs = javascriptModules.length > 0 || webBufferModules.length > 0;
+    dependencies.rex = { version: "*", registry: REX_REGISTRY, features: needsJs ? ["js"] : [] };
     dependencies["wasm-bindgen"] = "=0.2.130";
   } else if (javascriptModules.length > 0) {
     dependencies.rex = { version: "*", registry: REX_REGISTRY, features: ["js"] };
@@ -81,7 +83,7 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
     }
   };
   unique.forEach(visit);
-  if (web || javascriptModules.length > 0) fromRegistry.add("rex");
+  if (web || javascriptModules.length > 0 || webBufferModules.length > 0) fromRegistry.add("rex");
   for (const name of [...fromRegistry].sort()) {
     if (REX_CRATES.some((builtin) => builtin === name)) {
       patch[name] = { path: path(join(rex.crates, name)) };
@@ -103,7 +105,7 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
 
   const files: Record<string, string> = {
     "Cargo.toml": `# ${HEADER}\n${stringify(manifest)}\n`,
-    "src/lib.rs": libRs(unique, javascriptModules, starts, appOwned, web),
+    "src/lib.rs": libRs(unique, javascriptModules, webBufferModules, starts, appOwned, web),
     ".cargo/config.toml": cargoConfig(),
   };
   return { dir, library, javascriptModules, files };
@@ -129,25 +131,30 @@ ${stringify({
 function libRs(
   crates: ResolvedCrate[],
   javascriptModules: string[],
+  webBufferModules: string[],
   starts: string[],
   appOwned: boolean,
   web: boolean,
 ): string {
   const uses = crates.map((c) => `pub use ${c.lib};`).join("\n");
-  const register = javascriptModules.length
+  const registerJs = javascriptModules.length
     ? `    if let Err(error) = ::rex::js::register(&[${javascriptModules.map((m) => `&${m}::REX_JS`).join(", ")}]) {
         eprintln!("rex: registering the Rust modules failed: {error:?}");
         ok = false;
     }
-    if let Err(error) = ::rex::web::register_buffer(&[${javascriptModules.map((m) => `&${m}::REX_WEB`).join(", ")}]) {
+`
+    : "";
+  const registerWeb = webBufferModules.length
+    ? `    if let Err(error) = ::rex::web::register_buffer(&[${webBufferModules.map((m) => `&${m}::REX_WEB`).join(", ")}]) {
         eprintln!("rex: registering the Rust web modules failed: {error:?}");
         ok = false;
     }
 `
     : "";
+  const register = `${registerJs}${registerWeb}`;
   const hooks = starts.map((s) => `    ${s}();\n`).join("");
   const webReexport = web
-    ? "\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure};\n"
+    ? "\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure, rex_web_dispose_object};\n"
     : "";
   const entryExports = appOwned
     ? ""

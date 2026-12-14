@@ -283,6 +283,26 @@ impl<A: Arguments, R: Wire> Wire for crate::AsyncClosure<A, R> {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+impl<A: Arguments, R: Wire> Wire for crate::Closure<A, R> {
+    fn write(text: &mut Text) {
+        text.push("fn(");
+        A::write(text);
+        text.push(")->");
+        R::write(text);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<A: Arguments, R: Wire> Wire for crate::AsyncClosure<A, R> {
+    fn write(text: &mut Text) {
+        text.push("async fn(");
+        A::write(text);
+        text.push(")->");
+        R::write(text);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

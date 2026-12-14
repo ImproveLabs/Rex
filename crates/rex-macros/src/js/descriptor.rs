@@ -94,5 +94,6 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
      ::rex::js::ToJs::to_js(::std::sync::Arc::new(self),call)
      }
     }
+    #web
     }
 }

@@ -2,15 +2,12 @@
 import type { RexInputs } from "./types.gen";
 
 import { rexWebInvoke } from "@improvelabs/rex/web";
-import { Reader, Writer } from "@improvelabs/rex/web";
 import type { DownloadsModule } from "./Downloads.gen";
 
 import { encodeDownload, decodeDownload } from "./Download.gen.web.ts";
 /** Web runtime for Rust module `Downloads` (wasm). */
 export const Downloads: DownloadsModule = {
-  group(items: RexInputs.Download[]) { const w = new Writer(); w.writeList(items, (v) => { w.writeI32(encodeDownload(v)); });; const bytes = rexWebInvoke("Downloads", "group", w.toUint8Array()); const r = new Reader(bytes); return r.readRecord(() => ({ items: r.readList(() => decodeDownload(r)) })); },
-  active(item?: RexInputs.Download | null) { const w = new Writer(); w.writeOptional(item, (v) => { w.writeI32(encodeDownload(v)); });; const bytes = rexWebInvoke("Downloads", "active", w.toUint8Array()); const r = new Reader(bytes); return (() => { const index = r.readI32(); switch (index) { case 0: return { type: "idle" };
-case 1: return { type: "running", handle: decodeDownload(r) };
- default: throw Object.assign(new Error("unknown DownloadState case"), { code: "ERR_REX_DECODE" }); } })(); },
-  cancel(item: RexInputs.Download) { const w = new Writer(); w.writeI32(encodeDownload(item));; rexWebInvoke("Downloads", "cancel", w.toUint8Array()); },
+  group(items: RexInputs.Download[]) { const __out = rexWebInvoke("Downloads", "group", items); return (__out as DownloadGroup); },
+  active(item?: RexInputs.Download | null) { const __out = rexWebInvoke("Downloads", "active", item); return (__out as DownloadState); },
+  cancel(item: RexInputs.Download) { rexWebInvoke("Downloads", "cancel", item); },
 };

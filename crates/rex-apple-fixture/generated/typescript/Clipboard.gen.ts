@@ -11,7 +11,7 @@ export type ClipboardEvents = {
 
 export type ClipboardModule = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  add(a: number, b: number): number;
+  add(a: bigint, b: bigint): bigint;
   scale(value: number, factor: number): number;
   read(): string | null;
   write(text: string): void;
@@ -19,20 +19,20 @@ export type ClipboardModule = {
   roundTrip(item: ClipItem): ClipItem;
   noop(): void;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  store(item: ClipItem): number;
+  store(item: ClipItem): bigint;
   items(tag: string | null): ClipItem[];
   format(text: string): ClipFormat;
   mustRead(): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  pick(delayMs: number): Promise<string>;
+  pick(delayMs: bigint): Promise<string>;
   clear(): Promise<void>;
   simulateJavaScriptListener(event: string, listening: boolean): void;
   clearAndNotify(): void;
   readonly ready: boolean;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  readonly changeCount: number;
+  readonly changeCount: bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  readonly cancellations: number;
+  readonly cancellations: bigint;
   readonly hooks: string[];
   /** Listens to one of `ClipboardEvents`, until `remove()`. */
   addListener<E extends keyof ClipboardEvents>(event: E, listener: ClipboardEvents[E]): { remove(): void };

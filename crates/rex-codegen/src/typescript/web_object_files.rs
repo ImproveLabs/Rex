@@ -32,7 +32,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
 
     writeln!(
         body,
-        "import {{ rexWebInvoke, rexWebDisposeObject }} from \"@improvelabs/rex/web\";\nimport {{ Reader, Writer }} from \"@improvelabs/rex/web\";"
+        "import {{ rexWebInvoke, rexWebDisposeObject }} from \"@improvelabs/rex/web\";"
     )
     .unwrap();
     writeln!(body, "import type {{ {name} }} from \"./types.gen\";\n").unwrap();
@@ -56,8 +56,8 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
     .unwrap();
     writeln!(body, "  return handle;\n}}\n").unwrap();
 
-    writeln!(body, "export function decode{name}(r: Reader): {name} {{").unwrap();
-    writeln!(body, "  return bind{name}(r.readI32());\n}}\n").unwrap();
+    writeln!(body, "export function decode{name}(value: unknown): {name} {{").unwrap();
+    writeln!(body, "  return bind{name}(value as number);\n}}\n").unwrap();
 
     writeln!(body, "export function bind{name}(handle: number): {name} {{").unwrap();
     writeln!(
@@ -67,18 +67,9 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
     .unwrap();
     writeln!(
         body,
-        "  const call = (member: string, writeArgs: (w: Writer) => void) => {{"
+        "  const call = (member: string, ...args: unknown[]) => rexWebInvoke(REX_REGISTRY, member, handle, ...args);"
     )
     .unwrap();
-    writeln!(body, "    const w = new Writer();").unwrap();
-    writeln!(body, "    w.writeI32(handle);").unwrap();
-    writeln!(body, "    writeArgs(w);").unwrap();
-    writeln!(
-        body,
-        "    return rexWebInvoke(REX_REGISTRY, member, w.toUint8Array());"
-    )
-    .unwrap();
-    writeln!(body, "  }};\n").unwrap();
 
     writeln!(body, "  return {{").unwrap();
     for function in &object.functions {
@@ -91,32 +82,36 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
             .iter()
             .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
             .collect();
-        let encode = function
+        let encodes = function
             .parameters
             .iter()
             .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
-            .collect::<Result<Vec<_>, _>>()?
-            .join(" ");
-        let decode = web_codec::decode_type(krate, &function.returns)?;
-        let write_args = if encode.is_empty() {
-            "() => {}".to_string()
+            .collect::<Result<Vec<_>, _>>()?;
+        let param_names: Vec<String> = function
+            .parameters
+            .iter()
+            .map(|p| parameter_name(&p.js_name))
+            .collect();
+        let invoke_tail = super::web_module_files::invoke_args(&encodes, &param_names);
+        let call_args = if invoke_tail.is_empty() {
+            encode_string(&function.js_name)
         } else {
-            format!("(w) => {{ {encode} }}")
+            format!("{}, {}", encode_string(&function.js_name), invoke_tail)
         };
+        let decode = web_codec::decode_type(krate, &function.returns)?;
         if function.returns == TypeRef::Unit {
             writeln!(
                 body,
-                "    {0}({1}) {{ call({2}, {3}); }},",
+                "    {0}({1}) {{ call({2}); }},",
                 function.js_name,
                 params.join(", "),
-                encode_string(&function.js_name),
-                write_args,
+                call_args,
             )
             .unwrap();
         } else if function.is_getter {
             writeln!(
                 body,
-                "    get {0}() {{ const bytes = call({1}, () => {{}}); const r = new Reader(bytes); return {2}; }},",
+                "    get {0}() {{ const __out = call({1}); return {2}; }},",
                 function.js_name,
                 encode_string(&function.js_name),
                 decode,
@@ -125,11 +120,10 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
         } else {
             writeln!(
                 body,
-                "    {0}({1}) {{ const bytes = call({2}, {3}); const r = new Reader(bytes); return {4}; }},",
+                "    {0}({1}) {{ const __out = call({2}); return {3}; }},",
                 function.js_name,
                 params.join(", "),
-                encode_string(&function.js_name),
-                write_args,
+                call_args,
                 decode,
             )
             .unwrap();

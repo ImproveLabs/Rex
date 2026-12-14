@@ -1,5 +1,9 @@
-use super::interop::platform_invoke;
 use crate::Result;
+
+#[cfg(target_arch = "wasm32")]
+use super::interop::platform_invoke_js;
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::JsValue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -30,6 +34,16 @@ impl Module {
     }
 
     /// Subscribes from Rust to an event; keeps JS observing hooks aligned with `addListener`.
+    #[cfg(target_arch = "wasm32")]
+    pub fn subscribe<T, F>(&self, event: &str, handler: F) -> Result<super::Subscription>
+    where
+        T: super::JsArg + Send + 'static,
+        F: Fn(crate::Result<T>) + Send + Sync + 'static,
+    {
+        super::events::subscribe(&self.name, event, handler)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn subscribe<T, F>(&self, event: &str, handler: F) -> Result<super::Subscription>
     where
         T: crate::codec::Decode + Send + 'static,
@@ -47,8 +61,9 @@ struct Entry {
 }
 
 impl Entry {
-    fn call_buffer(&self, args: &[u8]) -> Result<Vec<u8>> {
-        platform_invoke(&self.module, &self.member, args)
+    #[cfg(target_arch = "wasm32")]
+    fn call_js(&self, args: JsValue) -> Result<JsValue> {
+        platform_invoke_js(&self.module, &self.member, &args)
     }
 }
 
@@ -58,18 +73,34 @@ pub struct Function {
 }
 
 impl Function {
-    pub fn invoke_buffer(&self, args: &[u8]) -> Result<Vec<u8>> {
-        self.entry.call_buffer(args)
+    #[cfg(target_arch = "wasm32")]
+    pub fn invoke_js(&self, args: JsValue) -> Result<JsValue> {
+        self.entry.call_js(args)
     }
 
     #[cfg(target_arch = "wasm32")]
-    pub fn invoke_buffer_async(&self, args: &[u8]) -> super::AsyncCall<Vec<u8>> {
+    pub fn invoke_js_async(&self, args: JsValue) -> super::AsyncCall<JsValue> {
         let module = self.entry.module.clone();
         let member = self.entry.member.clone();
-        let args = args.to_vec();
         super::AsyncCall::spawn(async move {
-            super::interop::platform_invoke_async(&module, &member, &args).await
+            super::interop::platform_invoke_async_js(&module, &member, args).await
         })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn invoke_buffer(&self, _args: &[u8]) -> Result<Vec<u8>> {
+        Err(crate::Error::new(
+            "ERR_REX_UNSUPPORTED_PLATFORM",
+            "web platform invoke needs wasm32",
+        ))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn invoke_buffer(&self, _args: &[u8]) -> Result<Vec<u8>> {
+        Err(crate::Error::new(
+            "ERR_REX_UNSUPPORTED_PLATFORM",
+            "web platform byte invoke was removed; use invoke_js",
+        ))
     }
 }
 

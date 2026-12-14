@@ -234,7 +234,7 @@ export type DoorModule = {
    * Android only: `undefined` on Apple.
    * An `i64` crosses as a JavaScript number: values past 2^53 lose precision.
    */
-  slam?(at: number): Promise<void>;
+  slam?(at: bigint): Promise<void>;
   open: boolean;
   /** Listens to one of `DoorEvents`, until `remove()`. */
   addListener<E extends keyof DoorEvents>(event: E, listener: DoorEvents[E]): { remove(): void };

@@ -190,7 +190,7 @@
       "web": "WebFixturePlatform"
     },
     {
-      "fingerprint": "ae62e14670eff38d",
+      "fingerprint": "dd16e3437fe319d9",
       "implementation": "rust",
       "javascriptName": "WebRust",
       "js": false,
@@ -223,6 +223,222 @@
           "rs": false,
           "text": "combine(a:i32,b:i32)->i32",
           "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "3360fad5ff63a878",
+          "javascriptName": "echoU8",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_u8",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoU8(value:u8)->u8",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "90fd11e081938ce7",
+          "javascriptName": "echoU16",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_u16",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoU16(value:u16)->u16",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "fe7c5e59872e9e49",
+          "javascriptName": "echoU32",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_u32",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoU32(value:u32)->u32",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "06a5ad531ea5396b",
+          "javascriptName": "echoI16",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_i16",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoI16(value:i16)->i16",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "9dbdb8315b628096",
+          "javascriptName": "echoI64",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_i64",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "bigint"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoI64(value:i64)->i64",
+          "typescriptReturnType": "bigint"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "1db475ae2f47bd6c",
+          "javascriptName": "echoF32",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_f32",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoF32(value:f32)->f32",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "a2c285f01294b1fb",
+          "javascriptName": "echoF64",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_f64",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoF64(value:f64)->f64",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "20a96d5895c0cf0b",
+          "javascriptName": "echoDate",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_date",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "Date"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoDate(value:date)->date",
+          "typescriptReturnType": "Date"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "13f39d5688e77ea0",
+          "javascriptName": "echoString",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_string",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "string"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoString(value:string)->string",
+          "typescriptReturnType": "string"
         },
         {
           "arity": 1,
@@ -385,18 +601,18 @@
           "async": false,
           "errorCodes": [],
           "errorType": null,
-          "fingerprint": "afab31f905d3c9ec",
-          "javascriptName": "installFixtureTickHook",
+          "fingerprint": "57c239cc20b6e635",
+          "javascriptName": "beginRustTickListen",
           "js": false,
           "kind": "function",
           "minArity": 0,
-          "name": "install_fixture_tick_hook",
+          "name": "begin_rust_tick_listen",
           "parameters": [],
           "platforms": [
             "android"
           ],
           "rs": false,
-          "text": "installFixtureTickHook()->()",
+          "text": "beginRustTickListen()->()",
           "typescriptReturnType": "void"
         },
         {
@@ -404,38 +620,38 @@
           "async": false,
           "errorCodes": [],
           "errorType": null,
-          "fingerprint": "48913f52ff610758",
-          "javascriptName": "dropFixtureTickHook",
+          "fingerprint": "112d8715de1bb0d1",
+          "javascriptName": "drainRustTicks",
           "js": false,
           "kind": "function",
           "minArity": 0,
-          "name": "drop_fixture_tick_hook",
+          "name": "drain_rust_ticks",
           "parameters": [],
           "platforms": [
             "android"
           ],
           "rs": false,
-          "text": "dropFixtureTickHook()->()",
-          "typescriptReturnType": "void"
+          "text": "drainRustTicks()->[i32]",
+          "typescriptReturnType": "number[]"
         },
         {
           "arity": 0,
           "async": false,
           "errorCodes": [],
           "errorType": null,
-          "fingerprint": "7c03b4d2b7d026c7",
-          "javascriptName": "lastFixtureTick",
+          "fingerprint": "73c2a454c0ffae09",
+          "javascriptName": "endRustTickListen",
           "js": false,
           "kind": "function",
           "minArity": 0,
-          "name": "last_fixture_tick",
+          "name": "end_rust_tick_listen",
           "parameters": [],
           "platforms": [
             "android"
           ],
           "rs": false,
-          "text": "lastFixtureTick()->i32",
-          "typescriptReturnType": "number"
+          "text": "endRustTickListen()->()",
+          "typescriptReturnType": "void"
         }
       ],
       "name": "WebRust",

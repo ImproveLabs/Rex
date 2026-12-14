@@ -809,7 +809,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Everything"
+      "swift": "Everything",
+      "web": null
     },
     {
       "javascriptName": "Counter",
@@ -858,7 +859,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "CounterModule"
+      "swift": "CounterModule",
+      "web": null
     }
   ],
   "package": "rex_node_fixture",

@@ -180,7 +180,9 @@ dependencies = [
 name = "rex-web-fixture"
 version = "0.1.0"
 dependencies = [
+ "js-sys",
  "rex",
+ "wasm-bindgen",
 ]
 
 [[package]]

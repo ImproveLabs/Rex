@@ -8,12 +8,12 @@ export type MainThreadModule = {
   setTitle(title: string): Promise<string>;
   currentTitle(): Promise<string>;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  titleLength(): Promise<number>;
+  titleLength(): Promise<bigint>;
   peekTitle(): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  occupyCooperativePool(): number;
+  occupyCooperativePool(): bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  releaseCooperativePool(blocked: number): void;
+  releaseCooperativePool(blocked: bigint): void;
 };
 
 /** JavaScript's name for `MainThread`: `requireNativeModule<MainThreadModule>(MainThread.name)`. */

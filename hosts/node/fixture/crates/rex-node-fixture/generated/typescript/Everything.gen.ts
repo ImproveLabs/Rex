@@ -10,11 +10,11 @@ export type EverythingEvents = {
 
 export type EverythingModule = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  add(a: number, b: number): number;
+  add(a: bigint, b: bigint): bigint;
   noop(): void;
   negate(value: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  wide(value: number): number;
+  wide(value: bigint): bigint;
   unsignedMax(): bigint;
   isPositive(value: number): boolean;
   half(value: number): number;
@@ -22,46 +22,46 @@ export type EverythingModule = {
   /** Eight scalar arguments of eight types (the most a member takes), more than fit in registers with the instance. */
   mix(a: number, b: number, c: number, d: number, e: number, f: number, i: number, j: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  big(): number;
+  big(): bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  increment(): number;
+  increment(): bigint;
   echo(text: string): string;
   reversed(data: Uint8Array): Uint8Array;
   child(url: string, name: string): string;
   later(date: Date, seconds: number): Date;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  maybe(value: number | null): number | null;
+  maybe(value: bigint | null): bigint | null;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sorted(values: number[]): number[];
+  sorted(values: bigint[]): bigint[];
   unique(values: string[]): string[];
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  counts(words: string[]): Record<string, number>;
+  counts(words: string[]): Record<string, bigint>;
   nested(value: Record<string, (Kind | null)[]>): Record<string, (Kind | null)[]>;
   roundTrip(shape: Shape): Shape;
   kind(raw: string): Kind | null;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  bigInt64(): number;
+  bigInt64(): bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  optionalTail(first: string, second: string | null, third: number | null): string;
+  optionalTail(first: string, second: string | null, third: bigint | null): string;
   fail(code: string, message: string): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  failTyped(): number;
+  failTyped(): bigint;
   failPlain(): void;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  delay(ms: number): Promise<number>;
+  delay(ms: bigint): Promise<bigint>;
   asyncEcho(text: string): Promise<string>;
   asyncNoop(): Promise<void>;
   asyncFail(code: string): Promise<string>;
   waitForCancel(): Promise<boolean>;
   onMain(): Promise<boolean>;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  emitTicks(count: number, fromBackground: boolean): void;
+  emitTicks(count: bigint, fromBackground: boolean): void;
   ping(): void;
   readonly version: string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  readonly counter: number;
+  readonly counter: bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  readonly cancellations: number;
+  readonly cancellations: bigint;
   readonly hooks: string[];
   /** Listens to one of `EverythingEvents`, until `remove()`. */
   addListener<E extends keyof EverythingEvents>(event: E, listener: EverythingEvents[E]): { remove(): void };

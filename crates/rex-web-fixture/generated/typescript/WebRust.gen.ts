@@ -4,22 +4,32 @@ import type { Point, RexInputs, WebCounter } from "./types.gen";
 /** Pure-Rust logic called from TypeScript through wasm (`REX_WEB`). */
 export type WebRustModule = {
   combine(a: number, b: number): number;
+  echoU8(value: number): number;
+  echoU16(value: number): number;
+  echoU32(value: number): number;
+  echoI16(value: number): number;
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  echoI64(value: bigint): bigint;
+  echoF32(value: number): number;
+  echoF64(value: number): number;
+  echoDate(value: Date): Date;
+  echoString(value: string): string;
   greet(name: string): string;
   translate(point: RexInputs.Point, dx: number, dy: number): Point;
   axisName(axis: RexInputs.Axis): string;
   applyStep(value: number, step: RexInputs.Step): number;
   makeCounter(start: number): WebCounter;
   emitFixtureTick(count: number): void;
-  installFixtureTickHook(): void;
-  dropFixtureTickHook(): void;
-  lastFixtureTick(): number;
+  beginRustTickListen(): void;
+  drainRustTicks(): number[];
+  endRustTickListen(): void;
 };
 
 const native = (globalThis as { expo?: { modules?: Record<string, Record<string, unknown> & { __rexExpect?: (members: Record<string, string[]>) => void }> } }).expo?.modules?.["WebRust"];
-if (native?.__rexFingerprint !== "ae62e14670eff38d") native?.__rexExpect?.({"WebCounter":["value","bump"]});
-export const WebRust = (native?.__rexFingerprint === "ae62e14670eff38d"
+if (native?.__rexFingerprint !== "dd16e3437fe319d9") native?.__rexExpect?.({"WebCounter":["value","bump"]});
+export const WebRust = (native?.__rexFingerprint === "dd16e3437fe319d9"
   ? native
-  : Object.fromEntries(["combine", "greet", "translate", "axisName", "applyStep", "makeCounter", "emitFixtureTick", "installFixtureTickHook", "dropFixtureTickHook", "lastFixtureTick"].map((member) => {
+  : Object.fromEntries(["combine", "echoU8", "echoU16", "echoU32", "echoI16", "echoI64", "echoF32", "echoF64", "echoDate", "echoString", "greet", "translate", "axisName", "applyStep", "makeCounter", "emitFixtureTick", "beginRustTickListen", "drainRustTicks", "endRustTickListen"].map((member) => {
     const entry = native && Object.prototype.hasOwnProperty.call(native, member) ? native[member] : undefined;
     const missing = () => {
       throw Object.assign(new Error("Rust module WebRust." + member + " is missing from the installed app. Rebuild the app."), { code: "ERR_REX_DRIFT" });

@@ -7,21 +7,21 @@ export type CallbacksEvents = Record<string, never>;
 export type CallbacksModule = {
   map(items: string[], transform: (arg0: string) => string): string[];
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  adjust(item: ClipItem, change: (arg0: ClipItem, arg1: number) => ClipItem): ClipItem;
+  adjust(item: ClipItem, change: (arg0: ClipItem, arg1: bigint) => ClipItem): ClipItem;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  count(limit: number, report: (arg0: number) => void): void;
+  count(limit: bigint, report: (arg0: bigint) => void): void;
   store(transform: (arg0: string) => string): void;
   callStored(text: string): string;
   releaseStored(): void;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  iterate(times: number, start: number, step: (arg0: number) => number): number;
+  iterate(times: bigint, start: bigint, step: (arg0: bigint) => bigint): bigint;
   mapAsync(text: string, transform: (arg0: string) => Promise<string>): Promise<string>;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Uint8Array) => string): string;
+  spread(join: (arg0: number, arg1: bigint, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Uint8Array) => string): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  mix(times: number, f: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number): number;
+  mix(times: bigint, f: (arg0: number, arg1: bigint, arg2: number, arg3: number, arg4: boolean) => number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  twice(value: number): number;
+  twice(value: bigint): bigint;
 };
 
 /** JavaScript's name for `Callbacks`: `requireNativeModule<CallbacksModule>(Callbacks.name)`. */

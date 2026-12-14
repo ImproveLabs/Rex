@@ -14,7 +14,7 @@ export type JobsModule = {
    *
    * An `i64` crosses as a JavaScript number: values past 2^53 lose precision.
    */
-  enqueue(options: RexInputs.Options, priority?: RexInputs.Priority | null): number;
+  enqueue(options: RexInputs.Options, priority?: RexInputs.Priority | null): bigint;
   /** Echoes tagged states, including nested optionals. */
   echoStates(states: (RexInputs.Status | null)[]): (Status | null)[];
 };

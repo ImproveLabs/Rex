@@ -8,7 +8,7 @@ export type ClipFormat =
 export type ClipboardChange = {
   text: string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  count: number;
+  count: bigint;
 };
 
 export type ClipItem = {
@@ -20,7 +20,7 @@ export type ClipItem = {
 
 export type Item = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  id: number;
+  id: bigint;
   name: string;
   quantity: number;
   condition: Condition;

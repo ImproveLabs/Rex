@@ -2,22 +2,29 @@
 import type { RexInputs } from "./types.gen";
 
 import { rexWebInvoke } from "../../../../src/web/index.ts";
-import { Reader, Writer } from "../../../../src/web/index.ts";
 import type { WebRustModule } from "./WebRust.gen";
 
 import { encodeWebCounter, decodeWebCounter } from "./WebCounter.gen.web.ts";
 /** Web runtime for Rust module `WebRust` (wasm). */
 export const WebRust: WebRustModule = {
-  combine(a: number, b: number) { const w = new Writer(); w.writeI32(a); w.writeI32(b);; const bytes = rexWebInvoke("WebRust", "combine", w.toUint8Array()); const r = new Reader(bytes); return r.readI32(); },
-  greet(name: string) { const w = new Writer(); w.writeString(name);; const bytes = rexWebInvoke("WebRust", "greet", w.toUint8Array()); const r = new Reader(bytes); return r.readString(); },
-  translate(point: RexInputs.Point, dx: number, dy: number) { const w = new Writer(); w.writeRecord(point, () => { w.writeI32(point.x); w.writeI32(point.y); }); w.writeI32(dx); w.writeI32(dy);; const bytes = rexWebInvoke("WebRust", "translate", w.toUint8Array()); const r = new Reader(bytes); return r.readRecord(() => ({ x: r.readI32(), y: r.readI32() })); },
-  axisName(axis: RexInputs.Axis) { const w = new Writer(); w.writeString(axis);; const bytes = rexWebInvoke("WebRust", "axisName", w.toUint8Array()); const r = new Reader(bytes); return r.readString(); },
-  applyStep(value: number, step: RexInputs.Step) { const w = new Writer(); w.writeI32(value); { if (step.type === "idle") { w.writeI32(0);  }
-else if (step.type === "by") { w.writeI32(1); w.writeI32(step.delta); }
- else { throw Object.assign(new Error("unknown Step case"), { code: "ERR_REX_ARGUMENT" }); } }; const bytes = rexWebInvoke("WebRust", "applyStep", w.toUint8Array()); const r = new Reader(bytes); return r.readI32(); },
-  makeCounter(start: number) { const w = new Writer(); w.writeI32(start);; const bytes = rexWebInvoke("WebRust", "makeCounter", w.toUint8Array()); const r = new Reader(bytes); return decodeWebCounter(r); },
-  emitFixtureTick(count: number) { const w = new Writer(); w.writeI32(count);; rexWebInvoke("WebRust", "emitFixtureTick", w.toUint8Array()); },
-  installFixtureTickHook() { const w = new Writer(); ; rexWebInvoke("WebRust", "installFixtureTickHook", w.toUint8Array()); },
-  dropFixtureTickHook() { const w = new Writer(); ; rexWebInvoke("WebRust", "dropFixtureTickHook", w.toUint8Array()); },
-  lastFixtureTick() { const w = new Writer(); ; const bytes = rexWebInvoke("WebRust", "lastFixtureTick", w.toUint8Array()); const r = new Reader(bytes); return r.readI32(); },
+  combine(a: number, b: number) { const __out = rexWebInvoke("WebRust", "combine", a, b); return (__out as number); },
+  echoU8(value: number) { const __out = rexWebInvoke("WebRust", "echoU8", value); return (__out as number); },
+  echoU16(value: number) { const __out = rexWebInvoke("WebRust", "echoU16", value); return (__out as number); },
+  echoU32(value: number) { const __out = rexWebInvoke("WebRust", "echoU32", value); return (__out as number); },
+  echoI16(value: number) { const __out = rexWebInvoke("WebRust", "echoI16", value); return (__out as number); },
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  echoI64(value: bigint) { const __out = rexWebInvoke("WebRust", "echoI64", value); return (__out as bigint); },
+  echoF32(value: number) { const __out = rexWebInvoke("WebRust", "echoF32", value); return (__out as number); },
+  echoF64(value: number) { const __out = rexWebInvoke("WebRust", "echoF64", value); return (__out as number); },
+  echoDate(value: Date) { const __out = rexWebInvoke("WebRust", "echoDate", value); return (__out as Date); },
+  echoString(value: string) { const __out = rexWebInvoke("WebRust", "echoString", value); return (__out as string); },
+  greet(name: string) { const __out = rexWebInvoke("WebRust", "greet", name); return (__out as string); },
+  translate(point: RexInputs.Point, dx: number, dy: number) { const __out = rexWebInvoke("WebRust", "translate", point, dx, dy); return (__out as Point); },
+  axisName(axis: RexInputs.Axis) { const __out = rexWebInvoke("WebRust", "axisName", axis); return (__out as string); },
+  applyStep(value: number, step: RexInputs.Step) { const __out = rexWebInvoke("WebRust", "applyStep", value, step); return (__out as number); },
+  makeCounter(start: number) { const __out = rexWebInvoke("WebRust", "makeCounter", start); return decodeWebCounter(__out); },
+  emitFixtureTick(count: number) { rexWebInvoke("WebRust", "emitFixtureTick", count); },
+  beginRustTickListen() { rexWebInvoke("WebRust", "beginRustTickListen"); },
+  drainRustTicks() { const __out = rexWebInvoke("WebRust", "drainRustTicks"); return (__out as number[]); },
+  endRustTickListen() { rexWebInvoke("WebRust", "endRustTickListen"); },
 };

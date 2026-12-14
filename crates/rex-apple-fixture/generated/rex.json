@@ -572,7 +572,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "RexBuffers"
+      "swift": "RexBuffers",
+      "web": null
     },
     {
       "javascriptName": "BuildInfo",
@@ -601,7 +602,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "BuildInfo"
+      "swift": "BuildInfo",
+      "web": null
     },
     {
       "javascriptName": "Callbacks",
@@ -858,7 +860,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Callbacks"
+      "swift": "Callbacks",
+      "web": null
     },
     {
       "javascriptName": "Clipboard",
@@ -1254,7 +1257,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Clipboard"
+      "swift": "Clipboard",
+      "web": null
     },
     {
       "javascriptName": "Handles",
@@ -1637,7 +1641,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Handles"
+      "swift": "Handles",
+      "web": null
     },
     {
       "javascriptName": "Inventory",
@@ -1731,7 +1736,8 @@
       ],
       "rs": true,
       "source": "src/rex.rs",
-      "swift": "Inventory"
+      "swift": "Inventory",
+      "web": null
     },
     {
       "javascriptName": "MainThread",
@@ -1860,7 +1866,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "MainThread"
+      "swift": "MainThread",
+      "web": null
     },
     {
       "javascriptName": "Shapes",
@@ -2038,7 +2045,8 @@
       ],
       "rs": true,
       "source": "src/rex.rs",
-      "swift": "Shapes"
+      "swift": "Shapes",
+      "web": null
     }
   ],
   "package": "rex_apple_fixture",

@@ -11,29 +11,29 @@ export type RexTestModule = {
   add(a: number, b: number): number;
   scale(x: number, by: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  isEven(n: number): boolean;
+  isEven(n: bigint): boolean;
   greet(name: string): string;
   maybeGreet(name: string | null): string | null;
   centroid(points: Point[]): Point;
   describe(mode: Mode, target: Target): string;
   pick(index: number): Target;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  doubleLater(x: number, delayMs: number): Promise<number>;
+  doubleLater(x: number, delayMs: bigint): Promise<number>;
   fail(code: string): Promise<number>;
   hang(): Promise<number>;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  tripleLater(x: number, delayMs: number): Promise<number>;
+  tripleLater(x: number, delayMs: bigint): Promise<number>;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  awaitClosure(f: (arg0: number) => Promise<number>, x: number, timeoutMs: number): Promise<string>;
+  awaitClosure(f: (arg0: number) => Promise<number>, x: number, timeoutMs: bigint): Promise<string>;
   relay(f: (arg0: number) => Promise<number>, x: number): Promise<number>;
   onAsync(handler: (arg0: number) => Promise<number>): void;
   callAsyncHandler(x: number): Promise<string>;
   awaitText(f: (arg0: string) => Promise<string>, text: string): Promise<number>;
   textLength(f: (arg0: string) => number, text: string): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sumInts(values: number[]): number;
+  sumInts(values: number[]): bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sumLongs(values: number[]): number;
+  sumLongs(values: bigint[]): bigint;
   sumFloats(values: number[]): number;
   sumDoubles(values: number[]): number;
   countTrue(values: boolean[]): number;
@@ -43,7 +43,7 @@ export type RexTestModule = {
   threadName(): string;
   clipboardText(): string | null;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  checksum(bytes: Uint8Array): number;
+  checksum(bytes: Uint8Array): bigint;
   reversedBytes(bytes: Uint8Array): Uint8Array;
   blobSize(blob: Blob): number;
   makeBlob(name: string, size: number): Blob;
@@ -60,12 +60,12 @@ export type RexTestModule = {
   onReady(handler: () => boolean): void;
   pressPrimitive(code: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  primitives(f: (arg0: number) => number, mix: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number, action: () => void, floatOf: (arg0: number) => number, test: (arg0: number) => boolean): string;
+  primitives(f: (arg0: number) => number, mix: (arg0: number, arg1: bigint, arg2: number, arg3: number, arg4: boolean) => number, action: () => void, floatOf: (arg0: bigint) => number, test: (arg0: number) => boolean): string;
   twice(f: (arg0: number) => number, x: number): number;
   mapPoints(points: Point[], transform: (arg0: Point) => Point): Point[];
   each(labels: string[], visit: (arg0: number, arg1: string) => void): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Point) => string): string;
+  spread(join: (arg0: number, arg1: bigint, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Point) => string): string;
   mapTarget(target: Target, transform: (arg0: Target) => Target): Target;
   mapBytes(bytes: Uint8Array, transform: (arg0: Uint8Array) => Uint8Array): Uint8Array;
   failNow(code: string): number;

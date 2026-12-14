@@ -7,16 +7,16 @@ export type RexBuffersModule = {
   frame(): object;
   exchange(tick: number): void;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  allocatedBytes(): number;
+  allocatedBytes(): bigint;
   resetChecks(): void;
   checked(): number;
   errors(): number;
   firstError(): string;
   touch(buffer: object, offset: number, value: number): object;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sum(buffer: object, stride: number): number;
+  sum(buffer: object, stride: number): bigint;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  lastAddress(): number;
+  lastAddress(): bigint;
   echo(buffer: object): object;
   echoBytes(data: Uint8Array): Uint8Array;
   take(buffer: object): void;

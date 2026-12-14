@@ -2,28 +2,18 @@
 import type { RexInputs } from "./types.gen";
 
 import { rexWebInvoke } from "@improvelabs/rex/web";
-import { Reader, Writer } from "@improvelabs/rex/web";
 import type { JobsModule } from "./Jobs.gen";
 
 /** Web runtime for Rust module `Jobs` (wasm). */
 export const Jobs: JobsModule = {
   /** Checks the state of one job. */
-  status(jobId: bigint) { const w = new Writer(); w.writeU64(jobId);; const bytes = rexWebInvoke("JobQueue", "status", w.toUint8Array()); const r = new Reader(bytes); return (() => { const index = r.readI32(); switch (index) { case 0: return { state: "pending" };
-case 1: return { state: "running", value: r.readRecord(() => ({ bytes: r.readU64(), total: r.readOptional(() => r.readU64()) })) };
-case 2: return { state: "finished", output: r.readBytes() };
- default: throw Object.assign(new Error("unknown Status case"), { code: "ERR_REX_DECODE" }); } })(); },
+  status(jobId: bigint) { const __out = rexWebInvoke("JobQueue", "status", jobId); return (__out as Status); },
   /**
    * Queues one job.
    *
    * An `i64` crosses as a JavaScript number: values past 2^53 lose precision.
    */
-  enqueue(options: RexInputs.Options, priority?: RexInputs.Priority | null) { const w = new Writer(); w.writeRecord(options, () => { w.writeString(options.displayName); w.writeOptional(options.timeoutMs, (v) => { w.writeU32(v); }); }); w.writeOptional(priority, (v) => { w.writeString(v); });; const bytes = rexWebInvoke("JobQueue", "enqueue", w.toUint8Array()); const r = new Reader(bytes); return r.readI64(); },
+  enqueue(options: RexInputs.Options, priority?: RexInputs.Priority | null) { const __out = rexWebInvoke("JobQueue", "enqueue", options, priority); return (__out as bigint); },
   /** Echoes tagged states, including nested optionals. */
-  echoStates(states: (RexInputs.Status | null)[]) { const w = new Writer(); w.writeList(states, (v) => { w.writeOptional(v, (v) => { { if (v.state === "pending") { w.writeI32(0);  }
-else if (v.state === "running") { w.writeI32(1); w.writeRecord(v.value, () => { w.writeU64(v.value.bytes); w.writeOptional(v.value.total, (v) => { w.writeU64(v); }); }); }
-else if (v.state === "finished") { w.writeI32(2); w.writeBytes(v.output); }
- else { throw Object.assign(new Error("unknown Status case"), { code: "ERR_REX_ARGUMENT" }); } } }); });; const bytes = rexWebInvoke("JobQueue", "echoStates", w.toUint8Array()); const r = new Reader(bytes); return r.readList(() => r.readOptional(() => (() => { const index = r.readI32(); switch (index) { case 0: return { state: "pending" };
-case 1: return { state: "running", value: r.readRecord(() => ({ bytes: r.readU64(), total: r.readOptional(() => r.readU64()) })) };
-case 2: return { state: "finished", output: r.readBytes() };
- default: throw Object.assign(new Error("unknown Status case"), { code: "ERR_REX_DECODE" }); } })())); },
+  echoStates(states: (RexInputs.Status | null)[]) { const __out = rexWebInvoke("JobQueue", "echoStates", states); return (__out as unknown[]); },
 };

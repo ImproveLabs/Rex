@@ -18,10 +18,10 @@ export type Shape = {
   label: string | null;
   weight: number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  id: number;
+  id: bigint;
   tags: string[];
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  attributes: Record<string, number>;
+  attributes: Record<string, bigint>;
   payload: Uint8Array;
   created: Date;
   link: string | null;
@@ -29,6 +29,6 @@ export type Shape = {
 
 export type Tick = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  index: number;
+  index: bigint;
   label: string;
 };

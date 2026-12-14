@@ -290,6 +290,19 @@ jobs:
             tar -xOzf "$1" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).$2"
           }
 
+          wait_for_npm_version() {
+            local name="$1" version="$2"
+            local attempt
+            for attempt in $(seq 1 30); do
+              if npm view "${name}@${version}" version >/dev/null 2>&1; then
+                return 0
+              fi
+              echo "Waiting for ${name}@${version} on npm (${attempt}/30)..."
+              sleep 10
+            done
+            return 1
+          }
+
           main_tgz=""
           main_version=""
           platform_tgzs=()
@@ -329,7 +342,7 @@ jobs:
             npm publish "$main_tgz" --access public
           fi
 
-          if npm view "@improvelabs/rex@${main_version}" version >/dev/null 2>&1; then
+          if wait_for_npm_version "@improvelabs/rex" "${main_version}"; then
             TAG="v${main_version}"
             if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
               echo "Tag ${TAG} already exists"

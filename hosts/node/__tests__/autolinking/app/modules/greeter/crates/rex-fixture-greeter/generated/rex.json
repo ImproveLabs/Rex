@@ -35,7 +35,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Greeter"
+      "swift": "Greeter",
+      "web": null
     }
   ],
   "package": "rex_fixture_greeter",

@@ -27,4 +27,3 @@ export function bindDownload(handle: number): Download {
     [REX_HANDLE]: handle,
   } as Download & { [REX_HANDLE]: number };
 }
-

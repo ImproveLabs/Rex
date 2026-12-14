@@ -141,7 +141,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
     writeln!(body, "    dispose,").unwrap();
     writeln!(body, "    [Symbol.dispose]: dispose,").unwrap();
     writeln!(body, "    [REX_HANDLE]: handle,").unwrap();
-    writeln!(body, "  }} as {name} & {{ [REX_HANDLE]: number }};\n}}\n").unwrap();
+    writeln!(body, "  }} as {name} & {{ [REX_HANDLE]: number }};\n}}").unwrap();
 
     let mut out = format!("// {header}\n");
     used.remove(name);

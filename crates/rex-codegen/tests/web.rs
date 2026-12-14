@@ -75,3 +75,13 @@ fn imports_types_used_only_in_casts() {
         assert!(web.lines().any(|line| line.starts_with("import type {") && line.contains("LiveViewOwner")), "{web}");
     }
 }
+
+#[test]
+fn typescript_files_have_one_final_newline() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rex-web-fixture/Cargo.toml");
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    for (name, text) in files.iter().filter(|(name, _)| name.ends_with(".ts")) {
+        assert_eq!(text, &format!("{}\n", text.trim_end()), "{name}");
+    }
+    project::generate(&manifest, true).unwrap();
+}

@@ -29,4 +29,3 @@ export function bindWebCounter(handle: number): WebCounter {
     [REX_HANDLE]: handle,
   } as WebCounter & { [REX_HANDLE]: number };
 }
-

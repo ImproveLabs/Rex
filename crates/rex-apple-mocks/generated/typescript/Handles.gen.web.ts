@@ -6,12 +6,12 @@ import type { HandlesEvents, HandlesModule } from "./Handles.gen";
 export const Handles: HandlesModule & { name: string } = {
   name: "Handles",
   makeToken(name: string) { const __out = rexWebInvoke("Handles", "makeToken", name); return (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })(); },
-  maybeToken(name: string | null) { const __out = rexWebInvoke("Handles", "maybeToken", name); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); },
+  maybeToken(name: string | null) { const __out = rexWebInvoke("Handles", "maybeToken", name); return (__out as object | null); },
   makeStranger(name: string) { const __out = rexWebInvoke("Handles", "makeStranger", name); return (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })(); },
   tokenName(token: object | null) { const __out = rexWebInvoke("Handles", "tokenName", token); return (__out as string); },
   isAlive(name: string) { const __out = rexWebInvoke("Handles", "isAlive", name); return (__out as boolean); },
   hold(token: object | null) { rexWebInvoke("Handles", "hold", token); },
-  heldToken() { const __out = rexWebInvoke("Handles", "heldToken"); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); },
+  heldToken() { const __out = rexWebInvoke("Handles", "heldToken"); return (__out as object | null); },
   isHeld(token: object) { const __out = rexWebInvoke("Handles", "isHeld", throw Object.assign(new Error("token is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); return (__out as boolean); },
   withToken(name: string, use: (arg0: object) => string) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as object; return use(arg_0); });
     try {
@@ -33,7 +33,7 @@ export const Handles: HandlesModule & { name: string } = {
     const __out = rexWebInvoke("Handles", "describedCount", undefined); return (__out as number);
   },
   get current() {
-    const __out = rexWebInvoke("Handles", "current", undefined); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })());
+    const __out = rexWebInvoke("Handles", "current", undefined); return (__out as object | null);
   },
   /** Listens to one of the module's events (web). */
   addListener<E extends keyof HandlesEvents>(event: E, listener: HandlesEvents[E]) {
@@ -45,5 +45,5 @@ export const Handles: HandlesModule & { name: string } = {
   },
   async nameLater(token: object) { const __out = await rexWebInvokeAsync("Handles", "nameLater", throw Object.assign(new Error("token is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); return (__out as string); },
   async tokenLater(name: string) { const __out = await rexWebInvokeAsync("Handles", "tokenLater", name); return (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })(); },
-  async maybeTokenLater(name: string | null) { const __out = await rexWebInvokeAsync("Handles", "maybeTokenLater", name); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); },
+  async maybeTokenLater(name: string | null) { const __out = await rexWebInvokeAsync("Handles", "maybeTokenLater", name); return (__out as object | null); },
 };

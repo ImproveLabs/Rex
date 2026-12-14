@@ -8,7 +8,7 @@ export const WebFixture: WebFixtureModule & { name: string } = {
   add(a: number, b: number) { const __out = rexWebInvoke("WebFixture", "add", a, b); return (__out as number); },
   echo(text: string) { const __out = rexWebInvoke("WebFixture", "echo", text); return (__out as string); },
   reversed(data: Uint8Array) { const __out = rexWebInvoke("WebFixture", "reversed", data); return (__out as Uint8Array); },
-  maybe(value: number | null) { const __out = rexWebInvoke("WebFixture", "maybe", value); return ((__out as null) === null ? null : (__out as number)); },
+  maybe(value: number | null) { const __out = rexWebInvoke("WebFixture", "maybe", value); return (__out as number | null); },
   sorted(values: number[]) { const __out = rexWebInvoke("WebFixture", "sorted", values); return (__out as number[]); },
   flip(value: boolean) { const __out = rexWebInvoke("WebFixture", "flip", value); return (__out as boolean); },
   get label() {

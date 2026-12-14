@@ -1,0 +1,37 @@
+use rex_codegen::project;
+use std::collections::BTreeMap;
+
+fn generated(test: &str, source: &str) -> BTreeMap<String, String> {
+    let dir = std::env::temp_dir().join(format!("rex-web-{test}-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let manifest = dir.join("Cargo.toml");
+    std::fs::write(&manifest, "[package]\nname = \"sample\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n")
+        .unwrap();
+    std::fs::write(dir.join("src/lib.rs"), source).unwrap();
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    files
+}
+
+#[test]
+fn containers_cast_to_the_declared_output_type() {
+    let files = generated(
+        "containers",
+        r#"
+        #[derive(rex::Record)]
+        struct OwnerUsageRow { count: Option<i32> }
+        #[rex::module]
+        impl Usage {
+            pub fn extension_usage() -> HashMap<String, OwnerUsageRow> { todo!() }
+            pub fn owners() -> Vec<Option<OwnerUsageRow>> { todo!() }
+            pub fn nested() -> Option<HashMap<String, Vec<Option<OwnerUsageRow>>>> { todo!() }
+        }
+    "#,
+    );
+    let web = &files["typescript/Usage.gen.web.ts"];
+    for expected in
+        ["Record<string, OwnerUsageRow>", "(OwnerUsageRow | null)[]", "Record<string, (OwnerUsageRow | null)[]> | null"]
+    {
+        assert!(web.contains(&format!("return (__out as {expected});")), "{web}");
+    }
+}

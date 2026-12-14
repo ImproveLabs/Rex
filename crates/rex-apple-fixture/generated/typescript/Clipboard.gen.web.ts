@@ -8,7 +8,7 @@ export const Clipboard: ClipboardModule & { name: string } = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   add(a: number, b: number) { const __out = rexWebInvoke("Clipboard", "add", a, b); return (__out as number); },
   scale(value: number, factor: number) { const __out = rexWebInvoke("Clipboard", "scale", value, factor); return (__out as number); },
-  read() { const __out = rexWebInvoke("Clipboard", "read"); return ((__out as null) === null ? null : (__out as string)); },
+  read() { const __out = rexWebInvoke("Clipboard", "read"); return (__out as string | null); },
   write(text: string) { rexWebInvoke("Clipboard", "write", text); },
   echo(text: string) { const __out = rexWebInvoke("Clipboard", "echo", text); return (__out as string); },
   roundTrip(item: ClipItem) { const __out = rexWebInvoke("Clipboard", "roundTrip", item); return (__out as ClipItem); },

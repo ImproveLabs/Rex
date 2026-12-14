@@ -10,7 +10,7 @@ export const RexTest: RexTestModule & { name: string } = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   isEven(n: number) { const __out = rexWebInvoke("RexTest", "isEven", n); return (__out as boolean); },
   greet(name: string) { const __out = rexWebInvoke("RexTest", "greet", name); return (__out as string); },
-  maybeGreet(name: string | null) { const __out = rexWebInvoke("RexTest", "maybeGreet", name); return ((__out as null) === null ? null : (__out as string)); },
+  maybeGreet(name: string | null) { const __out = rexWebInvoke("RexTest", "maybeGreet", name); return (__out as string | null); },
   centroid(points: Point[]) { const __out = rexWebInvoke("RexTest", "centroid", points); return (__out as Point); },
   describe(mode: Mode, target: Target) { const __out = rexWebInvoke("RexTest", "describe", mode, target); return (__out as string); },
   pick(index: number) { const __out = rexWebInvoke("RexTest", "pick", index); return (__out as Target); },
@@ -32,13 +32,13 @@ export const RexTest: RexTestModule & { name: string } = {
   emitTick(count: number) { rexWebInvoke("RexTest", "emitTick", count); },
   echoTick(tick: Tick) { const __out = rexWebInvoke("RexTest", "echoTick", tick); return (__out as Tick); },
   threadName() { const __out = rexWebInvoke("RexTest", "threadName"); return (__out as string); },
-  clipboardText() { const __out = rexWebInvoke("RexTest", "clipboardText"); return ((__out as null) === null ? null : (__out as string)); },
+  clipboardText() { const __out = rexWebInvoke("RexTest", "clipboardText"); return (__out as string | null); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   checksum(bytes: Uint8Array) { const __out = rexWebInvoke("RexTest", "checksum", bytes); return (__out as number); },
   reversedBytes(bytes: Uint8Array) { const __out = rexWebInvoke("RexTest", "reversedBytes", bytes); return (__out as Uint8Array); },
   blobSize(blob: Blob) { const __out = rexWebInvoke("RexTest", "blobSize", blob); return (__out as number); },
   makeBlob(name: string, size: number) { const __out = rexWebInvoke("RexTest", "makeBlob", name, size); return (__out as Blob); },
-  totals(scores: Record<string, number[]>) { const __out = rexWebInvoke("RexTest", "totals", scores); return (__out as Record<string, (v as number)>); },
+  totals(scores: Record<string, number[]>) { const __out = rexWebInvoke("RexTest", "totals", scores); return (__out as Record<string, number>); },
   pointCount(points: Point[], label: string) { const __out = rexWebInvoke("RexTest", "pointCount", points, label); return (__out as string); },
   manyPoints(count: number) { const __out = rexWebInvoke("RexTest", "manyPoints", count); return (__out as Point[]); },
   onKey(handler: (arg0: KeyEvent) => boolean) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as KeyEvent; return handler(arg_0); });
@@ -130,7 +130,7 @@ export const RexTest: RexTestModule & { name: string } = {
   failNow(code: string) { const __out = rexWebInvoke("RexTest", "failNow", code); return (__out as number); },
   failPlain(message: string) { const __out = rexWebInvoke("RexTest", "failPlain", message); return (__out as number); },
   makeToken(name: string) { const __out = rexWebInvoke("RexTest", "makeToken", name); return (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })(); },
-  maybeToken(name: string | null) { const __out = rexWebInvoke("RexTest", "maybeToken", name); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); },
+  maybeToken(name: string | null) { const __out = rexWebInvoke("RexTest", "maybeToken", name); return (__out as object | null); },
   tokenName(token: object | null) { const __out = rexWebInvoke("RexTest", "tokenName", token); return (__out as string); },
   withToken(name: string, use: (arg0: object) => string) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as object; return use(arg_0); });
     try {
@@ -146,7 +146,7 @@ export const RexTest: RexTestModule & { name: string } = {
     } },
   emitToken(name: string) { rexWebInvoke("RexTest", "emitToken", name); },
   hold(value: object | null) { rexWebInvoke("RexTest", "hold", value); },
-  held() { const __out = rexWebInvoke("RexTest", "held"); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); },
+  held() { const __out = rexWebInvoke("RexTest", "held"); return (__out as object | null); },
   describeObject(value: object) { const __out = rexWebInvoke("RexTest", "describeObject", throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); return (__out as string); },
   blockFor(ms: number) { const __out = rexWebInvoke("RexTest", "blockFor", ms); return (__out as number); },
   get counter() {
@@ -157,7 +157,7 @@ export const RexTest: RexTestModule & { name: string } = {
     const __out = rexWebInvoke("RexTest", "title", undefined); return (__out as string);
   },
   get currentToken() {
-    const __out = rexWebInvoke("RexTest", "currentToken", undefined); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })());
+    const __out = rexWebInvoke("RexTest", "currentToken", undefined); return (__out as object | null);
   },
   set currentToken(value) { rexWebInvoke("RexTest", "currentToken", value); },
   /** Listens to one of the module's events (web). */

@@ -1,0 +1,8 @@
+{
+  "name": "rex-web-fixture-root",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "@improvelabs/rex/web": "../../hosts/node/src/web/index.ts"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "rex-web-fixture-app",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@improvelabs/rex": "workspace:*"
+  },
+  "rex": {
+    "link": { "library": "rex_link" }
+  }
+}

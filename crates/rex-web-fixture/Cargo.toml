@@ -1,0 +1,12 @@
+[package]
+name = "rex-web-fixture"
+version = "0.1.0"
+description = "Declaration surface for Rex web wasm round-trip tests"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+rex = { path = "../rex" }
+
+[workspace]

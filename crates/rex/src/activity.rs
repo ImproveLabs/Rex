@@ -40,8 +40,16 @@ pub enum ActivityChange {
 /// - Under mocks (the `mock` feature) and on the Apple backend, which has no activities: those a test reports with
 ///   `rex::mock::activity`, on the thread that reports them.
 pub fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<Subscription> {
-    #[cfg(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm"))))]
+    #[cfg(any(
+        feature = "mock",
+        target_arch = "wasm32",
+        all(target_vendor = "apple", not(feature = "jvm"))
+    ))]
     return crate::mock::on_activity(listener);
-    #[cfg(not(any(feature = "mock", all(target_vendor = "apple", not(feature = "jvm")))))]
+    #[cfg(not(any(
+        feature = "mock",
+        target_arch = "wasm32",
+        all(target_vendor = "apple", not(feature = "jvm"))
+    )))]
     return crate::android::on_activity(listener);
 }

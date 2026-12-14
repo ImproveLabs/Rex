@@ -181,8 +181,12 @@ fn rust_members(name: &str, functions: &[rex_decl::RustFunction], exports: &Rust
         .collect()
 }
 
-fn platforms(android: bool, apple: bool) -> Vec<&'static str> {
-    [("android", android), ("apple", apple)].into_iter().filter(|(_, on)| *on).map(|(p, _)| p).collect()
+fn platforms(android: bool, apple: bool, web: bool) -> Vec<&'static str> {
+    [("android", android), ("apple", apple), ("web", web)]
+        .into_iter()
+        .filter(|(_, on)| *on)
+        .map(|(p, _)| p)
+        .collect()
 }
 
 fn module(krate: &Crate<'_>, module: &ModuleDecl) -> Value {
@@ -194,10 +198,11 @@ fn module(krate: &Crate<'_>, module: &ModuleDecl) -> Value {
         "kotlin": module.kotlin,
         "members": members,
         "name": module.name,
-        "platforms": platforms(module.kotlin.is_some(), module.swift.is_some()),
+        "platforms": platforms(module.kotlin.is_some(), module.swift.is_some(), module.web.is_some()),
         "rs": rs,
         "source": krate.files.get(&module.name),
         "swift": module.swift,
+        "web": module.web,
     })
 }
 
@@ -210,6 +215,7 @@ fn member(krate: &Crate<'_>, module: &ModuleDecl, member: &Member) -> Value {
     };
     let android = module.kotlin.is_some() && member.only != Some(Only::Apple);
     let apple = module.swift.is_some() && member.only != Some(Only::Android);
+    let web = module.web.is_some() && member.on_web();
     let (rs, js) = audience_json(member.audience_in(module));
     let mut out = vec![
         ("async", json!(member.is_async)),
@@ -218,7 +224,7 @@ fn member(krate: &Crate<'_>, module: &ModuleDecl, member: &Member) -> Value {
         ("js", js),
         ("kind", json!(kind)),
         ("name", json!(member.name)),
-        ("platforms", json!(platforms(android, apple))),
+        ("platforms", json!(platforms(android, apple, web))),
         ("rs", rs),
         ("text", json!(pin.text)),
     ];

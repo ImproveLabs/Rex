@@ -263,6 +263,7 @@ arguments!(A, B, C, D, E, F);
 arguments!(A, B, C, D, E, F, G);
 arguments!(A, B, C, D, E, F, G, H);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<A: Arguments, R: Wire> Wire for crate::Closure<A, R> {
     fn write(text: &mut Text) {
         text.push("fn(");
@@ -272,6 +273,7 @@ impl<A: Arguments, R: Wire> Wire for crate::Closure<A, R> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<A: Arguments, R: Wire> Wire for crate::AsyncClosure<A, R> {
     fn write(text: &mut Text) {
         text.push("async fn(");

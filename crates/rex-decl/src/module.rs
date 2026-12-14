@@ -26,6 +26,8 @@ pub struct ModuleDecl {
     pub kotlin: Option<String>,
     /// The Swift implementing class.
     pub swift: Option<String>,
+    /// The TypeScript web platform implementation (a class or module object) for wasm.
+    pub web: Option<String>,
     /// Who may use the module (`rs` / `js` on `#[rex::module(...)]`, else both).
     pub audience: Audience,
     pub doc: Option<String>,
@@ -134,6 +136,10 @@ impl Member {
         self.only != Some(Only::Android)
     }
 
+    pub fn on_web(&self) -> bool {
+        self.only != Some(Only::Android) && self.only != Some(Only::Apple)
+    }
+
     pub fn audience_in(&self, module: &ModuleDecl) -> Audience {
         self.audience.unwrap_or(module.audience)
     }
@@ -223,6 +229,7 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
         js_name: item.ident.to_string(),
         kotlin: None,
         swift: None,
+        web: None,
         audience: Audience::Both,
         doc: doc_text(&item.attrs),
         members: Vec::new(),
@@ -245,6 +252,7 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
                 module.kotlin = Some(value.clone())
             }
             ("swift", Some(value)) => module.swift = Some(value.clone()),
+            ("web", Some(value)) => module.web = Some(value.clone()),
             ("rs", None) => module_rs = true,
             ("js", None) => module_js = true,
             ("rust_only", None) => {
@@ -254,7 +262,7 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
             _ => {
                 return Err(unknown_argument(
                     arg,
-                    "the module attribute takes `name`, `kotlin`, `swift`, `rs` and `js`",
+                    "the module attribute takes `name`, `kotlin`, `swift`, `web`, `rs` and `js`",
                 ))
             }
         }

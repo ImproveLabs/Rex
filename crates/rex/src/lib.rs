@@ -76,10 +76,17 @@ pub mod mock;
 #[cfg(feature = "mock")]
 mod mock_blocks;
 
-#[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+#[cfg(all(not(target_arch = "wasm32"), not(all(target_vendor = "apple", not(feature = "jvm")))))]
 pub mod android;
-#[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
+#[cfg(all(not(target_arch = "wasm32"), not(all(target_vendor = "apple", not(feature = "jvm")))))]
 pub use android::{
+    AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
+};
+
+#[cfg(target_arch = "wasm32")]
+pub mod web;
+#[cfg(target_arch = "wasm32")]
+pub use web::{
     AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
 };
 

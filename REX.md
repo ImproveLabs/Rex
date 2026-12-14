@@ -686,6 +686,27 @@ Members with Kotlin or Swift halves but no `web=` throw `ERR_REX_UNSUPPORTED_PLA
 those modules. Build the wasm binary with `rex rust build --platform web` (wasm-bindgen 0.2.130, one link crate per
 app). Wasm is single-threaded: blocking platform calls and modules that assume native threads are unsupported on web.
 
+Pure-Rust modules (`#[rex::module] impl`) use the same `.gen.web.ts` pattern: TypeScript calls `rexWebInvoke` with the
+Expo binary codec, and wasm dispatches through each module's `REX_WEB` buffer table (no Kotlin, Swift or JSI). The
+link crate registers them with `rex::web::register_buffer` beside `rex::js::register`.
+
+**What web supports today.** Scalars, strings, bytes, dates, optionals, lists, string maps, records, `rex::Enum`
+strings, tagged unions, and the pure-Rust module members above (synchronous only).
+
+**Deliberately unsupported on web (and why).**
+
+| Kind | Reason |
+| --- | --- |
+| `async` members (platform or Rust) | Wasm has no JavaScript promise scheduler wired to Rex's async runtime yet. |
+| Module `event` members and `addListener` | No cross-boundary event dispatcher from Rust in wasm to stable JS callbacks (unlike rex-jsi on native). |
+| Closures (`rex::Closure`, async closures) | No safe way to hold and invoke JS functions from wasm with Expo's binary ABI. |
+| `#[rex::object]` and listeners | Object handles and `Box<dyn Listener>` need the native JSI / retain model. |
+| `RexBuffer`, `SharedRef`, `Activity` | Platform shared memory and activity scoping are native-only. |
+| `mainActor` / blocking native calls | Browser wasm is single-threaded; UI threading does not match Apple/Android actors. |
+
+`#[rex::constant]` values are still emitted to TypeScript as constants (no wasm round-trip). Constants that exist only
+on Kotlin or Swift remain unavailable on web unless duplicated in the `web=` TypeScript Spec.
+
 ### 6.6 Registration
 
 The declaration names each implementing class, so the generator writes the module list:

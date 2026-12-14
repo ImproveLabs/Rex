@@ -10,8 +10,9 @@ as a `#[rex::module]` trait, and Kotlin and Swift implement it. From the declara
   the wrong type, does not compile.
 
 The one instance of each module is called from TypeScript on Hermes, through Expo, exactly as an Expo module; from
-TypeScript on Bun or Node, through a generated Node-API half (Apple only); and from Rust, with no JavaScript engine in
-the process. [REX.md](REX.md) is the specification: the declaration language, what is generated, the generator, its
+TypeScript on Bun or Node, through a generated Node-API half (Apple only); from TypeScript on web, through generated
+`<Module>.gen.web.ts` and a linked wasm module (`rex rust build --platform web`, then `rexWebReady` once at startup);
+and from Rust, with no JavaScript engine in the process. [REX.md](REX.md) is the specification: the declaration language, what is generated, the generator, its
 diagnostics and the runtime contract.
 
 The first consumer is VRCode, a spatial terminal app.

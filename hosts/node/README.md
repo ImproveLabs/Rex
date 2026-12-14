@@ -158,8 +158,9 @@ evidence.
 ## Publishing
 
 Run `bun run build` in `hosts/node`, then `npm pack ./dist` to inspect a local build. Local builds include
-only the native artifacts present in the checkout. The release workflow supplies the Maven repository,
-Swift macro and platform generators and publishes all packages at the tag's version.
+only the native artifacts present in the checkout.
+
+Releases to npm are automated from the `production` branch; see [Releasing](../../docs/RELEASING.md).
 
 ## License
 

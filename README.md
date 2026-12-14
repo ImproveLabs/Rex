@@ -160,6 +160,7 @@ Rex's Android fork is published under the Maven group `dev.improve.rex` with Exp
 
 - [REX.md](REX.md): the specification. The other documents point at it rather than repeat it.
 - [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a declaration to calls from Rust and Bun.
+- [Releasing](docs/RELEASING.md): publish `@improvelabs/rex` to npm from the `production` branch.
 - [Autolinking and the Rex CLI](docs/AUTOLINKING.md) covers npm integration and module creation.
 - [Manual integration](docs/INTEGRATING.md) covers building Rex from a checkout.
 - [DESIGN.md](DESIGN.md): the runtime, and every place Rex departs from Expo and why.

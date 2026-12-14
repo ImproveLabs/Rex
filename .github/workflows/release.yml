@@ -2,19 +2,9 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - production
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'npm package version (defaults to tag without leading v)'
-        required: false
-        type: string
-      dry_run:
-        description: 'Build and stage packages without publishing to npm'
-        required: false
-        type: boolean
-        default: true
 
 concurrency:
   group: release-${{ github.ref }}
@@ -135,20 +125,16 @@ jobs:
           path: maven
           if-no-files-found: error
 
-  publish:
-    name: Stage and publish @improvelabs/rex
+  stage:
+    name: Stage and verify @improvelabs/rex
     needs: [build-codegen, build-apple, build-android]
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-          registry-url: 'https://registry.npmjs.org'
 
       - uses: oven-sh/setup-bun@v2
 
@@ -168,17 +154,9 @@ jobs:
 
       - name: Build and stage packages
         working-directory: hosts/node
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
           bun install --frozen-lockfile
-          if [ -z "$VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF#refs/tags/v}"
-          fi
           ARGS=(--maven "$GITHUB_WORKSPACE/artifacts/android-maven" --macros "$GITHUB_WORKSPACE/artifacts/rex-macros/RexMacros" --codegen-dir "$GITHUB_WORKSPACE/codegen")
-          if [ -n "$VERSION" ]; then
-            ARGS+=(--version "$VERSION")
-          fi
           ./node_modules/.bin/tsc -p tsconfig.build.json
           bun scripts/package.ts "${ARGS[@]}"
 
@@ -198,13 +176,91 @@ jobs:
             ls "$dir/bin/"
           done
 
-      - name: Publish platform packages and @improvelabs/rex
-        if: ${{ !inputs.dry_run && startsWith(github.ref, 'refs/tags/v') }}
-        working-directory: hosts/node
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-npm-packages
+          path: hosts/node/dist
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: stage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Require npm trusted publishing support
         run: |
+          NPM_VERSION="$(npm --version)"
+          echo "npm version: $NPM_VERSION"
+          export NPM_VERSION
+          node <<'NODE'
+          const v = process.env.NPM_VERSION.split('.').map((x) => parseInt(x, 10));
+          const min = [11, 5, 1];
+          for (let i = 0; i < 3; i++) {
+            if (v[i] > min[i]) process.exit(0);
+            if (v[i] < min[i]) {
+              console.error(`npm ${process.env.NPM_VERSION} is too old; need >= 11.5.1 for trusted publishing`);
+              process.exit(1);
+            }
+          }
+          NODE
+
+      - name: Require commit on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "::error::Production release commit ${GITHUB_SHA} is not contained in origin/main."
+            exit 1
+          fi
+
+      - name: Download staged packages
+        uses: actions/download-artifact@v4
+        with:
+          name: rex-npm-packages
+          path: dist
+
+      - name: Publish platform packages and @improvelabs/rex
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./dist/package.json').version")"
+          echo "Release version: $VERSION"
+
           for dir in dist/platforms/*; do
-            npm publish "./$dir" --provenance --access public
+            name="$(node -p "require('./$dir/package.json').name")"
+            if npm view "${name}@${VERSION}" version >/dev/null 2>&1; then
+              echo "Skip ${name}@${VERSION} (already on npm)"
+            else
+              npm publish "./$dir" --access public
+            fi
           done
-          npm publish ./dist --provenance --access public
+
+          if npm view "@improvelabs/rex@${VERSION}" version >/dev/null 2>&1; then
+            echo "Skip @improvelabs/rex@${VERSION} (already on npm)"
+          else
+            npm publish ./dist --access public
+          fi
+
+          if npm view "@improvelabs/rex@${VERSION}" version >/dev/null 2>&1; then
+            TAG="v${VERSION}"
+            if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
+              echo "Tag ${TAG} already exists"
+            else
+              git tag "${TAG}" "${GITHUB_SHA}"
+              git push origin "refs/tags/${TAG}"
+            fi
+          else
+            echo "::error::@improvelabs/rex@${VERSION} is not on npm after publish"
+            exit 1
+          fi

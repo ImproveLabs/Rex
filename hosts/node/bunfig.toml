@@ -1,0 +1,5 @@
+[test]
+root = "."
+
+[resolve]
+"@improvelabs/rex/web" = "./src/web/index.ts"

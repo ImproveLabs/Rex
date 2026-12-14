@@ -43,13 +43,25 @@ for (const part of ["android", "apple", "crates", "templates", "platforms"]) {
 }
 
 const { private: _sourceOnly, scripts: _scripts, devDependencies: _devDeps, files: _files, ...metadata } = pkg;
-const compiled = (paths: Record<string, string>) =>
+type ExportEntry = string | { browser?: string; default: string };
+const compiled = (paths: Record<string, ExportEntry>) =>
   Object.fromEntries(
-    Object.entries(paths).map(([key, path]) => [key, path.endsWith(".ts") ? path.replace(/\.ts$/, ".js") : path]),
+    Object.entries(paths).map(([key, path]) => {
+      if (typeof path === "string") {
+        return [key, path.endsWith(".ts") ? path.replace(/\.ts$/, ".js") : path];
+      }
+      const out: { browser?: string; default: string } = {
+        default: path.default.endsWith(".ts") ? path.default.replace(/\.ts$/, ".js") : path.default,
+      };
+      if (path.browser) out.browser = path.browser.endsWith(".ts") ? path.browser.replace(/\.ts$/, ".js") : path.browser;
+      return [key, out];
+    }),
   );
 
 const bin = compiled(pkg.bin);
-for (const path of Object.values(bin)) chmodSync(join(distDir, path), 0o755);
+for (const path of Object.values(bin)) {
+  if (typeof path === "string") chmodSync(join(distDir, path), 0o755);
+}
 for (const file of ["README.md", "LICENSE"]) copyFileSync(join(nodeRoot, file), join(distDir, file));
 copyFileSync(join(repoRoot, "NOTICE"), join(distDir, "NOTICE"));
 

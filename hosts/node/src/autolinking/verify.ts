@@ -120,6 +120,25 @@ function crateTypesInclude(crate: ResolvedCrate, kind: string): boolean {
   return crate.crateTypes.includes(kind);
 }
 
+/** `rex check` warnings: Kotlin/Swift platform halves with no `web=` attribute. */
+export function verifyWebWarnings(manifestPath: string): string[] {
+  const rexJsonPath = join(dirname(manifestPath), "generated/rex.json");
+  if (!existsSync(rexJsonPath)) return [];
+  const manifest = readJson(rexJsonPath) as {
+    modules?: { name: string; kotlin?: string; swift?: string; web?: string }[];
+  };
+  const warnings: string[] = [];
+  for (const module of manifest.modules ?? []) {
+    const native = Boolean(module.kotlin || module.swift);
+    if (native && !module.web) {
+      warnings.push(
+        `module ${module.name} has a native platform half but no web= implementation (members will throw ERR_REX_UNSUPPORTED_PLATFORM on web unless pure Rust)`,
+      );
+    }
+  }
+  return warnings;
+}
+
 export function verifyCodegen(resolution: Resolution, binary = findCodegen(resolution.rex, codegenTargetDir(resolution.rex, resolution.projectRoot))): Problem[] {
   const problems: Problem[] = [];
   const at = (path: string) => relative(resolution.projectRoot, path) || ".";

@@ -10,8 +10,15 @@
     "directory": "hosts/node"
   },
   "type": "module",
+  "imports": {
+    "@improvelabs/rex/web": "./src/web/index.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
+    "./web": {
+      "browser": "./src/web/index.ts",
+      "default": "./src/web/index.ts"
+    },
     "./typegen": "./src/typegen.ts",
     "./autolinking": "./src/autolinking/index.ts",
     "./package.json": "./package.json"

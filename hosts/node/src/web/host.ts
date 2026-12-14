@@ -5,7 +5,7 @@ import {
   rexWebDeliverEvent,
   rexWebRustObserver,
 } from "./events.ts";
-import { rexWebCallClosure } from "./closures.ts";
+import { rexWebCallClosure, rexWebReleaseClosure, rexWebRetainClosure } from "./closures.ts";
 import type { ObservedHook } from "./events.ts";
 
 export type PlatformMember =
@@ -19,17 +19,24 @@ let wasmInvoke: ((module: string, member: string, args: Uint8Array) => Uint8Arra
 let wasmInvokeAsync:
   | ((module: string, member: string, args: Uint8Array) => Promise<Uint8Array>)
   | null = null;
+let wasmDeliverRustEvent:
+  | ((module: string, event: string, payload: Uint8Array) => void)
+  | null = null;
 let platform: PlatformHalf = {};
 let observedHook: ObservedHook | null = null;
 
 export function configureWebHost(options: {
   invoke: (module: string, member: string, args: Uint8Array) => Uint8Array;
   invokeAsync?: (module: string, member: string, args: Uint8Array) => Promise<Uint8Array>;
+  deliverRustEvent?: (module: string, event: string, payload: Uint8Array) => void;
+  disposeObject?: (typeName: string, handle: number) => void;
   platform?: PlatformHalf;
   onObserved?: ObservedHook;
 }) {
   wasmInvoke = options.invoke;
   wasmInvokeAsync = options.invokeAsync ?? null;
+  wasmDeliverRustEvent = options.deliverRustEvent ?? null;
+  wasmDisposeObject = options.disposeObject ?? null;
   platform = options.platform ?? {};
   observedHook = options.onObserved ?? null;
   configureWebEvents(observedHook);
@@ -80,19 +87,43 @@ export function rexWebPlatformInvoke(module: string, member: string, args: Uint8
 /** Called from wasm imports (RexWebHost). */
 export const RexWebHost = {
   rex_web_platform_invoke(module: string, member: string, args: Uint8Array) {
-    return rexWebPlatformInvoke(module, member, args);
+    return rexWebPlatformInvoke(module, member, args.slice());
   },
   rex_web_platform_invoke_async(module: string, member: string, args: Uint8Array) {
-    return rexWebPlatformInvokeAsync(module, member, args).then((bytes) => bytes);
+    return rexWebPlatformInvokeAsync(module, member, args.slice()).then((bytes) => bytes);
   },
   rex_web_deliver_event(module: string, event: string, payload: Uint8Array) {
-    rexWebDeliverEvent(module, event, payload);
+    // wasm-bindgen passes a view into linear memory; copy before returning to Rust.
+    rexWebDeliverEvent(module, event, payload.slice());
+  },
+  rex_web_deliver_rust_event(module: string, event: string, payload: Uint8Array) {
+    // wasm export: Rust `on_<event>` only (JavaScript listeners are separate).
+    const deliver = wasmDeliverRustEvent;
+    if (!deliver) {
+      throw Object.assign(new Error("rexWebReady did not configure rust event delivery"), {
+        code: "ERR_REX_WEB_EVENT",
+      });
+    }
+    deliver(module, event, payload.slice());
   },
   rex_web_rust_observer(module: string, event: string, delta: number) {
     rexWebRustObserver(module, event, delta);
   },
+  rex_web_host_retain_closure(callback: (...args: unknown[]) => unknown) {
+    return rexWebRetainClosure((bytes) => {
+      const out = callback(bytes);
+      if (out instanceof Uint8Array) return out;
+      if (out instanceof ArrayBuffer) return new Uint8Array(out);
+      throw Object.assign(new Error("web closure must return Uint8Array"), {
+        code: "ERR_REX_WEB_CLOSURE",
+      });
+    });
+  },
+  rex_web_host_release_closure(id: number) {
+    rexWebReleaseClosure(id);
+  },
   rex_web_call_closure_sync(id: number, args: Uint8Array) {
-    const out = rexWebCallClosure(id, args);
+    const out = rexWebCallClosure(id, args.slice());
     if (out instanceof Promise) {
       throw Object.assign(new Error("async closure used from a sync Rust call"), {
         code: "ERR_REX_WEB_CLOSURE_ASYNC",
@@ -101,7 +132,7 @@ export const RexWebHost = {
     return out;
   },
   rex_web_call_closure_async(id: number, args: Uint8Array) {
-    return Promise.resolve(rexWebCallClosure(id, args)).then((bytes) => bytes);
+    return Promise.resolve(rexWebCallClosure(id, args.slice())).then((bytes) => bytes);
   },
 };
 
@@ -117,6 +148,19 @@ export async function rexWebInvokeAsync(module: string, member: string, args: Ui
     code: "ERR_REX_WEB_ASYNC",
   });
 }
+
+export function rexWebDisposeObject(typeName: string, handle: number) {
+  assertReady();
+  const dispose = wasmDisposeObject;
+  if (!dispose) {
+    throw Object.assign(new Error("rexWebReady did not configure object dispose"), {
+      code: "ERR_REX_WEB_OBJECT",
+    });
+  }
+  dispose(typeName, handle);
+}
+
+let wasmDisposeObject: ((typeName: string, handle: number) => void) | null = null;
 
 export function rexWebAddModuleListener(
   module: string,

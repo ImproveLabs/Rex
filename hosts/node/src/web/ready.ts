@@ -14,20 +14,28 @@ type WasmGlue = {
   rex_web_invoke: (module: string, member: string, args: Uint8Array) => Uint8Array;
   rex_web_invoke_async?: (module: string, member: string, args: Uint8Array) => Promise<Uint8Array>;
   rex_web_retain_closure?: (callback: (...args: unknown[]) => unknown) => number;
+  rex_web_deliver_rust_event?: (module: string, event: string, payload: Uint8Array) => void;
+  rex_web_dispose_object?: (typeName: string, handle: number) => void;
   rex_web_start?: () => boolean;
 };
 
 let readyPromise: Promise<void> | null = null;
 
 export async function rexWebReady(options: RexWebReadyOptions): Promise<void> {
-  if (readyPromise) return readyPromise;
-  readyPromise = load(options);
+  if (!readyPromise) {
+    readyPromise = load(options).catch((error) => {
+      readyPromise = null;
+      throw error;
+    });
+  }
   return readyPromise;
 }
 
 async function load(options: RexWebReadyOptions) {
   const glueUrl = options.glueUrl;
   const wasmUrl = options.wasmUrl ?? glueUrl.replace(/\.js(\?.*)?$/, "_bg.wasm$1");
+  // wasm-bindgen imports read `RexWebHost` from the global object during invoke.
+  (globalThis as { RexWebHost?: typeof RexWebHost }).RexWebHost = RexWebHost;
   const glue = (await import(glueUrl)) as WasmGlue;
   const response = await fetch(wasmUrl);
   if (!response.ok) throw new Error(`failed to fetch ${wasmUrl}: ${response.status}`);
@@ -40,10 +48,14 @@ async function load(options: RexWebReadyOptions) {
     invokeAsync: glue.rex_web_invoke_async
       ? (module, member, args) => glue.rex_web_invoke_async!(module, member, args)
       : undefined,
+    disposeObject: glue.rex_web_dispose_object
+      ? (typeName, handle) => glue.rex_web_dispose_object!(typeName, handle)
+      : undefined,
+    deliverRustEvent: glue.rex_web_deliver_rust_event
+      ? (module, event, payload) => glue.rex_web_deliver_rust_event!(module, event, payload)
+      : undefined,
     platform: options.platform,
   });
-  // wasm-bindgen may read RexWebHost from the global object depending on target.
-  (globalThis as { RexWebHost?: typeof RexWebHost }).RexWebHost = RexWebHost;
 }
 
 export { assertReady, rexWebInvoke } from "./host.ts";

@@ -5,15 +5,20 @@ mod closures;
 mod events;
 mod export;
 mod interop;
+mod js_error;
 pub(crate) mod js_bridge;
 mod module;
+#[cfg(feature = "js")]
+pub mod objects;
 
 pub use buffer_module::{register_buffer, BufferMember, BufferModule};
 
-pub use events::{emit, emit_bytes, subscribe as subscribe_event};
+pub use events::{deliver_rust_event_bytes, emit, emit_bytes, subscribe as subscribe_event};
 pub use export::web_invoke;
 #[cfg(target_arch = "wasm32")]
 pub use export::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure};
+#[cfg(all(target_arch = "wasm32", feature = "js"))]
+pub use objects::rex_web_dispose_object;
 
 pub use call::{AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription};
 pub use module::{Function, Host, HostCache, Kind, Module};

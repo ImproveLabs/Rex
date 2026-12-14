@@ -1,5 +1,23 @@
 pub struct WebRust;
 
+#[derive(rex::Record)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+#[derive(rex::Enum)]
+pub enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+#[derive(rex::Union)]
+pub enum Step {
+    Idle,
+    By { delta: i32 },
+}
+
 /// Pure-Rust logic called from TypeScript through wasm (`REX_WEB`).
 #[rex::module]
 impl WebRust {
@@ -9,6 +27,27 @@ impl WebRust {
 
     pub fn greet(name: &str) -> String {
         format!("hello, {name}")
+    }
+
+    pub fn translate(point: Point, dx: i32, dy: i32) -> Point {
+        Point {
+            x: point.x.saturating_add(dx),
+            y: point.y.saturating_add(dy),
+        }
+    }
+
+    pub fn axis_name(axis: Axis) -> String {
+        match axis {
+            Axis::Horizontal => "horizontal".into(),
+            Axis::Vertical => "vertical".into(),
+        }
+    }
+
+    pub fn apply_step(value: i32, step: Step) -> i32 {
+        match step {
+            Step::Idle => value,
+            Step::By { delta } => value.saturating_add(delta),
+        }
     }
 }
 

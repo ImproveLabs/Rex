@@ -108,7 +108,7 @@
       "web": "WebFixturePlatform"
     },
     {
-      "fingerprint": "021c0e0864114b06",
+      "fingerprint": "89e3509ef6413e9c",
       "implementation": "rust",
       "javascriptName": "WebRust",
       "js": false,
@@ -165,6 +165,90 @@
           "rs": false,
           "text": "greet(name:string)->string",
           "typescriptReturnType": "string"
+        },
+        {
+          "arity": 3,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "74727ab7fe6609f6",
+          "javascriptName": "translate",
+          "js": false,
+          "kind": "function",
+          "minArity": 3,
+          "name": "translate",
+          "parameters": [
+            {
+              "name": "point",
+              "typescriptType": "Point"
+            },
+            {
+              "name": "dx",
+              "typescriptType": "number"
+            },
+            {
+              "name": "dy",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "translate(point:Point,dx:i32,dy:i32)->Point",
+          "typescriptReturnType": "Point"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "d80d8dd44e2cbb64",
+          "javascriptName": "axisName",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "axis_name",
+          "parameters": [
+            {
+              "name": "axis",
+              "typescriptType": "Axis"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "axisName(axis:Axis)->string",
+          "typescriptReturnType": "string"
+        },
+        {
+          "arity": 2,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "d224282934423964",
+          "javascriptName": "applyStep",
+          "js": false,
+          "kind": "function",
+          "minArity": 2,
+          "name": "apply_step",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "number"
+            },
+            {
+              "name": "step",
+              "typescriptType": "Step"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "applyStep(value:i32,step:Step)->i32",
+          "typescriptReturnType": "number"
         }
       ],
       "name": "WebRust",
@@ -177,5 +261,51 @@
     }
   ],
   "package": "rex_web_fixture",
-  "types": []
+  "types": [
+    {
+      "fields": [
+        {
+          "name": "x",
+          "swiftType": "Int32"
+        },
+        {
+          "name": "y",
+          "swiftType": "Int32"
+        }
+      ],
+      "kind": "record",
+      "layout": "Point{x:i32,y:i32}",
+      "name": "Point"
+    },
+    {
+      "kind": "enum",
+      "layout": "Axis{horizontal|vertical}",
+      "name": "Axis",
+      "values": [
+        "horizontal",
+        "vertical"
+      ]
+    },
+    {
+      "cases": [
+        {
+          "fields": [],
+          "value": "idle"
+        },
+        {
+          "fields": [
+            {
+              "name": "delta",
+              "typescriptType": "number"
+            }
+          ],
+          "value": "by"
+        }
+      ],
+      "kind": "union",
+      "layout": "Step(Idle:tag|By:i32)",
+      "name": "Step",
+      "tag": "type"
+    }
+  ]
 }

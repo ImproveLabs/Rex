@@ -1,0 +1,76 @@
+// App-owned owner crates inside the app's Cargo workspace (rex 0.4.1).
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { parse as parseToml } from "smol-toml";
+import type { ResolvedCrate } from "./crate.ts";
+
+const posix = (path: string) => path.split("\\").join("/");
+
+export interface EnclosingWorkspace {
+  rootManifest: string;
+  rootDir: string;
+  /** Absolute paths to member Cargo.toml files from `cargo metadata`. */
+  members: string[];
+}
+
+function cargo(args: string[], cwd: string): ReturnType<typeof spawnSync> {
+  return spawnSync(process.env.CARGO ?? "cargo", args, { cwd, encoding: "utf8" });
+}
+
+/** When the owner crate is a member of a larger workspace, return that workspace root. */
+export function findEnclosingWorkspace(owner: ResolvedCrate): EnclosingWorkspace | undefined {
+  const ownerManifest = join(owner.dir, "Cargo.toml");
+  const located = cargo(
+    ["locate-project", "--workspace", "--manifest-path", ownerManifest, "--message-format", "plain"],
+    owner.dir,
+  );
+  if (located.status !== 0) return undefined;
+  const rootManifest = located.stdout.trim().split(/\r?\n/)[0]!.trim();
+  if (!rootManifest || resolve(rootManifest) === resolve(ownerManifest)) return undefined;
+
+  const meta = cargo(["metadata", "--format-version", "1", "--manifest-path", rootManifest, "--no-deps"], dirname(rootManifest));
+  if (meta.status !== 0) return undefined;
+  let data: { packages?: { manifest_path: string }[] };
+  try {
+    data = JSON.parse(meta.stdout) as { packages?: { manifest_path: string }[] };
+  } catch {
+    return undefined;
+  }
+  const packages = data.packages ?? [];
+  const ownerInWorkspace = packages.some((p) => resolve(p.manifest_path) === resolve(ownerManifest));
+  if (!ownerInWorkspace) return undefined;
+  const members = packages.map((p) => p.manifest_path);
+  return { rootManifest, rootDir: dirname(rootManifest), members };
+}
+
+export function isWorkspaceMember(workspace: EnclosingWorkspace, manifestPath: string): boolean {
+  return workspace.members.some((m) => resolve(m) === resolve(manifestPath));
+}
+
+export function workspaceMemberPath(workspace: EnclosingWorkspace, projectRoot: string, dir: string): string {
+  return posix(relative(workspace.rootDir, resolve(projectRoot, dir)));
+}
+
+/** `[patch.rex]` entries the generated link crate needs, as paths relative to `workspaceRoot`. */
+export function requiredRexPatchesFromLinkManifest(linkCargoToml: string, linkDir: string, workspaceRoot: string): Record<string, string> {
+  const parsed = parseToml(linkCargoToml) as { patch?: { rex?: Record<string, { path?: string }> } };
+  const out: Record<string, string> = {};
+  for (const [name, spec] of Object.entries(parsed.patch?.rex ?? {})) {
+    if (!spec?.path) continue;
+    out[name] = posix(relative(workspaceRoot, resolve(linkDir, spec.path)));
+  }
+  return out;
+}
+
+export function readRootPatchRex(rootManifest: string): Record<string, { path?: string }> {
+  const parsed = parseToml(readFileSync(rootManifest, "utf8")) as { patch?: { rex?: Record<string, { path?: string }> } };
+  return parsed.patch?.rex ?? {};
+}
+
+export function hasRexRegistryConfig(dir: string): boolean {
+  const path = join(dir, ".cargo", "config.toml");
+  if (!existsSync(path)) return false;
+  const text = readFileSync(path, "utf8");
+  return text.includes('registry = "rex"') || text.includes("registries.rex");
+}

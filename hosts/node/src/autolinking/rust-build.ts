@@ -8,6 +8,7 @@ import { readCrate, type ResolvedCrate } from "./crate.ts";
 import { type LinkCrate, linkCrate, writeLinkCrate } from "./link.ts";
 import { shippedLibrary } from "./link-mode.ts";
 import type { AndroidExtraLibrary, Resolution } from "./resolve.ts";
+import { findEnclosingWorkspace } from "./workspace.ts";
 
 const posix = (path: string) => path.split("\\").join("/");
 
@@ -81,6 +82,43 @@ interface CargoArtifact {
   filenames?: string[];
 }
 
+function parseCargoArtifact(
+  stdout: string,
+  library: string,
+  kind: "cdylib" | "staticlib",
+): string {
+  const suffix = kind === "cdylib" ? /\.(so|dylib|dll)$/ : /\.(a|lib)$/;
+  for (const line of stdout.split("\n").reverse()) {
+    if (!line.startsWith("{")) continue;
+    const message = JSON.parse(line) as CargoArtifact;
+    if (message.reason === "compiler-artifact" && message.target?.name === library) {
+      const file = message.filenames?.find((f) => suffix.test(f));
+      if (file) return file;
+    }
+  }
+  throw new Error(`cargo reported no ${kind} for ${library}`);
+}
+
+function runCargo(
+  args: string[],
+  dir: string,
+  env: Record<string, string>,
+  targetDir: string,
+  library: string,
+  kind: "cdylib" | "staticlib",
+) {
+  const result = spawnSync(process.env.CARGO ?? "cargo", args, {
+    cwd: dir,
+    env: { ...process.env, ...env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir },
+    stdio: ["ignore", "pipe", "inherit"],
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`cargo ${args.join(" ")} failed (exit ${result.status}) in ${dir}`);
+  return parseCargoArtifact(result.stdout, library, kind);
+}
+
 /** Builds one library crate for one target and returns the artifact Cargo reports for `kind`. */
 function cargoBuildCrate(
   dir: string,
@@ -92,28 +130,14 @@ function cargoBuildCrate(
   targetDir: string,
   workspacePackage?: string,
 ) {
-  const args = ["rustc", "--lib", "--crate-type", kind, "--target", triple, "--message-format=json-render-diagnostics"];
-  if (workspacePackage) args.push("-p", workspacePackage);
-  if (profile === "release") args.push("--release");
-  const result = spawnSync(process.env.CARGO ?? "cargo", args, {
-    cwd: dir,
-    env: { ...process.env, ...env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir },
-    stdio: ["ignore", "pipe", "inherit"],
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`cargo ${args.join(" ")} failed (exit ${result.status}) in ${dir}`);
-  const suffix = kind === "cdylib" ? /\.(so|dylib|dll)$/ : /\.(a|lib)$/;
-  for (const line of result.stdout.split("\n").reverse()) {
-    if (!line.startsWith("{")) continue;
-    const message = JSON.parse(line) as CargoArtifact;
-    if (message.reason === "compiler-artifact" && message.target?.name === library) {
-      const file = message.filenames?.find((f) => suffix.test(f));
-      if (file) return file;
-    }
+  if (workspacePackage) {
+    const args = ["build", "-p", workspacePackage, "--lib", "--target", triple, "--message-format=json-render-diagnostics"];
+    if (profile === "release") args.push("--release");
+    return runCargo(args, dir, env, targetDir, library, kind);
   }
-  throw new Error(`cargo reported no ${kind} for ${library}`);
+  const args = ["rustc", "--lib", "--crate-type", kind, "--target", triple, "--message-format=json-render-diagnostics"];
+  if (profile === "release") args.push("--release");
+  return runCargo(args, dir, env, targetDir, library, kind);
 }
 
 function cargoBuild(crate: LinkCrate, triple: string, kind: "cdylib" | "staticlib", profile: Profile, env: Record<string, string>, targetDir: string) {
@@ -179,8 +203,11 @@ export function buildAndroidAll(resolution: Resolution, build: AndroidBuild, onl
   const shippedLib = shippedLibrary(resolution);
   const shippedName = only !== undefined ? link.library : shippedLib.library;
   let shippedDir = only !== undefined ? link.dir : shippedLib.dir;
+  let ownerPackage: string | undefined;
   if (only === undefined && shippedLib.ownerCrate) {
-    shippedDir = ensureAppOwnedWorkspace(resolution, link);
+    const root = appOwnedBuildRoot(resolution, link);
+    shippedDir = root.dir;
+    ownerPackage = root.workspacePackage;
   }
   const shipped = deployAndroidCdylib(
     build.abis,
@@ -195,7 +222,7 @@ export function buildAndroidAll(resolution: Resolution, build: AndroidBuild, onl
         build.profile,
         env,
         targetDir,
-        shippedLib.ownerCrate?.package,
+        ownerPackage,
       ),
     build,
   );
@@ -222,7 +249,20 @@ function readExtraCrate(entry: AndroidExtraLibrary): ResolvedCrate {
   return readCrate(entry.dir);
 }
 
-/** Cargo applies `[patch]` only at the workspace root; app-owned builds use a short-lived workspace under `.rex/native`. */
+export interface AppOwnedBuildRoot {
+  dir: string;
+  workspacePackage: string;
+}
+
+/** Cargo cwd and `-p` package for building the app-owned shipped library. */
+export function appOwnedBuildRoot(resolution: Resolution, link: LinkCrate): AppOwnedBuildRoot {
+  const owner = resolution.ownerCrate!;
+  const enclosing = findEnclosingWorkspace(owner);
+  if (enclosing) return { dir: enclosing.rootDir, workspacePackage: owner.package };
+  return { dir: ensureAppOwnedWorkspace(resolution, link), workspacePackage: owner.package };
+}
+
+/** Cargo applies `[patch]` only at the workspace root; standalone owners use a short-lived workspace under `.rex/native`. */
 function ensureAppOwnedWorkspace(resolution: Resolution, link: LinkCrate): string {
   const owner = resolution.ownerCrate!;
   const root = join(resolution.projectRoot, ".rex");
@@ -261,8 +301,11 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
   const shippedLib = shippedLibrary(resolution);
   const shippedName = only !== undefined ? link.library : shippedLib.library;
   let shippedDir = only !== undefined ? link.dir : shippedLib.dir;
+  let ownerPackage: string | undefined;
   if (only === undefined && shippedLib.ownerCrate) {
-    shippedDir = ensureAppOwnedWorkspace(resolution, link);
+    const root = appOwnedBuildRoot(resolution, link);
+    shippedDir = root.dir;
+    ownerPackage = root.workspacePackage;
   }
   const targets = APPLE_TARGETS[build.sdk];
   if (!targets) throw new Error(`unknown Apple platform ${build.sdk} (known: ${Object.keys(APPLE_TARGETS).join(", ")})`);
@@ -284,7 +327,7 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
         build.profile,
         {},
         targetDir,
-        shippedLib.ownerCrate?.package,
+        ownerPackage,
       ),
     );
     const out = resolve(build.out);

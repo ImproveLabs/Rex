@@ -715,6 +715,28 @@ listener closure types in event maps (implemented on native only).
 
 Constants that exist only on Kotlin or Swift remain unavailable on web unless duplicated in the `web=` TypeScript Spec.
 
+**Host JVM tests (`librex-core`).** The `@improvelabs/rex` npm package mirrors Expo's Android tree under
+`android/cpp/`. Its top-level `CMakeLists.txt` is the React Native bridge (`find_package(ReactAndroid …)`), so an app
+that only runs Kotlin JVM unit tests on a Mac or Linux host cannot configure that file without React Native's prefab. For
+that case Rex ships `android/cpp/host/CMakeLists.txt`, which builds `librex-core` from Rex's `rex/*.cpp` sources and a
+standalone kolibri tree (the same whole-archive link as `:api` on desktop).
+
+Unpack kolibri's published `cpp` classifier zip, drop kolibri's `env.cpp`, and overlay Rex's
+`android/cpp/kolibri-patches/` (see `UPSTREAM.md`), the way `:api:unpackKolibriCpp` does. Then configure and build:
+
+```sh
+cmake -S node_modules/@improvelabs/rex/android/cpp/host -B build/rex-host -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DREX_CPP_DIR=node_modules/@improvelabs/rex/android/cpp \
+  -DKOLIBRI_DIR=build/kolibri-cpp \
+  -DJAVA_HOME="$(/usr/libexec/java_home)"
+cmake --build build/rex-host --target rex-core
+```
+
+`REX_CPP_DIR` and `JAVA_HOME` are optional when they match the defaults above. Alternatively, point CMake at
+`android/cpp` with `-DREX_HOST_CORE_ONLY=ON` and the same `KOLIBRI_DIR` (and optional `REX_CPP_DIR`). Copy
+`librex-core.dylib` or `librex-core.so` beside the test JVM's library path before `RexHost.start`.
+
 ### 6.6 Registration
 
 The declaration names each implementing class, so the generator writes the module list:

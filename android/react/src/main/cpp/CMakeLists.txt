@@ -24,6 +24,26 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 add_compile_options($<$<NOT:$<CONFIG:Debug>>:-flto>)
 
+# JVM unit tests on the host build librex-core through android/cpp/host/CMakeLists.txt (or
+# -DREX_HOST_CORE_ONLY=ON here); this React Native prefab path is for apps with RN only.
+option(REX_HOST_CORE_ONLY "Build only librex-core from kolibri sources (see REX.md)" OFF)
+if (REX_HOST_CORE_ONLY)
+  if (NOT DEFINED REX_CPP_DIR)
+    if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/rex/rex_android.h")
+      set(REX_CPP_DIR "${CMAKE_CURRENT_LIST_DIR}")
+    else ()
+      set(REX_CPP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../api/src/main/cpp")
+    endif ()
+  endif ()
+  if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/host/rex_host_core.cmake")
+    set(_REX_HOST_CORE_CMAKE "${CMAKE_CURRENT_LIST_DIR}/host/rex_host_core.cmake")
+  else ()
+    set(_REX_HOST_CORE_CMAKE "${REX_CPP_DIR}/host/rex_host_core.cmake")
+  endif ()
+  include("${_REX_HOST_CORE_CMAKE}")
+  return()
+endif ()
+
 find_package(ReactAndroid REQUIRED CONFIG)
 add_library(jsi ALIAS ReactAndroid::jsi)
 

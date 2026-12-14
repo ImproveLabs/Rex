@@ -678,9 +678,13 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 
 **Web runtime.** `<Module>.gen.web.ts` implements the same `<Module>Module` type for wasm: each call encodes arguments
 with Expo’s binary format, calls `rexWebInvoke` in the linked module, and decodes the result. Metro and other bundlers
-resolve it with the `.web.ts` platform extension; the `@improvelabs/rex/web` entry (with the package `browser`
-export condition) supplies `rexWebReady`, the codec helpers and `rexWebInvoke`. Before `await rexWebReady({ glueUrl,
-platform })` finishes, any call throws `ERR_REX_WEB_NOT_READY`. `web/<Module>Spec.ts` is the TypeScript platform Spec
+resolve `.gen.web.ts` through the `.web.ts` platform extension, but they do **not** bundle the wasm-bindgen glue:
+`rexWebReady` loads `glueUrl` at runtime (dynamic `import()` plus a separate `fetch` of the `.wasm`). Ship the outputs of
+`rex rust build --platform web` as static files in the web app — for Expo, put `.rex/web/*` (for example `rex_link.js`,
+`rex_link_bg.wasm`, and siblings) in the app **`public/`** directory so Metro serves them at stable URLs and pass those
+URLs into `await rexWebReady({ glueUrl, wasmUrl, platform })`. The `@improvelabs/rex/web` entry (with the package
+`browser` export condition) supplies `rexWebReady`, the generated codec, and `rexWebInvoke`. Before
+`await rexWebReady({ glueUrl, platform })` finishes, any call throws `ERR_REX_WEB_NOT_READY`. `web/<Module>Spec.ts` is the TypeScript platform Spec
 for a module declared with `web = "MyPlatform"`: Rust in wasm reaches it through `RexWebHost.rex_web_platform_invoke`.
 Members with Kotlin or Swift halves but no `web=` throw `ERR_REX_UNSUPPORTED_PLATFORM` on web; `rex check` warns for
 those modules. Build the wasm binary with `rex rust build --platform web` (wasm-bindgen 0.2.130, one link crate per
@@ -696,17 +700,20 @@ strings, tagged unions, pure-Rust synchronous members, platform `async` members 
 numeric handles (`rexWebRetainClosure` / `rex_web_retain_closure`), and `RexBuffer` as copy-in/copy-out `Uint8Array` in
 the Expo codec (no shared memory).
 
+**Also supported on web.** `#[rex::object]` (`<Object>.gen.web.ts` with numeric handles and `Symbol.dispose` /
+`dispose()` via `rexWebDisposeObject`), `#[rex::constant(typescript)]` in `constants.gen.ts` (no wasm round-trip), and
+listener closure types in event maps (implemented on native only).
+
 **Deliberately unsupported on web (and why).**
 
 | Kind | Reason |
 | --- | --- |
-| `#[rex::object]` and listener objects | Still need a wasm `rex-js` object table with `Symbol.dispose` wired like native `Object::wrap`. |
+| `#[rex::listener]` objects (`Box<dyn Listener>` / `Arc<dyn Listener>`) | Still use the native JSI listener table only. |
 | `SharedRef`, `Activity` | Platform shared memory and activity scoping are native-only. |
 | `mainActor` / blocking native calls | Browser wasm is single-threaded; UI threading does not match Apple/Android actors. |
 | Async pure-Rust `#[rex::module] impl` members | Buffer dispatch table is synchronous only until async thunks are registered. |
 
-`#[rex::constant]` values are still emitted to TypeScript as constants (no wasm round-trip). Constants that exist only
-on Kotlin or Swift remain unavailable on web unless duplicated in the `web=` TypeScript Spec.
+Constants that exist only on Kotlin or Swift remain unavailable on web unless duplicated in the `web=` TypeScript Spec.
 
 ### 6.6 Registration
 

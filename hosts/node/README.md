@@ -45,6 +45,30 @@ with one of those names fails the load with `ERR_REX_RESERVED_NAME`.
 The Node-API headers are vendored from Node 26.15.0 as the `RexCNodeAPI` target, so a package graph that also
 contains node-swift's `CNodeAPI` resolves.
 
+### From npm with Swift Package Manager
+
+The package's `apple/` directory is a Swift package with the `RexCore` and `RexNodeAPI` products. It has no macro
+sources: the macros are the prebuilt plugin `apple/bin/RexMacros`, which the build loads.
+
+```swift
+// Package.swift
+dependencies: [.package(path: "node_modules/@improvelabs/rex/apple")],
+targets: [
+  .target(
+    name: "ClipboardModules",
+    dependencies: [
+      .product(name: "RexCore", package: "apple"),
+      .product(name: "RexNodeAPI", package: "apple"),
+    ],
+    swiftSettings: [.define("REX_NODE")]
+  ),
+],
+```
+
+```sh
+swift build -Xswiftc -load-plugin-executable -Xswiftc node_modules/@improvelabs/rex/apple/bin/RexMacros#RexMacros
+```
+
 ## API
 
 | | |

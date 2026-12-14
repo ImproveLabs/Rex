@@ -86,9 +86,11 @@ mkdirSync(join(distDir, "apple"), { recursive: true });
 copyFileSync(join(repoRoot, "apple/LICENSE"), join(distDir, "apple/LICENSE"));
 copyFileSync(join(nodeRoot, "apple/rex_modules.rb"), join(distDir, "apple/rex_modules.rb"));
 copyFileSync(join(repoRoot, "rex-apple/RexCore.podspec"), join(distDir, "apple/RexCore.podspec"));
-for (const dir of ["RexCore", "RexCoreC", "rex-jsi", "RexExpoJSI"]) {
+for (const dir of ["RexCore", "RexCoreC", "rex-jsi", "RexExpoJSI", "RexCNodeAPI", "RexNodeAPI"]) {
   cpSync(join(repoRoot, "rex-apple/Sources", dir), join(distDir, "apple", dir), { recursive: true });
 }
+// Swift Package Manager: RexCore and the Node half, with the macros taken from bin/RexMacros.
+copyFileSync(join(nodeRoot, "apple/Package.swift"), join(distDir, "apple/Package.swift"));
 if (macrosBin) {
   mkdirSync(join(distDir, "apple/bin"), { recursive: true });
   copyFileSync(macrosBin, join(distDir, "apple/bin/RexMacros"));

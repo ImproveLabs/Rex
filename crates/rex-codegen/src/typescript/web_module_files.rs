@@ -17,12 +17,38 @@ pub fn files(
         if module.audience == rex_decl::Audience::Rs {
             continue;
         }
+        if !visible(module).any(|m| m.on_web()) {
+            continue;
+        }
         out.insert(
             format!("{}.gen.web.ts", module.name),
             module_file(krate, header, module)?,
         );
     }
     Ok(out)
+}
+
+fn web_ts_type(ty: &TypeRef, used: &mut BTreeSet<String>) -> String {
+    match ty {
+        TypeRef::Buffer => "Uint8Array".to_string(),
+        _ => ts_type(ty, used, None),
+    }
+}
+
+fn function_decode_body(decode_return: &str, buffer_params: &[String]) -> String {
+    if buffer_params.is_empty() {
+        return format!("return {decode_return};");
+    }
+    let mut body = format!("const __ret = {decode_return};");
+    for name in buffer_params {
+        write!(
+            &mut body,
+            " if (!r.atEnd) {{ const __updated = r.readBytes(); {name}.set(__updated.subarray(0, {name}.length)); }}"
+        )
+        .unwrap();
+    }
+    body.push_str(" return __ret;");
+    body
 }
 
 fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<String, String> {
@@ -57,10 +83,16 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         match member.kind {
             MemberKind::Function => {
                 body.push_str(&doc("  ", member.doc.as_deref(), &web_notes(member)));
+                let buffer_params: Vec<String> = member
+                    .parameters
+                    .iter()
+                    .filter(|p| p.ty == TypeRef::Buffer)
+                    .map(|p| parameter_name(&p.js_name))
+                    .collect();
                 let params: Vec<String> = member
                     .parameters
                     .iter()
-                    .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
+                    .map(|p| format!("{}: {}", parameter_name(&p.js_name), web_ts_type(&p.ty, &mut used)))
                     .collect();
                 let encode = member
                     .parameters
@@ -81,15 +113,16 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     )
                     .unwrap();
                 } else {
+                    let decode_body = function_decode_body(&decode, &buffer_params);
                     writeln!(
                         body,
-                        "  {0}({1}) {{ const w = new Writer(); {2}; const bytes = rexWebInvoke({3}, {4}, w.toUint8Array()); const r = new Reader(bytes); return {5}; }},",
+                        "  {0}({1}) {{ const w = new Writer(); {2}; const bytes = rexWebInvoke({3}, {4}, w.toUint8Array()); const r = new Reader(bytes); {5} }},",
                         member.js_name,
                         params.join(", "),
                         encode,
                         registry,
                         encode_string(&member.js_name),
-                        decode,
+                        decode_body,
                     )
                     .unwrap();
                 }
@@ -113,7 +146,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                         member.js_name,
                         web_codec::encode_type(krate, &member.returns, "value")?,
                         registry,
-                        encode_string(&format!("set:{}", member.js_name)),
+                        encode_string(&member.js_name),
                     )
                     .unwrap();
                 }

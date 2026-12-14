@@ -10,19 +10,11 @@ fn web_supported(function: &RustFunction) -> bool {
     if function.is_async {
         return false;
     }
-    let ok = |ty: &TypeRef| {
-        !matches!(
-            ty,
-            TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef | TypeRef::Closure { .. }
-        )
-    };
+    let ok = |ty: &TypeRef| !matches!(ty, TypeRef::Activity | TypeRef::SharedRef);
     function.parameters.iter().all(|p| ok(&p.ty)) && ok(&function.returns)
 }
 
 pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> TokenStream {
-    if object {
-        return TokenStream::new();
-    }
     let ty = &decl.self_ty;
     let name = &decl.js_name;
     let methods = item.items.iter().filter_map(|i| match i {
@@ -34,7 +26,7 @@ pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
         .iter()
         .zip(methods)
         .filter(|(function, _)| web_supported(function))
-        .map(|(function, method)| buffer_member(ty, function, method))
+        .map(|(function, method)| buffer_member(ty, function, method, object))
         .collect();
     if members.is_empty() {
         return TokenStream::new();
@@ -49,22 +41,41 @@ pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
     }
 }
 
-fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident) -> TokenStream {
+fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, object: bool) -> TokenStream {
     let js_name = &function.js_name;
     let thunk = format_ident!("__rex_web_{}_{}", function.name, method);
     let mut decodes = Vec::new();
     let mut args = Vec::new();
+    if object {
+        decodes.push(quote! {
+            let handle = <i32 as ::rex::Decode>::decode(&mut reader)? as u32;
+            let receiver = ::rex::web::objects::unwrap_arc::<#ty>(handle)?;
+        });
+    }
+    let mut out_buffers = Vec::new();
     for (index, p) in function.parameters.iter().enumerate() {
         let local = format_ident!("arg_{index}");
         let (owned, value) = argument(&p.rust_ty, &local);
-        decodes.push(quote! {
-            let #local: #owned = <#owned as ::rex::Decode>::decode(&mut reader)?;
-        });
+        if p.ty == TypeRef::Buffer {
+            decodes.push(quote! {
+                let mut #local: #owned = <#owned as ::rex::Decode>::decode(&mut reader)?;
+            });
+            out_buffers.push(local.clone());
+        } else {
+            decodes.push(quote! {
+                let #local: #owned = <#owned as ::rex::Decode>::decode(&mut reader)?;
+            });
+        }
         args.push(value);
     }
-    let invoke = quote!(<#ty>::#method(#(#args),*));
+    let invoke = if object {
+        quote!(receiver.#method(#(#args),*))
+    } else {
+        quote!(<#ty>::#method(#(#args),*))
+    };
     let encode_ok = if function.returns == TypeRef::Unit {
         quote! {
+            #invoke;
             Ok(::std::vec::Vec::new())
         }
     } else if let Some(error) = &function.error {
@@ -73,6 +84,7 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident) -
                 Ok(value) => {
                     let mut writer = ::rex::Writer::new();
                     ::rex::Encode::encode(&value, &mut writer);
+                    #( ::rex::Encode::encode(&#out_buffers, &mut writer); )*
                     Ok(writer.into_bytes())
                 }
                 Err(error) => Err(<#error as ::rex::ErrorCodes>::into_error(error)),
@@ -83,6 +95,7 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident) -
             let value = #invoke;
             let mut writer = ::rex::Writer::new();
             ::rex::Encode::encode(&value, &mut writer);
+            #( ::rex::Encode::encode(&#out_buffers, &mut writer); )*
             Ok(writer.into_bytes())
         }
     };

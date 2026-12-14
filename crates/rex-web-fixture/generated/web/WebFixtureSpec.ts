@@ -7,4 +7,7 @@ export interface WebFixtureSpec {
   sorted(values: number[]): number[];
   flip(value: boolean): boolean;
   readonly label: string;
+  caption: string;
+  runCallback(f: (arg0: number) => number): number;
+  touchBuffer(buffer: object): number;
 }

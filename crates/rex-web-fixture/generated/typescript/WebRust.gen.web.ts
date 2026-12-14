@@ -5,6 +5,7 @@ import { rexWebInvoke } from "@improvelabs/rex/web";
 import { Reader, Writer } from "@improvelabs/rex/web";
 import type { WebRustModule } from "./WebRust.gen";
 
+import { encodeWebCounter, decodeWebCounter } from "./WebCounter.gen.web.ts";
 /** Web runtime for Rust module `WebRust` (wasm). */
 export const WebRust: WebRustModule = {
   combine(a: number, b: number) { const w = new Writer(); w.writeI32(a); w.writeI32(b);; const bytes = rexWebInvoke("WebRust", "combine", w.toUint8Array()); const r = new Reader(bytes); return r.readI32(); },
@@ -12,6 +13,11 @@ export const WebRust: WebRustModule = {
   translate(point: RexInputs.Point, dx: number, dy: number) { const w = new Writer(); w.writeRecord(point, () => { w.writeI32(point.x); w.writeI32(point.y); }); w.writeI32(dx); w.writeI32(dy);; const bytes = rexWebInvoke("WebRust", "translate", w.toUint8Array()); const r = new Reader(bytes); return r.readRecord(() => ({ x: r.readI32(), y: r.readI32() })); },
   axisName(axis: RexInputs.Axis) { const w = new Writer(); w.writeString(axis);; const bytes = rexWebInvoke("WebRust", "axisName", w.toUint8Array()); const r = new Reader(bytes); return r.readString(); },
   applyStep(value: number, step: RexInputs.Step) { const w = new Writer(); w.writeI32(value); { if (step.type === "idle") { w.writeI32(0);  }
-if (step.type === "by") { w.writeI32(1); w.writeI32(step.delta); }
+else if (step.type === "by") { w.writeI32(1); w.writeI32(step.delta); }
  else { throw Object.assign(new Error("unknown Step case"), { code: "ERR_REX_ARGUMENT" }); } }; const bytes = rexWebInvoke("WebRust", "applyStep", w.toUint8Array()); const r = new Reader(bytes); return r.readI32(); },
+  makeCounter(start: number) { const w = new Writer(); w.writeI32(start);; const bytes = rexWebInvoke("WebRust", "makeCounter", w.toUint8Array()); const r = new Reader(bytes); return decodeWebCounter(r); },
+  emitFixtureTick(count: number) { const w = new Writer(); w.writeI32(count);; rexWebInvoke("WebRust", "emitFixtureTick", w.toUint8Array()); },
+  installFixtureTickHook() { const w = new Writer(); ; rexWebInvoke("WebRust", "installFixtureTickHook", w.toUint8Array()); },
+  dropFixtureTickHook() { const w = new Writer(); ; rexWebInvoke("WebRust", "dropFixtureTickHook", w.toUint8Array()); },
+  lastFixtureTick() { const w = new Writer(); ; const bytes = rexWebInvoke("WebRust", "lastFixtureTick", w.toUint8Array()); const r = new Reader(bytes); return r.readI32(); },
 };

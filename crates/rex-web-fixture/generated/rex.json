@@ -96,6 +96,88 @@
           ],
           "rs": false,
           "text": "()->string"
+        },
+        {
+          "async": false,
+          "fingerprint": "204ba11d407bb18c",
+          "javascriptName": "caption",
+          "js": false,
+          "kind": "property",
+          "name": "caption",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "setter": {
+            "fingerprint": "72cd3d4469fe65b1",
+            "text": "(string)->()"
+          },
+          "text": "()->string"
+        },
+        {
+          "async": true,
+          "fingerprint": "fead8cc748524865",
+          "javascriptName": "delayed",
+          "js": false,
+          "kind": "function",
+          "name": "delayed",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "async (i32)->i32"
+        },
+        {
+          "async": true,
+          "fingerprint": "a3080d65aa0dd447",
+          "javascriptName": "echoDelayed",
+          "js": false,
+          "kind": "function",
+          "name": "echo_delayed",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "async (string)->string"
+        },
+        {
+          "async": false,
+          "fingerprint": "27d39a080c28a4ed",
+          "javascriptName": "runCallback",
+          "js": false,
+          "kind": "function",
+          "name": "run_callback",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "(fn(i32)->i32)->i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "3b61c32663672a9b",
+          "javascriptName": "touchBuffer",
+          "js": false,
+          "kind": "function",
+          "name": "touch_buffer",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "(buffer)->i32"
+        },
+        {
+          "async": false,
+          "fingerprint": "2af2b3192b419145",
+          "javascriptName": "tick",
+          "js": false,
+          "kind": "event",
+          "name": "tick",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "i32"
         }
       ],
       "name": "WebFixture",
@@ -108,7 +190,7 @@
       "web": "WebFixturePlatform"
     },
     {
-      "fingerprint": "89e3509ef6413e9c",
+      "fingerprint": "ae62e14670eff38d",
       "implementation": "rust",
       "javascriptName": "WebRust",
       "js": false,
@@ -249,6 +331,111 @@
           "rs": false,
           "text": "applyStep(value:i32,step:Step)->i32",
           "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "160faa6b89a63afd",
+          "javascriptName": "makeCounter",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "make_counter",
+          "parameters": [
+            {
+              "name": "start",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "makeCounter(start:i32)->WebCounter",
+          "typescriptReturnType": "WebCounter"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "1175fc28809e7f70",
+          "javascriptName": "emitFixtureTick",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "emit_fixture_tick",
+          "parameters": [
+            {
+              "name": "count",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "emitFixtureTick(count:i32)->()",
+          "typescriptReturnType": "void"
+        },
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "afab31f905d3c9ec",
+          "javascriptName": "installFixtureTickHook",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "install_fixture_tick_hook",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "installFixtureTickHook()->()",
+          "typescriptReturnType": "void"
+        },
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "48913f52ff610758",
+          "javascriptName": "dropFixtureTickHook",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "drop_fixture_tick_hook",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "dropFixtureTickHook()->()",
+          "typescriptReturnType": "void"
+        },
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "7c03b4d2b7d026c7",
+          "javascriptName": "lastFixtureTick",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "last_fixture_tick",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "lastFixtureTick()->i32",
+          "typescriptReturnType": "number"
         }
       ],
       "name": "WebRust",
@@ -258,6 +445,52 @@
       "rs": false,
       "source": "src/rex.rs",
       "swift": null
+    }
+  ],
+  "objects": [
+    {
+      "fingerprint": "2a9325a47531c279",
+      "members": [
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "6ef273fc6e8fb474",
+          "javascriptName": "value",
+          "js": false,
+          "kind": "property",
+          "minArity": 0,
+          "name": "value",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "get value()->i32",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "1b478628700c75b9",
+          "javascriptName": "bump",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "bump",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "bump()->i32",
+          "typescriptReturnType": "number"
+        }
+      ],
+      "name": "WebCounter"
     }
   ],
   "package": "rex_web_fixture",

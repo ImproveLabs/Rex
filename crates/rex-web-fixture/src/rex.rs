@@ -1,4 +1,9 @@
+use std::sync::Arc;
+
 pub struct WebRust;
+
+#[rex::constant(typescript)]
+pub const WEB_FIXTURE_VERSION: i32 = 7;
 
 #[derive(rex::Record)]
 pub struct Point {
@@ -16,6 +21,23 @@ pub enum Axis {
 pub enum Step {
     Idle,
     By { delta: i32 },
+}
+
+/// Counter object exercised through web `Symbol.dispose`.
+pub struct WebCounter {
+    value: i32,
+}
+
+#[rex::object]
+impl WebCounter {
+    #[rex(get)]
+    pub fn value(&self) -> i32 {
+        self.value
+    }
+
+    pub fn bump(&self) -> i32 {
+        self.value.saturating_add(1)
+    }
 }
 
 /// Pure-Rust logic called from TypeScript through wasm (`REX_WEB`).
@@ -49,6 +71,15 @@ impl WebRust {
             Step::By { delta } => value.saturating_add(delta),
         }
     }
+
+    pub fn make_counter(start: i32) -> Arc<WebCounter> {
+        Arc::new(WebCounter { value: start })
+    }
+
+    pub fn emit_fixture_tick(count: i32) {
+        rex::web::emit("WebFixture", "tick", count);
+    }
+
 }
 
 #[rex::module(web = "WebFixturePlatform")]
@@ -61,4 +92,12 @@ pub trait WebFixture {
     fn flip(&self, value: bool) -> bool;
     #[rex(get)]
     fn label(&self) -> String;
+    #[rex(get, set)]
+    fn caption(&self) -> String;
+    async fn delayed(&self, ms: i32) -> i32;
+    async fn echo_delayed(&self, text: &str) -> String;
+    fn run_callback(&self, f: &rex::Closure<(i32,), i32>) -> i32;
+    fn touch_buffer(&self, buffer: &rex::RexBuffer) -> i32;
+    #[rex(event)]
+    fn tick(count: i32);
 }

@@ -18,12 +18,13 @@ mock = []
 async-executor = { version = "1.14", optional = true }
 futures-lite = { version = "2", optional = true }
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
+rex-buffer = { path = "../rex-buffer" }
+rex-macros = { path = "../rex-macros" }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3.77"
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4.50"
-rex-buffer = { path = "../rex-buffer" }
-rex-macros = { path = "../rex-macros" }
 
 [dev-dependencies]
 rex-decl = { path = "../rex-decl" }

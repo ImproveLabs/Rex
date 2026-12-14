@@ -1,5 +1,5 @@
 // App-owned owner crates inside the app's Cargo workspace (rex 0.4.1).
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse as parseToml } from "smol-toml";
@@ -14,7 +14,7 @@ export interface EnclosingWorkspace {
   members: string[];
 }
 
-function cargo(args: string[], cwd: string): ReturnType<typeof spawnSync> {
+function cargo(args: string[], cwd: string): SpawnSyncReturns<string> {
   return spawnSync(process.env.CARGO ?? "cargo", args, { cwd, encoding: "utf8" });
 }
 

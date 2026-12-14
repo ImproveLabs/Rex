@@ -551,6 +551,48 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     out
 }
 
+/// A module's web platform Spec (`web/ <Module>Spec.ts`): the TypeScript half Rust reaches through `RexWebHost`.
+pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
+    use crate::typescript::{doc, parameter_name, ts_type};
+    let members: Vec<&Member> = module.members.iter().filter(|m| m.on_web()).collect();
+    let mut used = BTreeSet::new();
+    let mut out = format!("// {}\n", krate.header(module));
+    if module.doc.is_some() {
+        out.push_str(&doc("", module.doc.as_deref(), &[]));
+    }
+    writeln!(out, "export interface {}Spec {{", module.name).unwrap();
+    for member in &members {
+        if member.is_async || matches!(member.kind, MemberKind::Event { .. }) {
+            continue;
+        }
+        out.push_str(&doc("  ", member.doc.as_deref(), &[]));
+        match member.kind {
+            MemberKind::Function => {
+                let parameters: Vec<String> = member
+                    .parameters
+                    .iter()
+                    .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
+                    .collect();
+                let result = ts_type(&member.returns, &mut used, None);
+                writeln!(out, "  {}({}): {};", member.js_name, parameters.join(", "), result).unwrap();
+            }
+            MemberKind::Property { settable } => {
+                let readonly = if settable { "" } else { "readonly " };
+                writeln!(
+                    out,
+                    "  {readonly}{}: {};",
+                    member.js_name,
+                    ts_type(&member.returns, &mut used, None)
+                )
+                .unwrap();
+            }
+            MemberKind::Event { .. } => {}
+        }
+    }
+    out.push_str("}\n");
+    out
+}
+
 // MARK: - Registration
 
 /// The name of a crate's registration object: `rex_counter` writes `RexCounterModules`.

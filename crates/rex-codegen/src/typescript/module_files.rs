@@ -52,7 +52,7 @@ pub fn files(
     Ok(out)
 }
 
-fn visible(module: &ModuleDecl) -> impl Iterator<Item = &Member> {
+pub(crate) fn visible(module: &ModuleDecl) -> impl Iterator<Item = &Member> {
     module.members.iter().filter(|m| m.exported_to_javascript(module))
 }
 

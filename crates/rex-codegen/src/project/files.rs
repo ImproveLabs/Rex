@@ -150,6 +150,23 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     for (path, text) in crate::typescript::files(&krate, &header, &types, &exports)? {
         out.insert(format!("typescript/{path}"), text);
     }
+    let web_modules: Vec<&rex_decl::ModuleDecl> = project
+        .declarations
+        .modules
+        .iter()
+        .filter(|m| m.audience != rex_decl::Audience::Rs)
+        .collect();
+    for (path, text) in crate::typescript::web_files(&krate, &header, &web_modules)? {
+        out.insert(format!("typescript/{path}"), text);
+    }
+    for module in &project.declarations.modules {
+        if module.web.is_some() {
+            out.insert(
+                format!("web/{}Spec.ts", module.name),
+                spec::typescript_web_spec(&krate, module),
+            );
+        }
+    }
     let (android, apple) = &native_types[project.root.as_path()];
     if !android.is_empty() || !apple.is_empty() {
         let own_header = |text: String| match text.split_once('\n') {

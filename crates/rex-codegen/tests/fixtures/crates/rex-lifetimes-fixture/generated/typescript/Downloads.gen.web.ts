@@ -7,7 +7,7 @@ import type { DownloadsModule } from "./Downloads.gen";
 import { encodeDownload, decodeDownload } from "./Download.gen.web.ts";
 /** Web runtime for Rust module `Downloads` (wasm). */
 export const Downloads: DownloadsModule = {
-  group(items: RexInputs.Download[]) { const __out = rexWebInvoke("Downloads", "group", items); return (__out as DownloadGroup); },
-  active(item?: RexInputs.Download | null) { const __out = rexWebInvoke("Downloads", "active", item); return (__out as DownloadState); },
+  group(items: RexInputs.Download[]) { const __out = rexWebInvoke("Downloads", "group", items); return (__out as RexInputs.DownloadGroup); },
+  active(item?: RexInputs.Download | null) { const __out = rexWebInvoke("Downloads", "active", item); return (__out as RexInputs.DownloadState); },
   cancel(item: RexInputs.Download) { rexWebInvoke("Downloads", "cancel", item); },
 };

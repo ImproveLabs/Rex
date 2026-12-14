@@ -360,6 +360,18 @@ fn android_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     }
 }
 
+fn web_closure_arg_indices(member: &Member) -> TokenStream {
+    let indices: Vec<u8> = member
+        .parameters
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| matches!(p.ty, TypeRef::Closure { .. }))
+        .map(|(index, _)| index as u8)
+        .collect();
+    let literals = indices.iter().map(|index| quote! { #index });
+    quote! { &[#(#literals),*] }
+}
+
 fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     let name = ident(&decl.name);
     let inner = format_ident!("{}Inner", decl.name);
@@ -371,18 +383,24 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
         match member.kind {
             MemberKind::Function => {
                 let field = field(member, "f");
+                let closure_args = web_closure_arg_indices(member);
                 fields.push(quote! { #field: rex::web::Function, });
-                binds.push(quote! { #field: binding.bind(rex::web::Kind::Function, #js, &#text, None)?, });
+                binds.push(quote! {
+                    #field: binding.bind(rex::web::Kind::Function, #js, &#text, None, #closure_args)?,
+                });
             }
             MemberKind::Property { settable } => {
                 let get = field(member, "get");
+                let empty = quote! { &[] as &[u8] };
                 fields.push(quote! { #get: rex::web::Function, });
-                binds.push(quote! { #get: binding.bind(rex::web::Kind::Getter, #js, &#text, None)?, });
+                binds.push(quote! { #get: binding.bind(rex::web::Kind::Getter, #js, &#text, None, #empty)?, });
                 if settable {
                     let set = field(member, "set");
                     let set_text = text_setter(member);
                     fields.push(quote! { #set: rex::web::Function, });
-                    binds.push(quote! { #set: binding.bind(rex::web::Kind::Setter, #js, &#set_text, None)?, });
+                    binds.push(quote! {
+                        #set: binding.bind(rex::web::Kind::Setter, #js, &#set_text, None, #empty)?,
+                    });
                 }
             }
             MemberKind::Event { .. } => {}

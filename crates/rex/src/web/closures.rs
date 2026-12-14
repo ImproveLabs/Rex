@@ -34,6 +34,16 @@ pub fn unregister_listener(id: u64) {
     handlers().lock().expect("handlers").remove(&id);
 }
 
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn unregister_rust_sync(id: u64) {
+    rust_sync_handlers().lock().expect("rust sync").remove(&id);
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn rust_sync_table_len() -> usize {
+    rust_sync_handlers().lock().expect("rust sync").len()
+}
+
 pub(crate) fn dispatch_listener(id: u64, value: &wasm_bindgen::JsValue) {
     if let Some(handler) = handlers().lock().expect("handlers").get(&id) {
         handler(value);
@@ -95,19 +105,35 @@ where
         "return RexWebHost.rex_web_call_rust_sync_closure({rust_id}, arguments[0]);"
     );
     let callback = js_sys::Function::new_with_args("...arguments", &source);
-    let id = super::interop::retain_js_closure(&callback) as u64;
-    super::Closure::from_id(id)
+    let js_id = super::interop::retain_js_closure(&callback) as u64;
+    super::Closure::from_js_and_rust_sync(js_id, rust_id as u64)
+}
+
+/// Keeps closure argument slots alive across an async platform call (reference-count bump on the host).
+#[cfg(target_arch = "wasm32")]
+pub(crate) struct PlatformClosureGuards(Vec<u32>);
+
+#[cfg(target_arch = "wasm32")]
+impl PlatformClosureGuards {
+    pub(crate) fn retain_from_args(arr: &js_sys::Array, indices: &[u8]) -> crate::Result<Self> {
+        let mut ids = Vec::new();
+        for &index in indices {
+            let value = arr.get(index as u32);
+            let id = super::js_wire::read_i32(&value)? as u32;
+            if id != 0 {
+                super::interop::addref_js_closure(id);
+                ids.push(id);
+            }
+        }
+        Ok(PlatformClosureGuards(ids))
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn platform_closure_guards(
-    module: &str,
-    member: &str,
-    arr: &js_sys::Array,
-) -> crate::Result<Option<super::Closure<(i32,), i32>>> {
-    if module == "WebFixture" && member == "runCallback" {
-        let id = super::js_wire::read_i32(&arr.get(0))? as u64;
-        return Ok(Some(super::Closure::from_id(id)));
+impl Drop for PlatformClosureGuards {
+    fn drop(&mut self) {
+        for id in self.0.drain(..) {
+            super::interop::release_js_closure(id);
+        }
     }
-    Ok(None)
 }

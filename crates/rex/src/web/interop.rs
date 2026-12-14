@@ -29,6 +29,9 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = RexWebHost)]
     fn rex_web_host_release_closure(id: u32);
+
+    #[wasm_bindgen(js_namespace = RexWebHost)]
+    fn rex_web_host_addref_closure(id: u32);
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -103,6 +106,11 @@ pub(crate) fn retain_js_closure(callback: &js_sys::Function) -> u32 {
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn release_js_closure(id: u32) {
     rex_web_host_release_closure(id);
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn addref_js_closure(id: u32) {
+    rex_web_host_addref_closure(id);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -35,6 +35,23 @@ fn web_ts_type(ty: &TypeRef, used: &mut BTreeSet<String>) -> String {
     }
 }
 
+fn closure_temp(index: usize) -> String {
+    format!("__rex_c{index}")
+}
+
+fn wrap_closure_release(setup: &[String], body: &str, temps: &[String]) -> String {
+    if temps.is_empty() {
+        return body.to_string();
+    }
+    let setup = setup.join("\n    ");
+    let finally = temps
+        .iter()
+        .map(|temp| format!("rexWebReleaseClosure({temp});"))
+        .collect::<Vec<_>>()
+        .join("\n    ");
+    format!("{setup}\n    try {{\n      {body}\n    }} finally {{\n      {finally}\n    }}")
+}
+
 fn function_decode_body(invoke: &str, decoded: &str, buffer_params: &[String]) -> String {
     if buffer_params.is_empty() {
         return format!("const __out = {invoke}; return {decoded};");
@@ -42,7 +59,7 @@ fn function_decode_body(invoke: &str, decoded: &str, buffer_params: &[String]) -
     let mut body = format!("const __raw = {invoke} as [unknown, ...Uint8Array[]]; const __out = __raw[0];");
     for (index, name) in buffer_params.iter().enumerate() {
         let slot = index + 1;
-        write!(&mut body, " {name}.set(__raw[{slot}].subarray(0, {name}.length));").unwrap();
+        write!(&mut body, " {name}.set(__raw[{slot}]!.subarray(0, {name}.length));").unwrap();
     }
     write!(&mut body, " return {decoded};").unwrap();
     body
@@ -92,7 +109,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
 
     writeln!(
         body,
-        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure }} from \"@improvelabs/rex/web\";"
+        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure, rexWebReleaseClosure }} from \"@improvelabs/rex/web\";"
     )
     .unwrap();
     writeln!(
@@ -126,11 +143,20 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .iter()
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), web_ts_type(&p.ty, &mut used)))
                     .collect();
-                let encodes = member
-                    .parameters
-                    .iter()
-                    .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
-                    .collect::<Result<Vec<_>, _>>()?;
+                let mut setup = Vec::new();
+                let mut closure_temps = Vec::new();
+                let mut encodes = Vec::new();
+                for (index, p) in member.parameters.iter().enumerate() {
+                    let name = parameter_name(&p.js_name);
+                    if matches!(p.ty, TypeRef::Closure { is_async: false, .. }) {
+                        let temp = closure_temp(index);
+                        setup.push(web_codec::closure_bind(krate, &p.ty, &name, &temp)?);
+                        closure_temps.push(temp.clone());
+                        encodes.push(temp);
+                    } else {
+                        encodes.push(web_codec::encode_type(krate, &p.ty, &name)?);
+                    }
+                }
                 let param_names: Vec<String> = member
                     .parameters
                     .iter()
@@ -141,22 +167,24 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 if member.returns == TypeRef::Unit {
                     let invoke =
                         rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
+                    let inner = format!("{invoke};");
+                    let body_block = wrap_closure_release(&setup, &inner, &closure_temps);
                     writeln!(
                         body,
-                        "  {0}({1}) {{ {invoke}; }},",
+                        "  {0}({1}) {{ {body_block} }},",
                         member.js_name,
                         params.join(", "),
                     )
                     .unwrap();
                 } else {
                     let invoke = rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
-                    let decode_body = function_decode_body(&invoke, &decode, &buffer_params);
+                    let inner = function_decode_body(&invoke, &decode, &buffer_params);
+                    let body_block = wrap_closure_release(&setup, &inner, &closure_temps);
                     writeln!(
                         body,
-                        "  {0}({1}) {{ {2} }},",
+                        "  {0}({1}) {{ {body_block} }},",
                         member.js_name,
                         params.join(", "),
-                        decode_body,
                     )
                     .unwrap();
                 }
@@ -230,11 +258,20 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .iter()
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
                     .collect();
-                let encodes = member
-                    .parameters
-                    .iter()
-                    .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
-                    .collect::<Result<Vec<_>, _>>()?;
+                let mut setup = Vec::new();
+                let mut closure_temps = Vec::new();
+                let mut encodes = Vec::new();
+                for (index, p) in member.parameters.iter().enumerate() {
+                    let name = parameter_name(&p.js_name);
+                    if matches!(p.ty, TypeRef::Closure { is_async: false, .. }) {
+                        let temp = closure_temp(index);
+                        setup.push(web_codec::closure_bind(krate, &p.ty, &name, &temp)?);
+                        closure_temps.push(temp.clone());
+                        encodes.push(temp);
+                    } else {
+                        encodes.push(web_codec::encode_type(krate, &p.ty, &name)?);
+                    }
+                }
                 let param_names: Vec<String> = member
                     .parameters
                     .iter()
@@ -244,12 +281,13 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 let decode = web_codec::decode_type(krate, &member.returns)?;
                 let invoke_call =
                     rex_web_invoke_async_call(&registry, &encode_string(&member.js_name), &invoke_args);
+                let inner = format!("const __out = await {invoke_call}; return {decode};");
+                let body_block = wrap_closure_release(&setup, &inner, &closure_temps);
                 writeln!(
                     body,
-                    "  async {0}({1}) {{ const __out = await {invoke_call}; return {2}; }},",
+                    "  async {0}({1}) {{ {body_block} }},",
                     member.js_name,
                     params.join(", "),
-                    decode,
                 )
                 .unwrap();
             }

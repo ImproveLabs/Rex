@@ -7,7 +7,7 @@ import type { JobsModule } from "./Jobs.gen";
 /** Web runtime for Rust module `Jobs` (wasm). */
 export const Jobs: JobsModule = {
   /** Checks the state of one job. */
-  status(jobId: bigint) { const __out = rexWebInvoke("JobQueue", "status", jobId); return (__out as Status); },
+  status(jobId: bigint) { const __out = rexWebInvoke("JobQueue", "status", jobId); return (__out as RexInputs.Status); },
   /**
    * Queues one job.
    *

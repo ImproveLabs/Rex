@@ -4,7 +4,12 @@ import {
   rexWebDeliverEvent,
   rexWebRustObserver,
 } from "./events.ts";
-import { rexWebCallClosure, rexWebReleaseClosure, rexWebRetainClosure } from "./closures.ts";
+import {
+  rexWebAddRefClosure,
+  rexWebCallClosure,
+  rexWebReleaseClosure,
+  rexWebRetainClosure,
+} from "./closures.ts";
 import type { ObservedHook } from "./events.ts";
 
 export type PlatformMember =
@@ -128,6 +133,9 @@ export const RexWebHost = {
   },
   rex_web_host_release_closure(id: number) {
     rexWebReleaseClosure(id);
+  },
+  rex_web_host_addref_closure(id: number) {
+    rexWebAddRefClosure(id);
   },
   rex_web_call_closure_sync(id: number, args: unknown) {
     const out = rexWebCallClosure(id, args);

@@ -56,22 +56,27 @@ pub fn web_invoke(module: &str, member: &str, args: JsValue) -> Result<JsValue> 
     if crate::web::buffer_module::find_buffer_module(module).is_some() {
         return crate::web::buffer_module::invoke_buffer_module_js(module, member, args);
     }
-    platform_invoke_with_closure_guards(module, member, &args)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn platform_invoke_with_closure_guards(module: &str, member: &str, args: &JsValue) -> Result<JsValue> {
-    let arr = Array::from(args);
-    let _guards = super::closures::platform_closure_guards(module, member, &arr)?;
-    platform_invoke_js(module, member, args)
+    platform_invoke_js(module, member, &args)
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn web_invoke_async(module: &str, member: &str, args: JsValue) -> Result<JsValue> {
+    web_invoke_async_with_closures(module, member, args, &[]).await
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn web_invoke_async_with_closures(
+    module: &str,
+    member: &str,
+    args: JsValue,
+    closure_args: &[u8],
+) -> Result<JsValue> {
     #[cfg(feature = "js")]
     if crate::web::buffer_module::find_buffer_module(module).is_some() {
         return crate::web::buffer_module::invoke_buffer_module_js(module, member, args);
     }
+    let arr = Array::from(&args);
+    let _guards = super::closures::PlatformClosureGuards::retain_from_args(&arr, closure_args)?;
     crate::web::interop::platform_invoke_async_js(module, member, args).await
 }
 
@@ -84,4 +89,10 @@ pub(crate) fn web_invoke_async_inner(module: &str, member: &str, args: JsValue) 
 #[wasm_bindgen]
 pub fn rex_web_call_rust_sync_closure(id: u32, args: JsValue) -> JsValue {
     super::closures::call_rust_sync(id, args)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn rex_web_rust_sync_closure_count() -> usize {
+    super::closures::rust_sync_table_len()
 }

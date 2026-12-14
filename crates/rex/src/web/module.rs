@@ -23,12 +23,20 @@ impl Module {
         Ok(Module { name: name.to_string() })
     }
 
-    pub fn bind(&self, kind: Kind, member: &str, _text: &str, _abi: Option<()>) -> Result<Function> {
+    pub fn bind(
+        &self,
+        kind: Kind,
+        member: &str,
+        _text: &str,
+        _abi: Option<()>,
+        closure_args: &'static [u8],
+    ) -> Result<Function> {
         Ok(Function {
             entry: Entry {
                 module: self.name.clone(),
                 member: member.to_string(),
                 kind,
+                closure_args,
             },
         })
     }
@@ -58,6 +66,7 @@ struct Entry {
     module: String,
     member: String,
     kind: Kind,
+    closure_args: &'static [u8],
 }
 
 impl Entry {
@@ -82,8 +91,9 @@ impl Function {
     pub fn invoke_js_async(&self, args: JsValue) -> super::AsyncCall<JsValue> {
         let module = self.entry.module.clone();
         let member = self.entry.member.clone();
+        let closure_args = self.entry.closure_args;
         super::AsyncCall::spawn(async move {
-            super::interop::platform_invoke_async_js(&module, &member, args).await
+            super::export::web_invoke_async_with_closures(&module, &member, args, closure_args).await
         })
     }
 

@@ -2,7 +2,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { linkCrate } from "./link.ts";
 import { APP_LINK_RLIB } from "./link-mode.ts";
+import {
+  findEnclosingWorkspace,
+  hasRexRegistryConfig,
+  isWorkspaceMember,
+  readRootPatchRex,
+  requiredRexPatchesFromLinkManifest,
+  workspaceMemberPath,
+} from "./workspace.ts";
 import semver from "semver";
 import { codegenTargetDir, findCodegen } from "./codegen.ts";
 import { readJson } from "./config.ts";
@@ -89,6 +98,7 @@ export function verify(resolution: Resolution): Problem[] {
     } else {
       problems.push({ where: at(owner.dir), message: "owner crate has no src/lib.rs" });
     }
+    problems.push(...verifyEnclosingWorkspace(resolution));
   }
 
   for (const extra of resolution.androidExtraLibraries) {
@@ -135,4 +145,54 @@ function hasCargoConfig(dir: string): boolean {
     if (existsSync(join(current, ".cargo", "config.toml"))) return true;
     if (dirname(current) === current) return false;
   }
+}
+
+function verifyEnclosingWorkspace(resolution: Resolution): Problem[] {
+  const owner = resolution.ownerCrate;
+  if (!owner) return [];
+  const workspace = findEnclosingWorkspace(owner);
+  if (!workspace) return [];
+
+  const problems: Problem[] = [];
+  const at = (path: string) => relative(resolution.projectRoot, path) || ".";
+  const linkDir = resolve(resolution.projectRoot, resolution.config.link.dir);
+  const linkManifest = join(linkDir, "Cargo.toml");
+
+  if (!isWorkspaceMember(workspace, linkManifest)) {
+    const member = workspaceMemberPath(workspace, resolution.projectRoot, resolution.config.link.dir);
+    problems.push({
+      where: at(workspace.rootManifest),
+      message: `add "${member}" to [workspace] members (required when link.owner is in this workspace; rex explain REX0502)`,
+    });
+  }
+
+  const link = linkCrate(resolution);
+  const linkToml = link.files["Cargo.toml"];
+  if (linkToml) {
+    const need = requiredRexPatchesFromLinkManifest(linkToml, linkDir, workspace.rootDir);
+    const have = readRootPatchRex(workspace.rootManifest);
+    const missing = Object.keys(need)
+      .filter((name) => {
+        const expected = need[name]!;
+        const actual = have[name]?.path?.replaceAll("\\", "/");
+        return actual !== expected;
+      })
+      .sort();
+    if (missing.length > 0) {
+      const lines = missing.map((name) => `${name} = { path = "${need[name]}" }`).join("\n");
+      problems.push({
+        where: at(workspace.rootManifest),
+        message: `add [patch.rex] entries:\n${lines}\n(rex explain REX0502)`,
+      });
+    }
+  }
+
+  if (!hasRexRegistryConfig(workspace.rootDir)) {
+    problems.push({
+      where: at(join(workspace.rootDir, ".cargo", "config.toml")),
+      message: `add a .cargo/config.toml at the workspace root with the rex registry (run rex autolinking link and copy from ${at(linkDir)}/.cargo/config.toml, or rex explain REX0502)`,
+    });
+  }
+
+  return problems;
 }

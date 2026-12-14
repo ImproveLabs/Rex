@@ -10,6 +10,7 @@
     "directory": "hosts/node"
   },
   "type": "module",
+  "workspaces": ["__tests__/web-fixture"],
   "imports": {
     "@improvelabs/rex/web": "./src/web/index.ts"
   },

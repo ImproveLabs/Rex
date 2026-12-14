@@ -166,7 +166,9 @@ asset's location decides where the file goes. Declare the specifier's type for T
 ```sh
 bun install
 bun scripts/fixtures.ts                 # builds the test libraries and copies their manifests into __tests__/fixtures/
-bun run test                            # Bun and Node
+(cd __tests__/web-fixture && bun install && bun ../../bin/rex.ts rust build --platform web)
+bun test                                # Bun host cases, web wasm round-trips, and headless Camoufox (50 tests)
+bun run test                            # narrower subset plus Node's test runner
 bun bench/_rex-bench.ts --build --runs 3 # the Node half against a NodeSwift add-on with the same Swift bodies
 ```
 

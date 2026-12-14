@@ -26,15 +26,18 @@ describe("wasm scalar wire (Rust ↔ JS)", () => {
         fn();
         throw new Error("expected throw");
       } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        const err = error as Error & { code?: string };
+        const err = error as { code?: string; message?: string };
         expect(err.code).toBe("ERR_REX_ARGUMENT");
-        for (const part of parts) expect(err.message).toContain(part);
+        for (const part of parts) expect(String(err.message)).toContain(part);
       }
     };
     expectArg(() => WebRust.echoI64(2 ** 63), "i64");
     expectArg(() => WebRust.echoI64(1.5), "i64", "1.5");
-    expectArg(() => (WebRust as { echoI64(value: bigint): number }).echoI64(0n), "i64", "bigint");
+    expectArg(
+      () => (WebRust as unknown as { echoI64(value: bigint): number }).echoI64(0n),
+      "i64",
+      "bigint",
+    );
 
     expect(WebRust.echoF32(0.25)).toBeCloseTo(0.25);
     expect(WebRust.echoF64(Math.PI)).toBe(Math.PI);

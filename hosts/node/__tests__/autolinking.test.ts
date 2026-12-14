@@ -23,9 +23,12 @@ import {
   verify,
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
+import { appOwnedBuildRoot } from "../src/autolinking/rust-build.ts";
+import { findEnclosingWorkspace } from "../src/autolinking/workspace.ts";
 
 const FIXTURE_APP = resolve(import.meta.dirname, "autolinking/app");
 const FIXTURE_APP_OWNED = resolve(import.meta.dirname, "autolinking/app-owned");
+const FIXTURE_APP_OWNED_WS = resolve(import.meta.dirname, "autolinking/app-owned-ws");
 const REX_CLI = resolve(import.meta.dirname, "../bin/rex.ts");
 
 const temps: string[] = [];
@@ -304,6 +307,8 @@ describe("verify", () => {
     expect(verify(resolveModules(FIXTURE_APP))).toEqual([]);
     writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED)), FIXTURE_APP_OWNED);
     expect(verify(resolveModules(FIXTURE_APP_OWNED))).toEqual([]);
+    writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED_WS)), FIXTURE_APP_OWNED_WS);
+    expect(verify(resolveModules(FIXTURE_APP_OWNED_WS))).toEqual([]);
 
     const app = makeTemp();
     writeJson(join(app, "package.json"), {
@@ -349,6 +354,27 @@ describe("new", () => {
   });
 });
 
+describe("workspace owner", () => {
+  test("detects an enclosing workspace and builds from its root", () => {
+    writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED_WS)), FIXTURE_APP_OWNED_WS);
+    const resolution = resolveModules(FIXTURE_APP_OWNED_WS);
+    const owner = resolution.ownerCrate!;
+    const enclosing = findEnclosingWorkspace(owner);
+    expect(enclosing?.rootDir).toBe(FIXTURE_APP_OWNED_WS);
+    const root = appOwnedBuildRoot(resolution, linkCrate(resolution));
+    expect(root.dir).toBe(FIXTURE_APP_OWNED_WS);
+    expect(root.workspacePackage).toBe("rex-fixture-owned-ws");
+  });
+
+  test("standalone app-owned owner still uses the synthetic workspace", () => {
+    writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED)), FIXTURE_APP_OWNED);
+    const resolution = resolveModules(FIXTURE_APP_OWNED);
+    expect(findEnclosingWorkspace(resolution.ownerCrate!)).toBeUndefined();
+    const root = appOwnedBuildRoot(resolution, linkCrate(resolution));
+    expect(root.dir).toBe(join(FIXTURE_APP_OWNED, ".rex"));
+  });
+});
+
 describe("rust-build helpers", () => {
   test("androidEnv sets NDK toolchain and 16 KB page flag", () => {
     const ndk = makeTemp("fake-ndk-");
@@ -390,6 +416,7 @@ describe("CLI", () => {
 
   test("rex explain includes autolinking codes", () => {
     expect(explainAutolinking("REX0501")).toContain("before rex_autolink::start()");
+    expect(explainAutolinking("REX0502")).toContain("Cargo workspace");
     const out = spawnSync("bun", [REX_CLI, "explain", "REX0503"], { encoding: "utf8" });
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("Android-only");

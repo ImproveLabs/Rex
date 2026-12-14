@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/shared", "crates/rex-fixture-owned-ws", ".rex/link"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+rex-fixture-shared = { path = "crates/shared" }
+
+[patch.rex]
+rex = { path = "../../../../../crates/rex" }
+rex-macros = { path = "../../../../../crates/rex-macros" }
+rex-buffer = { path = "../../../../../crates/rex-buffer" }
+rex-decl = { path = "../../../../../crates/rex-decl" }
+rex-codegen = { path = "../../../../../crates/rex-codegen" }

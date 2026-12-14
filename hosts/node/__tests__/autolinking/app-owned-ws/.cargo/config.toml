@@ -1,0 +1,10 @@
+# Fixture workspace: rex registry (same layout as rex autolinking link writes under .rex/link).
+[registries.rex]
+index = "sparse+https://rex.invalid/"
+
+[source.rex]
+registry = "sparse+https://rex.invalid/"
+replace-with = "rex-none"
+
+[source.rex-none]
+directory = ".cargo"

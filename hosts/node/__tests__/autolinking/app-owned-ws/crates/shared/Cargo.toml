@@ -1,0 +1,9 @@
+[package]
+name = "rex-fixture-shared"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "rex_fixture_shared"
+path = "src/lib.rs"

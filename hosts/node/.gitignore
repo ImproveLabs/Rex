@@ -13,6 +13,17 @@ bench/results/quick.md
 /dist/
 __tests__/autolinking/app-owned/.rex/
 __tests__/autolinking/app-owned/node_modules/
+__tests__/autolinking/app-owned/android/.gradle/
+__tests__/autolinking/app-owned/android/build/
+__tests__/autolinking/app-owned/android/app/build/
+__tests__/autolinking/app-owned/ios/Pods/
+__tests__/autolinking/app-owned-ws/.rex/
+__tests__/autolinking/app-owned-ws/node_modules/
+__tests__/autolinking/app-owned-ws/target/
+__tests__/autolinking/app-owned-ws/android/.gradle/
+__tests__/autolinking/app-owned-ws/android/build/
+__tests__/autolinking/app-owned-ws/android/app/build/
+__tests__/autolinking/app-owned-ws/ios/Pods/
 __tests__/autolinking/app/.rex/
 __tests__/autolinking/app/node_modules/
 __tests__/autolinking/app/modules/*/crates/*/target/
@@ -37,3 +48,4 @@ apple/bin/
 /apple/rex-jsi/
 /apple/RexExpoJSI/
 /crates/
+__tests__/autolinking/app-owned-ws/ios/Podfile.lock

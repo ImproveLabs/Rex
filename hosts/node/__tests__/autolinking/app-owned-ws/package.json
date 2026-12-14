@@ -1,0 +1,16 @@
+{
+  "name": "rex-autolinking-fixture-owned-ws",
+  "version": "0.0.0",
+  "private": true,
+  "description": "App-owned native library inside the app's Cargo workspace",
+  "dependencies": {
+    "@improvelabs/rex": "*"
+  },
+  "rex": {
+    "link": {
+      "owner": "crates/rex-fixture-owned-ws",
+      "dir": ".rex/link",
+      "autoStart": true
+    }
+  }
+}

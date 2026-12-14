@@ -1,0 +1,22 @@
+pluginManagement {
+  repositories {
+    google()
+    mavenCentral()
+    gradlePluginPortal()
+  }
+  includeBuild("../node_modules/@improvelabs/rex/android/autolinking")
+}
+
+plugins {
+  id("dev.improve.rex.autolinking")
+}
+
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
+  }
+}
+
+rootProject.name = "RexFixtureApp"
+include(":app")

@@ -21,6 +21,12 @@ export interface GenerateOptions {
   runtime?: string;
   /** For the header: what the file was generated from. */
   source?: string;
+  /**
+   * Export each module's uniquely named methods as named bindings, initialized when the file evaluates, which opens
+   * the library then. Default `true`. With `false` the file exports only the `loadX()` accessors, so the library opens
+   * on the first call, and importing the file has no effect.
+   */
+  namedExports?: boolean;
 }
 
 type Direction = "out" | "in";
@@ -225,7 +231,7 @@ export function generate(options: GenerateOptions): string {
     line(`  return loadLibrary().module<${module.name}Module>(${JSON.stringify(module.javascriptName)});`);
     line("}");
     const names = [...owners].filter(([, owner]) => owner === module.name).map(([name]) => name);
-    if (names.length) {
+    if (names.length && options.namedExports !== false) {
       line();
       line("export const {");
       for (const name of names) line(`  ${name},`);

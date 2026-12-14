@@ -93,6 +93,26 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     }
   },
 
+  "without named exports, importing the loader opens nothing until the first call": async () => {
+    const directory = mkdtempSync(join(tmpdir(), "rex-typegen-lazy-"));
+    try {
+      const source = generate({
+        manifest: manifest("RexNodeFixture"),
+        library: { path: join(directory, "missing.dylib"), base: "module" },
+        runtime: pathToFileURL(join(root, "src/index.ts")).href,
+        namedExports: false,
+      });
+      assert.doesNotMatch(source, /^export const \{/m);
+      assert.match(source, /^export function loadEverything\(\)/m);
+      writeFileSync(join(directory, "loader.gen.ts"), source);
+      const loader = await import(pathToFileURL(join(directory, "loader.gen.ts")).href);
+      assert.equal(loader.add, undefined);
+      assert.throws(() => loader.loadEverything(), (error: { code?: string }) => error.code === "ERR_REX_LIBRARY_NOT_FOUND");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+
   "the generated types typecheck, and wrong calls do not": () => {
     const tsc = spawnSync(join(root, "node_modules/.bin/tsc"), ["-p", root], { encoding: "utf8" });
     assert.equal(tsc.status, 0, tsc.stdout + tsc.stderr);

@@ -7,6 +7,8 @@ export interface RexNodeTypesOptions {
   out: string;
   library: Location;
   runtime: string;
+  /** Export the modules' methods as named bindings (default true); see GenerateOptions. */
+  namedExports?: boolean;
 }
 
 export async function rexNodeTypes(options: RexNodeTypesOptions): Promise<void> {

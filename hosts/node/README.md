@@ -151,7 +151,9 @@ writes:
 - direct named exports of the module's functions, initialized when the generated file evaluates.
 
 Use `import defer * as clipboard from "./clipboard.gen.ts"` to defer initialization until a call
-such as `clipboard.pick(100)` in a runtime or bundler that supports deferred imports. Use `loadX()`
+such as `clipboard.pick(100)` in a runtime or bundler that supports deferred imports. Where deferred imports aren't
+available, `--no-named-exports` (`namedExports: false` from `@improvelabs/rex/typegen`) leaves the named exports out,
+so importing the file opens nothing and the library opens on the first `loadX()` call. Use `loadX()`
 for properties, listeners, methods shared by multiple modules, and names reserved by the loader or
 JavaScript (including `then`).
 

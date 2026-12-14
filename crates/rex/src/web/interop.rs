@@ -24,16 +24,17 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = RexWebHost)]
     fn rex_web_call_closure_async(id: u32, args: &[u8]) -> js_sys::Promise;
+
+    #[wasm_bindgen(js_namespace = RexWebHost)]
+    fn rex_web_host_retain_closure(callback: &js_sys::Function) -> u32;
+
+    #[wasm_bindgen(js_namespace = RexWebHost)]
+    fn rex_web_host_release_closure(id: u32);
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn platform_invoke(module: &str, member: &str, args: &[u8]) -> crate::Result<Vec<u8>> {
-    rex_web_platform_invoke(module, member, args).map_err(|error| {
-        crate::Error::new(
-            "ERR_REX_WEB_PLATFORM",
-            format!("web platform call {module}.{member} failed: {error:?}"),
-        )
-    })
+    rex_web_platform_invoke(module, member, args).map_err(super::js_error::error_from_js)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -51,9 +52,7 @@ pub(crate) fn call_js_closure_sync(id: u64, args: &[u8]) -> crate::Result<Vec<u8
     if id > u32::MAX as u64 {
         return Err(crate::Error::new("ERR_REX_ARGUMENT", "closure id out of range for web"));
     }
-    rex_web_call_closure_sync(id as u32, args).map_err(|error| {
-        crate::Error::new("ERR_REX_WEB_CLOSURE", format!("web closure {id} failed: {error:?}"))
-    })
+    rex_web_call_closure_sync(id as u32, args).map_err(super::js_error::error_from_js)
 }
 
 pub(crate) async fn call_js_closure_async(id: u64, args: &[u8]) -> crate::Result<Vec<u8>> {
@@ -63,7 +62,7 @@ pub(crate) async fn call_js_closure_async(id: u64, args: &[u8]) -> crate::Result
     use wasm_bindgen_futures::JsFuture;
     let value = JsFuture::from(rex_web_call_closure_async(id as u32, args))
         .await
-        .map_err(|error| crate::Error::new("ERR_REX_WEB_CLOSURE", format!("web closure {id} failed: {error:?}")))?;
+        .map_err(super::js_error::error_from_js)?;
     Ok(js_sys::Uint8Array::from(value).to_vec())
 }
 
@@ -72,10 +71,18 @@ pub(crate) async fn platform_invoke_async(module: &str, member: &str, args: &[u8
     use wasm_bindgen_futures::JsFuture;
     let value = JsFuture::from(rex_web_platform_invoke_async(module, member, args))
         .await
-        .map_err(|error| {
-            crate::Error::new("ERR_REX_WEB_PLATFORM", format!("async platform call {module}.{member} failed: {error:?}"))
-        })?;
+        .map_err(super::js_error::error_from_js)?;
     Ok(js_sys::Uint8Array::from(value).to_vec())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn retain_js_closure(callback: &js_sys::Function) -> u32 {
+    rex_web_host_retain_closure(callback)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn release_js_closure(id: u32) {
+    rex_web_host_release_closure(id);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -1,5 +1,8 @@
-import { Reader, Writer } from "../../src/web/index.ts";
-export const WebFixturePlatform: Record<string, Record<string, (args: Uint8Array) => Uint8Array>> = {
+import { Reader, Writer, rexWebCallClosureSync, rexWebReleaseClosure } from "../../src/web/index.ts";
+
+let caption = "";
+
+export const WebFixturePlatform: Record<string, Record<string, (args: Uint8Array) => Uint8Array | Promise<Uint8Array>>> = {
   WebFixture: {
     add(args) {
       const r = new Reader(args);
@@ -50,5 +53,72 @@ export const WebFixturePlatform: Record<string, Record<string, (args: Uint8Array
       w.writeString("web-fixture");
       return w.toUint8Array();
     },
+    runCallback(args) {
+      const r = new Reader(args);
+      const id = r.readI32();
+      try {
+        const out = rexWebCallClosureSync(id, encodeScalars(2));
+        const w = new Writer();
+        w.writeI32(new Reader(out).readI32());
+        return w.toUint8Array();
+      } finally {
+        rexWebReleaseClosure(id);
+      }
+    },
+    touchBuffer(args) {
+      const r = new Reader(args);
+      const data = r.readBytes();
+      const copy = data.slice();
+      if (copy.length > 0) copy[0] = 9;
+      const w = new Writer();
+      w.writeI32(copy.length > 0 ? copy[0] : 0);
+      w.writeBytes(copy);
+      return w.toUint8Array();
+    },
+    caption(args) {
+      const r = new Reader(args);
+      if (args.byteLength === 0) {
+        const w = new Writer();
+        w.writeString(caption);
+        return w.toUint8Array();
+      }
+      caption = r.readString();
+      return new Uint8Array(0);
+    },
+    echoDelayed(args) {
+      const snapshot = args.slice();
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          const r = new Reader(snapshot);
+          const text = r.readString();
+          const w = new Writer();
+          w.writeString(text);
+          resolve(w.toUint8Array());
+        }, 8);
+      });
+    },
+    delayed(args) {
+      const r = new Reader(args);
+      const ms = r.readI32();
+      if (ms === -1) {
+        return Promise.reject(
+          Object.assign(new Error("delayed rejected"), { code: "ERR_REX_WEB_ASYNC" }),
+        );
+      }
+      return new Promise((resolve) => {
+        const delay = Math.min(Math.max(ms, 0), 30);
+        setTimeout(() => {
+          const w = new Writer();
+          w.writeI32(ms);
+          resolve(w.toUint8Array());
+        }, delay);
+      });
+    },
   },
 };
+
+function encodeScalars(value: number) {
+  const w = new Writer();
+  w.writeI32(value);
+  return w.toUint8Array();
+}

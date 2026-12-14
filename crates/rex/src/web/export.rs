@@ -13,8 +13,7 @@ pub fn rex_web_invoke(
     member: &str,
     args: &[u8],
 ) -> std::result::Result<Vec<u8>, JsValue> {
-    web_invoke(module, member, args)
-        .map_err(|error| JsValue::from_str(&format!("{}: {}", error.code, error.message)))
+    web_invoke(module, member, args).map_err(super::js_error::error_to_js)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -26,7 +25,7 @@ pub fn rex_web_invoke_async(module: &str, member: &str, args: &[u8]) -> js_sys::
     wasm_bindgen_futures::future_to_promise(async move {
         match web_invoke_async(&module, &member, &args).await {
             Ok(bytes) => Ok(js_sys::Uint8Array::from(bytes.as_slice()).into()),
-            Err(error) => Err(JsValue::from_str(&format!("{}: {}", error.code, error.message))),
+            Err(error) => Err(super::js_error::error_to_js(error)),
         }
     })
 }
@@ -34,8 +33,19 @@ pub fn rex_web_invoke_async(module: &str, member: &str, args: &[u8]) -> js_sys::
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn rex_web_retain_closure(callback: &js_sys::Function) -> u32 {
-    let id = crate::web::closures::retain_js_function(callback);
-    id.min(u32::MAX as u64) as u32
+    super::interop::retain_js_closure(callback)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn rex_web_release_closure(id: u32) {
+    super::interop::release_js_closure(id);
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn rex_web_deliver_rust_event(module: &str, event: &str, payload: &[u8]) {
+    super::events::deliver_rust_event_bytes(module, event, payload);
 }
 
 pub fn web_invoke(module: &str, member: &str, args: &[u8]) -> Result<Vec<u8>> {

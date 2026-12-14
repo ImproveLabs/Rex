@@ -148,6 +148,15 @@ impl<A, R> Closure<A, R> {
     }
 }
 
+impl<A, R> Drop for Closure<A, R> {
+    fn drop(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        if self.id != 0 && self.id <= u32::MAX as u64 {
+            super::interop::release_js_closure(self.id as u32);
+        }
+    }
+}
+
 impl<A: Args + crate::closure::EncodeArgs, R: Decode + 'static> Closure<A, R> {
     pub fn new<F: Callable<A, R>>(function: F) -> Self {
         let _ = function;
@@ -173,14 +182,15 @@ impl<A: Args + crate::closure::EncodeArgs, R: Decode + 'static> Closure<A, R> {
 
 impl<A, R> Encode for Closure<A, R> {
     fn encode(&self, writer: &mut Writer) {
-        self.id.encode(writer);
+        let id = i32::try_from(self.id).unwrap_or(i32::MAX);
+        id.encode(writer);
     }
 }
 
 impl<A, R> Decode for Closure<A, R> {
     fn decode(reader: &mut Reader<'_>) -> Result<Self> {
         Ok(Closure {
-            id: u64::decode(reader)?,
+            id: i32::decode(reader)? as u64,
             _types: PhantomData,
         })
     }

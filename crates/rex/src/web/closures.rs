@@ -32,14 +32,3 @@ pub(crate) fn dispatch_listener(id: u64, bytes: &[u8]) {
         handler(bytes);
     }
 }
-
-/// Registers a JavaScript function and returns a handle for the wire codec.
-#[cfg(target_arch = "wasm32")]
-pub fn retain_js_function(callback: &js_sys::Function) -> u64 {
-    let function = callback.clone();
-    register_listener(Box::new(move |bytes| {
-        let array = js_sys::Uint8Array::new_with_length(bytes.len() as u32);
-        array.copy_from(bytes);
-        let _ = function.call1(&wasm_bindgen::JsValue::NULL, &array.into());
-    }))
-}

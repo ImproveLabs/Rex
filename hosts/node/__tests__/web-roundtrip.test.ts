@@ -21,5 +21,9 @@ describe("rex web wasm", () => {
     expect(WebFixture.label).toBe("web-fixture");
     expect(WebRust.combine(40, 2)).toBe(42);
     expect(WebRust.greet("wasm")).toBe("hello, wasm");
+    expect(WebRust.translate({ x: 1, y: 2 }, 3, 4)).toEqual({ x: 4, y: 6 });
+    expect(WebRust.axisName("horizontal")).toBe("horizontal");
+    expect(WebRust.applyStep(10, { type: "by", delta: 5 })).toBe(15);
+    expect(WebRust.applyStep(7, { type: "idle" })).toBe(7);
   });
 });

@@ -1,12 +1,19 @@
 //! Closure and callback handles shared between JavaScript and wasm.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
-type BoxHandler = Box<dyn Fn(&[u8]) + Send + Sync>;
+type BoxHandler = Box<dyn Fn(&wasm_bindgen::JsValue) + Send + Sync>;
 
 fn handlers() -> &'static Mutex<HashMap<u64, BoxHandler>> {
     static STORE: OnceLock<Mutex<HashMap<u64, BoxHandler>>> = OnceLock::new();
+    STORE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+type RustSyncHandler = Arc<dyn Fn(wasm_bindgen::JsValue) -> wasm_bindgen::JsValue + Send + Sync>;
+
+fn rust_sync_handlers() -> &'static Mutex<HashMap<u64, RustSyncHandler>> {
+    static STORE: OnceLock<Mutex<HashMap<u64, RustSyncHandler>>> = OnceLock::new();
     STORE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -27,8 +34,80 @@ pub fn unregister_listener(id: u64) {
     handlers().lock().expect("handlers").remove(&id);
 }
 
-pub(crate) fn dispatch_listener(id: u64, bytes: &[u8]) {
+pub(crate) fn dispatch_listener(id: u64, value: &wasm_bindgen::JsValue) {
     if let Some(handler) = handlers().lock().expect("handlers").get(&id) {
-        handler(bytes);
+        handler(value);
     }
+}
+
+fn register_rust_sync(handler: RustSyncHandler) -> u32 {
+    let id = next_id();
+    rust_sync_handlers()
+        .lock()
+        .expect("rust sync")
+        .insert(id, handler);
+    u32::try_from(id).unwrap_or(u32::MAX)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn call_rust_sync(id: u32, args: wasm_bindgen::JsValue) -> wasm_bindgen::JsValue {
+    let id = id as u64;
+    let handler = {
+        let store = rust_sync_handlers().lock().expect("rust sync");
+        store.get(&id).cloned()
+    };
+    let Some(handler) = handler else {
+        return super::js_error::error_to_js(crate::Error::new(
+            "ERR_REX_CLOSURE_DROPPED",
+            "the Rust closure was dropped",
+        ));
+    };
+    handler(args)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn rust_closure_new<A, R, F>(function: F) -> super::Closure<A, R>
+where
+    A: crate::closure::EncodeArgsJs + crate::closure::DecodeArgsJs,
+    R: super::JsArg + 'static,
+    F: crate::closure::Callable<A, R> + Send + Sync + 'static,
+{
+    use crate::closure::{Callable, DecodeArgsJs};
+    use wasm_bindgen::JsCast;
+    let body = Arc::new(Mutex::new(function));
+    let rust_id = {
+        let body = body.clone();
+        register_rust_sync(Arc::new(move |packed| {
+            let array = if packed.is_instance_of::<js_sys::Array>() {
+                js_sys::Array::from(&packed)
+            } else {
+                let array = js_sys::Array::new();
+                array.push(&packed);
+                array
+            };
+            match A::pull_js(&array) {
+                Ok(arguments) => R::into_js(body.lock().expect("rust closure").call_with(arguments)),
+                Err(error) => super::js_error::error_to_js(error),
+            }
+        }))
+    };
+    let source = format!(
+        "return RexWebHost.rex_web_call_rust_sync_closure({rust_id}, arguments[0]);"
+    );
+    let callback = js_sys::Function::new_with_args("...arguments", &source);
+    let id = super::interop::retain_js_closure(&callback) as u64;
+    super::Closure::from_id(id)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn platform_closure_guards(
+    module: &str,
+    member: &str,
+    arr: &js_sys::Array,
+) -> crate::Result<Option<super::Closure<(i32,), i32>>> {
+    if module == "WebFixture" && member == "runCallback" {
+        let id = super::js_wire::read_i32(&arr.get(0))? as u64;
+        return Ok(Some(super::Closure::from_id(id)));
+    }
+    Ok(None)
 }

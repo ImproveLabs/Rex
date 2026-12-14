@@ -411,56 +411,54 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     }
 }
 
-fn web_encode_parameters(member: &Member) -> TokenStream {
-    let statements = member.parameters.iter().map(|p| {
+fn web_js_arguments(member: &Member) -> TokenStream {
+    let pushes = member.parameters.iter().map(|p| {
         let name = ident(&p.name);
-        quote! { rex::Encode::encode(&#name, &mut arguments); }
+        quote! { arr.push(&::rex::web::js_wire::into_js_arg(&#name)); }
     });
     quote! {
-        #[allow(unused_mut)]
-        let mut arguments = rex::Writer::new();
-        #(#statements)*
+        {
+            let arr = ::js_sys::Array::new();
+            #(#pushes)*
+            arr.into()
+        }
     }
 }
 
 fn web_call(member: &Member, prefix: &str) -> TokenStream {
     let field = field(member, prefix);
-    let encode = web_encode_parameters(member);
+    let args = web_js_arguments(member);
     let result = result(member);
     if member.is_async {
         if member.returns == TypeRef::Unit {
             return quote! {
-                #encode
+                let js_args = #args;
                 let call = self.inner.#field.clone();
-                let args = arguments.bytes().to_vec();
                 return rex::AsyncCall::spawn(async move {
-                    call.invoke_buffer_async(&args).await?;
+                    call.invoke_js_async(js_args).await?;
                     Ok(())
                 });
             };
         }
         return quote! {
-            #encode
+            let js_args = #args;
             let call = self.inner.#field.clone();
-            let args = arguments.bytes().to_vec();
             return rex::AsyncCall::spawn(async move {
-                let bytes = call.invoke_buffer_async(&args).await?;
-                let mut reader = rex::Reader::new(&bytes);
-                <#result as rex::Decode>::decode(&mut reader)
+                let value = call.invoke_js_async(js_args).await?;
+                <#result as ::rex::web::JsArg>::from_js(&value)
             });
         };
     }
     if member.returns == TypeRef::Unit {
         quote! {
-            #encode
-            return self.inner.#field.invoke_buffer(arguments.bytes()).map(|_| ());
+            let js_args = #args;
+            return self.inner.#field.invoke_js(js_args).map(|_| ());
         }
     } else {
         quote! {
-            #encode
-            let bytes = self.inner.#field.invoke_buffer(arguments.bytes())?;
-            let mut reader = rex::Reader::new(&bytes);
-            <#result as rex::Decode>::decode(&mut reader)
+            let js_args = #args;
+            let value = self.inner.#field.invoke_js(js_args)?;
+            <#result as ::rex::web::JsArg>::from_js(&value)
         }
     }
 }
@@ -471,14 +469,10 @@ fn web_getter(member: &Member) -> TokenStream {
 
 fn web_setter(member: &Member) -> TokenStream {
     let field = field(member, "set");
-    let encode = quote! {
-        #[allow(unused_mut)]
-        let mut arguments = rex::Writer::new();
-        rex::Encode::encode(&value, &mut arguments);
-    };
     quote! {
-        #encode
-        return self.inner.#field.invoke_buffer(arguments.bytes()).map(|_| ());
+        let arr = ::js_sys::Array::new();
+        arr.push(&::rex::web::js_wire::into_js_arg(&value));
+        return self.inner.#field.invoke_js(arr.into()).map(|_| ());
     }
 }
 

@@ -1,5 +1,4 @@
 import { rexWebReady, RexWebHost } from "../../src/web/index.ts";
-import { Writer } from "../../src/web/codec.ts";
 import { WebFixture } from "./stubs/typescript/WebFixture.gen.web.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";
 import { WEB_FIXTURE_VERSION } from "./stubs/typescript/constants.gen.ts";
@@ -31,15 +30,11 @@ try {
 
   const events: number[] = [];
   const sub = WebFixture.addListener("tick", (n) => events.push(n));
-  const hostTick = new Writer();
-  hostTick.writeI32(4);
-  RexWebHost.rex_web_deliver_event("WebFixture", "tick", hostTick.toUint8Array());
+  RexWebHost.rex_web_deliver_event("WebFixture", "tick", 4);
   WebRust.emitFixtureTick(9);
   if (events.join() !== "4,9") fail(`events got ${events.join()}`);
   sub.remove();
-  const afterRemove = new Writer();
-  afterRemove.writeI32(1);
-  RexWebHost.rex_web_deliver_event("WebFixture", "tick", afterRemove.toUint8Array());
+  RexWebHost.rex_web_deliver_event("WebFixture", "tick", 1);
   if (events.join() !== "4,9") fail("listener remove");
 
   if (WebRust.combine(10, 1) !== 11) fail("webrust combine");

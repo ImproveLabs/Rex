@@ -1,124 +1,63 @@
-import { Reader, Writer, rexWebCallClosureSync, rexWebReleaseClosure } from "../../src/web/index.ts";
+import { rexWebCallClosure } from "../../src/web/index.ts";
 
 let caption = "";
 
-export const WebFixturePlatform: Record<string, Record<string, (args: Uint8Array) => Uint8Array | Promise<Uint8Array>>> = {
+export const WebFixturePlatform: Record<
+  string,
+  Record<string, (...args: unknown[]) => unknown | Promise<unknown>>
+> = {
   WebFixture: {
-    add(args) {
-      const r = new Reader(args);
-      const a = r.readI32();
-      const b = r.readI32();
-      const w = new Writer();
-      w.writeI32(a + b);
-      return w.toUint8Array();
+    add(a: unknown, b: unknown) {
+      return (a as number) + (b as number);
     },
-    echo(args) {
-      const r = new Reader(args);
-      const text = r.readString();
-      const w = new Writer();
-      w.writeString(text);
-      return w.toUint8Array();
+    echo(text: unknown) {
+      return text;
     },
-    reversed(args) {
-      const r = new Reader(args);
-      const data = r.readBytes();
-      const w = new Writer();
-      w.writeBytes(data.slice().reverse());
-      return w.toUint8Array();
+    reversed(data: unknown) {
+      const bytes = data as Uint8Array;
+      return bytes.slice().reverse();
     },
-    maybe(args) {
-      const r = new Reader(args);
-      const value = r.readOptional(() => r.readI32());
-      const w = new Writer();
-      w.writeOptional(value, (v) => w.writeI32(v));
-      return w.toUint8Array();
+    maybe(value: unknown) {
+      return value ?? null;
     },
-    sorted(args) {
-      const r = new Reader(args);
-      const values = r.readList(() => r.readI32());
-      values.sort((a, b) => a - b);
-      const w = new Writer();
-      w.writeList(values, (v) => w.writeI32(v));
-      return w.toUint8Array();
+    sorted(values: unknown) {
+      return [...(values as number[])].sort((a, b) => a - b);
     },
-    flip(args) {
-      const r = new Reader(args);
-      const value = r.readBool();
-      const w = new Writer();
-      w.writeBool(!value);
-      return w.toUint8Array();
+    flip(value: unknown) {
+      return !(value as boolean);
     },
     label() {
-      const w = new Writer();
-      w.writeString("web-fixture");
-      return w.toUint8Array();
+      return "web-fixture";
     },
-    runCallback(args) {
-      const r = new Reader(args);
-      const id = r.readI32();
-      try {
-        const out = rexWebCallClosureSync(id, encodeScalars(2));
-        const w = new Writer();
-        w.writeI32(new Reader(out).readI32());
-        return w.toUint8Array();
-      } finally {
-        rexWebReleaseClosure(id);
-      }
+    runCallback(id: unknown) {
+      return rexWebCallClosure(id as number, [2]) as number;
     },
-    touchBuffer(args) {
-      const r = new Reader(args);
-      const data = r.readBytes();
-      const copy = data.slice();
+    touchBuffer(buffer: unknown) {
+      const copy = (buffer as Uint8Array).slice();
       if (copy.length > 0) copy[0] = 9;
-      const w = new Writer();
-      w.writeI32(copy.length > 0 ? copy[0] : 0);
-      w.writeBytes(copy);
-      return w.toUint8Array();
+      return [copy.length > 0 ? copy[0] : 0, copy];
     },
-    caption(args) {
-      const r = new Reader(args);
-      if (args.byteLength === 0) {
-        const w = new Writer();
-        w.writeString(caption);
-        return w.toUint8Array();
-      }
-      caption = r.readString();
-      return new Uint8Array(0);
+    caption(value?: unknown) {
+      if (value === undefined) return caption;
+      caption = value as string;
+      return undefined;
     },
-    echoDelayed(args) {
-      const snapshot = args.slice();
+    echoDelayed(text: unknown) {
       return new Promise((resolve) => {
-        setTimeout(() => {
-          const r = new Reader(snapshot);
-          const text = r.readString();
-          const w = new Writer();
-          w.writeString(text);
-          resolve(w.toUint8Array());
-        }, 8);
+        setTimeout(() => resolve(text), 8);
       });
     },
-    delayed(args) {
-      const r = new Reader(args);
-      const ms = r.readI32();
-      if (ms === -1) {
+    delayed(ms: unknown) {
+      const delayMs = ms as number;
+      if (delayMs === -1) {
         return Promise.reject(
           Object.assign(new Error("delayed rejected"), { code: "ERR_REX_WEB_ASYNC" }),
         );
       }
       return new Promise((resolve) => {
-        const delay = Math.min(Math.max(ms, 0), 30);
-        setTimeout(() => {
-          const w = new Writer();
-          w.writeI32(ms);
-          resolve(w.toUint8Array());
-        }, delay);
+        const delay = Math.min(Math.max(delayMs, 0), 30);
+        setTimeout(() => resolve(delayMs), delay);
       });
     },
   },
 };
-
-function encodeScalars(value: number) {
-  const w = new Writer();
-  w.writeI32(value);
-  return w.toUint8Array();
-}

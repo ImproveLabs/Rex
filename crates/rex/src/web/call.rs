@@ -48,6 +48,17 @@ impl Encode for RexBuffer {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+impl super::JsArg for RexBuffer {
+    fn from_js(value: &wasm_bindgen::JsValue) -> Result<Self> {
+        Ok(RexBuffer::from_bytes(super::js_wire::read_bytes(value)?))
+    }
+
+    fn into_js(self) -> wasm_bindgen::JsValue {
+        super::js_wire::write_bytes(self.as_slice())
+    }
+}
+
 impl Decode for RexBuffer {
     fn decode(reader: &mut Reader<'_>) -> Result<Self> {
         Ok(RexBuffer { bytes: Vec::<u8>::decode(reader)? })
@@ -118,7 +129,7 @@ impl<T> AsyncCall<T> {
     }
 }
 
-impl<T: Decode + 'static> Future for AsyncCall<T> {
+impl<T: 'static> Future for AsyncCall<T> {
     type Output = Result<T>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -146,6 +157,11 @@ impl<A, R> Closure<A, R> {
     pub fn from_id(id: u64) -> Self {
         Closure { id, _types: PhantomData }
     }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn js_id(&self) -> i32 {
+        i32::try_from(self.id).unwrap_or(i32::MAX)
+    }
 }
 
 impl<A, R> Drop for Closure<A, R> {
@@ -157,19 +173,25 @@ impl<A, R> Drop for Closure<A, R> {
     }
 }
 
-impl<A: Args + crate::closure::EncodeArgs, R: Decode + 'static> Closure<A, R> {
+impl<A: crate::closure::EncodeArgsJs + crate::closure::DecodeArgsJs, R: super::JsArg + 'static> Closure<A, R> {
+    #[cfg(target_arch = "wasm32")]
     pub fn new<F: Callable<A, R>>(function: F) -> Self {
-        let _ = function;
-        panic!("web Closure::new is only for parameters received from JavaScript (use Closure::from_id)");
+        super::closures::rust_closure_new(function)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new<F: Callable<A, R>>(_function: F) -> Self {
+        panic!("web Closure::new needs wasm32");
     }
 
     pub fn call(&self, arguments: A) -> Result<R> {
-        let mut writer = Writer::new();
-        arguments.encode_args(&mut writer);
         #[cfg(target_arch = "wasm32")]
         {
-            let bytes = super::interop::call_js_closure_sync(self.id, writer.bytes())?;
-            return R::decode(&mut Reader::new(&bytes));
+            let arr = js_sys::Array::new();
+            arguments.push_js(&arr)?;
+            let packed = if arr.length() == 1 { arr.get(0) } else { arr.into() };
+            let value = super::interop::call_js_closure_sync(self.id, packed)?;
+            return <R as super::JsArg>::from_js(&value);
         }
         #[cfg(not(target_arch = "wasm32"))]
         Err(Error::new("ERR_REX_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
@@ -206,16 +228,17 @@ pub struct AsyncClosure<A, R> {
     _types: PhantomData<fn(A) -> R>,
 }
 
-impl<A: Args + crate::closure::EncodeArgs, R: Decode + Send + 'static> AsyncClosure<A, R> {
+impl<A: crate::closure::EncodeArgsJs + 'static, R: super::JsArg + Send + 'static> AsyncClosure<A, R> {
     pub fn call(&self, arguments: A) -> BoxFuture<R> {
         let id = self.id;
         Box::pin(async move {
-            let mut writer = Writer::new();
-            arguments.encode_args(&mut writer);
             #[cfg(target_arch = "wasm32")]
             {
-            let bytes = super::interop::call_js_closure_async(id, writer.bytes()).await?;
-            return R::decode(&mut Reader::new(&bytes));
+                let arr = js_sys::Array::new();
+                arguments.push_js(&arr)?;
+                let packed = if arr.length() == 1 { arr.get(0) } else { arr.into() };
+                let value = super::interop::call_js_closure_async(id, packed).await?;
+                return <R as super::JsArg>::from_js(&value);
             }
             #[cfg(not(target_arch = "wasm32"))]
             Err(Error::new("ERR_REX_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
@@ -229,11 +252,10 @@ pub struct HeldAsyncClosure<A, R> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub async fn invoke_async(module: &str, member: &str, args: Vec<u8>) -> Result<Vec<u8>> {
+pub async fn invoke_async(module: &str, member: &str, args: wasm_bindgen::JsValue) -> Result<wasm_bindgen::JsValue> {
     use super::export::web_invoke_async_inner;
-    let value = JsFuture::from(web_invoke_async_inner(module, member, &args))
+    use wasm_bindgen_futures::JsFuture;
+    JsFuture::from(web_invoke_async_inner(module, member, args))
         .await
-        .map_err(|error| Error::new("ERR_REX_WEB_ASYNC", format!("{error:?}")))?;
-    let bytes = js_sys::Uint8Array::from(value);
-    Ok(bytes.to_vec())
+        .map_err(|error| Error::new("ERR_REX_WEB_ASYNC", format!("{error:?}")))
 }

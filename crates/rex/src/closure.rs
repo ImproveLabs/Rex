@@ -95,6 +95,18 @@ pub trait EncodeArgs: Args {
     fn encode_args(&self, writer: &mut crate::codec::Writer);
 }
 
+/// Encodes closure arguments for plain JavaScript values.
+#[cfg(target_arch = "wasm32")]
+pub trait EncodeArgsJs {
+    fn push_js(&self, out: &js_sys::Array) -> crate::Result<()>;
+}
+
+/// Decodes closure arguments from plain JavaScript values.
+#[cfg(target_arch = "wasm32")]
+pub trait DecodeArgsJs: Sized {
+    fn pull_js(input: &js_sys::Array) -> crate::Result<Self>;
+}
+
 #[cfg(target_arch = "wasm32")]
 macro_rules! encode_arity {
     () => {
@@ -129,3 +141,78 @@ encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6);
 encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7);
 #[cfg(target_arch = "wasm32")]
 encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7, 7 A8);
+
+#[cfg(target_arch = "wasm32")]
+macro_rules! encode_arity_js {
+    () => {
+        impl EncodeArgsJs for () {
+            fn push_js(&self, _out: &js_sys::Array) -> crate::Result<()> {
+                Ok(())
+            }
+        }
+    };
+    ($($idx:tt $ty:ident),*) => {
+        impl<$($ty: crate::web::JsArg + Clone + Send + 'static),*> EncodeArgsJs for ($($ty,)*) {
+            fn push_js(&self, out: &js_sys::Array) -> crate::Result<()> {
+                $( out.push(&crate::web::JsArg::into_js(self.$idx.clone())); )*
+                Ok(())
+            }
+        }
+    };
+}
+
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!();
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2, 2 A3);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7);
+#[cfg(target_arch = "wasm32")]
+encode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7, 7 A8);
+
+#[cfg(target_arch = "wasm32")]
+macro_rules! decode_arity_js {
+    () => {
+        impl DecodeArgsJs for () {
+            fn pull_js(_input: &js_sys::Array) -> crate::Result<Self> {
+                Ok(())
+            }
+        }
+    };
+    ($($idx:tt $ty:ident),*) => {
+        impl<$($ty: crate::web::JsArg + Send + 'static),*> DecodeArgsJs for ($($ty,)*) {
+            fn pull_js(input: &js_sys::Array) -> crate::Result<Self> {
+                Ok(( $( <$ty as crate::web::JsArg>::from_js(&input.get($idx as u32))?, )* ))
+            }
+        }
+    };
+}
+
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!();
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2, 2 A3);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7);
+#[cfg(target_arch = "wasm32")]
+decode_arity_js!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7, 7 A8);

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { rexWebReady, rexWebClosureTableSize } from "../../src/web/index.ts";
+import {
+  rexWebReady,
+  rexWebClosureTableSize,
+  rexWebRustSyncClosureTableSize,
+} from "../../src/web/index.ts";
 import { RexWebHost } from "../../src/web/host.ts";
 import { WebFixture } from "./stubs/typescript/WebFixture.gen.web.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";
@@ -29,6 +33,12 @@ describe("rex web wasm", () => {
     const closuresBefore = rexWebClosureTableSize();
     expect(WebFixture.runCallback((n) => n * 10)).toBe(20);
     expect(rexWebClosureTableSize()).toBe(closuresBefore);
+
+    const rustSyncBefore = rexWebRustSyncClosureTableSize();
+    const jsBeforeRustClosure = rexWebClosureTableSize();
+    expect(WebRust.passClosureToPlatform()).toBe(3);
+    expect(rexWebRustSyncClosureTableSize()).toBe(rustSyncBefore);
+    expect(rexWebClosureTableSize()).toBe(jsBeforeRustClosure);
     WebFixture.caption = "set-on-web";
     expect(WebFixture.caption).toBe("set-on-web");
     await expect(WebFixture.echoDelayed("async-args")).resolves.toBe("async-args");

@@ -1,4 +1,4 @@
-export { rexWebReady, type RexWebReadyOptions } from "./ready.ts";
+export { rexWebReady, rexWebRustSyncClosureTableSize, type RexWebReadyOptions } from "./ready.ts";
 export {
   assertReady,
   rexWebInvoke,

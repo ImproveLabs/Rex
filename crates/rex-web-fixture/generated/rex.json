@@ -190,7 +190,7 @@
       "web": "WebFixturePlatform"
     },
     {
-      "fingerprint": "dd16e3437fe319d9",
+      "fingerprint": "da1cb87854ed6703",
       "implementation": "rust",
       "javascriptName": "WebRust",
       "js": false,
@@ -295,6 +295,30 @@
           "rs": false,
           "text": "echoU32(value:u32)->u32",
           "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "570490b863f8ad9a",
+          "javascriptName": "echoU64",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_u64",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "bigint"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoU64(value:u64)->u64",
+          "typescriptReturnType": "bigint"
         },
         {
           "arity": 1,
@@ -652,6 +676,25 @@
           "rs": false,
           "text": "endRustTickListen()->()",
           "typescriptReturnType": "void"
+        },
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "23ecfc992f50fc93",
+          "javascriptName": "passClosureToPlatform",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "pass_closure_to_platform",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "passClosureToPlatform()->i32",
+          "typescriptReturnType": "number"
         }
       ],
       "name": "WebRust",

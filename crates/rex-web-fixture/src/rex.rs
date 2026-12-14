@@ -61,6 +61,10 @@ impl WebRust {
         value
     }
 
+    pub fn echo_u64(value: u64) -> u64 {
+        value
+    }
+
     pub fn echo_i16(value: i16) -> i16 {
         value
     }
@@ -135,6 +139,21 @@ impl WebRust {
 
     pub fn end_rust_tick_listen() {
         tick_subscription().lock().expect("tick subscription").take();
+    }
+
+    /// Rust creates a closure, passes it to the web platform, then drops it.
+    pub fn pass_closure_to_platform() -> i32 {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let closure = rex::Closure::new(|n: i32| n.saturating_add(1));
+            let result = WebFixture::get().run_callback(&closure).expect("run_callback");
+            drop(closure);
+            result
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            0
+        }
     }
 }
 

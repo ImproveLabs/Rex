@@ -150,12 +150,28 @@ impl<T: 'static> Future for AsyncCall<T> {
 /// JavaScript → Rust closure handle.
 pub struct Closure<A, R> {
     id: u64,
+    #[cfg(target_arch = "wasm32")]
+    rust_sync_id: Option<u64>,
     _types: PhantomData<fn(A) -> R>,
 }
 
 impl<A, R> Closure<A, R> {
     pub fn from_id(id: u64) -> Self {
-        Closure { id, _types: PhantomData }
+        Closure {
+            id,
+            #[cfg(target_arch = "wasm32")]
+            rust_sync_id: None,
+            _types: PhantomData,
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn from_js_and_rust_sync(js_id: u64, rust_sync_id: u64) -> Self {
+        Closure {
+            id: js_id,
+            rust_sync_id: Some(rust_sync_id),
+            _types: PhantomData,
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -167,8 +183,13 @@ impl<A, R> Closure<A, R> {
 impl<A, R> Drop for Closure<A, R> {
     fn drop(&mut self) {
         #[cfg(target_arch = "wasm32")]
-        if self.id != 0 && self.id <= u32::MAX as u64 {
-            super::interop::release_js_closure(self.id as u32);
+        {
+            if self.id != 0 && self.id <= u32::MAX as u64 {
+                super::interop::release_js_closure(self.id as u32);
+            }
+            if let Some(rust_id) = self.rust_sync_id.take() {
+                super::closures::unregister_rust_sync(rust_id);
+            }
         }
     }
 }
@@ -211,10 +232,7 @@ impl<A, R> Encode for Closure<A, R> {
 
 impl<A, R> Decode for Closure<A, R> {
     fn decode(reader: &mut Reader<'_>) -> Result<Self> {
-        Ok(Closure {
-            id: i32::decode(reader)? as u64,
-            _types: PhantomData,
-        })
+        Ok(Closure::from_id(i32::decode(reader)? as u64))
     }
 }
 

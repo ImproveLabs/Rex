@@ -11,6 +11,7 @@ export const WebRust: WebRustModule = {
   echoU8(value: number) { const __out = rexWebInvoke("WebRust", "echoU8", value); return (__out as number); },
   echoU16(value: number) { const __out = rexWebInvoke("WebRust", "echoU16", value); return (__out as number); },
   echoU32(value: number) { const __out = rexWebInvoke("WebRust", "echoU32", value); return (__out as number); },
+  echoU64(value: bigint) { const __out = rexWebInvoke("WebRust", "echoU64", value); return (__out as bigint); },
   echoI16(value: number) { const __out = rexWebInvoke("WebRust", "echoI16", value); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   echoI64(value: bigint) { const __out = rexWebInvoke("WebRust", "echoI64", value); return (__out as bigint); },
@@ -19,7 +20,7 @@ export const WebRust: WebRustModule = {
   echoDate(value: Date) { const __out = rexWebInvoke("WebRust", "echoDate", value); return (__out as Date); },
   echoString(value: string) { const __out = rexWebInvoke("WebRust", "echoString", value); return (__out as string); },
   greet(name: string) { const __out = rexWebInvoke("WebRust", "greet", name); return (__out as string); },
-  translate(point: RexInputs.Point, dx: number, dy: number) { const __out = rexWebInvoke("WebRust", "translate", point, dx, dy); return (__out as Point); },
+  translate(point: RexInputs.Point, dx: number, dy: number) { const __out = rexWebInvoke("WebRust", "translate", point, dx, dy); return (__out as RexInputs.Point); },
   axisName(axis: RexInputs.Axis) { const __out = rexWebInvoke("WebRust", "axisName", axis); return (__out as string); },
   applyStep(value: number, step: RexInputs.Step) { const __out = rexWebInvoke("WebRust", "applyStep", value, step); return (__out as number); },
   makeCounter(start: number) { const __out = rexWebInvoke("WebRust", "makeCounter", start); return decodeWebCounter(__out); },
@@ -27,4 +28,6 @@ export const WebRust: WebRustModule = {
   beginRustTickListen() { rexWebInvoke("WebRust", "beginRustTickListen"); },
   drainRustTicks() { const __out = rexWebInvoke("WebRust", "drainRustTicks"); return (__out as number[]); },
   endRustTickListen() { rexWebInvoke("WebRust", "endRustTickListen"); },
+  /** Rust creates a closure, passes it to the web platform, then drops it. */
+  passClosureToPlatform() { const __out = rexWebInvoke("WebRust", "passClosureToPlatform"); return (__out as number); },
 };

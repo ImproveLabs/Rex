@@ -260,6 +260,8 @@ describe("link", () => {
     expect(libRs).toContain("pub use app_core;");
     expect(libRs).toContain("::rex::js::register(&[&mod_one::Clock::REX_JS])");
     expect(libRs).toContain("::rex::web::register_buffer(&[&mod_one::Clock::REX_WEB])");
+    // rex::web exists only on wasm32: a native build of the link crate must not see the call.
+    expect(libRs).toContain(`#[cfg(target_arch = "wasm32")]\n    if let Err(error) = ::rex::web::register_buffer`);
     expect(libRs).toContain("mod_one::boot();");
     expect(libRs).toContain("Java_dev_improve_rex_link_RexLink_nativeStart");
 

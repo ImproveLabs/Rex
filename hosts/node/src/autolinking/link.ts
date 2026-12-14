@@ -145,7 +145,8 @@ function libRs(
 `
     : "";
   const registerWeb = webBufferModules.length
-    ? `    if let Err(error) = ::rex::web::register_buffer(&[${webBufferModules.map((m) => `&${m}::REX_WEB`).join(", ")}]) {
+    ? `    #[cfg(target_arch = "wasm32")]
+    if let Err(error) = ::rex::web::register_buffer(&[${webBufferModules.map((m) => `&${m}::REX_WEB`).join(", ")}]) {
         eprintln!("rex: registering the Rust web modules failed: {error:?}");
         ok = false;
     }
@@ -154,7 +155,7 @@ function libRs(
   const register = `${registerJs}${registerWeb}`;
   const hooks = starts.map((s) => `    ${s}();\n`).join("");
   const webReexport = web
-    ? "\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure, rex_web_dispose_object};\n"
+    ? "\n#[cfg(target_arch = \"wasm32\")]\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure, rex_web_dispose_object};\n"
     : "";
   const entryExports = appOwned
     ? ""

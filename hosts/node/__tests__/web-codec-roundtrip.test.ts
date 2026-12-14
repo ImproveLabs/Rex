@@ -12,6 +12,9 @@ describe("wasm scalar wire (Rust ↔ JS)", () => {
     expect(WebRust.echoU8(255)).toBe(255);
     expect(WebRust.echoU16(65_535)).toBe(65_535);
     expect(WebRust.echoU32(4_294_967_295)).toBe(4_294_967_295);
+    expect(WebRust.echoU64(0n)).toBe(0n);
+    expect(WebRust.echoU64(BigInt("9223372036854775808"))).toBe(9_223_372_036_854_775_808n);
+    expect(WebRust.echoU64(18_446_744_073_709_551_615n)).toBe(18_446_744_073_709_551_615n);
     expect(WebRust.echoI16(-32_768)).toBe(-32_768);
 
     const i64 = 9_007_199_254_740_991n;

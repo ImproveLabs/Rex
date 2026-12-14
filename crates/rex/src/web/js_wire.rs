@@ -63,7 +63,20 @@ pub fn read_u32(value: &JsValue) -> Result<u32> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_u64(value: &JsValue) -> Result<u64> {
-    read_i64(value).and_then(|n| u64::try_from(n).map_err(|_| bad_arg("u64 out of range")))
+    if let Some(n) = value.as_f64() {
+        if n >= 0.0 {
+            return Ok(n as u64);
+        }
+    }
+    let Some(bigint) = value.dyn_ref::<BigInt>() else {
+        return Err(bad_arg("expected a bigint or number"));
+    };
+    bigint
+        .to_string(10)
+        .ok()
+        .and_then(|text| text.as_string())
+        .and_then(|digits| digits.parse::<u64>().ok())
+        .ok_or_else(|| bad_arg("expected a bigint or number"))
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -293,12 +293,12 @@ jobs:
           wait_for_npm_version() {
             local name="$1" version="$2"
             local attempt
-            for attempt in $(seq 1 30); do
+            for attempt in $(seq 1 60); do
               if npm view "${name}@${version}" version >/dev/null 2>&1; then
                 return 0
               fi
-              echo "Waiting for ${name}@${version} on npm (${attempt}/30)..."
-              sleep 10
+              echo "Waiting for ${name}@${version} on npm (${attempt}/60)..."
+              sleep 30
             done
             return 1
           }

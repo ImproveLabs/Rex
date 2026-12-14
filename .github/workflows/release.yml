@@ -187,7 +187,7 @@ jobs:
           npm pack ./dist --pack-destination tarballs
 
           tar_entry_mode() {
-            tar -tvzf "$1" | awk -v want="$2" '$NF == want { print $1; exit }'
+            tar -tvzf "$1" | awk -v want="$2" '$NF == want && !found { print $1; found = 1 }'
           }
 
           require_present() {

@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[[bin]]
+name = "write-expo-codec-ts"
+path = "src/bin/write_expo_codec_ts.rs"
+
 [features]
 js = ["rex-macros/js", "dep:async-executor", "dep:futures-lite", "dep:futures-util"]
 # The Android (JNI) backend on an Apple host: for tests that run the Kotlin modules on a desktop JVM.

@@ -21,12 +21,8 @@ fn encode_type_with(
     stack: &mut BTreeSet<String>,
 ) -> Result<String, String> {
     match ty {
-        TypeRef::Scalar(name) => Ok(match name.as_ref() {
-            "bool" => format!("w.writeBool({var});"),
-            "f32" | "f64" => format!("w.writeF64({var});"),
-            "u64" => format!("w.writeF64(Number({var}));"),
-            _ => format!("w.writeI32({var});"),
-        }),
+        TypeRef::Scalar(name) => super::scalar_wire::encode_expr(var, name)
+            .ok_or_else(|| format!("unsupported scalar `{name}` on web")),
         TypeRef::String | TypeRef::Url => Ok(format!("w.writeString({var});")),
         TypeRef::Bytes => Ok(format!("w.writeBytes({var});")),
         TypeRef::Date => Ok(format!("w.writeDate({var});")),
@@ -42,24 +38,55 @@ fn encode_type_with(
             "w.writeStringMap({var}, (v) => {{ {} }});",
             encode_type_with(krate, inner, "v", stack)?
         )),
+        TypeRef::Named(name) if krate.is_object(name) => {
+            Ok(format!("w.writeI32(encode{name}({var}));"))
+        }
+        TypeRef::Named(name) if krate.is_listener(name) => Ok(format!(
+            "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
+        )),
         TypeRef::Named(name) => encode_named_with(krate, name, var, stack),
         TypeRef::Unit => Ok(String::new()),
         TypeRef::Buffer => Ok(format!("w.writeBytes({var});")),
         TypeRef::Activity | TypeRef::SharedRef => Ok(format!(
             "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
         )),
-        TypeRef::Closure { .. } => Ok(format!("w.writeI32(rexWebRetainClosure({var}));")),
+        TypeRef::Closure { parameters, result, is_async } => {
+            if *is_async {
+                return Ok(format!(
+                    "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
+                ));
+            }
+            let mut read_args = Vec::new();
+            for (index, ty) in parameters.iter().enumerate() {
+                let name = format!("arg_{index}");
+                let read = decode_type_with(krate, ty, stack)?;
+                read_args.push(format!("const {name} = {read};"));
+            }
+            let invoke = if parameters.is_empty() {
+                format!("{var}()")
+            } else {
+                format!("{var}({})", (0..parameters.len()).map(|i| format!("arg_{i}")).collect::<Vec<_>>().join(", "))
+            };
+            let write_result = if **result == TypeRef::Unit {
+                format!("{invoke}; return new Uint8Array(0);")
+            } else {
+                let encode = encode_type_with(krate, result, "value", stack)?.replace("w.write", "out.write");
+                format!("const value = {invoke}; const out = new Writer(); {encode}; return out.toUint8Array();")
+            };
+            Ok(format!(
+                "w.writeI32(rexWebRetainClosure((bytes) => {{ const r = new Reader(bytes); {}; {} }}));",
+                read_args.join(" "),
+                write_result
+            ))
+        }
     }
 }
 
 fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String>) -> Result<String, String> {
     Ok(match ty {
-        TypeRef::Scalar(name) => match name.as_ref() {
-            "bool" => "r.readBool()".to_string(),
-            "f32" | "f64" => "r.readF64()".to_string(),
-            "u64" => "BigInt(r.readF64())".to_string(),
-            _ => "r.readI32()".to_string(),
-        },
+        TypeRef::Scalar(name) => super::scalar_wire::decode_expr(name)
+            .ok_or_else(|| format!("unsupported scalar `{name}` on web"))?
+            .to_string(),
         TypeRef::String | TypeRef::Url => "r.readString()".to_string(),
         TypeRef::Bytes => "r.readBytes()".to_string(),
         TypeRef::Date => "r.readDate()".to_string(),
@@ -72,6 +99,7 @@ fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String
             "r.readStringMap(() => {})",
             decode_type_with(krate, inner, stack)?
         ),
+        TypeRef::Named(name) if krate.is_object(name) => format!("decode{name}(r)"),
         TypeRef::Named(name) => decode_named_with(krate, name, stack)?,
         TypeRef::Unit => String::new(),
         TypeRef::Buffer => "r.readBytes()".to_string(),
@@ -172,9 +200,11 @@ fn encode_union_value(
     let mut arms = String::new();
     for (index, case) in cases.iter().enumerate() {
         let discriminant = rex_decl::names::raw_value(&case.name);
+        let keyword = if index == 0 { "if" } else { "else if" };
         writeln!(
             arms,
-            "if ({var}.{tag} === {discrim}) {{ w.writeI32({index}); {payload} }}",
+            "{keyword} ({var}.{tag} === {discrim}) {{ w.writeI32({index}); {payload} }}",
+            keyword = keyword,
             var = var,
             tag = tag_prop,
             discrim = serde_json::to_string(&discriminant).unwrap(),

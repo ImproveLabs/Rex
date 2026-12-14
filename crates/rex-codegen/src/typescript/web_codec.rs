@@ -44,13 +44,11 @@ fn encode_type_with(
         )),
         TypeRef::Named(name) => encode_named_with(krate, name, var, stack),
         TypeRef::Unit => Ok(String::new()),
-        TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef => Ok(format!(
+        TypeRef::Buffer => Ok(format!("w.writeBytes({var});")),
+        TypeRef::Activity | TypeRef::SharedRef => Ok(format!(
             "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
         )),
-        TypeRef::Closure { .. } => Ok(
-            "throw Object.assign(new Error(\"closures are not supported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" });"
-                .into(),
-        ),
+        TypeRef::Closure { .. } => Ok(format!("w.writeI32(rexWebRetainClosure({var}));")),
     }
 }
 
@@ -76,10 +74,12 @@ fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String
         ),
         TypeRef::Named(name) => decode_named_with(krate, name, stack)?,
         TypeRef::Unit => String::new(),
-        TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef | TypeRef::Closure { .. } => {
+        TypeRef::Buffer => "r.readBytes()".to_string(),
+        TypeRef::Activity | TypeRef::SharedRef => {
             "(() => { throw Object.assign(new Error(\"unsupported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }); })()"
                 .to_string()
         }
+        TypeRef::Closure { .. } => "(() => { throw new Error(\"closures decode in wasm\"); })()".to_string(),
     })
 }
 

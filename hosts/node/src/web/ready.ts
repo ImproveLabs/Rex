@@ -12,6 +12,8 @@ export interface RexWebReadyOptions {
 type WasmGlue = {
   default: (input?: RequestInfo | URL | Response | BufferSource | WebAssembly.Module) => Promise<unknown>;
   rex_web_invoke: (module: string, member: string, args: Uint8Array) => Uint8Array;
+  rex_web_invoke_async?: (module: string, member: string, args: Uint8Array) => Promise<Uint8Array>;
+  rex_web_retain_closure?: (callback: (...args: unknown[]) => unknown) => number;
   rex_web_start?: () => boolean;
 };
 
@@ -35,6 +37,9 @@ async function load(options: RexWebReadyOptions) {
   }
   configureWebHost({
     invoke: (module, member, args) => glue.rex_web_invoke(module, member, args),
+    invokeAsync: glue.rex_web_invoke_async
+      ? (module, member, args) => glue.rex_web_invoke_async!(module, member, args)
+      : undefined,
     platform: options.platform,
   });
   // wasm-bindgen may read RexWebHost from the global object depending on target.

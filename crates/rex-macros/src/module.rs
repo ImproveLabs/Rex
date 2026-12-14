@@ -428,11 +428,26 @@ fn web_call(member: &Member, prefix: &str) -> TokenStream {
     let encode = web_encode_parameters(member);
     let result = result(member);
     if member.is_async {
+        if member.returns == TypeRef::Unit {
+            return quote! {
+                #encode
+                let call = self.inner.#field.clone();
+                let args = arguments.bytes().to_vec();
+                return rex::AsyncCall::spawn(async move {
+                    call.invoke_buffer_async(&args).await?;
+                    Ok(())
+                });
+            };
+        }
         return quote! {
-            return rex::AsyncCall::failed(rex::Error::new(
-                "ERR_REX_UNSUPPORTED_PLATFORM",
-                "async platform members are not supported on web yet",
-            ));
+            #encode
+            let call = self.inner.#field.clone();
+            let args = arguments.bytes().to_vec();
+            return rex::AsyncCall::spawn(async move {
+                let bytes = call.invoke_buffer_async(&args).await?;
+                let mut reader = rex::Reader::new(&bytes);
+                <#result as rex::Decode>::decode(&mut reader)
+            });
         };
     }
     if member.returns == TypeRef::Unit {
@@ -640,13 +655,17 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                         #[doc = #text]
                         pub fn #emit(&self) {
                             self.inner.#field.emit(());
+                            #[cfg(target_arch = "wasm32")]
+                            rex::web::emit::<()>(Self::NAME, #js, ());
                         }
                     }
                 } else {
                     quote! {
                         #[doc = #text]
                         pub fn #emit(&self, payload: #payload) {
-                            self.inner.#field.emit(payload);
+                            self.inner.#field.emit(payload.clone());
+                            #[cfg(target_arch = "wasm32")]
+                            rex::web::emit(Self::NAME, #js, payload);
                         }
                     }
                 });
@@ -829,10 +848,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                     return Ok(self.inner.module.subscribe::<#payload, F>(#js, handler));
                 },
                 Platform::Web => quote! {
-                    return Err(rex::Error::new(
-                        "ERR_REX_UNSUPPORTED_PLATFORM",
-                        "platform events are not supported on web yet",
-                    ));
+                    return self.inner.module.subscribe::<#payload, F>(#js, handler);
                 },
             };
             let mock = quote! { return Ok(self.inner.#field.subscribe(handler)); };

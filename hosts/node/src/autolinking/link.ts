@@ -146,7 +146,9 @@ function libRs(
 `
     : "";
   const hooks = starts.map((s) => `    ${s}();\n`).join("");
-  const webReexport = web ? "\npub use ::rex::web::rex_web_invoke;\n" : "";
+  const webReexport = web
+    ? "\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure};\n"
+    : "";
   const entryExports = appOwned
     ? ""
     : web

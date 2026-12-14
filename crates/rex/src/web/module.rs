@@ -19,13 +19,23 @@ impl Module {
         Ok(Module { name: name.to_string() })
     }
 
-    pub fn bind(&self, _kind: Kind, member: &str, _text: &str, _abi: Option<()>) -> Result<Function> {
+    pub fn bind(&self, kind: Kind, member: &str, _text: &str, _abi: Option<()>) -> Result<Function> {
         Ok(Function {
             entry: Entry {
                 module: self.name.clone(),
                 member: member.to_string(),
+                kind,
             },
         })
+    }
+
+    /// Subscribes from Rust to an event; keeps JS observing hooks aligned with `addListener`.
+    pub fn subscribe<T, F>(&self, event: &str, handler: F) -> Result<super::Subscription>
+    where
+        T: crate::codec::Decode + Send + 'static,
+        F: Fn(crate::Result<T>) + Send + Sync + 'static,
+    {
+        super::events::subscribe(&self.name, event, handler)
     }
 }
 
@@ -33,6 +43,7 @@ impl Module {
 struct Entry {
     module: String,
     member: String,
+    kind: Kind,
 }
 
 impl Entry {
@@ -49,6 +60,16 @@ pub struct Function {
 impl Function {
     pub fn invoke_buffer(&self, args: &[u8]) -> Result<Vec<u8>> {
         self.entry.call_buffer(args)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn invoke_buffer_async(&self, args: &[u8]) -> super::AsyncCall<Vec<u8>> {
+        let module = self.entry.module.clone();
+        let member = self.entry.member.clone();
+        let args = args.to_vec();
+        super::AsyncCall::spawn(async move {
+            super::interop::platform_invoke_async(&module, &member, &args).await
+        })
     }
 }
 

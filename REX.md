@@ -691,18 +691,19 @@ Expo binary codec, and wasm dispatches through each module's `REX_WEB` buffer ta
 link crate registers them with `rex::web::register_buffer` beside `rex::js::register`.
 
 **What web supports today.** Scalars, strings, bytes, dates, optionals, lists, string maps, records, `rex::Enum`
-strings, tagged unions, and the pure-Rust module members above (synchronous only).
+strings, tagged unions, pure-Rust synchronous members, platform `async` members (via `rex_web_invoke_async` and
+`wasm_bindgen_futures::spawn_local`), module events (`addListener` plus `rex::web::emit` from Rust), closures passed as
+numeric handles (`rexWebRetainClosure` / `rex_web_retain_closure`), and `RexBuffer` as copy-in/copy-out `Uint8Array` in
+the Expo codec (no shared memory).
 
 **Deliberately unsupported on web (and why).**
 
 | Kind | Reason |
 | --- | --- |
-| `async` members (platform or Rust) | Wasm has no JavaScript promise scheduler wired to Rex's async runtime yet. |
-| Module `event` members and `addListener` | No cross-boundary event dispatcher from Rust in wasm to stable JS callbacks (unlike rex-jsi on native). |
-| Closures (`rex::Closure`, async closures) | No safe way to hold and invoke JS functions from wasm with Expo's binary ABI. |
-| `#[rex::object]` and listeners | Object handles and `Box<dyn Listener>` need the native JSI / retain model. |
-| `RexBuffer`, `SharedRef`, `Activity` | Platform shared memory and activity scoping are native-only. |
+| `#[rex::object]` and listener objects | Still need a wasm `rex-js` object table with `Symbol.dispose` wired like native `Object::wrap`. |
+| `SharedRef`, `Activity` | Platform shared memory and activity scoping are native-only. |
 | `mainActor` / blocking native calls | Browser wasm is single-threaded; UI threading does not match Apple/Android actors. |
+| Async pure-Rust `#[rex::module] impl` members | Buffer dispatch table is synchronous only until async thunks are registered. |
 
 `#[rex::constant]` values are still emitted to TypeScript as constants (no wasm round-trip). Constants that exist only
 on Kotlin or Swift remain unavailable on web unless duplicated in the `web=` TypeScript Spec.

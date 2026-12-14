@@ -34,7 +34,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
 
     writeln!(
         body,
-        "import {{ rexWebInvoke }} from \"@improvelabs/rex/web\";\nimport {{ Reader, Writer }} from \"@improvelabs/rex/web\";"
+        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure }} from \"@improvelabs/rex/web\";\nimport {{ Reader, Writer }} from \"@improvelabs/rex/web\";"
     )
     .unwrap();
     writeln!(
@@ -42,12 +42,6 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         "import type {{ {name}Events, {name}Module }} from \"./{name}.gen\";\n"
     )
     .unwrap();
-
-    let unsupported = |what: &str| {
-        format!(
-            "throw Object.assign(new Error(\"{what} is not supported on web yet\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
-        )
-    };
 
     body.push_str(&doc("", Some(&format!("Web runtime for `{name}` (wasm).")), &[]));
     writeln!(body, "export const {name}: {name}Module & {{ name: string }} = {{").unwrap();
@@ -133,20 +127,70 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         body.push_str(&doc("  ", Some("Listens to one of the module's events (web)."), &[]));
         writeln!(
             body,
-            "  addListener<E extends keyof {name}Events>(_event: E, _listener: {name}Events[E]) {{ throw Object.assign(new Error(\"module events are not supported on web yet\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }}); }},"
+            "  addListener<E extends keyof {name}Events>(event: E, listener: {name}Events[E]) {{"
         )
         .unwrap();
-    }
-
-    // async members throw
-    for member in visible(module).filter(|m| m.is_async) {
         writeln!(
             body,
-            "  async {0}() {{ {1} }},",
-            member.js_name,
-            unsupported(&format!("async member `{0}`", member.js_name))
+            "    return rexWebAddModuleListener({registry}, event as string, (bytes) => {{"
         )
         .unwrap();
+        writeln!(body, "      switch (event) {{").unwrap();
+        for event in &events {
+            let invoke = if event.payload() == &TypeRef::Unit {
+                "listener()".to_string()
+            } else {
+                format!(
+                    "{{ const r = new Reader(bytes); listener({}); }}",
+                    web_codec::decode_type(krate, event.payload())?
+                )
+            };
+            writeln!(
+                body,
+                "        case {0:?}: {1}; break;",
+                event.js_name,
+                invoke
+            )
+            .unwrap();
+        }
+        writeln!(body, "      }}").unwrap();
+        writeln!(body, "    }});").unwrap();
+        writeln!(body, "  }},").unwrap();
+    }
+
+    for member in visible(module).filter(|m| m.is_async && m.on_web()) {
+        if matches!(member.kind, MemberKind::Event { .. }) {
+            continue;
+        }
+        match member.kind {
+            MemberKind::Function => {
+                body.push_str(&doc("  ", member.doc.as_deref(), &web_notes(member)));
+                let params: Vec<String> = member
+                    .parameters
+                    .iter()
+                    .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
+                    .collect();
+                let encode = member
+                    .parameters
+                    .iter()
+                    .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .join(" ");
+                let decode = web_codec::decode_type(krate, &member.returns)?;
+                writeln!(
+                    body,
+                    "  async {0}({1}) {{ const w = new Writer(); {2}; const bytes = await rexWebInvokeAsync({3}, {4}, w.toUint8Array()); const r = new Reader(bytes); return {5}; }},",
+                    member.js_name,
+                    params.join(", "),
+                    encode,
+                    registry,
+                    encode_string(&member.js_name),
+                    decode,
+                )
+                .unwrap();
+            }
+            _ => {}
+        }
     }
 
     body.push_str("};\n");

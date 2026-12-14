@@ -28,6 +28,9 @@ pub trait Args: Sized + Send + 'static {
 }
 
 /// A future an [`crate::AsyncClosure`] returns. `Err` with [`crate::Error::cancelled`] cancels the module's side.
+#[cfg(target_arch = "wasm32")]
+pub type BoxFuture<R> = Pin<Box<dyn Future<Output = Result<R>> + 'static>>;
+#[cfg(not(target_arch = "wasm32"))]
 pub type BoxFuture<R> = Pin<Box<dyn Future<Output = Result<R>> + Send + 'static>>;
 
 /// A Rust function that can stand for a closure taking `A` (a tuple) and returning `R`.
@@ -85,3 +88,44 @@ arity!(A1, A2, A3, A4, A5);
 arity!(A1, A2, A3, A4, A5, A6);
 arity!(A1, A2, A3, A4, A5, A6, A7);
 arity!(A1, A2, A3, A4, A5, A6, A7, A8);
+
+/// Encodes closure arguments on wasm web (Expo binary).
+#[cfg(target_arch = "wasm32")]
+pub trait EncodeArgs: Args {
+    fn encode_args(&self, writer: &mut crate::codec::Writer);
+}
+
+#[cfg(target_arch = "wasm32")]
+macro_rules! encode_arity {
+    () => {
+        impl EncodeArgs for () {
+            fn encode_args(&self, _writer: &mut crate::codec::Writer) {}
+        }
+    };
+    ($($idx:tt $ty:ident),*) => {
+        impl<$($ty: crate::codec::Encode + Decode + Send + 'static),*> EncodeArgs for ($($ty,)*) {
+            fn encode_args(&self, writer: &mut crate::codec::Writer) {
+                $( crate::codec::Encode::encode(&self.$idx, writer); )*
+            }
+        }
+    };
+}
+
+#[cfg(target_arch = "wasm32")]
+encode_arity!();
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2, 2 A3);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2, 2 A3, 3 A4);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7);
+#[cfg(target_arch = "wasm32")]
+encode_arity!(0 A1, 1 A2, 2 A3, 3 A4, 4 A5, 5 A6, 6 A7, 7 A8);

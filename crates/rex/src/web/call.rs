@@ -1,44 +1,229 @@
-//! Placeholder shared types until web async, buffers and events match the native backends.
+//! Async calls, buffers, closures and subscriptions on wasm web.
 
+use crate::closure::{Args, BoxFuture, Callable};
+use crate::codec::{Decode, Encode, Reader, Writer};
 use crate::{Error, Result};
 use std::future::Future;
+use std::marker::PhantomData;
 use std::pin::Pin;
-use std::task::{Context, Poll};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
 
-pub struct RexBuffer;
-pub struct SharedRef;
-pub struct Closure;
-pub struct AsyncClosure;
-pub struct HeldClosure;
-pub struct HeldAsyncClosure;
-pub struct Subscription(Box<dyn FnOnce() + Send>);
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen_futures::{spawn_local, JsFuture};
 
-impl Subscription {
-    pub fn from_fn(callback: impl FnOnce() + Send + 'static) -> Self {
-        Subscription(Box::new(callback))
+/// Copy-in/copy-out buffer (see REX.md): not shared with JavaScript.
+pub struct RexBuffer {
+    bytes: Vec<u8>,
+}
+
+impl RexBuffer {
+    pub fn allocate(len: usize) -> Result<Self> {
+        if len > isize::MAX as usize {
+            return Err(Error::new("ERR_REX_OUT_OF_MEMORY", format!("no memory for a RexBuffer of {len} bytes")));
+        }
+        Ok(RexBuffer { bytes: vec![0u8; len] })
+    }
+
+    pub fn from_bytes(bytes: Vec<u8>) -> Self {
+        RexBuffer { bytes }
+    }
+
+    pub fn len(&self) -> usize {
+        self.bytes.len()
+    }
+
+    pub fn as_slice(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn as_mut_slice(&mut self) -> &mut [u8] {
+        &mut self.bytes
     }
 }
 
+impl Encode for RexBuffer {
+    fn encode(&self, writer: &mut Writer) {
+        self.bytes.encode(writer);
+    }
+}
+
+impl Decode for RexBuffer {
+    fn decode(reader: &mut Reader<'_>) -> Result<Self> {
+        Ok(RexBuffer { bytes: Vec::<u8>::decode(reader)? })
+    }
+}
+
+pub struct SharedRef;
+
+pub struct Subscription(Option<Box<dyn FnOnce() + Send>>);
+
+impl Subscription {
+    pub fn from_fn(callback: impl FnOnce() + Send + 'static) -> Self {
+        Subscription(Some(Box::new(callback)))
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        if let Some(callback) = self.0.take() {
+            callback();
+        }
+    }
+}
+
+struct SharedState<T> {
+    outcome: Option<Result<T>>,
+    waker: Option<Waker>,
+}
+
 pub struct AsyncCall<T> {
-    value: Option<Result<T>>,
+    shared: Option<Arc<Mutex<SharedState<T>>>>,
+    local: Option<Pin<Box<dyn Future<Output = Result<T>> + 'static>>>,
 }
 
 impl<T> AsyncCall<T> {
     pub fn failed(error: Error) -> Self {
-        AsyncCall { value: Some(Err(error)) }
+        AsyncCall {
+            shared: Some(Arc::new(Mutex::new(SharedState { outcome: Some(Err(error)), waker: None }))),
+            local: None,
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn from_local_future(future: impl Future<Output = Result<T>> + 'static) -> Self {
+        AsyncCall { shared: None, local: Some(Box::pin(future)) }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn spawn<F>(future: F) -> Self
+    where
+        F: Future<Output = Result<T>> + 'static,
+        T: 'static,
+    {
+        let shared = Arc::new(Mutex::new(SharedState { outcome: None, waker: None }));
+        let task = shared.clone();
+        spawn_local(async move {
+            let outcome = future.await;
+            let waker = {
+                let mut state = task.lock().expect("async state");
+                state.outcome = Some(outcome);
+                state.waker.take()
+            };
+            if let Some(waker) = waker {
+                waker.wake();
+            }
+        });
+        AsyncCall { shared: Some(shared), local: None }
     }
 }
 
-impl<T: Unpin> Future for AsyncCall<T> {
+impl<T: Decode + 'static> Future for AsyncCall<T> {
     type Output = Result<T>;
 
-    fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Self::Output> {
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        Poll::Ready(this.value.take().unwrap_or_else(|| {
-            Err(Error::new(
-                "ERR_REX_UNSUPPORTED_PLATFORM",
-                "async platform members are not implemented on web yet",
-            ))
-        }))
+        if let Some(local) = &mut this.local {
+            return local.as_mut().poll(cx);
+        }
+        let shared = this.shared.as_ref().expect("async state");
+        let mut state = shared.lock().expect("async state");
+        if let Some(outcome) = state.outcome.take() {
+            return Poll::Ready(outcome);
+        }
+        state.waker = Some(cx.waker().clone());
+        Poll::Pending
     }
+}
+
+/// JavaScript → Rust closure handle.
+pub struct Closure<A, R> {
+    id: u64,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+impl<A, R> Closure<A, R> {
+    pub fn from_id(id: u64) -> Self {
+        Closure { id, _types: PhantomData }
+    }
+}
+
+impl<A: Args + crate::closure::EncodeArgs, R: Decode + 'static> Closure<A, R> {
+    pub fn new<F: Callable<A, R>>(function: F) -> Self {
+        let _ = function;
+        panic!("web Closure::new is only for parameters received from JavaScript (use Closure::from_id)");
+    }
+
+    pub fn call(&self, arguments: A) -> Result<R> {
+        let mut writer = Writer::new();
+        arguments.encode_args(&mut writer);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let bytes = super::interop::call_js_closure_sync(self.id, writer.bytes())?;
+            return R::decode(&mut Reader::new(&bytes));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        Err(Error::new("ERR_REX_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
+    }
+
+    pub fn hold(&self) -> HeldClosure<A, R> {
+        HeldClosure { id: self.id, _types: PhantomData }
+    }
+}
+
+impl<A, R> Encode for Closure<A, R> {
+    fn encode(&self, writer: &mut Writer) {
+        self.id.encode(writer);
+    }
+}
+
+impl<A, R> Decode for Closure<A, R> {
+    fn decode(reader: &mut Reader<'_>) -> Result<Self> {
+        Ok(Closure {
+            id: u64::decode(reader)?,
+            _types: PhantomData,
+        })
+    }
+}
+
+pub struct HeldClosure<A, R> {
+    id: u64,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+pub struct AsyncClosure<A, R> {
+    id: u64,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+impl<A: Args + crate::closure::EncodeArgs, R: Decode + Send + 'static> AsyncClosure<A, R> {
+    pub fn call(&self, arguments: A) -> BoxFuture<R> {
+        let id = self.id;
+        Box::pin(async move {
+            let mut writer = Writer::new();
+            arguments.encode_args(&mut writer);
+            #[cfg(target_arch = "wasm32")]
+            {
+            let bytes = super::interop::call_js_closure_async(id, writer.bytes()).await?;
+            return R::decode(&mut Reader::new(&bytes));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Err(Error::new("ERR_REX_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
+        })
+    }
+}
+
+pub struct HeldAsyncClosure<A, R> {
+    id: u64,
+    _types: PhantomData<fn(A) -> R>,
+}
+
+#[cfg(target_arch = "wasm32")]
+pub async fn invoke_async(module: &str, member: &str, args: Vec<u8>) -> Result<Vec<u8>> {
+    use super::export::web_invoke_async_inner;
+    let value = JsFuture::from(web_invoke_async_inner(module, member, &args))
+        .await
+        .map_err(|error| Error::new("ERR_REX_WEB_ASYNC", format!("{error:?}")))?;
+    let bytes = js_sys::Uint8Array::from(value);
+    Ok(bytes.to_vec())
 }

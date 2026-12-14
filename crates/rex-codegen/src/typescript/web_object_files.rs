@@ -35,6 +35,11 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
         "import {{ rexWebInvoke, rexWebDisposeObject }} from \"@improvelabs/rex/web\";"
     )
     .unwrap();
+    for dep in super::web_rust_module_files::object_deps(krate, object) {
+        if dep != *name {
+            writeln!(body, r#"import {{ encode{dep}, decode{dep} }} from "./{dep}.gen.web.ts";"#).unwrap();
+        }
+    }
     writeln!(body, "import type {{ {name} }} from \"./types.gen\";\n").unwrap();
 
     writeln!(
@@ -102,7 +107,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
         } else {
             format!("{}, {}", encode_string(&function.js_name), invoke_tail)
         };
-        let decode = web_codec::decode_type(krate, &function.returns)?;
+        let decode = web_codec::decode_output(krate, &function.returns, &mut used)?;
         if function.returns == TypeRef::Unit {
             writeln!(
                 body,
@@ -139,6 +144,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
     writeln!(body, "  }} as {name} & {{ [REX_HANDLE]: number }};\n}}\n").unwrap();
 
     let mut out = format!("// {header}\n");
+    used.remove(name);
     if !used.is_empty() {
         writeln!(
             out,

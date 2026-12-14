@@ -21,11 +21,6 @@ pub fn closure_bind(krate: &Crate<'_>, ty: &TypeRef, var: &str, temp: &str) -> R
     Ok(format!("const {temp} = {retain};"))
 }
 
-/// Expression that reads the wasm invoke return value.
-pub fn decode_type(krate: &Crate<'_>, ty: &TypeRef) -> Result<String, String> {
-    decode_output(krate, ty, &mut BTreeSet::new())
-}
-
 /// Use the public output types, since RexInputs permits omitted optional fields.
 pub fn decode_output(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String>) -> Result<String, String> {
     Ok(match ty {
@@ -50,11 +45,11 @@ fn contains_object(krate: &Crate<'_>, ty: &TypeRef) -> bool {
 }
 
 /// Invoke a typed `addListener` callback from the plain JavaScript event payload.
-pub fn decode_event_payload(krate: &Crate<'_>, ty: &TypeRef) -> Result<String, String> {
+pub fn decode_event_payload(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String>) -> Result<String, String> {
     if *ty == TypeRef::Unit {
         return Ok("listener()".to_string());
     }
-    let cast = decode_type(krate, ty)?;
+    let cast = decode_output(krate, ty, used)?;
     Ok(format!("listener({})", cast.replace("__out", "payload")))
 }
 

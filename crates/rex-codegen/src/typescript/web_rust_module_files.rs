@@ -78,7 +78,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     Ok(out)
 }
 
-fn object_deps(krate: &Crate<'_>, module: &RustModuleDecl) -> BTreeSet<String> {
+pub(super) fn object_deps(krate: &Crate<'_>, module: &RustModuleDecl) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for function in &module.functions {
         collect_object_types(krate, &function.returns, &mut names);

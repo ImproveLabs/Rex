@@ -567,7 +567,7 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     use crate::typescript::{doc, parameter_name, ts_type};
     let members: Vec<&Member> = module.members.iter().filter(|m| m.on_web()).collect();
     let mut used = BTreeSet::new();
-    let mut out = format!("// {}\n", krate.header(module));
+    let mut out = String::new();
     if module.doc.is_some() {
         out.push_str(&doc("", module.doc.as_deref(), &[]));
     }
@@ -601,7 +601,11 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
         }
     }
     out.push_str("}\n");
-    out
+    let mut header = format!("// {}\n", krate.header(module));
+    if !used.is_empty() {
+        writeln!(header, r#"import type {{ {} }} from "../typescript/types.gen";"#, used.into_iter().collect::<Vec<_>>().join(", ")).unwrap();
+    }
+    header + &out
 }
 
 // MARK: - Registration

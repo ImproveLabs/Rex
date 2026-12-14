@@ -54,3 +54,24 @@ fn listener_stub_throws_before_invoking_wasm() {
     assert!(mount.contains(") { throw Object.assign") && mount.contains("ERR_REX_UNSUPPORTED_PLATFORM"), "{mount}");
     assert!(!mount.contains("call("));
 }
+
+#[test]
+fn imports_types_used_only_in_casts() {
+    let files = generated(
+        "casts",
+        r#"
+        #[derive(rex::Record)]
+        struct LiveViewOwner { id: String }
+        #[rex::object]
+        impl View { pub fn placement(&self) -> LiveViewOwner { todo!() } }
+        #[rex::module]
+        impl Views { pub fn view() -> Arc<View> { todo!() } }
+        #[rex::module(web = "Platform")]
+        trait Owners { fn placement(&self) -> Option<LiveViewOwner>; }
+    "#,
+    );
+    for name in ["View", "Owners"] {
+        let web = &files[&format!("typescript/{name}.gen.web.ts")];
+        assert!(web.lines().any(|line| line.starts_with("import type {") && line.contains("LiveViewOwner")), "{web}");
+    }
+}

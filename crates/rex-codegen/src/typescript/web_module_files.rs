@@ -167,7 +167,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .map(|p| parameter_name(&p.js_name))
                     .collect();
                 let invoke_args = invoke_args(&encodes, &param_names);
-                let decode = web_codec::decode_type(krate, &member.returns)?;
+                let decode = web_codec::decode_output(krate, &member.returns, &mut used)?;
                 if member.returns == TypeRef::Unit {
                     let invoke =
                         rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
@@ -209,7 +209,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     "    const __out = rexWebInvoke({0}, {1}, undefined); return {2};",
                     registry,
                     encode_string(&member.js_name),
-                    web_codec::decode_type(krate, &member.returns)?,
+                    web_codec::decode_output(krate, &member.returns, &mut used)?,
                 )
                 .unwrap();
                 writeln!(body, "  }},").unwrap();
@@ -244,7 +244,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         .unwrap();
         writeln!(body, "      switch (event) {{").unwrap();
         for event in &events {
-            let invoke = web_codec::decode_event_payload(krate, event.payload())?;
+            let invoke = web_codec::decode_event_payload(krate, event.payload(), &mut used)?;
             writeln!(
                 body,
                 "        case {0:?}: {1}; break;",
@@ -294,7 +294,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .map(|p| parameter_name(&p.js_name))
                     .collect();
                 let invoke_args = invoke_args(&encodes, &param_names);
-                let decode = web_codec::decode_type(krate, &member.returns)?;
+                let decode = web_codec::decode_output(krate, &member.returns, &mut used)?;
                 let invoke_call =
                     rex_web_invoke_async_call(&registry, &encode_string(&member.js_name), &invoke_args);
                 let inner = format!("const __out = await {invoke_call}; return {decode};");
@@ -313,6 +313,9 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
 
     body.push_str("};\n");
     let mut out = format!("// {header}\n");
+    if !used.is_empty() {
+        writeln!(out, r#"import type {{ {} }} from "./types.gen";"#, used.into_iter().collect::<Vec<_>>().join(", ")).unwrap();
+    }
     out.push_str(&body);
     Ok(out)
 }

@@ -176,10 +176,41 @@ jobs:
             ls "$dir/bin/"
           done
 
+      - name: Pack tarballs for artifact upload
+        working-directory: hosts/node
+        run: |
+          set -euo pipefail
+          mkdir -p tarballs
+          for dir in dist/platforms/*; do
+            npm pack "$dir" --pack-destination tarballs
+          done
+          npm pack ./dist --pack-destination tarballs
+
+          assert_exec() {
+            local tgz="$1" path="$2"
+            if ! grep -Fq "$path" < <(tar -tzf "$tgz"); then
+              return 0
+            fi
+            local perms
+            perms="$(tar -tvzf "$tgz" | grep -F "$path" | awk '{print $1}')"
+            case "$perms" in
+              -rwx*) ;;
+              *)
+                echo "::error::$tgz: $path not executable (mode $perms)"
+                exit 1
+                ;;
+            esac
+          }
+
+          for tgz in tarballs/*.tgz; do
+            assert_exec "$tgz" package/bin/rex-codegen
+            assert_exec "$tgz" package/apple/bin/RexMacros
+          done
+
       - uses: actions/upload-artifact@v4
         with:
-          name: rex-npm-packages
-          path: hosts/node/dist
+          name: rex-npm-tarballs
+          path: hosts/node/tarballs
           if-no-files-found: error
 
   publish:
@@ -225,35 +256,60 @@ jobs:
             exit 1
           fi
 
-      - name: Download staged packages
+      - name: Download staged tarballs
         uses: actions/download-artifact@v4
         with:
-          name: rex-npm-packages
-          path: dist
+          name: rex-npm-tarballs
+          path: tarballs
 
       - name: Publish platform packages and @improvelabs/rex
         run: |
           set -euo pipefail
-          VERSION="$(node -p "require('./dist/package.json').version")"
-          echo "Release version: $VERSION"
+          pkg_field() {
+            tar -xOzf "$1" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).$2"
+          }
 
-          for dir in dist/platforms/*; do
-            name="$(node -p "require('./$dir/package.json').name")"
-            if npm view "${name}@${VERSION}" version >/dev/null 2>&1; then
-              echo "Skip ${name}@${VERSION} (already on npm)"
+          main_tgz=""
+          main_version=""
+          platform_tgzs=()
+
+          for tgz in tarballs/*.tgz; do
+            name="$(pkg_field "$tgz" name)"
+            if [ "$name" = "@improvelabs/rex" ]; then
+              main_tgz="$tgz"
+              main_version="$(pkg_field "$tgz" version)"
             else
-              npm publish "./$dir" --access public
+              platform_tgzs+=("$tgz")
             fi
           done
 
-          if npm view "@improvelabs/rex@${VERSION}" version >/dev/null 2>&1; then
-            echo "Skip @improvelabs/rex@${VERSION} (already on npm)"
-          else
-            npm publish ./dist --access public
+          if [ -z "$main_tgz" ] || [ -z "$main_version" ]; then
+            echo "::error::Main @improvelabs/rex tarball missing from artifact"
+            exit 1
           fi
 
-          if npm view "@improvelabs/rex@${VERSION}" version >/dev/null 2>&1; then
-            TAG="v${VERSION}"
+          echo "Release version: $main_version"
+
+          mapfile -t platform_tgzs < <(printf '%s\n' "${platform_tgzs[@]}" | sort)
+
+          for tgz in "${platform_tgzs[@]}"; do
+            name="$(pkg_field "$tgz" name)"
+            version="$(pkg_field "$tgz" version)"
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "Skip ${name}@${version} (already on npm)"
+            else
+              npm publish "$tgz" --access public
+            fi
+          done
+
+          if npm view "@improvelabs/rex@${main_version}" version >/dev/null 2>&1; then
+            echo "Skip @improvelabs/rex@${main_version} (already on npm)"
+          else
+            npm publish "$main_tgz" --access public
+          fi
+
+          if npm view "@improvelabs/rex@${main_version}" version >/dev/null 2>&1; then
+            TAG="v${main_version}"
             if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
               echo "Tag ${TAG} already exists"
             else
@@ -261,6 +317,6 @@ jobs:
               git push origin "refs/tags/${TAG}"
             fi
           else
-            echo "::error::@improvelabs/rex@${VERSION} is not on npm after publish"
+            echo "::error::@improvelabs/rex@${main_version} is not on npm after publish"
             exit 1
           fi

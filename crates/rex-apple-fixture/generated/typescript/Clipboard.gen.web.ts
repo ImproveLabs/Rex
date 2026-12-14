@@ -6,7 +6,7 @@ import type { ClipboardEvents, ClipboardModule } from "./Clipboard.gen";
 export const Clipboard: ClipboardModule & { name: string } = {
   name: "Clipboard",
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  add(a: bigint, b: bigint) { const __out = rexWebInvoke("Clipboard", "add", a, b); return (__out as bigint); },
+  add(a: number, b: number) { const __out = rexWebInvoke("Clipboard", "add", a, b); return (__out as number); },
   scale(value: number, factor: number) { const __out = rexWebInvoke("Clipboard", "scale", value, factor); return (__out as number); },
   read() { const __out = rexWebInvoke("Clipboard", "read"); return ((__out as null) === null ? null : (__out as string)); },
   write(text: string) { rexWebInvoke("Clipboard", "write", text); },
@@ -14,7 +14,7 @@ export const Clipboard: ClipboardModule & { name: string } = {
   roundTrip(item: ClipItem) { const __out = rexWebInvoke("Clipboard", "roundTrip", item); return (__out as ClipItem); },
   noop() { rexWebInvoke("Clipboard", "noop"); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  store(item: ClipItem) { const __out = rexWebInvoke("Clipboard", "store", item); return (__out as bigint); },
+  store(item: ClipItem) { const __out = rexWebInvoke("Clipboard", "store", item); return (__out as number); },
   items(tag: string | null) { const __out = rexWebInvoke("Clipboard", "items", tag); return (__out as ClipItem[]); },
   format(text: string) { const __out = rexWebInvoke("Clipboard", "format", text); return (__out as ClipFormat); },
   mustRead() { const __out = rexWebInvoke("Clipboard", "mustRead"); return (__out as string); },
@@ -25,11 +25,11 @@ export const Clipboard: ClipboardModule & { name: string } = {
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   get changeCount() {
-    const __out = rexWebInvoke("Clipboard", "changeCount", undefined); return (__out as bigint);
+    const __out = rexWebInvoke("Clipboard", "changeCount", undefined); return (__out as number);
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   get cancellations() {
-    const __out = rexWebInvoke("Clipboard", "cancellations", undefined); return (__out as bigint);
+    const __out = rexWebInvoke("Clipboard", "cancellations", undefined); return (__out as number);
   },
   get hooks() {
     const __out = rexWebInvoke("Clipboard", "hooks", undefined); return (__out as string[]);
@@ -44,6 +44,6 @@ export const Clipboard: ClipboardModule & { name: string } = {
     });
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async pick(delayMs: bigint) { const __out = await rexWebInvokeAsync("Clipboard", "pick", delayMs); return (__out as string); },
+  async pick(delayMs: number) { const __out = await rexWebInvokeAsync("Clipboard", "pick", delayMs); return (__out as string); },
   async clear() { const __out = await rexWebInvokeAsync("Clipboard", "clear"); return undefined; },
 };

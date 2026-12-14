@@ -6,9 +6,9 @@ import type { CounterEvents, CounterModule } from "./Counter.gen";
 export const Counter: CounterModule & { name: string } = {
   name: "Counter",
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  increment(step: bigint) { const __out = rexWebInvoke("Counter", "increment", step); return (__out as bigint); },
+  increment(step: number) { const __out = rexWebInvoke("Counter", "increment", step); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   get current() {
-    const __out = rexWebInvoke("Counter", "current", undefined); return (__out as bigint);
+    const __out = rexWebInvoke("Counter", "current", undefined); return (__out as number);
   },
 };

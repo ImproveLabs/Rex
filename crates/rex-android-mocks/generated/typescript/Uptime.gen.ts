@@ -6,7 +6,7 @@ export type UptimeEvents = Record<string, never>;
 
 export type UptimeModule = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  uptimeMillis(): bigint;
+  uptimeMillis(): number;
   length(offset: Offset): number;
 };
 

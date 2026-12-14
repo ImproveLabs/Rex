@@ -23,7 +23,7 @@ export type HandlesModule = {
   tokenOnMain(name: string): object;
   nameOnMain(token: object): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  readonly describedCount: bigint;
+  readonly describedCount: number;
   readonly current: object | null;
   /** Listens to one of `HandlesEvents`, until `remove()`. */
   addListener<E extends keyof HandlesEvents>(event: E, listener: HandlesEvents[E]): { remove(): void };

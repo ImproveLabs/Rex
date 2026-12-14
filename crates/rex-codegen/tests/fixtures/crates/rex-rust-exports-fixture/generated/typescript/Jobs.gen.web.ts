@@ -13,7 +13,7 @@ export const Jobs: JobsModule = {
    *
    * An `i64` crosses as a JavaScript number: values past 2^53 lose precision.
    */
-  enqueue(options: RexInputs.Options, priority?: RexInputs.Priority | null) { const __out = rexWebInvoke("JobQueue", "enqueue", options, priority); return (__out as bigint); },
+  enqueue(options: RexInputs.Options, priority?: RexInputs.Priority | null) { const __out = rexWebInvoke("JobQueue", "enqueue", options, priority); return (__out as number); },
   /** Echoes tagged states, including nested optionals. */
   echoStates(states: (RexInputs.Status | null)[]) { const __out = rexWebInvoke("JobQueue", "echoStates", states); return (__out as unknown[]); },
 };

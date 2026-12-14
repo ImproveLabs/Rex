@@ -107,7 +107,7 @@
           ],
           "rs": false,
           "text": "enqueue(options:Options,priority:Priority?)->i64",
-          "typescriptReturnType": "bigint"
+          "typescriptReturnType": "number"
         },
         {
           "arity": 1,

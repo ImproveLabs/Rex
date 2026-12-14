@@ -6,11 +6,11 @@ import type { EverythingEvents, EverythingModule } from "./Everything.gen";
 export const Everything: EverythingModule & { name: string } = {
   name: "Everything",
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  add(a: bigint, b: bigint) { const __out = rexWebInvoke("Everything", "add", a, b); return (__out as bigint); },
+  add(a: number, b: number) { const __out = rexWebInvoke("Everything", "add", a, b); return (__out as number); },
   noop() { rexWebInvoke("Everything", "noop"); },
   negate(value: number) { const __out = rexWebInvoke("Everything", "negate", value); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  wide(value: bigint) { const __out = rexWebInvoke("Everything", "wide", value); return (__out as bigint); },
+  wide(value: number) { const __out = rexWebInvoke("Everything", "wide", value); return (__out as number); },
   unsignedMax() { const __out = rexWebInvoke("Everything", "unsignedMax"); return (__out as bigint); },
   isPositive(value: number) { const __out = rexWebInvoke("Everything", "isPositive", value); return (__out as boolean); },
   half(value: number) { const __out = rexWebInvoke("Everything", "half", value); return (__out as number); },
@@ -18,44 +18,44 @@ export const Everything: EverythingModule & { name: string } = {
   /** Eight scalar arguments of eight types (the most a member takes), more than fit in registers with the instance. */
   mix(a: number, b: number, c: number, d: number, e: number, f: number, i: number, j: number) { const __out = rexWebInvoke("Everything", "mix", a, b, c, d, e, f, i, j); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  big() { const __out = rexWebInvoke("Everything", "big"); return (__out as bigint); },
+  big() { const __out = rexWebInvoke("Everything", "big"); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  increment() { const __out = rexWebInvoke("Everything", "increment"); return (__out as bigint); },
+  increment() { const __out = rexWebInvoke("Everything", "increment"); return (__out as number); },
   echo(text: string) { const __out = rexWebInvoke("Everything", "echo", text); return (__out as string); },
   reversed(data: Uint8Array) { const __out = rexWebInvoke("Everything", "reversed", data); return (__out as Uint8Array); },
   child(url: string, name: string) { const __out = rexWebInvoke("Everything", "child", url, name); return (__out as string); },
   later(date: Date, seconds: number) { const __out = rexWebInvoke("Everything", "later", date, seconds); return (__out as Date); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  maybe(value: bigint | null) { const __out = rexWebInvoke("Everything", "maybe", value); return ((__out as null) === null ? null : (__out as bigint)); },
+  maybe(value: number | null) { const __out = rexWebInvoke("Everything", "maybe", value); return ((__out as null) === null ? null : (__out as number)); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sorted(values: bigint[]) { const __out = rexWebInvoke("Everything", "sorted", values); return (__out as bigint[]); },
+  sorted(values: number[]) { const __out = rexWebInvoke("Everything", "sorted", values); return (__out as number[]); },
   unique(values: string[]) { const __out = rexWebInvoke("Everything", "unique", values); return (__out as string[]); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  counts(words: string[]) { const __out = rexWebInvoke("Everything", "counts", words); return (__out as Record<string, (v as bigint)>); },
+  counts(words: string[]) { const __out = rexWebInvoke("Everything", "counts", words); return (__out as Record<string, (v as number)>); },
   nested(value: Record<string, (Kind | null)[]>) { const __out = rexWebInvoke("Everything", "nested", value); return (__out as Record<string, (v as unknown[])>); },
   roundTrip(shape: Shape) { const __out = rexWebInvoke("Everything", "roundTrip", shape); return (__out as Shape); },
   kind(raw: string) { const __out = rexWebInvoke("Everything", "kind", raw); return ((__out as null) === null ? null : (__out as Kind)); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  bigInt64() { const __out = rexWebInvoke("Everything", "bigInt64"); return (__out as bigint); },
+  bigInt64() { const __out = rexWebInvoke("Everything", "bigInt64"); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  optionalTail(first: string, second: string | null, third: bigint | null) { const __out = rexWebInvoke("Everything", "optionalTail", first, second, third); return (__out as string); },
+  optionalTail(first: string, second: string | null, third: number | null) { const __out = rexWebInvoke("Everything", "optionalTail", first, second, third); return (__out as string); },
   fail(code: string, message: string) { const __out = rexWebInvoke("Everything", "fail", code, message); return (__out as string); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  failTyped() { const __out = rexWebInvoke("Everything", "failTyped"); return (__out as bigint); },
+  failTyped() { const __out = rexWebInvoke("Everything", "failTyped"); return (__out as number); },
   failPlain() { rexWebInvoke("Everything", "failPlain"); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  emitTicks(count: bigint, fromBackground: boolean) { rexWebInvoke("Everything", "emitTicks", count, fromBackground); },
+  emitTicks(count: number, fromBackground: boolean) { rexWebInvoke("Everything", "emitTicks", count, fromBackground); },
   ping() { rexWebInvoke("Everything", "ping"); },
   get version() {
     const __out = rexWebInvoke("Everything", "version", undefined); return (__out as string);
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   get counter() {
-    const __out = rexWebInvoke("Everything", "counter", undefined); return (__out as bigint);
+    const __out = rexWebInvoke("Everything", "counter", undefined); return (__out as number);
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   get cancellations() {
-    const __out = rexWebInvoke("Everything", "cancellations", undefined); return (__out as bigint);
+    const __out = rexWebInvoke("Everything", "cancellations", undefined); return (__out as number);
   },
   get hooks() {
     const __out = rexWebInvoke("Everything", "hooks", undefined); return (__out as string[]);
@@ -70,7 +70,7 @@ export const Everything: EverythingModule & { name: string } = {
     });
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async delay(ms: bigint) { const __out = await rexWebInvokeAsync("Everything", "delay", ms); return (__out as bigint); },
+  async delay(ms: number) { const __out = await rexWebInvokeAsync("Everything", "delay", ms); return (__out as number); },
   async asyncEcho(text: string) { const __out = await rexWebInvokeAsync("Everything", "asyncEcho", text); return (__out as string); },
   async asyncNoop() { const __out = await rexWebInvokeAsync("Everything", "asyncNoop"); return undefined; },
   async asyncFail(code: string) { const __out = await rexWebInvokeAsync("Everything", "asyncFail", code); return (__out as string); },

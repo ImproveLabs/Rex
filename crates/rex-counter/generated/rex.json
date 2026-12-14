@@ -118,7 +118,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Adder"
+      "swift": "Adder",
+      "web": null
     },
     {
       "fingerprint": "7423078b6de5ded4",

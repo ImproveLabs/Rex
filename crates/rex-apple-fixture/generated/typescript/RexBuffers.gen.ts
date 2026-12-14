@@ -8,26 +8,26 @@ export type RexBuffersModule = {
   exchange(tick: number): void;
   resetChecks(): void;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  checked(): bigint;
+  checked(): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  errors(): bigint;
+  errors(): number;
   firstError(): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  swiftDriven(frames: bigint, start: bigint, step: bigint, context: bigint, snapshot: boolean): bigint;
+  swiftDriven(frames: number, start: number, step: bigint, context: bigint, snapshot: boolean): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  noCall(buffer: object, frames: bigint, start: bigint): bigint;
+  noCall(buffer: object, frames: number, start: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  touch(buffer: object, offset: bigint, value: number): object;
+  touch(buffer: object, offset: number, value: number): object;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sum(buffer: object, stride: bigint): bigint;
+  sum(buffer: object, stride: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  lastAddress(): bigint;
+  lastAddress(): number;
   echo(buffer: object): object;
   echoBytes(data: Uint8Array): Uint8Array;
   take(buffer: object): void;
   nop(value: number): void;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sumLater(buffer: object): Promise<bigint>;
+  sumLater(buffer: object): Promise<number>;
   exchangeBytes(commands: Uint8Array, tick: number): Uint8Array;
   closeFrame(): void;
   freshFrame(): object;
@@ -36,13 +36,13 @@ export type RexBuffersModule = {
   forgetFrame(): void;
   frameReleased(): boolean;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  liveBlocks(): bigint;
+  liveBlocks(): number;
   viewStatus(buffer: object): string;
   staleView(buffer: object): string;
   wristView(buffer: object): string;
   phaseChecks(step: bigint, context: bigint): string;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  benchSwift(n: bigint): string;
+  benchSwift(n: number): string;
 };
 
 /** JavaScript's name for `RexBuffers`: `requireNativeModule<RexBuffersModule>(RexBuffers.name)`. */

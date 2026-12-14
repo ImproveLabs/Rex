@@ -7,12 +7,12 @@ export const MainThread: MainThreadModule & { name: string } = {
   name: "MainThread",
   peekTitle() { const __out = rexWebInvoke("MainThread", "peekTitle"); return (__out as string); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  occupyCooperativePool() { const __out = rexWebInvoke("MainThread", "occupyCooperativePool"); return (__out as bigint); },
+  occupyCooperativePool() { const __out = rexWebInvoke("MainThread", "occupyCooperativePool"); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  releaseCooperativePool(blocked: bigint) { rexWebInvoke("MainThread", "releaseCooperativePool", blocked); },
+  releaseCooperativePool(blocked: number) { rexWebInvoke("MainThread", "releaseCooperativePool", blocked); },
   async isMainThread() { const __out = await rexWebInvokeAsync("MainThread", "isMainThread"); return (__out as boolean); },
   async setTitle(title: string) { const __out = await rexWebInvokeAsync("MainThread", "setTitle", title); return (__out as string); },
   async currentTitle() { const __out = await rexWebInvokeAsync("MainThread", "currentTitle"); return (__out as string); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async titleLength() { const __out = await rexWebInvokeAsync("MainThread", "titleLength"); return (__out as bigint); },
+  async titleLength() { const __out = await rexWebInvokeAsync("MainThread", "titleLength"); return (__out as number); },
 };

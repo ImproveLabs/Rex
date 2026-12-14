@@ -6,6 +6,6 @@ import type { UptimeEvents, UptimeModule } from "./Uptime.gen";
 export const Uptime: UptimeModule & { name: string } = {
   name: "Uptime",
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  uptimeMillis() { const __out = rexWebInvoke("Uptime", "uptimeMillis"); return (__out as bigint); },
+  uptimeMillis() { const __out = rexWebInvoke("Uptime", "uptimeMillis"); return (__out as number); },
   length(offset: Offset) { const __out = rexWebInvoke("Uptime", "length", offset); return (__out as number); },
 };

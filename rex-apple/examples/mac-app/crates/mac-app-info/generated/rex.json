@@ -48,7 +48,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "AppInfo"
+      "swift": "AppInfo",
+      "web": null
     }
   ],
   "package": "mac_app_info",

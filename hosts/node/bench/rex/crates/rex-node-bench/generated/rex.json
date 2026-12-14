@@ -177,7 +177,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Bench"
+      "swift": "Bench",
+      "web": null
     }
   ],
   "package": "rex_node_bench",

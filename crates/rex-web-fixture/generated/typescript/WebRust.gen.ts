@@ -10,7 +10,7 @@ export type WebRustModule = {
   echoU64(value: bigint): bigint;
   echoI16(value: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  echoI64(value: bigint): bigint;
+  echoI64(value: number): number;
   echoF32(value: number): number;
   echoF64(value: number): number;
   echoDate(value: Date): Date;

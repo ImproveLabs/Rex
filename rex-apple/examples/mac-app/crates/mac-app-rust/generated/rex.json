@@ -108,7 +108,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Counter"
+      "swift": "Counter",
+      "web": null
     },
     {
       "javascriptName": "Unused",
@@ -137,7 +138,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Unused"
+      "swift": "Unused",
+      "web": null
     }
   ],
   "package": "mac_app_rust",

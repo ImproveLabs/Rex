@@ -8,16 +8,16 @@ export const RexBuffers: RexBuffersModule & { name: string } = {
   frame() { const __out = rexWebInvoke("RexBuffers", "frame"); return (__out as Uint8Array); },
   exchange(tick: number) { rexWebInvoke("RexBuffers", "exchange", tick); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  allocatedBytes() { const __out = rexWebInvoke("RexBuffers", "allocatedBytes"); return (__out as bigint); },
+  allocatedBytes() { const __out = rexWebInvoke("RexBuffers", "allocatedBytes"); return (__out as number); },
   resetChecks() { rexWebInvoke("RexBuffers", "resetChecks"); },
   checked() { const __out = rexWebInvoke("RexBuffers", "checked"); return (__out as number); },
   errors() { const __out = rexWebInvoke("RexBuffers", "errors"); return (__out as number); },
   firstError() { const __out = rexWebInvoke("RexBuffers", "firstError"); return (__out as string); },
   touch(buffer: Uint8Array, offset: number, value: number) { const __raw = rexWebInvoke("RexBuffers", "touch", buffer, offset, value) as [unknown, ...Uint8Array[]]; const __out = __raw[0]; buffer.set(__raw[1]!.subarray(0, buffer.length)); return (__out as Uint8Array); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sum(buffer: Uint8Array, stride: number) { const __raw = rexWebInvoke("RexBuffers", "sum", buffer, stride) as [unknown, ...Uint8Array[]]; const __out = __raw[0]; buffer.set(__raw[1]!.subarray(0, buffer.length)); return (__out as bigint); },
+  sum(buffer: Uint8Array, stride: number) { const __raw = rexWebInvoke("RexBuffers", "sum", buffer, stride) as [unknown, ...Uint8Array[]]; const __out = __raw[0]; buffer.set(__raw[1]!.subarray(0, buffer.length)); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  lastAddress() { const __out = rexWebInvoke("RexBuffers", "lastAddress"); return (__out as bigint); },
+  lastAddress() { const __out = rexWebInvoke("RexBuffers", "lastAddress"); return (__out as number); },
   echo(buffer: Uint8Array) { const __raw = rexWebInvoke("RexBuffers", "echo", buffer) as [unknown, ...Uint8Array[]]; const __out = __raw[0]; buffer.set(__raw[1]!.subarray(0, buffer.length)); return (__out as Uint8Array); },
   echoBytes(data: Uint8Array) { const __out = rexWebInvoke("RexBuffers", "echoBytes", data); return (__out as Uint8Array); },
   take(buffer: Uint8Array) { rexWebInvoke("RexBuffers", "take", buffer); },

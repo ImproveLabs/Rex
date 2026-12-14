@@ -30,7 +30,7 @@ export const Handles: HandlesModule & { name: string } = {
   nameOnMain(token: object) { const __out = rexWebInvoke("Handles", "nameOnMain", throw Object.assign(new Error("token is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); return (__out as string); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   get describedCount() {
-    const __out = rexWebInvoke("Handles", "describedCount", undefined); return (__out as bigint);
+    const __out = rexWebInvoke("Handles", "describedCount", undefined); return (__out as number);
   },
   get current() {
     const __out = rexWebInvoke("Handles", "current", undefined); return ((__out as null) === null ? null : (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })());

@@ -212,7 +212,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": null
+      "swift": null,
+      "web": null
     }
   ],
   "package": "rex_spike",

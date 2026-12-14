@@ -358,7 +358,7 @@
           "parameters": [
             {
               "name": "value",
-              "typescriptType": "bigint"
+              "typescriptType": "number"
             }
           ],
           "platforms": [
@@ -366,7 +366,7 @@
           ],
           "rs": false,
           "text": "echoI64(value:i64)->i64",
-          "typescriptReturnType": "bigint"
+          "typescriptReturnType": "number"
         },
         {
           "arity": 1,

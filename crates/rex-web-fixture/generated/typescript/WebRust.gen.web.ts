@@ -14,7 +14,7 @@ export const WebRust: WebRustModule = {
   echoU64(value: bigint) { const __out = rexWebInvoke("WebRust", "echoU64", value); return (__out as bigint); },
   echoI16(value: number) { const __out = rexWebInvoke("WebRust", "echoI16", value); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  echoI64(value: bigint) { const __out = rexWebInvoke("WebRust", "echoI64", value); return (__out as bigint); },
+  echoI64(value: number) { const __out = rexWebInvoke("WebRust", "echoI64", value); return (__out as number); },
   echoF32(value: number) { const __out = rexWebInvoke("WebRust", "echoF32", value); return (__out as number); },
   echoF64(value: number) { const __out = rexWebInvoke("WebRust", "echoF64", value); return (__out as number); },
   echoDate(value: Date) { const __out = rexWebInvoke("WebRust", "echoDate", value); return (__out as Date); },

@@ -5,9 +5,9 @@ export type CounterEvents = Record<string, never>;
 
 export type CounterModule = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  increment(step: bigint): bigint;
+  increment(step: number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  readonly current: bigint;
+  readonly current: number;
 };
 
 /** JavaScript's name for `Counter`: `requireNativeModule<CounterModule>(Counter.name)`. */

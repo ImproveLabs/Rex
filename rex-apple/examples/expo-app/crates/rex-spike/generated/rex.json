@@ -192,7 +192,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Spike"
+      "swift": "Spike",
+      "web": null
     },
     {
       "javascriptName": "SpikeLegacy",
@@ -400,7 +401,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "SpikeLegacy"
+      "swift": "SpikeLegacy",
+      "web": null
     },
     {
       "javascriptName": "Unbound",
@@ -434,7 +436,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Unbound"
+      "swift": "Unbound",
+      "web": null
     }
   ],
   "package": "rex_spike",

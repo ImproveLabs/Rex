@@ -8,7 +8,7 @@ export const RexTest: RexTestModule & { name: string } = {
   add(a: number, b: number) { const __out = rexWebInvoke("RexTest", "add", a, b); return (__out as number); },
   scale(x: number, by: number) { const __out = rexWebInvoke("RexTest", "scale", x, by); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  isEven(n: bigint) { const __out = rexWebInvoke("RexTest", "isEven", n); return (__out as boolean); },
+  isEven(n: number) { const __out = rexWebInvoke("RexTest", "isEven", n); return (__out as boolean); },
   greet(name: string) { const __out = rexWebInvoke("RexTest", "greet", name); return (__out as string); },
   maybeGreet(name: string | null) { const __out = rexWebInvoke("RexTest", "maybeGreet", name); return ((__out as null) === null ? null : (__out as string)); },
   centroid(points: Point[]) { const __out = rexWebInvoke("RexTest", "centroid", points); return (__out as Point); },
@@ -22,9 +22,9 @@ export const RexTest: RexTestModule & { name: string } = {
       rexWebReleaseClosure(__rex_c0);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sumInts(values: number[]) { const __out = rexWebInvoke("RexTest", "sumInts", values); return (__out as bigint); },
+  sumInts(values: number[]) { const __out = rexWebInvoke("RexTest", "sumInts", values); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  sumLongs(values: bigint[]) { const __out = rexWebInvoke("RexTest", "sumLongs", values); return (__out as bigint); },
+  sumLongs(values: number[]) { const __out = rexWebInvoke("RexTest", "sumLongs", values); return (__out as number); },
   sumFloats(values: number[]) { const __out = rexWebInvoke("RexTest", "sumFloats", values); return (__out as number); },
   sumDoubles(values: number[]) { const __out = rexWebInvoke("RexTest", "sumDoubles", values); return (__out as number); },
   countTrue(values: boolean[]) { const __out = rexWebInvoke("RexTest", "countTrue", values); return (__out as number); },
@@ -34,7 +34,7 @@ export const RexTest: RexTestModule & { name: string } = {
   threadName() { const __out = rexWebInvoke("RexTest", "threadName"); return (__out as string); },
   clipboardText() { const __out = rexWebInvoke("RexTest", "clipboardText"); return ((__out as null) === null ? null : (__out as string)); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  checksum(bytes: Uint8Array) { const __out = rexWebInvoke("RexTest", "checksum", bytes); return (__out as bigint); },
+  checksum(bytes: Uint8Array) { const __out = rexWebInvoke("RexTest", "checksum", bytes); return (__out as number); },
   reversedBytes(bytes: Uint8Array) { const __out = rexWebInvoke("RexTest", "reversedBytes", bytes); return (__out as Uint8Array); },
   blobSize(blob: Blob) { const __out = rexWebInvoke("RexTest", "blobSize", blob); return (__out as number); },
   makeBlob(name: string, size: number) { const __out = rexWebInvoke("RexTest", "makeBlob", name, size); return (__out as Blob); },
@@ -76,10 +76,10 @@ export const RexTest: RexTestModule & { name: string } = {
     } },
   pressPrimitive(code: number) { const __out = rexWebInvoke("RexTest", "pressPrimitive", code); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  primitives(f: (arg0: number) => number, mix: (arg0: number, arg1: bigint, arg2: number, arg3: number, arg4: boolean) => number, action: () => void, floatOf: (arg0: bigint) => number, test: (arg0: number) => boolean) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return f(arg_0); });
-    const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as bigint; const arg_2 = args[2] as number; const arg_3 = args[3] as number; const arg_4 = args[4] as boolean; return mix(arg_0, arg_1, arg_2, arg_3, arg_4); });
+  primitives(f: (arg0: number) => number, mix: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number, action: () => void, floatOf: (arg0: number) => number, test: (arg0: number) => boolean) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return f(arg_0); });
+    const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as number; const arg_2 = args[2] as number; const arg_3 = args[3] as number; const arg_4 = args[4] as boolean; return mix(arg_0, arg_1, arg_2, arg_3, arg_4); });
     const __rex_c2 = rexWebRetainClosure((...args) => {  action(); });
-    const __rex_c3 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as bigint; return floatOf(arg_0); });
+    const __rex_c3 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return floatOf(arg_0); });
     const __rex_c4 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return test(arg_0); });
     try {
       const __out = rexWebInvoke("RexTest", "primitives", __rex_c0, __rex_c1, __rex_c2, __rex_c3, __rex_c4); return (__out as string);
@@ -109,7 +109,7 @@ export const RexTest: RexTestModule & { name: string } = {
       rexWebReleaseClosure(__rex_c1);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  spread(join: (arg0: number, arg1: bigint, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Point) => string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as bigint; const arg_2 = args[2] as number; const arg_3 = args[3] as boolean; const arg_4 = args[4] as string; const arg_5 = args[5] as number; const arg_6 = args[6] as number[]; const arg_7 = args[7] as Point; return join(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7); });
+  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Point) => string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as number; const arg_2 = args[2] as number; const arg_3 = args[3] as boolean; const arg_4 = args[4] as string; const arg_5 = args[5] as number; const arg_6 = args[6] as number[]; const arg_7 = args[7] as Point; return join(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7); });
     try {
       const __out = rexWebInvoke("RexTest", "spread", __rex_c0); return (__out as string);
     } finally {
@@ -170,13 +170,13 @@ export const RexTest: RexTestModule & { name: string } = {
     });
   },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async doubleLater(x: number, delayMs: bigint) { const __out = await rexWebInvokeAsync("RexTest", "doubleLater", x, delayMs); return (__out as number); },
+  async doubleLater(x: number, delayMs: number) { const __out = await rexWebInvokeAsync("RexTest", "doubleLater", x, delayMs); return (__out as number); },
   async fail(code: string) { const __out = await rexWebInvokeAsync("RexTest", "fail", code); return (__out as number); },
   async hang() { const __out = await rexWebInvokeAsync("RexTest", "hang"); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async tripleLater(x: number, delayMs: bigint) { const __out = await rexWebInvokeAsync("RexTest", "tripleLater", x, delayMs); return (__out as number); },
+  async tripleLater(x: number, delayMs: number) { const __out = await rexWebInvokeAsync("RexTest", "tripleLater", x, delayMs); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async awaitClosure(f: (arg0: number) => Promise<number>, x: number, timeoutMs: bigint) { const __out = await rexWebInvokeAsync("RexTest", "awaitClosure", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, x, timeoutMs); return (__out as string); },
+  async awaitClosure(f: (arg0: number) => Promise<number>, x: number, timeoutMs: number) { const __out = await rexWebInvokeAsync("RexTest", "awaitClosure", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, x, timeoutMs); return (__out as string); },
   async relay(f: (arg0: number) => Promise<number>, x: number) { const __out = await rexWebInvokeAsync("RexTest", "relay", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, x); return (__out as number); },
   async callAsyncHandler(x: number) { const __out = await rexWebInvokeAsync("RexTest", "callAsyncHandler", x); return (__out as string); },
   async awaitText(f: (arg0: string) => Promise<string>, text: string) { const __out = await rexWebInvokeAsync("RexTest", "awaitText", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, text); return (__out as number); },

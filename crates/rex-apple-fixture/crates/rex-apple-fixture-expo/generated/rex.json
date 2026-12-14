@@ -113,7 +113,8 @@
       ],
       "rs": false,
       "source": "src/rex.rs",
-      "swift": "Counter"
+      "swift": "Counter",
+      "web": null
     }
   ],
   "package": "rex_apple_fixture_expo",

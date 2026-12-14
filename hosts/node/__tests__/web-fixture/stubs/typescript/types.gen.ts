@@ -24,7 +24,7 @@ export interface WebCounter extends Disposable {
 }
 
 export declare namespace RexInputs {
-  export type WebCounter = import("./types.gen.ts").WebCounter;
+  export type WebCounter = import("./types.gen").WebCounter;
   export type Point = {
     x: number;
     y: number;

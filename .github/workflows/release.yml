@@ -186,13 +186,28 @@ jobs:
           done
           npm pack ./dist --pack-destination tarballs
 
-          assert_exec() {
+          tar_entry_mode() {
+            tar -tvzf "$1" | awk -v want="$2" '$NF == want { print $1; exit }'
+          }
+
+          require_present() {
             local tgz="$1" path="$2"
-            if ! grep -Fq "$path" < <(tar -tzf "$tgz"); then
-              return 0
-            fi
             local perms
-            perms="$(tar -tvzf "$tgz" | grep -F "$path" | awk '{print $1}')"
+            perms="$(tar_entry_mode "$tgz" "$path")"
+            if [ -z "$perms" ]; then
+              echo "::error::$tgz: missing $path"
+              exit 1
+            fi
+          }
+
+          require_exec() {
+            local tgz="$1" path="$2"
+            local perms
+            perms="$(tar_entry_mode "$tgz" "$path")"
+            if [ -z "$perms" ]; then
+              echo "::error::$tgz: missing $path"
+              exit 1
+            fi
             case "$perms" in
               -rwx*) ;;
               *)
@@ -203,8 +218,14 @@ jobs:
           }
 
           for tgz in tarballs/*.tgz; do
-            assert_exec "$tgz" package/bin/rex-codegen
-            assert_exec "$tgz" package/apple/bin/RexMacros
+            pkg_name="$(tar -xOzf "$tgz" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).name")"
+            if [ "$pkg_name" = "@improvelabs/rex" ]; then
+              require_exec "$tgz" package/apple/bin/RexMacros
+            elif [ "$pkg_name" = "@improvelabs/rex-win32-x64" ]; then
+              require_present "$tgz" package/bin/rex-codegen.exe
+            else
+              require_exec "$tgz" package/bin/rex-codegen
+            fi
           done
 
       - uses: actions/upload-artifact@v4

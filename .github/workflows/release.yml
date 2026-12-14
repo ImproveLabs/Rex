@@ -217,7 +217,7 @@ jobs:
             esac
           }
 
-          for tgz in tarballs/*.tgz; do
+          for tgz in ./tarballs/*.tgz; do
             pkg_name="$(tar -xOzf "$tgz" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).name")"
             if [ "$pkg_name" = "@improvelabs/rex" ]; then
               require_exec "$tgz" package/apple/bin/RexMacros
@@ -294,7 +294,7 @@ jobs:
           main_version=""
           platform_tgzs=()
 
-          for tgz in tarballs/*.tgz; do
+          for tgz in ./tarballs/*.tgz; do
             name="$(pkg_field "$tgz" name)"
             if [ "$name" = "@improvelabs/rex" ]; then
               main_tgz="$tgz"

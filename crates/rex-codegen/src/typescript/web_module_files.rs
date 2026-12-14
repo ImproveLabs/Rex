@@ -133,7 +133,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         body.push_str(&doc("  ", Some("Listens to one of the module's events (web)."), &[]));
         writeln!(
             body,
-            "  addListener<E extends keyof {name}Events>(_event: E, _listener: {name}Events[E]) {{ return {{ remove() {{}} }}; }},"
+            "  addListener<E extends keyof {name}Events>(_event: E, _listener: {name}Events[E]) {{ throw Object.assign(new Error(\"module events are not supported on web yet\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }}); }},"
         )
         .unwrap();
     }

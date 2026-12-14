@@ -68,6 +68,36 @@ name RexLink loads (`shippedLibrary` in `rex autolinking resolve --json`). Gradl
 crate instead of the generated cdylib. `rex autolinking verify` checks the owner path, crate types, link
 dependency, and that `src/lib.rs` calls the entry API (it cannot prove you call it from the right thread).
 
+Run `rex autolinking link` (or `rex generate --all` at the app root) after install to write the link crate
+without compiling Rust, so `cargo check --workspace` can run before the first Android or Apple build.
+
+When `link.owner` is itself a member of your app's Cargo workspace (inheriting `version.workspace`,
+`edition.workspace`, or `workspace = true` dependencies), Rex builds the owner in that workspace instead of a
+short-lived workspace under `.rex/native`. The workspace root must list `link.dir` as a `[workspace]` member,
+patch every Rex crate the link crate needs with `[patch.rex]`, and ship `.cargo/config.toml` for the `rex`
+registry. `rex autolinking verify` reports missing pieces with the exact lines to add (`rex explain REX0502`).
+
+Example workspace next to `package.json`:
+
+```toml
+[workspace]
+resolver = "2"
+members = ["crates/native", "crates/shared", ".rex/link"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[patch.rex]
+rex = { path = "node_modules/@improvelabs/rex/crates/rex" }
+rex-macros = { path = "node_modules/@improvelabs/rex/crates/rex-macros" }
+rex-buffer = { path = "node_modules/@improvelabs/rex/crates/rex-buffer" }
+rex-decl = { path = "node_modules/@improvelabs/rex/crates/rex-decl" }
+rex-codegen = { path = "node_modules/@improvelabs/rex/crates/rex-codegen" }
+```
+
+After `npm install`, run `rex autolinking link`, commit `.rex/link/Cargo.lock`, then `cargo check --workspace`.
+
 Call `rex_autolink::start()` from your own `JNI_OnLoad` when app setup must run before RexLink's
 `nativeStart`; the first call runs registration and module `start` hooks, and RexLink's later call is a
 no-op that returns the same result. `rex explain REX0501` describes calling `start()` too late (Rex does

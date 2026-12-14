@@ -74,6 +74,10 @@ function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean;
       return;
     }
   }
+  if (!check && projectRoot && manifests.length > 0 && (args.all || args.project)) {
+    const resolution = resolveModules(projectRoot);
+    writeLinkCrate(linkCrate(resolution), projectRoot);
+  }
 }
 
 function parsePlatform(value: string | undefined): Platform | undefined {

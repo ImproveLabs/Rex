@@ -17,8 +17,17 @@
         "typescript": "7.0.2",
       },
     },
+    "__tests__/web-fixture": {
+      "name": "rex-web-fixture-app",
+      "version": "0.0.0",
+      "dependencies": {
+        "@improvelabs/rex": "workspace:*",
+      },
+    },
   },
   "packages": {
+    "@improvelabs/rex": ["@improvelabs/rex@root:", {}],
+
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@types/node": ["@types/node@26.6.12", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg=="],
@@ -68,6 +77,8 @@
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "citty-universal": ["citty-universal@0.2.2", "", {}, "sha512-7EnbCINWG7mcKuOp2cFIHHbL05sCyAqZ9L3VARZUIcGem1s87pbHJX/iohhgAN9qwfi1GtAAh9WWRnnQrrFhwQ=="],
+
+    "rex-web-fixture-app": ["rex-web-fixture-app@workspace:__tests__/web-fixture"],
 
     "semver": ["semver@7.7.3", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q=="],
 

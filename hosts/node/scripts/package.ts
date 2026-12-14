@@ -42,7 +42,7 @@ for (const part of ["android", "apple", "crates", "templates", "platforms"]) {
   rmSync(join(distDir, part), { recursive: true, force: true });
 }
 
-const { private: _sourceOnly, scripts: _scripts, devDependencies: _devDeps, files: _files, ...metadata } = pkg;
+const { private: _sourceOnly, scripts: _scripts, devDependencies: _devDeps, files: _files, workspaces: _workspaces, ...metadata } = pkg;
 type ExportEntry = string | { browser?: string; default: string };
 const compiled = (paths: Record<string, ExportEntry>) =>
   Object.fromEntries(

@@ -235,7 +235,7 @@ pub(crate) fn parameter_name(name: &str) -> String {
 fn scalar(name: &str) -> &'static str {
     match name {
         "bool" => "boolean",
-        "i64" | "u64" => "bigint",
+        "u64" => "bigint",
         _ => "number",
     }
 }
@@ -301,6 +301,24 @@ pub(crate) fn i64_shape(shape: &Shape) -> bool {
         Shape::Scalar("i64") => true,
         Shape::Optional(inner) | Shape::Array(inner) | Shape::Dictionary(inner) => i64_shape(inner),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod scalar_tests {
+    use super::{scalar, shape, ts_type};
+    use rex_decl::{Shape, TypeRef};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn i64_maps_to_number_and_u64_to_bigint() {
+        assert_eq!(scalar("i64"), "number");
+        assert_eq!(scalar("u64"), "bigint");
+        assert_eq!(scalar("i32"), "number");
+        assert_eq!(shape(&Shape::Scalar("i64".into()), false), "number");
+        assert_eq!(shape(&Shape::Scalar("u64".into()), false), "bigint");
+        assert_eq!(ts_type(&TypeRef::Scalar("i64".into()), &mut BTreeSet::new(), None), "number");
+        assert_eq!(ts_type(&TypeRef::Scalar("u64".into()), &mut BTreeSet::new(), None), "bigint");
     }
 }
 

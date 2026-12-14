@@ -98,7 +98,8 @@ fn decode_type_with(
     Ok(match ty {
         TypeRef::Scalar(name) => match *name {
             "bool" => "(__out as boolean)".to_string(),
-            "u64" | "i64" => "(__out as bigint)".to_string(),
+            "u64" => "(__out as bigint)".to_string(),
+            "i64" => "(__out as number)".to_string(),
             _ => "(__out as number)".to_string(),
         },
         TypeRef::String | TypeRef::Url => "(__out as string)".to_string(),

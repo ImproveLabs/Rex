@@ -31,19 +31,36 @@ pub fn read_i16(value: &JsValue) -> Result<i16> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn read_i64(value: &JsValue) -> Result<i64> {
-    if let Some(int) = value.as_f64() {
-        return Ok(int as i64);
+fn js_kind(value: &JsValue) -> &'static str {
+    if value.is_undefined() {
+        "undefined"
+    } else if value.is_null() {
+        "null"
+    } else if value.as_bool().is_some() {
+        "boolean"
+    } else if value.as_f64().is_some() {
+        "number"
+    } else if value.as_string().is_some() {
+        "string"
+    } else if value.dyn_ref::<BigInt>().is_some() {
+        "bigint"
+    } else if value.is_object() {
+        "object"
+    } else {
+        "symbol"
     }
-    let Some(bigint) = value.dyn_ref::<BigInt>() else {
-        return Err(bad_arg("expected a bigint or number"));
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn read_i64(value: &JsValue) -> Result<i64> {
+    let Some(n) = value.as_f64() else {
+        return Err(bad_arg(format!("expected i64, got {}", js_kind(value))));
     };
-    bigint
-        .to_string(10)
-        .ok()
-        .and_then(|text| text.as_string())
-        .and_then(|digits| digits.parse::<i64>().ok())
-        .ok_or_else(|| bad_arg("expected a bigint or number"))
+    if n >= i64::MIN as f64 && n < (i64::MAX as f64 + 1.) && n.trunc() == n {
+        Ok(n as i64)
+    } else {
+        Err(bad_arg(format!("expected i64, got {n}")))
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -145,7 +162,7 @@ pub fn write_i16(value: i16) -> JsValue {
 
 #[cfg(target_arch = "wasm32")]
 pub fn write_i64(value: i64) -> JsValue {
-    JsValue::from(BigInt::from(value))
+    JsValue::from(value as f64)
 }
 
 #[cfg(target_arch = "wasm32")]

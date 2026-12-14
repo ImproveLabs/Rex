@@ -88,8 +88,7 @@ pub fn dispose(type_name: &str, handle: u32) -> Result<()> {
 #[cfg(all(feature = "js", target_arch = "wasm32"))]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn rex_web_dispose_object(type_name: &str, handle: u32) -> std::result::Result<(), wasm_bindgen::JsValue> {
-    dispose(type_name, handle)
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&format!("{}: {}", error.code, error.message)))
+    dispose(type_name, handle).map_err(super::js_error::error_to_js)
 }
 
 #[cfg(feature = "js")]
@@ -105,5 +104,17 @@ impl<T: Object + Send + Sync + 'static> Decode for Arc<T> {
     fn decode(reader: &mut Reader<'_>) -> Result<Self> {
         let handle = i32::decode(reader)? as u32;
         unwrap_arc(handle)
+    }
+}
+
+#[cfg(all(feature = "js", target_arch = "wasm32"))]
+impl<T: Object + Send + Sync + 'static> super::JsArg for Arc<T> {
+    fn from_js(value: &wasm_bindgen::JsValue) -> Result<Self> {
+        let handle = <u32 as super::JsArg>::from_js(value)?;
+        unwrap_arc(handle)
+    }
+
+    fn into_js(self) -> wasm_bindgen::JsValue {
+        super::js_wire::write_i32(adopt_arc(self) as i32)
     }
 }

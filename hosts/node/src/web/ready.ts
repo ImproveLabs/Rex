@@ -18,9 +18,16 @@ type WasmGlue = {
   rex_web_deliver_rust_event?: (module: string, event: string, payload: unknown) => void;
   rex_web_dispose_object?: (typeName: string, handle: number) => void;
   rex_web_start?: () => boolean;
+  rex_web_rust_sync_closure_count?: () => number;
 };
 
 let readyPromise: Promise<void> | null = null;
+let wasmRustSyncClosureCount: (() => number) | null = null;
+
+/** Test hook: Rust-side sync closure handlers registered in wasm. */
+export function rexWebRustSyncClosureTableSize() {
+  return wasmRustSyncClosureCount?.() ?? 0;
+}
 
 export async function rexWebReady(options: RexWebReadyOptions): Promise<void> {
   if (!readyPromise) {
@@ -40,7 +47,7 @@ async function load(options: RexWebReadyOptions) {
   const glue = (await import(glueUrl)) as WasmGlue;
   const response = await fetch(wasmUrl);
   if (!response.ok) throw new Error(`failed to fetch ${wasmUrl}: ${response.status}`);
-  await glue.default(response);
+  await glue.default({ module_or_path: response });
   if (typeof glue.rex_web_start === "function" && !glue.rex_web_start()) {
     throw new Error("rex_web_start returned false");
   }
@@ -60,6 +67,9 @@ async function load(options: RexWebReadyOptions) {
       : undefined,
     platform: options.platform,
   });
+  wasmRustSyncClosureCount = glue.rex_web_rust_sync_closure_count
+    ? () => glue.rex_web_rust_sync_closure_count!()
+    : null;
 }
 
 export { assertReady, rexWebInvoke } from "./host.ts";

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { rexWebReady, rexWebClosureTableSize } from "../../src/web/index.ts";
 import { RexWebHost } from "../../src/web/host.ts";
-import { Writer } from "../../src/web/codec.ts";
 import { WebFixture } from "./stubs/typescript/WebFixture.gen.web.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";
 import { WEB_FIXTURE_VERSION } from "./stubs/typescript/constants.gen.ts";
@@ -34,24 +33,29 @@ describe("rex web wasm", () => {
     expect(WebFixture.caption).toBe("set-on-web");
     await expect(WebFixture.echoDelayed("async-args")).resolves.toBe("async-args");
     try {
-      RexWebHost.rex_web_platform_invoke("Missing", "nope", new Uint8Array(0));
+      RexWebHost.rex_web_platform_invoke("Missing", "nope", []);
       throw new Error("expected throw");
     } catch (error) {
       expect((error as { code?: string }).code).toBe("ERR_REX_UNSUPPORTED_PLATFORM");
     }
-    const events: number[] = [];
-    const sub = WebFixture.addListener("tick", (n) => events.push(n));
-    const tickBytes = new Writer();
-    tickBytes.writeI32(4);
-    RexWebHost.rex_web_deliver_event("WebFixture", "tick", tickBytes.toUint8Array());
-    expect(events).toEqual([4]);
+
+    const jsEvents: number[] = [];
+    const sub = WebFixture.addListener("tick", (n) => jsEvents.push(n as number));
+    RexWebHost.rex_web_deliver_event("WebFixture", "tick", 4);
     WebRust.emitFixtureTick(9);
-    expect(events).toEqual([4, 9]);
+    expect(jsEvents).toEqual([4, 9]);
+
+    WebRust.beginRustTickListen();
+    WebRust.emitFixtureTick(11);
+    RexWebHost.rex_web_deliver_event("WebFixture", "tick", 12);
+    expect(WebRust.drainRustTicks().sort((a, b) => a - b)).toEqual([11, 12]);
+    WebRust.endRustTickListen();
+    expect(jsEvents).toEqual([4, 9, 11, 12]);
+
     sub.remove();
-    const afterRemove = new Writer();
-    afterRemove.writeI32(1);
-    RexWebHost.rex_web_deliver_event("WebFixture", "tick", afterRemove.toUint8Array());
-    expect(events).toEqual([4, 9]);
+    RexWebHost.rex_web_deliver_event("WebFixture", "tick", 1);
+    expect(jsEvents).toEqual([4, 9, 11, 12]);
+
     expect(WebRust.combine(40, 2)).toBe(42);
     expect(WebRust.greet("wasm")).toBe("hello, wasm");
     expect(WebRust.translate({ x: 1, y: 2 }, 3, 4)).toEqual({ x: 4, y: 6 });

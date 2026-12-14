@@ -11,10 +11,11 @@ export interface RexWebReadyOptions {
 
 type WasmGlue = {
   default: (input?: RequestInfo | URL | Response | BufferSource | WebAssembly.Module) => Promise<unknown>;
-  rex_web_invoke: (module: string, member: string, args: Uint8Array) => Uint8Array;
-  rex_web_invoke_async?: (module: string, member: string, args: Uint8Array) => Promise<Uint8Array>;
+  rex_web_invoke: (module: string, member: string, args: unknown) => unknown;
+  rex_web_invoke_async?: (module: string, member: string, args: unknown) => Promise<unknown>;
+  rex_web_call_rust_sync_closure?: (id: number, args: unknown) => unknown;
   rex_web_retain_closure?: (callback: (...args: unknown[]) => unknown) => number;
-  rex_web_deliver_rust_event?: (module: string, event: string, payload: Uint8Array) => void;
+  rex_web_deliver_rust_event?: (module: string, event: string, payload: unknown) => void;
   rex_web_dispose_object?: (typeName: string, handle: number) => void;
   rex_web_start?: () => boolean;
 };
@@ -53,6 +54,9 @@ async function load(options: RexWebReadyOptions) {
       : undefined,
     deliverRustEvent: glue.rex_web_deliver_rust_event
       ? (module, event, payload) => glue.rex_web_deliver_rust_event!(module, event, payload)
+      : undefined,
+    callRustSyncClosure: glue.rex_web_call_rust_sync_closure
+      ? (id, args) => glue.rex_web_call_rust_sync_closure!(id, args)
       : undefined,
     platform: options.platform,
   });

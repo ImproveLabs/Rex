@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use crate::tick_listen::{rust_ticks, tick_subscription};
+
 pub struct WebRust;
 
 #[rex::constant(typescript)]
@@ -47,6 +49,42 @@ impl WebRust {
         a.saturating_add(b)
     }
 
+    pub fn echo_u8(value: u8) -> u8 {
+        value
+    }
+
+    pub fn echo_u16(value: u16) -> u16 {
+        value
+    }
+
+    pub fn echo_u32(value: u32) -> u32 {
+        value
+    }
+
+    pub fn echo_i16(value: i16) -> i16 {
+        value
+    }
+
+    pub fn echo_i64(value: i64) -> i64 {
+        value
+    }
+
+    pub fn echo_f32(value: f32) -> f32 {
+        value
+    }
+
+    pub fn echo_f64(value: f64) -> f64 {
+        value
+    }
+
+    pub fn echo_date(value: rex::Date) -> rex::Date {
+        value
+    }
+
+    pub fn echo_string(value: &str) -> String {
+        value.to_string()
+    }
+
     pub fn greet(name: &str) -> String {
         format!("hello, {name}")
     }
@@ -80,6 +118,24 @@ impl WebRust {
         rex::web::emit("WebFixture", "tick", count);
     }
 
+    pub fn begin_rust_tick_listen() {
+        *tick_subscription().lock().expect("tick subscription") = Some(
+            rex::web::subscribe_event::<i32, _>("WebFixture", "tick", |result| {
+                if let Ok(value) = result {
+                    rust_ticks().lock().expect("rust ticks").push(value);
+                }
+            })
+            .expect("subscribe tick"),
+        );
+    }
+
+    pub fn drain_rust_ticks() -> Vec<i32> {
+        std::mem::take(&mut *rust_ticks().lock().expect("rust ticks"))
+    }
+
+    pub fn end_rust_tick_listen() {
+        tick_subscription().lock().expect("tick subscription").take();
+    }
 }
 
 #[rex::module(web = "WebFixturePlatform")]

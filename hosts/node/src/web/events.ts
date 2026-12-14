@@ -1,6 +1,4 @@
-import { Reader } from "./codec.ts";
-
-type ListenerEntry = { listener: (payload: Uint8Array) => void; active: boolean };
+type ListenerEntry = { listener: (payload: unknown) => void; active: boolean };
 
 const listeners = new Map<string, ListenerEntry[]>();
 const rustObservers = new Map<string, number>();
@@ -22,12 +20,18 @@ function listFor(module: string, event: string) {
 export type ObservedHook = (module: string, event: string, start: boolean) => void;
 
 let observedHook: ObservedHook | null = null;
+let deliverRustEvent: ((module: string, event: string, payload: unknown) => void) | null = null;
 
-export function configureWebEvents(hook: ObservedHook | null) {
+export function configureWebEvents(
+  hook: ObservedHook | null,
+  rustDeliver: ((module: string, event: string, payload: unknown) => void) | null = null,
+) {
   observedHook = hook;
+  deliverRustEvent = rustDeliver;
 }
 
-export function rexWebDeliverEvent(module: string, event: string, payload: Uint8Array) {
+export function rexWebDeliverEvent(module: string, event: string, payload: unknown) {
+  deliverRustEvent?.(module, event, payload);
   const k = key(module, event);
   const entries = listeners.get(k);
   if (!entries?.length) return;
@@ -60,7 +64,7 @@ export function rexWebRustObserver(module: string, event: string, delta: number)
 export function rexWebAddListener(
   module: string,
   event: string,
-  listener: (payload: Uint8Array) => void,
+  listener: (payload: unknown) => void,
 ): { remove(): void } {
   if (typeof listener !== "function") {
     throw new TypeError("rex web: a listener must be a function");
@@ -87,8 +91,4 @@ export function rexWebAddListener(
       }
     },
   };
-}
-
-export function decodePayload<T>(bytes: Uint8Array, read: (r: Reader) => T): T {
-  return read(new Reader(bytes));
 }

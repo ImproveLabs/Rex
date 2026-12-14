@@ -1,4 +1,3 @@
-import { Reader, Writer } from "./codec.ts";
 import {
   configureWebEvents,
   rexWebAddListener,
@@ -9,27 +8,33 @@ import { rexWebCallClosure, rexWebReleaseClosure, rexWebRetainClosure } from "./
 import type { ObservedHook } from "./events.ts";
 
 export type PlatformMember =
-  | ((args: Uint8Array) => Uint8Array)
-  | ((args: Uint8Array) => Promise<Uint8Array>);
+  | ((...args: unknown[]) => unknown)
+  | ((...args: unknown[]) => Promise<unknown>);
 
 export type PlatformHalf = Record<string, Record<string, PlatformMember>>;
 
+function packInvokeArgs(args: unknown[]): unknown {
+  if (args.length === 0) return [];
+  return args.length === 1 ? [args[0]] : args;
+}
+
 let ready = false;
-let wasmInvoke: ((module: string, member: string, args: Uint8Array) => Uint8Array) | null = null;
+let wasmInvoke: ((module: string, member: string, args: unknown) => unknown) | null = null;
 let wasmInvokeAsync:
-  | ((module: string, member: string, args: Uint8Array) => Promise<Uint8Array>)
+  | ((module: string, member: string, args: unknown) => Promise<unknown>)
   | null = null;
 let wasmDeliverRustEvent:
-  | ((module: string, event: string, payload: Uint8Array) => void)
+  | ((module: string, event: string, payload: unknown) => void)
   | null = null;
 let platform: PlatformHalf = {};
 let observedHook: ObservedHook | null = null;
 
 export function configureWebHost(options: {
-  invoke: (module: string, member: string, args: Uint8Array) => Uint8Array;
-  invokeAsync?: (module: string, member: string, args: Uint8Array) => Promise<Uint8Array>;
-  deliverRustEvent?: (module: string, event: string, payload: Uint8Array) => void;
+  invoke: (module: string, member: string, args: unknown) => unknown;
+  invokeAsync?: (module: string, member: string, args: unknown) => Promise<unknown>;
+  deliverRustEvent?: (module: string, event: string, payload: unknown) => void;
   disposeObject?: (typeName: string, handle: number) => void;
+  callRustSyncClosure?: (id: number, args: unknown) => unknown;
   platform?: PlatformHalf;
   onObserved?: ObservedHook;
 }) {
@@ -37,9 +42,15 @@ export function configureWebHost(options: {
   wasmInvokeAsync = options.invokeAsync ?? null;
   wasmDeliverRustEvent = options.deliverRustEvent ?? null;
   wasmDisposeObject = options.disposeObject ?? null;
+  wasmRustSyncClosure = options.callRustSyncClosure ?? null;
   platform = options.platform ?? {};
   observedHook = options.onObserved ?? null;
-  configureWebEvents(observedHook);
+  configureWebEvents(
+    observedHook,
+    wasmDeliverRustEvent
+      ? (module, event, payload) => wasmDeliverRustEvent!(module, event, payload)
+      : null,
+  );
   ready = true;
 }
 
@@ -54,8 +65,8 @@ export function assertReady() {
 export async function rexWebPlatformInvokeAsync(
   module: string,
   member: string,
-  args: Uint8Array,
-): Promise<Uint8Array> {
+  ...args: unknown[]
+): Promise<unknown> {
   const half = platform[module]?.[member];
   if (!half) {
     throw Object.assign(
@@ -63,11 +74,11 @@ export async function rexWebPlatformInvokeAsync(
       { code: "ERR_REX_UNSUPPORTED_PLATFORM" },
     );
   }
-  const out = half(args);
+  const out = half(...args);
   return out instanceof Promise ? out : out;
 }
 
-export function rexWebPlatformInvoke(module: string, member: string, args: Uint8Array): Uint8Array {
+export function rexWebPlatformInvoke(module: string, member: string, ...args: unknown[]): unknown {
   const half = platform[module]?.[member];
   if (!half) {
     throw Object.assign(
@@ -75,7 +86,7 @@ export function rexWebPlatformInvoke(module: string, member: string, args: Uint8
       { code: "ERR_REX_UNSUPPORTED_PLATFORM" },
     );
   }
-  const out = half(args);
+  const out = half(...args);
   if (out instanceof Promise) {
     throw Object.assign(new Error(`${module}.${member} is async; use the async invoke path`), {
       code: "ERR_REX_WEB_ASYNC_REQUIRED",
@@ -86,64 +97,71 @@ export function rexWebPlatformInvoke(module: string, member: string, args: Uint8
 
 /** Called from wasm imports (RexWebHost). */
 export const RexWebHost = {
-  rex_web_platform_invoke(module: string, member: string, args: Uint8Array) {
-    return rexWebPlatformInvoke(module, member, args.slice());
+  rex_web_platform_invoke(module: string, member: string, args: unknown) {
+    const unpacked = Array.isArray(args) ? args : args === undefined ? [] : [args];
+    return rexWebPlatformInvoke(module, member, ...unpacked);
   },
-  rex_web_platform_invoke_async(module: string, member: string, args: Uint8Array) {
-    return rexWebPlatformInvokeAsync(module, member, args.slice()).then((bytes) => bytes);
+  rex_web_platform_invoke_async(module: string, member: string, args: unknown) {
+    const unpacked = Array.isArray(args) ? args : args === undefined ? [] : [args];
+    return rexWebPlatformInvokeAsync(module, member, ...unpacked);
   },
-  rex_web_deliver_event(module: string, event: string, payload: Uint8Array) {
-    // wasm-bindgen passes a view into linear memory; copy before returning to Rust.
-    rexWebDeliverEvent(module, event, payload.slice());
+  rex_web_deliver_event(module: string, event: string, payload: unknown) {
+    rexWebDeliverEvent(module, event, payload);
   },
-  rex_web_deliver_rust_event(module: string, event: string, payload: Uint8Array) {
-    // wasm export: Rust `on_<event>` only (JavaScript listeners are separate).
+  rex_web_deliver_rust_event(module: string, event: string, payload: unknown) {
     const deliver = wasmDeliverRustEvent;
     if (!deliver) {
       throw Object.assign(new Error("rexWebReady did not configure rust event delivery"), {
         code: "ERR_REX_WEB_EVENT",
       });
     }
-    deliver(module, event, payload.slice());
+    deliver(module, event, payload);
   },
   rex_web_rust_observer(module: string, event: string, delta: number) {
     rexWebRustObserver(module, event, delta);
   },
   rex_web_host_retain_closure(callback: (...args: unknown[]) => unknown) {
-    return rexWebRetainClosure((bytes) => {
-      const out = callback(bytes);
-      if (out instanceof Uint8Array) return out;
-      if (out instanceof ArrayBuffer) return new Uint8Array(out);
-      throw Object.assign(new Error("web closure must return Uint8Array"), {
-        code: "ERR_REX_WEB_CLOSURE",
-      });
+    return rexWebRetainClosure((packed: unknown) => {
+      const args = Array.isArray(packed) ? packed : [packed];
+      return callback(...args);
     });
   },
   rex_web_host_release_closure(id: number) {
     rexWebReleaseClosure(id);
   },
-  rex_web_call_closure_sync(id: number, args: Uint8Array) {
-    const out = rexWebCallClosure(id, args.slice());
+  rex_web_call_closure_sync(id: number, args: unknown) {
+    const out = rexWebCallClosure(id, args);
     if (out instanceof Promise) {
       throw Object.assign(new Error("async closure used from a sync Rust call"), {
-        code: "ERR_REX_WEB_CLOSURE_ASYNC",
+        code: "ERR_REX_WEB_CLOSURE",
       });
     }
     return out;
   },
-  rex_web_call_closure_async(id: number, args: Uint8Array) {
-    return Promise.resolve(rexWebCallClosure(id, args.slice())).then((bytes) => bytes);
+  rex_web_call_closure_async(id: number, args: unknown) {
+    return Promise.resolve(rexWebCallClosure(id, args));
+  },
+  rex_web_call_rust_sync_closure(id: number, args: unknown) {
+    const call = wasmRustSyncClosure;
+    if (!call) {
+      throw Object.assign(new Error("rexWebReady did not configure rust sync closures"), {
+        code: "ERR_REX_WEB_CLOSURE",
+      });
+    }
+    return call(id, args);
   },
 };
 
-export function rexWebInvoke(module: string, member: string, args: Uint8Array) {
+let wasmRustSyncClosure: ((id: number, args: unknown) => unknown) | null = null;
+
+export function rexWebInvoke(module: string, member: string, ...args: unknown[]) {
   assertReady();
-  return wasmInvoke!(module, member, args);
+  return wasmInvoke!(module, member, packInvokeArgs(args));
 }
 
-export async function rexWebInvokeAsync(module: string, member: string, args: Uint8Array) {
+export async function rexWebInvokeAsync(module: string, member: string, ...args: unknown[]) {
   assertReady();
-  if (wasmInvokeAsync) return wasmInvokeAsync(module, member, args);
+  if (wasmInvokeAsync) return wasmInvokeAsync(module, member, packInvokeArgs(args));
   throw Object.assign(new Error("rexWebReady did not configure async wasm invoke"), {
     code: "ERR_REX_WEB_ASYNC",
   });
@@ -165,17 +183,7 @@ let wasmDisposeObject: ((typeName: string, handle: number) => void) | null = nul
 export function rexWebAddModuleListener(
   module: string,
   event: string,
-  listener: (payload: Uint8Array) => void,
+  listener: (payload: unknown) => void,
 ) {
   return rexWebAddListener(module, event, listener);
-}
-
-export function decodeScalarsI32(bytes: Uint8Array) {
-  return new Reader(bytes).readI32();
-}
-
-export function encodeScalarsI32(value: number) {
-  const w = new Writer();
-  w.writeI32(value);
-  return w.toUint8Array();
 }

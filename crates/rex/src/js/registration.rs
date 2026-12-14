@@ -1,9 +1,10 @@
 use super::Module;
 use crate::{Error, Result};
 
+#[cfg(not(target_arch = "wasm32"))]
 type Register = unsafe extern "C" fn(*const &'static Module, usize) -> usize;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
 fn bridge() -> Result<Register> {
     extern "C" {
         fn rex_js_register(modules: *const &'static Module, count: usize) -> usize;
@@ -19,9 +20,8 @@ fn bridge() -> Result<Register> {
         fn dlopen(name: *const c_char, flags: i32) -> *mut c_void;
         fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
     }
-    // The app loads Expo separately. Standalone hosts can also export the symbol directly.
     unsafe {
-        let handle = dlopen(c"libexpo-modules-v2.so".as_ptr(), 2 | 4); // NOW | NOLOAD
+        let handle = dlopen(c"libexpo-modules-v2.so".as_ptr(), 2 | 4);
         let symbol = dlsym(handle, c"rex_js_register".as_ptr());
         if symbol.is_null() {
             return Err(Error::new("ERR_REX_NO_HOST", "load expo-modules-v2 before registering Rust modules"));
@@ -31,9 +31,20 @@ fn bridge() -> Result<Register> {
 }
 
 /// Register the app's modules once, before the first JavaScript lookup.
-/// The bridge retains these static descriptors for the life of the process.
 pub fn register(modules: &[&'static Module]) -> Result<()> {
+    #[cfg(all(target_arch = "wasm32", feature = "js"))]
+    {
+        crate::web::js_bridge::wasm_register_local(modules);
+        return finish_register(modules, modules.len());
+    }
+    #[cfg(all(target_arch = "wasm32", not(feature = "js")))]
+    return finish_register(modules, modules.len());
+    #[cfg(not(target_arch = "wasm32"))]
     let index = unsafe { bridge()?(modules.as_ptr(), modules.len()) };
+    finish_register(modules, index)
+}
+
+fn finish_register(modules: &[&'static Module], index: usize) -> Result<()> {
     if index == modules.len() {
         Ok(())
     } else if let Some(module) = modules.get(index) {

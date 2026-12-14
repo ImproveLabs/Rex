@@ -5,7 +5,8 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, s
 import { join, relative, resolve } from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { readCrate, type ResolvedCrate } from "./crate.ts";
-import { type LinkCrate, linkCrate, writeLinkCrate } from "./link.ts";
+import { linkCrate, writeLinkCrate } from "./link.ts";
+import type { LinkCrate } from "./link.ts";
 import { shippedLibrary } from "./link-mode.ts";
 import type { AndroidExtraLibrary, Resolution } from "./resolve.ts";
 import { findEnclosingWorkspace } from "./workspace.ts";
@@ -87,7 +88,7 @@ function parseCargoArtifact(
   library: string,
   kind: "cdylib" | "staticlib",
 ): string {
-  const suffix = kind === "cdylib" ? /\.(so|dylib|dll)$/ : /\.(a|lib)$/;
+  const suffix = kind === "cdylib" ? /\.(so|dylib|dll|wasm)$/ : /\.(a|lib)$/;
   for (const line of stdout.split("\n").reverse()) {
     if (!line.startsWith("{")) continue;
     const message = JSON.parse(line) as CargoArtifact;
@@ -349,6 +350,57 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
 }
 
 /** Xcode's build settings for `buildApple`, from its environment. */
+export interface WebBuild {
+  profile: Profile;
+  out: string;
+}
+
+export interface WebBuildResult {
+  wasm: string;
+  js: string;
+  wasmBindgenDir: string;
+}
+
+/** Build the link crate as a single wasm module and run wasm-bindgen 0.2.x. */
+export function buildWeb(resolution: Resolution, build: WebBuild, only?: string): WebBuildResult {
+  const link = linkCrate(resolution, { only, web: true });
+  writeLinkCrate(link, resolution.projectRoot);
+  const shippedLib = shippedLibrary(resolution);
+  const shippedName = only !== undefined ? link.library : shippedLib.library;
+  let shippedDir = only !== undefined ? link.dir : shippedLib.dir;
+  let ownerPackage: string | undefined;
+  if (only === undefined && shippedLib.ownerCrate) {
+    const root = appOwnedBuildRoot(resolution, link);
+    shippedDir = root.dir;
+    ownerPackage = root.workspacePackage;
+  }
+  const triple = "wasm32-unknown-unknown";
+  const targetDir = join(resolution.projectRoot, ".rex", "target");
+  const wasm = cargoBuildCrate(
+    shippedDir,
+    shippedName,
+    triple,
+    "cdylib",
+    build.profile,
+    {},
+    targetDir,
+    ownerPackage,
+  );
+  const out = resolve(build.out);
+  mkdirSync(out, { recursive: true });
+  const bindgen = process.env.WASM_BINDGEN ?? "wasm-bindgen";
+  const outName = shippedName.replace(/^lib/, "").replace(/-/g, "_");
+  const args = [wasm, "--target", "web", "--out-dir", out, "--out-name", outName];
+  const result = spawnSync(bindgen, args, { stdio: "inherit" });
+  if (result.status !== 0) throw new Error(`wasm-bindgen ${args.join(" ")} failed`);
+  const js = join(out, `${outName}.js`);
+  const wasmOut = join(out, `${outName}_bg.wasm`);
+  if (!existsSync(js) || !existsSync(wasmOut)) {
+    throw new Error(`wasm-bindgen did not produce ${js} and ${wasmOut}`);
+  }
+  return { wasm: wasmOut, js, wasmBindgenDir: out };
+}
+
 export function appleBuildFromXcode(env: NodeJS.ProcessEnv, out: string): AppleBuild {
   const sdk = env.PLATFORM_NAME;
   if (!sdk) throw new Error("PLATFORM_NAME is not set: pass --sdk, or run from an Xcode build phase");

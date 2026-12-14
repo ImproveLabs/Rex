@@ -7,6 +7,7 @@ import {
   appleBuildFromXcode,
   buildAndroid,
   buildApple,
+  buildWeb,
   codegenTargetDir,
   findCodegen,
   linkCrate,
@@ -21,6 +22,7 @@ import {
   runCodegen,
   verify,
   verifyCodegen,
+  verifyWebWarnings,
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
 import { rexNodeTypesCommand } from "./rex-node-types-command.ts";
@@ -73,6 +75,11 @@ function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean;
       process.exitCode = status;
       return;
     }
+    if (check) {
+      for (const warning of verifyWebWarnings(manifest)) {
+        console.warn(`warning: ${warning}`);
+      }
+    }
   }
   if (!check && projectRoot && manifests.length > 0 && (args.all || args.project)) {
     const resolution = resolveModules(projectRoot);
@@ -82,8 +89,8 @@ function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean;
 
 function parsePlatform(value: string | undefined): Platform | undefined {
   if (value === undefined) return undefined;
-  if (value === "android" || value === "apple") return value;
-  throw new Error(`--platform must be 'android' or 'apple', not '${value}'`);
+  if (value === "android" || value === "apple" || value === "web") return value;
+  throw new Error(`--platform must be 'android', 'apple', or 'web', not '${value}'`);
 }
 
 function parseProfile(value: string | undefined): Profile {
@@ -254,9 +261,9 @@ const rustCommand = defineCommand({
   meta: { name: "rust", description: "Build the app's linked Rust library" },
   subCommands: {
     build: defineCommand({
-      meta: { name: "build", description: "Build the link crate for Android or Apple" },
+      meta: { name: "build", description: "Build the link crate for Android, Apple, or web (wasm)" },
       args: {
-        platform: { type: "string", required: true, description: "Target platform: 'android' or 'apple'" },
+        platform: { type: "string", required: true, description: "Target platform: 'android', 'apple', or 'web'" },
         project: { type: "string", description: "App root directory (defaults to current working directory)" },
         out: { type: "string", description: "Output directory" },
         profile: { type: "string", description: "Cargo profile: 'debug' or 'release'" },
@@ -281,6 +288,11 @@ const rustCommand = defineCommand({
             args.module,
           );
           for (const file of built) console.log(file);
+        } else if (platform === "web") {
+          const out = args.out ?? join(resolution.projectRoot, ".rex", "web");
+          const built = buildWeb(resolution, { profile: parseProfile(args.profile), out }, args.module);
+          console.log(built.js);
+          console.log(built.wasm);
         } else {
           const out = args.out ?? join(resolution.projectRoot, ".rex", "apple", "lib");
           const build = args.sdk

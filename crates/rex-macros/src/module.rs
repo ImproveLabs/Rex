@@ -15,6 +15,7 @@ use syn::{Ident, Type};
 enum Platform {
     Android,
     Apple,
+    Web,
 }
 
 pub fn expand(item: &syn::ItemTrait, decl: &ModuleDecl) -> TokenStream {
@@ -34,6 +35,7 @@ pub fn expand(item: &syn::ItemTrait, decl: &ModuleDecl) -> TokenStream {
     let inner = format_ident!("{}Inner", decl.name);
     let android = api(decl, vis, Platform::Android);
     let apple = api(decl, vis, Platform::Apple);
+    let web = api(decl, vis, Platform::Web);
     quote! {
         #doc
         #vis struct #name {
@@ -55,6 +57,7 @@ pub fn expand(item: &syn::ItemTrait, decl: &ModuleDecl) -> TokenStream {
 
         rex::on_android! { #android }
         rex::on_apple! { #apple }
+        rex::on_web! { #web }
     }
 }
 
@@ -80,6 +83,7 @@ impl Gate {
             (false, _) => TokenStream::new(),
             (true, Platform::Android) => quote! { rex::kotlin_native! { #tokens } },
             (true, Platform::Apple) => quote! { rex::apple_native! { #tokens } },
+            (true, Platform::Web) => quote! { rex::web_native! { #tokens } },
         }
     }
 
@@ -88,6 +92,7 @@ impl Gate {
             (false, _) => tokens,
             (true, Platform::Android) => quote! { rex::kotlin_mock! { #tokens } },
             (true, Platform::Apple) => quote! { rex::apple_mock! { #tokens } },
+            (true, Platform::Web) => quote! { rex::web_mock! { #tokens } },
         }
     }
 
@@ -107,6 +112,7 @@ fn api(decl: &ModuleDecl, vis: &syn::Visibility, platform: Platform) -> TokenStr
         .filter(|m| match platform {
             Platform::Android => m.on_android(),
             Platform::Apple => m.on_apple(),
+            Platform::Web => m.on_web(),
         })
         .collect();
     let gate = Gate {
@@ -114,12 +120,14 @@ fn api(decl: &ModuleDecl, vis: &syn::Visibility, platform: Platform) -> TokenStr
         native: match platform {
             Platform::Android => decl.kotlin.is_some(),
             Platform::Apple => decl.swift.is_some(),
+            Platform::Web => decl.web.is_some(),
         },
     };
     let name = ident(&decl.name);
     let native = match platform {
         Platform::Android => android_binding(decl, &members),
         Platform::Apple => apple_binding(decl, &members),
+        Platform::Web => web_binding(decl, &members),
     };
     let native = gate.native(native);
     let mock = gate.mock(mock_binding(decl, vis, &members, platform));
@@ -352,6 +360,113 @@ fn android_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     }
 }
 
+fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
+    let name = ident(&decl.name);
+    let inner = format_ident!("{}Inner", decl.name);
+    let mut fields = Vec::new();
+    let mut binds = Vec::new();
+    for member in members {
+        let js = &member.js_name;
+        let text = text(member, false);
+        match member.kind {
+            MemberKind::Function => {
+                let field = field(member, "f");
+                fields.push(quote! { #field: rex::web::Function, });
+                binds.push(quote! { #field: binding.bind(rex::web::Kind::Function, #js, &#text, None)?, });
+            }
+            MemberKind::Property { settable } => {
+                let get = field(member, "get");
+                fields.push(quote! { #get: rex::web::Function, });
+                binds.push(quote! { #get: binding.bind(rex::web::Kind::Getter, #js, &#text, None)?, });
+                if settable {
+                    let set = field(member, "set");
+                    let set_text = text_setter(member);
+                    fields.push(quote! { #set: rex::web::Function, });
+                    binds.push(quote! { #set: binding.bind(rex::web::Kind::Setter, #js, &#set_text, None)?, });
+                }
+            }
+            MemberKind::Event { .. } => {}
+        }
+    }
+    quote! {
+        #[doc(hidden)]
+        struct #inner {
+            module: rex::web::Module,
+            #(#fields)*
+        }
+
+        impl #name {
+            pub fn try_get() -> rex::Result<rex::Bound<#name>> {
+                static MODULE: rex::web::HostCache<#name> = rex::web::HostCache::new();
+                MODULE.get(|host| {
+                    let module = host.module(Self::NAME)?;
+                    let binding = module.clone();
+                    Ok(#name { inner: #inner {
+                        module,
+                        #(#binds)*
+                    } })
+                }).map(|module| rex::Bound::from(std::sync::Arc::new(module)))
+            }
+        }
+    }
+}
+
+fn web_encode_parameters(member: &Member) -> TokenStream {
+    let statements = member.parameters.iter().map(|p| {
+        let name = ident(&p.name);
+        quote! { rex::Encode::encode(&#name, &mut arguments); }
+    });
+    quote! {
+        #[allow(unused_mut)]
+        let mut arguments = rex::Writer::new();
+        #(#statements)*
+    }
+}
+
+fn web_call(member: &Member, prefix: &str) -> TokenStream {
+    let field = field(member, prefix);
+    let encode = web_encode_parameters(member);
+    let result = result(member);
+    if member.is_async {
+        return quote! {
+            return rex::AsyncCall::failed(rex::Error::new(
+                "ERR_REX_UNSUPPORTED_PLATFORM",
+                "async platform members are not supported on web yet",
+            ));
+        };
+    }
+    if member.returns == TypeRef::Unit {
+        quote! {
+            #encode
+            return self.inner.#field.invoke_buffer(arguments.bytes()).map(|_| ());
+        }
+    } else {
+        quote! {
+            #encode
+            let bytes = self.inner.#field.invoke_buffer(arguments.bytes())?;
+            let mut reader = rex::Reader::new(&bytes);
+            <#result as rex::Decode>::decode(&mut reader)
+        }
+    }
+}
+
+fn web_getter(member: &Member) -> TokenStream {
+    web_call(member, "get")
+}
+
+fn web_setter(member: &Member) -> TokenStream {
+    let field = field(member, "set");
+    let encode = quote! {
+        #[allow(unused_mut)]
+        let mut arguments = rex::Writer::new();
+        rex::Encode::encode(&value, &mut arguments);
+    };
+    quote! {
+        #encode
+        return self.inner.#field.invoke_buffer(arguments.bytes()).map(|_| ());
+    }
+}
+
 /// Whether a member is called with C values (`direct`): synchronous, not main-actor, and every value a scalar.
 fn is_direct(parameters: &[&TypeRef], result: &TypeRef, member: &Member) -> bool {
     let scalar = |t: &TypeRef| matches!(t, TypeRef::Scalar(_));
@@ -466,6 +581,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
     let language = match platform {
         Platform::Android => "Kotlin",
         Platform::Apple => "Swift",
+        Platform::Web => "Web",
     };
     for member in members {
         let js = &member.js_name;
@@ -594,10 +710,17 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             let now_body = match gate.platform {
                 Platform::Android => gate.both(android_call(member, &quote! { f }), mock_now),
                 Platform::Apple => gate.both(apple_call(member, false), mock_now),
+                Platform::Web => gate.both(web_call(member, "f"), mock_now),
             };
             let later_native = match gate.platform {
                 Platform::Android => quote! { return rex::AsyncCall::ready(self.#now(#(#arguments),*)); },
                 Platform::Apple => apple_call(member, true),
+                Platform::Web => quote! {
+                    return rex::AsyncCall::failed(rex::Error::new(
+                        "ERR_REX_UNSUPPORTED_PLATFORM",
+                        "main-actor platform members are not supported on web",
+                    ));
+                },
             };
             let later_body =
                 gate.both(later_native, quote! { return rex::AsyncCall::ready(self.#now(#(#arguments),*)); });
@@ -640,6 +763,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             let native = match gate.platform {
                 Platform::Android => android_call(member, &quote! { f }),
                 Platform::Apple => apple_call(member, false),
+                Platform::Web => web_call(member, "f"),
             };
             let body = gate.both(native, mock);
             let returns = if member.is_async {
@@ -660,6 +784,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             let native = match gate.platform {
                 Platform::Android => android_getter(member),
                 Platform::Apple => apple_getter(member),
+                Platform::Web => web_getter(member),
             };
             let body = gate.both(native, mock);
             let setter = settable.then(|| {
@@ -669,6 +794,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 let native = match gate.platform {
                     Platform::Android => android_setter(member),
                     Platform::Apple => apple_setter(member),
+                    Platform::Web => web_setter(member),
                 };
                 let body = gate.both(native, mock);
                 let set_doc = format!(" Sets `{js}`.");
@@ -701,6 +827,12 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 },
                 Platform::Apple => quote! {
                     return Ok(self.inner.module.subscribe::<#payload, F>(#js, handler));
+                },
+                Platform::Web => quote! {
+                    return Err(rex::Error::new(
+                        "ERR_REX_UNSUPPORTED_PLATFORM",
+                        "platform events are not supported on web yet",
+                    ));
                 },
             };
             let mock = quote! { return Ok(self.inner.#field.subscribe(handler)); };

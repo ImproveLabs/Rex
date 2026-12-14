@@ -12,7 +12,7 @@ extern "C" {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn platform_invoke(module: &str, member: &str, args: &[u8]) -> crate::Result<Vec<u8>> {
+pub(crate) fn platform_invoke(module: &str, member: &str, args: &[u8]) -> crate::Result<Vec<u8>> {
     rex_web_platform_invoke(module, member, args).map_err(|error| {
         crate::Error::new(
             "ERR_REX_WEB_PLATFORM",

@@ -9,43 +9,34 @@ pub enum Kind {
     Event,
 }
 
-/// A platform module bound for wasm. Members call into the TypeScript web half.
 #[derive(Clone)]
 pub struct Module {
     name: String,
 }
 
 impl Module {
-    pub fn bind(name: &str) -> Result<Self> {
+    pub fn bind_module(name: &str) -> Result<Self> {
         Ok(Module { name: name.to_string() })
     }
 
-    pub fn member(&self, js: &str, kind: Kind, text: &str, _abi: Option<()>) -> Result<Entry> {
-        if kind == Kind::Event {
-            return Ok(Entry {
+    pub fn bind(&self, _kind: Kind, member: &str, _text: &str, _abi: Option<()>) -> Result<Function> {
+        Ok(Function {
+            entry: Entry {
                 module: self.name.clone(),
-                member: js.to_string(),
-                text: text.to_string(),
-            });
-        }
-        Ok(Entry {
-            module: self.name.clone(),
-            member: js.to_string(),
-            text: text.to_string(),
+                member: member.to_string(),
+            },
         })
     }
 }
 
 #[derive(Clone)]
-pub struct Entry {
+struct Entry {
     module: String,
     member: String,
-    #[allow(dead_code)]
-    text: String,
 }
 
 impl Entry {
-    pub fn call_buffer(&self, args: &[u8]) -> Result<Vec<u8>> {
+    fn call_buffer(&self, args: &[u8]) -> Result<Vec<u8>> {
         platform_invoke(&self.module, &self.member, args)
     }
 }
@@ -61,13 +52,12 @@ impl Function {
     }
 }
 
-/// One Rex web host per process (the wasm module instance).
 #[derive(Default)]
 pub struct Host;
 
 impl Host {
     pub fn module(&self, name: &str) -> Result<Module> {
-        Module::bind(name)
+        Module::bind_module(name)
     }
 }
 

@@ -27,6 +27,9 @@ export {
   appleBuildFromXcode,
   buildAndroid,
   buildApple,
+  buildWeb,
   type Profile,
+  type WebBuild,
+  type WebBuildResult,
 } from "./rust-build.ts";
-export { type Problem, verify, verifyCodegen } from "./verify.ts";
+export { type Problem, verify, verifyCodegen, verifyWebWarnings } from "./verify.ts";

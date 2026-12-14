@@ -6,7 +6,7 @@ import { type AppConfig, type ModuleConfig, readAppConfig, readJson, readModuleC
 import { type ResolvedCrate, readCrate } from "./crate.ts";
 import { nodeModulePaths, realpath, type RexPaths, rexPathsFor } from "./paths.ts";
 
-export type Platform = "android" | "apple";
+export type Platform = "android" | "apple" | "web";
 
 export interface AndroidExtraLibrary {
   module: string;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { rexWebReady } from "../src/web/index.ts";
 import { WebFixture } from "./web-fixture/web-fixture.web.ts";
+import { WebRust } from "./web-fixture/web-rust.web.ts";
 import { WebFixturePlatform } from "./web-fixture/platform.ts";
 
 const fixtureRoot = join(import.meta.dir, "web-fixture");
@@ -18,5 +19,7 @@ describe("rex web wasm", () => {
     expect(WebFixture.sorted([3, 1, 2])).toEqual([1, 2, 3]);
     expect(WebFixture.flip(true)).toBe(false);
     expect(WebFixture.label).toBe("web-fixture");
+    expect(WebRust.combine(40, 2)).toBe(42);
+    expect(WebRust.greet("wasm")).toBe("hello, wasm");
   });
 });

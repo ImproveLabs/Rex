@@ -167,7 +167,7 @@ fn encode_string(value: &str) -> String {
     serde_json::to_string(value).unwrap()
 }
 
-fn encode_one(ty: &TypeRef, var: &str) -> String {
+pub(crate) fn encode_one(ty: &TypeRef, var: &str) -> String {
     match ty {
         TypeRef::Scalar(name) => match name.as_ref() {
             "bool" => format!("w.writeBool({var});"),
@@ -203,7 +203,7 @@ fn encode_one(ty: &TypeRef, var: &str) -> String {
     }
 }
 
-fn decode_return(ty: &TypeRef) -> Result<String, String> {
+pub(crate) fn decode_return(ty: &TypeRef) -> Result<String, String> {
     Ok(match ty {
         TypeRef::Scalar(name) => match name.as_ref() {
             "bool" => "r.readBool()".to_string(),

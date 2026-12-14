@@ -106,6 +106,74 @@
       "source": "src/rex.rs",
       "swift": null,
       "web": "WebFixturePlatform"
+    },
+    {
+      "fingerprint": "021c0e0864114b06",
+      "implementation": "rust",
+      "javascriptName": "WebRust",
+      "js": false,
+      "kotlin": null,
+      "members": [
+        {
+          "arity": 2,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "233b0c081153df09",
+          "javascriptName": "combine",
+          "js": false,
+          "kind": "function",
+          "minArity": 2,
+          "name": "combine",
+          "parameters": [
+            {
+              "name": "a",
+              "typescriptType": "number"
+            },
+            {
+              "name": "b",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "combine(a:i32,b:i32)->i32",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "734a7ae2aa030e45",
+          "javascriptName": "greet",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "greet",
+          "parameters": [
+            {
+              "name": "name",
+              "typescriptType": "string"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "greet(name:string)->string",
+          "typescriptReturnType": "string"
+        }
+      ],
+      "name": "WebRust",
+      "platforms": [
+        "android"
+      ],
+      "rs": false,
+      "source": "src/rex.rs",
+      "swift": null
     }
   ],
   "package": "rex_web_fixture",

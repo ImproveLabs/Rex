@@ -1,7 +1,7 @@
 //! Unified wasm export for JavaScript calls into Rex (platform or Rust modules).
 
 use crate::web::interop::platform_invoke;
-use crate::{Error, Result};
+use crate::Result;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -19,12 +19,8 @@ pub fn rex_web_invoke(
 
 pub fn web_invoke(module: &str, member: &str, args: &[u8]) -> Result<Vec<u8>> {
     #[cfg(feature = "js")]
-    if crate::web::js_bridge::find_js_module(module).is_some() {
-        return Err(Error::new(
-            "ERR_REX_WEB_JS",
-            format!("call Rust module {module}.{member} through its wasm-bindgen export"),
-        ));
+    if crate::web::buffer_module::find_buffer_module(module).is_some() {
+        return crate::web::buffer_module::invoke_buffer_module(module, member, args);
     }
-    let _ = args;
     platform_invoke(module, member, args)
 }

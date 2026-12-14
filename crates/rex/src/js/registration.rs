@@ -35,13 +35,17 @@ pub fn register(modules: &[&'static Module]) -> Result<()> {
     #[cfg(all(target_arch = "wasm32", feature = "js"))]
     {
         crate::web::js_bridge::wasm_register_local(modules);
-        return finish_register(modules, modules.len());
+        finish_register(modules, modules.len())
     }
     #[cfg(all(target_arch = "wasm32", not(feature = "js")))]
-    return finish_register(modules, modules.len());
+    {
+        finish_register(modules, modules.len())
+    }
     #[cfg(not(target_arch = "wasm32"))]
-    let index = unsafe { bridge()?(modules.as_ptr(), modules.len()) };
-    finish_register(modules, index)
+    {
+        let index = unsafe { bridge()?(modules.as_ptr(), modules.len()) };
+        finish_register(modules, index)
+    }
 }
 
 fn finish_register(modules: &[&'static Module], index: usize) -> Result<()> {

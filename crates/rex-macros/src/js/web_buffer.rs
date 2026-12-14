@@ -1,0 +1,102 @@
+//! `REX_WEB`: Expo binary dispatch for pure-Rust modules on wasm.
+
+use super::argument::argument;
+use proc_macro2::TokenStream;
+use quote::{format_ident, quote};
+use rex_decl::{RustFunction, RustModuleDecl, TypeRef};
+use syn::{ImplItem, ItemImpl, Visibility};
+
+fn web_supported(function: &RustFunction) -> bool {
+    if function.is_async {
+        return false;
+    }
+    let ok = |ty: &TypeRef| {
+        !matches!(
+            ty,
+            TypeRef::Activity | TypeRef::Buffer | TypeRef::SharedRef | TypeRef::Closure { .. }
+        )
+    };
+    function.parameters.iter().all(|p| ok(&p.ty)) && ok(&function.returns)
+}
+
+pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> TokenStream {
+    if object {
+        return TokenStream::new();
+    }
+    let ty = &decl.self_ty;
+    let name = &decl.js_name;
+    let methods = item.items.iter().filter_map(|i| match i {
+        ImplItem::Fn(f) if matches!(f.vis, Visibility::Public(_)) => Some(&f.sig.ident),
+        _ => None,
+    });
+    let members: Vec<TokenStream> = decl
+        .functions
+        .iter()
+        .zip(methods)
+        .filter(|(function, _)| web_supported(function))
+        .map(|(function, method)| buffer_member(ty, function, method))
+        .collect();
+    if members.is_empty() {
+        return TokenStream::new();
+    }
+    quote! {
+        impl #ty {
+            pub const REX_WEB: ::rex::web::BufferModule = ::rex::web::BufferModule::new(
+                #name,
+                &[#(#members),*],
+            );
+        }
+    }
+}
+
+fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident) -> TokenStream {
+    let js_name = &function.js_name;
+    let thunk = format_ident!("__rex_web_{}_{}", function.name, method);
+    let mut decodes = Vec::new();
+    let mut args = Vec::new();
+    for (index, p) in function.parameters.iter().enumerate() {
+        let local = format_ident!("arg_{index}");
+        let (owned, value) = argument(&p.rust_ty, &local);
+        decodes.push(quote! {
+            let #local: #owned = <#owned as ::rex::Decode>::decode(&mut reader)?;
+        });
+        args.push(value);
+    }
+    let invoke = quote!(<#ty>::#method(#(#args),*));
+    let encode_ok = if function.returns == TypeRef::Unit {
+        quote! {
+            Ok(::std::vec::Vec::new())
+        }
+    } else if let Some(error) = &function.error {
+        quote! {
+            match #invoke {
+                Ok(value) => {
+                    let mut writer = ::rex::Writer::new();
+                    ::rex::Encode::encode(&value, &mut writer);
+                    Ok(writer.into_bytes())
+                }
+                Err(error) => Err(<#error as ::rex::ErrorCodes>::into_error(error)),
+            }
+        }
+    } else {
+        quote! {
+            let value = #invoke;
+            let mut writer = ::rex::Writer::new();
+            ::rex::Encode::encode(&value, &mut writer);
+            Ok(writer.into_bytes())
+        }
+    };
+    quote! {
+        {
+            fn #thunk(args: &[u8]) -> ::rex::Result<::std::vec::Vec<u8>> {
+                let mut reader = ::rex::Reader::new(args);
+                #(#decodes)*
+                #encode_ok
+            }
+            ::rex::web::BufferMember {
+                name: #js_name,
+                invoke: #thunk,
+            }
+        }
+    }
+}

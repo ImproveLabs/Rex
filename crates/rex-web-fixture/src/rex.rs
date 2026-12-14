@@ -1,3 +1,17 @@
+pub struct WebRust;
+
+/// Pure-Rust logic called from TypeScript through wasm (`REX_WEB`).
+#[rex::module]
+impl WebRust {
+    pub fn combine(a: i32, b: i32) -> i32 {
+        a.saturating_add(b)
+    }
+
+    pub fn greet(name: &str) -> String {
+        format!("hello, {name}")
+    }
+}
+
 #[rex::module(web = "WebFixturePlatform")]
 pub trait WebFixture {
     fn add(&self, a: i32, b: i32) -> i32;

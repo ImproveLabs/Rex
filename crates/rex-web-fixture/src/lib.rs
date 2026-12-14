@@ -1,1 +1,2 @@
-pub mod rex;
+mod rex;
+pub use rex::*;

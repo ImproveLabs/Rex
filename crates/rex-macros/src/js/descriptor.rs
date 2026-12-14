@@ -71,8 +71,9 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
      }
      ::rex::js::Module::new(#name,fingerprint,&[#(#members),*])
     }};
+    let web = super::web_buffer::web_buffer(item, decl, object);
     if !object {
-        return quote!(impl #ty{pub const REX_JS: ::rex::js::Module=#module;});
+        return quote!(impl #ty{pub const REX_JS: ::rex::js::Module=#module;} #web);
     }
     let rust_name = &decl.name;
     quote! {

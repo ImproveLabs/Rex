@@ -139,6 +139,10 @@ function libRs(
         eprintln!("rex: registering the Rust modules failed: {error:?}");
         ok = false;
     }
+    if let Err(error) = ::rex::web::register_buffer(&[${javascriptModules.map((m) => `&${m}::REX_WEB`).join(", ")}]) {
+        eprintln!("rex: registering the Rust web modules failed: {error:?}");
+        ok = false;
+    }
 `
     : "";
   const hooks = starts.map((s) => `    ${s}();\n`).join("");

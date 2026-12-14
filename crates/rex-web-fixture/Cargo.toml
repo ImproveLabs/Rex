@@ -7,6 +7,6 @@ license = "MIT"
 publish = false
 
 [dependencies]
-rex = { path = "../rex" }
+rex = { path = "../rex", features = ["js"] }
 
 [workspace]

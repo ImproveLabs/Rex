@@ -82,6 +82,10 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl) -> Resu
             .iter()
             .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
             .collect();
+        if let Some(error) = function.parameters.iter().find_map(|p| web_codec::unsupported(krate, &p.ty, &p.js_name)) {
+            writeln!(body, "    {}({}) {{ {error} }},", function.js_name, params.join(", ")).unwrap();
+            continue;
+        }
         let encodes = function
             .parameters
             .iter()

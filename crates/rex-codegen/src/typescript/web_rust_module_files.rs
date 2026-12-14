@@ -57,7 +57,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     writeln!(body, "export const {name}: {name}Module = {{").unwrap();
 
     for function in &module.functions {
-        if function.is_async || !web_supported(krate, function) {
+        if function.is_async {
             continue;
         }
         body.push_str(&web_function(krate, function, &registry, &mut used, inputs)?);
@@ -101,14 +101,6 @@ fn collect_object_types(krate: &Crate<'_>, ty: &TypeRef, out: &mut BTreeSet<Stri
     }
 }
 
-fn web_supported(krate: &Crate<'_>, function: &RustFunction) -> bool {
-    let ok = |ty: &TypeRef| {
-        !matches!(ty, TypeRef::Activity | TypeRef::SharedRef)
-            && !ty.any(&|t| matches!(t, TypeRef::Named(name) if krate.is_listener(name)))
-    };
-    function.parameters.iter().all(|p| ok(&p.ty)) && ok(&function.returns)
-}
-
 fn web_function(
     krate: &Crate<'_>,
     function: &RustFunction,
@@ -136,6 +128,10 @@ fn web_function(
             )
         })
         .collect();
+    if let Some(error) = function.parameters.iter().find_map(|p| web_codec::unsupported(krate, &p.ty, &p.js_name)) {
+        writeln!(out, "  {}({}) {{ {error} }},", function.js_name, params.join(", ")).unwrap();
+        return Ok(out);
+    }
     let encodes = function
         .parameters
         .iter()

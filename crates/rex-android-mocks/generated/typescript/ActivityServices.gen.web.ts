@@ -6,7 +6,7 @@ import type { ActivityServicesEvents, ActivityServicesModule } from "./ActivityS
 export const ActivityServices: ActivityServicesModule & { name: string } = {
   name: "ActivityServices",
   activities() { const __out = rexWebInvoke("ActivityServices", "activities"); return (__out as number[]); },
-  describe(activity: number) { const __out = rexWebInvoke("ActivityServices", "describe", throw Object.assign(new Error("activity is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); return (__out as string); },
+  describe(activity: number) { throw Object.assign(new Error("activity is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   environment() { const __out = rexWebInvoke("ActivityServices", "environment"); return (__out as string); },
   front() { const __out = rexWebInvoke("ActivityServices", "front"); return (__out as string); },
   reactPackage() { const __out = rexWebInvoke("ActivityServices", "reactPackage"); return (__out as string); },

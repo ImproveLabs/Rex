@@ -74,6 +74,7 @@ describe("rex web wasm", () => {
     expect(WebRust.applyStep(7, { type: "idle" })).toBe(7);
     const counter = WebRust.makeCounter(3);
     expect(counter.value).toBe(3);
+    expect(() => counter.mount(1, () => {})).toThrow("listener is not supported on web");
     expect(counter.bump()).toBe(4);
     counter.dispose();
   });

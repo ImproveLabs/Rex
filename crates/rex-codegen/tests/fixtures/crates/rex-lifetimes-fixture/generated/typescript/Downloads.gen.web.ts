@@ -7,6 +7,8 @@ import type { DownloadsModule } from "./Downloads.gen";
 import { encodeDownload, decodeDownload } from "./Download.gen.web.ts";
 /** Web runtime for Rust module `Downloads` (wasm). */
 export const Downloads: DownloadsModule = {
+  start(url: string, listener: RexInputs.Progress) { throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  observe(listener: RexInputs.Lifecycle) { throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   group(items: RexInputs.Download[]) { const __out = rexWebInvoke("Downloads", "group", items); return (__out as DownloadGroup); },
   active(item?: RexInputs.Download | null) { const __out = rexWebInvoke("Downloads", "active", item); return (__out as DownloadState); },
   cancel(item: RexInputs.Download) { rexWebInvoke("Downloads", "cancel", item); },

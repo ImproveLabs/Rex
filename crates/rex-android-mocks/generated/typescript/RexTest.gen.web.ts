@@ -14,7 +14,7 @@ export const RexTest: RexTestModule & { name: string } = {
   centroid(points: Point[]) { const __out = rexWebInvoke("RexTest", "centroid", points); return (__out as Point); },
   describe(mode: Mode, target: Target) { const __out = rexWebInvoke("RexTest", "describe", mode, target); return (__out as string); },
   pick(index: number) { const __out = rexWebInvoke("RexTest", "pick", index); return (__out as Target); },
-  onAsync(handler: (arg0: number) => Promise<number>) { rexWebInvoke("RexTest", "onAsync", throw Object.assign(new Error("handler is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); },
+  onAsync(handler: (arg0: number) => Promise<number>) { throw Object.assign(new Error("handler is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   textLength(f: (arg0: string) => number, text: string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as string; return f(arg_0); });
     try {
       const __out = rexWebInvoke("RexTest", "textLength", __rex_c0, text); return (__out as number);
@@ -131,23 +131,13 @@ export const RexTest: RexTestModule & { name: string } = {
   failPlain(message: string) { const __out = rexWebInvoke("RexTest", "failPlain", message); return (__out as number); },
   makeToken(name: string) { const __out = rexWebInvoke("RexTest", "makeToken", name); return (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })(); },
   maybeToken(name: string | null) { const __out = rexWebInvoke("RexTest", "maybeToken", name); return (__out as object | null); },
-  tokenName(token: object | null) { const __out = rexWebInvoke("RexTest", "tokenName", token); return (__out as string); },
-  withToken(name: string, use: (arg0: object) => string) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as object; return use(arg_0); });
-    try {
-      const __out = rexWebInvoke("RexTest", "withToken", name, __rex_c1); return (__out as string);
-    } finally {
-      rexWebReleaseClosure(__rex_c1);
-    } },
-  fromClosure(make: () => object | null) { const __rex_c0 = rexWebRetainClosure((...args) => {  return make(); });
-    try {
-      const __out = rexWebInvoke("RexTest", "fromClosure", __rex_c0); return (__out as string);
-    } finally {
-      rexWebReleaseClosure(__rex_c0);
-    } },
+  tokenName(token: object | null) { throw Object.assign(new Error("token is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  withToken(name: string, use: (arg0: object) => string) { throw Object.assign(new Error("use is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  fromClosure(make: () => object | null) { throw Object.assign(new Error("make is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   emitToken(name: string) { rexWebInvoke("RexTest", "emitToken", name); },
-  hold(value: object | null) { rexWebInvoke("RexTest", "hold", value); },
+  hold(value: object | null) { throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   held() { const __out = rexWebInvoke("RexTest", "held"); return (__out as object | null); },
-  describeObject(value: object) { const __out = rexWebInvoke("RexTest", "describeObject", throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });); return (__out as string); },
+  describeObject(value: object) { throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   blockFor(ms: number) { const __out = rexWebInvoke("RexTest", "blockFor", ms); return (__out as number); },
   get counter() {
     const __out = rexWebInvoke("RexTest", "counter", undefined); return (__out as number);
@@ -156,10 +146,8 @@ export const RexTest: RexTestModule & { name: string } = {
   get title() {
     const __out = rexWebInvoke("RexTest", "title", undefined); return (__out as string);
   },
-  get currentToken() {
-    const __out = rexWebInvoke("RexTest", "currentToken", undefined); return (__out as object | null);
-  },
-  set currentToken(value) { rexWebInvoke("RexTest", "currentToken", value); },
+  get currentToken(): object | null { throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  set currentToken(value: object | null) { throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   /** Listens to one of the module's events (web). */
   addListener<E extends keyof RexTestEvents>(event: E, listener: RexTestEvents[E]) {
     return rexWebAddModuleListener("RexTest", event as string, (payload) => {
@@ -176,9 +164,9 @@ export const RexTest: RexTestModule & { name: string } = {
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   async tripleLater(x: number, delayMs: number) { const __out = await rexWebInvokeAsync("RexTest", "tripleLater", x, delayMs); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  async awaitClosure(f: (arg0: number) => Promise<number>, x: number, timeoutMs: number) { const __out = await rexWebInvokeAsync("RexTest", "awaitClosure", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, x, timeoutMs); return (__out as string); },
-  async relay(f: (arg0: number) => Promise<number>, x: number) { const __out = await rexWebInvokeAsync("RexTest", "relay", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, x); return (__out as number); },
+  async awaitClosure(f: (arg0: number) => Promise<number>, x: number, timeoutMs: number) { throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  async relay(f: (arg0: number) => Promise<number>, x: number) { throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   async callAsyncHandler(x: number) { const __out = await rexWebInvokeAsync("RexTest", "callAsyncHandler", x); return (__out as string); },
-  async awaitText(f: (arg0: string) => Promise<string>, text: string) { const __out = await rexWebInvokeAsync("RexTest", "awaitText", throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });, text); return (__out as number); },
+  async awaitText(f: (arg0: string) => Promise<string>, text: string) { throw Object.assign(new Error("f is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   async tokenLater(name: string) { const __out = await rexWebInvokeAsync("RexTest", "tokenLater", name); return (() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })(); },
 };

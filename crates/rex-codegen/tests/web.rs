@@ -35,3 +35,22 @@ fn containers_cast_to_the_declared_output_type() {
         assert!(web.contains(&format!("return (__out as {expected});")), "{web}");
     }
 }
+
+#[test]
+fn listener_stub_throws_before_invoking_wasm() {
+    let files = generated(
+        "listener",
+        r#"
+        #[rex::listener]
+        trait LiveMountListener: Send + Sync { fn changed(&self); }
+        #[rex::object]
+        impl View { pub fn mount(&self, owner: i32, listener: Arc<dyn LiveMountListener>) {} }
+        #[rex::module]
+        impl Views { pub fn view() -> Arc<View> { todo!() } }
+    "#,
+    );
+    let web = &files["typescript/View.gen.web.ts"];
+    let mount = web.lines().find(|line| line.contains("mount(")).unwrap();
+    assert!(mount.contains(") { throw Object.assign") && mount.contains("ERR_REX_UNSUPPORTED_PLATFORM"), "{mount}");
+    assert!(!mount.contains("call("));
+}

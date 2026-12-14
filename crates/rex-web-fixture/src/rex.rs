@@ -25,6 +25,11 @@ pub enum Step {
     By { delta: i32 },
 }
 
+#[rex::listener]
+pub trait LiveMountListener: Send + Sync {
+    fn changed(&self, value: i32);
+}
+
 /// Counter object exercised through web `Symbol.dispose`.
 pub struct WebCounter {
     value: i32,
@@ -35,6 +40,10 @@ impl WebCounter {
     #[rex(get)]
     pub fn value(&self) -> i32 {
         self.value
+    }
+
+    pub fn mount(&self, owner: i32, listener: Arc<dyn LiveMountListener>) {
+        listener.changed(owner);
     }
 
     pub fn bump(&self) -> i32 {

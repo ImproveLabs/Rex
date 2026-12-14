@@ -7,7 +7,13 @@ use rex_decl::{RustFunction, RustModuleDecl, TypeRef};
 use syn::{ImplItem, ItemImpl, Visibility};
 
 fn web_supported(function: &RustFunction) -> bool {
-    if function.is_async {
+    if function.is_async || function.parameters.iter().any(|p| {
+        let syn::Type::Path(path) = &p.rust_ty else { return false };
+        let syn::PathArguments::AngleBracketed(args) = &path.path.segments.last().unwrap().arguments else {
+            return false;
+        };
+        matches!(args.args.first(), Some(syn::GenericArgument::Type(syn::Type::TraitObject(_))))
+    }) {
         return false;
     }
     let ok = |ty: &TypeRef| !matches!(ty, TypeRef::Activity | TypeRef::SharedRef);
@@ -28,9 +34,6 @@ pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
         .filter(|(function, _)| web_supported(function))
         .map(|(function, method)| buffer_member(ty, function, method, object))
         .collect();
-    if members.is_empty() {
-        return TokenStream::new();
-    }
     quote! {
         ::rex::on_web! {
             impl #ty {

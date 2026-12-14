@@ -19,12 +19,16 @@ export type Step =
 
 export interface WebCounter extends Disposable {
   readonly value: number;
+  mount(owner: number, listener: RexInputs.LiveMountListener): void;
   bump(): number;
   dispose(): void;
 }
 
+export type LiveMountListener = (value: number) => void;
+
 export declare namespace RexInputs {
   export type WebCounter = import("./types.gen.ts").WebCounter;
+  export type LiveMountListener = import("./types.gen.ts").LiveMountListener;
   export type Point = {
     x: number;
     y: number;

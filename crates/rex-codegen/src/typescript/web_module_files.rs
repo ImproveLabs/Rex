@@ -143,6 +143,10 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .iter()
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), web_ts_type(&p.ty, &mut used)))
                     .collect();
+                if let Some(error) = member.parameters.iter().find_map(|p| web_codec::unsupported(krate, &p.ty, &p.js_name)) {
+                    writeln!(body, "  {}({}) {{ {error} }},", member.js_name, params.join(", ")).unwrap();
+                    continue;
+                }
                 let mut setup = Vec::new();
                 let mut closure_temps = Vec::new();
                 let mut encodes = Vec::new();
@@ -191,6 +195,14 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
             }
             MemberKind::Property { settable } => {
                 body.push_str(&doc("  ", member.doc.as_deref(), &web_notes(member)));
+                if let Some(error) = web_codec::unsupported(krate, &member.returns, "value") {
+                    let ty = web_ts_type(&member.returns, &mut used);
+                    writeln!(body, "  get {}(): {ty} {{ {error} }},", member.js_name).unwrap();
+                    if settable {
+                        writeln!(body, "  set {}(value: {ty}) {{ {error} }},", member.js_name).unwrap();
+                    }
+                    continue;
+                }
                 writeln!(body, "  get {0}() {{", member.js_name).unwrap();
                 writeln!(
                     body,
@@ -258,6 +270,10 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .iter()
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
                     .collect();
+                if let Some(error) = member.parameters.iter().find_map(|p| web_codec::unsupported(krate, &p.ty, &p.js_name)) {
+                    writeln!(body, "  async {}({}) {{ {error} }},", member.js_name, params.join(", ")).unwrap();
+                    continue;
+                }
                 let mut setup = Vec::new();
                 let mut closure_temps = Vec::new();
                 let mut encodes = Vec::new();

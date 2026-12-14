@@ -5,23 +5,20 @@ use crate::spec::Crate;
 use rex_decl::TypeRef;
 use std::collections::BTreeSet;
 
-/// Expression passed as a wasm invoke argument (plain JS value).
-pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String, String> {
-    encode_type_with(krate, ty, var, &mut BTreeSet::new())
+/// Unsupported signatures must fail before retaining closures or building an argument list.
+pub fn unsupported(krate: &Crate<'_>, ty: &TypeRef, name: &str) -> Option<String> {
+    ty.any(&|t| match t {
+        TypeRef::Named(n) => krate.is_listener(n),
+        TypeRef::Activity | TypeRef::SharedRef | TypeRef::Closure { is_async: true, .. } => true,
+        _ => false,
+    }).then(|| format!(
+        r#"throw Object.assign(new Error("{name} is not supported on web"), {{ code: "ERR_REX_UNSUPPORTED_PLATFORM" }});"#
+    ))
 }
 
-/// `const <temp> = rexWebRetainClosure(...)` for a closure parameter.
 pub fn closure_bind(krate: &Crate<'_>, ty: &TypeRef, var: &str, temp: &str) -> Result<String, String> {
-    match ty {
-        TypeRef::Closure { parameters, result, is_async } if !*is_async => {
-            let retain = encode_type_with(krate, ty, var, &mut BTreeSet::new())?;
-            Ok(format!("const {temp} = {retain};"))
-        }
-        TypeRef::Closure { is_async: true, .. } => Ok(format!(
-            "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
-        )),
-        _ => Ok(String::new()),
-    }
+    let retain = encode_type(krate, ty, var)?;
+    Ok(format!("const {temp} = {retain};"))
 }
 
 /// Expression that reads the wasm invoke return value.
@@ -61,26 +58,16 @@ pub fn decode_event_payload(krate: &Crate<'_>, ty: &TypeRef) -> Result<String, S
     Ok(format!("listener({})", cast.replace("__out", "payload")))
 }
 
-fn encode_type_with(
-    krate: &Crate<'_>,
-    ty: &TypeRef,
-    var: &str,
-    stack: &mut BTreeSet<String>,
-) -> Result<String, String> {
+pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String, String> {
+    if let Some(error) = unsupported(krate, ty, var) {
+        return Err(error);
+    }
     match ty {
-        TypeRef::Closure { parameters, result, is_async } => {
-            if *is_async {
-                return Ok(format!(
-                    "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
-                ));
-            }
+        TypeRef::Closure { parameters, result, .. } => {
             let invoke = if parameters.is_empty() {
                 format!("{var}()")
             } else {
-                let args = (0..parameters.len())
-                    .map(|i| format!("arg_{i}"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                let args = (0..parameters.len()).map(|i| format!("arg_{i}")).collect::<Vec<_>>().join(", ");
                 format!("{var}({args})")
             };
             let mut read_args = Vec::new();
@@ -95,12 +82,6 @@ fn encode_type_with(
             };
             Ok(format!("rexWebRetainClosure((...args) => {{ {body} }})"))
         }
-        TypeRef::Named(name) if krate.is_listener(name) => Ok(format!(
-            "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
-        )),
-        TypeRef::Activity | TypeRef::SharedRef => Ok(format!(
-            "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
-        )),
         TypeRef::Unit => Ok(String::new()),
         _ => Ok(var.to_string()),
     }

@@ -33,7 +33,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
 
     writeln!(
         body,
-        "import {{ rexWebInvoke }} from \"@improvelabs/rex/web\";\nimport {{ Reader, Writer }} from \"@improvelabs/rex/web\";"
+        "import {{ rexWebInvoke }} from \"@improvelabs/rex/web\";"
     )
     .unwrap();
     writeln!(
@@ -136,33 +136,34 @@ fn web_function(
             )
         })
         .collect();
-    let encode = function
+    let encodes = function
         .parameters
         .iter()
         .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
-        .collect::<Result<Vec<_>, _>>()?
-        .join(" ");
+        .collect::<Result<Vec<_>, _>>()?;
+    let param_names: Vec<String> = function
+        .parameters
+        .iter()
+        .map(|p| parameter_name(&p.js_name))
+        .collect();
+    let invoke_args = super::web_module_files::invoke_args(&encodes, &param_names);
     let decode = web_codec::decode_type(krate, &function.returns)?;
+    let invoke_call =
+        super::web_module_files::rex_web_invoke_call(registry, &encode_string(&function.js_name), &invoke_args);
     if function.returns == TypeRef::Unit {
         writeln!(
             out,
-            "  {0}({1}) {{ const w = new Writer(); {2}; rexWebInvoke({3}, {4}, w.toUint8Array()); }},",
+            "  {0}({1}) {{ {invoke_call}; }},",
             function.js_name,
             params.join(", "),
-            encode,
-            registry,
-            encode_string(&function.js_name),
         )
         .unwrap();
     } else {
         writeln!(
             out,
-            "  {0}({1}) {{ const w = new Writer(); {2}; const bytes = rexWebInvoke({3}, {4}, w.toUint8Array()); const r = new Reader(bytes); return {5}; }},",
+            "  {0}({1}) {{ const __out = {invoke_call}; return {2}; }},",
             function.js_name,
             params.join(", "),
-            encode,
-            registry,
-            encode_string(&function.js_name),
             decode,
         )
         .unwrap();

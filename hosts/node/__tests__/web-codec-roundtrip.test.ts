@@ -1,54 +1,31 @@
 import { describe, expect, test } from "bun:test";
-import { Reader, Writer } from "../src/web/codec.ts";
+import { rexWebReady } from "../src/web/index.ts";
+import { WebRust } from "./web-fixture/stubs/typescript/WebRust.gen.web.ts";
+import { WebFixturePlatform } from "./web-fixture/platform.ts";
 
-/** Little-endian hex from Rust `Writer` (crates/rex/src/codec.rs, wasm/Android wire). */
-const GOLDEN: Record<string, string> = {
-  i32_1: "01000000",
-  i8_neg2: "fe",
-  u64_max: "ffffffffffffffff",
-  f32_quarter: "0000803e",
-  date_1_5: "000000000000f83f",
-  str_ascii: "03000000526578",
-  str_emoji: "feffffff3dd800de",
-};
+const glueUrl = new URL("./web-fixture/.rex/web/rex_link.js", import.meta.url).href;
 
-function hex(bytes: Uint8Array) {
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+describe("wasm scalar wire (Rust ↔ JS)", () => {
+  test("every width round-trips through WebRust echo helpers", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
 
-describe("expo codec (web)", () => {
-  test("scalar widths and string utf-16 code units match Rust", () => {
-    const w1 = new Writer();
-    w1.writeI32(1);
-    expect(hex(w1.toUint8Array())).toBe(GOLDEN.i32_1);
+    expect(WebRust.echoU8(255)).toBe(255);
+    expect(WebRust.echoU16(65_535)).toBe(65_535);
+    expect(WebRust.echoU32(4_294_967_295)).toBe(4_294_967_295);
+    expect(WebRust.echoI16(-32_768)).toBe(-32_768);
 
-    const w8 = new Writer();
-    w8.writeI8(-2);
-    expect(hex(w8.toUint8Array())).toBe(GOLDEN.i8_neg2);
+    const i64 = 9_007_199_254_740_991n;
+    expect(WebRust.echoI64(i64)).toBe(i64);
 
-    const wu = new Writer();
-    wu.writeU64(0xffff_ffff_ffff_ffffn);
-    expect(hex(wu.toUint8Array())).toBe(GOLDEN.u64_max);
+    expect(WebRust.echoF32(0.25)).toBeCloseTo(0.25);
+    expect(WebRust.echoF64(Math.PI)).toBe(Math.PI);
 
-    const wf = new Writer();
-    wf.writeF32(0.25);
-    expect(hex(wf.toUint8Array())).toBe(GOLDEN.f32_quarter);
+    const date = new Date(1500);
+    const roundDate = WebRust.echoDate(date);
+    expect(roundDate.getTime()).toBe(date.getTime());
 
-    const wd = new Writer();
-    wd.writeDate(new Date(1500));
-    expect(hex(wd.toUint8Array())).toBe(GOLDEN.date_1_5);
-
-    const ws = new Writer();
-    ws.writeString("Rex");
-    expect(hex(ws.toUint8Array())).toBe(GOLDEN.str_ascii);
-
-    const we = new Writer();
-    we.writeString("😀");
-    expect(hex(we.toUint8Array())).toBe(GOLDEN.str_emoji);
-    expect(new Reader(we.toUint8Array()).readString()).toBe("😀");
-
-    const ww = new Writer();
-    ww.writeString("héllo ✓");
-    expect(new Reader(ww.toUint8Array()).readString()).toBe("héllo ✓");
+    expect(WebRust.echoString("Rex")).toBe("Rex");
+    expect(WebRust.echoString("😀")).toBe("😀");
+    expect(WebRust.echoString("héllo ✓")).toBe("héllo ✓");
   });
 });

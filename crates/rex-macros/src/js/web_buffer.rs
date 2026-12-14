@@ -32,11 +32,13 @@ pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
         return TokenStream::new();
     }
     quote! {
-        impl #ty {
-            pub const REX_WEB: ::rex::web::BufferModule = ::rex::web::BufferModule::new(
-                #name,
-                &[#(#members),*],
-            );
+        ::rex::on_web! {
+            impl #ty {
+                pub const REX_WEB: ::rex::web::BufferModule = ::rex::web::BufferModule::new(
+                    #name,
+                    &[#(#members),*],
+                );
+            }
         }
     }
 }
@@ -99,6 +101,55 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
             Ok(writer.into_bytes())
         }
     };
+    let js_thunk = format_ident!("__rex_web_js_{}_{}", function.name, method);
+    let mut js_decodes = Vec::new();
+    if object {
+        js_decodes.push(quote! {
+            let handle = <u32 as ::rex::web::JsArg>::from_js(&arr.get(0))?;
+            let receiver = ::rex::web::objects::unwrap_arc::<#ty>(handle)?;
+        });
+    }
+    for (index, p) in function.parameters.iter().enumerate() {
+        let local = format_ident!("arg_{index}");
+        let (owned, _) = argument(&p.rust_ty, &local);
+        let slot = if object { index as u32 + 1 } else { index as u32 };
+        js_decodes.push(quote! {
+            let #local: #owned = <#owned as ::rex::web::JsArg>::from_js(&arr.get(#slot))?;
+        });
+    }
+    let ret_ty = function
+        .return_ty
+        .as_ref()
+        .map(|ty| quote!(#ty))
+        .unwrap_or_else(|| quote!(()));
+    let js_encode_ok = if function.returns == TypeRef::Unit {
+        quote! {
+            #invoke;
+            Ok(::rex::web::JsArg::into_js(()))
+        }
+    } else if let Some(error) = &function.error {
+        let err_ty = &error;
+        quote! {
+            match #invoke {
+                Ok(value) => Ok(<#ret_ty as ::rex::web::JsArg>::into_js(value)),
+                Err(error) => Err(<#err_ty as ::rex::ErrorCodes>::into_error(error)),
+            }
+        }
+    } else if out_buffers.is_empty() {
+        quote! {
+            Ok(<#ret_ty as ::rex::web::JsArg>::into_js(#invoke))
+        }
+    } else {
+        quote! {
+            let value = #invoke;
+            let packed = ::js_sys::Array::new();
+            packed.push(&<#ret_ty as ::rex::web::JsArg>::into_js(value));
+            #(
+                packed.push(&::rex::web::JsArg::into_js(#out_buffers));
+            )*
+            Ok(packed.into())
+        }
+    };
     quote! {
         {
             fn #thunk(args: &[u8]) -> ::rex::Result<::std::vec::Vec<u8>> {
@@ -106,9 +157,16 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
                 #(#decodes)*
                 #encode_ok
             }
+            fn #js_thunk(args: ::wasm_bindgen::JsValue) -> ::rex::Result<::wasm_bindgen::JsValue> {
+                use ::rex::web::JsArg;
+                let arr = ::js_sys::Array::from(&args);
+                #(#js_decodes)*
+                #js_encode_ok
+            }
             ::rex::web::BufferMember {
                 name: #js_name,
                 invoke: #thunk,
+                invoke_js: #js_thunk,
             }
         }
     }

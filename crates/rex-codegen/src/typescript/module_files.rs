@@ -235,7 +235,7 @@ pub(crate) fn parameter_name(name: &str) -> String {
 fn scalar(name: &str) -> &'static str {
     match name {
         "bool" => "boolean",
-        "u64" => "bigint",
+        "i64" | "u64" => "bigint",
         _ => "number",
     }
 }

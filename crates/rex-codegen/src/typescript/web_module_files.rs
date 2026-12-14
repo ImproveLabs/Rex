@@ -35,20 +35,52 @@ fn web_ts_type(ty: &TypeRef, used: &mut BTreeSet<String>) -> String {
     }
 }
 
-fn function_decode_body(decode_return: &str, buffer_params: &[String]) -> String {
+fn function_decode_body(invoke: &str, decoded: &str, buffer_params: &[String]) -> String {
     if buffer_params.is_empty() {
-        return format!("return {decode_return};");
+        return format!("const __out = {invoke}; return {decoded};");
     }
-    let mut body = format!("const __ret = {decode_return};");
-    for name in buffer_params {
-        write!(
-            &mut body,
-            " if (!r.atEnd) {{ const __updated = r.readBytes(); {name}.set(__updated.subarray(0, {name}.length)); }}"
-        )
-        .unwrap();
+    let mut body = format!("const __raw = {invoke} as [unknown, ...Uint8Array[]]; const __out = __raw[0];");
+    for (index, name) in buffer_params.iter().enumerate() {
+        let slot = index + 1;
+        write!(&mut body, " {name}.set(__raw[{slot}].subarray(0, {name}.length));").unwrap();
     }
-    body.push_str(" return __ret;");
+    write!(&mut body, " return {decoded};").unwrap();
     body
+}
+
+pub(crate) fn invoke_args(encode_parts: &[String], params: &[String]) -> String {
+    if params.is_empty() {
+        return String::new();
+    }
+  let mut args = Vec::new();
+  for (param, encoded) in params.iter().zip(encode_parts.iter()) {
+    if encoded.is_empty() {
+      args.push(param.clone());
+    } else {
+      args.push(encoded.clone());
+    }
+  }
+  if args.len() == 1 {
+    args.pop().unwrap()
+  } else {
+    args.join(", ")
+  }
+}
+
+pub(crate) fn rex_web_invoke_call(registry: &str, member: &str, invoke_args: &str) -> String {
+    if invoke_args.is_empty() {
+        format!("rexWebInvoke({registry}, {member})")
+    } else {
+        format!("rexWebInvoke({registry}, {member}, {invoke_args})")
+    }
+}
+
+pub(crate) fn rex_web_invoke_async_call(registry: &str, member: &str, invoke_args: &str) -> String {
+    if invoke_args.is_empty() {
+        format!("rexWebInvokeAsync({registry}, {member})")
+    } else {
+        format!("rexWebInvokeAsync({registry}, {member}, {invoke_args})")
+    }
 }
 
 fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<String, String> {
@@ -60,7 +92,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
 
     writeln!(
         body,
-        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure }} from \"@improvelabs/rex/web\";\nimport {{ Reader, Writer }} from \"@improvelabs/rex/web\";"
+        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure }} from \"@improvelabs/rex/web\";"
     )
     .unwrap();
     writeln!(
@@ -94,34 +126,36 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .iter()
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), web_ts_type(&p.ty, &mut used)))
                     .collect();
-                let encode = member
+                let encodes = member
                     .parameters
                     .iter()
                     .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
-                    .collect::<Result<Vec<_>, _>>()?
-                    .join(" ");
+                    .collect::<Result<Vec<_>, _>>()?;
+                let param_names: Vec<String> = member
+                    .parameters
+                    .iter()
+                    .map(|p| parameter_name(&p.js_name))
+                    .collect();
+                let invoke_args = invoke_args(&encodes, &param_names);
                 let decode = web_codec::decode_type(krate, &member.returns)?;
                 if member.returns == TypeRef::Unit {
+                    let invoke =
+                        rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
                     writeln!(
                         body,
-                        "  {0}({1}) {{ const w = new Writer(); {2}; rexWebInvoke({3}, {4}, w.toUint8Array()); }},",
+                        "  {0}({1}) {{ {invoke}; }},",
                         member.js_name,
                         params.join(", "),
-                        encode,
-                        registry,
-                        encode_string(&member.js_name),
                     )
                     .unwrap();
                 } else {
-                    let decode_body = function_decode_body(&decode, &buffer_params);
+                    let invoke = rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
+                    let decode_body = function_decode_body(&invoke, &decode, &buffer_params);
                     writeln!(
                         body,
-                        "  {0}({1}) {{ const w = new Writer(); {2}; const bytes = rexWebInvoke({3}, {4}, w.toUint8Array()); const r = new Reader(bytes); {5} }},",
+                        "  {0}({1}) {{ {2} }},",
                         member.js_name,
                         params.join(", "),
-                        encode,
-                        registry,
-                        encode_string(&member.js_name),
                         decode_body,
                     )
                     .unwrap();
@@ -132,7 +166,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 writeln!(body, "  get {0}() {{", member.js_name).unwrap();
                 writeln!(
                     body,
-                    "    const bytes = rexWebInvoke({0}, {1}, new Uint8Array(0)); const r = new Reader(bytes); return {2};",
+                    "    const __out = rexWebInvoke({0}, {1}, undefined); return {2};",
                     registry,
                     encode_string(&member.js_name),
                     web_codec::decode_type(krate, &member.returns)?,
@@ -142,11 +176,11 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 if settable {
                     writeln!(
                         body,
-                        "  set {0}(value) {{ const w = new Writer(); {1}; rexWebInvoke({2}, {3}, w.toUint8Array()); }},",
+                        "  set {0}(value) {{ rexWebInvoke({1}, {2}, {3}); }},",
                         member.js_name,
-                        web_codec::encode_type(krate, &member.returns, "value")?,
                         registry,
                         encode_string(&member.js_name),
+                        web_codec::encode_type(krate, &member.returns, "value")?,
                     )
                     .unwrap();
                 }
@@ -165,19 +199,12 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         .unwrap();
         writeln!(
             body,
-            "    return rexWebAddModuleListener({registry}, event as string, (bytes) => {{"
+            "    return rexWebAddModuleListener({registry}, event as string, (payload) => {{"
         )
         .unwrap();
         writeln!(body, "      switch (event) {{").unwrap();
         for event in &events {
-            let invoke = if event.payload() == &TypeRef::Unit {
-                "listener()".to_string()
-            } else {
-                format!(
-                    "{{ const r = new Reader(bytes); listener({}); }}",
-                    web_codec::decode_type(krate, event.payload())?
-                )
-            };
+            let invoke = web_codec::decode_event_payload(krate, event.payload())?;
             writeln!(
                 body,
                 "        case {0:?}: {1}; break;",
@@ -203,21 +230,25 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .iter()
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
                     .collect();
-                let encode = member
+                let encodes = member
                     .parameters
                     .iter()
                     .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
-                    .collect::<Result<Vec<_>, _>>()?
-                    .join(" ");
+                    .collect::<Result<Vec<_>, _>>()?;
+                let param_names: Vec<String> = member
+                    .parameters
+                    .iter()
+                    .map(|p| parameter_name(&p.js_name))
+                    .collect();
+                let invoke_args = invoke_args(&encodes, &param_names);
                 let decode = web_codec::decode_type(krate, &member.returns)?;
+                let invoke_call =
+                    rex_web_invoke_async_call(&registry, &encode_string(&member.js_name), &invoke_args);
                 writeln!(
                     body,
-                    "  async {0}({1}) {{ const w = new Writer(); {2}; const bytes = await rexWebInvokeAsync({3}, {4}, w.toUint8Array()); const r = new Reader(bytes); return {5}; }},",
+                    "  async {0}({1}) {{ const __out = await {invoke_call}; return {2}; }},",
                     member.js_name,
                     params.join(", "),
-                    encode,
-                    registry,
-                    encode_string(&member.js_name),
                     decode,
                 )
                 .unwrap();

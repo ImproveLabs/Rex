@@ -5,10 +5,15 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub type BufferInvoke = fn(&[u8]) -> Result<Vec<u8>>;
 
+#[cfg(target_arch = "wasm32")]
+pub type BufferJsInvoke = fn(wasm_bindgen::JsValue) -> Result<wasm_bindgen::JsValue>;
+
 #[derive(Clone, Copy)]
 pub struct BufferMember {
     pub name: &'static str,
     pub invoke: BufferInvoke,
+    #[cfg(target_arch = "wasm32")]
+    pub invoke_js: BufferJsInvoke,
 }
 
 #[derive(Clone, Copy)]
@@ -20,6 +25,33 @@ pub struct BufferModule {
 impl BufferModule {
     pub const fn new(name: &'static str, members: &'static [BufferMember]) -> Self {
         Self { name, members }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn invoke_js(&self, member: &str, args: wasm_bindgen::JsValue) -> Result<wasm_bindgen::JsValue> {
+        let entry = self
+            .members
+            .iter()
+            .find(|m| m.name == member)
+            .ok_or_else(|| {
+                Error::new(
+                    "ERR_REX_NO_MEMBER",
+                    format!(
+                        "Rust module '{}' has no web member '{member}'",
+                        self.name
+                    ),
+                )
+            })?;
+        match catch_unwind(AssertUnwindSafe(|| (entry.invoke_js)(args))) {
+            Ok(result) => result,
+            Err(payload) => {
+                let message = crate::panic_message(&*payload);
+                if let Err(second) = catch_unwind(AssertUnwindSafe(|| drop(payload))) {
+                    std::mem::forget(second);
+                }
+                Err(Error::new("ERR_REX_PANIC", message))
+            }
+        }
     }
 
     pub fn invoke(&self, member: &str, args: &[u8]) -> Result<Vec<u8>> {
@@ -79,6 +111,21 @@ pub fn register_buffer(modules: &[&'static BufferModule]) -> Result<()> {
 pub(crate) fn find_buffer_module(name: &str) -> Option<&'static BufferModule> {
     let store = BUFFER_MODULES.lock().ok()?;
     store.iter().copied().find(|m| m.name == name)
+}
+
+#[cfg(all(feature = "js", target_arch = "wasm32"))]
+pub(crate) fn invoke_buffer_module_js(
+    module: &str,
+    member: &str,
+    args: wasm_bindgen::JsValue,
+) -> Result<wasm_bindgen::JsValue> {
+    let Some(descriptor) = find_buffer_module(module) else {
+        return Err(Error::new(
+            "ERR_REX_NO_MODULE",
+            format!("no Rust web module '{module}' is registered"),
+        ));
+    };
+    descriptor.invoke_js(member, args)
 }
 
 #[cfg(feature = "js")]

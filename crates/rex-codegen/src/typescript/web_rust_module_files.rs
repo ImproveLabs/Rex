@@ -147,7 +147,7 @@ fn web_function(
         .map(|p| parameter_name(&p.js_name))
         .collect();
     let invoke_args = super::web_module_files::invoke_args(&encodes, &param_names);
-    let decode = web_codec::decode_type(krate, &function.returns)?;
+    let decode = web_codec::decode_type_in_namespace(krate, &function.returns, inputs)?;
     let invoke_call =
         super::web_module_files::rex_web_invoke_call(registry, &encode_string(&function.js_name), &invoke_args);
     if function.returns == TypeRef::Unit {

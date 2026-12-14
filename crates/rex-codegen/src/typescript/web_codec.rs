@@ -1,5 +1,6 @@
 //! Plain JavaScript value snippets for generated `.gen.web.ts` (no TypeScript codec).
 
+use super::module_files::ts_type;
 use crate::spec::Crate;
 use rex_decl::names::lower_camel;
 use rex_decl::{CaseStyle, RustType, Shape, TypeRef, UnionCase};
@@ -11,9 +12,27 @@ pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String,
     encode_type_with(krate, ty, var, &mut BTreeSet::new())
 }
 
+/// `const <temp> = rexWebRetainClosure(...)` for a closure parameter.
+pub fn closure_bind(krate: &Crate<'_>, ty: &TypeRef, var: &str, temp: &str) -> Result<String, String> {
+    match ty {
+        TypeRef::Closure { parameters, result, is_async } if !*is_async => {
+            let retain = encode_type_with(krate, ty, var, &mut BTreeSet::new())?;
+            Ok(format!("const {temp} = {retain};"))
+        }
+        TypeRef::Closure { is_async: true, .. } => Ok(format!(
+            "throw Object.assign(new Error(\"{var} is not supported on web\"), {{ code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }});"
+        )),
+        _ => Ok(String::new()),
+    }
+}
+
 /// Expression that reads the wasm invoke return value.
 pub fn decode_type(krate: &Crate<'_>, ty: &TypeRef) -> Result<String, String> {
-    decode_type_with(krate, ty, &mut BTreeSet::new())
+    decode_type_with(krate, ty, None, &mut BTreeSet::new())
+}
+
+pub fn decode_type_in_namespace(krate: &Crate<'_>, ty: &TypeRef, inputs: &str) -> Result<String, String> {
+    decode_type_with(krate, ty, Some(inputs), &mut BTreeSet::new())
 }
 
 /// Invoke a typed `addListener` callback from the plain JavaScript event payload.
@@ -21,7 +40,7 @@ pub fn decode_event_payload(krate: &Crate<'_>, ty: &TypeRef) -> Result<String, S
     if *ty == TypeRef::Unit {
         return Ok("listener()".to_string());
     }
-    let cast = decode_type_with(krate, ty, &mut BTreeSet::new())?;
+    let cast = decode_type_with(krate, ty, None, &mut BTreeSet::new())?;
     Ok(format!("listener({})", cast.replace("__out", "payload")))
 }
 
@@ -48,8 +67,9 @@ fn encode_type_with(
                 format!("{var}({args})")
             };
             let mut read_args = Vec::new();
-            for (index, _) in parameters.iter().enumerate() {
-                read_args.push(format!("const arg_{index} = args[{index}];"));
+            for (index, param) in parameters.iter().enumerate() {
+                let ts = ts_type(param, &mut BTreeSet::new(), None);
+                read_args.push(format!("const arg_{index} = args[{index}] as {ts};"));
             }
             let body = if **result == TypeRef::Unit {
                 format!("{read} {invoke};", read = read_args.join(" "), invoke = invoke)
@@ -69,7 +89,12 @@ fn encode_type_with(
     }
 }
 
-fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String>) -> Result<String, String> {
+fn decode_type_with(
+    krate: &Crate<'_>,
+    ty: &TypeRef,
+    inputs: Option<&str>,
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
     Ok(match ty {
         TypeRef::Scalar(name) => match *name {
             "bool" => "(__out as boolean)".to_string(),
@@ -79,9 +104,12 @@ fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String
         TypeRef::String | TypeRef::Url => "(__out as string)".to_string(),
         TypeRef::Bytes | TypeRef::Buffer => "(__out as Uint8Array)".to_string(),
         TypeRef::Date => "(__out as Date)".to_string(),
-        TypeRef::Optional(inner) => format!("((__out as null) === null ? null : {})", decode_type_with(krate, inner, stack)?),
+        TypeRef::Optional(inner) => format!(
+            "((__out as null) === null ? null : {})",
+            decode_type_with(krate, inner, inputs, stack)?
+        ),
         TypeRef::List(inner) => {
-            let elem = decode_type_with(krate, inner, stack)?;
+            let elem = decode_type_with(krate, inner, inputs, stack)?;
             if let Some(stripped) = elem.strip_prefix("(__out as ").and_then(|s| s.strip_suffix(')')) {
                 format!("(__out as {stripped}[])")
             } else {
@@ -93,7 +121,7 @@ fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String
             ts_inner(krate, inner, stack)?
         ),
         TypeRef::Named(name) if krate.is_object(name) => format!("decode{name}(__out)"),
-        TypeRef::Named(name) => decode_named_with(krate, name, stack)?,
+        TypeRef::Named(name) => decode_named_with(krate, name, inputs, stack)?,
         TypeRef::Unit => "undefined".to_string(),
         TypeRef::Activity | TypeRef::SharedRef => {
             "(() => { throw Object.assign(new Error(\"unsupported on web\"), { code: \"ERR_REX_UNSUPPORTED_PLATFORM\" }); })()"
@@ -104,19 +132,25 @@ fn decode_type_with(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String
 }
 
 fn ts_inner(krate: &Crate<'_>, ty: &TypeRef, stack: &mut BTreeSet<String>) -> Result<String, String> {
-    decode_type_with(krate, ty, stack).map(|e| e.replace("__out", "v"))
+    decode_type_with(krate, ty, None, stack).map(|e| e.replace("__out", "v"))
 }
 
-fn decode_named_with(krate: &Crate<'_>, name: &str, stack: &mut BTreeSet<String>) -> Result<String, String> {
+fn decode_named_with(
+    krate: &Crate<'_>,
+    name: &str,
+    inputs: Option<&str>,
+    stack: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    let ts_name = inputs.map_or_else(|| name.to_string(), |namespace| format!("{namespace}.{name}"));
     if !stack.insert(name.to_string()) {
-        return Ok(format!("(__out as {name})"));
+        return Ok(format!("(__out as {ts_name})"));
     }
     let rust_ty = krate
         .find(name)
         .ok_or_else(|| format!("unknown declared type `{name}` for web decode"))?;
     let out = match rust_ty {
         RustType::Record { .. } | RustType::Enum { .. } | RustType::Union { .. } => {
-            Ok(format!("(__out as {name})"))
+            Ok(format!("(__out as {ts_name})"))
         }
     };
     stack.remove(name);
@@ -149,7 +183,7 @@ fn decode_union_value(
     _cases: &[UnionCase],
     stack: &mut BTreeSet<String>,
 ) -> Result<String, String> {
-    decode_named_with(krate, name, stack)
+    decode_named_with(krate, name, None, stack)
 }
 
 fn encode_shape_with(krate: &Crate<'_>, shape: &Shape, var: &str, stack: &mut BTreeSet<String>) -> Result<String, String> {
@@ -157,7 +191,7 @@ fn encode_shape_with(krate: &Crate<'_>, shape: &Shape, var: &str, stack: &mut BT
 }
 
 fn decode_shape_with(krate: &Crate<'_>, shape: &Shape, stack: &mut BTreeSet<String>) -> Result<String, String> {
-    decode_type_with(krate, &shape_to_typeref(shape), stack)
+    decode_type_with(krate, &shape_to_typeref(shape), None, stack)
 }
 
 fn shape_to_typeref(shape: &Shape) -> TypeRef {

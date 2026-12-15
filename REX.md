@@ -676,19 +676,37 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   Its types reflect the Node host’s conversions, including the accepted inputs for records and the options after
   async parameters.
 
-**Web runtime.** `<Module>.gen.web.ts` implements the same `<Module>Module` type for wasm: each call encodes arguments
-with Expo’s binary format, calls `rexWebInvoke` in the linked module, and decodes the result. Metro and other bundlers
-resolve `.gen.web.ts` through the `.web.ts` platform extension, but they do **not** bundle the wasm-bindgen glue:
-`rexWebReady` loads `glueUrl` at runtime (dynamic `import()` plus a separate `fetch` of the `.wasm`). Ship the outputs of
-`rex rust build --platform web` as static files in the web app — for Expo, put `.rex/web/*` (for example `rex_link.js`,
-`rex_link_bg.wasm`, and siblings) in the app **`public/`** directory so Metro serves them at stable URLs and pass those
-URLs into `await rexWebReady({ glueUrl, wasmUrl, platform })`. The `@improvelabs/rex/web` entry (with the package
-`browser` export condition) supplies `rexWebReady`, the generated codec, and `rexWebInvoke`. Before
-`await rexWebReady({ glueUrl, platform })` finishes, any call throws `ERR_REX_WEB_NOT_READY`. `web/<Module>Spec.ts` is the TypeScript platform Spec
-for a module declared with `web = "MyPlatform"`: Rust in wasm reaches it through `RexWebHost.rex_web_platform_invoke`.
+**Web runtime.** `<Module>.gen.web.ts` implements the same `<Module>Module` type for wasm. Generated
+methods call the linked module through `rexWebInvoke` or `rexWebInvokeAsync`.
+The `@improvelabs/rex/web` entry supplies `rexWebReady`, the generated codec, and `rexWebInvoke`. Build with
+`rex rust build --platform web` (wasm-bindgen 0.2.130, one link crate per app). Await `rexWebReady` once at
+startup. Calls before initialization finishes throw `ERR_REX_WEB_NOT_READY`.
+
+**Metro and Expo.** Metro resolves `.gen.web.ts` through the `.web.ts` platform extension. Copy the contents
+of `.rex/web/` to the app's `public/` directory. Rex dynamically imports the glue and fetches the wasm.
+`await rexWebReady({ glueUrl: "/rex_link.js" })` loads `/rex_link_bg.wasm` by default. Pass `wasmUrl` to
+override that URL.
+
+**Cloudflare Workers and other bundlers.** Import the glue as a namespace. When the bundler provides
+a precompiled `WebAssembly.Module`, Rex passes it straight to wasm-bindgen without fetching or compiling bytes.
+
+```ts
+import { rexWebReady } from "@improvelabs/rex/web";
+import * as glue from "./.rex/web/rex_link.js";
+import wasm from "./.rex/web/rex_link_bg.wasm";
+
+await rexWebReady({ glue, wasm });
+```
+
+In runtimes that allow compilation, `wasm` can also be a `Response`, a byte buffer or view, a `Request`,
+or a URL (string or `URL` object). TypeScript rejects mixing `glue` and `wasm` with `glueUrl` or `wasmUrl`.
+At runtime, incomplete or mixed pairs reject with a `TypeError` carrying `ERR_REX_WEB_OPTIONS`.
+
+Both forms accept an optional `platform` map keyed by module name and then JavaScript member name.
+`web/<Module>Spec.ts` is the TypeScript platform Spec for a module declared with `web = "MyPlatform"`.
+Rust in wasm reaches it through `RexWebHost.rex_web_platform_invoke`.
 Members with Kotlin or Swift halves but no `web=` throw `ERR_REX_UNSUPPORTED_PLATFORM` on web; `rex check` warns for
-those modules. Build the wasm binary with `rex rust build --platform web` (wasm-bindgen 0.2.130, one link crate per
-app). Wasm is single-threaded: blocking platform calls and modules that assume native threads are unsupported on web.
+those modules. Wasm is single-threaded. Blocking platform calls and modules that assume native threads are unsupported on web.
 
 For pure-Rust modules (`#[rex::module] impl`), generated TypeScript passes JavaScript values to
 `rexWebInvoke` or `rexWebInvokeAsync`. Wasm dispatches through each module’s `REX_WEB` table.

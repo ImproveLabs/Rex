@@ -690,15 +690,15 @@ Members with Kotlin or Swift halves but no `web=` throw `ERR_REX_UNSUPPORTED_PLA
 those modules. Build the wasm binary with `rex rust build --platform web` (wasm-bindgen 0.2.130, one link crate per
 app). Wasm is single-threaded: blocking platform calls and modules that assume native threads are unsupported on web.
 
-Pure-Rust modules (`#[rex::module] impl`) use the same `.gen.web.ts` pattern: TypeScript calls `rexWebInvoke` with the
-Expo binary codec, and wasm dispatches through each module's `REX_WEB` buffer table (no Kotlin, Swift or JSI). The
-link crate registers them with `rex::web::register_buffer` beside `rex::js::register`.
+For pure-Rust modules (`#[rex::module] impl`), generated TypeScript passes JavaScript values to
+`rexWebInvoke` or `rexWebInvokeAsync`. Wasm dispatches through each module’s `REX_WEB` table.
+The link crate registers these tables with `rex::web::register_buffer` beside `rex::js::register`.
 
 **What web supports today.** Scalars, strings, bytes, dates, optionals, lists, string maps, records, `rex::Enum`
-strings, tagged unions, pure-Rust synchronous members, platform `async` members (via `rex_web_invoke_async` and
+strings, unions, synchronous and asynchronous Rust exports, platform `async` members (via `rex_web_invoke_async` and
 `wasm_bindgen_futures::spawn_local`), module events (`addListener` plus `rex::web::emit` from Rust), closures passed as
-numeric handles (`rexWebRetainClosure` / `rex_web_retain_closure`), and `RexBuffer` as copy-in/copy-out `Uint8Array` in
-the Expo codec (no shared memory).
+numeric handles (`rexWebRetainClosure` / `rex_web_retain_closure`), and `RexBuffer` as a copy-in/copy-out `Uint8Array`
+(no shared memory).
 
 **Also supported on web.** `#[rex::object]` (`<Object>.gen.web.ts` with numeric handles and `Symbol.dispose` /
 `dispose()` via `rexWebDisposeObject`), `#[rex::constant(typescript)]` in `constants.gen.ts` (no wasm round-trip), and
@@ -1188,7 +1188,16 @@ unwinding is enabled.
 
 On wasm, `#[derive(rex::Record)]` (also written `#[rex::record]`), `rex::Enum` and `rex::Union`
 generate the JavaScript conversions. Rust exports accept ordinary JS objects, camel-case enum strings
-and tagged unions. Their async methods run as local futures and return promises.
+and tagged unions. Their async methods run as local futures and return promises. Platform unions
+follow the platform TypeScript declaration. A case with no fields is its camel-case name, one
+field is the value itself, and multiple fields form an object.
+
+For a manual wasm codec, implement `rex::web::JsArg` with
+`from_js(value: &JsValue) -> rex::Result<Self>` and `to_js_value(&self) -> JsValue`.
+Use `JsValue` from `rex::web::js_wire`. Return `ERR_REX_ARGUMENT` for invalid input.
+The default `into_js(self)` delegates to `to_js_value`, so borrowed values and nested fields
+can be encoded without cloning. A Rex derive supplies the implementation for its type.
+Remove any manual `JsArg` implementation for that type to avoid conflicting implementations.
 
 On web, Rust module and object methods taking `Arc<dyn Listener>` or `Box<dyn Listener>` throw
 `ERR_REX_UNSUPPORTED_PLATFORM` before dispatch. The wasm host supports module events and synchronous

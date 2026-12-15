@@ -16,17 +16,17 @@ fn bad_arg(message: impl Into<String>) -> Error {
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_i32(value: &JsValue) -> Result<i32> {
-    value.as_f64().ok_or_else(|| bad_arg("expected a number")).map(|n| n as i32)
+    read_i64(value).and_then(|n| i32::try_from(n).map_err(|_| bad_arg("i32 out of range")))
 }
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_i8(value: &JsValue) -> Result<i8> {
-    read_i32(value).map(|n| n as i8)
+    read_i32(value).and_then(|n| i8::try_from(n).map_err(|_| bad_arg("i8 out of range")))
 }
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_i16(value: &JsValue) -> Result<i16> {
-    read_i32(value).map(|n| n as i16)
+    read_i32(value).and_then(|n| i16::try_from(n).map_err(|_| bad_arg("i16 out of range")))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -80,7 +80,7 @@ pub fn read_u32(value: &JsValue) -> Result<u32> {
 #[cfg(target_arch = "wasm32")]
 pub fn read_u64(value: &JsValue) -> Result<u64> {
     if let Some(n) = value.as_f64() {
-        if n >= 0.0 {
+        if (0.0..(u64::MAX as f64)).contains(&n) && n.trunc() == n {
             return Ok(n as u64);
         }
     }
@@ -122,8 +122,12 @@ pub fn read_bytes(value: &JsValue) -> Result<Vec<u8>> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_date(value: &JsValue) -> Result<crate::Date> {
-    let date = js_sys::Date::new(value);
-    Ok(crate::Date(date.get_time() / 1000.0))
+    let date = value.dyn_ref::<js_sys::Date>().ok_or_else(|| bad_arg("expected a Date"))?;
+    let millis = date.get_time();
+    if !millis.is_finite() {
+        return Err(bad_arg("invalid Date"));
+    }
+    Ok(crate::Date(millis / 1000.0))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -243,10 +247,17 @@ pub fn object_get(obj: &Object, key: &str) -> Result<JsValue> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn as_object(value: &JsValue) -> Result<Object> {
-    if Array::is_array(value) {
+    // instanceof Object excludes valid Object.create(null) dictionaries.
+    if !value.is_object() {
         return Err(bad_arg("expected an object"));
     }
-    value.dyn_ref::<Object>().cloned().ok_or_else(|| bad_arg("expected an object"))
+    let object = value.unchecked_ref::<Object>();
+    // Object.keys(Map) and Object.keys(Date) would silently yield empty dictionaries.
+    let prototype = js_sys::Reflect::get_prototype_of(object).map_err(|_| bad_arg("invalid object prototype"))?;
+    if !prototype.is_null() && prototype != Object::get_prototype_of(&Object::new()) {
+        return Err(bad_arg("expected a plain object"));
+    }
+    Ok(object.clone())
 }
 
 /// Values that cross the wasm↔JavaScript boundary as ordinary JS values.

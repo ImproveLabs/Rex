@@ -117,4 +117,39 @@ describe("rex web wasm", () => {
     expect(WebRust.platformScale(-1)).toBe("ERR_REX_ARGUMENT");
     expect(WebRust.platformScale(4)).toBe("4");
   });
+
+  test("malformed integers never truncate, saturate or wrap", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    const invalid = { code: "ERR_REX_ARGUMENT" };
+    for (const x of [NaN, Infinity, 3.75, 2 ** 31, -(2 ** 31) - 1]) {
+      expect(() => WebRust.translate({ x, y: 1 }, 0, 0)).toThrow(expect.objectContaining(invalid));
+      await expect(WorkspaceShell.applyChange({ kind: "moveBy", deltaX: x, nextAxis: "horizontal" }))
+        .rejects.toMatchObject(invalid);
+    }
+    for (const call of [
+      () => WebRust.echoDate(new Date(NaN)),
+      () => WebRust.echoDate(0 as never),
+      () => WebRust.echoI16(32768),
+      () => WebRust.echoI16(-32769),
+      () => WebRust.echoU8(1.1),
+      () => WebRust.echoU16(-0.1),
+      () => WebRust.echoU64(2 ** 64 as never),
+      () => WebRust.echoU64(Infinity as never),
+      () => WebRust.echoU64(0.5 as never),
+    ]) expect(call).toThrow(expect.objectContaining(invalid));
+    expect(WebRust.echoDate(new Date(1200)).getTime()).toBe(1200);
+    expect(WebRust.echoI16(-32768)).toBe(-32768);
+    expect(WebRust.echoU64(2n ** 64n - 1n)).toBe(2n ** 64n - 1n);
+  });
+
+  test("only plain dictionaries cross as maps", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    for (const value of [new Map([["x", []]]), new Date(), new Set(), []]) {
+      expect(() => WorkspaceShell.nested(value as never))
+        .toThrow(expect.objectContaining({ code: "ERR_REX_ARGUMENT" }));
+    }
+    const rows = Object.create(null);
+    rows.__proto__ = [null];
+    expect(WorkspaceShell.nested(rows)).toEqual({ ["__proto__"]: [null] });
+  });
 });

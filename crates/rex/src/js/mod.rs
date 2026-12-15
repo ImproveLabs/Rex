@@ -6,6 +6,8 @@ mod descriptor;
 mod executor;
 mod fingerprint;
 mod listeners;
+#[cfg(all(feature = "node", not(target_arch = "wasm32")))]
+pub mod node;
 mod objects;
 mod registration;
 mod snapshot;

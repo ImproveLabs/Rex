@@ -1101,7 +1101,7 @@ generator, so a module still class-first is converted with `cargo run -p rex-cod
 
 ## 16. Modules implemented in Rust
 
-The same Rust declarations drive the JavaScript bindings and the native descriptors. Android, Apple and desktop Hermes use the shared JSI bridge. Node-API is future work.
+The same Rust declarations drive the JavaScript bindings and the native descriptors. Android, Apple and desktop Hermes use the shared JSI bridge. Bun and Node use the same table over Node-API (see "Bun and Node" below).
 
 ### Declaration
 
@@ -1161,7 +1161,7 @@ a separate dynamic library, and a Rust module cannot share a name with a Swift m
 
 - One fixed C++ bridge, the same for every module, no generated C++ and no generated JavaScript that converts values.
 - Each module has a static C descriptor: size and version first, module name, fingerprint, and per member its name, arity, getter and async flags and an `extern "C"` function pointer.
-- Rust reads arguments and builds results through a versioned C table of functions over opaque value handles that live for the call. The table speaks of values (number, boolean, string, bigint, object, property, list, bytes, throw) and not of JSI, so that a Node-API version can implement the same table later. Property names are interned: one lookup per runtime, then an index.
+- Rust reads arguments and builds results through a versioned C table of functions over opaque value handles that live for the call. The table speaks of values (number, boolean, string, bigint, object, property, list, bytes, throw) and not of JSI, so that the Node-API host (`rex::js::node`) implements the same table. Property names are interned: one lookup per runtime, then an index.
 - The derives write the conversions, recursively, behind a cargo feature of `rex` (`js`), so a crate that has no JavaScript pays nothing.
 - A module is registered by its descriptor: `rex::js::register(&[&Downloads::REX_JS, …])`, once per process, before the first lookup. JavaScript finds it where it finds every module, `expo.modules.<Name>`. Two modules with one name are an error at registration.
 - Everything that belongs to a JavaScript runtime (function objects, interned names) goes with that runtime. Two runtimes at once work.
@@ -1247,6 +1247,41 @@ platform closures, but has no adapter for retaining and delivering Rust listener
   the queue lock and no producer waits for JavaScript. Rust statics survive. Return a subscription
   object whose Drop unregisters the listener to end observation with the runtime. See the
   [subscription example](docs/WRITING-A-MODULE.md#16-a-rust-module-called-from-javascript).
+
+### Bun and Node
+
+The `node` feature of `rex` implements the rex_js.h table over Node-API in Rust (`rex::js::node`), so the descriptors,
+trampolines and conversions Hermes uses run unchanged in Bun 1.4.5+ and Node 26+. `rex rust build --platform node` writes
+a link crate at `.rex/node/link` that registers every module crate's Rust modules and exports them from
+`napi_register_module_v1`, builds it for the build machine and copies it to `.rex/node/rex_node.node`
+(`--module <package>` builds one module's crate as `.rex/test-node/<lib>`). When the enclosing Cargo workspace lists
+`.rex/node/link` as a member, it builds there and shares the workspace's lockfile and target directory; otherwise it
+is its own workspace. No Swift or Kotlin is built for it: the link crate enables `rex`'s `mock` feature, so Rust's calls
+into platform modules fail with `ERR_REX_NOT_MOCKED`.
+
+```ts
+import { loadRexRustLibrary } from "@improvelabs/rex";
+
+loadRexRustLibrary(".rex/node/rex_node.node"); // installs the modules in globalThis.expo.modules
+const { RustCounter } = await import("./generated/typescript/RustCounter.gen.ts");
+RustCounter.nextValue(4, 3); // 7
+```
+
+- `loadRexRustLibrary` opens the add-on with `process.dlopen` and installs its modules in `globalThis.expo.modules`,
+  where every generated `<Module>.gen.ts` looks, so import the bindings after it returns. `requireRexModule` finds
+  them too.
+- One scope per Node-API environment (the main thread and each worker), torn down by the environment's cleanup hook:
+  it cancels futures, releases objects and drops listeners, as a Hermes reload does.
+- Completions and listener calls reach the JavaScript thread through one thread-safe function per environment, which
+  drains the queue in batches. Pending calls and held listeners keep the event loop alive; with neither, the process
+  can exit.
+- A listener's exception goes to the reporter set with `onListenerError`, or is uncaught (`napi_fatal_exception`),
+  as an exception from an EventEmitter listener is.
+- Objects are tagged with a Rex type tag before they are unwrapped, so another add-on's object is never read as one.
+  Where external array buffers are not allowed, returned bytes are copied.
+- `crates/rex-node-tests` builds the Hermes harness's fixture as an add-on and runs its scripts (`test.js`, `drift.js`,
+  `gate.js`, `lifetimes.js`) unchanged under both runtimes, with lifecycle cases for exit, liveness, `AbortSignal`,
+  uncaught listener errors and worker teardown: `bun crates/rex-node-tests/test.ts`.
 
 ## Appendix A. The Spec's binding contract
 

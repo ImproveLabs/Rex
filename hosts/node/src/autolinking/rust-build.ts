@@ -1,7 +1,7 @@
 // `rex rust build`: the link crate built for Android (per ABI, with the NDK's toolchain, as cargo-ndk sets it up)
 // or for Apple (per architecture, merged with lipo), at the paths Cargo reports.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { readCrate, type ResolvedCrate } from "./crate.ts";
@@ -9,7 +9,7 @@ import { linkCrate, writeLinkCrate } from "./link.ts";
 import type { LinkCrate } from "./link.ts";
 import { shippedLibrary } from "./link-mode.ts";
 import type { AndroidExtraLibrary, Resolution } from "./resolve.ts";
-import { findEnclosingWorkspace } from "./workspace.ts";
+import { declaredWorkspaceMember, findEnclosingWorkspace } from "./workspace.ts";
 
 const posix = (path: string) => path.split("\\").join("/");
 
@@ -104,13 +104,14 @@ function runCargo(
   args: string[],
   dir: string,
   env: Record<string, string>,
-  targetDir: string,
+  targetDir: string | undefined,
   library: string,
   kind: "cdylib" | "staticlib",
 ) {
   const result = spawnSync(process.env.CARGO ?? "cargo", args, {
     cwd: dir,
-    env: { ...process.env, ...env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir },
+    // Without a target directory, Cargo uses the workspace's own, shared with its other builds.
+    env: { ...process.env, ...env, ...(targetDir ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir } : {}) },
     stdio: ["ignore", "pipe", "inherit"],
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
@@ -410,4 +411,36 @@ export function appleBuildFromXcode(env: NodeJS.ProcessEnv, out: string): AppleB
     profile: (env.CONFIGURATION ?? "Debug").toLowerCase().startsWith("debug") ? "debug" : "release",
     out,
   };
+}
+
+export interface NodeBuild {
+  profile: Profile;
+  /** Where the add-on goes; default `.rex/node`. */
+  out: string;
+}
+
+/**
+ * Build the link crate as a Node add-on for the build machine (`<library>.node`), for `loadRexRustLibrary` on Bun and
+ * Node. A link crate the enclosing workspace lists as a member builds there, sharing its lockfile and target directory.
+ */
+export function buildNode(resolution: Resolution, build: NodeBuild, only?: string): string {
+  const link = linkCrate(resolution, { only, node: true });
+  writeLinkCrate(link, resolution.projectRoot);
+  const root = declaredWorkspaceMember(link.dir);
+  const packageName = link.library.replaceAll("_", "-");
+  const args = root
+    ? ["build", "-p", packageName, "--lib", "--message-format=json-render-diagnostics"]
+    : ["build", "--lib", "--message-format=json-render-diagnostics"];
+  if (build.profile === "release") args.push("--release");
+  const targetDir = root ? undefined : join(resolution.projectRoot, ".rex", "target");
+  const artifact = runCargo(args, root ?? link.dir, {}, targetDir, link.library, "cdylib");
+  const out = resolve(build.out);
+  mkdirSync(out, { recursive: true });
+  const dest = join(out, `${link.library}.node`);
+  if (existsSync(dest) && readFileSync(dest).equals(readFileSync(artifact))) return dest;
+  // A new file, never rewritten in place: macOS kills a process whose loaded library changes under it.
+  const staged = `${dest}.${process.pid}.tmp`;
+  copyFileSync(artifact, staged);
+  renameSync(staged, dest);
+  return dest;
 }

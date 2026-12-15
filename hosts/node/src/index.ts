@@ -9,6 +9,9 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { moduleContract, nodeModules, readManifest, type MemberFingerprint, type ModuleContract } from "./manifest.ts";
+import { loadedRustModule } from "./rust.ts";
+
+export { loadRexRustLibrary, type LoadRustOptions, type RexRustLibrary, type RexRustStats } from "./rust.ts";
 
 /** What an async member accepts after its declared parameters. */
 export interface RexCallOptions {
@@ -296,11 +299,13 @@ function openNodeHalf(path: string): NodeHalf {
   return native;
 }
 
-/** A module of any library loaded so far, by name, as Expo's `requireNativeModule`. */
+/** A module of any library loaded so far, Swift or Rust, by name, as Expo's `requireNativeModule`. */
 export function requireRexModule<T = RexModule>(name: string): T {
   for (const library of libraries.values()) {
     if (name in library.modules) return library.modules[name] as T;
   }
+  const rust = loadedRustModule(name);
+  if (rust) return rust as T;
   throw Object.assign(new Error(`rex-node: no loaded Rex library has a module ${name}`), { code: "ERR_REX_NO_MODULE" });
 }
 

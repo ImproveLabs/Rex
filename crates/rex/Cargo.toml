@@ -8,6 +8,8 @@ publish = false
 
 [features]
 js = ["rex-macros/js", "dep:async-executor", "dep:futures-lite", "dep:futures-util"]
+# The Bun and Node host for Rust modules: rex_js.h over Node-API, for a link crate built as a Node add-on.
+node = ["js", "dep:napi-sys"]
 # The Android (JNI) backend on an Apple host: for tests that run the Kotlin modules on a desktop JVM.
 jvm = []
 # Mocks of the Swift modules (Apple backend): the generated API calls a Rust `<Module>Mock` instead of the module and
@@ -18,6 +20,7 @@ mock = []
 async-executor = { version = "1.14", optional = true }
 futures-lite = { version = "2", optional = true }
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
+napi-sys = { version = "3.4", features = ["napi8"], optional = true }
 rex-buffer = { path = "../rex-buffer" }
 rex-macros = { path = "../rex-macros" }
 

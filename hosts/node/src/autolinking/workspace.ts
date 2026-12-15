@@ -78,3 +78,26 @@ export function hasRexRegistryConfig(dir: string): boolean {
   const text = readFileSync(path, "utf8");
   return text.includes('registry = "rex"') || text.includes("registries.rex");
 }
+/**
+ * The root of the nearest enclosing Cargo workspace whose `members` list `dir` (exactly, or by a `*` glob), read from
+ * the manifest rather than `cargo metadata`, which fails while a listed member has not been generated yet.
+ */
+export function declaredWorkspaceMember(dir: string): string | undefined {
+  let current = dirname(resolve(dir));
+  for (;;) {
+    const manifest = join(current, "Cargo.toml");
+    if (existsSync(manifest)) {
+      const parsed = parseToml(readFileSync(manifest, "utf8")) as { workspace?: { members?: string[]; exclude?: string[] } };
+      if (parsed.workspace) {
+        const path = posix(relative(current, resolve(dir)));
+        const matches = (pattern: string) =>
+          new RegExp(`^${pattern.replace(/\/$/, "").replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*")}$`).test(path);
+        if ((parsed.workspace.exclude ?? []).some(matches)) return undefined;
+        return (parsed.workspace.members ?? []).some(matches) ? current : undefined;
+      }
+    }
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}

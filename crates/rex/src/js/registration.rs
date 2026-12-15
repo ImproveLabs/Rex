@@ -4,7 +4,7 @@ use crate::{Error, Result};
 #[cfg(not(target_arch = "wasm32"))]
 type Register = unsafe extern "C" fn(*const &'static Module, usize) -> usize;
 
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android"), not(feature = "node")))]
 fn bridge() -> Result<Register> {
     extern "C" {
         fn rex_js_register(modules: *const &'static Module, count: usize) -> usize;
@@ -12,7 +12,13 @@ fn bridge() -> Result<Register> {
     Ok(rex_js_register)
 }
 
-#[cfg(target_os = "android")]
+/// A Node add-on has no C++ host: Rust keeps the registry, and the add-on's exports read it.
+#[cfg(all(not(target_arch = "wasm32"), feature = "node"))]
+fn bridge() -> Result<Register> {
+    Ok(super::node::register)
+}
+
+#[cfg(all(target_os = "android", not(feature = "node")))]
 fn bridge() -> Result<Register> {
     use std::ffi::{c_char, c_void};
     #[link(name = "dl")]

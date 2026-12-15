@@ -30,6 +30,7 @@
   },
   "files": [
     "src/index.ts",
+    "src/rust.ts",
     "src/typegen.ts",
     "src/manifest.ts",
     "bin/_rex-node-types.ts",
@@ -45,7 +46,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && bun scripts/package.ts",
     "fixtures": "bun scripts/fixtures.ts",
-    "test": "bun test __tests__/host.test.ts __tests__/typegen.test.ts __tests__/names.test.ts __tests__/autolinking.test.ts && node --expose-gc --test __tests__/host.node-test.ts __tests__/typegen.node-test.ts"
+    "test": "bun test __tests__/host.test.ts __tests__/typegen.test.ts __tests__/names.test.ts __tests__/autolinking.test.ts __tests__/rust.test.ts && node --expose-gc --test __tests__/host.node-test.ts __tests__/typegen.node-test.ts __tests__/rust.node-test.ts && bun ../../crates/rex-node-tests/test.ts"
   },
   "dependencies": {
     "citty-universal": "0.2.2",

@@ -1,0 +1,9 @@
+{
+  "name": "rex-node-fixture-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "rex": {
+    "link": { "library": "rex_link" }
+  }
+}

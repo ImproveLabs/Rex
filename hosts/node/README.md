@@ -26,6 +26,24 @@ clipboard.addListener("changed", (change) => console.log(change.text));
 await clipboard.pick(100, { signal: AbortSignal.timeout(50) });
 ```
 
+## Rust modules on Bun and Node
+
+Modules implemented in Rust (`#[rex::module]` on an `impl`) run in Bun and Node through the same descriptors Hermes uses:
+`rex rust build --platform node` links every module crate into a Node add-on (`.rex/node/rex_node.node`), and
+`loadRexRustLibrary` installs its modules in `globalThis.expo.modules`, where the generated `<Module>.gen.ts` finds them.
+Swift and Kotlin modules that Rust calls are mocks there (`ERR_REX_NOT_MOCKED`). Tested on macOS with Bun 1.4.5 and Node 26.
+
+```ts
+import { loadRexRustLibrary } from "@improvelabs/rex";
+
+const library = loadRexRustLibrary(".rex/node/rex_node.node");
+const { RustCounter } = await import("./generated/typescript/RustCounter.gen.ts");
+RustCounter.nextValue(4, 3); // 7
+library.onListenerError((error) => console.error(error)); // otherwise a listener's exception is uncaught
+```
+
+See REX.md, section 16, "Bun and Node".
+
 ## How it works
 
 A Swift target that defines the `REX_NODE` compilation condition, depends on `RexNodeAPI` and imports it in its

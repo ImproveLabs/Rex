@@ -2,10 +2,10 @@ use super::abi::{Invoke, Span, VERSION};
 
 #[repr(C)]
 pub struct Member {
-    name: Span,
-    arity: u32,
-    flags: u32,
-    invoke: Invoke,
+    pub(super) name: Span,
+    pub(super) arity: u32,
+    pub(super) flags: u32,
+    pub(super) invoke: Invoke,
 }
 
 // All strings and slices come from static storage and are read-only.
@@ -26,16 +26,22 @@ impl Member {
         self.flags |= 2;
         self
     }
+
+    #[cfg(feature = "node")]
+    pub(super) fn name(&self) -> &'static str {
+        // SAFETY: new only accepts a static str.
+        unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(self.name.data, self.name.len)) }
+    }
 }
 
 #[repr(C)]
 pub struct Module {
-    size: u32,
-    version: u32,
-    name: Span,
-    fingerprint: extern "C" fn() -> u64,
-    members: *const Member,
-    count: usize,
+    pub(super) size: u32,
+    pub(super) version: u32,
+    pub(super) name: Span,
+    pub(super) fingerprint: extern "C" fn() -> u64,
+    pub(super) members: *const Member,
+    pub(super) count: usize,
 }
 
 unsafe impl Sync for Module {}
@@ -54,5 +60,11 @@ impl Module {
     pub fn name(&self) -> &'static str {
         // SAFETY: new only accepts a static str.
         unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(self.name.data, self.name.len)) }
+    }
+
+    #[cfg(feature = "node")]
+    pub(super) fn members(&self) -> &'static [Member] {
+        // SAFETY: new only accepts a static slice.
+        unsafe { std::slice::from_raw_parts(self.members, self.count) }
     }
 }

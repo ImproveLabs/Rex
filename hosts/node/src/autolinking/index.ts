@@ -3,7 +3,7 @@ export { type CodegenCrate, codegenCrates, workspaceRexCrates } from "./codegen-
 export { type AppConfig, appConfigSchema, ConfigError, MODULE_CONFIG_FILE, type ModuleConfig, moduleConfigSchema, readAppConfig, readModuleConfig } from "./config.ts";
 export { readCrate, REX_REGISTRY, type ResolvedCrate, type RexDependency } from "./crate.ts";
 export { explainAutolinking } from "./explain.ts";
-export { cargoConfig, type LinkCrate, type LinkOptions, linkCrate, writeLinkCrate } from "./link.ts";
+export { cargoConfig, type LinkCrate, type LinkOptions, linkCrate, NODE_LIBRARY, NODE_LINK_DIR, writeLinkCrate } from "./link.ts";
 export { APP_LINK_RLIB, linkOwnership, shippedLibrary, type LinkOwnership, type ShippedLibrary } from "./link-mode.ts";
 export { newModule, type NewModuleOptions } from "./new.ts";
 export { nodeModulePaths, PACKAGE_NAME, realpath, type RexPaths, rexPaths, rexPathsFor } from "./paths.ts";
@@ -28,8 +28,10 @@ export {
   appleBuildFromXcode,
   buildAndroid,
   buildApple,
+  buildNode,
   buildWeb,
   type Profile,
+  type NodeBuild,
   type WebBuild,
   type WebBuildResult,
 } from "./rust-build.ts";

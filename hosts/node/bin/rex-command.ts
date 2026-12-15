@@ -7,6 +7,7 @@ import {
   appleBuildFromXcode,
   buildAndroid,
   buildApple,
+  buildNode,
   buildWeb,
   type CodegenCrate,
   codegenCrates,
@@ -110,6 +111,11 @@ function parsePlatform(value: string | undefined): Platform | undefined {
   if (value === undefined) return undefined;
   if (value === "android" || value === "apple" || value === "web") return value;
   throw new Error(`--platform must be 'android', 'apple', or 'web', not '${value}'`);
+}
+
+/** `rust build` and `autolinking link` also take `node`: a Node add-on for Bun and Node on this machine. */
+function parseBuildPlatform(value: string | undefined): Platform | "node" | undefined {
+  return value === "node" ? "node" : parsePlatform(value);
 }
 
 function parseProfile(value: string | undefined): Profile {
@@ -265,10 +271,12 @@ const autolinkingCommand = defineCommand({
       args: {
         project: { type: "string", description: "App root directory (defaults to current working directory)" },
         only: { type: "string", description: "Link only the named module, as a per-module test library" },
+        platform: { type: "string", description: "'node' for the Node add-on's link crate (.rex/node/link)" },
       },
       run({ args }) {
         const resolution = resolveModules(args.project ?? process.cwd());
-        const crate = linkCrate(resolution, { only: args.only });
+        const node = parseBuildPlatform(args.platform) === "node";
+        const crate = linkCrate(resolution, { only: args.only, node });
         writeLinkCrate(crate, resolution.projectRoot);
         console.log(crate.dir);
       },
@@ -280,9 +288,9 @@ const rustCommand = defineCommand({
   meta: { name: "rust", description: "Build the app's linked Rust library" },
   subCommands: {
     build: defineCommand({
-      meta: { name: "build", description: "Build the link crate for Android, Apple, or web (wasm)" },
+      meta: { name: "build", description: "Build the link crate for Android, Apple, web (wasm), or Bun and Node (node)" },
       args: {
-        platform: { type: "string", required: true, description: "Target platform: 'android', 'apple', or 'web'" },
+        platform: { type: "string", required: true, description: "Target platform: 'android', 'apple', 'web', or 'node'" },
         project: { type: "string", description: "App root directory (defaults to current working directory)" },
         out: { type: "string", description: "Output directory" },
         profile: { type: "string", description: "Cargo profile: 'debug' or 'release'" },
@@ -294,7 +302,14 @@ const rustCommand = defineCommand({
         module: { type: "string", description: "Build a per-module test library for this package name" },
       },
       run({ args }) {
-        const platform = parsePlatform(args.platform)!;
+        const requested = parseBuildPlatform(args.platform)!;
+        if (requested === "node") {
+          const resolution = resolveModules(args.project ?? process.cwd());
+          const out = args.out ?? join(resolution.projectRoot, ".rex", "node");
+          console.log(buildNode(resolution, { profile: parseProfile(args.profile), out }, args.module));
+          return;
+        }
+        const platform = requested;
         const resolution = resolveModules(args.project ?? process.cwd(), { platform });
         if (platform === "android") {
           const out = args.out ?? join(resolution.projectRoot, ".rex", "android", "jniLibs");

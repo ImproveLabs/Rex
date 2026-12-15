@@ -33,7 +33,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl, inputs:
         .unwrap();
     for dep in super::web_handles::objects(krate, object) {
         if dep != *name {
-            writeln!(body, r#"import {{ encode{dep}, decode{dep} }} from "./{dep}.gen.web.ts";"#).unwrap();
+            writeln!(body, r#"import {{ encode{dep}, decode{dep} }} from "{}";"#, krate.web_wrapper(&dep)).unwrap();
         }
     }
     writeln!(body, "import type {{ {name} }} from \"./types.gen\";\n").unwrap();

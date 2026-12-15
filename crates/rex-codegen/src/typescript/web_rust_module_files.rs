@@ -32,7 +32,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "@improvelabs/rex/web";"#).unwrap();
     writeln!(body, "import type {{ {name}Module }} from \"./{name}.gen\";\n").unwrap();
     for object in super::web_handles::objects(krate, module) {
-        writeln!(body, "import {{ encode{object}, decode{object} }} from \"./{object}.gen.web.ts\";").unwrap();
+        writeln!(body, "import {{ encode{object}, decode{object} }} from \"{}\";", krate.web_wrapper(&object)).unwrap();
     }
 
     super::web_handles::helpers(krate, module, inputs, &mut used, &mut body)?;

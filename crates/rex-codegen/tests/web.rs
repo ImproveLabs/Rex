@@ -113,6 +113,56 @@ fn nested_handles_import_their_object_wrappers() {
     }
 }
 
+/// The two checked-in crates of a split module: `rex-dependency-fixture` declares a listener, an object and a record
+/// that holds the object; `rex-dependent-fixture` declares the `#[rex::module]` that uses them.
+fn split_module() -> (std::path::PathBuf, std::path::PathBuf) {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/crates");
+    (crates.join("rex-dependency-fixture"), crates.join("rex-dependent-fixture"))
+}
+
+const UNSUPPORTED: &str =
+    r#"throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });"#;
+
+#[test]
+fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
+    let (dependency, dependent) = split_module();
+    for crate_dir in [&dependency, &dependent] {
+        project::generate(&crate_dir.join("Cargo.toml"), true).unwrap();
+    }
+    // The wrapper of a dependency's object is that crate's, imported from where it writes it.
+    let wrapper = r#"import { encodeWatch, decodeWatch } from "../../../rex-dependency-fixture/generated/typescript/Watch.gen.web.ts";"#;
+    let web = std::fs::read_to_string(dependent.join("generated/typescript/Streams.gen.web.ts")).unwrap();
+    let line = |member: &str| {
+        web.lines()
+            .find(|line| line.trim_start().trim_start_matches("async ").starts_with(member))
+            .unwrap_or_else(|| panic!("{web}"))
+    };
+    for member in ["watch(", "settle("] {
+        assert!(line(member).contains(UNSUPPORTED) && !line(member).contains("rexWebInvoke"), "{}", line(member));
+    }
+    assert!(line("open(").contains("return decodeWatch(__out);"), "{}", line("open("));
+    assert!(line("cancel(").contains("encodeWatch(watch)"), "{}", line("cancel("));
+    let group = line("group(");
+    assert!(
+        group.contains("rexWebEncode.list(items, (item) => encodeWatch(item))")
+            && group.contains("decodeWatchGroup(__out)"),
+        "{group}"
+    );
+    assert!(web.contains(wrapper), "{web}");
+    assert!(web.contains("return { ...value, items: value.items.map((item) => decodeWatch(item)) };"), "{web}");
+
+    let bundle = std::fs::read_to_string(dependent.join("generated/typescript/Bundle.gen.web.ts")).unwrap();
+    for expected in [
+        wrapper,
+        r#"add(watch: RexInputs.Watch) { call("add", encodeWatch(watch)); },"#,
+        r#"first() { const __out = call("first"); return (__out == null ? null : decodeWatch(__out)); },"#,
+    ] {
+        assert!(bundle.contains(expected), "{bundle}");
+    }
+    let listen = bundle.lines().find(|line| line.contains("listen(")).unwrap();
+    assert!(listen.contains(UNSUPPORTED) && !listen.contains("call("), "{listen}");
+}
+
 #[test]
 fn web_spec_resolves_custom_typescript_output() {
     let dir = std::env::temp_dir().join(format!("rex-web-layout-{}", std::process::id()));

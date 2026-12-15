@@ -21,6 +21,8 @@ pub struct Crate<'a> {
     pub dependencies: &'a [(&'a Declarations, &'a BTreeMap<String, String>)],
     /// The Kotlin package of each of this crate's types and callbacks that is not in `kotlin_types_package`.
     pub placed: &'a BTreeMap<String, String>,
+    /// The import of each dependency's object wrapper this crate's web files use, relative to its TypeScript output.
+    pub(crate) web_wrappers: &'a BTreeMap<String, String>,
 }
 
 impl Crate<'_> {
@@ -28,15 +30,24 @@ impl Crate<'_> {
         self.declarations.find(name).or_else(|| self.dependencies.iter().find_map(|(d, _)| d.find(name)))
     }
 
+    /// Whether `name` is a `#[rex::object]`: this crate's, or a dependency's that this crate uses.
     pub(crate) fn is_object(&self, name: &str) -> bool {
-        self.declarations.rust_objects.iter().any(|object| object.name == name)
+        std::iter::once(self.declarations)
+            .chain(self.dependencies.iter().map(|(declarations, _)| *declarations))
+            .any(|declarations| declarations.rust_objects.iter().any(|object| object.name == name))
     }
 
+    /// Whether `name` is a `#[rex::listener]`: this crate's, or a dependency's that this crate uses.
     pub(crate) fn is_listener(&self, name: &str) -> bool {
-        self.declarations
-            .rust_listeners
-            .iter()
-            .any(|listener| listener.name == name)
+        std::iter::once(self.declarations)
+            .chain(self.dependencies.iter().map(|(declarations, _)| *declarations))
+            .any(|declarations| declarations.rust_listeners.iter().any(|listener| listener.name == name))
+    }
+
+    /// The module a `.gen.web.ts` file imports the web wrapper of object `name` from: its own crate's, or the one
+    /// the dependency that declares it writes.
+    pub(crate) fn web_wrapper(&self, name: &str) -> String {
+        self.web_wrappers.get(name).cloned().unwrap_or_else(|| format!("./{name}.gen.web.ts"))
     }
 
     /// The Kotlin package of a declared type: this crate's, or the dependency's that declares it.

@@ -43,14 +43,37 @@ fn kotlin_type_placements(project: &Project) -> Result<BTreeMap<String, String>,
 fn web_types_import(project: &Project) -> Result<String, String> {
     let web = super::generate::destination(&project.output_root("web"));
     let types = super::generate::destination(&project.output_root("typescript")).join("types.gen");
-    for (depth, ancestor) in web.ancestors().enumerate() {
-        if let Ok(rest) = types.strip_prefix(ancestor) {
+    relative_import(&web, &types)
+}
+
+/// The import of `target` from a file in `dir`.
+fn relative_import(dir: &std::path::Path, target: &std::path::Path) -> Result<String, String> {
+    for (depth, ancestor) in dir.ancestors().enumerate() {
+        if let Ok(rest) = target.strip_prefix(ancestor) {
             let prefix = if depth == 0 { "./".to_string() } else { "../".repeat(depth) };
             let path = rest.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
             return Ok(format!("{prefix}{path}"));
         }
     }
-    Err(format!("cannot import {} relative to {}", types.display(), web.display()))
+    Err(format!("cannot import {} relative to {}", target.display(), dir.display()))
+}
+
+/// The import of each object wrapper that a dependency writes and this crate's web files use, by the object's name.
+fn dependency_web_wrappers(
+    project: &Project,
+    projects: &BTreeMap<&std::path::Path, &Project>,
+    dependencies: &[(&std::path::Path, Declarations)],
+) -> Result<BTreeMap<String, String>, String> {
+    let own = super::generate::destination(&project.output_root("typescript"));
+    let mut out = BTreeMap::new();
+    for (root, declarations) in dependencies {
+        let theirs = super::generate::destination(&projects[root].output_root("typescript"));
+        for object in &declarations.rust_objects {
+            let wrapper = relative_import(&own, &theirs.join(format!("{}.gen.web.ts", object.name)))?;
+            out.insert(object.name.clone(), wrapper);
+        }
+    }
+    Ok(out)
 }
 
 /// The files of `generated/`, by their path inside it.
@@ -89,6 +112,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             }
         }
     }
+    let web_wrappers = dependency_web_wrappers(project, &projects, &selected.dependencies)?;
     let krate = Crate {
         name: &project.name,
         declarations: &own,
@@ -97,6 +121,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
         kotlin_types_package: &kotlin_package,
         dependencies: &dependencies,
         placed: &unplaced,
+        web_wrappers: &web_wrappers,
     };
     let exports = super::rust_exports::read_rust_exports(project, &projects, &krate)?;
     check_javascript_unions(&own, &types)?;

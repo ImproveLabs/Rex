@@ -1,6 +1,7 @@
 //! The project reader on crates laid out on disk.
 
 use rex_codegen::project;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 fn write(path: &Path, text: &str) {
@@ -311,6 +312,48 @@ export type Hinge = {
 };
 "#
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_module_split_across_crates_generates_what_one_crate_does() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/crates");
+    let (dependency, dependent) = (crates.join("rex-dependency-fixture"), crates.join("rex-dependent-fixture"));
+    // The same declarations in one crate, under the dependent crate's name.
+    let dir = scratch("split-module");
+    let rex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rex");
+    write(
+        &dir.join("Cargo.toml"),
+        &format!(
+            "[package]\nname = \"rex-dependent-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrex = {{ path = {:?} }}\n\n[workspace]\n",
+            rex.display().to_string()
+        ),
+    );
+    let read = |crate_dir: &Path, file: &str| std::fs::read_to_string(crate_dir.join(file)).unwrap();
+    write(&dir.join("src/lib.rs"), &read(&dependent, "src/lib.rs"));
+    let mut source = read(&dependency, "src/rex.rs");
+    source.push('\n');
+    source.extend(
+        read(&dependent, "src/rex.rs")
+            .lines()
+            .filter(|line| !line.starts_with("use rex_dependency_fixture"))
+            .map(|line| format!("{line}\n")),
+    );
+    write(&dir.join("src/rex.rs"), &source);
+    let split = project::files(&project::read(&dependent.join("Cargo.toml")).unwrap()).unwrap();
+    let single = project::files(&project::read(&dir.join("Cargo.toml")).unwrap()).unwrap();
+
+    // Every file is the single crate's, except that the wrapper of the dependency's object is that crate's file.
+    let wrapper = "typescript/Watch.gen.web.ts";
+    let imported = r#""../../../rex-dependency-fixture/generated/typescript/Watch.gen.web.ts""#;
+    let expected: BTreeMap<String, String> = single
+        .iter()
+        .filter(|(path, _)| path.as_str() != wrapper)
+        .map(|(path, text)| (path.clone(), text.replace(r#""./Watch.gen.web.ts""#, imported)))
+        .collect();
+    assert_eq!(split, expected);
+    let owner = project::files(&project::read(&dependency.join("Cargo.toml")).unwrap()).unwrap();
+    assert_eq!(owner[wrapper], single[wrapper].replace("rex_dependent_fixture", "rex_dependency_fixture"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

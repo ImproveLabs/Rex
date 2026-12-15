@@ -373,7 +373,13 @@ pub(super) fn select_types(project: &Project) -> Result<SelectedTypes<'_>, Strin
                     owner.declarations.union_tags.get(ty.name()).map(|tag| (ty.name().to_string(), tag.clone()))
                 })
                 .collect();
-            (path, Declarations { types, docs, union_tags, ..Declarations::default() })
+            // The objects and listeners this crate uses from the owner, so that generators treat them as the owner does.
+            let selected = |name: &str| selection.owners.get(name).is_some_and(|selected| selected.root == owner.root);
+            let rust_objects =
+                owner.declarations.rust_objects.iter().filter(|value| selected(&value.name)).cloned().collect();
+            let rust_listeners =
+                owner.declarations.rust_listeners.iter().filter(|value| selected(&value.name)).cloned().collect();
+            (path, Declarations { types, docs, union_tags, rust_objects, rust_listeners, ..Declarations::default() })
         })
         .collect();
     Ok(SelectedTypes { dependencies, omitted })

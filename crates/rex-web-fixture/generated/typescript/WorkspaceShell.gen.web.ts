@@ -6,21 +6,27 @@ import type { WorkspaceShellModule } from "./WorkspaceShell.gen";
 
 import { encodeWebCounter, decodeWebCounter } from "./WebCounter.gen.web.ts";
 import { rexWebEncode } from "@improvelabs/rex/web";
-function encodeCounterBox(value: RexInputs.CounterBox): unknown {
-  return { ...value, item: encodeWebCounter(value.item), more: value.more.map((item) => (item == null ? null : encodeWebCounter(item))) };
+function encodeCounterBox(input: RexInputs.CounterBox): unknown {
+  return rexWebEncode.record("CounterBox", input, (value) => {
+    return { ...value, item: encodeWebCounter(value.item), more: rexWebEncode.list(value.more, (item) => (item == null ? null : encodeWebCounter(item))) };
+  });
 }
 
-function encodeCounterIndex(value: RexInputs.CounterIndex): unknown {
-  return { ...value, rows: rexWebEncode.map(value.rows, (item) => encodeCounterBox(item)) };
+function encodeCounterIndex(input: RexInputs.CounterIndex): unknown {
+  return rexWebEncode.record("CounterIndex", input, (value) => {
+    return { ...value, rows: rexWebEncode.map(value.rows, (item) => encodeCounterBox(item)) };
+  });
 }
 
-function encodeCounterState(value: RexInputs.CounterState): unknown {
-  switch (value["kind"]) {
-    case "empty": return value;
-    case "full": return { ...value, item: encodeWebCounter(value.item) };
-    case "group": return { ...value, item: encodeWebCounter(value.item), more: value.more.map((item) => (item == null ? null : encodeWebCounter(item))) };
-    default: return value;
-  }
+function encodeCounterState(input: RexInputs.CounterState): unknown {
+  return rexWebEncode.record("CounterState", input, (value) => {
+    switch (value["kind"]) {
+      case "empty": return value;
+      case "full": return { ...value, item: encodeWebCounter(value.item) };
+      case "group": return { ...value, item: encodeWebCounter(value.item), more: rexWebEncode.list(value.more, (item) => (item == null ? null : encodeWebCounter(item))) };
+      default: return value;
+    }
+  });
 }
 
 function decodeCounterBox(raw: unknown): CounterBox {
@@ -45,6 +51,7 @@ function decodeCounterState(raw: unknown): CounterState {
 
 /** Web runtime for Rust module `WorkspaceShell` (wasm). */
 export const WorkspaceShell: WorkspaceShellModule = {
+  echoCounters(items: RexInputs.WebCounter[]) { const __out = rexWebInvoke("WorkspaceShell", "echoCounters", rexWebEncode.list(items, (item) => encodeWebCounter(item))); return (__out as unknown[]).map((__out) => decodeWebCounter(__out)); },
   echoBoxes(rows: Record<string, RexInputs.CounterBox>) { const __out = rexWebInvoke("WorkspaceShell", "echoBoxes", rexWebEncode.map(rows, (item) => encodeCounterBox(item))); return Object.fromEntries(Object.entries(__out as Record<string, unknown>).map(([key, __out]) => [key, decodeCounterBox(__out)])); },
   echoIndex(index: RexInputs.CounterIndex) { const __out = rexWebInvoke("WorkspaceShell", "echoIndex", encodeCounterIndex(index)); return decodeCounterIndex(__out); },
   ownedCounter(n: number) { const __out = rexWebInvoke("WorkspaceShell", "ownedCounter", n); return decodeWebCounter(__out); },

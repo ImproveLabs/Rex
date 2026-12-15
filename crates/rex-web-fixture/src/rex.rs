@@ -265,6 +265,10 @@ pub struct WorkspaceShell;
 
 #[rex::module]
 impl WorkspaceShell {
+    pub fn echo_counters(items: Vec<Arc<WebCounter>>) -> Vec<Arc<WebCounter>> {
+        items
+    }
+
     pub fn echo_boxes(rows: HashMap<String, CounterBox>) -> HashMap<String, CounterBox> {
         rows
     }

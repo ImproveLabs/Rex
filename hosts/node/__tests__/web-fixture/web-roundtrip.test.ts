@@ -199,4 +199,58 @@ describe("rex web wasm", () => {
       }
     });
   }
+
+  test("handle records validate required lists before conversion", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    const item = WorkspaceShell.ownedCounter(3);
+    const invalid = expect.objectContaining({ code: "ERR_REX_ARGUMENT" });
+    try {
+      for (const value of [
+        { item }, null, { item, more: "x" }, { item, more: { map: () => [] } },
+        Object.assign(Object.create({ inherited: true }), { item, more: [] }),
+        { item, get more() { throw new Error("unreadable field"); } },
+      ]) {
+        expect(() => WorkspaceShell.echoBox(value as never)).toThrow(invalid);
+      }
+      expect(item.bump()).toBe(4);
+    } finally {
+      item.dispose();
+    }
+  });
+
+  test("handle lists reject non-arrays at the top level", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    for (const value of [null, "x", new Set(), { map: () => [] }]) {
+      expect(() => WorkspaceShell.echoCounters(value as never))
+        .toThrow(expect.objectContaining({ code: "ERR_REX_ARGUMENT" }));
+    }
+    const item = WorkspaceShell.ownedCounter(3);
+    const copies = WorkspaceShell.echoCounters([item]);
+    item.dispose();
+    expect(copies[0]!.bump()).toBe(4);
+    copies[0]!.dispose();
+  });
+
+  test("async handle unions reject malformed payloads with a coded error", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    const item = WorkspaceShell.ownedCounter(3);
+    try {
+      await expect(WorkspaceShell.echoState({ kind: "group", item, more: "x" } as never))
+        .rejects.toMatchObject({ code: "ERR_REX_ARGUMENT" });
+      expect(item.bump()).toBe(4);
+    } finally {
+      item.dispose();
+    }
+  });
+
+  test("async handle unions validate the record and discriminant", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    for (const value of [
+      null, undefined, [], {}, { kind: 1 }, { kind: "unknown" },
+      { get kind() { throw new Error("unreadable tag"); } },
+    ]) {
+      await expect(WorkspaceShell.echoState(value as never)).rejects.toMatchObject({ code: "ERR_REX_ARGUMENT" });
+    }
+    expect(await WorkspaceShell.echoState({ kind: "empty" })).toEqual({ kind: "empty" });
+  });
 });

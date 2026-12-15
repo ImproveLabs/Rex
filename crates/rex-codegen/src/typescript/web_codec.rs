@@ -67,7 +67,7 @@ pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String,
             Ok(format!("({var} == null ? null : {})", encode_type(krate, inner, var)?))
         }
         TypeRef::List(inner) if contains_object(krate, inner) => {
-            Ok(format!("{var}.map((item) => {})", encode_type(krate, inner, "item")?))
+            Ok(format!("rexWebEncode.list({var}, (item) => {})", encode_type(krate, inner, "item")?))
         }
         TypeRef::Map(inner) if contains_object(krate, inner) => {
             let value = encode_type(krate, inner, "item")?;

@@ -788,12 +788,36 @@
       "swift": null
     },
     {
-      "fingerprint": "84c9ca2a2764a062",
+      "fingerprint": "0fe6dc6d3670831b",
       "implementation": "rust",
       "javascriptName": "WorkspaceShell",
       "js": false,
       "kotlin": null,
       "members": [
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "7d2824bd1b14e693",
+          "javascriptName": "echoCounters",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_counters",
+          "parameters": [
+            {
+              "name": "items",
+              "typescriptType": "WebCounter[]"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoCounters(items:[WebCounter])->[WebCounter]",
+          "typescriptReturnType": "WebCounter[]"
+        },
         {
           "arity": 1,
           "async": false,

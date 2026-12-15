@@ -2,6 +2,7 @@
 import type { CounterBox, CounterIndex, CounterState, OwnerUsageRow, RexInputs, UsageChange, WebCounter } from "./types.gen.ts";
 
 export type WorkspaceShellModule = {
+  echoCounters(items: RexInputs.WebCounter[]): WebCounter[];
   echoBoxes(rows: Record<string, RexInputs.CounterBox>): Record<string, CounterBox>;
   echoIndex(index: RexInputs.CounterIndex): CounterIndex;
   ownedCounter(n: number): WebCounter;
@@ -20,10 +21,10 @@ export type WorkspaceShellModule = {
 export type WorkspaceShellValidateOwnerErrorCode = "ERR_INVALID_OWNER";
 
 const native = (globalThis as { expo?: { modules?: Record<string, Record<string, unknown> & { __rexExpect?: (members: Record<string, string[]>) => void }> } }).expo?.modules?.["WorkspaceShell"];
-if (native?.__rexFingerprint !== "84c9ca2a2764a062") native?.__rexExpect?.({"WebCounter":["value","mount","placement","addLater","bump"]});
-export const WorkspaceShell = (native?.__rexFingerprint === "84c9ca2a2764a062"
+if (native?.__rexFingerprint !== "0fe6dc6d3670831b") native?.__rexExpect?.({"WebCounter":["value","mount","placement","addLater","bump"]});
+export const WorkspaceShell = (native?.__rexFingerprint === "0fe6dc6d3670831b"
   ? native
-  : Object.fromEntries(["echoBoxes", "echoIndex", "ownedCounter", "echoBox", "boxedCounter", "echoState", "extensionUsage", "nested", "readCounter", "validateOwner", "applyChange", "delayedOwner"].map((member) => {
+  : Object.fromEntries(["echoCounters", "echoBoxes", "echoIndex", "ownedCounter", "echoBox", "boxedCounter", "echoState", "extensionUsage", "nested", "readCounter", "validateOwner", "applyChange", "delayedOwner"].map((member) => {
     const entry = native && Object.prototype.hasOwnProperty.call(native, member) ? native[member] : undefined;
     const missing = () => {
       throw Object.assign(new Error("Rust module WorkspaceShell." + member + " is missing from the installed app. Rebuild the app."), { code: "ERR_REX_DRIFT" });

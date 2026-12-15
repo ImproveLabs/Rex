@@ -42,7 +42,11 @@ fn convert(krate: &Crate<'_>, op: &str, ty: &Shape, var: &str) -> Option<String>
         }
         Shape::Array(t) => {
             let value = convert(krate, op, t, "item")?;
-            Some(format!("{var}.map((item) => {value})"))
+            if op == "encode" {
+                Some(format!("rexWebEncode.list({var}, (item) => {value})"))
+            } else {
+                Some(format!("{var}.map((item) => {value})"))
+            }
         }
         Shape::Dictionary(t) => {
             let value = convert(krate, op, t, "item")?;
@@ -81,7 +85,9 @@ pub(super) fn helpers(
     let needs_encoder = module.functions.iter().flat_map(|f| &f.parameters).any(|p| {
         p.ty.any(&|t| match t {
             rex_decl::TypeRef::Named(name) => !krate.is_object(name) && has_handles(krate, name),
-            rex_decl::TypeRef::Map(inner) => super::web_codec::contains_object(krate, inner),
+            rex_decl::TypeRef::Map(inner) | rex_decl::TypeRef::List(inner) => {
+                super::web_codec::contains_object(krate, inner)
+            }
             _ => false,
         })
     });
@@ -95,29 +101,40 @@ pub(super) fn helpers(
             }
             if op == "encode" {
                 used.insert(inputs.into());
-                writeln!(out, "function encode{name}(value: {inputs}.{name}): unknown {{").unwrap();
+                writeln!(out, "function encode{name}(input: {inputs}.{name}): unknown {{").unwrap();
+                writeln!(out, r#"  return rexWebEncode.record("{name}", input, (value) => {{"#).unwrap();
             } else {
                 used.insert(name.clone());
                 writeln!(out, "function decode{name}(raw: unknown): {name} {{").unwrap();
                 writeln!(out, "  const value = raw as {name};").unwrap();
             }
+            let indent = if op == "encode" { "    " } else { "  " };
             match krate.find(&name) {
                 Some(RustType::Record { fields, .. }) => {
-                    writeln!(out, "  return {};", record(krate, op, fields)).unwrap();
+                    writeln!(out, "{indent}return {};", record(krate, op, fields)).unwrap();
                 }
                 Some(RustType::Union { cases, .. }) => {
                     let tag = krate.union_tag(&name).expect("every scanned union has a tag");
-                    writeln!(out, "  switch (value[{}]) {{", serde_json::json!(tag.name)).unwrap();
+                    writeln!(out, "{indent}switch (value[{}]) {{", serde_json::json!(tag.name)).unwrap();
                     for case in cases {
                         let find = |n: &str| krate.find(n);
                         let fields = tagged_case_fields(&name, case, tag, &find)
                             .map_err(|e| e.in_file(krate.type_source(&name)))?;
-                        writeln!(out, "    case {:?}: return {};", raw_value(&case.name), record(krate, op, fields))
-                            .unwrap();
+                        writeln!(
+                            out,
+                            "{indent}  case {:?}: return {};",
+                            raw_value(&case.name),
+                            record(krate, op, fields)
+                        )
+                        .unwrap();
                     }
-                    writeln!(out, "    default: return value;\n  }}").unwrap();
+                    // Unrecognized tags reach the Rust decoder for its list of valid cases.
+                    writeln!(out, "{indent}  default: return value;\n{indent}}}").unwrap();
                 }
                 _ => unreachable!("only records and unions contain objects"),
+            }
+            if op == "encode" {
+                writeln!(out, "  }});").unwrap();
             }
             writeln!(out, "}}\n").unwrap();
         }

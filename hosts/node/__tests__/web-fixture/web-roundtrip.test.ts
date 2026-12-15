@@ -108,4 +108,13 @@ describe("rex web wasm", () => {
       code: "ERR_REX_ARGUMENT",
     });
   });
+
+  test("platform unions use literal, scalar and record cases", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    expect(WebRust.platformScale(3)).toBe("3");
+    expect(WebRust.platformScale(0)).toBe("idle");
+    expect(WebRust.platformScale(1)).toBe("1..5");
+    expect(WebRust.platformScale(-1)).toBe("ERR_REX_ARGUMENT");
+    expect(WebRust.platformScale(4)).toBe("4");
+  });
 });

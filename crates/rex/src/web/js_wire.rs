@@ -258,6 +258,24 @@ pub trait JsArg: Sized {
         self.to_js_value()
     }
 
+    // Rust exports have internally tagged unions, including in nested containers.
+    fn from_export(value: &JsValue) -> Result<Self> {
+        Self::from_js(value)
+    }
+    fn to_export(&self) -> Result<JsValue> {
+        Ok(self.to_js_value())
+    }
+    fn from_export_list(value: &JsValue) -> Result<Vec<Self>> {
+        read_list(value, Self::from_export)
+    }
+    fn export_list(values: &[Self]) -> Result<JsValue> {
+        let array = Array::new();
+        for value in values {
+            array.push(&value.to_export()?);
+        }
+        Ok(array.into())
+    }
+
     // u8 overrides the list form so bytes stay Uint8Array at every nesting level.
     fn from_list(value: &JsValue) -> Result<Vec<Self>> {
         read_list(value, Self::from_js)
@@ -364,6 +382,12 @@ impl JsArg for u8 {
     fn to_js_value(&self) -> JsValue {
         write_u8(*self)
     }
+    fn from_export_list(value: &JsValue) -> Result<Vec<Self>> {
+        read_bytes(value)
+    }
+    fn export_list(values: &[Self]) -> Result<JsValue> {
+        Ok(write_bytes(values))
+    }
     fn from_list(value: &JsValue) -> Result<Vec<Self>> {
         read_bytes(value)
     }
@@ -420,6 +444,12 @@ impl JsArg for () {
 
 #[cfg(target_arch = "wasm32")]
 impl<T: JsArg> JsArg for Option<T> {
+    fn from_export(value: &JsValue) -> Result<Self> {
+        read_optional(value, T::from_export)
+    }
+    fn to_export(&self) -> Result<JsValue> {
+        Ok(self.as_ref().map(T::to_export).transpose()?.unwrap_or(JsValue::NULL))
+    }
     fn from_js(value: &JsValue) -> Result<Self> {
         read_optional(value, T::from_js)
     }
@@ -430,6 +460,12 @@ impl<T: JsArg> JsArg for Option<T> {
 
 #[cfg(target_arch = "wasm32")]
 impl<T: JsArg> JsArg for Vec<T> {
+    fn from_export(value: &JsValue) -> Result<Self> {
+        T::from_export_list(value)
+    }
+    fn to_export(&self) -> Result<JsValue> {
+        T::export_list(self)
+    }
     fn from_js(value: &JsValue) -> Result<Self> {
         T::from_list(value)
     }
@@ -457,7 +493,15 @@ impl JsArg for crate::ActivityId {
 }
 
 pub fn field<T: JsArg>(object: &Object, name: &str) -> Result<T> {
-    T::from_js(&object_get(object, name)?).map_err(|mut error| {
+    read_field(object, name, T::from_js)
+}
+
+pub fn export_field<T: JsArg>(object: &Object, name: &str) -> Result<T> {
+    read_field(object, name, T::from_export)
+}
+
+fn read_field<T>(object: &Object, name: &str, read: impl FnOnce(&JsValue) -> Result<T>) -> Result<T> {
+    read(&object_get(object, name)?).map_err(|mut error| {
         error.message = format!("{name}: {}", error.message);
         error
     })
@@ -467,24 +511,39 @@ pub fn set(object: &Object, key: &str, value: JsValue) {
     js_sys::Reflect::set(object, &JsValue::from_str(key), &value).expect("fresh Rex object");
 }
 
-impl<T: JsArg> JsArg for std::collections::HashMap<String, T> {
-    fn from_js(value: &JsValue) -> Result<Self> {
-        let object = as_object(value)?;
-        let mut out = Self::new();
-        for key in Object::keys(&object).iter() {
-            let key = read_string(&key)?;
-            let item = field(&object, &key)?;
-            out.insert(key, item);
-        }
-        Ok(out)
-    }
+use std::collections::HashMap;
 
+fn read_map<T>(value: &JsValue, read: fn(&JsValue) -> Result<T>) -> Result<HashMap<String, T>> {
+    let object = as_object(value)?;
+    let mut out = HashMap::new();
+    for key in Object::keys(&object).iter() {
+        let key = read_string(&key)?;
+        let item = read_field(&object, &key, read)?;
+        out.insert(key, item);
+    }
+    Ok(out)
+}
+
+fn write_map<T>(map: &HashMap<String, T>, write: fn(&T) -> Result<JsValue>) -> Result<JsValue> {
+    // Define own properties even for a dictionary key named __proto__.
+    let entries = Array::new();
+    for (key, value) in map {
+        entries.push(&Array::of2(&write_string(key), &write(value)?));
+    }
+    Object::from_entries(&entries).map(Into::into).map_err(|_| bad_arg("invalid dictionary entries"))
+}
+
+impl<T: JsArg> JsArg for HashMap<String, T> {
+    fn from_js(value: &JsValue) -> Result<Self> {
+        read_map(value, T::from_js)
+    }
     fn to_js_value(&self) -> JsValue {
-        // Define own properties even for a dictionary key named __proto__.
-        let entries = Array::new();
-        for (key, value) in self {
-            entries.push(&Array::of2(&write_string(key), &value.to_js_value()));
-        }
-        Object::from_entries(&entries).expect("Rex dictionary entries").into()
+        write_map(self, |v| Ok(v.to_js_value())).expect("Rex dictionary entries")
+    }
+    fn from_export(value: &JsValue) -> Result<Self> {
+        read_map(value, T::from_export)
+    }
+    fn to_export(&self) -> Result<JsValue> {
+        write_map(self, T::to_export)
     }
 }

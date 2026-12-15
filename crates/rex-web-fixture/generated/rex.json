@@ -40,6 +40,19 @@
       "members": [
         {
           "async": false,
+          "fingerprint": "6e22f2bca14dc6a5",
+          "javascriptName": "echoScale",
+          "js": false,
+          "kind": "function",
+          "name": "echo_scale",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "(Scale(Idle:tag|By:i32|Range:Range{low:i32,high:i32}))->Scale(Idle:tag|By:i32|Range:Range{low:i32,high:i32})"
+        },
+        {
+          "async": false,
           "fingerprint": "25fd7a39db4873e3",
           "javascriptName": "add",
           "js": false,
@@ -235,12 +248,36 @@
       "web": "WebFixturePlatform"
     },
     {
-      "fingerprint": "a7b61e7329173fea",
+      "fingerprint": "4809ee586141b57f",
       "implementation": "rust",
       "javascriptName": "WebRust",
       "js": false,
       "kotlin": null,
       "members": [
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "25b24646949de09b",
+          "javascriptName": "platformScale",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "platform_scale",
+          "parameters": [
+            {
+              "name": "n",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "platformScale(n:i32)->string",
+          "typescriptReturnType": "string"
+        },
         {
           "arity": 2,
           "async": false,
@@ -1030,6 +1067,11 @@
   ],
   "package": "rex_web_fixture",
   "types": [
+    {
+      "kind": "union",
+      "layout": "Scale(Idle:tag|By:i32|Range:Range{low:i32,high:i32})",
+      "name": "Scale"
+    },
     {
       "fields": [
         {

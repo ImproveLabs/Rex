@@ -3,6 +3,13 @@ use std::sync::Arc;
 
 use crate::tick_listen::{rust_ticks, tick_subscription};
 
+#[derive(rex::Union)]
+pub enum Scale {
+    Idle,
+    By(i32),
+    Range { low: i32, high: i32 },
+}
+
 pub struct WebRust;
 
 #[rex::constant(typescript)]
@@ -63,6 +70,20 @@ impl WebCounter {
 /// Pure-Rust logic called from TypeScript through wasm (`REX_WEB`).
 #[rex::module]
 impl WebRust {
+    pub fn platform_scale(n: i32) -> String {
+        let scale = match n {
+            0 => Scale::Idle,
+            1 => Scale::Range { low: 1, high: 5 },
+            _ => Scale::By(n),
+        };
+        match WebFixture::get().echo_scale(&scale) {
+            Ok(Scale::Idle) => "idle".into(),
+            Ok(Scale::By(value)) => value.to_string(),
+            Ok(Scale::Range { low, high }) => format!("{low}..{high}"),
+            Err(error) => error.code.to_string(),
+        }
+    }
+
     pub fn combine(a: i32, b: i32) -> i32 {
         a.saturating_add(b)
     }
@@ -174,6 +195,7 @@ impl WebRust {
 
 #[rex::module(web = "WebFixturePlatform")]
 pub trait WebFixture {
+    fn echo_scale(&self, scale: &Scale) -> Scale;
     fn add(&self, a: i32, b: i32) -> i32;
     fn echo(&self, text: &str) -> String;
     fn reversed(&self, data: &[u8]) -> Vec<u8>;

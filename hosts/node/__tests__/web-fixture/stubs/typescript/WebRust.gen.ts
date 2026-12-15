@@ -3,6 +3,7 @@ import type { Point, RexInputs, WebCounter } from "./types.gen.ts";
 
 /** Pure-Rust logic called from TypeScript through wasm (`REX_WEB`). */
 export type WebRustModule = {
+  platformScale(n: number): string;
   combine(a: number, b: number): number;
   echoU8(value: number): number;
   echoU16(value: number): number;
@@ -29,10 +30,10 @@ export type WebRustModule = {
 };
 
 const native = (globalThis as { expo?: { modules?: Record<string, Record<string, unknown> & { __rexExpect?: (members: Record<string, string[]>) => void }> } }).expo?.modules?.["WebRust"];
-if (native?.__rexFingerprint !== "a7b61e7329173fea") native?.__rexExpect?.({"WebCounter":["value","mount","placement","addLater","bump"]});
-export const WebRust = (native?.__rexFingerprint === "a7b61e7329173fea"
+if (native?.__rexFingerprint !== "4809ee586141b57f") native?.__rexExpect?.({"WebCounter":["value","mount","placement","addLater","bump"]});
+export const WebRust = (native?.__rexFingerprint === "4809ee586141b57f"
   ? native
-  : Object.fromEntries(["combine", "echoU8", "echoU16", "echoU32", "echoU64", "echoI16", "echoI64", "echoF32", "echoF64", "echoDate", "echoString", "greet", "translate", "axisName", "applyStep", "makeCounter", "emitFixtureTick", "beginRustTickListen", "drainRustTicks", "endRustTickListen", "passClosureToPlatform"].map((member) => {
+  : Object.fromEntries(["platformScale", "combine", "echoU8", "echoU16", "echoU32", "echoU64", "echoI16", "echoI64", "echoF32", "echoF64", "echoDate", "echoString", "greet", "translate", "axisName", "applyStep", "makeCounter", "emitFixtureTick", "beginRustTickListen", "drainRustTicks", "endRustTickListen", "passClosureToPlatform"].map((member) => {
     const entry = native && Object.prototype.hasOwnProperty.call(native, member) ? native[member] : undefined;
     const missing = () => {
       throw Object.assign(new Error("Rust module WebRust." + member + " is missing from the installed app. Rebuild the app."), { code: "ERR_REX_DRIFT" });

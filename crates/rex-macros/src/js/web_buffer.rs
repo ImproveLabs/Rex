@@ -78,7 +78,7 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
         let (owned, _) = argument(&p.rust_ty, &local);
         let slot = if object { index as u32 + 1 } else { index as u32 };
         js_decodes.push(quote! {
-            let #local: #owned = <#owned as ::rex::web::JsArg>::from_js(&arr.get(#slot))?;
+            let #local: #owned = <#owned as ::rex::web::JsArg>::from_export(&arr.get(#slot))?;
         });
     }
     let value = |call: TokenStream| match &function.error {
@@ -98,7 +98,7 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
                 invoke_js: |_| Err(::rex::Error::new("ERR_REX_WEB_ASYNC_REQUIRED", #js_name)),
                 invoke_js_async: Some(|args| ::std::boxed::Box::pin(async move {
                     #js_decode
-                    Ok(::rex::web::JsArg::into_js(#result))
+                    ::rex::web::JsArg::to_export(&(#result))
                 })),
             }
         };
@@ -119,7 +119,7 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
                 invoke: #thunk,
                 invoke_js: |args| {
                     #js_decode
-                    Ok(::rex::web::JsArg::into_js(#result))
+                    ::rex::web::JsArg::to_export(&(#result))
                 },
                 invoke_js_async: None,
             }

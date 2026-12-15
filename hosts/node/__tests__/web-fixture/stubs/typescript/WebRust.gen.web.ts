@@ -7,6 +7,7 @@ import type { WebRustModule } from "./WebRust.gen.ts";
 import { encodeWebCounter, decodeWebCounter } from "./WebCounter.gen.web.ts";
 /** Web runtime for Rust module `WebRust` (wasm). */
 export const WebRust: WebRustModule = {
+  platformScale(n: number) { const __out = rexWebInvoke("WebRust", "platformScale", n); return (__out as string); },
   combine(a: number, b: number) { const __out = rexWebInvoke("WebRust", "combine", a, b); return (__out as number); },
   echoU8(value: number) { const __out = rexWebInvoke("WebRust", "echoU8", value); return (__out as number); },
   echoU16(value: number) { const __out = rexWebInvoke("WebRust", "echoU16", value); return (__out as number); },

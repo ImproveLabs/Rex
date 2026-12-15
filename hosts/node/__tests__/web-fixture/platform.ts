@@ -7,6 +7,12 @@ export const WebFixturePlatform: Record<
   Record<string, (...args: unknown[]) => unknown | Promise<unknown>>
 > = {
   WebFixture: {
+    echoScale(scale: unknown) {
+      if (scale === "idle") return scale;
+      if (typeof scale === "number") return scale < 0 ? "invalid" : scale;
+      if (scale && typeof scale === "object" && "low" in scale && !("type" in scale)) return scale;
+      return undefined;
+    },
     add(a: unknown, b: unknown) {
       return (a as number) + (b as number);
     },

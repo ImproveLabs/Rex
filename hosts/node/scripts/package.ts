@@ -38,6 +38,17 @@ const macrosBin =
   values.macros ??
   ["RexMacros", "RexMacros-tool"].map((name) => join(repoRoot, "rex-apple/.build/release", name)).find(existsSync);
 const codegenDir = values["codegen-dir"];
+
+// tsc moves the directive inside its extension helper. Metro only checks the start of
+// the import argument, so move just the comment and keep the rewrite for relative URLs.
+const readyPath = join(distDir, "src/web/ready.js");
+const ready = readFileSync(readyPath, "utf8").replace(
+  "import(__rewriteRelativeImportExtension(/* @metro-ignore */ ",
+  "import(/* @metro-ignore */ __rewriteRelativeImportExtension(",
+);
+if (!ready.includes("import(/* @metro-ignore */ ")) throw new Error("Missing Metro directive on the web glue import");
+writeFileSync(readyPath, ready);
+
 for (const part of ["android", "apple", "crates", "templates", "platforms"]) {
   rmSync(join(distDir, part), { recursive: true, force: true });
 }

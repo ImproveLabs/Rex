@@ -44,7 +44,7 @@ async function load(options: RexWebReadyOptions) {
   const wasmUrl = options.wasmUrl ?? glueUrl.replace(/\.js(\?.*)?$/, "_bg.wasm$1");
   // wasm-bindgen imports read `RexWebHost` from the global object during invoke.
   (globalThis as { RexWebHost?: typeof RexWebHost }).RexWebHost = RexWebHost;
-  const glue = (await import(glueUrl)) as WasmGlue;
+  const glue = (await import(/* @metro-ignore */ glueUrl)) as WasmGlue;
   const response = await fetch(wasmUrl);
   if (!response.ok) throw new Error(`failed to fetch ${wasmUrl}: ${response.status}`);
   await glue.default({ module_or_path: response });

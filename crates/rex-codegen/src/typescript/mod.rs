@@ -2,6 +2,7 @@ pub(crate) mod module_files;
 mod rust_exports;
 mod scalar_wire;
 mod web_codec;
+mod web_handles;
 mod web_module_files;
 mod web_object_files;
 mod web_rust_module_files;

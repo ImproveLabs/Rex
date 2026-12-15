@@ -52,6 +52,23 @@ export type UsageChange =
       nextAxis: Axis;
     };
 
+export type CounterBox = {
+  item: WebCounter;
+  more: (WebCounter | null)[];
+};
+
+export type CounterState =
+  | { kind: "empty" }
+  | {
+      kind: "full";
+      item: WebCounter;
+    }
+  | {
+      kind: "group";
+      item: WebCounter;
+      more: (WebCounter | null)[];
+    };
+
 export interface WebCounter extends Disposable {
   readonly value: number;
   mount(owner: number, listener: RexInputs.LiveMountListener): void;
@@ -99,5 +116,20 @@ export declare namespace RexInputs {
         kind: "moveBy";
         deltaX: number;
         nextAxis: Axis;
+      };
+  export type CounterBox = {
+    item: WebCounter;
+    more: (WebCounter | null)[];
+  };
+  export type CounterState =
+    | { kind: "empty" }
+    | {
+        kind: "full";
+        item: WebCounter;
+      }
+    | {
+        kind: "group";
+        item: WebCounter;
+        more: (WebCounter | null)[];
       };
 }

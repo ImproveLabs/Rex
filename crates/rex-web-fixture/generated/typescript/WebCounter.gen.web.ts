@@ -8,7 +8,7 @@ const REX_HANDLE = Symbol("rexHandle");
 const REX_REGISTRY = "WebCounter";
 
 export function encodeWebCounter(value: WebCounter): number {
-  const handle = (value as WebCounter & { [REX_HANDLE]?: number })[REX_HANDLE];
+  const handle = (value as WebCounter & { [REX_HANDLE]?: number })?.[REX_HANDLE];
   if (handle === undefined) throw Object.assign(new Error("not a Rex WebCounter handle"), { code: "ERR_REX_ARGUMENT" });
   return handle;
 }

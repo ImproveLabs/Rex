@@ -152,4 +152,25 @@ describe("rex web wasm", () => {
     rows.__proto__ = [null];
     expect(WorkspaceShell.nested(rows)).toEqual({ ["__proto__"]: [null] });
   });
+
+  test("nested handles survive wasm in both directions", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    const owned = WorkspaceShell.ownedCounter(6);
+    const sync = WorkspaceShell.echoBox({ item: owned, more: [] });
+    owned.dispose();
+    expect(sync.item.bump()).toBe(7);
+    sync.item.dispose();
+    const box = await WorkspaceShell.boxedCounter(7);
+    expect(box.item.bump()).toBe(8);
+    expect(box.more[0]).toBeNull();
+    expect(box.more[1]?.value).toBe(8);
+    const state = await WorkspaceShell.echoState({ kind: "full", item: box.item });
+    if (state.kind !== "full") throw new Error("missing counter");
+    expect(state.item.bump()).toBe(8);
+    const group = await WorkspaceShell.echoState({ kind: "group", ...box });
+    if (group.kind !== "group") throw new Error("missing group");
+    expect(group.more[1]?.bump()).toBe(9);
+    expect(await WorkspaceShell.echoState({ kind: "empty" })).toEqual({ kind: "empty" });
+    for (const counter of [box.item, box.more[1], group.item, group.more[1], state.item]) counter?.dispose();
+  });
 });

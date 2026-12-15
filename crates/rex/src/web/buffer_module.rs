@@ -1,12 +1,10 @@
-//! Binary Expo-format dispatch for `#[rex::module] impl` modules on wasm (no JSI).
+//! JavaScript value dispatch for `#[rex::module] impl` modules on wasm (no JSI).
 
 use crate::{Error, Result};
 use std::future::Future;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::pin::Pin;
 use wasm_bindgen::JsValue;
-
-pub type BufferInvoke = fn(&[u8]) -> Result<Vec<u8>>;
 
 #[cfg(target_arch = "wasm32")]
 pub type BufferJsInvoke = fn(wasm_bindgen::JsValue) -> Result<wasm_bindgen::JsValue>;
@@ -16,7 +14,6 @@ pub type WebFuture = Pin<Box<dyn Future<Output = Result<JsValue>>>>;
 #[derive(Clone, Copy)]
 pub struct BufferMember {
     pub name: &'static str,
-    pub invoke: BufferInvoke,
     #[cfg(target_arch = "wasm32")]
     pub invoke_js: BufferJsInvoke,
     pub invoke_js_async: Option<fn(JsValue) -> WebFuture>,
@@ -55,10 +52,6 @@ impl BufferModule {
         catch_unwind(AssertUnwindSafe(|| (entry.invoke_js)(args))).unwrap_or_else(panic_error)
     }
 
-    pub fn invoke(&self, member: &str, args: &[u8]) -> Result<Vec<u8>> {
-        let entry = self.member(member)?;
-        catch_unwind(AssertUnwindSafe(|| (entry.invoke)(args))).unwrap_or_else(panic_error)
-    }
 }
 
 fn panic_error<T>(payload: Box<dyn std::any::Any + Send>) -> Result<T> {
@@ -104,14 +97,6 @@ pub(crate) fn invoke_buffer_module_js(
         return Err(Error::new("ERR_REX_NO_MODULE", format!("no Rust web module '{module}' is registered")));
     };
     descriptor.invoke_js(member, args)
-}
-
-#[cfg(feature = "js")]
-pub(crate) fn invoke_buffer_module(module: &str, member: &str, args: &[u8]) -> Result<Vec<u8>> {
-    let Some(descriptor) = find_buffer_module(module) else {
-        return Err(Error::new("ERR_REX_NO_MODULE", format!("no Rust web module '{module}' is registered")));
-    };
-    descriptor.invoke(member, args)
 }
 
 #[cfg(not(feature = "js"))]

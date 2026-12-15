@@ -85,3 +85,30 @@ fn typescript_files_have_one_final_newline() {
     }
     project::generate(&manifest, true).unwrap();
 }
+
+#[test]
+fn nested_handles_import_their_object_wrappers() {
+    let files = generated(
+        "nested",
+        r#"
+        #[rex::object]
+        impl View { pub fn show(&self) {} }
+        #[derive(rex::Record)]
+        struct Row { view: Arc<View> }
+        #[derive(rex::Union)]
+        enum State { Empty, Visible { rows: Vec<Option<Row>> } }
+        #[rex::module]
+        impl Views { pub fn echo(state: State) -> State { todo!() } }
+    "#,
+    );
+    let web = &files["typescript/Views.gen.web.ts"];
+    for snippet in [
+        "import { encodeView, decodeView }",
+        "encodeView(value.view)",
+        "decodeView(value.view)",
+        "encodeRow(item)",
+        "decodeRow(item)",
+    ] {
+        assert!(web.contains(snippet), "{web}");
+    }
+}

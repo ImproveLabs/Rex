@@ -115,6 +115,6 @@ impl<T: Object + Send + Sync + 'static> super::JsArg for Arc<T> {
     }
 
     fn to_js_value(&self) -> wasm_bindgen::JsValue {
-        super::js_wire::write_i32(adopt_arc(Arc::clone(self)) as i32)
+        super::js_wire::write_u32(adopt_arc(Arc::clone(self)))
     }
 }

@@ -788,12 +788,108 @@
       "swift": null
     },
     {
-      "fingerprint": "5fc6e6503a2d4022",
+      "fingerprint": "3e5aff68618a4d87",
       "implementation": "rust",
       "javascriptName": "WorkspaceShell",
       "js": false,
       "kotlin": null,
       "members": [
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "c40824a9b390d266",
+          "javascriptName": "ownedCounter",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "owned_counter",
+          "parameters": [
+            {
+              "name": "n",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "ownedCounter(n:i32)->WebCounter",
+          "typescriptReturnType": "WebCounter"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "032d998c705d79f0",
+          "javascriptName": "echoBox",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_box",
+          "parameters": [
+            {
+              "name": "value",
+              "typescriptType": "CounterBox"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoBox(value:CounterBox)->CounterBox",
+          "typescriptReturnType": "CounterBox"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "8afb44d9a069fcc0",
+          "javascriptName": "boxedCounter",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "boxed_counter",
+          "parameters": [
+            {
+              "name": "n",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async boxedCounter(n:i32)->CounterBox",
+          "typescriptReturnType": "CounterBox"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "b3fd44032e4afe60",
+          "javascriptName": "echoState",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_state",
+          "parameters": [
+            {
+              "name": "state",
+              "typescriptType": "CounterState"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async echoState(state:CounterState)->CounterState",
+          "typescriptReturnType": "CounterState"
+        },
         {
           "arity": 0,
           "async": false,
@@ -1195,6 +1291,55 @@
       "kind": "union",
       "layout": "UsageChange(ClearAll:tag|SetOwner:OwnerUsageRow{display_name:string,last_seen:i32?,axis:Axis{horizontal|vertical},bytes:bytes}|MoveBy:MoveBy{delta_x:i32,next_axis:Axis{horizontal|vertical}})",
       "name": "UsageChange",
+      "tag": "kind"
+    },
+    {
+      "fields": [
+        {
+          "name": "item",
+          "swiftType": "WebCounter"
+        },
+        {
+          "name": "more",
+          "swiftType": "[WebCounter?]"
+        }
+      ],
+      "kind": "record",
+      "layout": "CounterBox{item:WebCounter,more:[WebCounter?]}",
+      "name": "CounterBox"
+    },
+    {
+      "cases": [
+        {
+          "fields": [],
+          "value": "empty"
+        },
+        {
+          "fields": [
+            {
+              "name": "item",
+              "typescriptType": "WebCounter"
+            }
+          ],
+          "value": "full"
+        },
+        {
+          "fields": [
+            {
+              "name": "item",
+              "typescriptType": "WebCounter"
+            },
+            {
+              "name": "more",
+              "typescriptType": "(WebCounter | null)[]"
+            }
+          ],
+          "value": "group"
+        }
+      ],
+      "kind": "union",
+      "layout": "CounterState(Empty:tag|Full:WebCounter|Group:CounterBox{item:WebCounter,more:[WebCounter?]})",
+      "name": "CounterState",
       "tag": "kind"
     }
   ]

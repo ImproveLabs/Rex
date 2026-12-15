@@ -296,6 +296,18 @@ pub trait JsArg: Sized {
     }
 }
 
+/// An owned object result transfers ownership to the handle store. Other values
+/// use the same borrowed export codec as fields inside records and unions.
+pub trait ExportResult {
+    fn into_result(self) -> Result<JsValue>;
+}
+
+impl<T: JsArg> ExportResult for T {
+    fn into_result(self) -> Result<JsValue> {
+        self.to_export()
+    }
+}
+
 /// Borrowed or owned call arguments pushed into a `js_sys::Array` for platform invoke.
 #[cfg(target_arch = "wasm32")]
 pub trait IntoJsArg {

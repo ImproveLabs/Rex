@@ -1,6 +1,6 @@
 //! `<Object>.gen.web.ts`: wasm handles and `Symbol.dispose` for `#[rex::object]` types.
 
-use super::web_rust_module_files::{object_deps, web_function};
+use super::web_rust_module_files::web_function;
 use crate::project::RustExports;
 use crate::spec::Crate;
 use rex_decl::RustModuleDecl;
@@ -31,17 +31,18 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl, inputs:
     let async_import = if has_async { ", rexWebInvokeAsync" } else { "" };
     writeln!(body, r#"import {{ rexWebInvoke{async_import}, rexWebDisposeObject }} from "@improvelabs/rex/web";"#)
         .unwrap();
-    for dep in object_deps(krate, object) {
+    for dep in super::web_handles::objects(krate, object) {
         if dep != *name {
             writeln!(body, r#"import {{ encode{dep}, decode{dep} }} from "./{dep}.gen.web.ts";"#).unwrap();
         }
     }
     writeln!(body, "import type {{ {name} }} from \"./types.gen\";\n").unwrap();
 
+    super::web_handles::helpers(krate, object, inputs, &mut used, &mut body)?;
     writeln!(body, "const REX_HANDLE = Symbol(\"rexHandle\");\nconst REX_REGISTRY = {registry};\n").unwrap();
 
     writeln!(body, "export function encode{name}(value: {name}): number {{").unwrap();
-    writeln!(body, "  const handle = (value as {name} & {{ [REX_HANDLE]?: number }})[REX_HANDLE];").unwrap();
+    writeln!(body, "  const handle = (value as {name} & {{ [REX_HANDLE]?: number }})?.[REX_HANDLE];").unwrap();
     writeln!(
         body,
         "  if (handle === undefined) throw Object.assign(new Error(\"not a Rex {name} handle\"), {{ code: \"ERR_REX_ARGUMENT\" }});"

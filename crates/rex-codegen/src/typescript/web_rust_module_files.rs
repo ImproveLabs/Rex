@@ -1,4 +1,4 @@
-//! `<RustModule>.gen.web.ts`: wasm binary calls into pure-Rust modules (`REX_WEB`).
+//! `<RustModule>.gen.web.ts`: wasm calls into pure-Rust modules (`REX_WEB`).
 
 use super::module_files::{doc, parameter_name, ts_type, I64_NOTE};
 use super::web_codec;
@@ -31,10 +31,11 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     let async_import = if module.functions.iter().any(|f| f.is_async) { ", rexWebInvokeAsync" } else { "" };
     writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "@improvelabs/rex/web";"#).unwrap();
     writeln!(body, "import type {{ {name}Module }} from \"./{name}.gen\";\n").unwrap();
-    for object in object_deps(krate, module) {
+    for object in super::web_handles::objects(krate, module) {
         writeln!(body, "import {{ encode{object}, decode{object} }} from \"./{object}.gen.web.ts\";").unwrap();
     }
 
+    super::web_handles::helpers(krate, module, inputs, &mut used, &mut body)?;
     body.push_str(&doc("", Some(&format!("Web runtime for Rust module `{name}` (wasm).")), &[]));
     writeln!(body, "export const {name}: {name}Module = {{").unwrap();
 
@@ -51,29 +52,6 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     }
     out.push_str(&body);
     Ok(out)
-}
-
-pub(super) fn object_deps(krate: &Crate<'_>, module: &RustModuleDecl) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    for function in &module.functions {
-        collect_object_types(krate, &function.returns, &mut names);
-        for parameter in &function.parameters {
-            collect_object_types(krate, &parameter.ty, &mut names);
-        }
-    }
-    names
-}
-
-fn collect_object_types(krate: &Crate<'_>, ty: &TypeRef, out: &mut BTreeSet<String>) {
-    match ty {
-        TypeRef::Named(name) if krate.is_object(name) => {
-            out.insert(name.clone());
-        }
-        TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Map(inner) => {
-            collect_object_types(krate, inner, out);
-        }
-        _ => {}
-    }
 }
 
 pub(super) fn web_function(

@@ -6,7 +6,7 @@ const REX_HANDLE = Symbol("rexHandle");
 const REX_REGISTRY = "Download";
 
 export function encodeDownload(value: Download): number {
-  const handle = (value as Download & { [REX_HANDLE]?: number })[REX_HANDLE];
+  const handle = (value as Download & { [REX_HANDLE]?: number })?.[REX_HANDLE];
   if (handle === undefined) throw Object.assign(new Error("not a Rex Download handle"), { code: "ERR_REX_ARGUMENT" });
   return handle;
 }

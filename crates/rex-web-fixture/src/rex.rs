@@ -242,10 +242,40 @@ pub enum UsageError {
     Invalid,
 }
 
+#[derive(rex::Record)]
+pub struct CounterBox {
+    pub item: Arc<WebCounter>,
+    pub more: Vec<Option<Arc<WebCounter>>>,
+}
+
+#[derive(rex::Union)]
+#[rex(tag = "kind")]
+pub enum CounterState {
+    Empty,
+    Full { item: Arc<WebCounter> },
+    Group(CounterBox),
+}
+
 pub struct WorkspaceShell;
 
 #[rex::module]
 impl WorkspaceShell {
+    pub fn owned_counter(n: i32) -> WebCounter {
+        WebCounter { value: n }
+    }
+
+    pub fn echo_box(value: CounterBox) -> CounterBox {
+        value
+    }
+
+    pub async fn boxed_counter(n: i32) -> CounterBox {
+        CounterBox { item: WebRust::make_counter(n), more: vec![None, Some(WebRust::make_counter(n + 1))] }
+    }
+
+    pub async fn echo_state(state: CounterState) -> CounterState {
+        state
+    }
+
     pub fn extension_usage() -> HashMap<String, OwnerUsageRow> {
         HashMap::from([(
             "sample".into(),

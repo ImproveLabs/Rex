@@ -24,12 +24,16 @@ pub fn closure_bind(krate: &Crate<'_>, ty: &TypeRef, var: &str, temp: &str) -> R
 /// Use the public output types, since RexInputs permits omitted optional fields.
 pub fn decode_output(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String>) -> Result<String, String> {
     Ok(match ty {
-        TypeRef::Named(name) if krate.is_object(name) => format!("decode{name}(__out)"),
+        TypeRef::Named(name) if super::web_handles::has_handles(krate, name) => format!("decode{name}(__out)"),
         TypeRef::Optional(inner) if contains_object(krate, inner) => {
             format!("(__out == null ? null : {})", decode_output(krate, inner, used)?)
         }
         TypeRef::List(inner) if contains_object(krate, inner) => {
             format!("(__out as unknown[]).map((__out) => {})", decode_output(krate, inner, used)?)
+        }
+        TypeRef::Map(inner) if contains_object(krate, inner) => {
+            let value = decode_output(krate, inner, used)?;
+            format!("Object.fromEntries(Object.entries(__out as Record<string, unknown>).map(([key, __out]) => [key, {value}]))")
         }
         TypeRef::Unit => "undefined".to_string(),
         TypeRef::Buffer => "(__out as Uint8Array)".to_string(),
@@ -41,7 +45,7 @@ pub fn decode_output(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String
 }
 
 fn contains_object(krate: &Crate<'_>, ty: &TypeRef) -> bool {
-    ty.any(&|t| matches!(t, TypeRef::Named(name) if krate.is_object(name)))
+    ty.any(&|t| matches!(t, TypeRef::Named(name) if super::web_handles::has_handles(krate, name)))
 }
 
 pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String, String> {
@@ -58,12 +62,16 @@ pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String,
             };
             Ok(format!("rexWebRetainClosure({callback})"))
         }
-        TypeRef::Named(name) if krate.is_object(name) => Ok(format!("encode{name}({var})")),
+        TypeRef::Named(name) if super::web_handles::has_handles(krate, name) => Ok(format!("encode{name}({var})")),
         TypeRef::Optional(inner) if contains_object(krate, inner) => {
             Ok(format!("({var} == null ? null : {})", encode_type(krate, inner, var)?))
         }
         TypeRef::List(inner) if contains_object(krate, inner) => {
             Ok(format!("{var}.map((item) => {})", encode_type(krate, inner, "item")?))
+        }
+        TypeRef::Map(inner) if contains_object(krate, inner) => {
+            let value = encode_type(krate, inner, "item")?;
+            Ok(format!("Object.fromEntries(Object.entries({var}).map(([key, item]) => [key, {value}]))"))
         }
         TypeRef::Unit => Ok(String::new()),
         _ => Ok(var.to_string()),

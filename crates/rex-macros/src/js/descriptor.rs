@@ -90,6 +90,13 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
      deps.add(#rust_name,#fingerprint); #deps
      }
     }
+    ::rex::on_web! {
+        impl ::rex::web::js_wire::ExportResult for #ty {
+            fn into_result(self) -> ::rex::Result<::rex::web::js_wire::JsValue> {
+                Ok(::rex::web::js_wire::write_u32(::rex::web::objects::adopt(self)))
+            }
+        }
+    }
     impl ::rex::js::Borrowed for #ty{type Owned=::std::sync::Arc<Self>;}
     impl ::rex::js::ToJs for #ty{
      fn to_js(self,call: ::rex::js::Call<'_>)->::rex::Result<::rex::js::Value<'_>>{

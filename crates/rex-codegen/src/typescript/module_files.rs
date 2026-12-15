@@ -73,13 +73,19 @@ fn carried_types(krate: &Crate<'_>, modules: &[&ModuleDecl], types: &RustTypes) 
     reachable_types(krate, pending)
 }
 
-pub(crate) fn reachable_types(krate: &Crate<'_>, mut pending: Vec<String>) -> BTreeSet<String> {
+pub(crate) fn reachable_types(krate: &Crate<'_>, pending: Vec<String>) -> BTreeSet<String> {
+    reachable_names(krate, pending).into_iter().filter(|name| krate.find(name).is_some()).collect()
+}
+
+/// Follow record and union fields, retaining object names as leaves.
+pub(super) fn reachable_names(krate: &Crate<'_>, mut pending: Vec<String>) -> BTreeSet<String> {
     let mut carried = BTreeSet::new();
     while let Some(name) = pending.pop() {
-        let Some(ty) = krate.find(&name) else { continue };
+        let ty = krate.find(&name);
         if !carried.insert(name) {
             continue;
         }
+        let Some(ty) = ty else { continue };
         match ty {
             RustType::Record { fields, .. } => fields.iter().for_each(|(_, s)| s.names(&mut pending)),
             RustType::Union { cases, .. } => {

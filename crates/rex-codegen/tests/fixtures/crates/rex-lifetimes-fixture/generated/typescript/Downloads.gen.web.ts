@@ -5,12 +5,26 @@ import { rexWebInvoke, rexWebInvokeAsync } from "@improvelabs/rex/web";
 import type { DownloadsModule } from "./Downloads.gen";
 
 import { encodeDownload, decodeDownload } from "./Download.gen.web.ts";
+function decodeDownloadGroup(raw: unknown): DownloadGroup {
+  const value = raw as DownloadGroup;
+  return { ...value, items: value.items.map((item) => decodeDownload(item)) };
+}
+
+function decodeDownloadState(raw: unknown): DownloadState {
+  const value = raw as DownloadState;
+  switch (value["type"]) {
+    case "idle": return value;
+    case "running": return { ...value, handle: decodeDownload(value.handle) };
+    default: return value;
+  }
+}
+
 /** Web runtime for Rust module `Downloads` (wasm). */
 export const Downloads: DownloadsModule = {
   start(url: string, listener: RexInputs.Progress) { throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   observe(listener: RexInputs.Lifecycle) { throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   async size(url: string) { const __out = await rexWebInvokeAsync("Downloads", "size", url); return (__out as bigint | null); },
-  group(items: RexInputs.Download[]) { const __out = rexWebInvoke("Downloads", "group", items.map((item) => encodeDownload(item))); return (__out as DownloadGroup); },
-  active(item?: RexInputs.Download | null) { const __out = rexWebInvoke("Downloads", "active", (item == null ? null : encodeDownload(item))); return (__out as DownloadState); },
+  group(items: RexInputs.Download[]) { const __out = rexWebInvoke("Downloads", "group", items.map((item) => encodeDownload(item))); return decodeDownloadGroup(__out); },
+  active(item?: RexInputs.Download | null) { const __out = rexWebInvoke("Downloads", "active", (item == null ? null : encodeDownload(item))); return decodeDownloadState(__out); },
   cancel(item: RexInputs.Download) { rexWebInvoke("Downloads", "cancel", encodeDownload(item)); },
 };

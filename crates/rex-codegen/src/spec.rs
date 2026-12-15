@@ -563,7 +563,7 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
 }
 
 /// A module's web platform Spec (`web/ <Module>Spec.ts`): the TypeScript half Rust reaches through `RexWebHost`.
-pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
+pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl, types_import: &str) -> String {
     use crate::typescript::{doc, parameter_name, ts_type};
     let members: Vec<&Member> = module.members.iter().filter(|m| m.on_web()).collect();
     let mut used = BTreeSet::new();
@@ -604,7 +604,8 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     out.push_str("}\n");
     let mut header = format!("// {}\n", krate.header(module));
     if !used.is_empty() {
-        writeln!(header, r#"import type {{ {} }} from "../typescript/types.gen";"#, used.into_iter().collect::<Vec<_>>().join(", ")).unwrap();
+        let names = used.into_iter().collect::<Vec<_>>().join(", ");
+        writeln!(header, "import type {{ {names} }} from {};", serde_json::json!(types_import)).unwrap();
     }
     header + &out
 }

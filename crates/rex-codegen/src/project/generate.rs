@@ -137,7 +137,7 @@ fn changed_declarations(project: &Project, old: &str, new: &str) -> Vec<String> 
 }
 
 /// Resolve aliases even when the output file or its directory has yet to be created.
-fn destination(path: &Path) -> PathBuf {
+pub(super) fn destination(path: &Path) -> PathBuf {
     if let Ok(full) = path.canonicalize() {
         return full;
     }

@@ -39,6 +39,20 @@ fn kotlin_type_placements(project: &Project) -> Result<BTreeMap<String, String>,
         .collect()
 }
 
+/// Resolve the platform Spec import before either output directory necessarily exists.
+fn web_types_import(project: &Project) -> Result<String, String> {
+    let web = super::generate::destination(&project.output_root("web"));
+    let types = super::generate::destination(&project.output_root("typescript")).join("types.gen");
+    for (depth, ancestor) in web.ancestors().enumerate() {
+        if let Ok(rest) = types.strip_prefix(ancestor) {
+            let prefix = if depth == 0 { "./".to_string() } else { "../".repeat(depth) };
+            let path = rest.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
+            return Ok(format!("{prefix}{path}"));
+        }
+    }
+    Err(format!("cannot import {} relative to {}", types.display(), web.display()))
+}
+
 /// The files of `generated/`, by their path inside it.
 pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     let projects = types::projects_in_scope(project)?;
@@ -189,7 +203,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
         if module.web.is_some() {
             out.insert(
                 format!("web/{}Spec.ts", module.name),
-                spec::typescript_web_spec(&krate, module),
+                spec::typescript_web_spec(&krate, module, &web_types_import(project)?),
             );
         }
     }

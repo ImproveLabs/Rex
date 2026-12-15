@@ -112,3 +112,55 @@ fn nested_handles_import_their_object_wrappers() {
         assert!(web.contains(snippet), "{web}");
     }
 }
+
+#[test]
+fn web_spec_resolves_custom_typescript_output() {
+    let dir = std::env::temp_dir().join(format!("rex-web-layout-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let manifest = dir.join("Cargo.toml");
+    std::fs::write(
+        &manifest,
+        r#"
+        [package]
+        name = "layout"
+        version = "0.1.0"
+        edition = "2021"
+        [package.metadata.rex]
+        typescript-dir = "src/generated"
+        [workspace]
+    "#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/lib.rs"),
+        r#"
+        #[derive(rex::Record)]
+        struct Location { x: i32 }
+        #[rex::module(web = "Platform")]
+        trait MapView { fn move_to(&self, point: &Location) -> Location; }
+    "#,
+    )
+    .unwrap();
+    project::generate(&manifest, false).unwrap();
+    project::generate(&manifest, true).unwrap();
+    let check = std::process::Command::new(std::env::var_os("TSC").unwrap_or_else(|| "tsc".into()))
+        .current_dir(&dir)
+        .args([
+            "--noEmit",
+            "--strict",
+            "--module",
+            "ESNext",
+            "--moduleResolution",
+            "bundler",
+            "generated/web/MapViewSpec.ts",
+        ])
+        .output()
+        .expect("run tsc");
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(
+        check.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&check.stdout),
+        String::from_utf8_lossy(&check.stderr)
+    );
+}

@@ -48,6 +48,7 @@ impl Project {
             || !self.declarations.rust_listeners.is_empty()
             || !self.declarations.error_codes.is_empty()
             || !self.declarations.conditional_types.is_empty()
+            || self.declarations.constants.iter().any(|c| !c.export.languages.is_empty())
     }
 }
 

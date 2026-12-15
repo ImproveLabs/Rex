@@ -472,8 +472,9 @@ directory = ".cargo"
 
   /**
    * An app whose Cargo workspace holds: the crate of a local module (also listed in link.crates), an app crate from
-   * link.crates, a type-only crate nested inside the module's crate that neither names, a crate that depends on rex
-   * and declares nothing, and a binary-only crate that depends on rex.
+   * link.crates, a type-only crate nested inside the module's crate that neither names, a constants-only crate, a
+   * crate with only plain non-exported constants, a crate that depends on rex and declares nothing, and a binary-only
+   * crate that depends on rex.
    */
   function workspaceApp(): string {
     const app = makeTemp("rex-all-crates-");
@@ -485,7 +486,7 @@ directory = ".cargo"
     });
     writeFile(
       join(app, "Cargo.toml"),
-      `[workspace]\nresolver = "2"\nmembers = ["${alpha}", "${alpha}/nested/shapes", "crates/app-types", "crates/plain", "crates/tool"]\n`,
+      `[workspace]\nresolver = "2"\nmembers = ["${alpha}", "${alpha}/nested/shapes", "crates/app-types", "crates/const-only", "crates/plain-const", "crates/plain", "crates/tool"]\n`,
     );
     writeFile(join(app, ".cargo/config.toml"), REGISTRY);
     writeJson(join(app, "modules/alpha/package.json"), { name: "alpha", version: "0.1.0" });
@@ -496,6 +497,13 @@ directory = ".cargo"
     writeFile(join(app, alpha, "nested/shapes/src/lib.rs"), record("Point", "    pub x: f64,\n"));
     writeFile(join(app, "crates/app-types/Cargo.toml"), crate("app-types"));
     writeFile(join(app, "crates/app-types/src/lib.rs"), record("Theme", "    pub name: String,\n"));
+    writeFile(join(app, "crates/const-only/Cargo.toml"), crate("const-only"));
+    writeFile(
+      join(app, "crates/const-only/src/lib.rs"),
+      "#[rex::constant(typescript)]\npub const MAX_ITEMS: u32 = 10;\n",
+    );
+    writeFile(join(app, "crates/plain-const/Cargo.toml"), crate("plain-const"));
+    writeFile(join(app, "crates/plain-const/src/lib.rs"), "pub const PLAIN_ITEMS: u32 = 1;\n");
     writeFile(join(app, "crates/plain/Cargo.toml"), crate("plain"));
     writeFile(join(app, "crates/plain/src/lib.rs"), "pub fn plain() -> i32 {\n    1\n}\n");
     writeFile(join(app, "crates/tool/Cargo.toml"), crate("tool"));
@@ -542,8 +550,8 @@ directory = ".cargo"
       return count;
     };
 
-    // Fresh outputs for the three crates that declare something, each generated on its own.
-    for (const dir of ["modules/alpha/crates/alpha", "crates/app-types", shapes]) {
+    // Fresh outputs for the four crates that declare something, each generated on its own.
+    for (const dir of ["modules/alpha/crates/alpha", "crates/app-types", shapes, "crates/const-only"]) {
       const generated = rex("generate", dir);
       expect(generated.status, generated.stderr).toBe(0);
     }
@@ -561,25 +569,39 @@ directory = ".cargo"
     expect(checked.filter((dir) => dir.endsWith("/alpha"))).toHaveLength(1);
     expect(new Set(checked).size).toBe(checked.length);
 
-    // The nested type-only crate changes and its generated file goes stale, as does an app crate's: both are named.
+    // The nested type-only, constants-only, and app crates change and go stale: all three are named.
     writeFile(join(shapes, "src/lib.rs"), record("Point", "    pub x: f64,\n    pub y: f64,\n"));
     writeFile(join(app, "crates/app-types/src/lib.rs"), record("Theme", "    pub name: String,\n    pub dark: bool,\n"));
+    writeFile(join(app, "crates/const-only/src/lib.rs"), "#[rex::constant(typescript)]\npub const MAX_ITEMS: u32 = 12;\n");
     const stale = rex("check", "--all", "--project", ".");
     expect(stale.status).not.toBe(0);
     expect(stale.stderr).toContain("error[REX0402]: `shapes`");
     expect(stale.stderr).toContain("error[REX0402]: `app_types`");
+    expect(stale.stderr).toContain("error[REX0402]: `const_only`");
     expect(checked).toContain(realpathSync(shapes));
+    expect(checked).toContain(realpathSync(join(app, "crates/const-only")));
+
+    const staleVerify = rex("autolinking", "verify", "--project", ".");
+    expect(staleVerify.status).not.toBe(0);
+    expect(staleVerify.stderr).toContain("error[REX0402]: `const_only`");
 
     const fixed = rex("generate", "--all", "--project", ".");
     expect(fixed.status, fixed.stderr).toBe(0);
     expect(fixed.stdout).toContain("wrote modules/alpha/crates/alpha/nested/shapes/generated/typescript/types.gen.ts");
+    expect(fixed.stdout).toContain("wrote crates/const-only/generated/typescript/constants.gen.ts");
     expect(readFileSync(join(shapes, "generated/typescript/types.gen.ts"), "utf8")).toContain("y: number");
+    expect(readFileSync(join(app, "crates/const-only/generated/typescript/constants.gen.ts"), "utf8")).toContain(
+      "export const MAX_ITEMS = 12;",
+    );
     runs();
     const after = rex("check", "--all", "--project", ".");
     expect(after.status, after.stderr).toBe(0);
+    const afterVerify = rex("autolinking", "verify", "--project", ".");
+    expect(afterVerify.status, afterVerify.stderr).toBe(0);
 
-    // Crates with nothing declared are passed over quietly and get no generated folder.
+    // Crates with nothing declared (or only plain non-exported consts) are passed over quietly and get no generated folder.
     expect(after.stderr).toBe("");
+    expect(existsSync(join(app, "crates/plain-const/generated"))).toBe(false);
     expect(existsSync(join(app, "crates/plain/generated"))).toBe(false);
     expect(existsSync(join(app, "crates/tool/generated"))).toBe(false);
   }, 300_000);

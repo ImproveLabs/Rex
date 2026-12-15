@@ -67,6 +67,29 @@ fn a_crate_found_in_a_workspace_is_generated_only_when_it_declares_something() {
 }
 
 #[test]
+fn a_constants_only_crate_is_generated_only_when_it_exports_constants() {
+    let dir = scratch("declared-only-constants");
+    let package = |name: &str| format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+    write(&dir.join("Cargo.toml"), "[workspace]\nmembers = [\"plain_const\", \"exported_const\"]\n");
+    write(&dir.join("plain_const/Cargo.toml"), &package("plain_const"));
+    write(&dir.join("plain_const/src/lib.rs"), "pub const PLAIN: u32 = 1;\n");
+    write(&dir.join("exported_const/Cargo.toml"), &package("exported_const"));
+    write(&dir.join("exported_const/src/lib.rs"), "#[rex::constant(typescript)]\npub const MAX_ITEMS: u32 = 10;\n");
+    project::share_metadata();
+
+    let plain_manifest = dir.join("plain_const/Cargo.toml");
+    assert_eq!(project::generate_declared(&plain_manifest, false).unwrap(), None);
+    assert!(!dir.join("plain_const/generated").exists());
+
+    let exported_manifest = dir.join("exported_const/Cargo.toml");
+    let written = project::generate_declared(&exported_manifest, false).unwrap().unwrap();
+    assert!(written.contains(&"generated/typescript/constants.gen.ts".to_string()), "{written:?}");
+    assert_eq!(project::generate_declared(&exported_manifest, true).unwrap(), Some(vec![]));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
     let dir = scratch("dependency-kinds");
     let types = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";

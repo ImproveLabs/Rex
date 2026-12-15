@@ -69,6 +69,10 @@ export type CounterState =
       more: (WebCounter | null)[];
     };
 
+export type CounterIndex = {
+  rows: Record<string, CounterBox>;
+};
+
 export interface WebCounter extends Disposable {
   readonly value: number;
   mount(owner: number, listener: RexInputs.LiveMountListener): void;
@@ -132,4 +136,7 @@ export declare namespace RexInputs {
         item: WebCounter;
         more: (WebCounter | null)[];
       };
+  export type CounterIndex = {
+    rows: Record<string, CounterBox>;
+  };
 }

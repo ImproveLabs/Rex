@@ -788,12 +788,60 @@
       "swift": null
     },
     {
-      "fingerprint": "3e5aff68618a4d87",
+      "fingerprint": "84c9ca2a2764a062",
       "implementation": "rust",
       "javascriptName": "WorkspaceShell",
       "js": false,
       "kotlin": null,
       "members": [
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "7b6f7e25e329db70",
+          "javascriptName": "echoBoxes",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_boxes",
+          "parameters": [
+            {
+              "name": "rows",
+              "typescriptType": "Record<string, CounterBox>"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoBoxes(rows:{string:CounterBox})->{string:CounterBox}",
+          "typescriptReturnType": "Record<string, CounterBox>"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "06431dfde8087a06",
+          "javascriptName": "echoIndex",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "echo_index",
+          "parameters": [
+            {
+              "name": "index",
+              "typescriptType": "CounterIndex"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "echoIndex(index:CounterIndex)->CounterIndex",
+          "typescriptReturnType": "CounterIndex"
+        },
         {
           "arity": 1,
           "async": false,
@@ -1341,6 +1389,17 @@
       "layout": "CounterState(Empty:tag|Full:WebCounter|Group:CounterBox{item:WebCounter,more:[WebCounter?]})",
       "name": "CounterState",
       "tag": "kind"
+    },
+    {
+      "fields": [
+        {
+          "name": "rows",
+          "swiftType": "[String: CounterBox]"
+        }
+      ],
+      "kind": "record",
+      "layout": "CounterIndex{rows:{string:CounterBox{item:WebCounter,more:[WebCounter?]}}}",
+      "name": "CounterIndex"
     }
   ]
 }

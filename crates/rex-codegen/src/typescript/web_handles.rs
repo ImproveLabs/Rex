@@ -46,7 +46,11 @@ fn convert(krate: &Crate<'_>, op: &str, ty: &Shape, var: &str) -> Option<String>
         }
         Shape::Dictionary(t) => {
             let value = convert(krate, op, t, "item")?;
-            Some(format!("Object.fromEntries(Object.entries({var}).map(([key, item]) => [key, {value}]))"))
+            if op == "encode" {
+                Some(format!("rexWebEncode.map({var}, (item) => {value})"))
+            } else {
+                Some(format!("Object.fromEntries(Object.entries({var}).map(([key, item]) => [key, {value}]))"))
+            }
         }
         _ => None,
     }
@@ -74,6 +78,16 @@ pub(super) fn helpers(
     used: &mut BTreeSet<String>,
     out: &mut String,
 ) -> Result<(), String> {
+    let needs_encoder = module.functions.iter().flat_map(|f| &f.parameters).any(|p| {
+        p.ty.any(&|t| match t {
+            rex_decl::TypeRef::Named(name) => !krate.is_object(name) && has_handles(krate, name),
+            rex_decl::TypeRef::Map(inner) => super::web_codec::contains_object(krate, inner),
+            _ => false,
+        })
+    });
+    if needs_encoder {
+        writeln!(out, r#"import {{ rexWebEncode }} from "@improvelabs/rex/web";"#).unwrap();
+    }
     for op in ["encode", "decode"] {
         for name in dependencies(krate, module, op == "encode") {
             if krate.is_object(&name) || !has_handles(krate, &name) {

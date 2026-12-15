@@ -44,7 +44,7 @@ pub fn decode_output(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String
     })
 }
 
-fn contains_object(krate: &Crate<'_>, ty: &TypeRef) -> bool {
+pub(super) fn contains_object(krate: &Crate<'_>, ty: &TypeRef) -> bool {
     ty.any(&|t| matches!(t, TypeRef::Named(name) if super::web_handles::has_handles(krate, name)))
 }
 
@@ -71,7 +71,7 @@ pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String,
         }
         TypeRef::Map(inner) if contains_object(krate, inner) => {
             let value = encode_type(krate, inner, "item")?;
-            Ok(format!("Object.fromEntries(Object.entries({var}).map(([key, item]) => [key, {value}]))"))
+            Ok(format!("rexWebEncode.map({var}, (item) => {value})"))
         }
         TypeRef::Unit => Ok(String::new()),
         _ => Ok(var.to_string()),

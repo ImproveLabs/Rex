@@ -1,3 +1,4 @@
+export { rexWebEncode } from "./arguments.ts";
 export { rexWebReady, rexWebRustSyncClosureTableSize, type RexWebReadyOptions } from "./ready.ts";
 export {
   assertReady,

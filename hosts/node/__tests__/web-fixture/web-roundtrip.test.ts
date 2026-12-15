@@ -173,4 +173,30 @@ describe("rex web wasm", () => {
     expect(await WorkspaceShell.echoState({ kind: "empty" })).toEqual({ kind: "empty" });
     for (const counter of [box.item, box.more[1], group.item, group.more[1], state.item]) counter?.dispose();
   });
+
+  for (const nested of [false, true]) {
+    test(`handle dictionaries validate the original ${nested ? "record field" : "argument"}`, async () => {
+      await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+      const item = WorkspaceShell.ownedCounter(3);
+      const box = { item, more: [] };
+      const echo = (rows: Record<string, typeof box>) =>
+        nested ? WorkspaceShell.echoIndex({ rows }).rows : WorkspaceShell.echoBoxes(rows);
+      try {
+        for (const invalid of [new Map([["x", box]]), new Date(), [], Object.create({ x: box }), null]) {
+          expect(() => echo(invalid as never)).toThrow(expect.objectContaining({ code: "ERR_REX_ARGUMENT" }));
+        }
+        for (const prototype of [Object.prototype, null]) {
+          const input = Object.assign(Object.create(prototype), { x: box });
+          Object.defineProperty(input, "__proto__", { enumerable: true, value: box });
+          const result = echo(input);
+          expect(Object.hasOwn(result, "__proto__")).toBe(true);
+          expect(result["__proto__"]!.item.bump()).toBe(4);
+          expect(result.x!.item.bump()).toBe(4);
+          for (const row of Object.values(result)) row.item.dispose();
+        }
+      } finally {
+        item.dispose();
+      }
+    });
+  }
 });

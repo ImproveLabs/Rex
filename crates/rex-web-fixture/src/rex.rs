@@ -256,10 +256,23 @@ pub enum CounterState {
     Group(CounterBox),
 }
 
+#[derive(rex::Record)]
+pub struct CounterIndex {
+    pub rows: HashMap<String, CounterBox>,
+}
+
 pub struct WorkspaceShell;
 
 #[rex::module]
 impl WorkspaceShell {
+    pub fn echo_boxes(rows: HashMap<String, CounterBox>) -> HashMap<String, CounterBox> {
+        rows
+    }
+
+    pub fn echo_index(index: CounterIndex) -> CounterIndex {
+        index
+    }
+
     pub fn owned_counter(n: i32) -> WebCounter {
         WebCounter { value: n }
     }

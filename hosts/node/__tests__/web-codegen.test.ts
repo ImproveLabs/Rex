@@ -18,3 +18,12 @@ test("all generated web bindings typecheck against the Rex web runtime", () => {
   });
   expect(tsc.status, tsc.stdout + tsc.stderr).toBe(0);
 }, 60_000);
+
+test("the lifetimes fixture builds for wasm with JS object handles", () => {
+  const fixture = join(import.meta.dir, "../../../crates/rex-codegen/tests/fixtures/crates/rex-lifetimes-fixture");
+  const build = spawnSync("cargo", ["build", "--target", "wasm32-unknown-unknown", "--features", "rex/js"], {
+    cwd: fixture,
+    encoding: "utf8",
+  });
+  expect(build.status, build.stdout + build.stderr).toBe(0);
+}, 180_000);

@@ -15,7 +15,7 @@ export const ActivityServices: ActivityServicesModule & { name: string } = {
   addListener<E extends keyof ActivityServicesEvents>(event: E, listener: ActivityServicesEvents[E]) {
     return rexWebAddModuleListener("ActivityServices", event as string, (payload) => {
       switch (event) {
-        case "activityChange": listener((payload as ActivityChange)); break;
+        case "activityChange": (listener as ActivityServicesEvents["activityChange"])(payload as ActivityChange); break;
       }
     });
   },

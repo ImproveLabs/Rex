@@ -19,7 +19,7 @@ export const WebFixture: WebFixtureModule & { name: string } = {
     const __out = rexWebInvoke("WebFixture", "caption", undefined); return (__out as string);
   },
   set caption(value) { rexWebInvoke("WebFixture", "caption", value); },
-  runCallback(f: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return f(arg_0); });
+  runCallback(f: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((__arg) => f(__arg as Parameters<typeof f>[0]));
     try {
       const __out = rexWebInvoke("WebFixture", "runCallback", __rex_c0); return (__out as number);
     } finally {
@@ -30,7 +30,7 @@ export const WebFixture: WebFixtureModule & { name: string } = {
   addListener<E extends keyof WebFixtureEvents>(event: E, listener: WebFixtureEvents[E]) {
     return rexWebAddModuleListener("WebFixture", event as string, (payload) => {
       switch (event) {
-        case "tick": listener((payload as number)); break;
+        case "tick": (listener as WebFixtureEvents["tick"])(payload as number); break;
       }
     });
   },

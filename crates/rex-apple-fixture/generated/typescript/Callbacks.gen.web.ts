@@ -6,27 +6,27 @@ import type { CallbacksEvents, CallbacksModule } from "./Callbacks.gen";
 /** Web runtime for `Callbacks` (wasm). */
 export const Callbacks: CallbacksModule & { name: string } = {
   name: "Callbacks",
-  map(items: string[], transform: (arg0: string) => string) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as string; return transform(arg_0); });
+  map(items: string[], transform: (arg0: string) => string) { const __rex_c1 = rexWebRetainClosure((__arg) => transform(__arg as Parameters<typeof transform>[0]));
     try {
       const __out = rexWebInvoke("Callbacks", "map", items, __rex_c1); return (__out as string[]);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  adjust(item: ClipItem, change: (arg0: ClipItem, arg1: number) => ClipItem) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as ClipItem; const arg_1 = args[1] as number; return change(arg_0, arg_1); });
+  adjust(item: ClipItem, change: (arg0: ClipItem, arg1: number) => ClipItem) { const __rex_c1 = rexWebRetainClosure((__args) => change(...(__args as Parameters<typeof change>)));
     try {
       const __out = rexWebInvoke("Callbacks", "adjust", item, __rex_c1); return (__out as ClipItem);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  count(limit: number, report: (arg0: number) => void) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; report(arg_0); });
+  count(limit: number, report: (arg0: number) => void) { const __rex_c1 = rexWebRetainClosure((__arg) => report(__arg as Parameters<typeof report>[0]));
     try {
       rexWebInvoke("Callbacks", "count", limit, __rex_c1);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
-  store(transform: (arg0: string) => string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as string; return transform(arg_0); });
+  store(transform: (arg0: string) => string) { const __rex_c0 = rexWebRetainClosure((__arg) => transform(__arg as Parameters<typeof transform>[0]));
     try {
       rexWebInvoke("Callbacks", "store", __rex_c0);
     } finally {
@@ -35,21 +35,21 @@ export const Callbacks: CallbacksModule & { name: string } = {
   callStored(text: string) { const __out = rexWebInvoke("Callbacks", "callStored", text); return (__out as string); },
   releaseStored() { rexWebInvoke("Callbacks", "releaseStored"); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  iterate(times: number, start: number, step: (arg0: number) => number) { const __rex_c2 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return step(arg_0); });
+  iterate(times: number, start: number, step: (arg0: number) => number) { const __rex_c2 = rexWebRetainClosure((__arg) => step(__arg as Parameters<typeof step>[0]));
     try {
       const __out = rexWebInvoke("Callbacks", "iterate", times, start, __rex_c2); return (__out as number);
     } finally {
       rexWebReleaseClosure(__rex_c2);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Uint8Array) => string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as number; const arg_2 = args[2] as number; const arg_3 = args[3] as boolean; const arg_4 = args[4] as string; const arg_5 = args[5] as number; const arg_6 = args[6] as number[]; const arg_7 = args[7] as Uint8Array; return join(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7); });
+  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Uint8Array) => string) { const __rex_c0 = rexWebRetainClosure((__args) => join(...(__args as Parameters<typeof join>)));
     try {
       const __out = rexWebInvoke("Callbacks", "spread", __rex_c0); return (__out as string);
     } finally {
       rexWebReleaseClosure(__rex_c0);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  mix(times: number, f: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as number; const arg_2 = args[2] as number; const arg_3 = args[3] as number; const arg_4 = args[4] as boolean; return f(arg_0, arg_1, arg_2, arg_3, arg_4); });
+  mix(times: number, f: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number) { const __rex_c1 = rexWebRetainClosure((__args) => f(...(__args as Parameters<typeof f>)));
     try {
       const __out = rexWebInvoke("Callbacks", "mix", times, __rex_c1); return (__out as number);
     } finally {

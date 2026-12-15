@@ -3,8 +3,7 @@ import { rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainC
 import type { AppInfoEvents, AppInfoModule } from "./AppInfo.gen";
 
 /** Web runtime for `AppInfo` (wasm). */
-export const AppInfo: AppInfoModule & { name: string } = {
-  name: "AppInfo",
+export const AppInfo: AppInfoModule = {
   name() { const __out = rexWebInvoke("AppInfo", "name"); return (__out as string); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   double(value: number) { const __out = rexWebInvoke("AppInfo", "double", value); return (__out as number); },

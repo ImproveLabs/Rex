@@ -119,8 +119,12 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
     .unwrap();
 
     body.push_str(&doc("", Some(&format!("Web runtime for `{name}` (wasm).")), &[]));
-    writeln!(body, "export const {name}: {name}Module & {{ name: string }} = {{").unwrap();
-    writeln!(body, "  name: {registry},").unwrap();
+    if visible(module).any(|m| m.js_name == "name" && !matches!(m.kind, MemberKind::Event { .. })) {
+        writeln!(body, "export const {name}: {name}Module = {{").unwrap();
+    } else {
+        writeln!(body, "export const {name}: {name}Module & {{ name: string }} = {{").unwrap();
+        writeln!(body, "  name: {registry},").unwrap();
+    }
 
     for member in visible(module) {
         if !member.on_web() {
@@ -244,14 +248,14 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         .unwrap();
         writeln!(body, "      switch (event) {{").unwrap();
         for event in &events {
-            let invoke = web_codec::decode_event_payload(krate, event.payload(), &mut used)?;
-            writeln!(
-                body,
-                "        case {0:?}: {1}; break;",
-                event.js_name,
-                invoke
-            )
-            .unwrap();
+            // Narrow the listener along with its key. TypeScript cannot correlate
+            // a generic indexed access with the discriminant in a switch.
+            let key = encode_string(&event.js_name);
+            let payload = match event.payload() {
+                TypeRef::Unit => String::new(),
+                ty => format!("payload as {}", web_ts_type(ty, &mut used)),
+            };
+            writeln!(body, "        case {key}: (listener as {name}Events[{key}])({payload}); break;").unwrap();
         }
         writeln!(body, "      }}").unwrap();
         writeln!(body, "    }});").unwrap();

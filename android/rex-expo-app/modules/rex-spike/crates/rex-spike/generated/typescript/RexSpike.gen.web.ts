@@ -23,14 +23,14 @@ export const RexSpike: RexSpikeModule & { name: string } = {
   emitPing(count: number, source: string) { rexWebInvoke("RexSpike", "emitPing", count, source); },
   emitPulse(n: number) { rexWebInvoke("RexSpike", "emitPulse", n); },
   pulseObservers() { const __out = rexWebInvoke("RexSpike", "pulseObservers"); return (__out as string); },
-  apply(value: number, transform: (arg0: number) => number) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return transform(arg_0); });
+  apply(value: number, transform: (arg0: number) => number) { const __rex_c1 = rexWebRetainClosure((__arg) => transform(__arg as Parameters<typeof transform>[0]));
     try {
       const __out = rexWebInvoke("RexSpike", "apply", value, __rex_c1); return (__out as number);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
   /** Kept for the Kotlin-to-Rust closure benchmark. */
-  installIntHandler(handler: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return handler(arg_0); });
+  installIntHandler(handler: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((__arg) => handler(__arg as Parameters<typeof handler>[0]));
     try {
       rexWebInvoke("RexSpike", "installIntHandler", __rex_c0);
     } finally {
@@ -40,9 +40,9 @@ export const RexSpike: RexSpikeModule & { name: string } = {
   addListener<E extends keyof RexSpikeEvents>(event: E, listener: RexSpikeEvents[E]) {
     return rexWebAddModuleListener("RexSpike", event as string, (payload) => {
       switch (event) {
-        case "ping": listener((payload as Ping)); break;
-        case "pulse": listener((payload as number)); break;
-        case "command": listener((payload as string)); break;
+        case "ping": (listener as RexSpikeEvents["ping"])(payload as Ping); break;
+        case "pulse": (listener as RexSpikeEvents["pulse"])(payload as number); break;
+        case "command": (listener as RexSpikeEvents["command"])(payload as string); break;
       }
     });
   },

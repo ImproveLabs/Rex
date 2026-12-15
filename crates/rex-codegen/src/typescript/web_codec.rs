@@ -44,38 +44,19 @@ fn contains_object(krate: &Crate<'_>, ty: &TypeRef) -> bool {
     ty.any(&|t| matches!(t, TypeRef::Named(name) if krate.is_object(name)))
 }
 
-/// Invoke a typed `addListener` callback from the plain JavaScript event payload.
-pub fn decode_event_payload(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String>) -> Result<String, String> {
-    if *ty == TypeRef::Unit {
-        return Ok("listener()".to_string());
-    }
-    let cast = decode_output(krate, ty, used)?;
-    Ok(format!("listener({})", cast.replace("__out", "payload")))
-}
-
 pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String, String> {
     if let Some(error) = unsupported(krate, ty, var) {
         return Err(error);
     }
     match ty {
-        TypeRef::Closure { parameters, result, .. } => {
-            let invoke = if parameters.is_empty() {
-                format!("{var}()")
-            } else {
-                let args = (0..parameters.len()).map(|i| format!("arg_{i}")).collect::<Vec<_>>().join(", ");
-                format!("{var}({args})")
+        TypeRef::Closure { parameters, .. } => {
+            // The host passes a single value for arity one and a packed array otherwise.
+            let callback = match parameters.len() {
+                0 => format!("() => {var}()"),
+                1 => format!("(__arg) => {var}(__arg as Parameters<typeof {var}>[0])"),
+                _ => format!("(__args) => {var}(...(__args as Parameters<typeof {var}>))"),
             };
-            let mut read_args = Vec::new();
-            for (index, param) in parameters.iter().enumerate() {
-                let ts = ts_type(param, &mut BTreeSet::new(), None);
-                read_args.push(format!("const arg_{index} = args[{index}] as {ts};"));
-            }
-            let body = if **result == TypeRef::Unit {
-                format!("{read} {invoke};", read = read_args.join(" "), invoke = invoke)
-            } else {
-                format!("{read} return {invoke};", read = read_args.join(" "), invoke = invoke)
-            };
-            Ok(format!("rexWebRetainClosure((...args) => {{ {body} }})"))
+            Ok(format!("rexWebRetainClosure({callback})"))
         }
         TypeRef::Named(name) if krate.is_object(name) => Ok(format!("encode{name}({var})")),
         TypeRef::Optional(inner) if contains_object(krate, inner) => {

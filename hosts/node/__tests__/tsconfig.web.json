@@ -1,0 +1,22 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "paths": {
+      "@improvelabs/rex/web": [
+        "../src/web/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "../../../crates/**/generated/web/*.ts",
+    "../../../crates/**/generated/typescript/*.gen.web.ts",
+    "../../../android/**/generated/typescript/*.gen.web.ts",
+    "../../../rex-apple/**/generated/typescript/*.gen.web.ts",
+    "../fixture/**/generated/typescript/*.gen.web.ts",
+    "../bench/**/generated/typescript/*.gen.web.ts",
+    "autolinking/app/modules/*/src/generated/*.gen.web.ts",
+    "web-fixture/stubs/typescript/*.gen.web.ts"
+  ]
+}

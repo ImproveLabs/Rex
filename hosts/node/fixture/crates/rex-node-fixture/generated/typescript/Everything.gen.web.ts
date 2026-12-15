@@ -65,8 +65,8 @@ export const Everything: EverythingModule & { name: string } = {
   addListener<E extends keyof EverythingEvents>(event: E, listener: EverythingEvents[E]) {
     return rexWebAddModuleListener("Everything", event as string, (payload) => {
       switch (event) {
-        case "tick": listener((payload as Tick)); break;
-        case "pinged": listener(); break;
+        case "tick": (listener as EverythingEvents["tick"])(payload as Tick); break;
+        case "pinged": (listener as EverythingEvents["pinged"])(); break;
       }
     });
   },

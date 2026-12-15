@@ -16,7 +16,7 @@ export const RexTest: RexTestModule & { name: string } = {
   describe(mode: Mode, target: Target) { const __out = rexWebInvoke("RexTest", "describe", mode, target); return (__out as string); },
   pick(index: number) { const __out = rexWebInvoke("RexTest", "pick", index); return (__out as Target); },
   onAsync(handler: (arg0: number) => Promise<number>) { throw Object.assign(new Error("handler is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
-  textLength(f: (arg0: string) => number, text: string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as string; return f(arg_0); });
+  textLength(f: (arg0: string) => number, text: string) { const __rex_c0 = rexWebRetainClosure((__arg) => f(__arg as Parameters<typeof f>[0]));
     try {
       const __out = rexWebInvoke("RexTest", "textLength", __rex_c0, text); return (__out as number);
     } finally {
@@ -42,7 +42,7 @@ export const RexTest: RexTestModule & { name: string } = {
   totals(scores: Record<string, number[]>) { const __out = rexWebInvoke("RexTest", "totals", scores); return (__out as Record<string, number>); },
   pointCount(points: Point[], label: string) { const __out = rexWebInvoke("RexTest", "pointCount", points, label); return (__out as string); },
   manyPoints(count: number) { const __out = rexWebInvoke("RexTest", "manyPoints", count); return (__out as Point[]); },
-  onKey(handler: (arg0: KeyEvent) => boolean) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as KeyEvent; return handler(arg_0); });
+  onKey(handler: (arg0: KeyEvent) => boolean) { const __rex_c0 = rexWebRetainClosure((__arg) => handler(__arg as Parameters<typeof handler>[0]));
     try {
       rexWebInvoke("RexTest", "onKey", __rex_c0);
     } finally {
@@ -51,25 +51,25 @@ export const RexTest: RexTestModule & { name: string } = {
   pressKey(code: number) { const __out = rexWebInvoke("RexTest", "pressKey", code); return (__out as boolean); },
   pressKeyOnThread(code: number) { const __out = rexWebInvoke("RexTest", "pressKeyOnThread", code); return (__out as string); },
   forgetKeyHandler() { rexWebInvoke("RexTest", "forgetKeyHandler"); },
-  onInt(handler: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return handler(arg_0); });
+  onInt(handler: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((__arg) => handler(__arg as Parameters<typeof handler>[0]));
     try {
       rexWebInvoke("RexTest", "onInt", __rex_c0);
     } finally {
       rexWebReleaseClosure(__rex_c0);
     } },
-  onPrimitive(handler: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return handler(arg_0); });
+  onPrimitive(handler: (arg0: number) => number) { const __rex_c0 = rexWebRetainClosure((__arg) => handler(__arg as Parameters<typeof handler>[0]));
     try {
       rexWebInvoke("RexTest", "onPrimitive", __rex_c0);
     } finally {
       rexWebReleaseClosure(__rex_c0);
     } },
-  onAction(handler: () => void) { const __rex_c0 = rexWebRetainClosure((...args) => {  handler(); });
+  onAction(handler: () => void) { const __rex_c0 = rexWebRetainClosure(() => handler());
     try {
       rexWebInvoke("RexTest", "onAction", __rex_c0);
     } finally {
       rexWebReleaseClosure(__rex_c0);
     } },
-  onReady(handler: () => boolean) { const __rex_c0 = rexWebRetainClosure((...args) => {  return handler(); });
+  onReady(handler: () => boolean) { const __rex_c0 = rexWebRetainClosure(() => handler());
     try {
       rexWebInvoke("RexTest", "onReady", __rex_c0);
     } finally {
@@ -77,11 +77,11 @@ export const RexTest: RexTestModule & { name: string } = {
     } },
   pressPrimitive(code: number) { const __out = rexWebInvoke("RexTest", "pressPrimitive", code); return (__out as number); },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  primitives(f: (arg0: number) => number, mix: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number, action: () => void, floatOf: (arg0: number) => number, test: (arg0: number) => boolean) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return f(arg_0); });
-    const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as number; const arg_2 = args[2] as number; const arg_3 = args[3] as number; const arg_4 = args[4] as boolean; return mix(arg_0, arg_1, arg_2, arg_3, arg_4); });
-    const __rex_c2 = rexWebRetainClosure((...args) => {  action(); });
-    const __rex_c3 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return floatOf(arg_0); });
-    const __rex_c4 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return test(arg_0); });
+  primitives(f: (arg0: number) => number, mix: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number, action: () => void, floatOf: (arg0: number) => number, test: (arg0: number) => boolean) { const __rex_c0 = rexWebRetainClosure((__arg) => f(__arg as Parameters<typeof f>[0]));
+    const __rex_c1 = rexWebRetainClosure((__args) => mix(...(__args as Parameters<typeof mix>)));
+    const __rex_c2 = rexWebRetainClosure(() => action());
+    const __rex_c3 = rexWebRetainClosure((__arg) => floatOf(__arg as Parameters<typeof floatOf>[0]));
+    const __rex_c4 = rexWebRetainClosure((__arg) => test(__arg as Parameters<typeof test>[0]));
     try {
       const __out = rexWebInvoke("RexTest", "primitives", __rex_c0, __rex_c1, __rex_c2, __rex_c3, __rex_c4); return (__out as string);
     } finally {
@@ -91,38 +91,38 @@ export const RexTest: RexTestModule & { name: string } = {
     rexWebReleaseClosure(__rex_c3);
     rexWebReleaseClosure(__rex_c4);
     } },
-  twice(f: (arg0: number) => number, x: number) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; return f(arg_0); });
+  twice(f: (arg0: number) => number, x: number) { const __rex_c0 = rexWebRetainClosure((__arg) => f(__arg as Parameters<typeof f>[0]));
     try {
       const __out = rexWebInvoke("RexTest", "twice", __rex_c0, x); return (__out as number);
     } finally {
       rexWebReleaseClosure(__rex_c0);
     } },
-  mapPoints(points: Point[], transform: (arg0: Point) => Point) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as Point; return transform(arg_0); });
+  mapPoints(points: Point[], transform: (arg0: Point) => Point) { const __rex_c1 = rexWebRetainClosure((__arg) => transform(__arg as Parameters<typeof transform>[0]));
     try {
       const __out = rexWebInvoke("RexTest", "mapPoints", points, __rex_c1); return (__out as Point[]);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
-  each(labels: string[], visit: (arg0: number, arg1: string) => void) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as string; visit(arg_0, arg_1); });
+  each(labels: string[], visit: (arg0: number, arg1: string) => void) { const __rex_c1 = rexWebRetainClosure((__args) => visit(...(__args as Parameters<typeof visit>)));
     try {
       const __out = rexWebInvoke("RexTest", "each", labels, __rex_c1); return (__out as number);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
-  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Point) => string) { const __rex_c0 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as number; const arg_1 = args[1] as number; const arg_2 = args[2] as number; const arg_3 = args[3] as boolean; const arg_4 = args[4] as string; const arg_5 = args[5] as number; const arg_6 = args[6] as number[]; const arg_7 = args[7] as Point; return join(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7); });
+  spread(join: (arg0: number, arg1: number, arg2: number, arg3: boolean, arg4: string, arg5: number, arg6: number[], arg7: Point) => string) { const __rex_c0 = rexWebRetainClosure((__args) => join(...(__args as Parameters<typeof join>)));
     try {
       const __out = rexWebInvoke("RexTest", "spread", __rex_c0); return (__out as string);
     } finally {
       rexWebReleaseClosure(__rex_c0);
     } },
-  mapTarget(target: Target, transform: (arg0: Target) => Target) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as Target; return transform(arg_0); });
+  mapTarget(target: Target, transform: (arg0: Target) => Target) { const __rex_c1 = rexWebRetainClosure((__arg) => transform(__arg as Parameters<typeof transform>[0]));
     try {
       const __out = rexWebInvoke("RexTest", "mapTarget", target, __rex_c1); return (__out as Target);
     } finally {
       rexWebReleaseClosure(__rex_c1);
     } },
-  mapBytes(bytes: Uint8Array, transform: (arg0: Uint8Array) => Uint8Array) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as Uint8Array; return transform(arg_0); });
+  mapBytes(bytes: Uint8Array, transform: (arg0: Uint8Array) => Uint8Array) { const __rex_c1 = rexWebRetainClosure((__arg) => transform(__arg as Parameters<typeof transform>[0]));
     try {
       const __out = rexWebInvoke("RexTest", "mapBytes", bytes, __rex_c1); return (__out as Uint8Array);
     } finally {
@@ -153,8 +153,8 @@ export const RexTest: RexTestModule & { name: string } = {
   addListener<E extends keyof RexTestEvents>(event: E, listener: RexTestEvents[E]) {
     return rexWebAddModuleListener("RexTest", event as string, (payload) => {
       switch (event) {
-        case "tick": listener((payload as Tick)); break;
-        case "token": listener((() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); break;
+        case "tick": (listener as RexTestEvents["tick"])(payload as Tick); break;
+        case "token": (listener as RexTestEvents["token"])(payload as object); break;
       }
     });
   },

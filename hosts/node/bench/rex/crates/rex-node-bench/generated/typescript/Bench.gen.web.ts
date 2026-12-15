@@ -17,7 +17,7 @@ export const Bench: BenchModule & { name: string } = {
   addListener<E extends keyof BenchEvents>(event: E, listener: BenchEvents[E]) {
     return rexWebAddModuleListener("Bench", event as string, (payload) => {
       switch (event) {
-        case "tick": listener((payload as Tick)); break;
+        case "tick": (listener as BenchEvents["tick"])(payload as Tick); break;
       }
     });
   },

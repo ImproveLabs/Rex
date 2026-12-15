@@ -19,7 +19,7 @@ export const Counter: CounterModule & { name: string } = {
   addListener<E extends keyof CounterEvents>(event: E, listener: CounterEvents[E]) {
     return rexWebAddModuleListener("Counter", event as string, (payload) => {
       switch (event) {
-        case "ticked": listener((payload as Tick)); break;
+        case "ticked": (listener as CounterEvents["ticked"])(payload as Tick); break;
       }
     });
   },

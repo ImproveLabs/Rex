@@ -39,8 +39,8 @@ export const Clipboard: ClipboardModule & { name: string } = {
   addListener<E extends keyof ClipboardEvents>(event: E, listener: ClipboardEvents[E]) {
     return rexWebAddModuleListener("Clipboard", event as string, (payload) => {
       switch (event) {
-        case "changed": listener((payload as ClipboardChange)); break;
-        case "cleared": listener(); break;
+        case "changed": (listener as ClipboardEvents["changed"])(payload as ClipboardChange); break;
+        case "cleared": (listener as ClipboardEvents["cleared"])(); break;
       }
     });
   },

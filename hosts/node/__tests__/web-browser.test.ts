@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { spawn, spawnSync } from "node:child_process";
+import { $ } from "bun";
 import { join } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -7,6 +7,7 @@ const fixtureRoot = join(import.meta.dir, "web-fixture");
 
 describe("rex web browser", () => {
   test("round-trips in headless Camoufox", async () => {
+    const session = `-s=rex-web-${process.pid}`;
     const www = join(fixtureRoot, ".www");
     mkdirSync(www, { recursive: true });
     await Bun.build({
@@ -40,25 +41,15 @@ describe("rex web browser", () => {
     });
 
     const url = `http://127.0.0.1:${server.port}/`;
-    await new Promise<void>((resolve, reject) => {
-      const open = spawn("camoufox-browser", ["-s=rex-web", "open", url], { stdio: "ignore" });
-      const timer = setTimeout(resolve, 8000);
-      open.on("error", reject);
-      open.on("exit", (code) => {
-        clearTimeout(timer);
-        if (code === 0) resolve();
-        else reject(new Error(`camoufox-browser open exited ${code}`));
-      });
-    });
-    await Bun.sleep(1000);
-    const result = spawnSync(
-      "camoufox-browser",
-      ["-s=rex-web", "--raw", "eval", "() => document.body.getAttribute('data-result')"],
-      { encoding: "utf8" },
-    );
-    spawnSync("camoufox-browser", ["-s=rex-web", "close"]);
-    server.stop();
-    expect(result.status).toBe(0);
-    expect(result.stdout.trim().replace(/^"|"$/g, "")).toBe("ok");
+    try {
+      await $`camoufox-browser ${session} open ${url}`.quiet();
+      const readResult = `() => document.body.getAttribute('data-result')`;
+      await Bun.sleep(1000);
+      const result = await $`camoufox-browser ${session} --raw eval ${readResult}`.text();
+      expect(result.trim().replace(/^"|"$/g, "")).toBe("ok");
+    } finally {
+      server.stop();
+      await $`camoufox-browser ${session} close`.quiet().nothrow();
+    }
   }, 60_000);
 });

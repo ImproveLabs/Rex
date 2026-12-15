@@ -169,10 +169,12 @@ asset's location decides where the file goes. Declare the specifier's type for T
 bun install
 bun scripts/fixtures.ts                 # builds the test libraries and copies their manifests into __tests__/fixtures/
 (cd __tests__/web-fixture && bun install && bun ../../bin/rex.ts rust build --platform web)
-bun test                                # Bun host cases, web wasm round-trips, and headless Camoufox (50 tests)
+bun test                                # Bun host cases, web typechecks, wasm round-trips and headless Camoufox
 bun run test                            # narrower subset plus Node's test runner
 bun bench/_rex-bench.ts --build --runs 3 # the Node half against a NodeSwift add-on with the same Swift bodies
 ```
+
+After regenerating `crates/rex-web-fixture`, run `bun scripts/web-stubs.ts` to refresh its NodeNext copies.
 
 The test cases (`__tests__/cases.ts`) cover every scalar width and buffer type, an error from each kind of member,
 100k mixed calls with no RSS growth, concurrent async calls, cancellation before, during and after completion, events

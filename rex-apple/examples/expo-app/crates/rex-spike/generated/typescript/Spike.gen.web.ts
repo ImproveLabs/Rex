@@ -33,7 +33,7 @@ export const Spike: SpikeModule & { name: string } = {
   addListener<E extends keyof SpikeEvents>(event: E, listener: SpikeEvents[E]) {
     return rexWebAddModuleListener("Spike", event as string, (payload) => {
       switch (event) {
-        case "pinged": listener((payload as SpikePoint)); break;
+        case "pinged": (listener as SpikeEvents["pinged"])(payload as SpikePoint); break;
       }
     });
   },

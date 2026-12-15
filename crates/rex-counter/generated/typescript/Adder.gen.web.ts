@@ -13,7 +13,7 @@ export const Adder: AdderModule & { name: string } = {
   addListener<E extends keyof AdderEvents>(event: E, listener: AdderEvents[E]) {
     return rexWebAddModuleListener("Adder", event as string, (payload) => {
       switch (event) {
-        case "jsTick": listener((payload as number)); break;
+        case "jsTick": (listener as AdderEvents["jsTick"])(payload as number); break;
       }
     });
   },

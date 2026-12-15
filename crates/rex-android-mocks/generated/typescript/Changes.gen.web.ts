@@ -7,7 +7,7 @@ import type { ChangesEvents, ChangesModule } from "./Changes.gen";
 export const Changes: ChangesModule & { name: string } = {
   name: "Changes",
   place(placement: Placement) { const __out = rexWebInvoke("Changes", "place", placement); return (__out as Placement); },
-  reanchor(placement: Placement, through: (arg0: Placement) => Anchor) { const __rex_c1 = rexWebRetainClosure((...args) => { const arg_0 = args[0] as Placement; return through(arg_0); });
+  reanchor(placement: Placement, through: (arg0: Placement) => Anchor) { const __rex_c1 = rexWebRetainClosure((__arg) => through(__arg as Parameters<typeof through>[0]));
     try {
       const __out = rexWebInvoke("Changes", "reanchor", placement, __rex_c1); return (__out as Placement);
     } finally {
@@ -20,7 +20,7 @@ export const Changes: ChangesModule & { name: string } = {
   addListener<E extends keyof ChangesEvents>(event: E, listener: ChangesEvents[E]) {
     return rexWebAddModuleListener("Changes", event as string, (payload) => {
       switch (event) {
-        case "placed": listener((payload as Placement)); break;
+        case "placed": (listener as ChangesEvents["placed"])(payload as Placement); break;
       }
     });
   },

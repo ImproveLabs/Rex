@@ -27,7 +27,7 @@ export const Handles: HandlesModule & { name: string } = {
   addListener<E extends keyof HandlesEvents>(event: E, listener: HandlesEvents[E]) {
     return rexWebAddModuleListener("Handles", event as string, (payload) => {
       switch (event) {
-        case "token": listener((() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()); break;
+        case "token": (listener as HandlesEvents["token"])(payload as object); break;
       }
     });
   },

@@ -370,6 +370,31 @@ describe("workspace owner", () => {
     expect(root.workspacePackage).toBe("rex-fixture-owned-ws");
   });
 
+  test("detects the enclosing workspace when cargo metadata prints more than 1 MiB", () => {
+    // A large workspace's `cargo metadata --no-deps` passes Node's default 1 MiB spawnSync buffer
+    // (VRCode's reached 1.1 MB); detection then fell back to the synthetic workspace.
+    writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED_WS)), FIXTURE_APP_OWNED_WS);
+    const resolution = resolveModules(FIXTURE_APP_OWNED_WS);
+    const bin = makeTemp();
+    const cargo = join(bin, "cargo");
+    const realCargo = spawnSync("sh", ["-c", "command -v cargo"], { encoding: "utf8" }).stdout.trim();
+    const padding = join(bin, "padding");
+    writeFileSync(padding, " ".repeat(2 * 1024 * 1024));
+    writeFileSync(
+      cargo,
+      `#!/bin/sh\nif [ "$1" = metadata ]; then "${realCargo}" "$@" || exit $?; cat "${padding}"; exit 0; fi\nexec "${realCargo}" "$@"\n`,
+    );
+    chmodSync(cargo, 0o755);
+    const previous = process.env.CARGO;
+    process.env.CARGO = cargo;
+    try {
+      expect(findEnclosingWorkspace(resolution.ownerCrate!)?.rootDir).toBe(FIXTURE_APP_OWNED_WS);
+    } finally {
+      if (previous === undefined) delete process.env.CARGO;
+      else process.env.CARGO = previous;
+    }
+  });
+
   test("standalone app-owned owner still uses the synthetic workspace", () => {
     writeLinkCrate(linkCrate(resolveModules(FIXTURE_APP_OWNED)), FIXTURE_APP_OWNED);
     const resolution = resolveModules(FIXTURE_APP_OWNED);

@@ -15,7 +15,11 @@ export interface EnclosingWorkspace {
 }
 
 function cargo(args: string[], cwd: string): SpawnSyncReturns<string> {
-  return spawnSync(process.env.CARGO ?? "cargo", args, { cwd, encoding: "utf8" });
+  // A large workspace's `cargo metadata` passes Node's default 1 MiB buffer.
+  const result = spawnSync(process.env.CARGO ?? "cargo", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  // A cargo that could not run, or whose output was cut off, must not read as "no enclosing workspace".
+  if (result.error) throw new Error(`cargo ${args[0]} failed in ${cwd}: ${result.error.message}`);
+  return result;
 }
 
 /** When the owner crate is a member of a larger workspace, return that workspace root. */

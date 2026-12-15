@@ -1,4 +1,5 @@
 export { buildCodegen, codegenTargetDir, findCodegen, platformPackageName, runCodegen } from "./codegen.ts";
+export { type CodegenCrate, codegenCrates, workspaceRexCrates } from "./codegen-crates.ts";
 export { type AppConfig, appConfigSchema, ConfigError, MODULE_CONFIG_FILE, type ModuleConfig, moduleConfigSchema, readAppConfig, readModuleConfig } from "./config.ts";
 export { readCrate, REX_REGISTRY, type ResolvedCrate, type RexDependency } from "./crate.ts";
 export { explainAutolinking } from "./explain.ts";

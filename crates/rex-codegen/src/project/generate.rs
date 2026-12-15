@@ -3,6 +3,7 @@ use rex_decl::codes::{OUTPUT_COLLISION, STALE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use super::read::read_declared;
 use super::{files, read, Project};
 
 /// Where each language's files go: `generated/<language>`, or the directory `[package.metadata.rex]` names
@@ -20,11 +21,20 @@ fn target(project: &Project, path: &str) -> PathBuf {
 /// Writes the crate's generated files, removing those Rex wrote before and writes no longer; with `check`, writes
 /// nothing and fails naming every file that differs. Returns the files that changed (or would), relative to the crate.
 pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String> {
-    let project = read(manifest_path)?;
-    let files = files(&project)?;
+    generate_project(&read(manifest_path)?, manifest_path, check)
+}
+
+/// [`generate()`] for a crate that declares something, and nothing (`None`) for one with no library or nothing
+/// declared in it (`--declared-only`).
+pub fn generate_declared(manifest_path: &Path, check: bool) -> Result<Option<Vec<String>>, String> {
+    read_declared(manifest_path)?.map(|project| generate_project(&project, manifest_path, check)).transpose()
+}
+
+fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Result<Vec<String>, String> {
+    let files = files(project)?;
     let mut targets = BTreeMap::new();
     for (path, text) in &files {
-        let target = destination(&target(&project, path));
+        let target = destination(&target(project, path));
         let old = std::fs::read_to_string(&target).ok();
         if let Some(owner) = old.as_deref().and_then(generated_owner).filter(|owner| *owner != project.name) {
             return Err(coded(
@@ -50,7 +60,7 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
     for (target, (_, text, old)) in &targets {
         if old.as_deref() != Some(text.as_str()) {
             changed.push(relative(&target));
-            stale_files.push((relative(&target), changed_declarations(&project, old.as_deref().unwrap_or(""), text)));
+            stale_files.push((relative(&target), changed_declarations(project, old.as_deref().unwrap_or(""), text)));
             if !check {
                 std::fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
                 std::fs::write(target, text).map_err(|e| format!("{}: {e}", target.display()))?;
@@ -72,7 +82,7 @@ pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String
                 continue;
             }
             changed.push(relative(&stale));
-            stale_files.push((relative(&stale), changed_declarations(&project, &old, "")));
+            stale_files.push((relative(&stale), changed_declarations(project, &old, "")));
             if !check {
                 std::fs::remove_file(&stale).map_err(|e| e.to_string())?;
             }

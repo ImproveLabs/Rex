@@ -14,9 +14,10 @@ import {
 } from "./workspace.ts";
 import semver from "semver";
 import { codegenTargetDir, findCodegen } from "./codegen.ts";
+import { codegenCrates } from "./codegen-crates.ts";
 import { readJson } from "./config.ts";
 import { readCrate, REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
-import { PACKAGE_NAME } from "./paths.ts";
+import { PACKAGE_NAME, realpath } from "./paths.ts";
 import type { Resolution } from "./resolve.ts";
 
 export interface Problem {
@@ -142,10 +143,16 @@ export function verifyWebWarnings(manifestPath: string): string[] {
 export function verifyCodegen(resolution: Resolution, binary = findCodegen(resolution.rex, codegenTargetDir(resolution.rex, resolution.projectRoot))): Problem[] {
   const problems: Problem[] = [];
   const at = (path: string) => relative(resolution.projectRoot, path) || ".";
-  const crates = [...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates];
-  for (const crate of crates) {
-    const manifest = join(crate.dir, "Cargo.toml");
-    const result = spawnSync(binary, ["check", "--manifest-path", manifest], {
+  const named = [...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates].map((crate) => ({
+    dir: crate.dir,
+    manifest: join(crate.dir, "Cargo.toml"),
+    discovered: false,
+  }));
+  const seen = new Set(named.map((crate) => realpath(crate.dir)));
+  const discovered = codegenCrates(resolution).filter((crate) => crate.discovered && !seen.has(crate.dir));
+  for (const crate of [...named, ...discovered]) {
+    const args = ["check", "--manifest-path", crate.manifest, ...(crate.discovered ? ["--declared-only"] : [])];
+    const result = spawnSync(binary, args, {
       cwd: crate.dir,
       encoding: "utf8",
     });

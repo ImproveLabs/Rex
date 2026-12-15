@@ -1,0 +1,61 @@
+// The crates `rex generate --all` and `rex check --all` cover: those the app names, and every crate of its Cargo
+// workspace that depends on `rex` (docs/AUTOLINKING.md, "Generating for the whole app").
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { realpath } from "./paths.ts";
+import type { Resolution } from "./resolve.ts";
+
+export interface CodegenCrate {
+  /** The crate's directory, with links resolved. */
+  dir: string;
+  manifest: string;
+  /**
+   * Found in the Cargo workspace rather than named by the app. rex-codegen passes over such a crate when it has no
+   * library or declares nothing (`--declared-only`), so a crate that only uses Rex gets no generated folder.
+   */
+  discovered: boolean;
+}
+
+interface CargoMetadata {
+  packages: { id: string; manifest_path: string; dependencies: { name: string; kind: string | null }[] }[];
+  workspace_members: string[];
+}
+
+/**
+ * The manifests of the members of the Cargo workspace at or above `projectRoot` that depend on `rex` (not only as a
+ * dev-dependency), from one `cargo metadata --no-deps`. Empty when there is no Cargo project there.
+ */
+export function workspaceRexCrates(projectRoot: string): string[] {
+  const result = spawnSync(
+    process.env.CARGO ?? "cargo",
+    ["metadata", "--no-deps", "--format-version", "1", "--offline"],
+    { cwd: projectRoot, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    if (/could not find `Cargo\.toml`/.test(result.stderr)) return [];
+    throw new Error(`cargo metadata in ${projectRoot} failed: ${result.stderr.trim()}`);
+  }
+  const metadata = JSON.parse(result.stdout) as CargoMetadata;
+  const members = new Set(metadata.workspace_members);
+  return metadata.packages
+    .filter((p) => members.has(p.id) && p.dependencies.some((d) => d.name === "rex" && d.kind !== "dev"))
+    .map((p) => p.manifest_path)
+    .sort();
+}
+
+/**
+ * The app's local module crates and `link.crates`, then the other Rex crates of its Cargo workspace, each once.
+ */
+export function codegenCrates(resolution: Resolution): CodegenCrate[] {
+  const named = [...resolution.modules.filter((m) => m.local && m.crate).map((m) => m.crate!.dir),
+    ...resolution.appCrates.map((c) => c.dir)];
+  const crates = new Map<string, CodegenCrate>();
+  const add = (dir: string, discovered: boolean) => {
+    const real = realpath(dir);
+    if (!crates.has(real)) crates.set(real, { dir: real, manifest: join(real, "Cargo.toml"), discovered });
+  };
+  for (const dir of named) add(dir, false);
+  for (const manifest of workspaceRexCrates(resolution.projectRoot)) add(dirname(manifest), true);
+  return [...crates.values()];
+}

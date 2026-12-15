@@ -4,6 +4,7 @@ use rex_decl::codes::PACKAGE;
 use rex_decl::Declarations;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// One crate's declarations.
 pub struct Project {
@@ -53,19 +54,50 @@ impl Project {
 /// The keys `[package.metadata.rex]` may hold, each a string.
 const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir"];
 
-fn metadata(manifest_path: &Path) -> Result<serde_json::Value, String> {
+thread_local! {
+    /// `cargo metadata` by manifest, for every package each run listed, once [`share_metadata()`] is called.
+    static METADATA: std::cell::RefCell<Option<BTreeMap<PathBuf, Rc<serde_json::Value>>>> = Default::default();
+}
+
+/// Keeps each `cargo metadata` run for the rest of the process, for every crate it lists. `--no-deps` lists every
+/// member of the workspace, so one run then serves all the crates of a workspace the process reads. Only for a
+/// process in which no manifest changes, such as one run of the `rex-codegen` command.
+pub fn share_metadata() {
+    METADATA.with_borrow_mut(|cache| {
+        cache.get_or_insert_default();
+    });
+}
+
+fn metadata(manifest_path: &Path) -> Result<Rc<serde_json::Value>, String> {
+    let manifest_path = &manifest_path.canonicalize().unwrap_or_else(|_| manifest_path.to_path_buf());
+    if let Some(metadata) = METADATA.with_borrow(|cache| cache.as_ref()?.get(manifest_path).cloned()) {
+        return Ok(metadata);
+    }
     let place = manifest_path.display().to_string();
     let failed =
         |message: String| coded(PACKAGE, &place, message, "fix the manifest so that `cargo metadata` reads it");
-    let output = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
-        .arg(manifest_path)
-        .output()
-        .map_err(|e| failed(format!("`cargo metadata` did not run: {e}")))?;
+    let mut command = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    command.args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"]).arg(manifest_path);
+    // Cargo reads `.cargo/config.toml` (the crate's `rex` registry) from where it runs.
+    if let Some(directory) = manifest_path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        command.current_dir(directory);
+    }
+    let output = command.output().map_err(|e| failed(format!("`cargo metadata` did not run: {e}")))?;
     if !output.status.success() {
         return Err(failed(format!("`cargo metadata` failed: {}", String::from_utf8_lossy(&output.stderr).trim())));
     }
-    serde_json::from_slice(&output.stdout).map_err(|e| failed(format!("`cargo metadata`: {e}")))
+    let metadata: Rc<serde_json::Value> =
+        Rc::new(serde_json::from_slice(&output.stdout).map_err(|e| failed(format!("`cargo metadata`: {e}")))?);
+    METADATA.with_borrow_mut(|cache| {
+        let Some(cache) = cache else { return };
+        for package in metadata["packages"].as_array().into_iter().flatten() {
+            if let Some(path) = package["manifest_path"].as_str() {
+                cache.insert(PathBuf::from(path), metadata.clone());
+            }
+        }
+        cache.insert(manifest_path.clone(), metadata.clone());
+    });
+    Ok(metadata)
 }
 
 /// The manifest of the workspace member `package` in the workspace of `manifest_path` (`--package`).
@@ -92,10 +124,19 @@ pub fn manifest_of(manifest_path: &Path, package: &str) -> Result<PathBuf, Strin
 
 /// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rex crates it depends on by path.
 pub fn read(manifest_path: &Path) -> Result<Project, String> {
-    read_with(manifest_path, &mut Vec::new())
+    read_with(manifest_path, &mut Vec::new(), true)
 }
 
-fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Project, String> {
+/// Like [`read()`], but `None` for a crate with no library or nothing declared in it, which has no generated files:
+/// for crates found in a Cargo workspace rather than named (`rex generate --all`).
+pub fn read_declared(manifest_path: &Path) -> Result<Option<Project>, String> {
+    let project = read_with(manifest_path, &mut Vec::new(), false)?;
+    Ok(project.has_declarations().then_some(project))
+}
+
+/// `root_project` is a crate generated for: it must have a library, and its path dependencies are read even when it
+/// declares nothing itself.
+fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: bool) -> Result<Project, String> {
     let manifest_path = manifest_path.canonicalize().map_err(|e| format!("{}: {e}", manifest_path.display()))?;
     if ancestors.contains(&manifest_path) {
         return Err(coded(
@@ -105,7 +146,6 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Proje
             "remove the dependency cycle",
         ));
     }
-    let root_project = ancestors.is_empty();
     let metadata = metadata(&manifest_path)?;
     let package = metadata["packages"]
         .as_array()
@@ -201,7 +241,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>) -> Result<Proje
             if !seen.insert(path.clone()) {
                 continue;
             }
-            let read = read_with(&path.join("Cargo.toml"), ancestors)?;
+            let read = read_with(&path.join("Cargo.toml"), ancestors, false)?;
             if read.has_declarations() {
                 project.dependencies.push(read);
             }

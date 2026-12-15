@@ -1,13 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { defineCommand } from "citty-universal";
 import {
   appleBuildFromXcode,
   buildAndroid,
   buildApple,
   buildWeb,
+  type CodegenCrate,
+  codegenCrates,
   codegenTargetDir,
   findCodegen,
   linkCrate,
@@ -36,26 +38,26 @@ function findProjectRoot(start: string): string {
   }
 }
 
-function resolveCodegenManifests(cwd: string, crateArg: string | undefined, all: boolean, projectArg: string | undefined): string[] {
+type CodegenTarget = Pick<CodegenCrate, "manifest" | "discovered">;
+
+function resolveCodegenManifests(cwd: string, crateArg: string | undefined, all: boolean, projectArg: string | undefined): CodegenTarget[] {
   if (all || (!crateArg && !existsSync(join(cwd, "Cargo.toml")) && !readModuleConfig(cwd)?.crate)) {
     const projectRoot = findProjectRoot(projectArg ?? cwd);
-    const resolution = resolveModules(projectRoot);
-    const crates = [
-      ...resolution.modules.filter((m) => m.local && m.crate).map((m) => m.crate!.dir),
-      ...resolution.appCrates.map((c) => c.dir),
-    ];
-    const unique = [...new Set(crates)];
-    if (unique.length === 0) throw new Error(`no local module crates or link.crates in ${projectRoot}`);
-    return unique.map((dir) => join(dir, "Cargo.toml"));
+    const crates = codegenCrates(resolveModules(projectRoot));
+    if (crates.length === 0) {
+      throw new Error(`no local module crates, link.crates or Cargo workspace crates using rex in ${projectRoot}`);
+    }
+    return crates;
   }
+  const named = (manifest: string): CodegenTarget[] => [{ manifest, discovered: false }];
   if (crateArg) {
     const target = resolve(cwd, crateArg);
-    return [target.endsWith("Cargo.toml") ? target : join(target, "Cargo.toml")];
+    return named(target.endsWith("Cargo.toml") ? target : join(target, "Cargo.toml"));
   }
   const direct = join(cwd, "Cargo.toml");
-  if (existsSync(direct)) return [direct];
+  if (existsSync(direct)) return named(direct);
   const modConfig = readModuleConfig(cwd);
-  if (modConfig?.crate) return [join(cwd, modConfig.crate, "Cargo.toml")];
+  if (modConfig?.crate) return named(join(cwd, modConfig.crate, "Cargo.toml"));
   throw new Error("pass a crate path or --all (no Cargo.toml or rex-module.config.json in current directory)");
 }
 
@@ -64,18 +66,35 @@ function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean;
   const projectRoot = args.project ? resolve(cwd, args.project) : existsSync(join(cwd, "package.json")) ? cwd : undefined;
   const rex = rexPathsFor(projectRoot ?? cwd);
   const manifests = resolveCodegenManifests(cwd, args.crate, args.all, args.project);
+  if (args.package && manifests.length > 1) throw new Error("--package picks a member of one workspace: give its Cargo.toml, not --all");
+  for (const { manifest } of manifests) {
+    if (!existsSync(manifest)) throw new Error(`no Cargo.toml at ${manifest}`);
+  }
   const binary = findCodegen(rex, codegenTargetDir(rex, projectRoot));
   const subcommand = check ? "check" : "generate";
-  for (const manifest of manifests) {
-    if (!existsSync(manifest)) throw new Error(`no Cargo.toml at ${manifest}`);
-    const cliArgs = [subcommand, "--manifest-path", manifest];
+  // One rex-codegen for the crates the app names and one for those found in its Cargo workspace: it runs
+  // `cargo metadata` once per workspace, not once per crate, and reports every crate that fails.
+  let status = 0;
+  for (const discovered of [false, true]) {
+    const group = manifests.filter((m) => m.discovered === discovered).map((m) => m.manifest);
+    if (group.length === 0) continue;
+    const runIn = group.length === 1 ? dirname(group[0]!) : (projectRoot ?? cwd);
+    const shown = (manifest: string) => {
+      const path = relative(runIn, manifest);
+      return group.length > 1 && path && !path.startsWith("..") && !isAbsolute(path) ? path : manifest;
+    };
+    const cliArgs = [subcommand, ...group.flatMap((manifest) => ["--manifest-path", shown(manifest)])];
     if (args.package) cliArgs.push("--package", args.package);
-    const status = runCodegen(binary, cliArgs, dirname(manifest));
-    if (status !== 0) {
-      process.exitCode = status;
-      return;
-    }
-    if (check) {
+    if (discovered) cliArgs.push("--declared-only");
+    const code = runCodegen(binary, cliArgs, runIn);
+    if (status === 0) status = code;
+  }
+  if (status !== 0) {
+    process.exitCode = status;
+    return;
+  }
+  if (check) {
+    for (const { manifest } of manifests) {
       for (const warning of verifyWebWarnings(manifest)) {
         console.warn(`warning: ${warning}`);
       }
@@ -149,7 +168,7 @@ const generateCommand = defineCommand({
   meta: { name: "generate", description: "Generate Kotlin, Swift, TypeScript, and rex.json from Rust declarations" },
   args: {
     crate: { type: "positional", required: false, description: "Crate directory or Cargo.toml (defaults to current crate or module)" },
-    all: { type: "boolean", default: false, description: "Generate for every local module and link.crates in the app" },
+    all: { type: "boolean", default: false, description: "Generate for every local module, link.crates entry and Rex crate of the app's Cargo workspace" },
     package: { type: "string", alias: "p", description: "Cargo workspace package name" },
     project: { type: "string", description: "App root directory (for --all)" },
   },
@@ -162,7 +181,7 @@ const checkCommand = defineCommand({
   meta: { name: "check", description: "Verify that generated files are up to date with Rust declarations" },
   args: {
     crate: { type: "positional", required: false, description: "Crate directory or Cargo.toml (defaults to current crate or module)" },
-    all: { type: "boolean", default: false, description: "Check every local module and link.crates in the app" },
+    all: { type: "boolean", default: false, description: "Check every local module, link.crates entry and Rex crate of the app's Cargo workspace" },
     package: { type: "string", alias: "p", description: "Cargo workspace package name" },
     project: { type: "string", description: "App root directory (for --all)" },
   },

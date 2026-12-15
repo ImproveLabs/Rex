@@ -40,6 +40,33 @@ fn a_path_dependency_that_is_a_proc_macro_crate_is_skipped() {
 }
 
 #[test]
+fn a_crate_found_in_a_workspace_is_generated_only_when_it_declares_something() {
+    let dir = scratch("declared-only");
+    let package = |name: &str| format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+    write(&dir.join("Cargo.toml"), "[workspace]\nmembers = [\"plain\", \"tool\", \"shapes\"]\n");
+    write(&dir.join("plain/Cargo.toml"), &package("plain"));
+    write(&dir.join("plain/src/lib.rs"), "pub fn plain() -> i32 {\n    1\n}\n");
+    write(&dir.join("tool/Cargo.toml"), &package("tool"));
+    write(&dir.join("tool/src/main.rs"), "fn main() {}\n");
+    write(&dir.join("shapes/Cargo.toml"), &package("shapes"));
+    write(&dir.join("shapes/src/lib.rs"), "#[derive(rex::Record)]\npub struct Point {\n    pub x: f64,\n}\n");
+    project::share_metadata();
+    for crate_dir in ["plain", "tool"] {
+        let manifest = dir.join(crate_dir).join("Cargo.toml");
+        assert_eq!(project::generate_declared(&manifest, false).unwrap(), None, "{crate_dir}");
+        assert!(!dir.join(crate_dir).join("generated").exists(), "{crate_dir}");
+    }
+    // Named, a crate with nothing declared still gets its manifest, and one with no library is an error.
+    let error = project::generate(&dir.join("tool/Cargo.toml"), true).unwrap_err();
+    assert!(error.contains("no library target"), "{error}");
+    let shapes = dir.join("shapes/Cargo.toml");
+    let written = project::generate_declared(&shapes, false).unwrap().unwrap();
+    assert!(written.contains(&"generated/typescript/types.gen.ts".to_string()), "{written:?}");
+    assert_eq!(project::generate_declared(&shapes, true).unwrap(), Some(vec![]));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
     let dir = scratch("dependency-kinds");
     let types = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";

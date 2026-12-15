@@ -1,35 +1,70 @@
-//! rex-codegen generate [--manifest-path <Cargo.toml>] [--package <name>]
-//! rex-codegen check [--manifest-path <Cargo.toml>] [--package <name>]
+//! rex-codegen generate [--manifest-path <Cargo.toml>]... [--package <name>] [--declared-only]
+//! rex-codegen check [--manifest-path <Cargo.toml>]... [--package <name>] [--declared-only]
 //! rex-codegen explain <REXnnnn>
 //!
 //! `generate` writes the crate's `generated/` folder from its declarations (REX.md section 7); `check` writes nothing
 //! and fails naming the files that differ and the declarations that changed them. `--package` picks a member of the
-//! workspace `--manifest-path` names. `explain` prints what an error code means and how to fix it.
+//! workspace `--manifest-path` names. With `--declared-only`, a crate with no library or nothing declared in it is
+//! passed over without a word, as `rex generate --all` does for the crates it finds in the app's Cargo workspace.
+//! Several `--manifest-path`s are done in turn in one process, which runs `cargo metadata` once per workspace; each
+//! written file is then named from the crate's directory, and every crate that fails is reported before the exit.
+//! `explain` prints what an error code means and how to fix it.
+use std::path::PathBuf;
+
+macro_rules! generate_usage {
+    () => {
+        "rex-codegen generate|check [--manifest-path <Cargo.toml>]... [--package <name>] [--declared-only]"
+    };
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let Some(command @ ("generate" | "check")) = arguments.first().map(String::as_str) {
-        let usage = "usage: rex-codegen generate|check [--manifest-path <Cargo.toml>] [--package <name>]";
-        let (mut manifest, mut package) = (std::path::PathBuf::from("Cargo.toml"), None);
+        let usage = concat!("usage: ", generate_usage!());
+        let (mut manifests, mut package, mut declared_only) = (Vec::<PathBuf>::new(), None, false);
         let mut rest = arguments.iter().skip(1);
         while let Some(argument) = rest.next() {
             match argument.as_str() {
-                "--manifest-path" => manifest = rest.next().unwrap_or_else(|| fail(2, usage)).into(),
+                "--manifest-path" => manifests.push(rest.next().unwrap_or_else(|| fail(2, usage)).into()),
                 "--package" | "-p" => package = Some(rest.next().unwrap_or_else(|| fail(2, usage))),
+                "--declared-only" => declared_only = true,
                 _ => fail(2, usage),
             }
         }
+        if manifests.is_empty() {
+            manifests.push("Cargo.toml".into());
+        }
+        rex_codegen::project::share_metadata();
         if let Some(package) = package {
-            manifest = rex_codegen::project::manifest_of(&manifest, package).unwrap_or_else(|error| fail(1, &error));
+            let [manifest] = manifests.as_mut_slice() else { fail(2, "--package picks a member of one workspace") };
+            *manifest = rex_codegen::project::manifest_of(manifest, package).unwrap_or_else(|error| fail(1, &error));
         }
-        match rex_codegen::project::generate(&manifest, command == "check") {
-            Ok(changed) => {
-                for path in changed {
-                    println!("wrote {path}");
+        let (check, several) = (command == "check", manifests.len() > 1);
+        let mut failed = false;
+        for manifest in &manifests {
+            let generated = match declared_only {
+                true => rex_codegen::project::generate_declared(manifest, check).map(Option::unwrap_or_default),
+                false => rex_codegen::project::generate(manifest, check),
+            };
+            match generated {
+                Ok(changed) if several => {
+                    let crate_dir = manifest.parent().unwrap_or(manifest);
+                    for path in changed {
+                        println!("wrote {}", crate_dir.join(path).display());
+                    }
                 }
-                return;
+                Ok(changed) => {
+                    for path in changed {
+                        println!("wrote {path}");
+                    }
+                }
+                Err(error) => {
+                    report(&error);
+                    failed = true;
+                }
             }
-            Err(error) => fail(1, &error),
         }
+        std::process::exit(i32::from(failed));
     }
     if arguments.first().map(String::as_str) == Some("explain") {
         let [_, code] = arguments.as_slice() else { fail(2, "usage: rex-codegen explain <REXnnnn>") };
@@ -39,14 +74,18 @@ fn main() {
         }
         return;
     }
-    fail(2, "usage: rex-codegen generate|check [--manifest-path <Cargo.toml>] [--package <name>] | explain <REXnnnn>")
+    fail(2, concat!("usage: ", generate_usage!(), " | explain <REXnnnn>"))
 }
 
-fn fail(code: i32, message: &str) -> ! {
+fn report(message: &str) {
     // An error with a code is already in rustc's form.
     match message.contains("error[REX") {
         true => eprintln!("{message}"),
         false => eprintln!("rex-codegen: {message}"),
     }
+}
+
+fn fail(code: i32, message: &str) -> ! {
+    report(message);
     std::process::exit(code)
 }

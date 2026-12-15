@@ -817,10 +817,15 @@ the manifest again.
 `rex-codegen` is a library and a command line tool.
 
 ```text
-rex-codegen generate [--manifest-path <Cargo.toml>] [--package <name>]   write generated/
-rex-codegen check    [--manifest-path <Cargo.toml>] [--package <name>]   write nothing; fail if generated/ is stale
-rex-codegen explain  REX0210                                             print an error's full description
+rex-codegen generate [--manifest-path <Cargo.toml>]... [--package <name>] [--declared-only]   write generated/
+rex-codegen check    [--manifest-path <Cargo.toml>]... [--package <name>] [--declared-only]   write nothing; fail if generated/ is stale
+rex-codegen explain  REX0210                                                                print an error's full description
 ```
+
+- **Several crates in one run.** Each `--manifest-path` is generated or checked in turn, every crate that fails is
+  reported, and `cargo metadata` runs once per workspace rather than once per crate. With `--declared-only` a crate
+  with no library, or with nothing declared in it, is passed over quietly and gets no `generated/` folder:
+  `rex generate --all` uses it for the crates it finds in the app's Cargo workspace (docs/AUTOLINKING.md).
 
 - **Finding declarations.** The generator asks `cargo metadata` for the package's library target and walks its
   module tree from the root file, following Rust's path rules for inline modules, module files and `#[path]`. It skips `#[cfg(test)]` modules and collects every

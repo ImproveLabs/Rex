@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parse as parseToml } from "smol-toml";
@@ -10,6 +10,7 @@ import {
   appleBuildFromXcode,
   ConfigError,
   explainAutolinking,
+  findCodegen,
   gradlePath,
   linkCrate,
   newModule,
@@ -451,6 +452,137 @@ describe("CLI", () => {
     expect(created.status, created.stderr).toBe(0);
     expect(existsSync(join(outDir, "rex-module.config.json"))).toBe(true);
   });
+});
+
+describe("codegen --all", () => {
+  const REGISTRY = `[registries.rex]
+index = "sparse+https://rex.invalid/"
+
+[source.rex]
+registry = "sparse+https://rex.invalid/"
+replace-with = "rex-none"
+
+[source.rex-none]
+directory = ".cargo"
+`;
+  const crate = (name: string) =>
+    `[package]\nname = "${name}"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`;
+  const record = (name: string, fields: string) =>
+    `/// A record.\n#[derive(Debug, Clone, PartialEq, rex::Record)]\npub struct ${name} {\n${fields}}\n`;
+
+  /**
+   * An app whose Cargo workspace holds: the crate of a local module (also listed in link.crates), an app crate from
+   * link.crates, a type-only crate nested inside the module's crate that neither names, a crate that depends on rex
+   * and declares nothing, and a binary-only crate that depends on rex.
+   */
+  function workspaceApp(): string {
+    const app = makeTemp("rex-all-crates-");
+    const alpha = "modules/alpha/crates/alpha";
+    writeJson(join(app, "package.json"), {
+      name: "rex-all-crates-fixture",
+      private: true,
+      rex: { link: { crates: ["crates/app-types", alpha] } },
+    });
+    writeFile(
+      join(app, "Cargo.toml"),
+      `[workspace]\nresolver = "2"\nmembers = ["${alpha}", "${alpha}/nested/shapes", "crates/app-types", "crates/plain", "crates/tool"]\n`,
+    );
+    writeFile(join(app, ".cargo/config.toml"), REGISTRY);
+    writeJson(join(app, "modules/alpha/package.json"), { name: "alpha", version: "0.1.0" });
+    writeJson(join(app, "modules/alpha/rex-module.config.json"), { crate: "crates/alpha" });
+    writeFile(join(app, alpha, "Cargo.toml"), crate("alpha"));
+    writeFile(join(app, alpha, "src/lib.rs"), record("Alpha", "    pub count: i64,\n"));
+    writeFile(join(app, alpha, "nested/shapes/Cargo.toml"), crate("shapes"));
+    writeFile(join(app, alpha, "nested/shapes/src/lib.rs"), record("Point", "    pub x: f64,\n"));
+    writeFile(join(app, "crates/app-types/Cargo.toml"), crate("app-types"));
+    writeFile(join(app, "crates/app-types/src/lib.rs"), record("Theme", "    pub name: String,\n"));
+    writeFile(join(app, "crates/plain/Cargo.toml"), crate("plain"));
+    writeFile(join(app, "crates/plain/src/lib.rs"), "pub fn plain() -> i32 {\n    1\n}\n");
+    writeFile(join(app, "crates/tool/Cargo.toml"), crate("tool"));
+    writeFile(join(app, "crates/tool/src/main.rs"), "fn main() {}\n");
+    return app;
+  }
+
+  test("covers every workspace crate that declares Rex items, once each", () => {
+    const app = workspaceApp();
+    const shapes = join(app, "modules/alpha/crates/alpha/nested/shapes");
+    // Log every rex-codegen and cargo metadata run, to see which crates --all reaches and at what cost.
+    const logs = makeTemp();
+    const log = join(logs, "codegen.log");
+    const cargoLog = join(logs, "cargo.log");
+    const wrapper = join(logs, "rex-codegen");
+    writeFileSync(wrapper, `#!/bin/sh\necho "$PWD $*" >> "${log}"\nexec "${findCodegen(rexPaths())}" "$@"\n`);
+    chmodSync(wrapper, 0o755);
+    const cargo = join(logs, "cargo");
+    const realCargo = spawnSync("sh", ["-c", "command -v cargo"], { encoding: "utf8" }).stdout.trim();
+    writeFileSync(cargo, `#!/bin/sh\n[ "$1" = metadata ] && echo "$PWD" >> "${cargoLog}"\nexec "${realCargo}" "$@"\n`);
+    chmodSync(cargo, 0o755);
+    const rex = (...args: string[]) => {
+      const started = performance.now();
+      const result = spawnSync("node", [REX_CLI, ...args], {
+        cwd: app,
+        encoding: "utf8",
+        env: { ...process.env, REX_CODEGEN: wrapper, CARGO: cargo },
+      });
+      console.log(`rex ${args.join(" ")}: ${Math.round(performance.now() - started)} ms`);
+      return result;
+    };
+    /** Each rex-codegen run since the last call, as the crate directories it was given. */
+    const runs = () => {
+      const lines = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
+      rmSync(log, { force: true });
+      return lines.map((line) => {
+        const [cwd, ...words] = line.split(" ");
+        return words.flatMap((word, i) => (words[i - 1] === "--manifest-path" ? [realpathSync(dirname(resolve(cwd!, word)))] : []));
+      });
+    };
+    const metadataRuns = () => {
+      const count = existsSync(cargoLog) ? readFileSync(cargoLog, "utf8").trim().split("\n").length : 0;
+      rmSync(cargoLog, { force: true });
+      return count;
+    };
+
+    // Fresh outputs for the three crates that declare something, each generated on its own.
+    for (const dir of ["modules/alpha/crates/alpha", "crates/app-types", shapes]) {
+      const generated = rex("generate", dir);
+      expect(generated.status, generated.stderr).toBe(0);
+    }
+    runs();
+    metadataRuns();
+    const clean = rex("check", "--all", "--project", ".");
+    expect(clean.status, clean.stderr).toBe(0);
+    // One rex-codegen for the named crates and one for those found in the workspace; cargo metadata runs once to
+    // find them and once in each rex-codegen, as every crate is in one workspace.
+    const processes = runs();
+    expect(processes).toHaveLength(2);
+    expect(metadataRuns()).toBe(3);
+    const checked = processes.flat();
+    // The module crate is also in link.crates and in the workspace: it is checked once.
+    expect(checked.filter((dir) => dir.endsWith("/alpha"))).toHaveLength(1);
+    expect(new Set(checked).size).toBe(checked.length);
+
+    // The nested type-only crate changes and its generated file goes stale, as does an app crate's: both are named.
+    writeFile(join(shapes, "src/lib.rs"), record("Point", "    pub x: f64,\n    pub y: f64,\n"));
+    writeFile(join(app, "crates/app-types/src/lib.rs"), record("Theme", "    pub name: String,\n    pub dark: bool,\n"));
+    const stale = rex("check", "--all", "--project", ".");
+    expect(stale.status).not.toBe(0);
+    expect(stale.stderr).toContain("error[REX0402]: `shapes`");
+    expect(stale.stderr).toContain("error[REX0402]: `app_types`");
+    expect(checked).toContain(realpathSync(shapes));
+
+    const fixed = rex("generate", "--all", "--project", ".");
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(fixed.stdout).toContain("wrote modules/alpha/crates/alpha/nested/shapes/generated/typescript/types.gen.ts");
+    expect(readFileSync(join(shapes, "generated/typescript/types.gen.ts"), "utf8")).toContain("y: number");
+    runs();
+    const after = rex("check", "--all", "--project", ".");
+    expect(after.status, after.stderr).toBe(0);
+
+    // Crates with nothing declared are passed over quietly and get no generated folder.
+    expect(after.stderr).toBe("");
+    expect(existsSync(join(app, "crates/plain/generated"))).toBe(false);
+    expect(existsSync(join(app, "crates/tool/generated"))).toBe(false);
+  }, 300_000);
 });
 
 test("tracked crate directories match their [package] name", () => {

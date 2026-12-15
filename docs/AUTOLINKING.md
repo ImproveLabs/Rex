@@ -130,13 +130,22 @@ An optional `start` names a public, zero-argument Rust function called once afte
 
 | Command | Purpose |
 | --- | --- |
-| `rex generate [crate]`, `rex check [crate]` | Generate bindings or check for drift. At an app root the default covers local modules and app crates. Use `--all` to force this even in a Cargo project. |
+| `rex generate [crate]`, `rex check [crate]` | Generate bindings or check for drift. At an app root the default covers the whole app, as below. Use `--all` to force this even in a Cargo project. |
 | `rex explain REX0203` | Print a generator diagnostic and its remedy. Codes `REX05xx` cover autolinking. |
 | `rex autolinking resolve --json` | Inspect modules and paths. Gradle and CocoaPods pass `--platform android` or `--platform apple`. |
 | `rex autolinking verify` | Check config, duplicate installations, peer versions, native paths and generated files. |
 | `rex autolinking link` | Inspect the generated link crate without building it. |
 | `rex rust build --platform android` | Build the link crate. Add `--module <package>` for one test library. Apple builds accept `--platform apple --sdk iphonesimulator --archs arm64`. |
 | `rex cargo check` | Run Cargo with Rex registry configuration and local patches. |
+
+### Generating for the whole app
+
+`rex generate --all` and `rex check --all` cover the crate of each local module, each `link.crates` entry, and every
+member of the Cargo workspace at or above the app root that depends on `rex` (other than as a dev-dependency): a
+type-only crate, a crate nested inside another, or one in a module directory with no `rex-module.config.json`. One
+`cargo metadata --no-deps` finds the workspace crates. A crate reached more than one way is done once. A workspace
+crate with no library, or with nothing declared in it, is passed over quietly and gets no `generated/` folder; a
+crate the app names is always generated. `rex autolinking verify` checks the same workspace crates.
 
 ## Design decisions from upstream code
 

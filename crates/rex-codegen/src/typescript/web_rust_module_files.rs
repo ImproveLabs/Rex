@@ -17,10 +17,7 @@ pub fn files(
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
     let mut out = std::collections::BTreeMap::new();
     for module in modules {
-        out.insert(
-            format!("{}.gen.web.ts", module.name),
-            module_file(krate, header, module, inputs)?,
-        );
+        out.insert(format!("{}.gen.web.ts", module.name), module_file(krate, header, module, inputs)?);
     }
     Ok(out)
 }
@@ -31,47 +28,25 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     let mut body = String::new();
     let registry = encode_string(&module.js_name);
 
-    writeln!(
-        body,
-        "import {{ rexWebInvoke }} from \"@improvelabs/rex/web\";"
-    )
-    .unwrap();
-    writeln!(
-        body,
-        "import type {{ {name}Module }} from \"./{name}.gen\";\n"
-    )
-    .unwrap();
+    let async_import = if module.functions.iter().any(|f| f.is_async) { ", rexWebInvokeAsync" } else { "" };
+    writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "@improvelabs/rex/web";"#).unwrap();
+    writeln!(body, "import type {{ {name}Module }} from \"./{name}.gen\";\n").unwrap();
     for object in object_deps(krate, module) {
-        writeln!(
-            body,
-            "import {{ encode{object}, decode{object} }} from \"./{object}.gen.web.ts\";"
-        )
-        .unwrap();
+        writeln!(body, "import {{ encode{object}, decode{object} }} from \"./{object}.gen.web.ts\";").unwrap();
     }
 
-    body.push_str(&doc(
-        "",
-        Some(&format!("Web runtime for Rust module `{name}` (wasm).")),
-        &[],
-    ));
+    body.push_str(&doc("", Some(&format!("Web runtime for Rust module `{name}` (wasm).")), &[]));
     writeln!(body, "export const {name}: {name}Module = {{").unwrap();
 
     for function in &module.functions {
-        if function.is_async {
-            continue;
-        }
-        body.push_str(&web_function(krate, function, &registry, &mut used, inputs)?);
+        body.push_str(&web_function(krate, function, Some(&registry), &mut used, inputs)?);
     }
 
     body.push_str("};\n");
     let mut out = format!("// {header}\n");
     if !used.is_empty() {
-        writeln!(
-            out,
-            "import type {{ {} }} from \"./types.gen\";",
-            used.into_iter().collect::<Vec<_>>().join(", ")
-        )
-        .unwrap();
+        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
+            .unwrap();
         out.push('\n');
     }
     out.push_str(&body);
@@ -101,10 +76,10 @@ fn collect_object_types(krate: &Crate<'_>, ty: &TypeRef, out: &mut BTreeSet<Stri
     }
 }
 
-fn web_function(
+pub(super) fn web_function(
     krate: &Crate<'_>,
     function: &RustFunction,
-    registry: &str,
+    registry: Option<&str>,
     used: &mut BTreeSet<String>,
     inputs: &str,
 ) -> Result<String, String> {
@@ -114,22 +89,27 @@ fn web_function(
         notes.push(I64_NOTE.to_string());
     }
     let mut out = String::new();
-    out.push_str(&doc("  ", function.doc.as_deref(), &notes));
+    let indent = if registry.is_some() { "  " } else { "    " };
+    let prefix = if function.is_async {
+        "async "
+    } else if function.is_getter {
+        "get "
+    } else {
+        ""
+    };
+    out.push_str(&doc(indent, function.doc.as_deref(), &notes));
     let params: Vec<String> = function
         .parameters
         .iter()
         .enumerate()
         .map(|(index, p)| {
             let optional = if index >= function.min_arity() { "?" } else { "" };
-            format!(
-                "{}{optional}: {}",
-                parameter_name(&p.js_name),
-                ts_type(&p.ty, used, Some(inputs))
-            )
+            format!("{}{optional}: {}", parameter_name(&p.js_name), ts_type(&p.ty, used, Some(inputs)))
         })
         .collect();
+    let signature = format!("{indent}{prefix}{}({})", function.js_name, params.join(", "));
     if let Some(error) = function.parameters.iter().find_map(|p| web_codec::unsupported(krate, &p.ty, &p.js_name)) {
-        writeln!(out, "  {}({}) {{ {error} }},", function.js_name, params.join(", ")).unwrap();
+        writeln!(out, "{signature} {{ {error} }},").unwrap();
         return Ok(out);
     }
     let encodes = function
@@ -137,32 +117,24 @@ fn web_function(
         .iter()
         .map(|p| web_codec::encode_type(krate, &p.ty, &parameter_name(&p.js_name)))
         .collect::<Result<Vec<_>, _>>()?;
-    let param_names: Vec<String> = function
-        .parameters
-        .iter()
-        .map(|p| parameter_name(&p.js_name))
-        .collect();
-    let invoke_args = super::web_module_files::invoke_args(&encodes, &param_names);
-    let decode = web_codec::decode_output(krate, &function.returns, used)?;
-    let invoke_call =
-        super::web_module_files::rex_web_invoke_call(registry, &encode_string(&function.js_name), &invoke_args);
+    let args = encodes.join(", ");
+    let member = encode_string(&function.js_name);
+    let call = match (registry, function.is_async) {
+        (Some(registry), true) => {
+            format!("await {}", super::web_module_files::rex_web_invoke_async_call(registry, &member, &args))
+        }
+        (Some(registry), false) => super::web_module_files::rex_web_invoke_call(registry, &member, &args),
+        (None, is_async) => {
+            let invoke = if is_async { "await callAsync" } else { "call" };
+            let sep = if args.is_empty() { "" } else { ", " };
+            format!("{invoke}({member}{sep}{args})")
+        }
+    };
     if function.returns == TypeRef::Unit {
-        writeln!(
-            out,
-            "  {0}({1}) {{ {invoke_call}; }},",
-            function.js_name,
-            params.join(", "),
-        )
-        .unwrap();
+        writeln!(out, "{signature} {{ {call}; }},").unwrap();
     } else {
-        writeln!(
-            out,
-            "  {0}({1}) {{ const __out = {invoke_call}; return {2}; }},",
-            function.js_name,
-            params.join(", "),
-            decode,
-        )
-        .unwrap();
+        let decode = web_codec::decode_output(krate, &function.returns, used)?;
+        writeln!(out, "{signature} {{ const __out = {call}; return {decode}; }},").unwrap();
     }
     Ok(out)
 }

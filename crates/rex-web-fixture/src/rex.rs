@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::tick_listen::{rust_ticks, tick_subscription};
@@ -44,6 +45,14 @@ impl WebCounter {
 
     pub fn mount(&self, owner: i32, listener: Arc<dyn LiveMountListener>) {
         listener.changed(owner);
+    }
+
+    pub fn placement(&self) -> LiveViewOwner {
+        LiveViewOwner { owner_id: self.value }
+    }
+
+    pub async fn add_later(&self, delta: i32) -> i32 {
+        self.value + delta
     }
 
     pub fn bump(&self) -> i32 {
@@ -103,10 +112,7 @@ impl WebRust {
     }
 
     pub fn translate(point: Point, dx: i32, dy: i32) -> Point {
-        Point {
-            x: point.x.saturating_add(dx),
-            y: point.y.saturating_add(dy),
-        }
+        Point { x: point.x.saturating_add(dx), y: point.y.saturating_add(dy) }
     }
 
     pub fn axis_name(axis: Axis) -> String {
@@ -179,9 +185,77 @@ pub trait WebFixture {
     #[rex(get, set)]
     fn caption(&self) -> String;
     async fn delayed(&self, ms: i32) -> i32;
+    async fn echo_owner(&self, owner: &OwnerUsageRow) -> OwnerUsageRow;
     async fn echo_delayed(&self, text: &str) -> String;
     fn run_callback(&self, f: &rex::Closure<(i32,), i32>) -> i32;
     fn touch_buffer(&self, buffer: &rex::RexBuffer) -> i32;
     #[rex(event)]
     fn tick(count: i32);
+}
+
+#[derive(rex::Record)]
+pub struct LiveViewOwner {
+    pub owner_id: i32,
+}
+
+#[rex::record]
+pub struct OwnerUsageRow {
+    pub display_name: String,
+    pub last_seen: Option<i32>,
+    pub axis: Axis,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(rex::Union)]
+#[rex(tag = "kind")]
+pub enum UsageChange {
+    ClearAll,
+    SetOwner(OwnerUsageRow),
+    MoveBy { delta_x: i32, next_axis: Axis },
+}
+
+#[derive(rex::ErrorCodes)]
+pub enum UsageError {
+    #[rex(code = "ERR_INVALID_OWNER", message = "Invalid owner.")]
+    Invalid,
+}
+
+pub struct WorkspaceShell;
+
+#[rex::module]
+impl WorkspaceShell {
+    pub fn extension_usage() -> HashMap<String, OwnerUsageRow> {
+        HashMap::from([(
+            "sample".into(),
+            OwnerUsageRow { display_name: "Rex".into(), last_seen: None, axis: Axis::Vertical, bytes: vec![1, 2] },
+        )])
+    }
+
+    pub fn nested(
+        rows: Option<HashMap<String, Vec<Option<OwnerUsageRow>>>>,
+    ) -> Option<HashMap<String, Vec<Option<OwnerUsageRow>>>> {
+        rows
+    }
+
+    pub async fn read_counter(counter: &WebCounter) -> i32 {
+        counter.value()
+    }
+
+    pub async fn validate_owner(owner: &OwnerUsageRow) -> Result<(), UsageError> {
+        if owner.display_name.is_empty() {
+            Err(UsageError::Invalid)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub async fn apply_change(change: UsageChange) -> UsageChange {
+        change
+    }
+
+    pub async fn delayed_owner(owner: &OwnerUsageRow) -> String {
+        let echoed = WebFixture::get().echo_owner(owner).await.unwrap();
+        let value = rex::AsyncCall::ready(Ok(echoed.display_name)).await.unwrap();
+        WebFixture::get().echo_delayed(&value).await.unwrap()
+    }
 }

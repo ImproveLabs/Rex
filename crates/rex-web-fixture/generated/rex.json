@@ -161,6 +161,19 @@
         },
         {
           "async": true,
+          "fingerprint": "d06e570e55d0a1d5",
+          "javascriptName": "echoOwner",
+          "js": false,
+          "kind": "function",
+          "name": "echo_owner",
+          "platforms": [
+            "web"
+          ],
+          "rs": false,
+          "text": "async (OwnerUsageRow{display_name:string,last_seen:i32?,axis:Axis{horizontal|vertical},bytes:bytes})->OwnerUsageRow{display_name:string,last_seen:i32?,axis:Axis{horizontal|vertical},bytes:bytes}"
+        },
+        {
+          "async": true,
           "fingerprint": "a3080d65aa0dd447",
           "javascriptName": "echoDelayed",
           "js": false,
@@ -222,7 +235,7 @@
       "web": "WebFixturePlatform"
     },
     {
-      "fingerprint": "ba626c81cd487ef4",
+      "fingerprint": "a7b61e7329173fea",
       "implementation": "rust",
       "javascriptName": "WebRust",
       "js": false,
@@ -736,11 +749,171 @@
       "rs": false,
       "source": "src/rex.rs",
       "swift": null
+    },
+    {
+      "fingerprint": "5fc6e6503a2d4022",
+      "implementation": "rust",
+      "javascriptName": "WorkspaceShell",
+      "js": false,
+      "kotlin": null,
+      "members": [
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "ae5e1ce0fd5ffdb2",
+          "javascriptName": "extensionUsage",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "extension_usage",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "extensionUsage()->{string:OwnerUsageRow}",
+          "typescriptReturnType": "Record<string, OwnerUsageRow>"
+        },
+        {
+          "arity": 1,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "1f95a157dc183bd7",
+          "javascriptName": "nested",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "nested",
+          "parameters": [
+            {
+              "name": "rows",
+              "typescriptType": "Record<string, (OwnerUsageRow | null)[]> | null"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "nested(rows:{string:[OwnerUsageRow?]}?)->{string:[OwnerUsageRow?]}?",
+          "typescriptReturnType": "Record<string, (OwnerUsageRow | null)[]> | null"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "bcfd3fae23cc3dc7",
+          "javascriptName": "readCounter",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "read_counter",
+          "parameters": [
+            {
+              "name": "counter",
+              "typescriptType": "WebCounter"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async readCounter(counter:WebCounter)->i32",
+          "typescriptReturnType": "number"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [
+            {
+              "code": "ERR_INVALID_OWNER",
+              "message": "Invalid owner."
+            }
+          ],
+          "errorType": "UsageError",
+          "fingerprint": "dfec3a2fc9040754",
+          "javascriptName": "validateOwner",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "validate_owner",
+          "parameters": [
+            {
+              "name": "owner",
+              "typescriptType": "OwnerUsageRow"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async validateOwner(owner:OwnerUsageRow)->() throws UsageError",
+          "typescriptReturnType": "void"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "bee04586caabac07",
+          "javascriptName": "applyChange",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "apply_change",
+          "parameters": [
+            {
+              "name": "change",
+              "typescriptType": "UsageChange"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async applyChange(change:UsageChange)->UsageChange",
+          "typescriptReturnType": "UsageChange"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "a2d0629eae19c6f8",
+          "javascriptName": "delayedOwner",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "delayed_owner",
+          "parameters": [
+            {
+              "name": "owner",
+              "typescriptType": "OwnerUsageRow"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async delayedOwner(owner:OwnerUsageRow)->string",
+          "typescriptReturnType": "string"
+        }
+      ],
+      "name": "WorkspaceShell",
+      "platforms": [
+        "android"
+      ],
+      "rs": false,
+      "source": "src/rex.rs",
+      "swift": null
     }
   ],
   "objects": [
     {
-      "fingerprint": "e838eac5a467db32",
+      "fingerprint": "556d95f42e82645e",
       "members": [
         {
           "arity": 0,
@@ -788,6 +961,49 @@
           "rs": false,
           "text": "mount(owner:i32,listener:LiveMountListener)->()",
           "typescriptReturnType": "void"
+        },
+        {
+          "arity": 0,
+          "async": false,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "bd2d34c5723210c2",
+          "javascriptName": "placement",
+          "js": false,
+          "kind": "function",
+          "minArity": 0,
+          "name": "placement",
+          "parameters": [],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "placement()->LiveViewOwner",
+          "typescriptReturnType": "LiveViewOwner"
+        },
+        {
+          "arity": 1,
+          "async": true,
+          "errorCodes": [],
+          "errorType": null,
+          "fingerprint": "ee69b71ad450c766",
+          "javascriptName": "addLater",
+          "js": false,
+          "kind": "function",
+          "minArity": 1,
+          "name": "add_later",
+          "parameters": [
+            {
+              "name": "delta",
+              "typescriptType": "number"
+            }
+          ],
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "async addLater(delta:i32)->i32",
+          "typescriptReturnType": "number"
         },
         {
           "arity": 0,
@@ -858,6 +1074,86 @@
       "layout": "Step(Idle:tag|By:i32)",
       "name": "Step",
       "tag": "type"
+    },
+    {
+      "fields": [
+        {
+          "name": "ownerId",
+          "swiftType": "Int32"
+        }
+      ],
+      "kind": "record",
+      "layout": "LiveViewOwner{owner_id:i32}",
+      "name": "LiveViewOwner"
+    },
+    {
+      "fields": [
+        {
+          "name": "displayName",
+          "swiftType": "String"
+        },
+        {
+          "name": "lastSeen",
+          "swiftType": "Int32?"
+        },
+        {
+          "name": "axis",
+          "swiftType": "Axis"
+        },
+        {
+          "name": "bytes",
+          "swiftType": "Data"
+        }
+      ],
+      "kind": "record",
+      "layout": "OwnerUsageRow{display_name:string,last_seen:i32?,axis:Axis{horizontal|vertical},bytes:bytes}",
+      "name": "OwnerUsageRow"
+    },
+    {
+      "cases": [
+        {
+          "fields": [],
+          "value": "clearAll"
+        },
+        {
+          "fields": [
+            {
+              "name": "displayName",
+              "typescriptType": "string"
+            },
+            {
+              "name": "lastSeen",
+              "typescriptType": "number | null"
+            },
+            {
+              "name": "axis",
+              "typescriptType": "Axis"
+            },
+            {
+              "name": "bytes",
+              "typescriptType": "Uint8Array"
+            }
+          ],
+          "value": "setOwner"
+        },
+        {
+          "fields": [
+            {
+              "name": "deltaX",
+              "typescriptType": "number"
+            },
+            {
+              "name": "nextAxis",
+              "typescriptType": "Axis"
+            }
+          ],
+          "value": "moveBy"
+        }
+      ],
+      "kind": "union",
+      "layout": "UsageChange(ClearAll:tag|SetOwner:OwnerUsageRow{display_name:string,last_seen:i32?,axis:Axis{horizontal|vertical},bytes:bytes}|MoveBy:MoveBy{delta_x:i32,next_axis:Axis{horizontal|vertical}})",
+      "name": "UsageChange",
+      "tag": "kind"
     }
   ]
 }

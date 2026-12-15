@@ -80,6 +80,8 @@ pub(super) fn derive(input: TokenStream, kind: rex_decl::Derive) -> TokenStream 
         return error.to_syn().to_compile_error().into();
     }
     match derive::expand(&input, kind).and_then(|codec| {
+        let web = crate::web_derive::expand(&input, kind)?;
+        let codec = quote::quote! { #codec #web };
         #[cfg(feature = "js")]
         {
             let js = crate::js::conversions(&input, kind)?;

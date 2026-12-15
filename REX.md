@@ -1186,6 +1186,10 @@ with `ERR_REX_DISPOSED` and the type name. An in-flight method keeps its own ref
 releases the reference and may run Drop on a finalizer thread. Rex contains panics in Drop when
 unwinding is enabled.
 
+On wasm, `#[derive(rex::Record)]` (also written `#[rex::record]`), `rex::Enum` and `rex::Union`
+generate the JavaScript conversions. Rust exports accept ordinary JS objects, camel-case enum strings
+and tagged unions. Their async methods run as local futures and return promises.
+
 On web, Rust module and object methods taking `Arc<dyn Listener>` or `Box<dyn Listener>` throw
 `ERR_REX_UNSUPPORTED_PLATFORM` before dispatch. The wasm host supports module events and synchronous
 platform closures, but has no adapter for retaining and delivering Rust listener calls across threads.

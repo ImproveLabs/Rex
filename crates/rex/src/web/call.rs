@@ -54,7 +54,7 @@ impl super::JsArg for RexBuffer {
         Ok(RexBuffer::from_bytes(super::js_wire::read_bytes(value)?))
     }
 
-    fn into_js(self) -> wasm_bindgen::JsValue {
+    fn to_js_value(&self) -> wasm_bindgen::JsValue {
         super::js_wire::write_bytes(self.as_slice())
     }
 }
@@ -95,8 +95,12 @@ pub struct AsyncCall<T> {
 
 impl<T> AsyncCall<T> {
     pub fn failed(error: Error) -> Self {
+        Self::ready(Err(error))
+    }
+
+    pub fn ready(result: Result<T>) -> Self {
         AsyncCall {
-            shared: Some(Arc::new(Mutex::new(SharedState { outcome: Some(Err(error)), waker: None }))),
+            shared: Some(Arc::new(Mutex::new(SharedState { outcome: Some(result), waker: None }))),
             local: None,
         }
     }

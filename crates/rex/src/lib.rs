@@ -51,7 +51,7 @@ pub use executor::{block_on, poll_once};
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
 pub use rex_buffer;
 /// Declare a platform module on a trait or a Rust module on an inherent impl.
-pub use rex_macros::{listener, module, object, Enum, ErrorCodes, Record, Union};
+pub use rex_macros::{listener, module, object, record, Enum, ErrorCodes, Record, Union};
 
 /// Export a public Rust constant in generated bindings.
 ///

@@ -152,9 +152,9 @@ macro_rules! encode_arity_js {
         }
     };
     ($($idx:tt $ty:ident),*) => {
-        impl<$($ty: crate::web::JsArg + Clone + Send + 'static),*> EncodeArgsJs for ($($ty,)*) {
+        impl<$($ty: crate::web::JsArg + Send + 'static),*> EncodeArgsJs for ($($ty,)*) {
             fn push_js(&self, out: &js_sys::Array) -> crate::Result<()> {
-                $( out.push(&crate::web::JsArg::into_js(self.$idx.clone())); )*
+                $( out.push(&crate::web::JsArg::to_js_value(&self.$idx)); )*
                 Ok(())
             }
         }

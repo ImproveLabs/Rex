@@ -17,9 +17,37 @@ export type Step =
       delta: number;
     };
 
+export type LiveViewOwner = {
+  ownerId: number;
+};
+
+export type OwnerUsageRow = {
+  displayName: string;
+  lastSeen: number | null;
+  axis: Axis;
+  bytes: Uint8Array;
+};
+
+export type UsageChange =
+  | { kind: "clearAll" }
+  | {
+      kind: "setOwner";
+      displayName: string;
+      lastSeen: number | null;
+      axis: Axis;
+      bytes: Uint8Array;
+    }
+  | {
+      kind: "moveBy";
+      deltaX: number;
+      nextAxis: Axis;
+    };
+
 export interface WebCounter extends Disposable {
   readonly value: number;
   mount(owner: number, listener: RexInputs.LiveMountListener): void;
+  placement(): LiveViewOwner;
+  addLater(delta: number, options?: { signal?: AbortSignal }): Promise<number>;
   bump(): number;
   dispose(): void;
 }
@@ -39,5 +67,28 @@ export declare namespace RexInputs {
     | {
         type: "by";
         delta: number;
+      };
+  export type LiveViewOwner = {
+    ownerId: number;
+  };
+  export type OwnerUsageRow = {
+    displayName: string;
+    lastSeen?: number | null | undefined;
+    axis: Axis;
+    bytes: Uint8Array;
+  };
+  export type UsageChange =
+    | { kind: "clearAll" }
+    | {
+        kind: "setOwner";
+        displayName: string;
+        lastSeen?: number | null | undefined;
+        axis: Axis;
+        bytes: Uint8Array;
+      }
+    | {
+        kind: "moveBy";
+        deltaX: number;
+        nextAxis: Axis;
       };
 }

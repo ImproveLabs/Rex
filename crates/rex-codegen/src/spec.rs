@@ -573,7 +573,7 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     }
     writeln!(out, "export interface {}Spec {{", module.name).unwrap();
     for member in &members {
-        if member.is_async || matches!(member.kind, MemberKind::Event { .. }) {
+        if matches!(member.kind, MemberKind::Event { .. }) {
             continue;
         }
         out.push_str(&doc("  ", member.doc.as_deref(), &[]));
@@ -585,6 +585,7 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
                     .map(|p| format!("{}: {}", parameter_name(&p.js_name), ts_type(&p.ty, &mut used, None)))
                     .collect();
                 let result = ts_type(&member.returns, &mut used, None);
+                let result = if member.is_async { format!("Promise<{result}>") } else { result };
                 writeln!(out, "  {}({}): {};", member.js_name, parameters.join(", "), result).unwrap();
             }
             MemberKind::Property { settable } => {

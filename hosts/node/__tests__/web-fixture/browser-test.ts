@@ -1,5 +1,6 @@
 import { rexWebReady, RexWebHost } from "../../src/web/index.ts";
 import { WebFixture } from "./stubs/typescript/WebFixture.gen.web.ts";
+import { WorkspaceShell } from "./stubs/typescript/WorkspaceShell.gen.web.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";
 import { WEB_FIXTURE_VERSION } from "./stubs/typescript/constants.gen.ts";
 import { WebFixturePlatform } from "./platform.ts";
@@ -42,6 +43,10 @@ try {
   if (WebRust.translate({ x: 0, y: 0 }, 1, 1).x !== 1) fail("webrust translate");
   if (WebRust.applyStep(1, { type: "by", delta: 1 }) !== 2) fail("webrust step by");
   if (WebRust.applyStep(7, { type: "idle" }) !== 7) fail("webrust step idle");
+  const owner = WorkspaceShell.extensionUsage().sample;
+  if (!owner || !(owner.bytes instanceof Uint8Array) || await WorkspaceShell.delayedOwner(owner) !== "Rex") {
+    fail("async record");
+  }
   const counter = WebRust.makeCounter(1);
   if (counter.value !== 1 || counter.bump() !== 2) fail("object");
   if (typeof counter[Symbol.dispose] !== "function") fail("symbol dispose");

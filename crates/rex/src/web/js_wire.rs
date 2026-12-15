@@ -3,9 +3,11 @@
 #[cfg(target_arch = "wasm32")]
 use crate::{Error, Result};
 #[cfg(target_arch = "wasm32")]
-use js_sys::{Array, BigInt, Object, Uint8Array};
+pub use js_sys::{Array, Object};
+use js_sys::{BigInt, Uint8Array};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+pub use wasm_bindgen::JsValue;
 
 #[cfg(target_arch = "wasm32")]
 fn bad_arg(message: impl Into<String>) -> Error {
@@ -14,10 +16,7 @@ fn bad_arg(message: impl Into<String>) -> Error {
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_i32(value: &JsValue) -> Result<i32> {
-    value
-        .as_f64()
-        .ok_or_else(|| bad_arg("expected a number"))
-        .map(|n| n as i32)
+    value.as_f64().ok_or_else(|| bad_arg("expected a number")).map(|n| n as i32)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -118,7 +117,7 @@ pub fn read_string(value: &JsValue) -> Result<String> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_bytes(value: &JsValue) -> Result<Vec<u8>> {
-    Ok(Uint8Array::new(value).to_vec())
+    value.dyn_ref::<Uint8Array>().map(Uint8Array::to_vec).ok_or_else(|| bad_arg("expected Uint8Array"))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -137,8 +136,8 @@ pub fn read_optional<T>(value: &JsValue, read: impl FnOnce(&JsValue) -> Result<T
 
 #[cfg(target_arch = "wasm32")]
 pub fn read_list<T>(value: &JsValue, read: impl Fn(&JsValue) -> Result<T>) -> Result<Vec<T>> {
-    let array = Array::from(value);
-    let mut out = Vec::with_capacity(array.length() as usize);
+    let array = value.dyn_ref::<Array>().ok_or_else(|| bad_arg("expected an array"))?;
+    let mut out = Vec::with_capacity(array.length().min(1024) as usize);
     for index in 0..array.length() {
         out.push(read(&array.get(index))?);
     }
@@ -244,17 +243,28 @@ pub fn object_get(obj: &Object, key: &str) -> Result<JsValue> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn as_object(value: &JsValue) -> Result<Object> {
-    value
-        .dyn_ref::<Object>()
-        .cloned()
-        .ok_or_else(|| bad_arg("expected an object"))
+    if Array::is_array(value) {
+        return Err(bad_arg("expected an object"));
+    }
+    value.dyn_ref::<Object>().cloned().ok_or_else(|| bad_arg("expected an object"))
 }
 
 /// Values that cross the wasm↔JavaScript boundary as ordinary JS values.
 #[cfg(target_arch = "wasm32")]
 pub trait JsArg: Sized {
     fn from_js(value: &JsValue) -> Result<Self>;
-    fn into_js(self) -> JsValue;
+    fn to_js_value(&self) -> JsValue;
+    fn into_js(self) -> JsValue {
+        self.to_js_value()
+    }
+
+    // u8 overrides the list form so bytes stay Uint8Array at every nesting level.
+    fn from_list(value: &JsValue) -> Result<Vec<Self>> {
+        read_list(value, Self::from_js)
+    }
+    fn list_to_js(values: &[Self]) -> JsValue {
+        write_list(values, Self::to_js_value)
+    }
 }
 
 /// Borrowed or owned call arguments pushed into a `js_sys::Array` for platform invoke.
@@ -278,16 +288,16 @@ impl IntoJsArg for &str {
 }
 
 #[cfg(target_arch = "wasm32")]
-impl<T: JsArg + Clone> IntoJsArg for T {
+impl<T: JsArg> IntoJsArg for T {
     fn into_js_arg(&self) -> JsValue {
-        self.clone().into_js()
+        self.to_js_value()
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-impl<T: JsArg + Clone> IntoJsArg for &[T] {
+impl<T: JsArg> IntoJsArg for &[T] {
     fn into_js_arg(&self) -> JsValue {
-        write_list(self, |item| item.clone().into_js())
+        T::list_to_js(self)
     }
 }
 
@@ -313,13 +323,6 @@ impl<A, R> IntoJsArg for &super::Closure<A, R> {
 }
 
 #[cfg(target_arch = "wasm32")]
-impl IntoJsArg for super::RexBuffer {
-    fn into_js_arg(&self) -> JsValue {
-        write_bytes(self.as_slice())
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
 impl IntoJsArg for &super::RexBuffer {
     fn into_js_arg(&self) -> JsValue {
         write_bytes(self.as_slice())
@@ -338,8 +341,8 @@ macro_rules! js_scalar {
             fn from_js(value: &JsValue) -> Result<Self> {
                 $read(value)
             }
-            fn into_js(self) -> JsValue {
-                $write(self)
+            fn to_js_value(&self) -> JsValue {
+                $write(*self)
             }
         }
     };
@@ -354,7 +357,20 @@ js_scalar!(i32, read_i32, write_i32);
 #[cfg(target_arch = "wasm32")]
 js_scalar!(i64, read_i64, write_i64);
 #[cfg(target_arch = "wasm32")]
-js_scalar!(u8, read_u8, write_u8);
+impl JsArg for u8 {
+    fn from_js(value: &JsValue) -> Result<Self> {
+        read_u8(value)
+    }
+    fn to_js_value(&self) -> JsValue {
+        write_u8(*self)
+    }
+    fn from_list(value: &JsValue) -> Result<Vec<Self>> {
+        read_bytes(value)
+    }
+    fn list_to_js(values: &[Self]) -> JsValue {
+        write_bytes(values)
+    }
+}
 #[cfg(target_arch = "wasm32")]
 js_scalar!(u16, read_u16, write_u16);
 #[cfg(target_arch = "wasm32")]
@@ -373,8 +389,8 @@ impl JsArg for String {
     fn from_js(value: &JsValue) -> Result<Self> {
         read_string(value)
     }
-    fn into_js(self) -> JsValue {
-        write_string(&self)
+    fn to_js_value(&self) -> JsValue {
+        write_string(self)
     }
 }
 
@@ -383,8 +399,8 @@ impl JsArg for crate::Date {
     fn from_js(value: &JsValue) -> Result<Self> {
         read_date(value)
     }
-    fn into_js(self) -> JsValue {
-        write_date(self)
+    fn to_js_value(&self) -> JsValue {
+        write_date(*self)
     }
 }
 
@@ -397,28 +413,78 @@ impl JsArg for () {
             Err(bad_arg("expected void"))
         }
     }
-    fn into_js(self) -> JsValue {
+    fn to_js_value(&self) -> JsValue {
         write_unit()
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-impl<T: JsArg + Clone> JsArg for Option<T> {
+impl<T: JsArg> JsArg for Option<T> {
     fn from_js(value: &JsValue) -> Result<Self> {
         read_optional(value, T::from_js)
     }
-    fn into_js(self) -> JsValue {
-        write_optional(&self, |inner| inner.clone().into_js())
+    fn to_js_value(&self) -> JsValue {
+        write_optional(self, T::to_js_value)
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-impl<T: JsArg + Clone> JsArg for Vec<T> {
+impl<T: JsArg> JsArg for Vec<T> {
     fn from_js(value: &JsValue) -> Result<Self> {
-        read_list(value, T::from_js)
+        T::from_list(value)
     }
-    fn into_js(self) -> JsValue {
-        write_list(&self, |item| item.clone().into_js())
+    fn to_js_value(&self) -> JsValue {
+        T::list_to_js(self)
     }
 }
 
+impl JsArg for crate::Url {
+    fn from_js(value: &JsValue) -> Result<Self> {
+        read_string(value).map(crate::Url)
+    }
+    fn to_js_value(&self) -> JsValue {
+        write_string(&self.0)
+    }
+}
+
+impl JsArg for crate::ActivityId {
+    fn from_js(value: &JsValue) -> Result<Self> {
+        read_i32(value).map(crate::ActivityId)
+    }
+    fn to_js_value(&self) -> JsValue {
+        write_i32(self.0)
+    }
+}
+
+pub fn field<T: JsArg>(object: &Object, name: &str) -> Result<T> {
+    T::from_js(&object_get(object, name)?).map_err(|mut error| {
+        error.message = format!("{name}: {}", error.message);
+        error
+    })
+}
+
+pub fn set(object: &Object, key: &str, value: JsValue) {
+    js_sys::Reflect::set(object, &JsValue::from_str(key), &value).expect("fresh Rex object");
+}
+
+impl<T: JsArg> JsArg for std::collections::HashMap<String, T> {
+    fn from_js(value: &JsValue) -> Result<Self> {
+        let object = as_object(value)?;
+        let mut out = Self::new();
+        for key in Object::keys(&object).iter() {
+            let key = read_string(&key)?;
+            let item = field(&object, &key)?;
+            out.insert(key, item);
+        }
+        Ok(out)
+    }
+
+    fn to_js_value(&self) -> JsValue {
+        // Define own properties even for a dictionary key named __proto__.
+        let entries = Array::new();
+        for (key, value) in self {
+            entries.push(&Array::of2(&write_string(key), &value.to_js_value()));
+        }
+        Object::from_entries(&entries).expect("Rex dictionary entries").into()
+    }
+}

@@ -77,6 +77,13 @@ pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String,
             };
             Ok(format!("rexWebRetainClosure((...args) => {{ {body} }})"))
         }
+        TypeRef::Named(name) if krate.is_object(name) => Ok(format!("encode{name}({var})")),
+        TypeRef::Optional(inner) if contains_object(krate, inner) => {
+            Ok(format!("({var} == null ? null : {})", encode_type(krate, inner, var)?))
+        }
+        TypeRef::List(inner) if contains_object(krate, inner) => {
+            Ok(format!("{var}.map((item) => {})", encode_type(krate, inner, "item")?))
+        }
         TypeRef::Unit => Ok(String::new()),
         _ => Ok(var.to_string()),
     }

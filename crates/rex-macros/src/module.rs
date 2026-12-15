@@ -432,11 +432,22 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
 fn web_js_arguments(member: &Member) -> TokenStream {
     let pushes = member.parameters.iter().map(|p| {
         let name = ident(&p.name);
-        quote! { arr.push(&::rex::web::js_wire::into_js_arg(&#name)); }
+        // Method lookup dereferences borrowed records without requiring JsArg for &T.
+        if matches!(p.ty, TypeRef::Optional(_)) {
+            quote! {
+                arr.push(&match &#name {
+                    Some(value) => value.into_js_arg(),
+                    None => ::rex::web::js_wire::JsValue::NULL,
+                });
+            }
+        } else {
+            quote! { arr.push(&#name.into_js_arg()); }
+        }
     });
     quote! {
         {
-            let arr = ::js_sys::Array::new();
+            use ::rex::web::js_wire::IntoJsArg as _;
+            let arr = ::rex::web::js_wire::Array::new();
             #(#pushes)*
             arr.into()
         }
@@ -488,7 +499,7 @@ fn web_getter(member: &Member) -> TokenStream {
 fn web_setter(member: &Member) -> TokenStream {
     let field = field(member, "set");
     quote! {
-        let arr = ::js_sys::Array::new();
+        let arr = ::rex::web::js_wire::Array::new();
         arr.push(&::rex::web::js_wire::into_js_arg(&value));
         return self.inner.#field.invoke_js(arr.into()).map(|_| ());
     }

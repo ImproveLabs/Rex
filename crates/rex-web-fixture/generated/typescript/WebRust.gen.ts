@@ -29,8 +29,8 @@ export type WebRustModule = {
 };
 
 const native = (globalThis as { expo?: { modules?: Record<string, Record<string, unknown> & { __rexExpect?: (members: Record<string, string[]>) => void }> } }).expo?.modules?.["WebRust"];
-if (native?.__rexFingerprint !== "ba626c81cd487ef4") native?.__rexExpect?.({"WebCounter":["value","mount","bump"]});
-export const WebRust = (native?.__rexFingerprint === "ba626c81cd487ef4"
+if (native?.__rexFingerprint !== "a7b61e7329173fea") native?.__rexExpect?.({"WebCounter":["value","mount","placement","addLater","bump"]});
+export const WebRust = (native?.__rexFingerprint === "a7b61e7329173fea"
   ? native
   : Object.fromEntries(["combine", "echoU8", "echoU16", "echoU32", "echoU64", "echoI16", "echoI64", "echoF32", "echoF64", "echoDate", "echoString", "greet", "translate", "axisName", "applyStep", "makeCounter", "emitFixtureTick", "beginRustTickListen", "drainRustTicks", "endRustTickListen", "passClosureToPlatform"].map((member) => {
     const entry = native && Object.prototype.hasOwnProperty.call(native, member) ? native[member] : undefined;

@@ -79,6 +79,10 @@ pub fn derived(attrs: &[syn::Attribute]) -> Option<Derive> {
 
 pub(crate) fn derive_in(meta: &syn::Meta) -> Option<Derive> {
     use syn::parse::Parser;
+    let path = &meta.path().segments;
+    if meta.path().is_ident("record") || path.len() == 2 && path[0].ident == "rex" && path[1].ident == "record" {
+        return Some(Derive::Record);
+    }
     let syn::Meta::List(list) = meta else { return None };
     if !list.path.is_ident("derive") {
         return None;

@@ -72,8 +72,8 @@ pub(crate) async fn web_invoke_async_with_closures(
     closure_args: &[u8],
 ) -> Result<JsValue> {
     #[cfg(feature = "js")]
-    if crate::web::buffer_module::find_buffer_module(module).is_some() {
-        return crate::web::buffer_module::invoke_buffer_module_js(module, member, args);
+    if let Some(descriptor) = super::buffer_module::find_buffer_module(module) {
+        return descriptor.invoke_js_async(member, args).await;
     }
     let arr = Array::from(&args);
     let _guards = super::closures::PlatformClosureGuards::retain_from_args(&arr, closure_args)?;

@@ -69,7 +69,9 @@ pub fn descriptor(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
        #deps
        dependencies.finish(#fingerprint)
      }
-     ::rex::js::Module::new(#name,fingerprint,&[#(#members),*])
+     // wasm uses the name and fingerprint, but dispatches via REX_WEB. Its futures
+     // may hold JS values across await and must not go through the Send executor.
+     ::rex::js::Module::new(#name,fingerprint,&[ #(#[cfg(not(target_arch = "wasm32"))] #members),* ])
     }};
     let web = super::web_buffer::web_buffer(item, decl, object);
     if !object {

@@ -9,8 +9,4 @@ publish = false
 [dependencies]
 rex = { path = "../rex", features = ["js"] }
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-js-sys = "0.3"
-wasm-bindgen = "=0.2.130"
-
 [workspace]

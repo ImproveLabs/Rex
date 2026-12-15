@@ -14,6 +14,7 @@ mod fields;
 mod js;
 mod location;
 mod module;
+mod web_derive;
 mod written_out;
 
 use proc_macro::TokenStream;
@@ -30,8 +31,16 @@ pub fn module(args: TokenStream, item: TokenStream) -> TokenStream {
 
 /// A record: a struct with named fields, crossing as Expo's record.
 #[proc_macro_derive(Record, attributes(rex))]
-pub fn record(input: TokenStream) -> TokenStream {
+pub fn derive_record(input: TokenStream) -> TokenStream {
     entry::derive(input, rex_decl::Derive::Record)
+}
+
+/// Shorthand for `#[derive(rex::Record)]`.
+#[proc_macro_attribute]
+pub fn record(args: TokenStream, item: TokenStream) -> TokenStream {
+    syn::parse_macro_input!(args as syn::parse::Nothing);
+    let item = proc_macro2::TokenStream::from(item);
+    quote::quote!(#[derive(::rex::Record)] #item).into()
 }
 
 /// An enum of unit variants, crossing by the variant's name in camel case.

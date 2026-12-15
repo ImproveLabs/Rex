@@ -6,6 +6,7 @@ import {
 } from "../../src/web/index.ts";
 import { RexWebHost } from "../../src/web/host.ts";
 import { WebFixture } from "./stubs/typescript/WebFixture.gen.web.ts";
+import { WorkspaceShell } from "./stubs/typescript/WorkspaceShell.gen.web.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";
 import { WEB_FIXTURE_VERSION } from "./stubs/typescript/constants.gen.ts";
 import { WebFixturePlatform } from "./platform.ts";
@@ -75,7 +76,36 @@ describe("rex web wasm", () => {
     const counter = WebRust.makeCounter(3);
     expect(counter.value).toBe(3);
     expect(() => counter.mount(1, () => {})).toThrow("listener is not supported on web");
+    expect(counter.placement()).toEqual({ ownerId: 3 });
+    expect(await counter.addLater(4)).toBe(7);
+    expect(await WorkspaceShell.readCounter(counter)).toBe(3);
     expect(counter.bump()).toBe(4);
     counter.dispose();
+  });
+
+  test("declared types round-trip through sync and async Rust exports", async () => {
+    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    const row = { displayName: "Rex", axis: "vertical", bytes: new Uint8Array([1, 2]) } as const;
+    const output = { ...row, lastSeen: null };
+    expect(WorkspaceShell.extensionUsage()).toEqual({ sample: output });
+    expect(WorkspaceShell.nested()).toBeNull();
+    expect(WorkspaceShell.nested({ rows: [row, null], ["__proto__"]: [] })).toEqual({
+      rows: [output, null], ["__proto__"]: [],
+    });
+    expect(await WorkspaceShell.applyChange({ kind: "clearAll" })).toEqual({ kind: "clearAll" });
+    expect(await WorkspaceShell.applyChange({ kind: "setOwner", ...row })).toEqual({ kind: "setOwner", ...output });
+    const change = { kind: "moveBy", deltaX: 7, nextAxis: "horizontal" } as const;
+    expect(await WorkspaceShell.applyChange(change)).toEqual(change);
+    await expect(WorkspaceShell.validateOwner(row)).resolves.toBeUndefined();
+    await expect(WorkspaceShell.validateOwner({ ...row, displayName: "" })).rejects.toMatchObject({
+      code: "ERR_INVALID_OWNER",
+    });
+    expect(await WorkspaceShell.delayedOwner(row)).toBe("Rex");
+    await expect(WorkspaceShell.applyChange({ kind: "invalid" } as never)).rejects.toMatchObject({
+      code: "ERR_REX_ARGUMENT",
+    });
+    await expect(WorkspaceShell.delayedOwner({ ...row, axis: "invalid" as never })).rejects.toMatchObject({
+      code: "ERR_REX_ARGUMENT",
+    });
   });
 });

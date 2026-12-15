@@ -42,6 +42,9 @@ export const WebFixturePlatform: Record<
       caption = value as string;
       return undefined;
     },
+    async echoOwner(owner: unknown) {
+      return owner;
+    },
     echoDelayed(text: unknown) {
       return new Promise((resolve) => {
         setTimeout(() => resolve(text), 8);

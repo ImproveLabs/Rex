@@ -1,0 +1,10 @@
+{
+  "name": "rex-services-runner",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The services fixture's modules, linked into a program that owns its link crate, to run start() outside JavaScript",
+  "rex": {
+    "autolinking": { "localModules": "../modules" },
+    "link": { "owner": "crate", "dir": ".rex/link" }
+  }
+}

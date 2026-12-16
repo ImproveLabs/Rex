@@ -91,7 +91,9 @@ impl Mocked {
 }
 
 impl Mocked {
-    /// Takes the mock lock, then runs `install`, whose undo the guard runs when it drops.
+    /// Takes the mock lock, then runs `install`, whose undo the guard runs when it drops. Unused in a device build,
+    /// which has no service fakes.
+    #[allow(dead_code)]
     pub(crate) fn with(install: impl FnOnce() -> Undo) -> Mocked {
         let lock = MockLockHold::take();
         let undo = vec![activities().scope(), install()];

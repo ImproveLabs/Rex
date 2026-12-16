@@ -1,0 +1,11 @@
+[package]
+name = "rex-fixture-scene"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rex = { path = "../../../../../../../crates/rex", features = ["js"] }
+
+[package.metadata.rex]
+typescript-dir = "../src/generated"

@@ -1,0 +1,10 @@
+{
+  "name": "rex-services-fixture-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Two crates that need each other: scene declares the Greeting service and frame, which depends on scene, provides it",
+  "rex": {
+    "link": { "library": "rex_services" }
+  }
+}

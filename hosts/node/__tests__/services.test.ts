@@ -1,0 +1,70 @@
+// Services end to end (SERVICES.md 3 and 4): in services-fixture, the scene declares the `Greeting` service and calls
+// it, and frame, which depends on the scene, provides it. Each backend this machine runs builds the app's link crate
+// and calls `Scene.hello`, which greets through frame's provider; the start hooks run after the services are
+// installed, the scene's before frame's. Android and iOS builds, and the run on an Android device, are in
+// services-fixture/devices.ts.
+//   bun test __tests__/services.test.ts
+import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildNode, buildWeb, linkCrate, resolveModules, writeLinkCrate } from "../src/autolinking/index.ts";
+import * as rexWeb from "../src/web/index.ts";
+
+const app = join(import.meta.dirname, "services-fixture");
+const runner = join(app, "runner");
+const GREETING = "Hello from frame, Rex!";
+
+// biome-ignore lint: the generated declarations type the module; here, loosely.
+type Any = any;
+
+test("Bun: JavaScript calls the scene, which greets through frame's service", async () => {
+  const library = buildNode(resolveModules(app), { profile: "debug", out: join(app, ".rex", "node") });
+  const { loadRexRustLibrary } = await import("../src/index.ts");
+  const scene: Any = loadRexRustLibrary(library).module("Scene");
+  expect(scene.hello("Rex")).toBe(GREETING);
+  // The add-on has no host (platform modules are mocks there), so the host hook is skipped.
+  expect(scene.started()).toEqual(["scene", "frame"]);
+
+  const node = spawnSync(
+    "node",
+    [
+      "--input-type=module",
+      "-e",
+      `const { loadRexRustLibrary } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, "../src/index.ts")).href)});
+       const scene = loadRexRustLibrary(${JSON.stringify(library)}).module("Scene");
+       console.log(JSON.stringify([scene.hello("Rex"), scene.started()]));`,
+    ],
+    { encoding: "utf8" },
+  );
+  expect(node.status, node.stderr).toBe(0);
+  expect(JSON.parse(node.stdout)).toEqual([GREETING, ["scene", "frame"]]);
+}, 300_000);
+
+test("web: the wasm library installs frame's provider before the scene is called", async () => {
+  const built = buildWeb(resolveModules(app), { profile: "debug", out: join(app, ".rex", "web") });
+  const globals = globalThis as { RexWebHost?: unknown };
+  const previousHost = globals.RexWebHost;
+  try {
+    await rexWeb.rexWebReady({ glueUrl: pathToFileURL(built.js).href, wasmUrl: pathToFileURL(built.wasm).href });
+    const { Scene }: Any = await import("./services-fixture/modules/scene/src/generated/Scene.gen.web.ts");
+    expect(Scene.hello("Rex")).toBe(GREETING);
+    // The web's registry is the page's own: the host hook runs.
+    expect(Scene.started()).toEqual(["scene", "scene with a host", "frame"]);
+  } finally {
+    if (previousHost === undefined) delete globals.RexWebHost;
+    else globals.RexWebHost = previousHost;
+  }
+}, 300_000);
+
+test("Apple backend: a program that owns its link crate runs start() on this Mac", () => {
+  if (process.platform !== "darwin") return;
+  writeLinkCrate(linkCrate(resolveModules(runner)), runner);
+  const run = spawnSync("cargo", ["run", "-q"], { cwd: join(runner, "crate"), encoding: "utf8" });
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stdout.trim().split("\n")).toEqual([
+    "start: true",
+    `hello: ${GREETING}`,
+    "started: scene, scene with a host, frame",
+  ]);
+}, 300_000);

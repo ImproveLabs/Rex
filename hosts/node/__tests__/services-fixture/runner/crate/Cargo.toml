@@ -1,0 +1,16 @@
+[package]
+name = "rex-services-runner"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The link crate, written by `rex autolinking link` (app-owned: an rlib named rex_autolink).
+rex-autolink = { path = "../.rex/link" }
+rex-fixture-scene = { path = "../../modules/scene/crate" }
+
+# The link crate takes `rex` from the `rex` registry (.cargo/config.toml), which this checkout supplies.
+[patch.rex]
+rex = { path = "../../../../../../crates/rex" }
+
+[workspace]

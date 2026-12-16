@@ -1,6 +1,18 @@
 package dev.improve.rex
 
+import io.github.expo.modules.v2.JavaScriptThrowable
 import kotlin.reflect.KClass
+
+/**
+ * Thrown when reading an installed closure property (`#[rex(installed)]`) before Rust has installed it.
+ * Carries code `ERR_REX_NOT_INSTALLED` and names both [module] and [member].
+ */
+class RexNotInstalledException(
+  val module: String,
+  val member: String,
+) : JavaScriptThrowable("'$module.$member' is not installed: Rust has not installed its closures yet") {
+  override val code: String = "ERR_REX_NOT_INSTALLED"
+}
 
 /**
  * The class that implements a module declared in Rust (REX.md): `@RexModule class CounterModule : CounterSpec()`.

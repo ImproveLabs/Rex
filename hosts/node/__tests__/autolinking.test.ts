@@ -24,7 +24,7 @@ import {
   verify,
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
-import { appOwnedBuildRoot } from "../src/autolinking/rust-build.ts";
+import { appOwnedBuildRoot, strayDeploymentTargets } from "../src/autolinking/rust-build.ts";
 import { findEnclosingWorkspace } from "../src/autolinking/workspace.ts";
 
 const FIXTURE_APP = resolve(import.meta.dirname, "autolinking/app");
@@ -450,6 +450,24 @@ describe("rust-build helpers", () => {
       "/tmp/out",
     );
     expect(build).toEqual({ sdk: "iphonesimulator", archs: ["arm64", "x86_64"], profile: "release", out: "/tmp/out" });
+  });
+
+  test("an Apple build clears every other platform's deployment target, which clang refuses to mix", () => {
+    const xcode = {
+      IPHONEOS_DEPLOYMENT_TARGET: "18.0",
+      MACOSX_DEPLOYMENT_TARGET: "27.2",
+      TVOS_DEPLOYMENT_TARGET: "27.2",
+      XROS_DEPLOYMENT_TARGET: "27.2",
+      ANDROID_DEPLOYMENT_TARGET: "21.0",
+      PLATFORM_NAME: "iphoneos",
+    };
+    expect(strayDeploymentTargets("iphoneos", xcode).sort()).toEqual([
+      "ANDROID_DEPLOYMENT_TARGET",
+      "MACOSX_DEPLOYMENT_TARGET",
+      "TVOS_DEPLOYMENT_TARGET",
+      "XROS_DEPLOYMENT_TARGET",
+    ]);
+    expect(strayDeploymentTargets("macosx", xcode)).not.toContain("MACOSX_DEPLOYMENT_TARGET");
   });
 });
 

@@ -297,6 +297,23 @@ function ensureAppOwnedWorkspace(resolution: Resolution, link: LinkCrate): strin
 /** The environment Xcode leaves that breaks Cargo: host build scripts would link against the device SDK. */
 const XCODE_ENV = ["SDKROOT", "LIBRARY_PATH", "LD_RUNPATH_SEARCH_PATHS"];
 
+/** Each Apple platform's deployment target variable, which clang reads from the environment. */
+const DEPLOYMENT_TARGETS: Record<string, string> = {
+  iphoneos: "IPHONEOS_DEPLOYMENT_TARGET",
+  iphonesimulator: "IPHONEOS_DEPLOYMENT_TARGET",
+  macosx: "MACOSX_DEPLOYMENT_TARGET",
+  xros: "XROS_DEPLOYMENT_TARGET",
+  xrsimulator: "XROS_DEPLOYMENT_TARGET",
+};
+
+/** Xcode exports every platform's deployment target (`MACOSX_DEPLOYMENT_TARGET`, `TVOS_...`, ...) to a build
+ * phase, and clang refuses to run with more than one set ("conflicting deployment targets"), so a C build
+ * script such as ring's fails. Only the built platform's own variable is kept. */
+export function strayDeploymentTargets(sdk: string, env: NodeJS.ProcessEnv): string[] {
+  const own = DEPLOYMENT_TARGETS[sdk];
+  return Object.keys(env).filter((key) => key.endsWith("_DEPLOYMENT_TARGET") && key !== own);
+}
+
 export function buildApple(resolution: Resolution, build: AppleBuild, only?: string): string {
   const link = linkCrate(resolution, { only });
   writeLinkCrate(link, resolution.projectRoot);
@@ -316,8 +333,9 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
     if (!triple) throw new Error(`no Rust target for ${arch} on ${build.sdk}`);
     return triple;
   });
-  const saved = Object.fromEntries(XCODE_ENV.map((k) => [k, process.env[k]]));
-  for (const key of XCODE_ENV) delete process.env[key];
+  const cleared = [...XCODE_ENV, ...strayDeploymentTargets(build.sdk, process.env)];
+  const saved = Object.fromEntries(cleared.map((k) => [k, process.env[k]]));
+  for (const key of cleared) delete process.env[key];
   try {
     const targetDir = join(resolution.projectRoot, ".rex", "target");
     const libs = triples.map((triple) =>

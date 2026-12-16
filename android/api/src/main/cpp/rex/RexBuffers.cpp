@@ -43,6 +43,9 @@ namespace rex::android::buffers {
       auto* error = static_cast<rex_error*>(std::malloc(sizeof(rex_error)));
       error->code = copyString(code);
       error->message = copyString(message);
+      // Rust's Error::take copies fields_len bytes from fields: unset, they are whatever malloc left there.
+      error->fields = nullptr;
+      error->fields_len = 0;
       *out = error;
     }
 

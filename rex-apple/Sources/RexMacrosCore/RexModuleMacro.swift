@@ -218,7 +218,7 @@ private func vtableSymbol(for declaration: some DeclSyntaxProtocol, in context: 
   let className = classDecl.name.trimmedDescription
   return [
     """
-    @_cdecl("rex_apple_\(raw: className)_vtable")
+    @c(rex_apple_\(raw: className)_vtable)
     nonisolated public func _rexVTable_\(raw: className)() -> UnsafeRawPointer {
       return \(raw: className)._rexVTable.pointer
     }

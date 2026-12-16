@@ -23,7 +23,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
-    # -internalize-at-link: swiftc marks public symbols (the @_cdecl vtables too) [no dead strip];
+    # -internalize-at-link: swiftc marks public symbols (the @c vtables too) [no dead strip];
     # with it, dead stripping keeps the vtables that Rust references and drops the others.
     'OTHER_SWIFT_FLAGS' => '$(inherited) -Xfrontend -internalize-at-link -load-plugin-executable "${PODS_TARGET_SRCROOT}/bin/RexMacros#RexMacros" -Xcc -fmodule-map-file="${PODS_TARGET_SRCROOT}/RexCoreC/module.modulemap"',
   }

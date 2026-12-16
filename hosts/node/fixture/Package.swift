@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.3
 
 // The test libraries of the Node host. Each is a @RexModule library that depends on RexNodeAPI, so it is also a
 // Node-API add-on that Bun and Node load directly:

@@ -88,19 +88,19 @@ private func string(_ storage: JSStorage) -> String {
   }
 }
 
-@_cdecl("rex_check_expo_start")
+@c(rex_check_expo_start)
 public func rex_check_expo_start() -> UnsafeMutableRawPointer {
   Unmanaged.passRetained(ExpoHost()).toOpaque()
 }
 
 /// Destroys the app context, as a reload does: Expo drops its modules (the adapters) and the runtime.
-@_cdecl("rex_check_expo_stop")
+@c(rex_check_expo_stop)
 public func rex_check_expo_stop(_ host: UnsafeMutableRawPointer) {
   Unmanaged<ExpoHost>.fromOpaque(host).release()
 }
 
 /// Calls `module.function(argument)` from JavaScript; the result as JavaScript would print it.
-@_cdecl("rex_check_expo_call")
+@c(rex_check_expo_call)
 public func rex_check_expo_call(
   _ host: UnsafeMutableRawPointer,
   _ function: UnsafePointer<CChar>,
@@ -110,7 +110,7 @@ public func rex_check_expo_call(
 }
 
 /// Calls `module.function(argument)` from JavaScript, on the named module.
-@_cdecl("rex_check_expo_call_module")
+@c(rex_check_expo_call_module)
 public func rex_check_expo_call_module(
   _ host: UnsafeMutableRawPointer,
   _ module: UnsafePointer<CChar>?,
@@ -127,13 +127,13 @@ public func rex_check_expo_call_module(
 }
 
 /// A JavaScript listener added (`true`) or removed, as Expo's `EventListeners` reports it to the module.
-@_cdecl("rex_check_expo_listen")
+@c(rex_check_expo_listen)
 public func rex_check_expo_listen(_ host: UnsafeMutableRawPointer, _ event: UnsafePointer<CChar>, _ listening: Bool) {
   Unmanaged<ExpoHost>.fromOpaque(host).takeUnretainedValue().listen("Clipboard", String(cString: event), listening)
 }
 
 /// A JavaScript listener of the named module added or removed.
-@_cdecl("rex_check_expo_listen_module")
+@c(rex_check_expo_listen_module)
 public func rex_check_expo_listen_module(
   _ host: UnsafeMutableRawPointer,
   _ module: UnsafePointer<CChar>,
@@ -145,7 +145,7 @@ public func rex_check_expo_listen_module(
 
 /// Whether the module that this app context registered under the name is the instance that the Rex registry owns
 /// (for a `Module` subclass), and the app context it holds now is this host's.
-@_cdecl("rex_check_expo_counter_is_shared")
+@c(rex_check_expo_counter_is_shared)
 public func rex_check_expo_counter_is_shared(_ host: UnsafeMutableRawPointer) -> Bool {
   let host = Unmanaged<ExpoHost>.fromOpaque(host).takeUnretainedValue()
   guard let registered = host.modules["Counter"] as? Counter, let owned = RexRegistry.shared.existingInstance(of: Counter.self) else {
@@ -155,30 +155,30 @@ public func rex_check_expo_counter_is_shared(_ host: UnsafeMutableRawPointer) ->
 }
 
 /// How many `Counter` instances the Rex registry has created in this process.
-@_cdecl("rex_check_expo_counter_creations")
+@c(rex_check_expo_counter_creations)
 public func rex_check_expo_counter_creations() -> Int {
   RexRegistry.shared.creationCount(of: Counter.self)
 }
 
 /// The events that reached this host's JavaScript, one per line.
-@_cdecl("rex_check_expo_events")
+@c(rex_check_expo_events)
 public func rex_check_expo_events(_ host: UnsafeMutableRawPointer) -> UnsafeMutablePointer<CChar> {
   strdup(Unmanaged<ExpoHost>.fromOpaque(host).takeUnretainedValue().appContext.emittedEvents.joined(separator: "\n"))
 }
 
 /// How many `Clipboard` instances the Rex registry has created in this process.
-@_cdecl("rex_check_expo_creations")
+@c(rex_check_expo_creations)
 public func rex_check_expo_creations() -> Int {
   RexRegistry.shared.creationCount(of: Clipboard.self)
 }
 
-@_cdecl("rex_check_free")
+@c(rex_check_free)
 public func rex_check_free(_ pointer: UnsafeMutablePointer<CChar>) {
   free(pointer)
 }
 
 /// The JavaScript names of the modules that this host's app context registered.
-@_cdecl("rex_check_expo_modules")
+@c(rex_check_expo_modules)
 public func rex_check_expo_modules(_ host: UnsafeMutableRawPointer) -> UnsafeMutablePointer<CChar> {
   strdup(Unmanaged<ExpoHost>.fromOpaque(host).takeUnretainedValue().modules.keys.sorted().joined(separator: ","))
 }

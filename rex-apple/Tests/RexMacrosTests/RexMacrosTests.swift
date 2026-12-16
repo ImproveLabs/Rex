@@ -162,7 +162,7 @@ struct RexModuleTests {
   func `@RexModule registers the class and exports its vtable`() {
     let rex = expand(clipboardClass, specs: rexOnlySpecs)
     #expect(rex.diagnostics.isEmpty, dump(rex))
-    #expect(rex.source.contains("@_cdecl(\"rex_apple_Clipboard_vtable\")"), dump(rex))
+    #expect(rex.source.contains("@c(rex_apple_Clipboard_vtable)"), dump(rex))
     #expect(rex.source.contains("return Clipboard._rexVTable.pointer"), dump(rex))
     #expect(rex.source.contains("nonisolated public let _rexEvents = RexEventDispatcher(module: Clipboard._rexName)"), dump(rex))
     #expect(rex.source.contains("nonisolated public static func _rexCreate() -> any RexModule"), dump(rex))

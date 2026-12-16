@@ -30,7 +30,7 @@ func rexNodeDefinition(of spec: RexSpec) -> DeclSyntax {
   let eventsList = events.isEmpty ? "[]" : "[\(events.joined(separator: ", "))]"
   return """
     #if REX_NODE
-    @_cdecl("rex_node_\(raw: className)_definition")
+    @c(rex_node_\(raw: className)_definition)
     nonisolated public func _rexNode_\(raw: model.spec)() -> UnsafeRawPointer {
       RexNodeDefinition.of(\(raw: className).self) { module in
         RexNodeDefinition(

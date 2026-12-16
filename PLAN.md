@@ -91,7 +91,7 @@ compile-time prefix.
 
 ### Release builds and `-internalize-at-link`
 
-Swift marks public symbols, including the `@_cdecl` vtables, as not dead-strippable. Without `-Xfrontend
+Swift marks public symbols, including the `@c` vtables, as not dead-strippable. Without `-Xfrontend
 -internalize-at-link`, every module's thunks stay in a release binary. Today each consumer adds the flag by hand
 (`OTHER_SWIFT_FLAGS`). To do: set it from the RexCore podspec and document it for SwiftPM, or emit the vtables so
 they need no flag.

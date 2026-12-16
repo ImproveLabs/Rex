@@ -450,17 +450,17 @@ public struct RexMainThreadError: CodedError, Sendable {
   }
 }
 
-@_cdecl("rex_apple_task_cancel")
+@c(rex_apple_task_cancel)
 public func rex_apple_task_cancel(_ handle: UnsafeMutableRawPointer) {
   Unmanaged<RexTaskHandle>.fromOpaque(handle).takeUnretainedValue().task.cancel()
 }
 
-@_cdecl("rex_apple_task_release")
+@c(rex_apple_task_release)
 public func rex_apple_task_release(_ handle: UnsafeMutableRawPointer) {
   Unmanaged<RexTaskHandle>.fromOpaque(handle).release()
 }
 
-@_cdecl("rex_apple_buf_free")
+@c(rex_apple_buf_free)
 public func rex_apple_buf_free(_ pointer: UnsafeMutablePointer<UInt8>?) {
   free(pointer)
 }
@@ -663,7 +663,7 @@ public final class RexEventDispatcher: @unchecked Sendable {
 
 // MARK: - C entry points shared by every module
 
-@_cdecl("rex_apple_event_subscribe")
+@c(rex_apple_event_subscribe)
 public func rex_apple_event_subscribe(
   _ instance: UnsafeRawPointer,
   _ name: UnsafePointer<UInt8>,
@@ -677,7 +677,7 @@ public func rex_apple_event_subscribe(
   return module._rexEvents.subscribe(event: event, context: context, callback: callback, drop: drop)
 }
 
-@_cdecl("rex_apple_event_unsubscribe")
+@c(rex_apple_event_unsubscribe)
 public func rex_apple_event_unsubscribe(_ instance: UnsafeRawPointer, _ token: UInt64) {
   let module = Unmanaged<AnyObject>.fromOpaque(instance).takeUnretainedValue() as! any RexModule
   module._rexEvents.unsubscribe(token: token)

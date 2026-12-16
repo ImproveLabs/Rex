@@ -46,7 +46,7 @@ struct RexNodeMacrosTests {
     #expect(new.diagnostics.isEmpty, "\(new.diagnostics)")
     let expected = #"""
       #if REX_NODE
-      @_cdecl("rex_node_GeometryModule_definition")
+      @c(rex_node_GeometryModule_definition)
       nonisolated public func _rexNode_GeometrySpec() -> UnsafeRawPointer {
         RexNodeDefinition.of(GeometryModule.self) { module in
           RexNodeDefinition(

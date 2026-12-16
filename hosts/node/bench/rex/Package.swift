@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.3
 
 // The benchmark library as a Rex module with the Node half (RexNodeAPI). The same dylib also loads through
 // rex-node's table host. Same Swift bodies as ../nodeswift.

@@ -869,7 +869,7 @@ private func register(_ env: OpaquePointer, _ exports: OpaquePointer) throws(Rex
   return exports
 }
 
-@_cdecl("napi_register_module_v1")
+@c(napi_register_module_v1)
 public func napi_register_module_v1(_ env: OpaquePointer?, _ exports: OpaquePointer?) -> OpaquePointer? {
   guard let env, let exports else { return nil }
   return try? register(env, exports)

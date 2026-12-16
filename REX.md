@@ -593,7 +593,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
     .gitattributes              * linguist-generated=true
     rex.json                    the module manifest (section 6.7)
     kotlin/<package path>/      <Module>Spec.kt, Types.kt, Callbacks.kt, <Crate>Modules.kt, buffer views
-    swift/                      <Module>Spec.swift, Types.swift, <Crate>Modules.swift, buffer views
+    swift/                      <Module>Spec.swift, <Crate>Types.swift, <Crate>Modules.swift, buffer views
     typescript/                 <Module>.gen.ts, <Module>.gen.web.ts, types.gen.ts (named by `typescript-file`)
     web/                        <Module>Spec.ts (the web platform half)
 ```
@@ -626,7 +626,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   the Kotlin modules whose members reach it (through records and unions too); one that modules of several packages
   reach goes in the package `kotlin-package` names in `[package.metadata.rex]` (an error naming it and the packages
   when that key is unset). A Spec imports
-  only what it uses from other packages. Swift has one module per target, so its `Types.swift` is not split.
+  only what it uses from other packages. Swift has one module per target, so its `<Crate>Types.swift` is not split; the crate is in the name because Xcode refuses two sources with one file name in a target.
 - Generated files are committed so that a checkout builds with no Rust toolchain on the Kotlin or Swift side, and so
   that a change to a declaration shows its effect on every language in review.
 

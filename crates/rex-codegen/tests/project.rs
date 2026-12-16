@@ -192,22 +192,22 @@ fn swift_keywords_in_fields_only_need_backticks_in_swift() {
     };
     let manifest = door(&dir, "", &record("    pub open: bool,\n    pub some: bool,\n    pub any: bool,\n"));
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
-    assert!(files["swift/Types.swift"].contains("var open: Bool"), "{}", files["swift/Types.swift"]);
+    assert!(swift_types(&files).unwrap().contains("var open: Bool"), "{}", swift_types(&files).unwrap());
     let source = record("    pub extension: bool,\n    pub r#as: i32,\n");
     let manifest = door(&dir, "", &source);
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
-    assert!(files["swift/Types.swift"].contains("var `extension`: Bool"));
-    assert!(files["swift/Types.swift"].contains("var `as`: Int32"));
+    assert!(swift_types(&files).unwrap().contains("var `extension`: Bool"));
+    assert!(swift_types(&files).unwrap().contains("var `as`: Int32"));
     let source = source.replace("swift = \"Door\"", "kotlin = \"a.DoorModule\"");
     let manifest = door(&dir, "", &source);
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
     assert!(files["kotlin/a/Types.kt"].contains("val extension: Boolean"));
     assert!(files["kotlin/a/Types.kt"].contains("val `as`: Int"));
-    assert!(!files.contains_key("swift/Types.swift"));
+    assert!(swift_types(&files).is_none());
     let manifest =
         door(&dir, "swift-dir = \"SwiftTypes\"", "#[derive(rex::Record)] pub struct Latch { extension: bool }");
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
-    assert!(files["swift/Types.swift"].contains("var `extension`: Bool"));
+    assert!(swift_types(&files).unwrap().contains("var `extension`: Bool"));
     assert!(!files.keys().any(|path| path.starts_with("kotlin/")));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -700,7 +700,7 @@ fn platform_types_follow_transitive_member_usage() {
         kotlin.contains("class Activity(") && kotlin.contains("class Activities(") && kotlin.contains("class Shared(")
     );
     assert!(!kotlin.contains("Snapshot"));
-    let swift = &files["swift/Types.swift"];
+    let swift = swift_types(&files).unwrap();
     assert!(swift.contains("struct Snapshot") && swift.contains("struct Shared"));
     assert!(!swift.contains("Activity"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -886,4 +886,9 @@ fn typescript_file_names_follow_the_template_the_workspace_or_crate_sets() {
         assert!(error.contains(expected), "{error}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// The crate's generated Swift types file, `swift/<Crate>Types.swift` (REX.md 6.6).
+fn swift_types<'a>(files: impl IntoIterator<Item = (&'a String, &'a String)>) -> Option<&'a String> {
+    files.into_iter().find(|(path, _)| path.starts_with("swift/") && path.ends_with("Types.swift")).map(|(_, text)| text)
 }

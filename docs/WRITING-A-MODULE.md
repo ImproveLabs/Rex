@@ -42,7 +42,7 @@ pub trait Clipboard {
 ```
 
 `rex-codegen generate --manifest-path <crate>/Cargo.toml` writes, into the Swift target named by the crate's
-`[package.metadata.rex] swift-dir`, one `<Module>Spec.swift` per module and one `Types.swift` for the records and
+`[package.metadata.rex] swift-dir`, one `<Module>Spec.swift` per module and one `<Crate>Types.swift` for the records and
 enums. Those files are checked in; `rex-codegen check` fails when one is stale. A crate has one `swift-dir`, so
 modules that live in different Swift targets are declared in different crates.
 
@@ -779,7 +779,7 @@ cargo run -p rex-codegen --bin rex-codegen -- check --manifest-path <crate>/Carg
 cargo run -p rex-codegen --bin rex-codegen -- explain <code>                             # e.g. REX0401
 ```
 
-- `generate` writes `generated/` (Specs, `Types.kt`/`Types.swift`, `Callbacks.kt`, the registration lists
+- `generate` writes `generated/` (Specs, `Types.kt`/`<Crate>Types.swift`, `Callbacks.kt`, the registration lists
   `<Crate>Modules.kt`/`.swift`, TypeScript and `rex.json`) and removes generated files that no declaration writes any
   more when the generated header names the current crate. Crates can share an output directory. If they
   need the same file, Rex reports `REX0404` with both crates before writing. `check` writes nothing and fails naming each stale file and the declarations that changed it, so CI catches a
@@ -1030,7 +1030,7 @@ fn titles() {
 ## 14. Calling from Bun or Node
 
 On macOS a Swift module library can also be a Node-API add-on. Build the module's target with the `REX_NODE`
-compilation condition and a dependency on the `RexNodeAPI` product. The generated Specs and `Types.swift` import it
+compilation condition and a dependency on the `RexNodeAPI` product. The generated Specs and `<Crate>Types.swift` import it
 under `REX_NODE` already; a file of your own that needs it imports it the same way:
 
 ```swift

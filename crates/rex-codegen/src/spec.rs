@@ -647,6 +647,12 @@ pub fn modules_object(krate: &str) -> String {
     format!("{}Modules", pascal(krate))
 }
 
+/// The name of a crate's generated Swift types file, `<Crate>Types` (REX.md 6.6). Xcode refuses two sources with one
+/// file name in a target, so an app that links two crates' Swift needs the crate in the name.
+pub fn swift_types_file(krate: &str) -> String {
+    format!("{}Types", pascal(krate))
+}
+
 /// `<Crate>Modules.kt` of one package (REX.md 6.6): the implementing classes of the crate's modules whose Spec is in
 /// `package`, in declaration order, for `RexAndroidContext.start(application, modules)`. Each class is checked against
 /// its Spec where it is listed, so a class that does not exist or does not extend its Spec fails to compile here.

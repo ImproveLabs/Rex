@@ -246,7 +246,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             );
         }
         if !apple.is_empty() {
-            out.insert("swift/Types.swift".to_string(), own_header(types.swift(apple)?));
+            out.insert(format!("swift/{}.swift", spec::swift_types_file(&project.name)), own_header(types.swift(apple)?));
         }
     }
     write_native_errors(project, &krate, &types, &header, &mut out)?;

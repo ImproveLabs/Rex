@@ -20,6 +20,7 @@ public macro RexSpec(
   fingerprints: [String: String],
   events: [String] = [],
   observed: [String] = [],
+  installed: [String] = [],
   rs: [String] = [],
   js: [String] = [],
   rsModule: Bool = false,
@@ -39,6 +40,7 @@ public macro RexSpec(
   named(_decorateModule),
   named(_assertTypesConformance),
   named(_rexEvents),
+  named(_rexInstalled),
   named(_rexAttach),
   named(_RexExpoModule),
   named(_rexCreate),
@@ -102,6 +104,7 @@ public macro RexSpec(
   fingerprints: [String: String],
   events: [String] = [],
   observed: [String] = [],
+  installed: [String] = [],
   rs: [String] = [],
   js: [String] = [],
   rsModule: Bool = false,
@@ -109,7 +112,7 @@ public macro RexSpec(
 ) = #externalMacro(module: "RexMacros", type: "RexSpecMacro")
 
 /// The class that implements a Spec: `@RexModule public final class X: XSpec`, registered with Rex.
-@attached(member, names: named(init), named(_rexEvents), named(_rexCreate))
+@attached(member, names: named(init), named(_rexEvents), named(_rexInstalled), named(_rexCreate))
 @attached(extension, conformances: Sendable)
 @attached(peer, names: prefixed(_rexVTable_))
 public macro RexModule() = #externalMacro(module: "RexMacros", type: "RexModuleMacro")

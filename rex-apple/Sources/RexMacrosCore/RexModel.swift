@@ -11,6 +11,7 @@ public struct RexModuleModel: Sendable {
   public var name: String
   public var members: [RexMemberModel]
   public var events: [RexEventModel]
+  public var installed: [RexInstalledModel] = []
   /// The Spec protocol (`<Module>Spec`).
   public var spec: String
   /// `rsModule: true`: JavaScript never sees the module.
@@ -112,6 +113,15 @@ public struct RexEventModel: Sendable {
   public var rs: Bool = false
   /// Named in `js`: Rust doesn't hear it.
   public var js: Bool = false
+}
+
+public struct RexInstalledModel: Sendable {
+  public var name: String
+  public var installer: String
+  public var propertyType: String
+  public var isSingle: Bool
+  public var index: Int
+  public var parameters: [RexParameterModel]
 }
 
 public struct RexRecordModel: Sendable {
@@ -221,8 +231,28 @@ public struct RexModelReader {
     var members: [RexMemberModel] = []
     var events: [RexEventModel] = []
     let hooks = Set(arguments.observed.flatMap { [$0 + "Observed", $0 + "Unobserved"] })
+    let installedNames = Set(arguments.installed)
+    let installedOrNull = Set(arguments.installed.map { $0 + "OrNull" })
+    var installedTypes: [String: String] = [:]
+    var installersByName: [String: [RexParameterModel]] = [:]
+    let installerToName = Dictionary(uniqueKeysWithValues: arguments.installed.map { ("install" + upperFirst($0), $0) })
     for item in protocolDecl.memberBlock.members {
       let decl = item.decl
+      if let varDecl = decl.as(VariableDeclSyntax.self),
+        let binding = varDecl.bindings.first,
+        let identifier = binding.pattern.as(IdentifierPatternSyntax.self)
+      {
+        let propName = identifier.identifier.text
+        if installedNames.contains(propName) {
+          if let type = binding.typeAnnotation?.type {
+            installedTypes[propName] = type.trimmedDescription
+          }
+          continue
+        }
+        if installedOrNull.contains(propName) {
+          continue
+        }
+      }
       if let funcDecl = decl.as(FunctionDeclSyntax.self), arguments.events.contains(funcDecl.name.text) {
         let name = funcDecl.name.text
         let parameters = funcDecl.signature.parameterClause.parameters
@@ -252,16 +282,31 @@ public struct RexModelReader {
       for var member in readMember(decl) {
         member.index = members.count
         member.fingerprint = fingerprint(arguments, member.vtableName, at: memberNameToken(decl) ?? TokenSyntax.identifier(member.name))
-        member.rs = arguments.rs.contains(member.name)
+        member.rs = arguments.rs.contains(member.name) || installerToName[member.name] != nil
         member.js = arguments.js.contains(member.name)
+        if let installedName = installerToName[member.name] {
+          installersByName[installedName] = member.parameters
+        }
         members.append(member)
       }
+    }
+    let installed: [RexInstalledModel] = arguments.installed.enumerated().compactMap { index, name in
+      guard let propertyType = installedTypes[name], let parameters = installersByName[name] else { return nil }
+      return RexInstalledModel(
+        name: name,
+        installer: "install" + upperFirst(name),
+        propertyType: propertyType,
+        isSingle: parameters.count == 1,
+        index: index,
+        parameters: parameters
+      )
     }
     return RexModuleModel(
       className: arguments.implementation,
       name: arguments.name,
       members: members,
       events: events,
+      installed: installed,
       spec: protocolDecl.name.text,
       rsModule: arguments.rsModule,
       jsModule: arguments.jsModule
@@ -757,6 +802,7 @@ public struct RexSpecArguments: Sendable {
   public var fingerprints: [String: String]
   public var events: [String]
   public var observed: [String]
+  public var installed: [String]
   public var rs: [String]
   public var js: [String]
   public var rsModule: Bool
@@ -770,6 +816,7 @@ public struct RexSpecArguments: Sendable {
     var fingerprints: [String: String]?
     var events: [String] = []
     var observed: [String] = []
+    var installed: [String] = []
     var rs: [String] = []
     var js: [String] = []
     var rsModule = false
@@ -797,6 +844,7 @@ public struct RexSpecArguments: Sendable {
         }
       case "events": events = stringArray(expression) ?? []
       case "observed": observed = stringArray(expression) ?? []
+      case "installed": installed = stringArray(expression) ?? []
       case "rs": rs = stringArray(expression) ?? []
       case "js": js = stringArray(expression) ?? []
       case "rsModule": rsModule = expression.trimmedDescription == "true"
@@ -810,11 +858,17 @@ public struct RexSpecArguments: Sendable {
     self.fingerprints = fingerprints
     self.events = events
     self.observed = observed
+    self.installed = installed
     self.rs = rs
     self.js = js
     self.rsModule = rsModule
     self.jsModule = jsModule
   }
+}
+
+private func upperFirst(_ text: String) -> String {
+  guard let first = text.first else { return text }
+  return first.uppercased() + text.dropFirst()
 }
 
 func stringLiteralValue(_ expression: ExprSyntax) -> String? {

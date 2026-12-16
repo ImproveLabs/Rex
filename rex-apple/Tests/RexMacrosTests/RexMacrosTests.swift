@@ -142,6 +142,61 @@ struct RexSpecTests {
   }
 
   @Test
+  func `Installed closures synthesize accessors and installer on the Spec extension, staying out of JavaScript`() {
+    let spec = """
+      @RexSpec(
+        name: "Frame",
+        implementation: FrameModule.self,
+        fingerprints: ["ping": "00000000000000c0", "installProfiles": "00000000000000c1", "installDecider": "00000000000000c2"],
+        events: [],
+        observed: [],
+        rs: ["installProfiles", "installDecider"],
+        installed: ["profiles", "decider"]
+      )
+      nonisolated public protocol FrameSpec: RexModuleSpec {
+        func ping() throws -> Int
+        var profiles: FrameProfiles { get throws }
+        var profilesOrNull: FrameProfiles? { get }
+        func installProfiles(create: @escaping @Sendable (String) throws -> Bool, release: @escaping @Sendable (Int64) throws -> Void) throws
+        var decider: @Sendable (Int32) throws -> Int32 { get throws }
+        var deciderOrNull: (@Sendable (Int32) throws -> Int32)? { get }
+        func installDecider(run: @escaping @Sendable (Int32) throws -> Int32) throws
+      }
+      """
+    let rex = expand(spec, specs: rexExpoSpecs)
+    #expect(rex.diagnostics.isEmpty, dump(rex))
+    // Vtable has the installer functions and none of the accessors.
+    #expect(rex.source.contains(#".function("installProfiles", 0x00000000000000c1"#), dump(rex))
+    #expect(rex.source.contains(#".function("installDecider", 0x00000000000000c2"#), dump(rex))
+    #expect(!rex.source.contains(#".getter("profiles""#), dump(rex))
+    #expect(!rex.source.contains(#".getter("profilesOrNull""#), dump(rex))
+    #expect(!rex.source.contains(#".getter("decider""#), dump(rex))
+    // Extension synthesizes both multi-closure holder and single-closure accessors.
+    #expect(rex.source.contains(#"try _rexInstalled.require(0, member: "profiles", as: (FrameProfiles).self)"#), dump(rex))
+    #expect(rex.source.contains("_rexInstalled.get(0, as: (FrameProfiles).self)"), dump(rex))
+    #expect(rex.source.contains("_rexInstalled.set(0, FrameProfiles(create: create, release: release))"), dump(rex))
+    #expect(rex.source.contains(#"try _rexInstalled.require(1, member: "decider", as: (@Sendable (Int32) throws -> Int32).self)"#), dump(rex))
+    #expect(rex.source.contains("_rexInstalled.set(1, run)"), dump(rex))
+    // JavaScript and Node halves include `ping` and omit installed closures completely.
+    let decorateStart = rex.source.range(of: "func _rexDecorateSpec")
+    #expect(decorateStart != nil, dump(rex))
+    if let decorateStart {
+      let decorateTail = String(rex.source[decorateStart.lowerBound...])
+      let decorateEnd = decorateTail.range(of: "\n  }")?.upperBound ?? decorateTail.endIndex
+      let javaScriptHalf = String(decorateTail[..<decorateEnd])
+      #expect(javaScriptHalf.contains(#""ping""#), dump(rex))
+      #expect(!javaScriptHalf.contains("installProfiles"), dump(rex))
+      #expect(!javaScriptHalf.contains("profiles"), dump(rex))
+    }
+    let node = expand(spec, specs: rexNodeSpecs)
+    #expect(node.diagnostics.isEmpty, dump(node))
+    let nodeHalf = node.source.components(separatedBy: "#if REX_NODE").dropFirst().first?.components(separatedBy: "#endif").first ?? ""
+    #expect(nodeHalf.contains(#".function("ping""#), dump(node))
+    #expect(!nodeHalf.contains("installProfiles"), dump(node))
+    #expect(!nodeHalf.contains("installDecider"), dump(node))
+  }
+
+  @Test
   func `A Spec with no implementation argument is refused`() {
     let rex = expand(
       """

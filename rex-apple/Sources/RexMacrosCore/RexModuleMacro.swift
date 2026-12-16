@@ -264,6 +264,7 @@ func rexClassMembers(of classDecl: ClassDeclSyntax, forExpo: Bool, in context: s
   let subclassesModule = inheritedModuleType(of: classDecl) != nil
   var emitted: [DeclSyntax] = []
   emitted.append("nonisolated public let _rexEvents = RexEventDispatcher(module: \(raw: className)._rexName)")
+  emitted.append("nonisolated public let _rexInstalled = RexInstalledClosures(module: \(raw: className)._rexName)")
   if subclassesModule {
     // A subclass of `Module` keeps `BaseModule`'s `init(appContext:)`, `appContext` and `_eventDispatcher`. Rex creates
     // it with `init(_detached:)`, which it inherits unless it declares a designated initializer of its own.

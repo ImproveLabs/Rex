@@ -107,6 +107,37 @@ private func specExtension(_ spec: RexSpec, type: some TypeSyntaxProtocol, javaS
       let body = argument.map { "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)), \($0))" }
         ?? "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)))"
       members.append("nonisolated public func \(name)\(function.signature.parameterClause.trimmedDescription) {\n\(body)\n}")
+    } else if let entry = model.installed.first(where: { $0.installer == name }) {
+      let valueExpr: String
+      if entry.isSingle {
+        valueExpr = entry.parameters[0].name
+      } else {
+        let fields = entry.parameters.map { "\($0.name): \($0.name)" }.joined(separator: ", ")
+        valueExpr = "\(entry.propertyType)(\(fields))"
+      }
+      members.append(
+        """
+        nonisolated public var \(entry.name): \(entry.propertyType) {
+          get throws {
+            try _rexInstalled.require(\(entry.index), member: \(stringLiteral(entry.name)), as: (\(entry.propertyType)).self)
+          }
+        }
+        """
+      )
+      members.append(
+        """
+        nonisolated public var \(entry.name)OrNull: (\(entry.propertyType))? {
+          _rexInstalled.get(\(entry.index), as: (\(entry.propertyType)).self)
+        }
+        """
+      )
+      members.append(
+        """
+        nonisolated public func \(entry.installer)\(function.signature.parameterClause.trimmedDescription) {
+          _rexInstalled.set(\(entry.index), \(valueExpr))
+        }
+        """
+      )
     }
   }
   let observed = model.events.filter(\.observed)

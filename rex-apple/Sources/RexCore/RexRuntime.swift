@@ -27,6 +27,8 @@ public protocol RexModule: _RexModuleBase, Sendable {
   static func _rexCreate() -> any RexModule
   /// The events of the module, which `@Event` sends through and both hosts listen to.
   var _rexEvents: RexEventDispatcher { get }
+  /// The closures Rust installs into the module's Spec (`#[rex(installed)]`).
+  var _rexInstalled: RexInstalledClosures { get }
 
   /// Called once, when the registry has created the instance. A subclass of Expo's `Module` doesn't get it from Rex:
   /// its `didCreate()` is Expo's hook, which Expo calls when an app context registers the module.
@@ -447,6 +449,49 @@ public struct RexMainThreadError: CodedError, Sendable {
   public var code: String { "ERR_REX_NOT_MAIN_THREAD" }
   public var description: String {
     "'\(member)' is @MainActor and synchronous, so it runs only when called from the main thread; await its async form instead"
+  }
+}
+
+/// Thrown when reading an installed closure property (`#[rex(installed)]`) before Rust has installed it.
+public struct RexNotInstalledError: CodedError, Sendable {
+  public let module: String
+  public let member: String
+  public var code: String { "ERR_REX_NOT_INSTALLED" }
+  public var description: String {
+    "'\(module).\(member)' is not installed: Rust has not installed its closures yet"
+  }
+}
+
+/// Stores closures Rust installs into a module's Spec (`#[rex(installed)]`).
+public final class RexInstalledClosures: Sendable {
+  public let module: String
+  private let slots = Mutex<[(any Sendable)?]>([])
+
+  public init(module: String) {
+    self.module = module
+  }
+
+  public func set<T: Sendable>(_ index: Int, _ value: T) {
+    slots.withLock { slots in
+      if slots.count <= index {
+        slots.append(contentsOf: repeatElement(nil, count: index - slots.count + 1))
+      }
+      slots[index] = value
+    }
+  }
+
+  public func get<T: Sendable>(_ index: Int, as type: T.Type = T.self) -> T? {
+    slots.withLock { slots in
+      guard index < slots.count else { return nil }
+      return slots[index] as? T
+    }
+  }
+
+  public func require<T: Sendable>(_ index: Int, member: String, as type: T.Type = T.self) throws -> T {
+    if let value: T = get(index, as: type) {
+      return value
+    }
+    throw RexNotInstalledError(module: module, member: member)
   }
 }
 

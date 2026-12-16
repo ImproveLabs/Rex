@@ -106,25 +106,30 @@ not detect that automatically).
 ### Extra native libraries on Android
 
 A module may ship additional `cdylib` crates alongside its main Rust crate (for example a layer loaded with
-`dlopen` at runtime). List them under `android.libraries` in `rex-module.config.json`; the Gradle plugin builds
+`dlopen` at runtime). List them under `rex.android.libraries` in `expo-module.config.json`; the Gradle plugin builds
 each for every app ABI and packages them into `jniLibs`. This is Android-only in Rex 0.3 (`REX0503`).
 
 ## Module authors and CLI
 
 Run `rex new my-module`, install its dependencies and run `rex generate` there. Edit `crates/src/rex.rs`,
 implement the generated Specs, and commit the outputs. The scaffold also generates them on `prepack`.
-A package opts in with `rex-module.config.json` next to `package.json`. Omit unused parts.
+A package opts in with a `"rex"` key in the `expo-module.config.json` next to its `package.json`. Expo
+autolinking reads its own keys and ignores `"rex"`; Rex reads only `"rex"` and checks it strictly. A package that
+is only a Rex module has a file with `"rex"` alone, which Expo autolinking links on no platform. Omit unused parts.
 An optional `start` names a public, zero-argument Rust function called once after registration.
 
 ```json
 {
-  "crate": "rust",
-  "start": "start",
-  "android": {
-    "project": "android",
-    "libraries": [{ "crate": "crates/extra-layer" }]
-  },
-  "apple": { "podspec": "ios/Greeter.podspec" }
+  "platforms": ["apple", "android"],
+  "rex": {
+    "crate": "rust",
+    "start": "start",
+    "android": {
+      "project": "android",
+      "libraries": [{ "crate": "crates/extra-layer" }]
+    },
+    "apple": { "podspec": "ios/Greeter.podspec" }
+  }
 }
 ```
 
@@ -142,7 +147,7 @@ An optional `start` names a public, zero-argument Rust function called once afte
 
 `rex generate --all` and `rex check --all` cover the crate of each local module, each `link.crates` entry, and every
 member of the Cargo workspace at or above the app root that depends on `rex` (other than as a dev-dependency): a
-type-only crate, a crate nested inside another, or one in a module directory with no `rex-module.config.json`. One
+type-only crate, a crate nested inside another, or one in a module directory with no `"rex"` key in its `expo-module.config.json`. One
 `cargo metadata --no-deps` finds the workspace crates. A crate reached more than one way is done once. A workspace
 crate with no library, or with nothing declared in it, is passed over quietly and gets no `generated/` folder; a
 crate the app names is always generated. `rex autolinking verify` checks the same workspace crates.

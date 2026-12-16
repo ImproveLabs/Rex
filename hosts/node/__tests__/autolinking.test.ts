@@ -48,6 +48,11 @@ function writeJson(path: string, value: unknown) {
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 }
 
+/** A module's config: the "rex" key of its expo-module.config.json, beside Expo's own keys. */
+function writeModuleConfig(dir: string, rex: unknown, expo: Record<string, unknown> = {}) {
+  writeJson(join(dir, "expo-module.config.json"), { ...expo, rex });
+}
+
 function writeFile(path: string, content: string) {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, content);
@@ -57,11 +62,13 @@ describe("config", () => {
   test("validates module and app configs strictly", () => {
     const dir = makeTemp();
     expect(readModuleConfig(dir)).toBeUndefined();
+    writeJson(join(dir, "expo-module.config.json"), { platforms: ["android"] });
+    expect(readModuleConfig(dir)).toBeUndefined();
 
-    writeJson(join(dir, "rex-module.config.json"), { crate: "rust", start: "boot::init", android: { project: "android" } });
+    writeModuleConfig(dir, { crate: "rust", start: "boot::init", android: { project: "android" } }, { platforms: ["android"], android: { modules: [] } });
     expect(readModuleConfig(dir)).toEqual({ crate: "rust", start: "boot::init", android: { project: "android" } });
 
-    writeJson(join(dir, "rex-module.config.json"), { crate: "rust", typo: true });
+    writeModuleConfig(dir, { crate: "rust", typo: true });
     expect(() => readModuleConfig(dir)).toThrow(ConfigError);
 
     writeJson(join(dir, "package.json"), { name: "app", rex: { link: { library: "my_app", autoStart: false } } });
@@ -118,11 +125,11 @@ describe("resolve", () => {
       name: "top", dependencies: { child: "*" }, optionalDependencies: { optional: "*" },
       peerDependencies: { peer: "*" }, peerDependenciesMeta: { peer: { optional: true } },
     });
-    writeJson(join(app, "modules/top/rex-module.config.json"), {});
+    writeModuleConfig(join(app, "modules/top"), {});
     for (const name of ["child", "optional", "peer"]) {
       const dir = join(app, "modules/top/node_modules", name);
       writeJson(join(dir, "package.json"), { name, dependencies: { top: "*" } });
-      writeJson(join(dir, "rex-module.config.json"), {});
+      writeModuleConfig(dir, {});
     }
     expect(resolveModules(app).modules.map((m) => m.name)).toEqual(["top", "child", "optional"]);
   });
@@ -157,11 +164,11 @@ describe("resolve", () => {
 
     // Store copy for @scope/shallow-mod (with android) and nested duplicate.
     writeJson(join(realStore, "shallow/package.json"), { name: "@scope/mod-a", version: "1.2.0" });
-    writeJson(join(realStore, "shallow/rex-module.config.json"), { android: { project: "android" } });
+    writeModuleConfig(join(realStore, "shallow"), { android: { project: "android" } });
     writeFile(join(realStore, "shallow/android/build.gradle"), "");
 
     writeJson(join(realStore, "nested/package.json"), { name: "@scope/mod-a", version: "1.0.0" });
-    writeJson(join(realStore, "nested/rex-module.config.json"), { android: { project: "android" } });
+    writeModuleConfig(join(realStore, "nested"), { android: { project: "android" } });
     writeFile(join(realStore, "nested/android/build.gradle"), "");
 
     writeJson(join(app, "node_modules/helper/package.json"), {
@@ -170,7 +177,7 @@ describe("resolve", () => {
       dependencies: { "@scope/mod-a": "*" },
     });
     writeJson(join(app, "node_modules/excluded-mod/package.json"), { name: "excluded-mod", version: "1.0.0" });
-    writeJson(join(app, "node_modules/excluded-mod/rex-module.config.json"), {});
+    writeModuleConfig(join(app, "node_modules/excluded-mod"), {});
 
     mkdirSync(join(app, "node_modules/@scope"), { recursive: true });
     symlinkSync(join(realStore, "shallow"), join(app, "node_modules/@scope/mod-a"));
@@ -179,9 +186,9 @@ describe("resolve", () => {
 
     // Local module overrides npm module of the same name.
     writeJson(join(app, "node_modules/overridden/package.json"), { name: "overridden", version: "0.9.0" });
-    writeJson(join(app, "node_modules/overridden/rex-module.config.json"), {});
+    writeModuleConfig(join(app, "node_modules/overridden"), {});
     writeJson(join(app, "modules/overridden/package.json"), { name: "overridden", version: "2.0.0" });
-    writeJson(join(app, "modules/overridden/rex-module.config.json"), {});
+    writeModuleConfig(join(app, "modules/overridden"), {});
 
     writeJson(join(app, "package.json"), {
       name: "test-app",
@@ -215,7 +222,7 @@ describe("link", () => {
     writeJson(join(app, "package.json"), { name: "app" });
     for (const name of ["first", "second"]) {
       const root = join(app, "modules", name);
-      writeJson(join(root, "rex-module.config.json"), { crate: `crates/${name}`, start: "boot" });
+      writeModuleConfig(root, { crate: `crates/${name}`, start: "boot" });
       const dep = name === "first" ? "second" : "rex-buffer";
       writeFile(join(root, `crates/${name}/Cargo.toml`), `[package]\nname="${name}"\n[dependencies]\n${dep}={version="*",registry="rex"}\n`);
     }
@@ -240,7 +247,7 @@ describe("link", () => {
     );
     writeFile(join(app, "crates/app-core/.cargo/config.toml"), "");
     writeJson(join(app, "modules/m1/package.json"), { name: "mod-one", version: "0.1.0" });
-    writeJson(join(app, "modules/m1/rex-module.config.json"), { crate: "crates/mod-one", start: "boot" });
+    writeModuleConfig(join(app, "modules/m1"), { crate: "crates/mod-one", start: "boot" });
     writeFile(
       join(app, "modules/m1/crates/mod-one/Cargo.toml"),
       `[package]\nname = "mod-one"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`,
@@ -324,7 +331,7 @@ describe("verify", () => {
       version: "1.0.0",
       peerDependencies: { "@improvelabs/rex": "^99.0.0" },
     });
-    writeJson(join(app, "node_modules/bad-mod/rex-module.config.json"), {
+    writeModuleConfig(join(app, "node_modules/bad-mod"), {
       crate: "crates/bad-mod",
       android: { project: "android" },
       apple: { podspec: "ios/Missing.podspec" },
@@ -350,7 +357,7 @@ describe("new", () => {
     expect(files.length).toBeGreaterThan(5);
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(`"name": "@acme/hello"`);
     expect(readFileSync(join(dir, "crates/hello/Cargo.toml"), "utf8")).toContain(`registry = "rex"`);
-    expect(readFileSync(join(dir, "rex-module.config.json"), "utf8")).toContain(`"crate": "crates/hello"`);
+    expect(JSON.parse(readFileSync(join(dir, "expo-module.config.json"), "utf8")).rex.crate).toBe("crates/hello");
     expect(readFileSync(join(dir, "android/build.gradle"), "utf8")).toContain(`namespace "com.acme.hello"`);
     expect(readFileSync(join(dir, "ios/Hello.swift"), "utf8")).toContain(`public final class Hello: HelloSpec`);
     expect(existsSync(join(dir, ".cargo/config.toml"))).toBe(true);
@@ -475,7 +482,7 @@ describe("CLI", () => {
     const outDir = join(makeTemp(), "cli-mod");
     const created = spawnSync("bun", [REX_CLI, "new", outDir, "--name", "cli-mod"], { encoding: "utf8" });
     expect(created.status, created.stderr).toBe(0);
-    expect(existsSync(join(outDir, "rex-module.config.json"))).toBe(true);
+    expect(JSON.parse(readFileSync(join(outDir, "expo-module.config.json"), "utf8")).rex.crate).toBe("crates/cli-mod");
   });
 });
 
@@ -515,7 +522,7 @@ directory = ".cargo"
     );
     writeFile(join(app, ".cargo/config.toml"), REGISTRY);
     writeJson(join(app, "modules/alpha/package.json"), { name: "alpha", version: "0.1.0" });
-    writeJson(join(app, "modules/alpha/rex-module.config.json"), { crate: "crates/alpha" });
+    writeModuleConfig(join(app, "modules/alpha"), { crate: "crates/alpha" });
     writeFile(join(app, alpha, "Cargo.toml"), crate("alpha"));
     writeFile(join(app, alpha, "src/lib.rs"), record("Alpha", "    pub count: i64,\n"));
     writeFile(join(app, alpha, "nested/shapes/Cargo.toml"), crate("shapes"));

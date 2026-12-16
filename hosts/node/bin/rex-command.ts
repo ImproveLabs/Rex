@@ -59,7 +59,7 @@ function resolveCodegenManifests(cwd: string, crateArg: string | undefined, all:
   if (existsSync(direct)) return named(direct);
   const modConfig = readModuleConfig(cwd);
   if (modConfig?.crate) return named(join(cwd, modConfig.crate, "Cargo.toml"));
-  throw new Error("pass a crate path or --all (no Cargo.toml or rex-module.config.json in current directory)");
+  throw new Error("pass a crate path or --all (no Cargo.toml, or expo-module.config.json with a \"rex\" crate, in current directory)");
 }
 
 function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean; package?: string; project?: string }) {

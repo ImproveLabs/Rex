@@ -1,17 +1,18 @@
-// The two config files autolinking reads: a module's `rex-module.config.json` and the app's `"rex"` key in its
-// package.json (docs/AUTOLINKING.md).
+// The two configs autolinking reads, each a `"rex"` key in a file the package already has: a module's in its
+// `expo-module.config.json`, beside Expo's own keys, and the app's in its package.json (docs/AUTOLINKING.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-export const MODULE_CONFIG_FILE = "rex-module.config.json";
+/** The file holding a module's config, under {@link MODULE_CONFIG_KEY}. Expo ignores keys it does not know. */
+export const MODULE_CONFIG_FILE = "expo-module.config.json";
+export const MODULE_CONFIG_KEY = "rex";
 
 const androidLibrarySchema = z.strictObject({
   crate: z.string().min(1),
 });
 
 export const moduleConfigSchema = z.strictObject({
-  $schema: z.string().optional(),
   crate: z.string().min(1).optional(),
   start: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$/).optional(),
   android: z
@@ -62,11 +63,16 @@ export function readJson(path: string): unknown {
   }
 }
 
-/** The module config at a package root, or `undefined` when the package is not a Rex module. */
+/**
+ * The module config at a package root: the `"rex"` key of its `expo-module.config.json`, or `undefined` when
+ * there is no such key and the package is not a Rex module.
+ */
 export function readModuleConfig(packageRoot: string): ModuleConfig | undefined {
   const path = join(packageRoot, MODULE_CONFIG_FILE);
   if (!existsSync(path)) return undefined;
-  return parse(moduleConfigSchema, readJson(path), path);
+  const file = readJson(path);
+  if (typeof file !== "object" || file === null || !(MODULE_CONFIG_KEY in file)) return undefined;
+  return parse(moduleConfigSchema, (file as Record<string, unknown>)[MODULE_CONFIG_KEY], `${path} "${MODULE_CONFIG_KEY}"`);
 }
 
 export function readAppConfig(projectRoot: string): AppConfig {

@@ -16,7 +16,6 @@
     "android/src",
     "android/generated",
     "ios",
-    "rex-module.config.json",
     "expo-module.config.json"
   ],
   "scripts": {

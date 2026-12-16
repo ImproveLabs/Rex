@@ -1,0 +1,5 @@
+{
+  "rex": {
+    "crate": "crates/rex-fixture-clock"
+  }
+}

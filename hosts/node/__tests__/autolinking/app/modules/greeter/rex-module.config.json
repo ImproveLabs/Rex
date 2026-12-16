@@ -1,9 +1,0 @@
-{
-  "crate": "crates/rex-fixture-greeter",
-  "start": "start",
-  "android": {
-    "project": "android",
-    "libraries": [{ "crate": "crates/rex-fixture-greeter-layer" }]
-  },
-  "apple": { "podspec": "ios/RexFixtureGreeter.podspec" }
-}

@@ -108,7 +108,8 @@ function runCargo(
   library: string,
   kind: "cdylib" | "staticlib",
 ) {
-  const result = spawnSync(process.env.CARGO ?? "cargo", args, {
+  // Every crate that can build does, so one failed build reports every broken crate, not the first.
+  const result = spawnSync(process.env.CARGO ?? "cargo", [...args, "--keep-going"], {
     cwd: dir,
     // Without a target directory, Cargo uses the workspace's own, shared with its other builds.
     env: { ...process.env, ...env, ...(targetDir ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir } : {}) },

@@ -178,7 +178,7 @@ fn payload(member: &Member) -> TokenStream {
 fn text(member: &Member, setter: bool) -> TokenStream {
     let result = result(member);
     match member.kind {
-        MemberKind::Function => {
+        MemberKind::Function | MemberKind::Installed => {
             let parameters = member.parameters.iter().map(|p| wire(&p.syntax));
             let is_async = member.is_async;
             quote! { rex::wire::function(#is_async, &[#(#parameters),*], <#result as rex::Wire>::write) }
@@ -261,10 +261,10 @@ fn signatures(decl: &ModuleDecl, members: &[&Member]) -> Vec<TokenStream> {
         _ => quote! { None },
     };
     for member in members {
-        let name = &member.js_name;
+        let name = member.wire_name();
         let text = text(member, false);
         let kind = match member.kind {
-            MemberKind::Function => quote! { Function },
+            MemberKind::Function | MemberKind::Installed => quote! { Function },
             MemberKind::Property { .. } => quote! { Getter },
             MemberKind::Event { .. } => quote! { Event },
         };
@@ -325,6 +325,16 @@ fn android_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
                 }
             }
             MemberKind::Event { .. } => {}
+            MemberKind::Installed => {
+                let wire_name = member.wire_name();
+                let field = field(member, "install");
+                let shape = transport::member(member).unwrap_or_default();
+                let text = text(member, false);
+                fields.push(quote! { #field: rex::android::Function, });
+                binds.push(quote! {
+                    #field: module.bind(rex::android::Kind::Function, #wire_name, &rex::wire::android_binding(#shape, &#text))?,
+                });
+            }
         }
     }
     quote! {
@@ -403,7 +413,7 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
                     });
                 }
             }
-            MemberKind::Event { .. } => {}
+            MemberKind::Event { .. } | MemberKind::Installed => {}
         }
     }
     quote! {
@@ -516,7 +526,7 @@ fn is_direct(parameters: &[&TypeRef], result: &TypeRef, member: &Member) -> bool
 
 fn apple_abi(member: &Member, setter: bool) -> TokenStream {
     let (parameters, result): (Vec<&TypeRef>, &TypeRef) = match member.kind {
-        MemberKind::Function => (member.parameters.iter().map(|p| &p.ty).collect(), &member.returns),
+        MemberKind::Function | MemberKind::Installed => (member.parameters.iter().map(|p| &p.ty).collect(), &member.returns),
         MemberKind::Property { .. } if setter => (vec![&member.returns], &TypeRef::Unit),
         _ => (vec![], &member.returns),
     };
@@ -567,6 +577,14 @@ fn apple_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
             MemberKind::Event { .. } => {
                 let text = text(member, false);
                 checks.push(quote! { module.member(#js, rex::apple::Kind::Event, &#text, None)?; });
+            }
+            MemberKind::Installed => {
+                let wire_name = member.wire_name();
+                let field = field(member, "install");
+                let text = text(member, false);
+                let abi = apple_abi(member, false);
+                fields.push(quote! { #field: rex::apple::Entry, });
+                binds.push(quote! { #field: module.member(#wire_name, rex::apple::Kind::Function, &#text, #abi)?, });
             }
         }
     }
@@ -690,6 +708,26 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                             #[cfg(target_arch = "wasm32")]
                             rex::web::emit(Self::NAME, #js, payload);
                         }
+                    }
+                });
+            }
+            MemberKind::Installed => {
+                let install = format_ident!("install_{}", member.name.trim_start_matches("r#"));
+                let wire_name = member.wire_name();
+                let borrowed_params: Vec<TokenStream> = member
+                    .parameters
+                    .iter()
+                    .map(|p| {
+                        let name = ident(&p.name);
+                        let ty = &p.syntax;
+                        quote! { #name: &#ty }
+                    })
+                    .collect();
+                let not_mocked = quote! { rex::mock::not_mocked(#name::NAME, #wire_name) };
+                methods.push(quote! {
+                    #doc
+                    fn #install(&self, #(#borrowed_params),*) -> rex::Result<()> {
+                        Err(#not_mocked)
                     }
                 });
             }
@@ -888,6 +926,51 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                     &self,
                     handler: F,
                 ) -> rex::Result<rex::Subscription> {
+                    #body
+                }
+            }
+        }
+        MemberKind::Installed => {
+            let install = format_ident!("install_{}", member.name.trim_start_matches("r#"));
+            let wire_name = member.wire_name();
+            let field = field(member, "install");
+            let native = match gate.platform {
+                Platform::Android => quote! {
+                    rex::android::Call::new(&self.inner.#field) #(.closure(&#arguments))* .invoke()?.unit();
+                    #(#arguments.detach();)*
+                    return Ok(());
+                },
+                Platform::Apple => quote! {
+                    #[allow(unused_mut)]
+                    let mut arguments = rex::Writer::new();
+                    #(rex::Encode::encode(&#arguments, &mut arguments);)*
+                    self.inner.module.call::<()>(self.inner.#field, &arguments)?;
+                    #(#arguments.detach();)*
+                    return Ok(());
+                },
+                Platform::Web => quote! {
+                    #(let _ = #arguments;)*
+                    return Err(rex::Error::new(
+                        "ERR_REX_UNSUPPORTED_PLATFORM",
+                        "installed closures are not supported on web",
+                    ));
+                },
+            };
+            let mock = quote! {
+                let mock = self.inner.mock.get(Self::NAME, #wire_name)?;
+                mock.#install(#(&#arguments),*)?;
+                #(#arguments.detach();)*
+                return Ok(());
+            };
+            let body = gate.both(native, mock);
+            let install_doc = format!(
+                " Installs the closures of `{js}` into the platform Spec and keeps them alive without calling `detach()`."
+            );
+            quote! {
+                #doc
+                #[doc = ""]
+                #[doc = #install_doc]
+                pub fn #install(&self, #(#parameters),*) -> rex::Result<()> {
                     #body
                 }
             }

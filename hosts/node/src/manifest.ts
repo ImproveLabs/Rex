@@ -23,7 +23,7 @@ interface SwiftParameter {
 
 interface ManifestMember {
   javascriptName: string;
-  kind: "function" | "property" | "event";
+  kind: "function" | "property" | "event" | "installed";
   async: boolean;
   platforms: string[];
   rs: boolean;
@@ -73,7 +73,7 @@ export function appleMembers(module: ManifestModule): AppleMember[] {
 export function moduleContract(module: ManifestModule): ModuleContract {
   const fingerprints: MemberFingerprint[] = [];
   for (const member of appleMembers(module)) {
-    const kind = { function: "0", property: "1", event: "3" }[member.kind];
+    const kind = { function: "0", property: "1", event: "3", installed: "0" }[member.kind];
     fingerprints.push([member.javascriptName, kind, member.fingerprint]);
     if (member.setter) fingerprints.push([`set:${member.javascriptName}`, "2", member.setter.fingerprint]);
   }

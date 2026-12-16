@@ -182,6 +182,10 @@ impl<A, R> Closure<A, R> {
     pub(crate) fn js_id(&self) -> i32 {
         i32::try_from(self.id).unwrap_or(i32::MAX)
     }
+
+    pub fn detach(self) {
+        let _ = std::mem::ManuallyDrop::new(self);
+    }
 }
 
 impl<A, R> Drop for Closure<A, R> {
@@ -248,6 +252,12 @@ pub struct HeldClosure<A, R> {
 pub struct AsyncClosure<A, R> {
     id: u64,
     _types: PhantomData<fn(A) -> R>,
+}
+
+impl<A, R> AsyncClosure<A, R> {
+    pub fn detach(self) {
+        let _ = std::mem::ManuallyDrop::new(self);
+    }
 }
 
 impl<A: crate::closure::EncodeArgsJs + 'static, R: super::JsArg + Send + 'static> AsyncClosure<A, R> {

@@ -37,7 +37,7 @@ pub fn member_text(member: &Member, find: Find<'_>) -> String {
     match member.kind {
         MemberKind::Event { .. } => type_text(member.payload(), find),
         MemberKind::Property { .. } => function_text(&[], &member.returns, false, find),
-        MemberKind::Function => {
+        MemberKind::Function | MemberKind::Installed => {
             let parameters: Vec<&TypeRef> = member.parameters.iter().map(|p| &p.ty).collect();
             function_text(&parameters, &member.returns, member.is_async, find)
         }

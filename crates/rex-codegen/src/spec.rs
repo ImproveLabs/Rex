@@ -251,6 +251,7 @@ const KOTLIN_IMPORTS: &[(&str, &str)] = &[
     ("JavaScriptThrowable", "io.github.expo.modules.v2.JavaScriptThrowable"),
     ("Record", "io.github.expo.modules.v2.Record"),
     ("RexErrorFields", "dev.improve.rex.RexErrorFields"),
+    ("RexNotInstalledException", "dev.improve.rex.RexNotInstalledException"),
     ("RexPin", "dev.improve.rex.RexPin"),
     ("JS", "io.github.expo.modules.v2.JS"),
     ("RexSpec", "dev.improve.rex.RexSpec"),
@@ -296,6 +297,7 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
         Audience::Js => writeln!(body, "@RexSpec(name = \"{}\", js = true)", module.js_name).unwrap(),
     }
     writeln!(body, "abstract class {}Spec : Module() {{", module.name).unwrap();
+    let mut holders = Vec::new();
     let mut first = true;
     for member in module.members.iter().filter(|m| m.on_android()) {
         if !first {
@@ -304,7 +306,9 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
         first = false;
         let (pin, setter) = pins(krate, member);
         let audience = member.audience_in(module);
-        body.push_str(&kdoc(member.doc.as_deref(), "  "));
+        if member.kind != MemberKind::Installed {
+            body.push_str(&kdoc(member.doc.as_deref(), "  "));
+        }
         let mut closure = |ty: &TypeRef, classes: &Classes| -> String {
             let TypeRef::Closure { parameters, result, is_async } = ty else { unreachable!() };
             let mut never = |_: &TypeRef| -> String { unreachable!("a closure inside a closure") };
@@ -412,9 +416,62 @@ pub fn kotlin_spec(krate: &Crate<'_>, module: &ModuleDecl, callbacks: &mut Callb
                     writeln!(body, "  protected open fun {property}Observed() {{}}\n  protected open fun {property}Unobserved() {{}}").unwrap();
                 }
             }
+            MemberKind::Installed => {
+                let closure_types: Vec<(String, String)> = member
+                    .parameters
+                    .iter()
+                    .map(|p| {
+                        let ty = kotlin_type(&p.ty, &p.classes, true, &mut |t| closure(t, &p.classes));
+                        (p.js_name.clone(), ty)
+                    })
+                    .collect();
+                let pascal_name = pascal(&member.js_name);
+                let (value_type, assign_expr) = if closure_types.len() == 1 {
+                    let (param_name, ty) = &closure_types[0];
+                    (ty.clone(), param_name.clone())
+                } else {
+                    let holder = format!("{}{pascal_name}", module.name);
+                    let fields: Vec<String> =
+                        closure_types.iter().map(|(n, ty)| format!("  val {n}: {ty},")).collect();
+                    let holder_doc = kdoc(member.doc.as_deref(), "");
+                    holders.push(format!("{holder_doc}class {holder}(\n{}\n)\n", fields.join("\n")));
+                    let args: Vec<&str> = closure_types.iter().map(|(n, _)| n.as_str()).collect();
+                    (holder.clone(), format!("{holder}({})", args.join(", ")))
+                };
+                let field_name = format!("_installed{pascal_name}");
+                let prop = &member.js_name;
+                let prop_or_null = format!("{prop}OrNull");
+                let installer = member.wire_name();
+                let params: Vec<String> = closure_types.iter().map(|(n, ty)| format!("{n}: {ty}")).collect();
+                writeln!(body, "  @Volatile private var {field_name}: {value_type}? = null").unwrap();
+                body.push_str(&kdoc(member.doc.as_deref(), "  "));
+                writeln!(
+                    body,
+                    "  val {prop}: {value_type}\n    get() = {field_name} ?: throw RexNotInstalledException({:?}, {:?})",
+                    module.js_name, member.js_name
+                )
+                .unwrap();
+                writeln!(
+                    body,
+                    "  /** [{prop}], or null until Rust installs it. */\n  val {prop_or_null}: {value_type}?\n    get() = {field_name}"
+                )
+                .unwrap();
+                writeln!(
+                    body,
+                    "  @RS @RexPin(fingerprint = \"{}\", shape = \"{}\")\n  fun {installer}({}) {{\n    {field_name} = {assign_expr}\n  }}",
+                    pin.fingerprint,
+                    pin.shape.unwrap_or_default(),
+                    params.join(", "),
+                )
+                .unwrap();
+            }
         }
     }
     body.push_str("}\n");
+    for holder in holders {
+        body.push('\n');
+        body.push_str(&holder);
+    }
     Ok(body)
 }
 
@@ -464,11 +521,20 @@ pub(crate) fn swift_type(ty: &TypeRef, classes: &Classes) -> String {
         TypeRef::SharedRef => format!("SharedRef<{}>", classes.swift.as_deref().unwrap_or("AnyObject")),
         TypeRef::Activity => "ActivityId".into(),
         TypeRef::Closure { parameters, result, is_async } => {
-            let parameters: Vec<String> = parameters.iter().map(|p| swift_type(p, classes)).collect();
-            let effects = if *is_async { "async throws" } else { "throws" };
-            format!("@escaping @Sendable ({}) {effects} -> {}", parameters.join(", "), swift_type(result, classes))
+            format!("@escaping {}", swift_closure_property_type(parameters, result, *is_async, classes))
         }
     }
+}
+
+fn swift_closure_property_type(
+    parameters: &[TypeRef],
+    result: &TypeRef,
+    is_async: bool,
+    classes: &Classes,
+) -> String {
+    let parameters: Vec<String> = parameters.iter().map(|p| swift_type(p, classes)).collect();
+    let effects = if is_async { "async throws" } else { "throws" };
+    format!("@Sendable ({}) {effects} -> {}", parameters.join(", "), swift_type(result, classes))
 }
 
 fn swift_doc(doc: Option<&str>, indent: &str) -> String {
@@ -487,16 +553,19 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     let members: Vec<&Member> = module.members.iter().filter(|m| m.on_apple()).collect();
     let mut fingerprints = Vec::new();
     let mut requirements = String::new();
-    let (mut events, mut observed, mut rs, mut js) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut holders = Vec::new();
+    let (mut events, mut observed, mut installed, mut rs, mut js) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for member in &members {
         let (pin, setter) = pins(krate, member);
         let audience = member.audience_in(module);
-        fingerprints.push(format!("\"{}\": \"{}\"", member.js_name, pin.fingerprint));
+        let wire_name = member.wire_name();
+        fingerprints.push(format!("\"{wire_name}\": \"{}\"", pin.fingerprint));
         if let Some(setter) = setter {
             fingerprints.push(format!("\"set:{}\": \"{}\"", member.js_name, setter.fingerprint));
         }
         if audience == Audience::Rs && module.audience != Audience::Rs {
-            rs.push(member.js_name.clone());
+            rs.push(wire_name.clone());
         }
         if audience == Audience::Js && module.audience != Audience::Js {
             js.push(member.js_name.clone());
@@ -551,6 +620,52 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
                     writeln!(requirements, "  func {0}Observed()\n  func {0}Unobserved()", member.js_name).unwrap();
                 }
             }
+            MemberKind::Installed => {
+                installed.push(member.js_name.clone());
+                let prop_types: Vec<(String, String, String)> = member
+                    .parameters
+                    .iter()
+                    .map(|p| {
+                        let TypeRef::Closure { parameters, result, is_async } = &p.ty else {
+                            unreachable!("installed parameters are closures")
+                        };
+                        let stored = swift_closure_property_type(parameters, result, *is_async, &p.classes);
+                        let param = format!("@escaping {stored}");
+                        (p.js_name.clone(), stored, param)
+                    })
+                    .collect();
+                let pascal_name = pascal(&member.js_name);
+                let (value_type, opt_value_type) = if prop_types.len() == 1 {
+                    let stored = &prop_types[0].1;
+                    (stored.clone(), format!("({stored})?"))
+                } else {
+                    let holder = format!("{}{pascal_name}", module.name);
+                    let fields: Vec<String> =
+                        prop_types.iter().map(|(n, stored, _)| format!("  public let {n}: {stored}")).collect();
+                    let init_params: Vec<String> =
+                        prop_types.iter().map(|(n, _, param)| format!("    {n}: {param}")).collect();
+                    let init_assigns: Vec<String> =
+                        prop_types.iter().map(|(n, _, _)| format!("    self.{n} = {n}")).collect();
+                    let holder_doc = swift_doc(member.doc.as_deref(), "");
+                    holders.push(format!(
+                        "{holder_doc}nonisolated public struct {holder}: Sendable {{\n{}\n\n  public init(\n{}\n  ) {{\n{}\n  }}\n}}\n",
+                        fields.join("\n"),
+                        init_params.join(",\n"),
+                        init_assigns.join("\n"),
+                    ));
+                    (holder.clone(), format!("{holder}?"))
+                };
+                let install_params: Vec<String> =
+                    prop_types.iter().map(|(n, _, param)| format!("{n}: {param}")).collect();
+                writeln!(requirements, "  var {}: {value_type} {{ get throws }}", member.js_name).unwrap();
+                writeln!(
+                    requirements,
+                    "  /// `{}`, or nil until Rust installs it.\n  var {}OrNull: {opt_value_type} {{ get }}",
+                    member.js_name, member.js_name
+                )
+                .unwrap();
+                writeln!(requirements, "  func {wire_name}({})", install_params.join(", ")).unwrap();
+            }
         }
     }
     let mut out = format!(
@@ -566,9 +681,17 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
         .unwrap();
     writeln!(
         out,
-        "  events: {},\n  observed: {},\n  rs: {},\n  js: {}",
+        "  events: {},\n  observed: {},",
         swift_list(&events),
         swift_list(&observed),
+    )
+    .unwrap();
+    if !installed.is_empty() {
+        writeln!(out, "  installed: {},", swift_list(&installed)).unwrap();
+    }
+    writeln!(
+        out,
+        "  rs: {},\n  js: {}",
         swift_list(&rs),
         swift_list(&js)
     )
@@ -589,6 +712,10 @@ pub fn swift_spec(krate: &Crate<'_>, module: &ModuleDecl) -> String {
     writeln!(out, "nonisolated public protocol {}Spec: RexModuleSpec {{", module.name).unwrap();
     out.push_str(&requirements);
     out.push_str("}\n");
+    for holder in holders {
+        out.push('\n');
+        out.push_str(&holder);
+    }
     out
 }
 
@@ -603,7 +730,7 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl, types_import:
     }
     writeln!(out, "export interface {}Spec {{", module.name).unwrap();
     for member in &members {
-        if matches!(member.kind, MemberKind::Event { .. }) {
+        if matches!(member.kind, MemberKind::Event { .. } | MemberKind::Installed) {
             continue;
         }
         out.push_str(&doc("  ", member.doc.as_deref(), &[]));
@@ -628,7 +755,7 @@ pub fn typescript_web_spec(krate: &Crate<'_>, module: &ModuleDecl, types_import:
                 )
                 .unwrap();
             }
-            MemberKind::Event { .. } => {}
+            MemberKind::Event { .. } | MemberKind::Installed => {}
         }
     }
     out.push_str("}\n");

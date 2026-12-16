@@ -49,6 +49,7 @@ pub const AUDIENCE_CONFLICT: &str = "REX0114";
 pub const SERVICE_SHAPE: &str = "REX0115";
 pub const PROVIDER_SHAPE: &str = "REX0116";
 pub const START_SHAPE: &str = "REX0117";
+pub const INSTALLED_SHAPE: &str = "REX0118";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
@@ -82,6 +83,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (AUDIENCE_CONFLICT, "A declaration is marked both `rs` and `js`, or a member conflicts with its module's audience."),
     (EVENT_SHAPE, "An event (`#[rex(event)]`) has no receiver, at most one payload parameter, and no result."),
+    (INSTALLED_SHAPE, "An installed closure (`#[rex(installed)]`) has no receiver, no result, and one or more owned `rex::Closure` or `rex::AsyncClosure` parameters."),
     (CONDITIONAL, "A conditional Rex declaration or attribute, including a cfg-gated type a member uses: declare it unconditionally. Target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member."),
     (
         MACRO_EXPANSION,

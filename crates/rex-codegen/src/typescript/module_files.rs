@@ -136,7 +136,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> String {
     for member in visible(module) {
         let optional = if member.only.is_some() { "?" } else { "" };
         match member.kind {
-            MemberKind::Event { .. } => continue,
+            MemberKind::Event { .. } | MemberKind::Installed => continue,
             MemberKind::Property { settable } => {
                 body.push_str(&doc("  ", member.doc.as_deref(), &notes(member)));
                 let readonly = if settable { "" } else { "readonly " };

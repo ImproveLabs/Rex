@@ -261,15 +261,16 @@ fn member(krate: &Crate<'_>, module: &ModuleDecl, member: &Member) -> Value {
         MemberKind::Function => "function",
         MemberKind::Property { .. } => "property",
         MemberKind::Event { .. } => "event",
+        MemberKind::Installed => "installed",
     };
     let android = module.kotlin.is_some() && member.only != Some(Only::Apple);
     let apple = module.swift.is_some() && member.only != Some(Only::Android);
-    let web = module.web.is_some() && member.on_web();
+    let web = module.web.is_some() && member.on_web() && member.kind != MemberKind::Installed;
     let (rs, js) = audience_json(member.audience_in(module));
     let mut out = vec![
         ("async", json!(member.is_async)),
         ("fingerprint", json!(pin.fingerprint)),
-        ("javascriptName", json!(member.js_name)),
+        ("javascriptName", json!(member.wire_name())),
         ("js", js),
         ("kind", json!(kind)),
         ("name", json!(member.name)),

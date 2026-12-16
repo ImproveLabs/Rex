@@ -52,6 +52,10 @@ impl ModuleDecl {
     pub fn events(&self) -> impl Iterator<Item = &Member> {
         self.members.iter().filter(|m| matches!(m.kind, MemberKind::Event { .. }))
     }
+
+    pub fn installed(&self) -> impl Iterator<Item = &Member> {
+        self.members.iter().filter(|m| m.kind == MemberKind::Installed)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +66,8 @@ pub enum MemberKind {
     Property { settable: bool },
     /// `#[rex(event)]`: `fn name(payload: T);`, with listener hooks when `observed`.
     Event { observed: bool },
+    /// `#[rex(installed)]`: `fn name(a: rex::Closure<...>, ...);`, stored by the Spec and installed by Rust.
+    Installed,
 }
 
 /// Which platform a member exists on (`#[rex(android)]`, `#[rex(apple)]`); both when neither is written.
@@ -128,6 +134,14 @@ impl Member {
         format!("on{}", upper_camel(&self.js_name))
     }
 
+    /// The bound platform member name: `install<Name>` for an installed closure group, else `js_name`.
+    pub fn wire_name(&self) -> String {
+        match self.kind {
+            MemberKind::Installed => format!("install{}", upper_camel(&self.js_name)),
+            _ => self.js_name.clone(),
+        }
+    }
+
     pub fn on_android(&self) -> bool {
         self.only != Some(Only::Apple)
     }
@@ -141,6 +155,9 @@ impl Member {
     }
 
     pub fn audience_in(&self, module: &ModuleDecl) -> Audience {
+        if self.kind == MemberKind::Installed {
+            return Audience::Rs;
+        }
         self.audience.unwrap_or(module.audience)
     }
 
@@ -379,7 +396,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
         classes: Classes::default(),
         span: signature.ident.span(),
     };
-    let (mut get, mut set, mut event, mut observed) = (false, false, false, false);
+    let (mut get, mut set, mut event, mut observed, mut installed) = (false, false, false, false, false);
     let mut member_rs = false;
     let mut member_js = false;
     for arg in rex_args(&method.attrs)? {
@@ -389,6 +406,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             }
             ("event", None) => event = true,
             ("observed", None) => observed = true,
+            ("installed", None) => installed = true,
             ("get", None) => get = true,
             ("set", None) => set = true,
             ("rs", None) => member_rs = true,
@@ -406,11 +424,27 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             _ => {
                 return Err(unknown_argument(
                     &arg,
-                    "a member takes `event`, `observed`, `get`, `set`, `rs`, `js`, `android`, `apple`, `main_actor`, \
+                    "a member takes `event`, `observed`, `installed`, `get`, `set`, `rs`, `js`, `android`, `apple`, `main_actor`, \
                      `name`, `throws(Error)`, and `kotlin` and `swift` for a `SharedRef` result",
                 ))
             }
         }
+    }
+    if installed && member_js {
+        return Err(Diagnostic::new(
+            codes::AUDIENCE_CONFLICT,
+            signature.ident.span(),
+            "an installed closure is Rust-only and cannot be `js`",
+        )
+        .help("remove `js`: Rust installs the closures into the platform Spec"));
+    }
+    if installed && module.audience == Audience::Js {
+        return Err(Diagnostic::new(
+            codes::AUDIENCE_CONFLICT,
+            signature.ident.span(),
+            "a JavaScript-only module cannot declare installed closures",
+        )
+        .help("remove `#[rex(installed)]` or declare the member in a module without `js`"));
     }
     if member_rs && member_js {
         return Err(Diagnostic::new(
@@ -468,7 +502,34 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
     }
     let mut inputs = signature.inputs.iter().peekable();
     let has_receiver = matches!(inputs.peek(), Some(FnArg::Receiver(_)));
-    if event {
+    if installed {
+        if event || observed || get || set || member.is_async || member.main_actor || member.throws.is_some() {
+            return Err(Diagnostic::new(
+                codes::INSTALLED_SHAPE,
+                member.span,
+                "an installed closure is `installed` only: not an event, property, `async`, `main_actor` or `throws`",
+            )
+            .help("remove `event`, `observed`, `get`, `set`, `main_actor`, `throws` and `async`"));
+        }
+        if has_receiver {
+            return Err(Diagnostic::new(
+                codes::INSTALLED_SHAPE,
+                signature.inputs.first().unwrap().span(),
+                "an installed closure has no receiver: the Spec stores the closures",
+            )
+            .help(format!("fn {name}(f: rex::Closure<(A,), R>);")));
+        }
+        if !matches!(signature.output, ReturnType::Default) {
+            return Err(Diagnostic::new(
+                codes::INSTALLED_SHAPE,
+                signature.output.span(),
+                "an installed closure returns nothing",
+            )
+            .help(format!("remove the result: `fn {name}(f: rex::Closure<(A,), R>);`")));
+        }
+        member.kind = MemberKind::Installed;
+        member.audience = Some(Audience::Rs);
+    } else if event {
         if has_receiver {
             return Err(Diagnostic::new(
                 codes::EVENT_SHAPE,
@@ -540,7 +601,13 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 _ => return Err(unknown_argument(&arg, "a parameter takes `kotlin` and `swift`, for a `SharedRef`")),
             }
         }
-        let position = if event { Position::Nested } else { Position::Parameter };
+        let position = if event {
+            Position::Nested
+        } else if installed {
+            Position::Installed
+        } else {
+            Position::Parameter
+        };
         let parameter_name = syn::ext::IdentExt::unraw(&ident.ident).to_string();
         member.parameters.push(Parameter {
             js_name: lower_camel(&parameter_name),
@@ -572,6 +639,28 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 "a property takes no parameters, is not async, and returns its value",
             )
             .help(format!("write `fn {name}(&self) -> T;`")))
+        }
+        MemberKind::Installed if member.parameters.is_empty() => {
+            return Err(Diagnostic::new(
+                codes::INSTALLED_SHAPE,
+                member.span,
+                "an installed closure declaration takes at least one closure",
+            )
+            .help(format!("write `fn {name}(f: rex::Closure<(A,), R>);`")))
+        }
+        MemberKind::Installed => {
+            let mut seen = Vec::new();
+            for parameter in &member.parameters {
+                if seen.contains(&parameter.js_name) {
+                    return Err(Diagnostic::new(
+                        codes::DUPLICATE_MEMBER,
+                        parameter.span,
+                        format!("two installed closures share the name `{}` in Kotlin and Swift", parameter.js_name),
+                    )
+                    .help("give each closure parameter a distinct name"));
+                }
+                seen.push(parameter.js_name.clone());
+            }
         }
         _ => {}
     }
@@ -666,6 +755,17 @@ fn rust_names(member: &Member) -> Vec<String> {
         MemberKind::Property { settable: false } => vec![member.name.clone()],
         MemberKind::Property { settable: true } => vec![member.name.clone(), format!("set_{}", member.name)],
         MemberKind::Event { .. } => vec![format!("on_{}", member.name), format!("emit_{}", member.name)],
+        MemberKind::Installed => vec![format!("install_{}", member.name)],
+    }
+}
+
+/// The Kotlin and Swift member names a member generates.
+fn platform_names(member: &Member) -> Vec<String> {
+    match member.kind {
+        MemberKind::Installed => {
+            vec![member.js_name.clone(), format!("{}OrNull", member.js_name), member.wire_name()]
+        }
+        _ => vec![member.js_name.clone()],
     }
 }
 
@@ -690,13 +790,15 @@ fn check_member_names(module: &ModuleDecl, member: &Member) -> Result<()> {
             .help("rename one of them"));
         }
     }
-    if let Some(first) = earlier.clone().find(|m| m.js_name == member.js_name) {
-        return Err(Diagnostic::new(
-            codes::DUPLICATE_MEMBER,
-            member.span,
-            format!("`{}` is `{}` in Kotlin, Swift and JavaScript too", first.name, member.js_name),
-        )
-        .help("give one of them another name with `#[rex(name = \"...\")]`"));
+    for name in platform_names(member) {
+        if let Some(first) = earlier.clone().find(|m| platform_names(m).contains(&name)) {
+            return Err(Diagnostic::new(
+                codes::DUPLICATE_MEMBER,
+                member.span,
+                format!("`{}` is `{name}` in Kotlin, Swift and JavaScript too", first.name),
+            )
+            .help("give one of them another name with `#[rex(name = \"...\")]`"));
+        }
     }
     if let Some(language) = keyword_in(module, &member.js_name) {
         return Err(Diagnostic::new(
@@ -760,6 +862,8 @@ pub(crate) enum Position {
     Result,
     /// Inside another type, a closure's parameter or result, an event's payload, a field.
     Nested,
+    /// A parameter of `#[rex(installed)]`: an owned `rex::Closure` or `rex::AsyncClosure`.
+    Installed,
 }
 
 /// A member type: owned (`String`, `Vec<T>`, `Record`) where it is a result or inside another type, borrowed where it
@@ -769,6 +873,13 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     let written = quote_type(ty);
     match ty {
         Type::Reference(reference) => {
+            if position == Position::Installed {
+                return Err(at(
+                    codes::BORROWING,
+                    format!("`{written}`: an installed closure is taken by value so installing hands ownership over"),
+                )
+                .help("remove `&`: write `rex::Closure<(A,), R>` or `rex::AsyncClosure<(A,), R>`"));
+            }
             if !matches!(position, Position::Parameter | Position::OptionalParameter | Position::RustParameter) {
                 return Err(at(codes::BORROWING, format!("`{written}`: only a member's parameter is borrowed"))
                     .help("write the owned type: `String`, `Vec<T>`, `T`"));
@@ -788,7 +899,16 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                 }
             };
         }
-        Type::Tuple(tuple) if tuple.elems.is_empty() => return Ok(TypeRef::Unit),
+        Type::Tuple(tuple) if tuple.elems.is_empty() => {
+            if position == Position::Installed {
+                return Err(at(
+                    codes::INSTALLED_SHAPE,
+                    format!("`{written}`: every parameter of `#[rex(installed)]` must be a closure"),
+                )
+                .help("write `rex::Closure<(A,), R>` or `rex::AsyncClosure<(A,), R>`"));
+            }
+            return Ok(TypeRef::Unit);
+        }
         Type::Path(_) => {}
         _ => {
             return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form"))
@@ -828,6 +948,13 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     let name = last.ident.to_string();
     let rex = segments.len() == 2 && segments[0] == "rex";
     let bare = segments.len() == 1;
+    if position == Position::Installed && !(rex && matches!(name.as_str(), "Closure" | "AsyncClosure")) {
+        return Err(at(
+            codes::INSTALLED_SHAPE,
+            format!("`{written}`: every parameter of `#[rex(installed)]` must be a closure"),
+        )
+        .help("write `rex::Closure<(A,), R>` or `rex::AsyncClosure<(A,), R>`"));
+    }
     // A type a parameter must borrow, written owned.
     let owned_parameter = |borrowed: &str| -> Result<()> {
         if position == Position::Parameter {
@@ -891,7 +1018,7 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             TypeRef::Map(Box::new(type_ref(argument(1)?, Position::Nested)?))
         }
         "Closure" | "AsyncClosure" if rex => {
-            if position != Position::Borrowed {
+            if !matches!(position, Position::Borrowed | Position::Installed) {
                 return Err(at(
                     codes::CLOSURE_POSITION,
                     format!("`{written}`: a closure is a member's parameter only, borrowed"),

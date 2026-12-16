@@ -275,3 +275,81 @@ fn a_union_that_holds_itself_is_named_inside_itself() {
         "Json(Null:tag|Number:f64|Items:[Json]|Fields:{string:Json})"
     );
 }
+
+#[test]
+fn installed_closures_parse_and_check_shape_and_names() {
+    let source = r#"
+#[derive(rex::Record)]
+pub struct ProfileOptions {
+    pub name: String,
+}
+
+#[rex::module(kotlin = "a.FrameModule", swift = "Frame")]
+pub trait Frame {
+    #[rex(installed)]
+    fn profiles(
+        create: rex::Closure<(ProfileOptions,), bool>,
+        release: rex::Closure<(i64,), ()>,
+    );
+
+    #[rex(installed)]
+    fn decider(run: rex::Closure<(i32,), i32>);
+
+    #[rex(installed)]
+    fn loader(fetch: rex::AsyncClosure<(String,), String>);
+}
+"#;
+    let declarations = read_file(source).unwrap();
+    let module = &declarations.modules[0];
+    let find = |name: &str| declarations.find(name);
+
+    assert_eq!(module.installed().count(), 3);
+    let profiles = &module.members[0];
+    assert_eq!(profiles.kind, MemberKind::Installed);
+    assert_eq!(profiles.js_name, "profiles");
+    assert_eq!(profiles.wire_name(), "installProfiles");
+    assert!(profiles.callable_from_rust(module));
+    assert!(!profiles.exported_to_javascript(module));
+    assert_eq!(transport::member(profiles).as_deref(), Some("(ff)V"));
+    assert_eq!(
+        member_text(profiles, &find),
+        "(fn(ProfileOptions{name:string})->bool,fn(i64)->())->()"
+    );
+
+    let decider = &module.members[1];
+    assert_eq!(decider.wire_name(), "installDecider");
+    assert_eq!(transport::member(decider).as_deref(), Some("(f)V"));
+    assert_eq!(member_text(decider, &find), "(fn(i32)->i32)->()");
+
+    let loader = &module.members[2];
+    assert_eq!(loader.wire_name(), "installLoader");
+    assert_eq!(member_text(loader, &find), "(async fn(string)->string)->()");
+
+    // Shape errors.
+    assert!(module_error("#[rex(installed)] fn bad(&self, f: rex::Closure<(), ()>);").contains("[REX0118]"));
+    assert!(module_error("#[rex(installed)] fn bad(f: rex::Closure<(), ()>) -> bool;").contains("[REX0118]"));
+    assert!(module_error("#[rex(installed)] fn bad();").contains("[REX0118]"));
+    assert!(module_error("#[rex(installed)] fn bad(x: i32);").contains("[REX0118]"));
+    assert!(module_error("#[rex(installed)] fn bad(x: ());").contains("[REX0118]"));
+    assert!(module_error("#[rex(installed)] fn bad(f: &rex::Closure<(), ()>);").contains("[REX0203]"));
+    assert!(module_error("#[rex(installed, event)] fn bad(f: rex::Closure<(), ()>);").contains("[REX0118]"));
+    assert!(module_error("#[rex(installed, js)] fn bad(f: rex::Closure<(), ()>);").contains("[REX0114]"));
+    assert!(
+        error("#[rex::module(kotlin = \"a.M\", js)]\npub trait M { #[rex(installed)] fn f(a: rex::Closure<(), ()>); }")
+            .contains("[REX0114]")
+    );
+
+    // Name collision checks against derived names (`install_profiles`, `profilesOrNull`, `installProfiles`).
+    assert!(
+        module_error("#[rex(installed)] fn profiles(a: rex::Closure<(), ()>);\nfn install_profiles(&self);")
+            .contains("[REX0302]")
+    );
+    assert!(
+        module_error("#[rex(installed)] fn profiles(a: rex::Closure<(), ()>);\nfn profiles_or_null(&self);")
+            .contains("[REX0302]")
+    );
+    assert!(
+        module_error("#[rex(installed)] fn profiles(a: rex::Closure<(), ()>);\nfn profiles(&self);")
+            .contains("[REX0302]")
+    );
+}

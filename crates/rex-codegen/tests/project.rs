@@ -956,3 +956,77 @@ fn rex_json_lists_services_providers_and_start_hooks_and_nothing_else_is_generat
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn installed_closures_generate_kotlin_and_swift_specs_and_skip_javascript() {
+    let dir = scratch("installed-closures");
+    let manifest = door(
+        &dir,
+        "",
+        r#"
+#[derive(rex::Record)]
+pub struct ProfileOptions {
+    pub label: String,
+}
+
+#[rex::module(kotlin = "a.FrameModule", swift = "Frame", web = "FrameWeb")]
+pub trait Frame {
+    fn ping(&self) -> i32;
+
+    /// Profile commands installed by Rust.
+    #[rex(installed)]
+    fn profiles(
+        create: rex::Closure<(ProfileOptions,), bool>,
+        release: rex::Closure<(i64,), ()>,
+    );
+
+    /// Single-closure decider.
+    #[rex(installed)]
+    fn decider(run: rex::Closure<(i32,), i32>);
+}
+"#,
+    );
+    let project = project::read(&manifest).unwrap();
+    let files = project::files(&project).unwrap();
+
+    let kotlin = &files["kotlin/a/FrameSpec.kt"];
+    assert!(kotlin.contains("import dev.improve.rex.RexNotInstalledException"), "{kotlin}");
+    assert!(kotlin.contains("class FrameProfiles("), "{kotlin}");
+    assert!(kotlin.contains("val profiles: FrameProfiles"), "{kotlin}");
+    assert!(kotlin.contains("throw RexNotInstalledException(\"Frame\", \"profiles\")"), "{kotlin}");
+    assert!(kotlin.contains("val profilesOrNull: FrameProfiles?"), "{kotlin}");
+    assert!(kotlin.contains("fun installProfiles(create: RexCallback_"), "{kotlin}");
+    assert!(kotlin.contains("@RS @RexPin(fingerprint = "), "{kotlin}");
+    assert!(kotlin.contains("shape = \"(ff)V\""), "{kotlin}");
+    assert!(kotlin.contains("val decider: RexCallback_Int_To_Int_"), "{kotlin}");
+    assert!(kotlin.contains("val deciderOrNull: RexCallback_Int_To_Int_"), "{kotlin}");
+    assert!(kotlin.contains("fun installDecider(run: RexCallback_Int_To_Int_"), "{kotlin}");
+
+    let swift = &files["swift/FrameSpec.swift"];
+    assert!(swift.contains("installed: [\"profiles\", \"decider\"],"), "{swift}");
+    assert!(swift.contains("rs: [\"installProfiles\", \"installDecider\"],"), "{swift}");
+    assert!(swift.contains("nonisolated public struct FrameProfiles: Sendable {"), "{swift}");
+    assert!(swift.contains("var profiles: FrameProfiles { get throws }"), "{swift}");
+    assert!(swift.contains("var profilesOrNull: FrameProfiles? { get }"), "{swift}");
+    assert!(swift.contains("func installProfiles(create: @escaping @Sendable (ProfileOptions) throws -> Bool, release: @escaping @Sendable (Int) throws -> Void)"), "{swift}");
+    assert!(swift.contains("var decider: @Sendable (Int32) throws -> Int32 { get throws }"), "{swift}");
+    assert!(swift.contains("var deciderOrNull: (@Sendable (Int32) throws -> Int32)? { get }"), "{swift}");
+    assert!(swift.contains("func installDecider(run: @escaping @Sendable (Int32) throws -> Int32)"), "{swift}");
+
+    // JavaScript TypeScript and Web Spec omit installed closures.
+    let ts = &files["typescript/Frame.gen.ts"];
+    assert!(!ts.contains("profiles") && !ts.contains("decider"), "{ts}");
+    let web_spec = &files["web/FrameSpec.ts"];
+    assert!(!web_spec.contains("profiles") && !web_spec.contains("decider"), "{web_spec}");
+
+    // Manifest lists installed members as kind "installed", rs = true, platforms android & apple (not web).
+    let manifest_json: serde_json::Value = serde_json::from_str(&files["rex.json"]).unwrap();
+    let members = manifest_json["modules"][0]["members"].as_array().unwrap();
+    let profiles = members.iter().find(|m| m["name"] == "profiles").unwrap();
+    assert_eq!(profiles["kind"], "installed");
+    assert_eq!(profiles["javascriptName"], "installProfiles");
+    assert_eq!(profiles["rs"], true);
+    assert_eq!(profiles["platforms"], serde_json::json!(["android", "apple"]));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

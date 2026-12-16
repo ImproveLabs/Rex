@@ -131,7 +131,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         if !member.on_web() {
             continue;
         }
-        if member.is_async || matches!(member.kind, MemberKind::Event { .. }) {
+        if member.is_async || matches!(member.kind, MemberKind::Event { .. } | MemberKind::Installed) {
             continue;
         }
         match member.kind {
@@ -230,7 +230,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     .unwrap();
                 }
             }
-            MemberKind::Event { .. } => {}
+            MemberKind::Event { .. } | MemberKind::Installed => {}
         }
     }
 

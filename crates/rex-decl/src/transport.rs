@@ -78,7 +78,7 @@ pub fn member(member: &Member) -> Option<String> {
     match member.kind {
         MemberKind::Event { .. } => None,
         MemberKind::Property { .. } => Some(function(&[], &member.returns, false)),
-        MemberKind::Function => {
+        MemberKind::Function | MemberKind::Installed => {
             let parameters: Vec<&TypeRef> = member.parameters.iter().map(|p| &p.ty).collect();
             Some(function(&parameters, &member.returns, member.is_async))
         }

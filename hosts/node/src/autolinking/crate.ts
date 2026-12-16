@@ -1,7 +1,7 @@
 // A module's or app's Rust crate, as autolinking needs it: read from Cargo.toml with smol-toml and from the
 // generated rex.json manifest.
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parse } from "smol-toml";
 import { ConfigError, readJson } from "./config.ts";
 
@@ -28,6 +28,9 @@ export interface ResolvedCrate {
   rex?: RexDependency;
   /** Other crates it takes from the `rex` registry (module crates it depends on). */
   registryDependencies: string[];
+  /** The directories of the crates it takes by path, its workspace's `{ workspace = true }` ones included: their
+   * own `rex` registry dependencies need patching too. */
+  pathDependencies: string[];
   /** Pure Rust `#[rex::module] impl` types (registered as `REX_JS` and `REX_WEB`). */
   rustModules: string[];
   /** Every wasm buffer module, including `#[rex::object]` types (`REX_WEB` only). */
@@ -40,6 +43,33 @@ export interface ResolvedCrate {
 
 type Table = Record<string, unknown>;
 const table = (value: unknown): Table => (value && typeof value === "object" ? (value as Table) : {});
+
+const workspaceDependencies = new Map<string, { dir: string; dependencies: Table } | undefined>();
+
+/** The `[workspace.dependencies]` of the Cargo workspace whose root manifest is `dir` or the nearest above it. */
+function enclosingWorkspaceDependencies(dir: string): { dir: string; dependencies: Table } | undefined {
+  for (let current = resolve(dir); ; ) {
+    const manifest = join(current, "Cargo.toml");
+    if (existsSync(manifest)) {
+      const text = readFileSync(manifest, "utf8");
+      if (/^\[workspace(?:\.|\])/m.test(text)) {
+        if (!workspaceDependencies.has(manifest)) {
+          let dependencies: Table | undefined;
+          try {
+            dependencies = table(table((parse(text) as Table).workspace).dependencies);
+          } catch {
+            dependencies = undefined;
+          }
+          workspaceDependencies.set(manifest, dependencies && { dir: current, dependencies });
+        }
+        return workspaceDependencies.get(manifest);
+      }
+    }
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
 
 export function readCrate(dir: string): ResolvedCrate {
   const manifest = join(dir, "Cargo.toml");
@@ -66,8 +96,16 @@ export function readCrate(dir: string): ResolvedCrate {
   }
   let rex: RexDependency | undefined;
   const registryDependencies: string[] = [];
+  const pathDependencies: string[] = [];
+  const workspace = enclosingWorkspaceDependencies(dir);
   for (const [key, value] of dependencies.flatMap((group) => Object.entries(group))) {
-    const spec = typeof value === "string" ? { version: value } : table(value);
+    let spec = typeof value === "string" ? { version: value } : table(value);
+    let base = dir;
+    if (spec.workspace === true && workspace) {
+      const inherited = workspace.dependencies[key];
+      spec = { ...(typeof inherited === "string" ? { version: inherited } : table(inherited)), ...spec };
+      base = workspace.dir;
+    }
     const name = typeof spec.package === "string" ? spec.package : key;
     const registry = typeof spec.registry === "string" ? spec.registry : undefined;
     if (name === "rex") {
@@ -78,6 +116,8 @@ export function readCrate(dir: string): ResolvedCrate {
       };
     } else if (registry === REX_REGISTRY) {
       registryDependencies.push(name);
+    } else if (typeof spec.path === "string") {
+      pathDependencies.push(resolve(base, spec.path));
     }
   }
   return {
@@ -87,6 +127,7 @@ export function readCrate(dir: string): ResolvedCrate {
     lib: typeof libName === "string" ? libName : pkg.name.replaceAll("-", "_"),
     rex,
     registryDependencies,
+    pathDependencies,
     ...manifestModules(dir),
   };
 }

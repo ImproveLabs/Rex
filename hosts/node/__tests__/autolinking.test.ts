@@ -235,6 +235,23 @@ describe("link", () => {
     expect(existsSync(join(link.dir, "Cargo.toml"))).toBe(false);
   });
 
+  test("a crate taken by path, directly or from the workspace, has its rex registry dependencies patched", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    writeFile(
+      join(app, "Cargo.toml"),
+      `[workspace]\nmembers=["modules/door/crate","shared","buffers"]\n[workspace.dependencies]\nshared={path="shared"}\n`,
+    );
+    const root = join(app, "modules", "door");
+    writeModuleConfig(root, { crate: "crate" });
+    writeFile(join(root, "crate/Cargo.toml"), `[package]\nname="door"\n[dependencies]\nshared={workspace=true}\n`);
+    writeFile(join(app, "shared/Cargo.toml"), `[package]\nname="shared"\n[dependencies]\nbuffers={path="../buffers"}\n`);
+    writeFile(join(app, "buffers/Cargo.toml"), `[package]\nname="buffers"\n[dependencies]\nrex-buffer={version="*",registry="rex"}\n`);
+    const link = linkCrate(resolveModules(app), { only: "door" });
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(Object.keys(manifest.patch.rex)).toEqual(["rex-buffer"]);
+  });
+
   test("generates link crate, patches rex, and handles --only test library", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), {

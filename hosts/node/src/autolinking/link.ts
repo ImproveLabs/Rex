@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { stringify } from "smol-toml";
-import { REX_CRATES, REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
+import { readCrate, REX_CRATES, REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
 import { APP_LINK_RLIB, linkOwnership } from "./link-mode.ts";
 import { declaredWorkspaceMember } from "./workspace.ts";
 import type { Resolution, ResolvedModule } from "./resolve.ts";
@@ -86,13 +86,19 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   const patch: Record<string, unknown> = {};
   // Test libraries still need patches for the selected module's transitive dependencies.
   const fromRegistry = new Set<string>();
+  // A crate taken by path is built in the link crate too, so its own `rex` registry dependencies need patching.
+  const visited = new Set<string>();
   const visit = (crate: ResolvedCrate) => {
+    if (visited.has(crate.dir)) return;
+    visited.add(crate.dir);
     if (crate.rex?.registry === REX_REGISTRY) fromRegistry.add("rex");
     for (const name of crate.registryDependencies) {
-      if (fromRegistry.has(name)) continue;
       fromRegistry.add(name);
       const dependency = byPackage.get(name);
       if (dependency) visit(dependency);
+    }
+    for (const dir of crate.pathDependencies) {
+      if (!visited.has(dir) && existsSync(join(dir, "Cargo.toml"))) visit(readCrate(dir));
     }
   };
   unique.forEach(visit);

@@ -1,0 +1,439 @@
+# Rex services: a plan
+
+**Status: approved by Leon on 2026-12-16 (decisions in section 10); being built.** It covers a way for one Rust crate to use something
+another crate provides when Cargo will not let it depend on that crate, and what VRCode would do with it. VRCode paths
+are relative to `packages/dev/improve/vrcode/` in that repository, read at `371e2a4fbd`. Rex paths are relative to
+this one, read at `e4f36b34`.
+
+## 1. Summary
+
+- A **service** is a Rust trait that one crate declares and another implements. `rex` finds both when it generates the
+  link crate, and `rex_autolink::start()` installs every provider before it registers a module or runs a start hook.
+- A missing or duplicate provider is an error from `rex generate --all`, `rex autolinking link` and
+  `rex autolinking verify`. A provider that does not implement the trait is a compile error in the link crate.
+- Rex needs no new dependency. `linkme` and `inventory` find providers at link time, but neither reports a missing or
+  duplicate one before the app runs, and `linkme` does not support wasm.
+- Services are Rust to Rust. Kotlin and Swift do not get a service registry: Rex modules can already look each other up.
+- The closures Kotlin holds (`lateinit`, `bindX`) are a separate, smaller change: let the generated Spec store them,
+  as it already owns events. Letting Kotlin call a Rust service directly would change "calls go down", so that is a
+  decision for Leon (section 6).
+- **About half of VRCode's slots need no service.** Of 46 write-once slots, 22 break a real crate cycle, 17 could be a
+  direct dependency today, and 7 are filled from inside their own crate. VRCode can start on those before Rex changes.
+
+## 2. What a service is
+
+| | Rex module | Rex service |
+| --- | --- | --- |
+| Declared as | `#[rex::module]` on a trait or an `impl`, in `src/rex.rs` (REX.md 5.1, 16) | `#[rex::service]` on a trait, anywhere in the crate |
+| Implemented in | Kotlin, Swift, TypeScript on web, or Rust | Rust, in any linked crate |
+| Called by | Rust and JavaScript | Rust only |
+| Signatures | types with a wire form; a trait's calls return `rex::Result` | any object-safe Rust signature; no codec, no fingerprint |
+| Generated | Specs, TypeScript, manifest | two manifest entries and one line in the link crate |
+| Constructed by | the platform host: `RexHost.create` (`android/api/src/main/kotlin/dev/improve/rex/RexHost.kt`), `RexRegistry.instance(of:)` (`rex-apple/Sources/RexCore/RexRuntime.swift`) | the generated link crate |
+| Lives for | the host on Android, the process on Apple (DESIGN.md, "One instance, three callers") | the process, on every target |
+
+A service is per process because what it connects is per process: Rust statics outlive a host. It has no JavaScript
+surface. A crate that wants one declares a module that calls the service.
+
+It is not an event, and it is not something that comes and goes with an activity (section 7).
+
+### What Expo does
+
+Expo added services in [expo/expo#41809](https://github.com/expo/expo/pull/41809) (merged 2025-12-28, Android only).
+The PR and the source are the only references: docs.expo.dev does not describe them.
+
+- `@ServiceInterface` names the interface a class serves, and `ServicesRegistry` maps interface to instance
+  ([source](https://github.com/expo/expo/blob/main/packages/expo-modules-core/android/src/main/java/expo/modules/kotlin/services/ServicesRegistry.kt)).
+- Autolinking generates `getServices()` from each package's `android.services` list
+  ([`expo-constants`](https://github.com/expo/expo/blob/main/packages/expo-constants/expo-module.config.json)).
+  `AppContext` registers them before any module.
+- `register` is a plain map write, so a second provider silently replaces the first. `service<T>()` returns null when
+  there is none, and `ConstantsModule` then exposes no constants without saying why.
+
+Rex takes the shape (an interface, a generated list, registration before modules) and not the silence, which is
+VRCode's problem today.
+
+## 3. The Rust API
+
+### 3.1 Declaring, providing, using
+
+The consumer, or a crate below it, declares the trait:
+
+```rust
+// vrcode_modules_startup
+/// What the opening asks of the scene.
+#[rex::service]
+pub trait OpeningScene: Send + Sync {
+    /// Whether the Spatial SDK's scene is up.
+    fn ready(&self) -> bool;
+    fn viewer(&self) -> Option<Pose>;
+}
+```
+
+A crate that may depend on both sides provides it:
+
+```rust
+// vrcode_modules_frame_frame
+#[derive(Default)]
+pub struct FrameScene;
+
+#[rex::provide]
+impl OpeningScene for FrameScene {
+    fn ready(&self) -> bool { vrcode_modules_frame_lifecycle::room_ready() }
+    fn viewer(&self) -> Option<Pose> { crate::scene_viewer() }
+}
+```
+
+The consumer calls it:
+
+```rust
+let scene = rex::service::<dyn OpeningScene>();          // &'static dyn OpeningScene
+let room_ready = scene.ready();
+```
+
+- `#[rex::service]` keeps the trait as written and adds `impl rex::Service for dyn OpeningScene`, which holds the slot.
+  The author writes `Send + Sync`, as for `#[rex::listener]` (REX.md 16).
+- `rex::service::<dyn T>()` panics with `ERR_REX_NO_SERVICE`, naming the trait, when nothing is installed.
+  `rex::try_service` returns a `rex::Result`. This is the split `Module::get()` and `try_get()` have. In a checked app
+  it can only fail before `start()`, or in a test that installed no fake.
+- A provider implements `Default`. Rex constructs it once and keeps it for the process.
+- `#[rex::service(optional)]` allows no provider, and makes `try_service` the only accessor.
+- `#[rex::service(android)]` and `#[rex::provide(android)]` limit either side to a platform, as `#[rex(android)]`
+  does for a member. Rex writes the `cfg`; a hand-written one stays `REX0105`.
+
+I compiled a hand-expanded version of this as three crates (consumer, provider, link) with rustc 1.94. The call went
+through and a second install was reported.
+
+### 3.2 What Rex generates
+
+`rex-codegen` already walks a crate's module tree and writes `generated/rex.json` (REX.md 6.7, 7). It gains two lists:
+
+```text
+"services":  [ { "name": "OpeningScene", "optional": false, "platforms": ["android", "apple"], "source": "…" } ],
+"providers": [ { "type": "FrameScene", "service": "vrcode_modules_startup::OpeningScene", "platforms": […] } ]
+```
+
+`linkCrate` (`hosts/node/src/autolinking/link.ts`) reads them through `readCrate` (`crate.ts`), as it reads Rust
+modules now. `run()` in the generated `src/lib.rs` gets one line per provider, before everything else:
+
+```rust
+fn run() -> bool {
+    let mut ok = true;
+    // vrcode_modules_startup::OpeningScene <- vrcode_modules_frame_frame::FrameScene
+    ok &= ::rex::services::install::<dyn vrcode_modules_startup::OpeningScene>(
+        ::std::boxed::Box::leak(::std::boxed::Box::<vrcode_modules_frame_frame::FrameScene>::default()));
+    // then rex::js::register(...), rex::web::register_buffer(...) and the start hooks, as today
+```
+
+This works because the link crate sits above every module crate and nothing but the app's own library depends on it, so
+it can name both sides of any cycle. Three consequences:
+
+- **Names.** The link crate writes `<crate>::<Type>`, so services and providers must be public at the crate root. Rust
+  modules already follow that rule (`${c.lib}::${name}` in `link.ts`).
+- **Reach.** The link crate lists modules and `link.crates`. It must also list each crate in their dependency closure
+  that declares or provides a service. `linkCrate` already walks `pathDependencies` for `[patch.rex]`. That walk counts
+  optional dependencies whose feature is off, which this use must exclude.
+- **The owner crate cannot provide.** With `link.owner`, the app's library depends on the link crate, so the link crate
+  cannot name it. VRCode's adapters in `modules/xr-app/core/src/workspace_routes.rs` must move out.
+
+### 3.3 The checks
+
+The rule needs no analysis of who calls what: **when a crate that declares a service is linked, exactly one linked
+crate provides it on each platform the service covers.**
+
+| Code | Problem | Help it prints |
+| --- | --- | --- |
+| `REX0504` | no provider | an unlinked workspace crate that has one, to add to `link.crates`, or `optional` |
+| `REX0505` | two providers for one platform | both types and files |
+| `REX0506` | a provider names a service in no linked crate | the crate it expected |
+| `REX0115` | the trait is generic, not object-safe, or lacks `Send + Sync` | what to write |
+| compiler | the type does not implement the trait, or has no `Default` | rustc's error at the generated line |
+
+- `rex generate --all` already finds every workspace crate that depends on `rex` (`codegen-crates.ts`), which is how
+  `REX0504` can suggest a crate.
+- The link crate is committed, so a changed provider shows in review. `rex autolinking verify` must compare it with
+  what would be generated, or a stale one could hide a missing provider.
+- A test library (`--module`) and the Node add-on build with other crates missing or mocked (REX.md 16, "Bun and
+  Node"). There a missing provider is a warning, and the call fails with `ERR_REX_NO_SERVICE`, like `ERR_REX_NOT_MOCKED`.
+
+### 3.4 Compared with `linkme` and `inventory`
+
+VRCode already uses `linkme` 0.3.38 once, in `modules/voice/src/rex.rs:32`. I read both crates' sources and
+documentation; I did not build either for these targets.
+
+| | Generated link crate | `linkme` 0.3 | `inventory` 0.3 |
+| --- | --- | --- | --- |
+| How | direct calls | a linker section per slice | a constructor per item, before `main` or at `dlopen` |
+| Missing provider | generation error | empty slice at run time | empty iterator at run time |
+| Two providers | generation error | two elements at run time | two items at run time |
+| Android | yes | yes | yes |
+| macOS, iOS | yes | yes | yes |
+| Web (wasm) | yes | **no**: compile error, "not implemented for this platform" | yes, with a caveat about `__wasm_call_ctors` running more than once |
+| Node and Bun on macOS, Linux, Windows | yes | yes | yes |
+| Order | fixed, readable in the link crate | unspecified | unspecified |
+| A provider crate nothing else names | listed by Rex | its object can be left out of the link | the same |
+| crates.io downloads, last 90 days | | 14.8 million | 58.2 million |
+
+The last-but-one row matters most for Apple, where Rex ships a static archive. It is a known hazard of both techniques
+that I have not reproduced here.
+
+The repository rule is to use the most used maintained crate. If Rex had no link crate that would be `inventory`. Rex
+already has a generator that lists every crate and registers its modules, and neither library provides the check this
+plan is for. What Rex adds at run time is a `std::sync::OnceLock` per service.
+
+A link-time symbol (`extern "Rust"` with one `#[no_mangle]` definition) would also catch both errors. It is rejected:
+every unit test of a consumer would fail to link without a stub, and a shared library on Android may leave a symbol
+undefined until it loads.
+
+## 4. Start order
+
+`rex_autolink::start()` runs once (`OnceLock` in `link.ts`): install services, register JavaScript modules, run start
+hooks. No Rust module or hook can run before every service is installed, so the order of hooks stops mattering for them.
+
+**Kotlin modules are constructed earlier.** `RexLink.start` creates the host, then loads the Rust library
+(`hosts/node/android/link/.../RexLink.java`). VRCode does the same in `XrApplication.startRex`, and must, because
+`JNI_OnLoad` looks for that host. So "before any module boots" holds for Rust. A Kotlin module's constructor cannot
+use anything from Rust, with or without services.
+
+On Apple, `RexLinkBoot`'s `+load` calls `rex_link_start` (`hosts/node/apple/rex_modules.rb`) before `main`. A
+provider's `Default` must therefore only build its own value: no module calls, no other services, no I/O.
+
+## 5. Kotlin and Swift using a service another module provides
+
+This is Expo's case. **Recommendation: do not build it.**
+
+- Kotlin already has a lookup: `ExpoContext.module<T>()` (`android/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt`).
+  VRCode uses it widely. Every instance exists once `RexHost.start` returns; only a constructor can see too few.
+- Swift has `RexRegistry.shared.instance(of:)`, which creates on demand and stops with a message when a module reaches
+  itself while it initializes.
+- What Expo adds is lookup by interface, for Gradle projects that cannot depend on each other. I did not find a VRCode
+  case that needs it. Shared logic belongs in Rust there anyway, where a Rust service covers it.
+
+Revisit this if a published Rex module needs to offer a platform interface to modules it does not know.
+
+## 6. Closures Rust binds into Kotlin
+
+VRCode has 71 `lateinit var x: RexCallback_…` fields and 110 `override fun bindX(...)` in 33 files; `FrameModule.kt`
+alone has 43 of the latter. Each is the same three steps by hand: Rust creates and detaches closures, Kotlin copies
+them into fields, and callers hope the fields are set.
+
+VRCode's rule (`docs/xr-typescript-logic.md`, "Calls go down"): Kotlin and Swift reach Rust only through what Rust
+installed, and never look up a Rust API.
+
+### Option A: leave it
+
+No Rex work. The boilerplate and the `UninitializedPropertyAccessException` stay.
+
+### Option B: the Spec stores the closures (recommended)
+
+```rust
+#[rex(installed)]
+fn profiles(create: rex::Closure<(ProfileOptions,), bool>, release: rex::Closure<(i64,), ()>);
+```
+
+- The Kotlin Spec gets a concrete `profiles` property holding the generated `fun interface`s, and the Swift Spec the
+  same. The implementing class writes neither a field nor a `bindProfiles`.
+- Reading it before Rust installed it throws `ERR_REX_NOT_INSTALLED` with the module and member. `profilesOrNull`
+  covers callers that tolerate absence, as several nullable fields in `FrameModule.kt` do.
+- Rust installs with one call that also keeps the closures alive, replacing the `detach()` calls.
+- The precedent is events: "The Spec owns the event" (REX.md 5.3).
+
+**Rule: unchanged.** Rust still decides what to install and when. It removes the storage, not the install step, so a
+closure Rust never installs is still a run-time error.
+
+### Option C: Kotlin calls a Rust service
+
+```rust
+#[rex::service(kotlin = "dev.improve.vrcode.packs.PackValidator")]
+pub trait PackValidator: Send + Sync { fn color(&self, value: &str) -> i32; }
+```
+
+Rex generates a Kotlin interface, backs it with Rust and fills it in `start()`. `PackageValidator.kt`, whose job is to
+be Rust's functions for Kotlin, would disappear. A missing provider becomes a generation error, as in section 3.3.
+
+**Rule: this bends it, and Leon should decide.** By the letter, the link crate installs the service and it is Rust. By
+the intent, Kotlin now holds a named Rust API and can call it whenever it likes. It also makes upward calls cheap to
+add, against the rule that Kotlin never calls Rust once per decision. It needs wire types, `REX02xx` checks and both
+platform generators, so it is several times the work of B.
+
+B does not block C. I recommend B, then looking at which bindings are left.
+
+## 7. Lifecycle, threads and tests
+
+**Host restarts.** Services are untouched when a `RexHost` closes and another starts. A provider that calls a Kotlin
+module must call `Module::try_get()` each time and not store the `Bound`: `HostCache`
+(`crates/rex/src/android/host.rs`) binds again for a new host, but a held `Arc` keeps calling the old one.
+
+Subscriptions and installed closures do belong to a host. Today `rex_api` only reports the current host when asked
+(`current_host`), and start hooks run once per process, so after a restart nothing subscribes again. Services neither
+cause nor fix this. VRCode starts one host per process. Fixing it means a "host started" notification, which is an
+open question below.
+
+**Per-activity state.** A service method takes a `rex::ActivityId`, and its provider keys state by it and drops it on
+`rex::on_activity`'s `Destroyed`. There are no per-activity services. Slots that are set and cleared with an activity,
+such as `LINKS` in `lib/account/phones/src/phones.rs`, stay as they are.
+
+**Teardown.** None. Providers are never dropped, as Rust statics are not. Anything with an end belongs to an activity,
+a host or a guard.
+
+**Processes and libraries.** Each process installs its own services. So does each Rust library in a process: the
+Quest's OpenXR layer is a separate library that `modules/frame/layer/src/layer.rs` finds with `dlsym`, and services do
+not reach across that.
+
+**Threads.** `start()` installs on its own thread. `OnceLock` makes the provider visible to every other. Methods take
+`&self` on any thread; a method that must run on the scene thread says so, as these traits do now. A call costs an
+atomic load and a virtual call, so it suits per-frame code.
+
+**Tests.** Nothing is installed in a unit test, because the link crate is not there. A test installs a fake:
+
+```rust
+let _scene = rex::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
+```
+
+It returns the existing `rex::mock::Mocked` guard (`crates/rex/src/mock.rs`): one process-wide lock, the earlier value
+restored on drop, and mixing with module mocks in one test. It would be available where mocks are today, so a device
+build keeps the plain load. This also improves on `OnceLock` slots, which one test sets for every later test.
+
+## 8. VRCode: the slots
+
+### 8.1 How these were counted
+
+I searched tracked `.rs` files for slots filled with `let _ = X.set(...)`, leaving out tests, a device test's `JavaVM`
+and one slot that only holds a watch open. That gives 46, not the 36 in the brief. Cycles come from
+`cargo metadata` over the workspace's 621 crates, counting normal dependencies for all targets, and
+`cargo tree -p vrcode_modules_frame_lifecycle -i vrcode_modules_startup` confirms the room-ready one.
+
+"Cycle" means the provider's crate already reaches the slot's crate. "Direct" means it does not, so the slot's crate
+could depend on the provider. I added all the direct edges to the graph together and they create no cycle. That shows
+Cargo would accept them, not that each is good layering, and I built nothing.
+
+### 8.2 Slots that break a real cycle (22)
+
+| Slot | File | Provider | Path from provider back to the slot |
+| --- | --- | --- | --- |
+| `ROOM_READY` | `modules/startup/src/opening.rs:97` | `modules/frame/lifecycle` | `xr-app` → `startup` |
+| `VIEWER` | `modules/startup/src/opening.rs:101` | `modules/frame/frame` | `xr-app` → `startup` |
+| `LAYER` | `modules/background/background-quest/runtime/room-runtime/src/room_runtime.rs:57` | `modules/frame/lifecycle` | `background-quest` → `runtime` |
+| `PANELS` | `modules/frame/core/windows/present/src/gaze_badge_panels.rs:12` | `modules/windows` | direct |
+| `DRIVER` | `modules/frame/core/windows/present/src/theme_pane.rs:19` | `modules/windows` | direct |
+| `FOLLOWER` | `modules/frame/core/windows/present/src/window_follower.rs:13` | `modules/xr-app` | `frame/core` → `windows` |
+| `WINDOW_GESTURES_STEP`, `_SOUND` | `modules/frame/core/menus/packet-util/src/gesture_hooks.rs:6` | `modules/frame/core/gesture-wiring` | direct |
+| `EFFECT_SINK` | `modules/terminal-grid/src/android_body.rs:263` | `modules/terminal-spatial/terminal-binding` | direct |
+| `EXTENSION_REGISTRY` | `modules/windows/src/registry.rs:77` | `lib/xr-runtime/extensions` | direct |
+| `LINKS` | `modules/menu/src/runtime.rs:42` | `modules/cast`, `modules/terminal/actions` and others | `notifications` → `menu` |
+| `LIVE_FLAGS` | `modules/xr-app/wearer/src/wearer.rs:46` | `modules/frame/options` | `xr-app` → `wearer` |
+| `ON_DETACH` | `modules/xr-app/admin/src/admin.rs:15` | `modules/xr-app` | direct |
+| `READER` | `modules/connection/platform/src/mac_link.rs:38` | `modules/connection` | direct |
+| `ICE_CHANGED` | `modules/connection/src/app/connection_runner.rs:98` | `modules/desktop/desktop-session` | direct |
+| `OUTPUTS_CHANGED` | `modules/desktop-stream/audio-routes/src/audio_routes.rs:136` | `modules/desktop/desktop-session` | `desktop-stream` |
+| `ON_STOP` | `lib/cast/capture/src/capture_requests.rs:27` | `lib/cast/host/activity` | direct |
+| `SETTINGS_FRAMES` | `lib/speech/service-link/src/service_link.rs:155` | `lib/speech/settings-control` | direct |
+| `FILES_DIR` | `lib/voice/moonshine/src/speech_api.rs:24` | `modules/voice` | direct |
+| `API` | `lib/keyboard/desktop-keys/src/desktop_key_requests.rs:18` | `modules/keyboard` | direct |
+| `NOTICE` | `lib/xr-runtime/running/src/commands.rs:28` | `lib/xr-runtime/extensions` | direct |
+| `LIVE_CALL` | `lib/xr-runtime/running/src/commands.rs:32` | `lib/xr-runtime/extension-host-ports` | direct |
+
+In this table "direct" means the provider depends on the slot's crate with nothing between. All 22 can become
+services. Two are also worth splitting instead: `room_ready` only reads a bit of the lifecycle state, and `startup`
+already depends on `frame/core`, so a small crate holding that state below both would remove the slot.
+
+### 8.3 Slots that could be a direct dependency (17)
+
+| Slot | File | Provider |
+| --- | --- | --- |
+| `TERMINAL` (bodies) | `modules/frame/terminal-bodies/src/terminal_bodies.rs:37` | `modules/terminal-grid`, **already reached** |
+| `TERMINAL` (drags) | `modules/frame/frame/src/pointer_drags/pointer_drags.rs:28` | `modules/terminal-spatial/terminal-binding`, **already reached** |
+| `SHOWN_FOLLOWER` | `modules/keyboard/src/kotlin/keyboard_host.rs:31` | `modules/menu`, **already reached** |
+| `DISPLAYS` | `modules/frame/frame/src/desktop_panes/desktop_panes.rs:45` | `modules/desktop/panes`, **already reached**, and `modules/desktop` |
+| `SINK` | `modules/frame/core/desktop/pane-input/src/pane_sink.rs:15` | `modules/desktop-stream` |
+| `LAYER` | `lib/cast/shell/scene/src/driver.rs:15` | `modules/frame/layer` |
+| `SCREENS` | `lib/cast/live/src/sources.rs:30` | `modules/terminal-spatial/terminal-binding` |
+| `HUB` | `lib/speech/settings-link/src/settings_connection.rs:102` | `modules/settings-store/ffi` |
+| `CLOUD` | `lib/account/link/src/link.rs:232` | `modules/settings-store/ffi` |
+| `GESTURES` | `modules/layouts/gestures/extensions/src/extensions.rs:40` | `modules/settings-store/ffi` |
+| `PREVIEW_FOLLOWER` | `modules/tutorial/src/hub/lesson_hub.rs:40` | `modules/menu` |
+| `READY` | `lib/xr-runtime/extension-host-ports/src/extension_host.rs:40` | `modules/xr-app` |
+| `EAS` | `modules/xr-app/reinstall/src/reinstall.rs:45` | `lib/cast/builds/host` |
+| `HELD` | `modules/xr-app/reinstall/src/reinstall.rs:46` | `lib/cast/link-builds/host` |
+| `BUILDS_LINKED` | `modules/xr-app/build-link/src/build_link.rs:16` | `lib/cast/link-builds/host` |
+| `OPEN_BUILDS`, `CLOSE_BUILDS` | `modules/xr-app/build-link/src/build_link.rs:17` | `lib/speech/settings-link` |
+
+"Already reached" means the slot's crate depends on the provider, directly or not, so the call needs at most a line in
+`Cargo.toml`. The comments there ("the terminal binding is not the frame's dependency") are out of date. For the others,
+a direct edge makes a low crate build a high one. `SINK`, `HUB`, `CLOUD` and `GESTURES` are the doubtful cases and may
+be better as services.
+
+### 8.4 Slots filled inside their own crate (7)
+
+- `modules/voice`: `OPS` (with the `linkme` slice), `ACTIVITY_GONE`, `ACTIVITY_HOST`, `CURRENT_ACTIVITY`, `PUSH`.
+- `lib/cast/live`: `EVENTS`.
+- `modules/terminal-spatial/terminal-binding`: `BODIES`. `jni_boot.rs` hands the crate its own `RendererBodies`.
+
+Rust modules in one crate may call each other, so a service adds nothing. Commit `18f0be02a8` added some of the voice
+slots on purpose, to break import cycles between files. If that matters, the fix is a smaller crate.
+
+### 8.5 Not services
+
+- **Set again or cleared** (`Mutex<Option<Arc<dyn …>>>`): `LINKS` in `lib/account/phones`, `CAST` in
+  `lib/cast/builds/host`, `LISTENER` in `modules/desktop-stream/windows`. They follow an activity or a connection.
+- **Lists of followers** (`Mutex<Vec<…>>`): `PEERS` and `ON_DESKTOP` in `lib/speech/settings-link`, `FOLLOWERS` in
+  `modules/settings-store/ffi`, `ON_FORGET` in `lib/xr-runtime/activity`. These are subscriptions.
+- **`LOOK_SOURCE` and `PACKS_SOURCE`** in `terminal-binding/src/appearance.rs` are `RwLock` slots with the same purpose
+  as 8.3. Both providers can be direct dependencies.
+- **Module state** (`LazyLock<Mutex<State>>`, 54 by my count) **and constants** (`LazyLock<Regex>`, 30). Services change
+  neither. A provider may hold its state in its own struct, but moving it there gains little.
+
+I did not trace every `OnceLock` holding a plain struct, such as `PAINTER` in `modules/frame/thumbs`. Phase 0 should.
+
+### 8.6 What replaces `jni_boot.rs`
+
+By my count it makes 54 distinct calls into other crates and its own adapters, besides `rex_autolink::start()` (the
+brief says about 78). VRCode has no `start` hook in any `expo-module.config.json` today.
+
+| Now | Becomes |
+| --- | --- |
+| `rex_autolink::start()` | the same call, which now also installs services and runs hooks |
+| `register_*`, `set_*`, `on_*`, and the adapters in `workspace_routes.rs` and `menu_links.rs` | services or direct calls; the adapters move to the provider's crate |
+| the `boot()` calls that subscribe to events or install closures | start hooks |
+| the calls made only when `Boot::Started` | hooks that need a host |
+| `native_libraries::boot(&vm)`, the timing log, QuickJS's `RegisterNatives` | stay, since they need the `JavaVM` |
+
+Two gaps in `start` need filling first. It is one path per npm module, so a crate in `link.crates` cannot have one. And
+hooks run in module order, which is alphabetical for local modules. I propose `#[rex::start]` on a public function,
+recorded in `rex.json`, run so that a crate starts after the crates it depends on, and `#[rex::start(host)]`, skipped
+when the process has no host. The config key would go.
+
+`ROOM_READY` shows why both halves matter: the service makes the missing provider an error, and the hook stops a new
+module from needing a line in `jni_boot.rs`.
+
+## 9. Phases
+
+Sizes are in files and lines because I have not prototyped the generator.
+
+| Phase | Work | Done when | Size |
+| --- | --- | --- | --- |
+| 0. Slots that need no service (VRCode) | Remove 8.4 and the "already reached" rows of 8.3, then the direct ones Leon agrees with. Trace the remaining `OnceLock` structs. | Those slots and their `jni_boot.rs` lines are gone, and each remaining slot is marked cycle or chosen. | 11 slots sure, up to 24; small edits |
+| 1. Rust services (Rex) | `#[rex::service]`, `#[rex::provide]`, `rex::service`, `rex::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
+| 2. Convert the cycles (VRCode) | `startup` first, then `frame/core`, `xr-app`, `terminal`, `connection` and `desktop`, `lib/*`, and `menu` last, since its `LINKS` has several providers. | Section 8.2 is empty. Deleting any provider makes `rex generate --all` fail and name it. | 22 slots, about 20 crates |
+| 3. Start hooks (Rex, then VRCode) | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
+| 4. Installed closures (Rex, then VRCode), if Leon picks B | `#[rex(installed)]` in the generator, the Kotlin compiler plugin and the Swift macro. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged. | the largest Rex change; 33 Kotlin files |
+
+Phases 0 and 1 are independent. Phase 2 needs 1. Phase 3 is easier after 2, when order no longer matters. Phase 4 needs
+none of the others. In phase 2 a half-converted `jni_boot.rs` is fine, because `start()` already runs first there.
+
+A provider or service crate must depend on `rex`. Some do not yet, such as `modules/frame/lifecycle`.
+
+## 10. Decisions (Leon, 2026-12-16)
+
+1. **Closures into Kotlin: option B.** The generated Spec stores the closures (`#[rex(installed)]`); "calls go down"
+   stays as written.
+2. **`SINK`, `HUB`, `CLOUD` and `GESTURES` become services**, so low crates do not build the settings store or the
+   desktop stream. The other rows of 8.3 become direct dependencies.
+3. **Voice's internal slots: split the crate** so the files that need each other no longer form an import cycle, and
+   call directly. The other two 8.4 slots (`EVENTS` in `lib/cast/live`, `BODIES` in the terminal binding) are called
+   directly within their crates.
+4. **Start hooks: yes.** `#[rex::start]` in Rust replaces the `start` config key outright (no backwards
+   compatibility).
+5. **Host restarts: keep it as it is.** Start hooks run once per process; document one host per process as the
+   supported shape. No "host started" notification for now.
+6. **One provider per service** in v1.

@@ -25,6 +25,12 @@ pub struct Declarations {
     pub module_imports: BTreeMap<String, TypeImports>,
     /// Types under a cfg gate, which are errors only when a member reaches them.
     pub conditional_types: BTreeMap<String, ConditionalType>,
+    /// `#[rex::service]` traits.
+    pub services: Vec<crate::linked::ServiceDecl>,
+    /// `#[rex::provide]` impls.
+    pub providers: Vec<crate::linked::ProviderDecl>,
+    /// `#[rex::start]` functions, in the order of the source.
+    pub starts: Vec<crate::linked::StartDecl>,
 }
 
 #[derive(Clone)]
@@ -51,6 +57,9 @@ impl Declarations {
         self.type_imports.extend(other.type_imports);
         self.module_imports.extend(other.module_imports);
         self.conditional_types.extend(other.conditional_types);
+        self.services.extend(other.services);
+        self.providers.extend(other.providers);
+        self.starts.extend(other.starts);
     }
 
     /// The declared type named `name`.

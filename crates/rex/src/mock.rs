@@ -90,6 +90,42 @@ impl Mocked {
     }
 }
 
+impl Mocked {
+    /// Takes the mock lock, then runs `install`, whose undo the guard runs when it drops.
+    pub(crate) fn with(install: impl FnOnce() -> Undo) -> Mocked {
+        let lock = MockLockHold::take();
+        let undo = vec![activities().scope(), install()];
+        Mocked { undo, _lock: lock }
+    }
+}
+
+/// Installs `fake` as the provider of the service `T` (`dyn Trait`) while the returned guard lives, in place of any
+/// provider the link crate installed: what a unit test of a crate that calls `rex::service::<dyn Trait>()` uses, since
+/// no link crate is there. It takes the same process-wide lock as a module's `mock()`, so a test may mix both, and
+/// dropping the guard puts back the fake installed before, none in a fresh test. The fake is leaked, so a reference
+/// `rex::service` returned stays valid after the guard drops.
+///
+/// ```ignore
+/// let _scene = rex::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
+/// ```
+///
+/// It exists in a build for macOS, Linux or Windows and wherever `rex`'s `mock` feature is on: an Android, iOS or web
+/// build without `mock` keeps a service call to the provider's plain load.
+#[cfg(any(
+    feature = "mock",
+    not(any(
+        target_os = "android",
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "visionos",
+        target_os = "watchos",
+        target_arch = "wasm32"
+    ))
+))]
+pub fn service<T: ?Sized + crate::Service>(fake: impl crate::services::Fake<T>) -> Mocked {
+    crate::services::mock_service(fake)
+}
+
 /// The mock lock alone, with nothing installed: for a test that checks how a module behaves with no mock (every
 /// member `ERR_REX_NOT_MOCKED`) while other tests install theirs. Keep it as `let _exclusive = rex::mock::exclusive();`
 /// before the check; installing mocks on the same thread afterwards is allowed.

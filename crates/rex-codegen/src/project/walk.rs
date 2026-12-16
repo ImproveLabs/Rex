@@ -38,6 +38,15 @@ pub(super) fn walk(
     for ty in declarations.conditional_types.values_mut() {
         ty.file = Some(conditional.map_or(relative.as_str(), |(_, file)| file).to_string());
     }
+    for service in &mut declarations.services {
+        service.file = relative.clone();
+    }
+    for provider in &mut declarations.providers {
+        provider.file = relative.clone();
+    }
+    for start in &mut declarations.starts {
+        start.file = relative.clone();
+    }
     for entry in &mut declarations.constants {
         entry.module.insert_str(0, namespace);
         entry.file = relative.clone();

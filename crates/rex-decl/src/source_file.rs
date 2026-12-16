@@ -54,6 +54,30 @@ fn type_imports(items: &[syn::Item]) -> TypeImports {
     imports
 }
 
+/// The `#[rex::service]`, `#[rex::provide]` or `#[rex::start]` attribute among `attrs`, with its arguments, when it is
+/// there: an error when it is conditional (under a `cfg_attr`, or in a module under a `cfg`).
+fn linked_attribute(
+    attrs: &[syn::Attribute],
+    kind: crate::linked::LinkedAttribute,
+    parent: Option<&syn::Attribute>,
+    place: impl Fn() -> String,
+) -> Result<Option<Vec<crate::Arg>>> {
+    let is = |meta: &syn::Meta| crate::linked::is_linked_attribute(meta) == Some(kind);
+    if let Some(attr) = conditional_contains(attrs, is) {
+        return Err(conditional(attr).within(place()));
+    }
+    let Some(attr) = attrs.iter().find(|attr| is(&attr.meta)) else { return Ok(None) };
+    if let Some(gate) = parent {
+        return Err(conditional(gate)
+            .within(place())
+            .help(format!("declare it unconditionally; target a platform with `#[rex::{}(android)]`", kind.name())));
+    }
+    Ok(Some(match &attr.meta {
+        syn::Meta::List(list) => read_args(list.tokens.clone())?,
+        _ => Vec::new(),
+    }))
+}
+
 fn read_items(
     items: &[syn::Item],
     out: &mut Declarations,
@@ -147,6 +171,13 @@ fn read_items(
                 });
             }
             syn::Item::Trait(item) => {
+                let service = crate::linked::LinkedAttribute::Service;
+                if let Some(args) =
+                    linked_attribute(&item.attrs, service, parent, || format!("{prefix}{}", item.ident))?
+                {
+                    out.services.push(crate::linked::read_service(item, &args)?);
+                    continue;
+                }
                 if let Some(attr) = conditional_contains(&item.attrs, |meta| has_attribute(meta, "listener")) {
                     return Err(conditional(attr).within(item.ident.to_string()));
                 }
@@ -190,6 +221,11 @@ fn read_items(
             syn::Item::Impl(item) => {
                 use syn::spanned::Spanned;
                 let place = || format!("{prefix}{}", crate::quote_type(&item.self_ty));
+                let provide = crate::linked::LinkedAttribute::Provide;
+                if let Some(args) = linked_attribute(&item.attrs, provide, parent, place)? {
+                    out.providers.push(crate::linked::read_provider(item, &args, &imports)?);
+                    continue;
+                }
                 if let Some(attr) =
                     conditional_contains(&item.attrs, |meta| is_module_attribute(meta) || has_attribute(meta, "object"))
                 {
@@ -224,6 +260,14 @@ fn read_items(
                     } else {
                         out.rust_modules.push(module);
                     }
+                }
+            }
+            syn::Item::Fn(item) => {
+                let start = crate::linked::LinkedAttribute::Start;
+                if let Some(args) =
+                    linked_attribute(&item.attrs, start, parent, || format!("{prefix}{}", item.sig.ident))?
+                {
+                    out.starts.push(crate::linked::read_start(item, &args)?);
                 }
             }
             syn::Item::Mod(module) => {

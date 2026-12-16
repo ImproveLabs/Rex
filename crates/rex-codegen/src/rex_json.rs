@@ -75,9 +75,53 @@ pub fn file(krate: &Crate<'_>, header: &str, exports: &RustExports<'_>) -> Resul
             }))
             .collect::<Vec<_>>());
     }
+    linked(krate, &mut root);
     let mut text = serde_json::to_string_pretty(&root).expect("a JSON value serializes");
     text.push('\n');
     Ok(text)
+}
+
+/// What the generated link crate calls (SERVICES.md 3.2): the crate's services, the providers it has, and its start
+/// hooks, each with its platforms and file. A key is written only when its list has something, so the `rex.json` of a
+/// crate with none is what it was before services.
+fn linked(krate: &Crate<'_>, root: &mut Value) {
+    let declarations = krate.declarations;
+    if !declarations.services.is_empty() {
+        root["services"] = json!(declarations
+            .services
+            .iter()
+            .map(|service| json!({
+                "name": service.name,
+                "optional": service.optional,
+                "platforms": service.platforms.names(),
+                "source": service.file,
+            }))
+            .collect::<Vec<_>>());
+    }
+    if !declarations.providers.is_empty() {
+        root["providers"] = json!(declarations
+            .providers
+            .iter()
+            .map(|provider| json!({
+                "platforms": provider.platforms.names(),
+                "service": format!("{}::{}", provider.service.krate.as_deref().unwrap_or("crate"), provider.service.name),
+                "source": provider.file,
+                "type": provider.ty,
+            }))
+            .collect::<Vec<_>>());
+    }
+    if !declarations.starts.is_empty() {
+        root["starts"] = json!(declarations
+            .starts
+            .iter()
+            .map(|start| json!({
+                "host": start.host,
+                "name": start.name,
+                "platforms": start.platforms.names(),
+                "source": start.file,
+            }))
+            .collect::<Vec<_>>());
+    }
 }
 
 fn declared_type(krate: &Crate<'_>, ty: &RustType, exports: &RustExports<'_>) -> Result<Value, String> {

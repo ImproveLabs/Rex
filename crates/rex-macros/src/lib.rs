@@ -12,6 +12,7 @@ mod error_codes;
 mod fields;
 #[cfg(feature = "js")]
 mod js;
+mod linked;
 mod location;
 mod module;
 mod web_derive;
@@ -69,4 +70,22 @@ pub fn object(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn listener(args: TokenStream, item: TokenStream) -> TokenStream {
     entry::listener(args, item)
+}
+
+/// A service: a trait one crate declares and another implements, which Rust calls with `rex::service::<dyn Trait>()`.
+#[proc_macro_attribute]
+pub fn service(args: TokenStream, item: TokenStream) -> TokenStream {
+    linked::service(args, item)
+}
+
+/// A service's provider: the `impl Service for Type` the link crate constructs (`Default`) and installs.
+#[proc_macro_attribute]
+pub fn provide(args: TokenStream, item: TokenStream) -> TokenStream {
+    linked::provide(args, item)
+}
+
+/// A start hook: a public function the link crate calls once per process, after the crates it depends on start.
+#[proc_macro_attribute]
+pub fn start(args: TokenStream, item: TokenStream) -> TokenStream {
+    linked::start(args, item)
 }

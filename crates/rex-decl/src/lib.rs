@@ -11,6 +11,7 @@ mod constants;
 mod declarations;
 mod diagnostic;
 mod error_codes;
+pub mod linked;
 mod module;
 pub mod names;
 pub mod rust_module;

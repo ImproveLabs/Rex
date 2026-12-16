@@ -46,6 +46,9 @@ pub const CONSTANT_OVERFLOW: &str = "REX0217";
 pub const CONSTANT_REPRESENTATION: &str = "REX0218";
 pub const LIFETIME_POSITION: &str = "REX0219";
 pub const AUDIENCE_CONFLICT: &str = "REX0114";
+pub const SERVICE_SHAPE: &str = "REX0115";
+pub const PROVIDER_SHAPE: &str = "REX0116";
+pub const START_SHAPE: &str = "REX0117";
 
 /// Every code with its description.
 pub const ALL: &[(&str, &str)] = &[
@@ -62,6 +65,21 @@ pub const ALL: &[(&str, &str)] = &[
         "A member takes `&self`, names its parameters, has no body, and is not generic, unsafe or variadic.",
     ),
     (ATTRIBUTE, "An attribute or attribute argument Rex does not know, or a value it does not take."),
+    (
+        SERVICE_SHAPE,
+        "A service (`#[rex::service]`) is a public, non-generic `Send + Sync` trait whose methods take `&self` and \
+         `dyn Trait` can call: not generic, not async, and naming neither `Self` nor `impl Trait` outside the receiver.",
+    ),
+    (
+        PROVIDER_SHAPE,
+        "A provider (`#[rex::provide]`) is `impl Service for Type` on a public, non-generic type named alone, which \
+         implements `Default`, with the service trait named by its path or imported by name.",
+    ),
+    (
+        START_SHAPE,
+        "A start hook (`#[rex::start]`) is a public function, re-exported at the crate root, that takes nothing, \
+         returns nothing, and is not generic, async, unsafe, extern or const.",
+    ),
     (AUDIENCE_CONFLICT, "A declaration is marked both `rs` and `js`, or a member conflicts with its module's audience."),
     (EVENT_SHAPE, "An event (`#[rex(event)]`) has no receiver, at most one payload parameter, and no result."),
     (CONDITIONAL, "A conditional Rex declaration or attribute, including a cfg-gated type a member uses: declare it unconditionally. Target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member."),

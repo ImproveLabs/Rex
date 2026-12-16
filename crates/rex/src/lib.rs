@@ -37,6 +37,8 @@ mod error_codes;
 mod executor;
 #[doc(hidden)]
 pub mod fields;
+mod host;
+pub mod services;
 pub mod wire;
 
 pub use activity::{on_activity, ActivityChange, ActivityId};
@@ -48,10 +50,15 @@ pub(crate) use error::panic_message;
 pub use error::{Error, ErrorKind, Result};
 pub use error_codes::ErrorCodes;
 pub use executor::{block_on, poll_once};
+pub use host::has_host;
 /// Layouts and views over shared memory (`rex_buffer::layout!`).
 pub use rex_buffer;
 /// Declare a platform module on a trait or a Rust module on an inherent impl.
 pub use rex_macros::{listener, module, object, record, Enum, ErrorCodes, Record, Union};
+/// Declare a service on a trait (`#[rex::service]`), provide one on an impl (`#[rex::provide]`), or mark a function the
+/// link crate calls once at start (`#[rex::start]`): SERVICES.md, REX.md section 17.
+pub use rex_macros::{provide, service, start};
+pub use services::{service, try_service, Service};
 
 /// Export a public Rust constant in generated bindings.
 ///

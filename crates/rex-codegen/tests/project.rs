@@ -892,3 +892,67 @@ fn typescript_file_names_follow_the_template_the_workspace_or_crate_sets() {
 fn swift_types<'a>(files: impl IntoIterator<Item = (&'a String, &'a String)>) -> Option<&'a String> {
     files.into_iter().find(|(path, _)| path.starts_with("swift/") && path.ends_with("Types.swift")).map(|(_, text)| text)
 }
+
+#[test]
+fn rex_json_lists_services_providers_and_start_hooks_and_nothing_else_is_generated_for_them() {
+    let dir = scratch("linked");
+    write(
+        &dir.join("scene/Cargo.toml"),
+        "[package]\nname = \"scene-crate\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"scene\"\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("scene/src/lib.rs"),
+        "mod boot;\npub use boot::*;\n\n/// Whether the scene is up.\n#[rex::service]\npub trait Scene: Send + Sync {\n    fn ready(&self) -> bool;\n}\n\n\
+         #[rex::service(optional, android)]\npub trait Telemetry: Send + Sync {\n    fn count(&self) -> usize;\n}\n\n\
+         #[derive(Default)]\npub struct Local;\n\n#[rex::provide(apple)]\nimpl Scene for Local {\n    fn ready(&self) -> bool {\n        true\n    }\n}\n\n\
+         #[rex::provide]\nimpl startup::Opening for Local {}\n",
+    );
+    write(
+        &dir.join("scene/src/boot.rs"),
+        "#[rex::start]\npub fn start() {}\n\n#[rex::start(host)]\npub fn subscribe() {}\n",
+    );
+    let changed = project::generate(&dir.join("scene/Cargo.toml"), false).unwrap();
+    assert_eq!(
+        changed,
+        ["generated/.gitattributes", "generated/rex.json"],
+        "only services and hooks: only the manifest"
+    );
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("scene/generated/rex.json")).unwrap()).unwrap();
+    assert_eq!(
+        manifest["services"],
+        serde_json::json!([
+            { "name": "Scene", "optional": false, "platforms": ["android", "apple", "web"], "source": "src/lib.rs" },
+            { "name": "Telemetry", "optional": true, "platforms": ["android"], "source": "src/lib.rs" },
+        ])
+    );
+    assert_eq!(
+        manifest["providers"],
+        serde_json::json!([
+            { "platforms": ["apple"], "service": "crate::Scene", "source": "src/lib.rs", "type": "Local" },
+            { "platforms": ["android", "apple", "web"], "service": "startup::Opening", "source": "src/lib.rs", "type": "Local" },
+        ])
+    );
+    assert_eq!(
+        manifest["starts"],
+        serde_json::json!([
+            { "host": false, "name": "start", "platforms": ["android", "apple", "web"], "source": "src/boot.rs" },
+            { "host": true, "name": "subscribe", "platforms": ["android", "apple", "web"], "source": "src/boot.rs" },
+        ])
+    );
+    // A crate without them writes none of the keys.
+    write(
+        &dir.join("door/Cargo.toml"),
+        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn open(&self);\n}\n",
+    );
+    project::generate(&dir.join("door/Cargo.toml"), false).unwrap();
+    let door = std::fs::read_to_string(dir.join("door/generated/rex.json")).unwrap();
+    for key in ["services", "providers", "starts"] {
+        assert!(!door.contains(&format!("\"{key}\"")), "{door}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

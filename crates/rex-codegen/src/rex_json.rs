@@ -46,11 +46,14 @@ pub fn file(krate: &Crate<'_>, header: &str, exports: &RustExports<'_>) -> Resul
         .map(|ty| declared_type(krate, ty, exports))
         .collect::<Result<Vec<_>, _>>()?;
     let mut root = json!({ "generated": header, "modules": modules, "package": krate.name, "types": types });
-    if !exports.lifetimes.objects.is_empty() {
+    let reached = |name: &&str| exports.lifetimes.reached.contains(name);
+    if exports.lifetimes.objects.keys().any(reached) {
         root["objects"] = json!(exports
             .lifetimes
             .objects
-            .values()
+            .iter()
+            .filter(|(name, _)| reached(*name))
+            .map(|(_, object)| object)
             .map(|object| json!({
                 "name": object.name,
                 "fingerprint": format!("{:016x}", rex_decl::rust_module::rust_module_fingerprint(object)),
@@ -58,11 +61,13 @@ pub fn file(krate: &Crate<'_>, header: &str, exports: &RustExports<'_>) -> Resul
             }))
             .collect::<Vec<_>>());
     }
-    if !exports.lifetimes.listeners.is_empty() {
+    if exports.lifetimes.listeners.keys().any(reached) {
         root["listeners"] = json!(exports
             .lifetimes
             .listeners
-            .values()
+            .iter()
+            .filter(|(name, _)| reached(*name))
+            .map(|(_, listener)| listener)
             .map(|listener| json!({
                 "name": listener.name,
                 "fingerprint": format!("{:016x}", rex_decl::rust_module::rust_listener_fingerprint(listener)),

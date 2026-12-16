@@ -16,6 +16,9 @@ pub(crate) struct Lifetimes<'a> {
     pub(crate) listeners: BTreeMap<&'a str, &'a ListenerDecl>,
     pub(crate) dependencies: BTreeMap<&'a str, (u64, BTreeSet<&'a str>)>,
     pub(crate) records: BTreeSet<String>,
+    /// The objects and listeners the crate's own modules reach: those `rex.json` lists, and the host registers
+    /// under this crate. `objects` and `listeners` also hold the ones the crate declares, for its TypeScript.
+    pub(crate) reached: BTreeSet<&'a str>,
 }
 
 pub(super) fn read<'a>(project: &'a Project, projects: &BTreeMap<&Path, &Project>) -> Result<Lifetimes<'a>, String> {
@@ -69,6 +72,21 @@ pub(super) fn read<'a>(project: &'a Project, projects: &BTreeMap<&Path, &Project
             &module.name,
             (extend_rust_fingerprint(rust_module_fingerprint(module), &hashes), objects.keys().copied().collect()),
         );
+        out.objects.extend(objects);
+        out.listeners.extend(listeners);
+    }
+    out.reached = out.objects.keys().chain(out.listeners.keys()).copied().collect();
+    // The crate writes the web wrapper of each object it declares, and its TypeScript declares each one it declares,
+    // with what they reach, even when only another crate's module hands them out.
+    for object in &project.declarations.rust_objects {
+        let (objects, listeners) = reach(project, &object.name, &object.functions, &mut out.records)?;
+        out.objects.insert(&object.name, object);
+        out.objects.extend(objects);
+        out.listeners.extend(listeners);
+    }
+    for listener in &project.declarations.rust_listeners {
+        let (objects, listeners) = reach(project, &listener.name, &listener.functions, &mut out.records)?;
+        out.listeners.insert(&listener.name, listener);
         out.objects.extend(objects);
         out.listeners.extend(listeners);
     }

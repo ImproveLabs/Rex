@@ -129,6 +129,16 @@ fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
     for crate_dir in [&dependency, &dependent] {
         project::generate(&crate_dir.join("Cargo.toml"), true).unwrap();
     }
+    // The declaring crate's types declare the object and listener its wrapper names, though no module of its own hands
+    // them out; its rex.json lists none, so the host registers them only under the crate whose module does.
+    let types = std::fs::read_to_string(dependency.join("generated/typescript/types.gen.ts")).unwrap();
+    for declaration in
+        ["export interface Watch extends Disposable {", "export type Progress = (bytes: bigint) => void;"]
+    {
+        assert!(types.contains(declaration), "{types}");
+    }
+    let manifest = std::fs::read_to_string(dependency.join("generated/rex.json")).unwrap();
+    assert!(!manifest.contains("\"objects\"") && !manifest.contains("\"listeners\""), "{manifest}");
     // The wrapper of a dependency's object is that crate's, imported from where it writes it.
     let wrapper = r#"import { encodeWatch, decodeWatch } from "../../../rex-dependency-fixture/generated/typescript/Watch.gen.web.ts";"#;
     let web = std::fs::read_to_string(dependent.join("generated/typescript/Streams.gen.web.ts")).unwrap();

@@ -162,8 +162,11 @@ def use_rex_modules!(options = {})
 end
 
 def rex_module_dependencies(s)
-  s.dependency 'RexCore/Core'
   resolution = Rex::Autolinking.current_resolution
+  # A module pod links the RexCore variant the app links: with Expo, RexCore/Expo, whose macros take the Expo
+  # arguments (`@RexModule(views:)`). Depending on RexCore/Core alone made CocoaPods build a second, Core-only
+  # RexCore for module pods, where those overloads do not exist.
+  s.dependency(resolution && resolution['expo'] ? 'RexCore/Expo' : 'RexCore/Core')
   return unless resolution
   s.dependency 'ExpoModulesCore' if resolution['expo']
 

@@ -31,8 +31,9 @@ Keep Expo autolinking enabled, call `use_expo_modules!` before `use_rex_modules!
 [Manual integration](INTEGRATING.md) describes why the host changes are needed.
 
 Remove custom Maven publication, macro staging, Cargo build phases, module lists and Rust library loads.
-The generated link crate replaces the handwritten Rust registry. Its lockfile at `.rex/link/Cargo.lock`
-belongs in source control. An app can include its own Rust crates with this optional `package.json` section.
+The generated link crate replaces the handwritten Rust registry. It is generated source: commit it
+(`.rex/link`, with its `Cargo.toml`, `src/`, `.cargo/config.toml` and `Cargo.lock`). The `.rex/.gitignore` Rex
+writes keeps only build output out of git: `target/`, the compiled Node add-on, `.rex/apple` and `.rex/web`. An app can include its own Rust crates with this optional `package.json` section.
 
 ```json
 {
@@ -96,7 +97,7 @@ rex-decl = { path = "node_modules/@improvelabs/rex/crates/rex-decl" }
 rex-codegen = { path = "node_modules/@improvelabs/rex/crates/rex-codegen" }
 ```
 
-After `npm install`, run `rex autolinking link`, commit `.rex/link/Cargo.lock`, then `cargo check --workspace`.
+After `npm install`, run `rex autolinking link`, commit `.rex/link`, then `cargo check --workspace`.
 
 Call `rex_autolink::start()` from your own `JNI_OnLoad` when app setup must run before RexLink's
 `nativeStart`; the first call runs registration and module `start` hooks, and RexLink's later call is a

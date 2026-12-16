@@ -293,6 +293,10 @@ describe("link", () => {
     const written1 = writeLinkCrate(link, res.projectRoot);
     expect(written1.length).toBe(4);
     expect(existsSync(join(res.projectRoot, ".rex/.gitignore"))).toBe(true);
+    // The link crate is generated source and stays in git; only build output is ignored.
+    const ignore = readFileSync(join(res.projectRoot, ".rex/.gitignore"), "utf8");
+    expect(ignore.split("\n")).toContain("target/");
+    expect(ignore).not.toMatch(/^(\*|\/?link\/?.*)$/m);
     const written2 = writeLinkCrate(link, res.projectRoot);
     expect(written2).toEqual([]);
 

@@ -268,7 +268,8 @@ export function writeLinkCrate(crate: LinkCrate, projectRoot: string): string[] 
   const rexDir = join(projectRoot, ".rex");
   if (crate.dir.startsWith(rexDir + sep)) {
     const ignore = join(rexDir, ".gitignore");
-    if (!existsSync(ignore)) write(ignore, `# ${HEADER}\n*\n!.gitignore\n!link/\nlink/*\n!link/Cargo.lock\n`);
+    // The generated link crates are source and are committed; only build output stays out of git.
+    if (!existsSync(ignore)) write(ignore, `# ${HEADER}\ntarget/\n/node/*.node\n/apple/\n/web/\n`);
   }
   return written;
 }

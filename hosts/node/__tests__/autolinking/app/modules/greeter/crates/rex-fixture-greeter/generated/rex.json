@@ -40,5 +40,17 @@
     }
   ],
   "package": "rex_fixture_greeter",
+  "starts": [
+    {
+      "host": false,
+      "name": "start",
+      "platforms": [
+        "android",
+        "apple",
+        "web"
+      ],
+      "source": "src/lib.rs"
+    }
+  ],
   "types": []
 }

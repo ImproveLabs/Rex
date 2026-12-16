@@ -25,8 +25,6 @@ export interface ResolvedModule {
   depth: number;
   config: ModuleConfig;
   crate?: ResolvedCrate;
-  /** The start hook as a Rust path from the link crate (`greeter::start`). */
-  start?: string;
   android?: { project: string; gradlePath: string };
   apple?: { podspec: string; pod: string };
 }
@@ -95,10 +93,6 @@ function module(root: string, pkg: PackageJson, config: ModuleConfig, local: boo
   const name = pkg.name ?? basename(root);
   const crate = config.crate ? readCrate(resolve(root, config.crate)) : undefined;
   const result: ResolvedModule = { name, version: pkg.version ?? "0.0.0", root, local, depth, config, crate };
-  if (config.start) {
-    if (!crate) throw new Error(`${name}: "start" needs a "crate"`);
-    result.start = `${crate.lib}::${config.start}`;
-  }
   if (config.android && platform !== "apple") {
     result.android = { project: resolve(root, config.android.project), gradlePath: gradlePath(name) };
   }
@@ -240,7 +234,6 @@ export function resolutionJson(resolution: Resolution) {
       version: m.version,
       root: m.root,
       local: m.local,
-      start: m.start ?? null,
       crate: m.crate ? { dir: m.crate.dir, package: m.crate.package, lib: m.crate.lib } : null,
       android: m.android ?? null,
       apple: m.apple ?? null,

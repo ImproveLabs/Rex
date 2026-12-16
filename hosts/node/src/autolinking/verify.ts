@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { linkCrate } from "./link.ts";
+import { LinkError } from "./linked.ts";
 import { APP_LINK_RLIB } from "./link-mode.ts";
 import {
   findEnclosingWorkspace,
@@ -68,10 +69,18 @@ export function verify(resolution: Resolution): Problem[] {
     }
   }
   for (const crate of resolution.appCrates) checkCrate(crate, true);
+  problems.push(...verifyLinkCrate(resolution));
 
   if (resolution.ownerCrate) {
     const owner = resolution.ownerCrate;
     checkCrate(owner, true);
+    if (owner.services.length > 0 || owner.providers.length > 0 || owner.starts.length > 0) {
+      problems.push({
+        where: at(join(owner.dir, "Cargo.toml")),
+        message:
+          "the owner crate declares services, providers or start hooks, which the link crate cannot name since the owner depends on it: move them to a crate in link.crates",
+      });
+    }
     const linkDir = resolve(resolution.projectRoot, resolution.config.link.dir);
     if (!crateTypesInclude(owner, "cdylib") && !crateTypesInclude(owner, "staticlib")) {
       problems.push({
@@ -114,6 +123,31 @@ export function verify(resolution: Resolution): Problem[] {
   }
 
   return problems;
+}
+
+/**
+ * The link crate as `rex` would write it: its services must each have one provider (`REX0504`, `REX0505`,
+ * `REX0506`), and the committed copy must be the same, or a stale one could hide a missing provider. A link crate not
+ * written yet is not checked: the build writes it.
+ */
+function verifyLinkCrate(resolution: Resolution): Problem[] {
+  let link: ReturnType<typeof linkCrate>;
+  try {
+    link = linkCrate(resolution);
+  } catch (error) {
+    if (error instanceof LinkError) return [{ where: "link crate", message: error.message }];
+    throw error;
+  }
+  if (!existsSync(join(link.dir, "Cargo.toml"))) return [];
+  const stale = Object.entries(link.files)
+    .filter(([file, contents]) => !existsSync(join(link.dir, file)) || readFileSync(join(link.dir, file), "utf8") !== contents)
+    .map(([file]) => relative(resolution.projectRoot, join(link.dir, file)));
+  return stale.length === 0
+    ? []
+    : [{
+        where: relative(resolution.projectRoot, link.dir) || ".",
+        message: `differs from what rex writes (${stale.join(", ")}): run rex autolinking link and commit the result`,
+      }];
 }
 
 function crateTypesInclude(crate: ResolvedCrate, kind: string): boolean {

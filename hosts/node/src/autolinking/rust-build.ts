@@ -186,6 +186,7 @@ export function buildAndroid(resolution: Resolution, build: AndroidBuild, only?:
 
 export function buildAndroidAll(resolution: Resolution, build: AndroidBuild, only?: string, extra?: AndroidExtraLibrary): AndroidRustBuildResult {
   const link = linkCrate(resolution, { only });
+  for (const warning of link.warnings) console.warn(warning);
   writeLinkCrate(link, resolution.projectRoot);
   const targetDir = join(resolution.projectRoot, ".rex", "target");
   const out = resolve(build.out);
@@ -317,6 +318,7 @@ export function strayDeploymentTargets(sdk: string, env: NodeJS.ProcessEnv): str
 
 export function buildApple(resolution: Resolution, build: AppleBuild, only?: string): string {
   const link = linkCrate(resolution, { only });
+  for (const warning of link.warnings) console.warn(warning);
   writeLinkCrate(link, resolution.projectRoot);
   const shippedLib = shippedLibrary(resolution);
   const shippedName = only !== undefined ? link.library : shippedLib.library;
@@ -384,6 +386,7 @@ export interface WebBuildResult {
 /** Build the link crate as a single wasm module and run wasm-bindgen 0.2.x. */
 export function buildWeb(resolution: Resolution, build: WebBuild, only?: string): WebBuildResult {
   const link = linkCrate(resolution, { only, web: true });
+  for (const warning of link.warnings) console.warn(warning);
   writeLinkCrate(link, resolution.projectRoot);
   const shippedLib = shippedLibrary(resolution);
   const shippedName = only !== undefined ? link.library : shippedLib.library;
@@ -444,6 +447,7 @@ export interface NodeBuild {
  */
 export function buildNode(resolution: Resolution, build: NodeBuild, only?: string): string {
   const link = linkCrate(resolution, { only, node: true });
+  for (const warning of link.warnings) console.warn(warning);
   writeLinkCrate(link, resolution.projectRoot);
   const root = declaredWorkspaceMember(link.dir);
   const packageName = link.library.replaceAll("_", "-");

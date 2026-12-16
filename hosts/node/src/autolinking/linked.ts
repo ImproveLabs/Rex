@@ -1,0 +1,237 @@
+// What the link crate's `start()` does besides registering modules (SERVICES.md 3 and 4): install each service's
+// provider, then run the start hooks, a crate's after those of the crates it depends on. The crates it reaches are
+// the linked ones and every crate in their dependency closure that declares or provides a service or has a start
+// hook, so a crate nothing lists by name still has its provider installed and its hooks run. A service with no
+// provider, or with two, is an error here, when `rex` writes the link crate, naming the service and the crates.
+import { existsSync } from "node:fs";
+import { join, relative } from "node:path";
+import { workspaceRexCrates } from "./codegen-crates.ts";
+import {
+  type LinkedPlatform,
+  type ManifestProvider,
+  type ManifestService,
+  type ManifestStart,
+  readCrate,
+  REX_CRATES,
+  type ResolvedCrate,
+} from "./crate.ts";
+
+/** An error in what the app links, with its `rex explain` code. */
+export class LinkError extends Error {
+  override name = "LinkError";
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(`error[${code}]: ${message}`);
+    this.code = code;
+  }
+}
+
+export const LINKED_PLATFORMS: readonly LinkedPlatform[] = ["android", "apple", "web"];
+
+interface Service extends ManifestService {
+  crate: ResolvedCrate;
+  /** `<lib>::<Trait>`, as the link crate names it. */
+  path: string;
+}
+
+interface Provider extends ManifestProvider {
+  crate: ResolvedCrate;
+  /** The service as `<lib>::<Trait>`, with `crate` resolved to the provider's own crate. */
+  servicePath: string;
+}
+
+export interface Linked {
+  /** The crates the link crate depends on beyond the modules and `link.crates`: those of their closure with any of
+   * the three. */
+  extra: ResolvedCrate[];
+  /** `run()`'s lines that install the providers, before anything else. */
+  installs: string;
+  /** `run()`'s lines that call the start hooks, after the modules are registered. */
+  hooks: string;
+  /** Whether those lines name `::rex`, which the link crate then depends on. */
+  needsRex: boolean;
+  /** Problems reported as warnings rather than errors (`strict: false`). */
+  warnings: string[];
+}
+
+export interface LinkedOptions {
+  projectRoot: string;
+  /** The platforms whose providers are checked: Android and Apple for the app's library, the web for wasm. */
+  platforms: readonly LinkedPlatform[];
+  /** Errors for a missing or duplicate provider; `false` makes them warnings (a test library, the Node add-on). */
+  strict: boolean;
+}
+
+/**
+ * The services, providers and start hooks of `roots` (the linked crates) and of the crates their dependencies reach,
+ * checked, with the lines `run()` gets. `byPackage` holds the module crates, which others take from the `rex`
+ * registry by package name.
+ */
+export function linked(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCrate>, options: LinkedOptions): Linked {
+  const graph = dependencyGraph(roots, byPackage);
+  const rootDirs = new Set(roots.map((c) => c.dir));
+  const crates = [...graph.crates.values()].filter(
+    (c) => rootDirs.has(c.dir) || c.services.length > 0 || c.providers.length > 0 || c.starts.length > 0,
+  );
+  const extra = crates.filter((c) => !rootDirs.has(c.dir)).sort((a, b) => a.package.localeCompare(b.package));
+  const at = (crate: ResolvedCrate, source: string) => relative(options.projectRoot, join(crate.dir, source)) || source;
+
+  const services = new Map<string, Service>();
+  for (const crate of crates) {
+    for (const service of crate.services) {
+      services.set(`${crate.lib}::${service.name}`, { ...service, crate, path: `${crate.lib}::${service.name}` });
+    }
+  }
+  const providers = crates.flatMap((crate) => crate.providers.map((provider) => resolveProvider(crate, provider)));
+  const warnings: string[] = [];
+  const report = (error: LinkError) => {
+    if (options.strict) throw error;
+    warnings.push(error.message.replace(/^error/, "warning"));
+  };
+
+  for (const provider of providers) {
+    if (services.has(provider.servicePath)) continue;
+    const [expected] = provider.servicePath.split("::");
+    const known = crates.find((c) => c.lib === expected);
+    report(
+      new LinkError(
+        "REX0506",
+        `${provider.crate.lib}::${provider.type} (${at(provider.crate, provider.source)}) provides ${provider.servicePath}, ` +
+          `which no linked crate declares\n  = help: ${
+            known
+              ? `crate ${known.package} declares no #[rex::service] ${provider.servicePath.split("::").pop()}: run rex generate there, or fix the trait's path`
+              : `expected #[rex::service] in a crate named ${expected}: link it (a dependency of a linked crate, or link.crates), or import the trait by name or write its path`
+          }`,
+      ),
+    );
+  }
+
+  const installs: string[] = [];
+  for (const service of [...services.values()].sort((a, b) => a.path.localeCompare(b.path))) {
+    const own = providers.filter((p) => p.servicePath === service.path);
+    for (const platform of options.platforms.filter((p) => service.platforms.includes(p))) {
+      const here = own.filter((p) => p.platforms.includes(platform));
+      if (here.length === 0 && !service.optional) {
+        report(
+          new LinkError(
+            "REX0504",
+            `service ${service.path} (${at(service.crate, service.source)}) has no provider on ${platform} among the linked crates ` +
+              `(${crates.map((c) => c.package).join(", ")})\n  = help: ${missingProviderHelp(service, options.projectRoot, graph.crates)}`,
+          ),
+        );
+      } else if (here.length > 1) {
+        report(
+          new LinkError(
+            "REX0505",
+            `service ${service.path} has ${here.length} providers on ${platform}: ${here
+              .map((p) => `${p.crate.lib}::${p.type} (${at(p.crate, p.source)})`)
+              .join(" and ")}\n  = help: keep one provider per service, or limit each to its platforms with #[rex::provide(android)]`,
+          ),
+        );
+      }
+    }
+    for (const provider of own) {
+      const platforms = LINKED_PLATFORMS.filter((p) => provider.platforms.includes(p) && service.platforms.includes(p));
+      if (platforms.length === 0) continue;
+      const line = `ok &= ::rex::services::install::<dyn ${service.path}>(::std::boxed::Box::leak(
+        ::std::boxed::Box::<${provider.crate.lib}::${provider.type}>::default(),
+    ));`;
+      installs.push(`    // ${service.path} <- ${provider.crate.lib}::${provider.type}\n${gate(platforms, line)}`);
+    }
+  }
+
+  const ordered = startOrder(crates.filter((c) => c.starts.length > 0), graph.closures);
+  const starts = ordered.flatMap((crate) => crate.starts.map((start) => ({ crate, start })));
+  const anyHost = starts.some(({ start }) => start.host);
+  const hooks = starts.map(({ crate, start }) => {
+    const call = `${crate.lib}::${start.name}();`;
+    const line = gate(LINKED_PLATFORMS.filter((p) => start.platforms.includes(p)), start.host ? `if host { ${call} }` : call);
+    return `    // ${start.host ? "#[rex::start(host)] " : ""}${at(crate, start.source)}\n${line}`;
+  });
+  return {
+    extra,
+    installs: installs.map((line) => `${line}\n`).join(""),
+    hooks: `${anyHost ? "    #[allow(unused_variables)]\n    let host = ::rex::has_host();\n" : ""}${hooks.map((line) => `${line}\n`).join("")}`,
+    needsRex:
+      installs.length > 0 || anyHost || starts.some(({ start }) => LINKED_PLATFORMS.some((p) => !start.platforms.includes(p))),
+    warnings,
+  };
+}
+
+/** A statement on the platforms named: inside `rex`'s platform macros unless it is on every one. */
+function gate(platforms: readonly LinkedPlatform[], statement: string): string {
+  if (LINKED_PLATFORMS.every((p) => platforms.includes(p))) return `    ${statement}`;
+  return platforms.map((p) => `    ::rex::on_${p}! { ${statement} }`).join("\n");
+}
+
+function resolveProvider(crate: ResolvedCrate, provider: ManifestProvider): Provider {
+  const [first, ...rest] = provider.service.split("::");
+  const servicePath = first === "crate" ? [crate.lib, ...rest].join("::") : provider.service;
+  return { ...provider, crate, servicePath };
+}
+
+/** Where a missing provider could come from: a workspace crate the app does not link that has one. */
+function missingProviderHelp(service: Service, projectRoot: string, linked: Map<string, ResolvedCrate>): string {
+  const fallback = `provide it with #[rex::provide] in a linked crate, or declare it #[rex::service(optional)]`;
+  let manifests: string[];
+  try {
+    manifests = workspaceRexCrates(projectRoot);
+  } catch {
+    return fallback;
+  }
+  for (const manifest of manifests) {
+    const dir = manifest.replace(/[/\\]Cargo\.toml$/, "");
+    if (linked.has(dir)) continue;
+    const crate = readCrate(dir);
+    const provider = crate.providers.map((p) => resolveProvider(crate, p)).find((p) => p.servicePath === service.path);
+    if (provider) {
+      return `${crate.package} (${relative(projectRoot, dir)}) provides it with ${crate.lib}::${provider.type}, but the app does not link it: add "${relative(projectRoot, dir)}" to link.crates`;
+    }
+  }
+  return fallback;
+}
+
+interface Graph {
+  /** Every crate reached, by directory. */
+  crates: Map<string, ResolvedCrate>;
+  /** The directories each crate depends on, directly or not. */
+  closures: Map<string, Set<string>>;
+}
+
+/** The crates `roots` link, following their linked dependencies by path and from the `rex` registry. */
+function dependencyGraph(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCrate>): Graph {
+  const crates = new Map<string, ResolvedCrate>();
+  const closures = new Map<string, Set<string>>();
+  const direct = (crate: ResolvedCrate): ResolvedCrate[] => [
+    ...crate.linked.paths.filter((dir) => existsSync(join(dir, "Cargo.toml"))).map((dir) => crates.get(dir) ?? readCrate(dir)),
+    ...crate.linked.registry
+      .filter((name) => !REX_CRATES.some((builtin) => builtin === name))
+      .flatMap((name) => byPackage.get(name) ?? []),
+  ];
+  const visit = (crate: ResolvedCrate): Set<string> => {
+    const known = closures.get(crate.dir);
+    if (known) return known;
+    crates.set(crate.dir, crate);
+    const closure = new Set<string>();
+    // Cargo forbids cycles; this placeholder only stops a malformed graph from recursing forever.
+    closures.set(crate.dir, closure);
+    for (const dependency of direct(crate)) {
+      closure.add(dependency.dir);
+      for (const dir of visit(dependency)) closure.add(dir);
+    }
+    return closure;
+  };
+  roots.forEach(visit);
+  return { crates, closures };
+}
+
+/** The crates in an order where each comes after those it depends on; otherwise by library name. */
+function startOrder(crates: ResolvedCrate[], closures: Map<string, Set<string>>): ResolvedCrate[] {
+  const left = [...crates].sort((a, b) => a.lib.localeCompare(b.lib));
+  const order: ResolvedCrate[] = [];
+  while (left.length > 0) {
+    const next = left.findIndex((crate) => !left.some((other) => other !== crate && closures.get(crate.dir)?.has(other.dir)));
+    order.push(...left.splice(next === -1 ? 0 : next, 1));
+  }
+  return order;
+}

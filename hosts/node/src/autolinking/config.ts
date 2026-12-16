@@ -14,7 +14,6 @@ const androidLibrarySchema = z.strictObject({
 
 export const moduleConfigSchema = z.strictObject({
   crate: z.string().min(1).optional(),
-  start: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$/).optional(),
   android: z
     .strictObject({
       project: z.string().min(1),

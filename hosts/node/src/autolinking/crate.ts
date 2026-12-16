@@ -39,6 +39,42 @@ export interface ResolvedCrate {
   kotlinModules: string[];
   /** The Swift classes implementing its modules on Apple (`swift` in rex.json). */
   swiftModules: string[];
+  /** The crates linked into a library with it: its `[dependencies]` for any target, with an optional one only when a
+   * default feature turns it on. Build and dev dependencies are not linked. */
+  linked: { paths: string[]; registry: string[] };
+  /** Its `#[rex::service]` traits (`services` in rex.json, SERVICES.md 3.2). */
+  services: ManifestService[];
+  /** Its `#[rex::provide]` impls (`providers` in rex.json). */
+  providers: ManifestProvider[];
+  /** Its `#[rex::start]` functions, in source order (`starts` in rex.json). */
+  starts: ManifestStart[];
+}
+
+/** A platform as rex.json names it: Rex's backends. */
+export type LinkedPlatform = "android" | "apple" | "web";
+
+export interface ManifestService {
+  name: string;
+  optional: boolean;
+  platforms: LinkedPlatform[];
+  source: string;
+}
+
+export interface ManifestProvider {
+  /** The provider's type, public at its crate's root. */
+  type: string;
+  /** The service trait as `<crate>::<Trait>`, the crate as the provider's crate imports it, or `crate` for its own. */
+  service: string;
+  platforms: LinkedPlatform[];
+  source: string;
+}
+
+export interface ManifestStart {
+  name: string;
+  /** Skipped when the process has no host (`#[rex::start(host)]`). */
+  host: boolean;
+  platforms: LinkedPlatform[];
+  source: string;
 }
 
 type Table = Record<string, unknown>;
@@ -90,15 +126,21 @@ export function readCrate(dir: string): ResolvedCrate {
     : typeof crateType === "string"
       ? [crateType]
       : [];
-  const dependencies = [table(toml.dependencies), table(toml["build-dependencies"])];
+  const normal = [table(toml.dependencies)];
+  const build = [table(toml["build-dependencies"])];
   for (const target of Object.values(table(toml.target))) {
-    dependencies.push(table(table(target).dependencies), table(table(target)["build-dependencies"]));
+    normal.push(table(table(target).dependencies));
+    build.push(table(table(target)["build-dependencies"]));
   }
+  const dependencies = [...normal.map((group) => ({ group, normal: true })), ...build.map((group) => ({ group, normal: false }))];
+  const enabled = defaultEnabledDependencies(table(toml.features));
+  const linked: ResolvedCrate["linked"] = { paths: [], registry: [] };
   let rex: RexDependency | undefined;
   const registryDependencies: string[] = [];
   const pathDependencies: string[] = [];
   const workspace = enclosingWorkspaceDependencies(dir);
-  for (const [key, value] of dependencies.flatMap((group) => Object.entries(group))) {
+  const entries = dependencies.flatMap(({ group, normal }) => Object.entries(group).map(([key, value]) => ({ key, value, normal })));
+  for (const { key, value, normal: isNormal } of entries) {
     let spec = typeof value === "string" ? { version: value } : table(value);
     let base = dir;
     if (spec.workspace === true && workspace) {
@@ -108,6 +150,11 @@ export function readCrate(dir: string): ResolvedCrate {
     }
     const name = typeof spec.package === "string" ? spec.package : key;
     const registry = typeof spec.registry === "string" ? spec.registry : undefined;
+    if (isNormal && name !== "rex" && (spec.optional !== true || enabled.has(key))) {
+      if (registry === REX_REGISTRY && !linked.registry.includes(name)) linked.registry.push(name);
+      const path = typeof spec.path === "string" ? resolve(base, spec.path) : undefined;
+      if (registry !== REX_REGISTRY && path && !linked.paths.includes(path)) linked.paths.push(path);
+    }
     if (name === "rex") {
       rex = {
         registry,
@@ -128,8 +175,36 @@ export function readCrate(dir: string): ResolvedCrate {
     rex,
     registryDependencies,
     pathDependencies,
+    linked,
     ...manifestModules(dir),
   };
+}
+
+/** The optional dependencies the `default` feature turns on, directly or through other features. */
+function defaultEnabledDependencies(features: Table): Set<string> {
+  const enabled = new Set<string>();
+  const seen = new Set<string>();
+  const visit = (feature: string) => {
+    if (seen.has(feature)) return;
+    seen.add(feature);
+    const entries = features[feature];
+    if (!Array.isArray(entries)) {
+      // A feature that is not declared is an optional dependency's implicit feature.
+      if (feature !== "default") enabled.add(feature);
+      return;
+    }
+    for (const entry of entries) {
+      if (typeof entry !== "string") continue;
+      if (entry.startsWith("dep:")) enabled.add(entry.slice(4));
+      else if (entry.includes("/")) {
+        const [dependency] = entry.split("/");
+        // `name?/feature` only adds a feature when something else turns the dependency on.
+        if (dependency && !dependency.endsWith("?")) enabled.add(dependency);
+      } else visit(entry);
+    }
+  };
+  visit("default");
+  return enabled;
 }
 
 interface ManifestModule {
@@ -142,10 +217,19 @@ interface ManifestModule {
 
 function manifestModules(
   dir: string,
-): Pick<ResolvedCrate, "rustModules" | "rustWebModules" | "kotlinModules" | "swiftModules"> {
+): Pick<
+  ResolvedCrate,
+  "rustModules" | "rustWebModules" | "kotlinModules" | "swiftModules" | "services" | "providers" | "starts"
+> {
   const path = join(dir, "generated", "rex.json");
   const manifest = existsSync(path)
-    ? (readJson(path) as { modules?: ManifestModule[]; objects?: { name: string }[] })
+    ? (readJson(path) as {
+        modules?: ManifestModule[];
+        objects?: { name: string }[];
+        services?: ManifestService[];
+        providers?: ManifestProvider[];
+        starts?: ManifestStart[];
+      })
     : {};
   const modules = manifest.modules ?? [];
   const objects = manifest.objects ?? [];
@@ -156,5 +240,8 @@ function manifestModules(
     rustWebModules: [...rustModules, ...objects.map((object) => object.name)],
     kotlinModules: modules.flatMap((m) => (on(m, "android") && m.kotlin ? [m.kotlin] : [])),
     swiftModules: modules.flatMap((m) => (on(m, "apple") && m.swift ? [m.swift] : [])),
+    services: manifest.services ?? [],
+    providers: manifest.providers ?? [],
+    starts: manifest.starts ?? [],
   };
 }

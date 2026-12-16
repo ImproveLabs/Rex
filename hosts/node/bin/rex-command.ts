@@ -103,7 +103,9 @@ function runCodegenCommand(check: boolean, args: { crate?: string; all: boolean;
   }
   if (!check && projectRoot && manifests.length > 0 && (args.all || args.project)) {
     const resolution = resolveModules(projectRoot);
-    writeLinkCrate(linkCrate(resolution), projectRoot);
+    const link = linkCrate(resolution);
+    for (const warning of link.warnings) console.warn(warning);
+    writeLinkCrate(link, projectRoot);
   }
 }
 
@@ -277,6 +279,7 @@ const autolinkingCommand = defineCommand({
         const resolution = resolveModules(args.project ?? process.cwd());
         const node = parseBuildPlatform(args.platform) === "node";
         const crate = linkCrate(resolution, { only: args.only, node });
+        for (const warning of crate.warnings) console.warn(warning);
         writeLinkCrate(crate, resolution.projectRoot);
         console.log(crate.dir);
       },

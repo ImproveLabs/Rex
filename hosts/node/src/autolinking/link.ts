@@ -3,7 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { stringify } from "smol-toml";
-import { readCrate, REX_CRATES, REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
+import { readCrate, REX_CRATES, REX_REGISTRY, type LinkedPlatform, type ResolvedCrate } from "./crate.ts";
+import { linked } from "./linked.ts";
 import { APP_LINK_RLIB, linkOwnership } from "./link-mode.ts";
 import { declaredWorkspaceMember } from "./workspace.ts";
 import type { Resolution, ResolvedModule } from "./resolve.ts";
@@ -30,6 +31,9 @@ export interface LinkCrate {
   javascriptModules: string[];
   /** Relative path to contents. */
   files: Record<string, string>;
+  /** What is wrong but does not stop this link crate: a missing or duplicate provider in a test library or the Node
+   * add-on, which other crates or mocks stand in for. */
+  warnings: string[];
 }
 
 const posix = (path: string) => path.split(sep).join("/");
@@ -66,8 +70,12 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   const unique = [...new Map(crates.map((c) => [c.package, c])).values()];
   const javascriptModules = unique.flatMap((c) => c.rustModules.map((name) => `${c.lib}::${name}`));
   const webBufferModules = unique.flatMap((c) => c.rustWebModules.map((name) => `${c.lib}::${name}`));
-  const starts = modules.flatMap((m) => m.start ?? []);
   const path = (target: string) => posix(relative(dir, target));
+  // The app's library is checked for Android and Apple, the wasm one for the web. A test library and the Node add-on
+  // link part of the app, with mocks for the rest, so a missing provider there is a warning.
+  const hostPlatform: LinkedPlatform = process.platform === "darwin" ? "apple" : "android";
+  const platforms: LinkedPlatform[] = web ? ["web"] : node ? [hostPlatform] : ["android", "apple"];
+  const items = linked(unique, byPackage, { projectRoot, platforms, strict: !node && options.only === undefined });
 
   const dependencies: Record<string, unknown> = {};
   if (web) {
@@ -79,8 +87,10 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
     dependencies.rex = { version: "*", registry: REX_REGISTRY, features: ["js", "node", "mock"] };
   } else if (javascriptModules.length > 0) {
     dependencies.rex = { version: "*", registry: REX_REGISTRY, features: ["js"] };
+  } else if (items.needsRex) {
+    dependencies.rex = { version: "*", registry: REX_REGISTRY };
   }
-  for (const crate of unique) dependencies[crate.package] = { path: path(crate.dir) };
+  for (const crate of [...unique, ...items.extra]) dependencies[crate.package] = { path: path(crate.dir) };
 
   // Every crate a module takes from the `rex` registry is patched to its path: Rex's own, and module crates.
   const patch: Record<string, unknown> = {};
@@ -102,7 +112,7 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
     }
   };
   unique.forEach(visit);
-  if (web || node || javascriptModules.length > 0 || webBufferModules.length > 0) fromRegistry.add("rex");
+  if (web || node || javascriptModules.length > 0 || webBufferModules.length > 0 || items.needsRex) fromRegistry.add("rex");
   for (const name of [...fromRegistry].sort()) {
     if (REX_CRATES.some((builtin) => builtin === name)) {
       patch[name] = { path: path(join(rex.crates, name)) };
@@ -125,10 +135,10 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
 
   const files: Record<string, string> = {
     "Cargo.toml": `# ${HEADER}\n${stringify(manifest)}\n`,
-    "src/lib.rs": libRs(unique, javascriptModules, webBufferModules, starts, appOwned, web, node),
+    "src/lib.rs": libRs(unique, javascriptModules, webBufferModules, items.installs, items.hooks, appOwned, web, node),
     ".cargo/config.toml": cargoConfig(),
   };
-  return { dir, library, javascriptModules, files };
+  return { dir, library, javascriptModules, files, warnings: items.warnings };
 }
 
 /** The `rex` registry: named so module crates can depend on it, replaced by an empty directory source so Cargo
@@ -152,7 +162,8 @@ function libRs(
   crates: ResolvedCrate[],
   javascriptModules: string[],
   webBufferModules: string[],
-  starts: string[],
+  installs: string,
+  hooks: string,
   appOwned: boolean,
   web: boolean,
   node = false,
@@ -173,8 +184,7 @@ function libRs(
     }
 `
     : "";
-  const register = `${registerJs}${registerWeb}`;
-  const hooks = starts.map((s) => `    ${s}();\n`).join("");
+  const register = `${installs}${registerJs}${registerWeb}`;
   const webReexport = web
     ? "\n#[cfg(target_arch = \"wasm32\")]\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure, rex_web_dispose_object};\n"
     : "";

@@ -2,6 +2,12 @@
 const EXPLANATIONS: Record<string, string> = {
   REX0501:
     "A Rex Kotlin or Swift module ran before rex_autolink::start() registered Rust implementations. In app-owned mode call rex_autolink::start() from JNI_OnLoad before RexLink loads; Rex does not hook every module entry point to print this at runtime.",
+  REX0504:
+    "A service (#[rex::service]) in a crate the app links has no provider on a platform it covers. Exactly one linked crate provides each service on each of its platforms: a module crate, a link.crates entry, or a crate in their dependency closure. Add #[rex::provide] on `impl Service for Type` in such a crate (the type implements Default), add the crate that has one to link.crates, or declare the service #[rex::service(optional)] and reach it with rex::try_service. A test library (--module) and the Node add-on report this as a warning, and the call fails with ERR_REX_NO_SERVICE.",
+  REX0505:
+    "Two linked crates provide one service on one platform. Rex installs one provider per service: remove one #[rex::provide], or limit each to its platforms with #[rex::provide(android)], #[rex::provide(apple)] or #[rex::provide(web)].",
+  REX0506:
+    "A provider (#[rex::provide] impl Service for Type) names a service that no linked crate declares. Rex finds the service by the crate the trait comes from: link that crate (as a dependency of a linked crate or in link.crates), run rex generate in it so its rex.json lists the service, and name the trait by its path or import it by name (not through a glob or a rename).",
   REX0503:
     "expo-module.config.json's \"rex\" key declares android.libraries on Apple-only autolinking. Extra native libraries beside the main module crate are Android-only in Rex 0.3.",
   REX0502:

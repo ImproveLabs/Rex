@@ -58,6 +58,13 @@ function writeFile(path: string, content: string) {
   writeFileSync(path, content);
 }
 
+const ALL = ["android", "apple", "web"];
+
+/** rex.json's entry for a `#[rex::start]` function. */
+function start(name: string, options: { host?: boolean; platforms?: string[] } = {}) {
+  return { host: options.host ?? false, name, platforms: options.platforms ?? ALL, source: "src/lib.rs" };
+}
+
 describe("config", () => {
   test("validates module and app configs strictly", () => {
     const dir = makeTemp();
@@ -65,8 +72,12 @@ describe("config", () => {
     writeJson(join(dir, "expo-module.config.json"), { platforms: ["android"] });
     expect(readModuleConfig(dir)).toBeUndefined();
 
-    writeModuleConfig(dir, { crate: "rust", start: "boot::init", android: { project: "android" } }, { platforms: ["android"], android: { modules: [] } });
-    expect(readModuleConfig(dir)).toEqual({ crate: "rust", start: "boot::init", android: { project: "android" } });
+    writeModuleConfig(dir, { crate: "rust", android: { project: "android" } }, { platforms: ["android"], android: { modules: [] } });
+    expect(readModuleConfig(dir)).toEqual({ crate: "rust", android: { project: "android" } });
+
+    // Start hooks are `#[rex::start]` in Rust: the config key is gone.
+    writeModuleConfig(dir, { crate: "rust", start: "boot::init" });
+    expect(() => readModuleConfig(dir)).toThrow(ConfigError);
 
     writeModuleConfig(dir, { crate: "rust", typo: true });
     expect(() => readModuleConfig(dir)).toThrow(ConfigError);
@@ -217,19 +228,23 @@ describe("resolve", () => {
 });
 
 describe("link", () => {
-  test("a test library patches its dependencies without starting them or overwriting user files", () => {
+  test("a test library patches its dependencies, starts only them, and does not overwrite user files", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), { name: "app" });
-    for (const name of ["first", "second"]) {
+    for (const name of ["first", "second", "third"]) {
       const root = join(app, "modules", name);
-      writeModuleConfig(root, { crate: `crates/${name}`, start: "boot" });
+      writeModuleConfig(root, { crate: `crates/${name}` });
       const dep = name === "first" ? "second" : "rex-buffer";
       writeFile(join(root, `crates/${name}/Cargo.toml`), `[package]\nname="${name}"\n[dependencies]\n${dep}={version="*",registry="rex"}\n`);
+      writeJson(join(root, `crates/${name}/generated/rex.json`), { starts: [start("boot")] });
     }
     const link = linkCrate(resolveModules(app), { only: "first" });
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
     expect(Object.keys(manifest.patch.rex)).toEqual(["rex-buffer", "second"]);
-    expect(link.files["src/lib.rs"]).not.toContain("second::boot");
+    const libRs = link.files["src/lib.rs"]!;
+    expect(libRs.indexOf("second::boot();")).toBeGreaterThan(-1);
+    expect(libRs.indexOf("first::boot();")).toBeGreaterThan(libRs.indexOf("second::boot();"));
+    expect(libRs).not.toContain("third::boot");
     writeFile(join(link.dir, "src/lib.rs"), "// existing project");
     expect(() => writeLinkCrate(link, app)).toThrow("refusing to overwrite");
     expect(existsSync(join(link.dir, "Cargo.toml"))).toBe(false);
@@ -264,13 +279,14 @@ describe("link", () => {
     );
     writeFile(join(app, "crates/app-core/.cargo/config.toml"), "");
     writeJson(join(app, "modules/m1/package.json"), { name: "mod-one", version: "0.1.0" });
-    writeModuleConfig(join(app, "modules/m1"), { crate: "crates/mod-one", start: "boot" });
+    writeModuleConfig(join(app, "modules/m1"), { crate: "crates/mod-one" });
     writeFile(
       join(app, "modules/m1/crates/mod-one/Cargo.toml"),
       `[package]\nname = "mod-one"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { version = "*", registry = "rex" }\n`,
     );
     writeJson(join(app, "modules/m1/crates/mod-one/generated/rex.json"), {
       modules: [{ name: "Clock", implementation: "rust", platforms: ["android", "apple"] }],
+      starts: [start("boot")],
     });
 
     const res = resolveModules(app);
@@ -331,6 +347,179 @@ describe("link", () => {
     expect(libRs).toContain("static RESULT: std::sync::OnceLock<bool>");
     expect(libRs).toContain("RESULT.get_or_init(run)");
     expect(libRs).not.toContain("AtomicBool");
+  });
+});
+
+describe("services", () => {
+  /** rex.json's entry for a `#[rex::service]` trait. */
+  const service = (name: string, options: { optional?: boolean; platforms?: string[] } = {}) => ({
+    name, optional: options.optional ?? false, platforms: options.platforms ?? ALL, source: "src/lib.rs",
+  });
+  /** rex.json's entry for a `#[rex::provide]` impl. */
+  const provider = (type: string, service: string, platforms = ALL) => ({ platforms, service, source: "src/lib.rs", type });
+
+  /** A crate at `dir` with these dependencies (TOML lines) and this rex.json. */
+  function crate(dir: string, name: string, dependencies: string[], manifest: Record<string, unknown>) {
+    writeFile(join(dir, "Cargo.toml"), `[package]\nname = "${name}"\nversion = "0.1.0"\n[dependencies]\n${dependencies.join("\n")}\n`);
+    writeJson(join(dir, "generated/rex.json"), manifest);
+  }
+
+  /**
+   * An app whose local module `scene` declares the service `Scene`, which `frame` provides: `frame` depends on
+   * `scene`, so `scene` cannot depend on `frame`, and reaches it through the service.
+   */
+  function sceneApp(frameManifest: Record<string, unknown>, more: (app: string) => void = () => {}) {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    writeModuleConfig(join(app, "modules/scene"), { crate: "crate" });
+    crate(join(app, "modules/scene/crate"), "scene", [], { services: [service("Scene")], starts: [start("boot")] });
+    writeModuleConfig(join(app, "modules/frame"), { crate: "crate" });
+    crate(join(app, "modules/frame/crate"), "frame", ['scene = { version = "*", registry = "rex" }'], frameManifest);
+    more(app);
+    return app;
+  }
+
+  const thrown = (run: () => unknown) => {
+    try {
+      run();
+    } catch (error) {
+      return error as { code?: string; message: string };
+    }
+    throw new Error("expected an error");
+  };
+
+  test("two crates that need each other: the provider is installed before anything else runs", () => {
+    const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene")], starts: [start("boot")] });
+    const link = linkCrate(resolveModules(app));
+    const libRs = link.files["src/lib.rs"]!;
+    expect(libRs).toContain(`    // scene::Scene <- frame::FrameScene
+    ok &= ::rex::services::install::<dyn scene::Scene>(::std::boxed::Box::leak(
+        ::std::boxed::Box::<frame::FrameScene>::default(),
+    ));`);
+    // Installs, then the hooks, the hooks of a crate after those of the crates it depends on.
+    const order = ["::rex::services::install", "scene::boot();", "frame::boot();"].map((text) => libRs.indexOf(text));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(manifest.dependencies.rex).toEqual({ version: "*", registry: "rex" });
+    expect(Object.keys(manifest.patch.rex)).toContain("rex");
+    expect(link.warnings).toEqual([]);
+  });
+
+  test("a provider's own crate is `crate`, and a crate reached only through dependencies is linked", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    writeModuleConfig(join(app, "modules/top"), { crate: "crate" });
+    crate(join(app, "modules/top/crate"), "top", [
+      'middle = { path = "../../../middle" }',
+      'unused = { path = "../../../unused", optional = true }',
+      'tool = { path = "../../../tool", optional = true }',
+    ], {});
+    writeFile(join(app, "modules/top/crate/Cargo.toml"), readFileSync(join(app, "modules/top/crate/Cargo.toml"), "utf8") + '[features]\ndefault = ["tool"]\n');
+    crate(join(app, "middle"), "middle", ['deep = { path = "../deep" }'], {});
+    crate(join(app, "deep"), "deep-scene", [], { services: [service("Scene")], providers: [provider("Local", "crate::Scene")] });
+    crate(join(app, "tool"), "tool", [], { starts: [start("boot")] });
+    crate(join(app, "unused"), "unused", [], { starts: [start("boot")] });
+    const link = linkCrate(resolveModules(app));
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(["deep-scene", "rex", "tool", "top"]);
+    expect(link.files["src/lib.rs"]).toContain("::rex::services::install::<dyn deep_scene::Scene>");
+    expect(link.files["src/lib.rs"]).toContain("Box::<deep_scene::Local>::default()");
+    expect(link.files["src/lib.rs"]).toContain("tool::boot();");
+    expect(link.files["src/lib.rs"]).not.toContain("unused::boot");
+  });
+
+  test("REX0504: a service with no provider names the service, the platform and the linked crates", () => {
+    const app = sceneApp({});
+    const error = thrown(() => linkCrate(resolveModules(app)));
+    expect(error.code).toBe("REX0504");
+    expect(error.message).toContain("scene::Scene (modules/scene/crate/src/lib.rs) has no provider on android");
+    expect(error.message).toContain("(frame, scene)");
+    expect(error.message).toContain("#[rex::service(optional)]");
+    expect(verify(resolveModules(app)).map((p) => p.message).join("\n")).toContain("REX0504");
+    // A test library and the Node add-on link with mocks: a warning, and the call fails with ERR_REX_NO_SERVICE.
+    expect(linkCrate(resolveModules(app), { only: "scene" }).warnings.join("\n")).toContain("warning[REX0504]");
+    expect(linkCrate(resolveModules(app), { node: true }).warnings.join("\n")).toContain("warning[REX0504]");
+  });
+
+  test("REX0504 suggests an unlinked workspace crate that provides the service", () => {
+    const app = sceneApp({}, (app) => {
+      const rex = join(import.meta.dirname, "../../../crates/rex");
+      writeFile(join(app, "Cargo.toml"), `[workspace]\nmembers = ["crates/room"]\n`);
+      writeFile(join(app, "crates/room/src/lib.rs"), "");
+      crate(join(app, "crates/room"), "room", [`rex = { path = "${rex}" }`], { providers: [provider("Room", "scene::Scene")] });
+    });
+    const error = thrown(() => linkCrate(resolveModules(app)));
+    expect(error.code).toBe("REX0504");
+    expect(error.message).toContain('room (crates/room) provides it with room::Room, but the app does not link it: add "crates/room" to link.crates');
+  });
+
+  test("REX0505: two providers on one platform name both", () => {
+    const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene"), provider("Other", "scene::Scene", ["apple"])] });
+    const error = thrown(() => linkCrate(resolveModules(app)));
+    expect(error.code).toBe("REX0505");
+    expect(error.message).toContain("service scene::Scene has 2 providers on apple: frame::FrameScene (modules/frame/crate/src/lib.rs) and frame::Other");
+  });
+
+  test("REX0506: a provider of a service no linked crate declares names the crate it expected", () => {
+    const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene"), provider("Lost", "elsewhere::Missing")] });
+    const error = thrown(() => linkCrate(resolveModules(app)));
+    expect(error.code).toBe("REX0506");
+    expect(error.message).toContain("frame::Lost (modules/frame/crate/src/lib.rs) provides elsewhere::Missing");
+    expect(error.message).toContain("a crate named elsewhere");
+    const wrong = sceneApp({ providers: [provider("FrameScene", "scene::Scene"), provider("Lost", "scene::Sceen")] });
+    expect(thrown(() => linkCrate(resolveModules(wrong))).message).toContain("crate scene declares no #[rex::service] Sceen");
+  });
+
+  test("optional services and providers for one platform each are not errors, and each line is gated", () => {
+    const app = sceneApp({
+      services: [service("Telemetry", { optional: true }), service("Haptics", { platforms: ["android"] })],
+      providers: [
+        provider("AndroidScene", "scene::Scene", ["android"]),
+        provider("AppleScene", "scene::Scene", ["apple"]),
+        provider("Buzz", "crate::Haptics"),
+      ],
+      starts: [start("subscribe", { host: true }), start("vibrate", { platforms: ["android"] })],
+    });
+    const link = linkCrate(resolveModules(app));
+    const libRs = link.files["src/lib.rs"]!;
+    expect(libRs).toContain("    ::rex::on_android! { ok &= ::rex::services::install::<dyn scene::Scene>(");
+    expect(libRs).toContain("    ::rex::on_apple! { ok &= ::rex::services::install::<dyn scene::Scene>(");
+    // A provider on every platform of a service that is on Android only is installed there only.
+    expect(libRs).toContain("    ::rex::on_android! { ok &= ::rex::services::install::<dyn frame::Haptics>(");
+    expect(libRs).not.toContain("on_web! { ok &= ::rex::services::install::<dyn frame::Haptics>");
+    expect(libRs).toContain("    let host = ::rex::has_host();");
+    expect(libRs).toContain("    if host { frame::subscribe(); }");
+    expect(libRs).toContain("    ::rex::on_android! { frame::vibrate(); }");
+    // The wasm library is checked for the web, where nothing provides Scene.
+    expect(thrown(() => linkCrate(resolveModules(app), { web: true })).message).toContain("has no provider on web");
+  });
+
+  test("an app with no service, provider or start hook gets the link crate it got before", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    writeModuleConfig(join(app, "modules/door"), { crate: "crate" });
+    crate(join(app, "modules/door/crate"), "door", [], { modules: [{ name: "Door", kotlin: "a.Door", platforms: ["android"] }] });
+    const link = linkCrate(resolveModules(app));
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    expect(manifest.dependencies).toEqual({ door: { path: "../../modules/door/crate" } });
+    expect(link.files["src/lib.rs"]).toContain(`fn run() -> bool {
+    #[allow(unused_mut)]
+    let mut ok = true;
+    ok
+}`);
+  });
+
+  test("verify reports a committed link crate that differs from what rex writes", () => {
+    const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene")] });
+    const resolution = resolveModules(app);
+    expect(verify(resolution)).toEqual([]);
+    writeLinkCrate(linkCrate(resolution), app);
+    expect(verify(resolution)).toEqual([]);
+    writeFile(join(app, ".rex/link/src/lib.rs"), linkCrate(resolution).files["src/lib.rs"]!.replace(/ +ok &= ::rex::services[^;]*;\n/, ""));
+    expect(verify(resolution).map((p) => p.message)).toEqual([
+      "differs from what rex writes (.rex/link/src/lib.rs): run rex autolinking link and commit the result",
+    ]);
   });
 });
 

@@ -21,7 +21,7 @@ pub fn files(
             continue;
         }
         out.insert(
-            format!("{}.gen.web.ts", module.name),
+            krate.ts_web_file(&module.name),
             module_file(krate, header, module)?,
         );
     }
@@ -114,7 +114,8 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
     .unwrap();
     writeln!(
         body,
-        "import type {{ {name}Events, {name}Module }} from \"./{name}.gen\";\n"
+        "import type {{ {name}Events, {name}Module }} from {:?};\n",
+        krate.ts_import(name)
     )
     .unwrap();
 
@@ -318,7 +319,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
     body.push_str("};\n");
     let mut out = format!("// {header}\n");
     if !used.is_empty() {
-        writeln!(out, r#"import type {{ {} }} from "./types.gen";"#, used.into_iter().collect::<Vec<_>>().join(", ")).unwrap();
+        writeln!(out, "import type {{ {} }} from {:?};", used.into_iter().collect::<Vec<_>>().join(", "), krate.ts_import("types")).unwrap();
     }
     out.push_str(&body);
     Ok(out)

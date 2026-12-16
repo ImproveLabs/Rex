@@ -12,8 +12,8 @@ export interface RexNodeTypesOptions {
 }
 
 export async function rexNodeTypes(options: RexNodeTypesOptions): Promise<void> {
-  if (!options.out.endsWith(".gen.ts")) {
-    throw new Error("rex-node-types: --out must end in .gen.ts");
+  if (!options.out.endsWith(".ts") || options.out.endsWith(".d.ts")) {
+    throw new Error("rex-node-types: --out must end in .ts, such as clipboard.gen.ts or -clipboard.ts");
   }
   const manifest = JSON.parse(readFileSync(options.manifest, "utf8"));
   const source = generate({ ...options, manifest, source: basename(options.manifest) });

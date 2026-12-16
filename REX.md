@@ -594,7 +594,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
     rex.json                    the module manifest (section 6.7)
     kotlin/<package path>/      <Module>Spec.kt, Types.kt, Callbacks.kt, <Crate>Modules.kt, buffer views
     swift/                      <Module>Spec.swift, Types.swift, <Crate>Modules.swift, buffer views
-    typescript/                 <Module>.gen.ts, <Module>.gen.web.ts, types.gen.ts
+    typescript/                 <Module>.gen.ts, <Module>.gen.web.ts, types.gen.ts (named by `typescript-file`)
     web/                        <Module>Spec.ts (the web platform half)
 ```
 
@@ -609,6 +609,16 @@ Everything Rex writes for other languages lives in one folder per crate, committ
   in different SwiftPM targets are declared in different crates, one `swift-dir` each. Crates can share a directory when their generated filenames are distinct. A collision names both crates and the destination (`REX0404`). The default needs no
   configuration: Rex's Gradle plugin adds `generated/kotlin` as a source directory of the project that names the
   crate. A declarations-only crate can set `swift-dir` to generate Swift types without declaring a Swift module.
+- `typescript-file` names the TypeScript files: a template with one `{name}` that ends in `.ts`, `{name}.gen.ts` by
+  default. `{name}` is a module's or object's name, `types` or `constants`; a web file puts `.web` before the final
+  `.ts`, the platform extension Metro resolves, and imports between the files follow the template. A workspace whose
+  convention marks generated files by a prefix, such as Flatcap's `-`, sets `typescript-dir = "."` and
+  `typescript-file = "-{name}.ts"` to write `-Counter.ts`, `-Counter.web.ts` and `-types.ts` beside the crate's
+  `Cargo.toml`. Cleanup searches a configured TypeScript directory only at its top level, so `.` does not reach into
+  the crate's other folders.
+- `[workspace.metadata.rex]` in the workspace's `Cargo.toml` sets `kotlin-dir`, `swift-dir`, `typescript-dir` and
+  `typescript-file` for every crate of the workspace, each directory still relative to each crate; a crate's own
+  `[package.metadata.rex]` overrides them.
 - A record, enum or union is emitted on a native platform when a member or event on that platform reaches it,
   including through other types or closures. A crate without modules exports all its types to the configured
   `kotlin-package` and `swift-dir`.
@@ -656,8 +666,9 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 
 ### 6.5 TypeScript
 
-- One file per module, `<Module>.gen.ts` (the trait's name), with the module's type `<Module>Module`, its event map
-  `<Module>Events` and the constant `<Module>`, which holds JavaScript's registry name, so
+- One file per module, `<Module>.gen.ts` (the trait's name; `typescript-file` in section 6.2 renames every file),
+  with the module's type `<Module>Module`, its event map `<Module>Events` and the constant `<Module>`, which holds
+  JavaScript's registry name, so
   `requireNativeModule<CounterModule>(Counter.name)` needs no string typed by hand. `addListener` is in the module's
   type when it has events. A member marked `#[rex(android)]` or `#[rex(apple)]` is optional (`slam?(…)`), as the
   other platform's module lacks it, and its TSDoc says so. TSDoc is generated from the Rust documentation.
@@ -849,8 +860,10 @@ rex-codegen explain  REX0210                                                    
 - **Staleness is one command.** `check` compares every file byte for byte and lists the files that differ and the
   declarations that changed them (`REX0402`): the modules, members and types named on a line that differs.
 - **`--package`** picks a member of the workspace `--manifest-path` names; without it, the manifest is the crate's.
-- **`[package.metadata.rex]`** holds `kotlin-package`, `kotlin-dir`, `swift-dir` and `typescript-dir`, each a
-  string; another key, or a value that is not a string, is an error (`REX0403`).
+- **`[package.metadata.rex]`** holds `kotlin-package`, `kotlin-dir`, `swift-dir`, `typescript-dir` and
+  `typescript-file`, each a string; **`[workspace.metadata.rex]`** holds the same but `kotlin-package`, as defaults.
+  Another key, a value that is not a string, or a `typescript-file` that is not a `{name}` template ending in `.ts`
+  is an error (`REX0403`).
 
 ## 8. Diagnostics
 

@@ -158,7 +158,7 @@ main run loop or pump the main queue (`bench/pump.ts` does it through `bun:ffi`)
 
 ## Typed loaders
 
-`rex-node-types generated/rex.json --out <file.gen.ts> --library <path> [--relative package|module|import] [--runtime <specifier>]`
+`rex-node-types generated/rex.json --out <file.ts> --library <path> [--relative package|module|import] [--runtime <specifier>]`
 writes:
 
 - the record interfaces (as returned, and `…Input` as passed);

@@ -23,8 +23,11 @@ pub struct Project {
     /// The Rex crates this one depends on (by path).
     pub dependencies: Vec<Project>,
     pub(super) dependency_imports: BTreeMap<String, Option<PathBuf>>,
-    /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]`.
+    /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]` or
+    /// `[workspace.metadata.rex]`.
     pub output_dirs: BTreeMap<String, String>,
+    /// The template of the TypeScript files' names (`typescript-file`, [`crate::typescript::file_names`]).
+    pub typescript_file: String,
 }
 
 impl Project {
@@ -53,7 +56,28 @@ impl Project {
 }
 
 /// The keys `[package.metadata.rex]` may hold, each a string.
-const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir"];
+const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir", "typescript-file"];
+
+/// The keys `[workspace.metadata.rex]` may hold: defaults for every crate of the workspace, which a crate's own
+/// `[package.metadata.rex]` overrides. Directories stay relative to each crate.
+const WORKSPACE_KEYS: &[&str] = &["kotlin-dir", "swift-dir", "typescript-dir", "typescript-file"];
+
+fn check_settings(settings: &serde_json::Value, keys: &[&str], place: &str) -> Result<(), String> {
+    for (key, value) in settings.as_object().into_iter().flatten() {
+        if !keys.contains(&key.as_str()) {
+            return Err(coded(
+                PACKAGE,
+                place,
+                format!("Rex has no setting `{key}` here"),
+                format!("the settings are {}", keys.join(", ")),
+            ));
+        }
+        if !value.is_string() {
+            return Err(coded(PACKAGE, place, format!("`{key}` is not a string"), format!("write `{key} = \"...\"`")));
+        }
+    }
+    Ok(())
+}
 
 thread_local! {
     /// `cargo metadata` by manifest, for every package each run listed, once [`share_metadata()`] is called.
@@ -162,19 +186,18 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
             )
         })?;
     let place = format!("{} [package.metadata.rex]", manifest_path.display());
-    for (key, value) in package["metadata"]["rex"].as_object().into_iter().flatten() {
-        if !METADATA_KEYS.contains(&key.as_str()) {
-            return Err(coded(
-                PACKAGE,
-                &place,
-                format!("Rex has no setting `{key}`"),
-                format!("the settings are {}", METADATA_KEYS.join(", ")),
-            ));
-        }
-        if !value.is_string() {
-            return Err(coded(PACKAGE, &place, format!("`{key}` is not a string"), format!("write `{key} = \"...\"`")));
-        }
-    }
+    let own = &package["metadata"]["rex"];
+    check_settings(own, METADATA_KEYS, &place)?;
+    let workspace = &metadata["metadata"]["rex"];
+    let workspace_place = match metadata["workspace_root"].as_str() {
+        Some(root) => format!("{}/Cargo.toml [workspace.metadata.rex]", root),
+        None => "[workspace.metadata.rex]".to_string(),
+    };
+    check_settings(workspace, WORKSPACE_KEYS, &workspace_place)?;
+    let setting = |key: &str| own[key].as_str().or_else(|| workspace[key].as_str());
+    let typescript_file = setting("typescript-file").unwrap_or(crate::typescript::file_names::DEFAULT);
+    let typescript_file_place = if own["typescript-file"].is_string() { &place } else { &workspace_place };
+    crate::typescript::file_names::check(typescript_file, typescript_file_place)?;
     let root = manifest_path.parent().unwrap().to_path_buf();
     let lib = package["targets"]
         .as_array()
@@ -198,10 +221,9 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
         dependency_imports: BTreeMap::new(),
         output_dirs: ["kotlin", "swift", "typescript"]
             .into_iter()
-            .filter_map(|l| {
-                package["metadata"]["rex"][format!("{l}-dir")].as_str().map(|d| (l.to_string(), d.to_string()))
-            })
+            .filter_map(|l| setting(&format!("{l}-dir")).map(|d| (l.to_string(), d.to_string())))
             .collect(),
+        typescript_file: typescript_file.to_string(),
     };
     match lib {
         Some(lib) => walk(Path::new(lib), true, &root, &mut project, None, "")?,

@@ -14,6 +14,7 @@ pub(crate) fn files(
     krate: &str,
     kotlin_package: &str,
     header: &str,
+    typescript_file: &str,
 ) -> Result<BTreeMap<String, String>, String> {
     let mut evaluator = Evaluator::new(declarations);
     let mut bodies: BTreeMap<Language, String> = BTreeMap::new();
@@ -111,7 +112,10 @@ pub(crate) fn files(
     Ok(bodies
         .into_iter()
         .map(|(language, body)| match language {
-            Language::TypeScript => ("typescript/constants.gen.ts".to_string(), format!("// {header}\n\n{body}")),
+            Language::TypeScript => (
+                format!("typescript/{}", crate::typescript::file_names::file(typescript_file, "constants")),
+                format!("// {header}\n\n{body}"),
+            ),
             Language::Kotlin => (
                 format!("kotlin/{}/{object}.kt", package.replace('.', "/")),
                 format!("// {header}\npackage {package}\n\nobject {object} {{\n{body}}}\n"),

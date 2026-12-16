@@ -29,16 +29,16 @@ pub fn files(
         .filter(|m| m.audience != rex_decl::Audience::Rs)
         .collect();
     for module in &modules {
-        out.insert(format!("{}.gen.ts", module.name), module_file(&krate.header(module), module));
+        out.insert(krate.ts_file(&module.name), module_file(krate, &krate.header(module), module));
     }
     let mut carried = carried_types(krate, &modules, types);
     carried.extend(exports.reachable.iter().cloned());
     let inputs = rust_exports::input_namespace(krate, &carried);
     if !carried.is_empty() || !exports.lifetimes.objects.is_empty() || !exports.lifetimes.listeners.is_empty() {
-        out.insert("types.gen.ts".to_string(), types_file(krate, header, types, &carried, exports, &inputs)?);
+        out.insert(krate.ts_file("types"), types_file(krate, header, types, &carried, exports, &inputs)?);
     }
     for module in &krate.declarations.rust_modules {
-        let path = format!("{}.gen.ts", module.name);
+        let path = krate.ts_file(&module.name);
         if out.contains_key(&path) {
             return Err(crate::coded(
                 rex_decl::codes::OUTPUT_COLLISION,
@@ -109,7 +109,7 @@ pub(crate) fn type_names(ty: &TypeRef, out: &mut Vec<String>) {
     }
 }
 
-fn module_file(header: &str, module: &ModuleDecl) -> String {
+fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> String {
     let name = &module.name;
     let mut used = BTreeSet::new();
     let mut body = String::new();
@@ -174,7 +174,7 @@ fn module_file(header: &str, module: &ModuleDecl) -> String {
 
     let mut out = format!("// {header}\n");
     if !used.is_empty() {
-        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
+        writeln!(out, "import type {{ {} }} from {:?};", used.into_iter().collect::<Vec<_>>().join(", "), krate.ts_import("types"))
             .unwrap();
     }
     out.push('\n');

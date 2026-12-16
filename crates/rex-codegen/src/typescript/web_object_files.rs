@@ -16,7 +16,7 @@ pub fn files(
     let mut out = std::collections::BTreeMap::new();
     let inputs = super::input_namespace(krate, &exports.reachable);
     for object in objects {
-        out.insert(format!("{}.gen.web.ts", object.name), object_file(krate, header, object, &inputs)?);
+        out.insert(krate.ts_web_file(&object.name), object_file(krate, header, object, &inputs)?);
     }
     Ok(out)
 }
@@ -36,7 +36,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl, inputs:
             writeln!(body, r#"import {{ encode{dep}, decode{dep} }} from "{}";"#, krate.web_wrapper(&dep)).unwrap();
         }
     }
-    writeln!(body, "import type {{ {name} }} from \"./types.gen\";\n").unwrap();
+    writeln!(body, "import type {{ {name} }} from {:?};\n", krate.ts_import("types")).unwrap();
 
     super::web_handles::helpers(krate, object, inputs, &mut used, &mut body)?;
     writeln!(body, "const REX_HANDLE = Symbol(\"rexHandle\");\nconst REX_REGISTRY = {registry};\n").unwrap();
@@ -77,7 +77,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl, inputs:
     let mut out = format!("// {header}\n");
     used.remove(name);
     if !used.is_empty() {
-        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
+        writeln!(out, "import type {{ {} }} from {:?};", used.into_iter().collect::<Vec<_>>().join(", "), krate.ts_import("types"))
             .unwrap();
         out.push('\n');
     }

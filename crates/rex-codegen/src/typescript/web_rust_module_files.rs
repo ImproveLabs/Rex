@@ -17,7 +17,7 @@ pub fn files(
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
     let mut out = std::collections::BTreeMap::new();
     for module in modules {
-        out.insert(format!("{}.gen.web.ts", module.name), module_file(krate, header, module, inputs)?);
+        out.insert(krate.ts_web_file(&module.name), module_file(krate, header, module, inputs)?);
     }
     Ok(out)
 }
@@ -30,7 +30,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
 
     let async_import = if module.functions.iter().any(|f| f.is_async) { ", rexWebInvokeAsync" } else { "" };
     writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "@improvelabs/rex/web";"#).unwrap();
-    writeln!(body, "import type {{ {name}Module }} from \"./{name}.gen\";\n").unwrap();
+    writeln!(body, "import type {{ {name}Module }} from {:?};\n", krate.ts_import(&name)).unwrap();
     for object in super::web_handles::objects(krate, module) {
         writeln!(body, "import {{ encode{object}, decode{object} }} from \"{}\";", krate.web_wrapper(&object)).unwrap();
     }
@@ -46,7 +46,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     body.push_str("};\n");
     let mut out = format!("// {header}\n");
     if !used.is_empty() {
-        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
+        writeln!(out, "import type {{ {} }} from {:?};", used.into_iter().collect::<Vec<_>>().join(", "), krate.ts_import("types"))
             .unwrap();
         out.push('\n');
     }

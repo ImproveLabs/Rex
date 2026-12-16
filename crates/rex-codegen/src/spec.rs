@@ -7,6 +7,8 @@ use rex_decl::{transport, Audience, Classes, Declarations, Member, MemberKind, M
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use crate::typescript::file_names;
+
 /// What the Specs of one crate are written from.
 pub struct Crate<'a> {
     /// The crate's name as Rust spells it (`rex_counter`), for the file header.
@@ -23,6 +25,8 @@ pub struct Crate<'a> {
     pub placed: &'a BTreeMap<String, String>,
     /// The import of each dependency's object wrapper this crate's web files use, relative to its TypeScript output.
     pub(crate) web_wrappers: &'a BTreeMap<String, String>,
+    /// The template of its TypeScript files' names (`typescript-file`, [`file_names`]).
+    pub(crate) typescript_file: &'a str,
 }
 
 impl Crate<'_> {
@@ -44,10 +48,25 @@ impl Crate<'_> {
             .any(|declarations| declarations.rust_listeners.iter().any(|listener| listener.name == name))
     }
 
-    /// The module a `.gen.web.ts` file imports the web wrapper of object `name` from: its own crate's, or the one
+    /// The TypeScript file of `name` (a module, an object, `types` or `constants`).
+    pub(crate) fn ts_file(&self, name: &str) -> String {
+        file_names::file(self.typescript_file, name)
+    }
+
+    /// The web TypeScript file of `name`.
+    pub(crate) fn ts_web_file(&self, name: &str) -> String {
+        file_names::web_file(self.typescript_file, name)
+    }
+
+    /// How a TypeScript file of this crate imports the file of `name` beside it.
+    pub(crate) fn ts_import(&self, name: &str) -> String {
+        file_names::import(self.typescript_file, name)
+    }
+
+    /// The module a web file imports the web wrapper of object `name` from: its own crate's, or the one
     /// the dependency that declares it writes.
     pub(crate) fn web_wrapper(&self, name: &str) -> String {
-        self.web_wrappers.get(name).cloned().unwrap_or_else(|| format!("./{name}.gen.web.ts"))
+        self.web_wrappers.get(name).cloned().unwrap_or_else(|| file_names::web_import(self.typescript_file, name))
     }
 
     /// The Kotlin package of a declared type: this crate's, or the dependency's that declares it.

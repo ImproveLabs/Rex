@@ -98,7 +98,7 @@ pub(crate) fn module_file(
 
     let mut out = format!("// {}\n", krate.module_header(&module.name));
     if !used.is_empty() {
-        writeln!(out, "import type {{ {} }} from \"./types.gen\";", used.into_iter().collect::<Vec<_>>().join(", "))
+        writeln!(out, "import type {{ {} }} from {:?};", used.into_iter().collect::<Vec<_>>().join(", "), krate.ts_import("types"))
             .unwrap();
     }
     out.push('\n');
@@ -224,7 +224,7 @@ pub(crate) fn input_types(
     }
     let mut body = String::new();
     for name in exports.lifetimes.objects.keys().chain(exports.lifetimes.listeners.keys()) {
-        writeln!(body, "export type {name} = import(\"./types.gen\").{name};").unwrap();
+        writeln!(body, "export type {name} = import({:?}).{name};", krate.ts_import("types")).unwrap();
     }
     for ty in types.types.iter().filter(|ty| inputs.contains(ty.name())) {
         let name = ty.name();

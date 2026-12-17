@@ -28,12 +28,36 @@
         "@types/proper-lockfile": "catalog:",
       },
     },
+    "packages/dev/improve/rex/android": {
+      "name": "@-/dev.improve.rex.android",
+      "version": "0.0.0",
+    },
+    "packages/dev/improve/rex/configs/patching/anchored-edits": {
+      "name": "@-/dev.improve.rex.configs.patching.anchored-edits",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@codemod.com/jssg-types": "catalog:",
+      },
+    },
     "packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros": {
       "name": "@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros",
       "version": "0.0.0",
+      "dependencies": {
+        "@-/dev.improve.rex.configs.patching.anchored-edits": "workspace:*",
+      },
       "devDependencies": {
         "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
-        "@codemod.com/jssg-types": "catalog:",
+        "@types/bun": "catalog:",
+      },
+    },
+    "packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android": {
+      "name": "@-/dev.improve.rex.configs.patching.codemods.expo-modules-v2-android",
+      "version": "0.0.0",
+      "dependencies": {
+        "@-/dev.improve.rex.configs.patching.anchored-edits": "workspace:*",
+      },
+      "devDependencies": {
+        "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
@@ -69,7 +93,13 @@
 
     "@-/com.npmjs.proper-lockfile": ["@-/com.npmjs.proper-lockfile@workspace:packages/com/npmjs/proper-lockfile"],
 
+    "@-/dev.improve.rex.android": ["@-/dev.improve.rex.android@workspace:packages/dev/improve/rex/android"],
+
+    "@-/dev.improve.rex.configs.patching.anchored-edits": ["@-/dev.improve.rex.configs.patching.anchored-edits@workspace:packages/dev/improve/rex/configs/patching/anchored-edits"],
+
     "@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros": ["@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros@workspace:packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros"],
+
+    "@-/dev.improve.rex.configs.patching.codemods.expo-modules-v2-android": ["@-/dev.improve.rex.configs.patching.codemods.expo-modules-v2-android@workspace:packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android"],
 
     "@-/dev.improve.rex.configs.patching.generator": ["@-/dev.improve.rex.configs.patching.generator@workspace:packages/dev/improve/rex/configs/patching/generator"],
 

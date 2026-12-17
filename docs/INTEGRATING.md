@@ -6,7 +6,7 @@ looks like. Rex publishes nothing to a public registry yet. An app builds it fro
 The two example apps do every step on this page from scratch, and are the reference when this page and an app
 disagree:
 
-- `android/rex-expo-app/create-app.sh <dir>`: an Expo 59 app for Android, with a local module package and a Rust
+- `packages/dev/improve/rex/android/rex-expo-app/create-app.sh <dir>`: an Expo 59 app for Android, with a local module package and a Rust
   library.
 - `rex-apple/examples/expo-app/expo-app.mjs --app <dir>`: the same for iOS (simulator).
 
@@ -29,7 +29,8 @@ Build Rex's fork of expo-modules-v2 into a Maven repository inside the app, unde
 [UPSTREAM.md](../UPSTREAM.md)):
 
 ```sh
-(cd rex/android && ./gradlew -PkotlinVersion=2.3.21 -PrexMavenRepo="$PWD/../maven" -PskipHermesEnvBuild \
+(cd rex && vp install)    # writes repos.gen/, upstream with Rex's changes, which the Gradle build compiles
+(cd rex && ./gradlew -PkotlinVersion=2.3.21 -PrexMavenRepo="$PWD/maven" -PskipHermesEnvBuild \
   :compiler-plugin:publishAllPublicationsToRexLocalRepository \
   :gradle-plugin:publishAllPublicationsToRexLocalRepository \
   :react:publishAllPublicationsToRexLocalRepository)
@@ -114,7 +115,7 @@ the vtables of modules Rust does not use; without it every module's thunks stay 
 Both patches are against `expo-modules-core@59.0.3`, applied inside its package directory:
 
 ```sh
-patch -p1 -d node_modules/expo-modules-core < rex/android/rex-expo-app/expo-modules-core-59.patch   # Android
+patch -p1 -d node_modules/expo-modules-core < rex/packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch   # Android
 patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.3.patch   # iOS
 ```
 
@@ -133,7 +134,7 @@ Rex adds nothing to the app's list of modules: Expo's autolinking finds Rex modu
   generates the module list (`ExpoModulesV2ModuleList`, Expo's `discoveredExpoModules()`), which
   `RexAndroidContext.start` takes. A package with a Rust crate runs cargo from Gradle per variant, before
   `merge<Variant>JniLibFolders`, and adds the `.so` to the variant's `jniLibs`; see
-  `android/rex-expo-app/modules/rex-spike/android/build.gradle`.
+  `packages/dev/improve/rex/android/rex-expo-app/modules/rex-spike/android/build.gradle`.
 - **iOS.** Expo's autolinking runs the expo-modules-macros binary to scan Swift sources. Replace
   `node_modules/expo-modules-macros/apple/ExpoModulesMacros` with Rex's build of it (`swift build -c release
   --product ExpoModulesMacrosTool` in `rex/repos.gen/expo-modules-macros`), which reports each `@RexModule` class to the generated
@@ -153,8 +154,9 @@ linking on iOS. Rust finds the modules by itself in both cases.
 A new Rex version is a new commit of the submodule. When its Android artifacts changed, it also has a new
 `0.3.2-rex.N`:
 
-1. In Rex: bump `expo-modules-v2` and `compiler-plugin` in `android/gradle/libs.versions.toml` to the next
-   `-rex.N`, and the version in `android/rex-expo-app/expo-modules-core-59.patch` to match. Commit.
+1. In Rex: bump `expo-modules-v2` and `compiler-plugin` (in `packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android/build-edits.ts`, the edit to
+   upstream's `gradle/libs.versions.toml`) to the next
+   `-rex.N`, and the version in `packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch` to match. Commit.
 2. In the app: move the submodule to that commit (`git -C rex fetch && git -C rex checkout <commit> && git add rex`).
 3. Republish the artifacts into the local Maven repository (section 2). The old version may stay; nothing resolves it
    once the patch names the new one.
@@ -171,12 +173,12 @@ npm install                                                    # or the app's pa
 # Rex's patched upstream repositories (repos.gen/)
 (cd rex && vp install)
 # Rex's Android artifacts
-(cd rex/android && ./gradlew -PkotlinVersion=2.3.21 -PrexMavenRepo="$PWD/../maven" -PskipHermesEnvBuild \
+(cd rex && ./gradlew -PkotlinVersion=2.3.21 -PrexMavenRepo="$PWD/maven" -PskipHermesEnvBuild \
   :compiler-plugin:publishAllPublicationsToRexLocalRepository \
   :gradle-plugin:publishAllPublicationsToRexLocalRepository \
   :react:publishAllPublicationsToRexLocalRepository)
 # expo-modules-core
-patch -p1 -d node_modules/expo-modules-core < rex/android/rex-expo-app/expo-modules-core-59.patch
+patch -p1 -d node_modules/expo-modules-core < rex/packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch
 patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.3.patch
 # Rex's Apple tools: the macros binary for autolinking, the macro plugin
 (cd rex/repos.gen/expo-modules-macros && swift build -c release --product ExpoModulesMacrosTool)

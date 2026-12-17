@@ -15,11 +15,11 @@ ln -s "$PWD/hosts/node" "$app/node_modules/@improvelabs/rex"
 node hosts/node/bin/rex.ts autolinking verify --project "$app"
 
 rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios-sim
-./android/gradlew -p android -PskipHermesEnvBuild -PrexMavenRepo="$PWD/hosts/node/android/maven" \
+./gradlew -PskipHermesEnvBuild -PrexMavenRepo="$PWD/hosts/node/android/maven" \
   :gradle-plugin:publishAllPublicationsToRexLocalRepository \
   :compiler-plugin:publishAllPublicationsToRexLocalRepository \
   :react:publishAllPublicationsToRexLocalRepository
-./android/gradlew -p "$app/android" -Prex.android.abis=arm64-v8a,x86_64 \
+./gradlew -p "$app/android" -Prex.android.abis=arm64-v8a,x86_64 \
   -Prex.android.testModules=rex-fixture-greeter \
   :app:assembleDebug :app:buildRexRustRelease :app:buildRexRustDebugTest0
 

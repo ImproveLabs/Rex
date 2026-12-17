@@ -1,4 +1,4 @@
-//! Rust scenarios the JVM tests in `android/rex-test` run. Each entry point takes the Rex host as two
+//! Rust scenarios the JVM tests in `packages/dev/improve/rex/android/rex-test` run. Each entry point takes the Rex host as two
 //! numbers and calls the Kotlin modules through the generated bindings, exactly as an app would.
 //! JNI is spoken by hand (three functions of the JNIEnv table): no external crates.
 

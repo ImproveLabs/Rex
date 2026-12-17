@@ -135,7 +135,8 @@ await counter.settle(10);
 | `repos/` | Expo's upstream repositories as Git submodules, unedited: [expo-modules-macros](https://github.com/expo/expo-modules-macros) (macros and the `scan-exports` scanner) and [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android). |
 | `repos.gen/` | Not committed: each of `repos/` with Rex's codemods applied, which the builds use. `vp install` writes it ([UPSTREAM.md](UPSTREAM.md)). |
 | `packages/` | The Flatcap workspace (Bun, Vite+): `dev/improve/rex/configs/patching` holds the codemods and `vpx _patch-repos`. |
-| `android/` | Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android), imported with history (K2 compiler plugin, runtime, Gradle plugin). Rex's Android code is in `dev.improve.rex` inside it, and `android/api/src/main/cpp/rex/` holds `librex-core`, the C ABI Rust calls. |
+| `packages/dev/improve/rex/android/` | Rex on Android, built with Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) (K2 compiler plugin, runtime, Gradle plugin) from `repos.gen/`: Rex's Kotlin (`dev.improve.rex`), `api/cpp/rex/` (`librex-core`, the C ABI Rust calls), and the test projects. |
+| `settings.gradle.kts` | Rex's Gradle build: `repos.gen/expo-modules-v2-android` as the root project, and Rex's projects. Run `./gradlew` here. |
 | `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `RexNodeAPI` Node half, examples and check scripts. The Bun and Node host uses the Rust crate’s `generated/rex.json`. |
 | `crates/rex` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
 | `crates/rex-decl`, `crates/rex-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rex::module]` and the type derives. |
@@ -152,6 +153,8 @@ await counter.settle(10);
 git clone --recurse-submodules https://github.com/ImproveLabs/Rex.git && cd Rex
 vp install     # the workspace, then `vpx _patch-repos`, which writes repos.gen/
 vp check
+./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild   # Android, desktop JVM
+(cd rex-apple && swift build && swift test)
 ```
 
 ## Requirements
@@ -182,5 +185,5 @@ Rex's Android fork is published under the Maven group `dev.improve.rex` with Exp
 
 ## License
 
-MIT, Copyright (c) 2026 Improve Labs. Expo's code in `repos/` and `android/` is MIT-licensed by Expo
+MIT, Copyright (c) 2026 Improve Labs. Expo's code in `repos/` (and so `repos.gen/`) is MIT-licensed by Expo
 and keeps its LICENSE files; see [NOTICE](NOTICE).

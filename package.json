@@ -5,7 +5,8 @@
   "description": "Rex's development workspace: tooling that keeps the upstream Expo repositories patched for Rex.",
   "workspaces": {
     "packages": [
-      "packages/**"
+      "packages/**",
+      "!packages/dev/improve/rex/android/rex-expo-app/**"
     ],
     "catalog": {
       "@codemod.com/jssg-types": "1.6.3",

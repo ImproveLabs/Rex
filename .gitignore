@@ -2,9 +2,15 @@
 /crates/target/
 /crates/rex-android*/target/
 /crates/rex-apple-mocks/target/
-/android/rex-test/hs_err_*.log
+/packages/dev/improve/rex/android/rex-test/hs_err_*.log
 /rex-apple/examples/*/crates/target/
 /node_modules/
 node_modules/
 # The upstream repositories with Rex's codemods applied (`vpx _patch-repos`, run by `vp install`).
 /repos.gen/
+# Gradle (settings.gradle.kts): its caches here, and the build directories of Rex's Android projects.
+/.gradle/
+/.kotlin/
+/local.properties
+/packages/dev/improve/rex/android/**/build/
+/packages/dev/improve/rex/android/**/.cxx/

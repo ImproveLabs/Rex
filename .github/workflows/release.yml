@@ -102,6 +102,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # `vp install` writes repos.gen/expo-modules-v2-android, the root of the Gradle build (UPSTREAM.md).
+      - uses: voidzero-dev/setup-vp@8a7496fd44e8a1b0a88a7459e36213b2fefc1d15
+        with:
+          run-install: false
+
+      - name: Install the workspace and patch the upstream repositories
+        run: vp install --frozen-lockfile
 
       - uses: actions/setup-java@v4
         with:
@@ -117,7 +127,6 @@ jobs:
         run: sdkmanager "platforms;android-36" "ndk;27.1.12297006" "cmake;3.22.1"
 
       - name: Publish :react, :gradle-plugin, and :compiler-plugin per Kotlin version
-        working-directory: android
         run: |
           MAVEN_OUT="$GITHUB_WORKSPACE/maven"
           ./gradlew -PskipHermesEnvBuild -PrexMavenRepo="$MAVEN_OUT" \
@@ -127,7 +136,7 @@ jobs:
             [ -z "$kv" ] && continue
             ./gradlew -PkotlinVersion="$kv" -PskipHermesEnvBuild -PrexMavenRepo="$MAVEN_OUT" \
               :compiler-plugin:publishAllPublicationsToRexLocalRepository
-          done < gradle/kotlin-versions.txt
+          done < repos.gen/expo-modules-v2-android/gradle/kotlin-versions.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -142,7 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The package carries expo-modules-macros' LICENSE.
+          # The package carries the upstream repositories' licenses, and Android sources from repos.gen.
           submodules: true
 
       - uses: actions/setup-node@v4
@@ -150,6 +159,14 @@ jobs:
           node-version: '26'
 
       - uses: oven-sh/setup-bun@v2
+
+      # `vp install` writes repos.gen/expo-modules-v2-android, whose api and react sources the package carries.
+      - uses: voidzero-dev/setup-vp@8a7496fd44e8a1b0a88a7459e36213b2fefc1d15
+        with:
+          run-install: false
+
+      - name: Install the workspace and patch the upstream repositories
+        run: vp install --frozen-lockfile
 
       - name: Download artifacts
         uses: actions/download-artifact@v4

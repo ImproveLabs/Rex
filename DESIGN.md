@@ -64,7 +64,7 @@ for the process (Android: until the `RexHost` is closed).
   to the class's override (REX.md 6.3), and stamps a member table into the module (`rex$ExpoModulesV2()`: kind,
   JavaScript name, JNI shape, descriptor, fingerprint), with the shape and fingerprint the Spec pins (`@RexPin`) and
   the plugin checks. No reflection or annotation reads happen at run time.
-- **librex-core.** `android/api/src/main/cpp/rex/` (`rex_android.h`, `RexCore.cpp`, `RexBuffers.cpp`) plus all of
+- **librex-core.** `packages/dev/improve/rex/android/api/cpp/rex/` (`rex_android.h`, `RexCore.cpp`, `RexBuffers.cpp`) plus all of
   Kolibri, linked whole-archive and exported. `libexpo-modules-v2` (the JSI bridge) links `librex-core` instead of its
   own Kolibri, so the process has one Kolibri, one per-thread buffer and one `JavaVM`. Loading Rex loads nothing with
   JavaScript in it.
@@ -179,7 +179,7 @@ Kolibri kept each thread's `JNIEnv` in a `thread_local` from the first time it s
 library had attached it. JNA detaches a thread around each callback, and jni-rs detaches when its guard drops; the
 next Rex call on that thread then used a dead env and crashed.
 
-Rex replaces Kolibri's `env.cpp` (`android/api/src/main/cpp/kolibri-patches/kolibri/env.cpp`). Every `getEnv()` asks
+Rex replaces Kolibri's `env.cpp` (`packages/dev/improve/rex/android/api/cpp/kolibri-patches/kolibri/env.cpp`). Every `getEnv()` asks
 the VM. It asks with `AttachCurrentThreadAsDaemon`, not `GetEnv`: on an attached thread both return the current env,
 but ART's `GetEnv` copies its list of env hooks under a lock (about 40 ns a call on an emulator; `add` went from 37 to
 79 ns with it), while the attach returns at once. A thread that was not attached is attached as a daemon, so it never

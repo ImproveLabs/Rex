@@ -4,7 +4,7 @@
  * `REX_UPDATE_EXPECTED=1 bun test packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros`.
  */
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPOS, codemodDiff, git, runCodemod } from "@-/dev.improve.rex.configs.patching.generator";
@@ -22,14 +22,13 @@ test("the codemod makes the expected diff to upstream, and a second run changes 
 test("a file whose anchor drifted fails the codemod, naming the file and the text", () => {
   const directory = mkdtempSync(path.join(tmpdir(), "rex-expo-modules-macros-drift-"));
   try {
-    const target = path.join(directory, "Detection.swift");
-    const upstream = git(
-      ["show", `HEAD:apple/Sources/ExpoModulesCLI/Core/Detection.swift`],
-      path.join(REPOS, "expo-modules-macros"),
-    );
+    const file = "apple/Sources/ExpoModulesCLI/Core/Detection.swift";
+    const target = path.join(directory, file);
+    mkdirSync(path.dirname(target), { recursive: true });
+    const upstream = git(["show", `HEAD:${file}`], path.join(REPOS, "expo-modules-macros"));
     writeFileSync(target, upstream.replace(`  case viewState = "ViewState"\n`, ""));
     expect(() => runCodemod(path.join(PACKAGE, "codemod.ts"), target, "swift")).toThrow(
-      /Detection\.swift: expected 1 of "  case viewState/,
+      /Detection\.swift: in class_declaration "enum[\s│]+DetectedMacro:": expected 1 of "  case viewState/,
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

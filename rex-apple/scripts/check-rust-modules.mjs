@@ -36,12 +36,12 @@ function run(command, args, options = {}) {
 }
 
 try {
-  const hermesJsiDir = path.join(repo, 'android/api/build/hermes-env-jsi');
-  const hermesLibsDir = path.join(repo, 'android/api/build/hermes-env-libs');
+  const hermesJsiDir = path.join(repo, 'repos.gen/expo-modules-v2-android/api/build/hermes-env-jsi');
+  const hermesLibsDir = path.join(repo, 'repos.gen/expo-modules-v2-android/api/build/hermes-env-libs');
   const hermesVmInclude = path.join(repo, 'crates/rex-js-tests/target/desktop/prefab/modules/hermesvm/include');
   const hermesc = path.join(repo, 'crates/rex-js-tests/target/package/hermesc/osx-bin/hermesc');
   if (!fs.existsSync(hermesJsiDir) || !fs.existsSync(path.join(hermesLibsDir, 'libhermes-test-env.dylib'))) {
-    fail('Missing unpacked Hermes test env in android/api/build (run ./gradlew :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)');
+    fail('Missing unpacked Hermes test env in repos.gen/expo-modules-v2-android/api/build (run ./gradlew :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)');
   }
   if (!fs.existsSync(path.join(hermesVmInclude, 'hermes/hermes.h'))) {
     fail('Missing hermesvm headers in crates/rex-js-tests/target/desktop/prefab/modules/hermesvm/include');

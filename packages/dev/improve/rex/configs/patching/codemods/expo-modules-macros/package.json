@@ -9,9 +9,11 @@
   "exports": {
     ".": "./+.ts"
   },
+  "dependencies": {
+    "@-/dev.improve.rex.configs.patching.anchored-edits": "workspace:*"
+  },
   "devDependencies": {
     "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
-    "@codemod.com/jssg-types": "catalog:",
     "@types/bun": "catalog:"
   }
 }

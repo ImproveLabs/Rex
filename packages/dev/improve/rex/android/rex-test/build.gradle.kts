@@ -1,0 +1,84 @@
+// Rex: the spike's tests. Modules written once against Expo's API, called from Rust through
+// librex-core with no JavaScript in the process, and from JavaScript (Hermes) on the same instances.
+plugins {
+  alias(libs.plugins.kotlin.jvm)
+}
+
+sourceSets {
+  // The rex.test Specs, types and closure types rex-codegen generates from rex-android-mocks' declarations.
+  main { java.setSrcDirs(listOf("src/main/kotlin", layout.settingsDirectory.dir("crates/rex-android-mocks/generated/kotlin/rex/test"))) }
+  test { java.setSrcDirs(listOf("src/test/kotlin", "src/sharedTest/kotlin")) }
+}
+
+dependencies {
+  implementation(project(":api"))
+  // Modules in another Gradle project, started from their generated list (RegistrationTest checks it against discovery).
+  implementation(project(":rex-test-extra"))
+  testImplementation(project(":test-support"))
+  testImplementation(libs.kotlin.test.junit5)
+}
+
+val rustDir = layout.settingsDirectory.dir("crates")
+val rustTarget = rustDir.dir("rex-android-testkit/target")
+val sharedLibrarySuffix = if (System.getProperty("os.name").startsWith("Mac")) ".dylib" else ".so"
+val testkit = rustTarget.file("release/librex_android_testkit$sharedLibrarySuffix")
+
+// The Rust side: the rex crate (Android backend) and the test kit cdylib the JVM tests load.
+val cargoBuild by tasks.registering(Exec::class) {
+  workingDir = rustDir.dir("rex-android-testkit").asFile
+  commandLine("cargo", "build", "--release", "--offline")
+  environment("CARGO_TARGET_DIR", rustTarget.asFile.path)
+  inputs.dir(rustDir.dir("rex/src"))
+  inputs.dir(rustDir.dir("rex-macros/src"))
+  inputs.dir(rustDir.dir("rex-decl/src"))
+  inputs.dir(rustDir.dir("rex-android-testkit"))
+  inputs.dir(rustDir.dir("rex-buffer"))
+  inputs.dir(rustDir.dir("rex-shared-types/src"))
+  outputs.file(testkit)
+}
+
+val cargoTest by tasks.registering(Exec::class) {
+  // The rex crate's own tests, on its Android backend (`jvm`: the Android backend on this host).
+  workingDir = rustDir.dir("rex").asFile
+  commandLine("cargo", "test", "--release", "--offline", "--features", "jvm")
+  environment("CARGO_TARGET_DIR", rustTarget.asFile.path)
+}
+
+val nativeLibsDirs = listOf(
+  project(":api").layout.buildDirectory.dir("native-libs"),
+  project(":api").layout.buildDirectory.dir("hermes-env-libs"),
+  project(":test-support").layout.buildDirectory.dir("native-libs"),
+)
+val nativeLibsPath = nativeLibsDirs.joinToString(File.pathSeparator) { it.get().asFile.path }
+
+tasks.named<Test>("test") {
+  useJUnitPlatform()
+  dependsOn(":api:unpackHermesEnvLibs", ":api:copyNativeLibs", ":test-support:copyNativeLibs", cargoBuild, cargoTest)
+  systemProperty("java.library.path", nativeLibsPath)
+  systemProperty("rex.testkit", testkit.asFile.path)
+  systemProperty("rex.root", layout.settingsDirectory.asFile.path)
+  // One JVM per test class: what a process loads (JSI or not) is part of what is tested.
+  forkEvery = 1
+  maxHeapSize = "512m"
+  testLogging { events("passed", "failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+  inputs.files(nativeLibsDirs).withPropertyName("nativeLibs").withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs.file(testkit).withPropertyName("testkit")
+  outputs.upToDateWhen { false }
+}
+
+configurations
+  .matching { it.name.startsWith("kotlinCompilerPluginClasspath") }
+  .configureEach { dependencies.add(project.dependencies.create(project(":compiler-plugin"))) }
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+  incremental = false
+  compilerOptions.javaParameters.set(true)
+  compilerOptions.freeCompilerArgs.addAll("-P", "plugin:io.github.expo.modules.v2.compiler:packageName=rex-test")
+}
+
+// The compiler plugin's own report (Expo's feat/typegen POC).
+tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
+  compilerOptions.freeCompilerArgs.addAll(
+    "-P", "plugin:io.github.expo.modules.v2.compiler:typegenOutput=${layout.buildDirectory.file("typegen/exports.json").get().asFile.path}",
+  )
+}

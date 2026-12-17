@@ -1,4 +1,4 @@
-//! The C ABI of librex-core (`android/api/src/main/cpp/rex/rex_android.h`), mirrored by hand.
+//! The C ABI of librex-core (`packages/dev/improve/rex/android/api/cpp/rex/rex_android.h`), mirrored by hand.
 #![allow(non_camel_case_types)]
 
 use std::ffi::{c_char, c_void};

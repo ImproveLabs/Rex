@@ -70,16 +70,21 @@ export function runCodemod(codemod: string, target: string, language: string): v
   }
 }
 
+/** The source files under `directory`, sorted: what a codemod run can read, without tests and dependencies. */
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.(ts|json)$/.test(file) && !/(^|\/)(node_modules|__tests__)\//.test(file))
+    .sort()
+    .map((file) => path.join(directory, file));
+}
+
 /** A hash of everything that decides a repository's patched copy, apart from its commit. */
 function digest(codemods: readonly CodemodPackage[]): string {
   const hash = createHash("sha256");
-  const generatorFiles = readdirSync(import.meta.dir)
-    .filter((file) => file.endsWith(".ts"))
-    .sort();
-  for (const file of generatorFiles)
-    hash.update(file).update(readFileSync(path.join(import.meta.dir, file)));
-  for (const pkg of codemods) {
-    hash.update(pkg.name).update(readFileSync(pkg.codemod)).update(JSON.stringify(pkg.config));
+  // The generator, the edit engine the codemods import, and each codemod package with every module it imports.
+  const shared = [import.meta.dir, path.resolve(import.meta.dir, "../anchored-edits")];
+  for (const directory of [...shared, ...codemods.map((pkg) => pkg.directory)]) {
+    for (const file of sourceFiles(directory)) hash.update(file).update(readFileSync(file));
   }
   return hash.digest("hex");
 }

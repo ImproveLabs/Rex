@@ -1,5 +1,5 @@
 //! The one Rust call site that compiles for both platforms (rust/rex-counter), run here against Swift's `Adder`. The
-//! same function runs against Kotlin's `AdderModule` in android/rex-test (CoexistenceTest).
+//! same function runs against Kotlin's `AdderModule` in packages/dev/improve/rex/android/rex-test (CoexistenceTest).
 use rex_apple_fixture as _;
 
 #[test]

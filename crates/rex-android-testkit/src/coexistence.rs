@@ -1,4 +1,4 @@
-//! Scenarios a consumer that keeps other JNI users in the process needs (android/rex-test CoexistenceTest):
+//! Scenarios a consumer that keeps other JNI users in the process needs (packages/dev/improve/rex/android/rex-test CoexistenceTest):
 //!
 //! - a thread that another library attaches and detaches around each callback, as JNA does, and a thread first
 //!   attached by another library: Rex must ask the VM for the thread's env, not reuse one it saw before;

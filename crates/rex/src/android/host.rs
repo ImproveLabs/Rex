@@ -201,7 +201,7 @@ impl Host {
         Ok(Module { inner: Arc::new(ModuleInner { api: self.api, raw }) })
     }
 
-    /// Whether a shared library whose path contains `name` is mapped into this process.
+    /// Whether a shared library whose file name contains `name` is mapped into this process.
     pub fn is_library_loaded(&self, name: &str) -> bool {
         let name = cstring(name);
         unsafe { (self.api.is_library_loaded)(name.as_ptr()) != 0 }

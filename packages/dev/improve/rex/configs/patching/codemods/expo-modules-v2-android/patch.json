@@ -1,0 +1,281 @@
+{
+  "repo": "expo-modules-v2-android",
+  "bundles": [
+    {
+      "path": "api/build.gradle.kts",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/cpp/CMakeLists.txt",
+      "language": "bash"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/decoders/ModuleDescriptorDecoder.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/descriptor/ExpectedType.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/descriptor/ModuleDescriptorPayload.h",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/events/EventEmitter.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/jni/JModuleRegistry.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/jsi/JavaScriptRuntime.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.h",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.h",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/cpp/expo-modules-v2/objects/ObjectNativeState.h",
+      "language": "cpp"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/Module.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/async/AsyncContext.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/async/PromiseHandle.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/binary/ModuleDescriptorEncoder.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/converters/FunctionConverter.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedObjectConverter.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedRefConverter.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/events/Event.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleBuilder.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleRegistry.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "api/src/main/kotlin/io/github/expo/modules/v2/types/TypeDescriptor.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "build.gradle.kts",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/box-support/io/github/expo/modules/v2/boxsupport/Exports.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/build.gradle.kts",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2CommandLineProcessor.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2ComponentRegistrar.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/Identifiers.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulePredicates.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulesV2FirRegistrar.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/FunctionTypeShapes.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSCheckers.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSPredicates.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionCheckers.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionPredicates.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/DescriptorFields.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModuleIrTransformer.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModulesV2IrGenerationExtension.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExportedMembers.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/FunctionTypes.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/IrBuilder.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDefinitionPoet.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDiscoveryIrTransformer.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/SymbolFinder.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TransportPolicy.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TypeDescriptorPoet.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionCodecIrTransformer.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionVariants.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/test-fixtures-compat/generate-tests/2.2.10/io/github/expo/modules/v2/compiler/GenerateTests.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/test-fixtures-compat/generate-tests/2.3.0/io/github/expo/modules/v2/compiler/GenerateTests.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/testData/box/moduleFunctions.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "compiler-plugin/testData/diagnostics/unionShapeErrors.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "language": "toml"
+    },
+    {
+      "path": "gradle-plugin/build.gradle.kts",
+      "language": "kotlin"
+    },
+    {
+      "path": "gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradleExtension.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradlePlugin.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "react/build.gradle.kts",
+      "language": "kotlin"
+    },
+    {
+      "path": "react/src/main/cpp/CMakeLists.txt",
+      "language": "bash"
+    },
+    {
+      "path": "react/src/main/cpp/expo-modules-v2-react/ReactRuntime.cpp",
+      "language": "cpp"
+    },
+    {
+      "path": "react/src/main/cpp/expo-modules-v2-react/ReactRuntime.h",
+      "language": "cpp"
+    },
+    {
+      "path": "react/src/main/kotlin/io/github/expo/modules/v2/react/ExpoModulesV2React.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "react/src/main/kotlin/io/github/expo/modules/v2/react/ReactContextExtensions.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "react/src/main/kotlin/io/github/expo/modules/v2/react/ReactExpoContext.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "react/src/main/kotlin/io/github/expo/modules/v2/react/ReactRuntime.kt",
+      "language": "kotlin"
+    },
+    {
+      "path": "test-support/build.gradle.kts",
+      "language": "kotlin"
+    },
+    {
+      "path": "test-support/src/main/cpp/CMakeLists.txt",
+      "language": "bash"
+    }
+  ]
+}

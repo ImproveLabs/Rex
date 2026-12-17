@@ -5,8 +5,8 @@
 | Component | Version | In this repository |
 | --- | --- | --- |
 | [expo/expo-modules-macros](https://github.com/expo/expo-modules-macros) | v0.49.0 (a9b296deb6) | submodule `repos/expo-modules-macros`, patched into `repos.gen/expo-modules-macros` (below) |
-| [expo/expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) | v0.3.2 (b6f8b78) | `android/`, imported with history (remote `expo-v2-android`); also submodule `repos/expo-modules-v2-android`, which `android/` moves to next (below) |
-| [expo/kolibri](https://github.com/expo/kolibri) | 0.3.2 | not imported: `android/` consumes the published runtime and its `cpp` zip |
+| [expo/expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) | v0.3.2 (b6f8b78) | submodule `repos/expo-modules-v2-android`, patched into `repos.gen/expo-modules-v2-android` (below), the root project of the Gradle build |
+| [expo/kolibri](https://github.com/expo/kolibri) | 0.3.2 | not imported: the Gradle build consumes the published runtime and its `cpp` zip |
 | Expo SDK | 59 | expo-modules-core 59.0.3 depends on exactly expo-modules-macros 0.49.0 and uses expo-modules-v2-android 0.3.2 |
 | expo-modules-core | 59.0.3 | patched in the consuming app (below) |
 | React Native | 0.89.0 | the Expo 59 example apps |
@@ -40,17 +40,17 @@ fails, naming the file and the text, when upstream moves the file or changes tha
 `__tests__/expected.patch` is the full diff it makes to the pinned commit, and its test checks it.
 
 Keep Rex's own code in Rex's own directories, and edit an upstream file only where Rex has no other way in: every edit
-is a codemod to maintain. Mark each edit with a `Rex` comment.
+is a codemod to maintain. Mark each edit with a `Rex` comment. Do not rename Expo's packages or identifiers.
 
-## How the Android import was made
+Rex's own Android files are in [`packages/dev/improve/rex/android`](packages/dev/improve/rex/android/README.md). The
+Gradle build is Rex's (`settings.gradle.kts` at the root of this repository): it makes
+`repos.gen/expo-modules-v2-android` its root project, so upstream's settings and build scripts run as they are, and
+adds Rex's projects. The codemod adds Rex's source directories to the upstream modules that need them, so the
+upstream trees only get edits, never new files.
 
-`android/` was imported with a subtree merge (`git read-tree --prefix=…`), so its history is part of this repository.
-It moves to `repos/expo-modules-v2-android` and codemods next, as `apple/` did; until then it is taken from upstream as
-below.
-
-`android/` was first imported at upstream `main` (0e1fc5be3e, three breaking commits after v0.3.2) and then set back to
-the v0.3.2 tree by the commit "Pin android/ to expo-modules-v2-android v0.3.2" (c49ae3b). Git therefore considers
-upstream history up to 0e1fc5be3e merged already.
+Until the codemods, Rex carried copies of the upstreams with its changes in place: `apple/` (expo-modules-macros) and
+`android/` (expo-modules-v2-android, imported by a subtree merge with its history). Both are in this repository's
+history.
 
 ## Taking upstream changes
 
@@ -67,21 +67,20 @@ git add repos/expo-modules-macros packages/dev/improve/rex/configs/patching/code
 
 Review the change to `expected.patch`, and update this table.
 
-Android, to a newer release tag (`git remote add expo-v2-android https://github.com/expo/expo-modules-v2-android.git`
-once, then `git fetch expo-v2-android --tags`):
+expo-modules-v2-android, the same way:
 
-1. If the tag is at or before 0e1fc5be3e, set the tree directly, as the pin commit did:
-   `git rm -r -q android && git read-tree --prefix=android/ -u '<tag>^{tree}'`, then re-apply Rex's own changes under
-   `android/` from the previous commit.
-2. If the tag is after 0e1fc5be3e, first restore what the pin removed (`git revert c49ae3b`, resolving against Rex's
-   own changes), then `git merge -X subtree=android/ <tag>`.
+```sh
+git -C repos/expo-modules-v2-android fetch --tags
+git -C repos/expo-modules-v2-android checkout <tag>
+vpx _patch-repos expo-modules-v2-android    # fails if a codemod's anchors drifted: update the codemod
+REX_UPDATE_EXPECTED=1 bun test packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android
+./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild
+git add repos/expo-modules-v2-android packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android
+```
 
-After a merge, update the Kolibri version in `android/gradle/libs.versions.toml` to the one the tag uses, check that
-the replacement `env.cpp` (below) still matches Kolibri's `env.h`, and rebase the expo-modules-core patches on the
-matching Expo SDK.
-
-Keep Rex's own code in new files and directories, and do not rename Expo's packages or identifiers: both upstreams
-change often, and edits in place conflict on every merge. Mark each edit to an upstream file with a `Rex` comment.
+Then check that the replacement `env.cpp` (below) still matches the `env.h` of the Kolibri version the tag's
+`gradle/libs.versions.toml` uses, set Rex's version (`<upstream>-rex.1`, in the codemod's `build-edits.ts`), and
+rebase the expo-modules-core patches on the matching Expo SDK.
 
 ## Rex's changes inside the upstream trees
 
@@ -96,27 +95,28 @@ change often, and edits in place conflict on every merge. Mark each edit to an u
 | `MacroHelpers.swift`, `JSMacro.swift` | `isModuleClass`: `@JS` accepts a `@RexModule` class as a module. |
 | `Detection.swift`, `ScanPackages.swift` | `scan-packages` reports a `@RexModule` class as `Class._RexExpoModule`, so autolinking lists it. |
 
-### `android/`
+### expo-modules-v2-android
 
-70 upstream files modified since the pin (+1331/−117 lines); everything else Rex adds is in new files. No JSI
-file is touched.
+69 files (+1336/−122 lines), in the codemod package
+[`expo-modules-v2-android`](packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android/README.md). Everything else Rex adds is in
+[`packages/dev/improve/rex/android`](packages/dev/improve/rex/android/README.md). No JSI file is touched.
 
 | Area | Change |
 | --- | --- |
-| `api` | `ExpoContext.sharesModules` and `ModuleRegistry` (a module owned by Rex's context stays bound there); `Module.rex$ExpoModulesV2()` (the stamped member table); `AsyncContext`, `PromiseHandle` (Rust awaits `suspend` and `Promise` results); `FunctionConverter` (a `ForeignFunction` supplies the lambda); `Event` (Rust subscribers count as observers); `ExpectedType.cpp` (a function slot is an `Object`); `SharedRefConverter` (a platform object crosses the binary buffer as a JNI global-reference handle, lent or given, instead of failing); `CMakeLists.txt`, `build.gradle.kts` (`librex-core`, the Kolibri patch). |
-| `compiler-plugin` | 14 source files: `@RexModule` and a `@RexSpec`'s members treated as `@ExpoModule` and `@JS`, Rex's checks, the member table Rust binds against. Also the `moduleFunctions` box test and the two compat `GenerateTests.kt`. |
-| `gradle-plugin` | No Rex option: the `rexManifest` option went with the class-first path (REX.md section 13, S5). The typegen extension and task are carried from upstream's typegen work. |
-| `react` | `ExpoModulesV2React` loads the JSI bridge itself (Kolibri lives in `librex-core`); `ReactRuntime.attach` takes any `ExpoContext`; `ReactExpoContext` implements `AndroidExpoContext`; `ReactContextExtensions`; `consumer-rules.pro` (keeps `dev.improve.rex.**`, `@RexModule` members and `SharedRef.getRef` for R8); `CMakeLists.txt` (`librex-core`). |
-| Root | `build.gradle.kts` (group `dev.improve.rex`, the `rexMavenRepo` repository), `settings.gradle.kts` (Rex's projects), `gradle/libs.versions.toml` (`0.3.2-rex.1`). |
-| `README.md` | The typegen section, carried from upstream's typegen work. |
+| `api` | `build.gradle.kts`, `CMakeLists.txt`: Rex's Kotlin and C++ (`librex-core`, rex-jsi, the Kolibri patch) from Rex's directories. `ExpoContext.sharesModules` and `ModuleRegistry` (a module owned by Rex's context stays bound there); `Module.rex$ExpoModulesV2()` (the stamped member table); `AsyncContext`, `PromiseHandle` (Rust awaits `suspend` and `Promise` results); `FunctionConverter` (a `ForeignFunction` supplies the lambda); `Event` (Rust subscribers count as observers); `ExpectedType.cpp` (a function slot is an `Object`); `SharedRefConverter` (a platform object crosses the binary buffer as a JNI global-reference handle, lent or given, instead of failing). |
+| `compiler-plugin` | `build.gradle.kts`: Rex's sources, test fixtures and test data; the two compat `GenerateTests.kt` generate Rex's test suites (`RexJvmBoxTestGenerated`, `RexJvmDiagnosticTestGenerated`, `JvmTypegenTestGenerated`). Source files: `@RexModule` and a `@RexSpec`'s members treated as `@ExpoModule` and `@JS`, Rex's checks, the member table Rust binds against. Also the `moduleFunctions` box test and a diagnostics test. |
+| `gradle-plugin` | No Rex option: the `rexManifest` option went with the class-first path (REX.md section 13, S5). The typegen extension and its task's source directory, carried from upstream's typegen work. |
+| `react` | `ExpoModulesV2React` loads the JSI bridge itself (Kolibri lives in `librex-core`); `ReactRuntime.attach` takes any `ExpoContext`; `ReactExpoContext` implements `AndroidExpoContext`; `ReactContextExtensions`; `build.gradle.kts`: Rex's Kotlin and C++, `librex-core` in the AAR and the `cpp` zip, and Rex's consumer rules (`packages/dev/improve/rex/android/react/consumer-rules.pro`: keeps `dev.improve.rex.**`, `@RexModule` members and `SharedRef.getRef` for R8); `CMakeLists.txt` (`librex-core`). |
+| Root | `build.gradle.kts` (group `dev.improve.rex`, the `rexMavenRepo` repository), `gradle/libs.versions.toml` (`0.3.2-rex.1`, the test libraries). Rex's projects are in Rex's own `settings.gradle.kts`, and typegen's documentation in Rex's [Android README](packages/dev/improve/rex/android/README.md). |
+| `test-support` | `build.gradle.kts`, `CMakeLists.txt`: links rex-jsi. |
 
 **Kolibri's `env.cpp` is replaced.** Kolibri cached each thread's `JNIEnv` forever, which crashes after JNA or jni-rs
 detaches a thread Kolibri saw attached (see DESIGN.md). Rex's version is
-`android/api/src/main/cpp/kolibri-patches/kolibri/env.cpp`, built in two ways:
+`packages/dev/improve/rex/android/api/cpp/kolibri-patches/kolibri/env.cpp`, built in two ways:
 
-- **Desktop JVM build** (`android/api/build.gradle.kts`): `unpackKolibriCpp` unpacks Kolibri's `cpp` zip without
+- **Desktop JVM build** (`api/build.gradle.kts`): `unpackKolibriCpp` unpacks Kolibri's `cpp` zip without
   `kolibri/env.cpp` and adds the `kolibri-patches` directory in its place.
-- **Android build** (`android/react/src/main/cpp/CMakeLists.txt`): Kolibri for Android is a prebuilt static archive.
+- **Android build** (`react/src/main/cpp/CMakeLists.txt`): Kolibri for Android is a prebuilt static archive.
   CMake copies it to `libkolibri-rex.a`, deletes the `env.cpp.o` member (`ar d`), links the copy whole-archive into
   `librex-core`, and compiles the replacement `env.cpp` into `librex-core` with default visibility, as the rest of
   Kolibri is exported.
@@ -129,14 +129,14 @@ with upstream's artifact ids (`expo-modules-v2-gradle-plugin`, `expo-modules-v2-
 
 ## Building `0.3.2-rex.N` into a local Maven repository
 
-The version is set in `android/gradle/libs.versions.toml`: `expo-modules-v2` and `compiler-plugin`, both
-`0.3.2-rex.1` today. Bump both to the next `-rex.N` for any release whose artifacts change.
+The version is set in `gradle/libs.versions.toml` by the codemod (`packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android/build-edits.ts`):
+`expo-modules-v2` and `compiler-plugin`, both `0.3.2-rex.1` today. Bump both to the next `-rex.N` for any release whose artifacts change.
 
 `-PrexMavenRepo=<dir>` adds a file repository named `rexLocal` to every published project
-(`android/build.gradle.kts`), so the publish tasks are `publishAllPublicationsToRexLocalRepository`:
+(upstream's `build.gradle.kts`, edited), so the publish tasks are `publishAllPublicationsToRexLocalRepository`. From
+the root of this repository:
 
 ```sh
-cd android
 ./gradlew -PkotlinVersion=2.3.21 -PrexMavenRepo=<dir> -PskipHermesEnvBuild \
   :compiler-plugin:publishAllPublicationsToRexLocalRepository \
   :gradle-plugin:publishAllPublicationsToRexLocalRepository \
@@ -162,7 +162,7 @@ a cached Maven Central artifact. The repository may equally be a private Maven s
 Both are `diff -ru a/ b/` against the root of the npm package `expo-modules-core@59.0.3`, applied with
 `patch -p1` inside `node_modules/expo-modules-core` (or kept as a patch-package patch). They touch different files.
 
-**Android**, `android/rex-expo-app/expo-modules-core-59.patch`, 3 files:
+**Android**, `packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch`, 3 files:
 
 | File | Change |
 | --- | --- |
@@ -192,7 +192,7 @@ mkdir -p a b
 tar -xzf expo-modules-core-59.0.3.tgz -C a --strip-components=1
 cp -R a/. b/
 # apply the current patches to b/, or re-make each `Rex` hunk by hand on a new version, then:
-for patch in android/rex-expo-app/expo-modules-core-59.patch rex-apple/patches/expo-modules-core+59.0.3.patch; do
+for patch in packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch rex-apple/patches/expo-modules-core+59.0.3.patch; do
   for f in $(awk '/^\+\+\+ /{sub("^b/", "", $2); print $2}' "$REX/$patch"); do
     diff -u --label "a/$f" --label "b/$f" "a/$f" "b/$f"
   done > "$(basename "$patch")"
@@ -202,5 +202,5 @@ done
 (`$REX` is the Rex checkout.) On a new version, rename the Apple patch to the version, as patch-package names it.
 
 Diff only the files each patch touches: a diff of the whole package also picks up anything else that differs.
-After regenerating, rebuild the example apps (`android/rex-expo-app/create-app.sh`,
+After regenerating, rebuild the example apps (`packages/dev/improve/rex/android/rex-expo-app/create-app.sh`,
 `rex-apple/examples/expo-app/expo-app.mjs`), which apply the patches.

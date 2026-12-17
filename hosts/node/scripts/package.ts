@@ -80,14 +80,20 @@ copyFileSync(join(repoRoot, "NOTICE"), join(distDir, "NOTICE"));
 const ignoreGradle = (src: string) => ![".gradle", ".cxx", ".kotlin", "build"].includes(basename(src));
 cpSync(join(nodeRoot, "android/autolinking"), join(distDir, "android/autolinking"), { recursive: true, filter: ignoreGradle });
 cpSync(join(nodeRoot, "android/link"), join(distDir, "android/link"), { recursive: true, filter: ignoreGradle });
-// Mirror the cpp classifier's layout so standalone apps can compile the same bridge as Expo.
+// Mirror the cpp classifier's layout so standalone apps can compile the same bridge as Expo: upstream's sources with
+// Rex's changes (repos.gen, from `vp install`), then Rex's own beside them.
+const androidUpstream = join(repoRoot, "repos.gen/expo-modules-v2-android");
+const androidRex = join(repoRoot, "packages/dev/improve/rex/android");
 for (const source of ["api", "react"]) {
   for (const lang of ["cpp", "kotlin"]) {
-    cpSync(join(repoRoot, "android", source, "src/main", lang), join(distDir, "android", lang), { recursive: true });
+    cpSync(join(androidUpstream, source, "src/main", lang), join(distDir, "android", lang), { recursive: true });
+    if (existsSync(join(androidRex, source, lang))) {
+      cpSync(join(androidRex, source, lang), join(distDir, "android", lang), { recursive: true });
+    }
   }
 }
 cpSync(join(repoRoot, "rex-apple/Sources/rex-jsi"), join(distDir, "android/cpp/rex-jsi"), { recursive: true });
-copyFileSync(join(repoRoot, "android/LICENSE.txt"), join(distDir, "android/LICENSE.txt"));
+copyFileSync(join(repoRoot, "repos/expo-modules-v2-android/LICENSE.txt"), join(distDir, "android/LICENSE.txt"));
 if (mavenDir) {
   cpSync(mavenDir, join(distDir, "android/maven"), { recursive: true });
 }
@@ -127,7 +133,7 @@ cpSync(join(nodeRoot, "templates"), join(distDir, "templates"), { recursive: tru
 
 // Expo's own host needs the same instance-sharing changes as the source examples. Its plugin is
 // an independent Gradle build, so resolve the app's installed Maven repository from that build too.
-const androidPatch = readFileSync(join(repoRoot, "android/rex-expo-app/expo-modules-core-59.patch"), "utf8")
+const androidPatch = readFileSync(join(repoRoot, "packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch"), "utf8")
   .replace("app's rex/maven by create-app.sh. This directory is <app>/node_modules/expo-modules-core/expo-module-gradle-plugin.",
     "app's installed @improvelabs/rex package.")
   .replace('rootDir.resolve("../../../rex/maven")',

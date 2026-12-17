@@ -31,7 +31,7 @@ this one, read at `e4f36b34`.
 | Called by | Rust and JavaScript | Rust only |
 | Signatures | types with a wire form; a trait's calls return `rex::Result` | any object-safe Rust signature; no codec, no fingerprint |
 | Generated | Specs, TypeScript, manifest | two manifest entries and one line in the link crate |
-| Constructed by | the platform host: `RexHost.create` (`android/api/src/main/kotlin/dev/improve/rex/RexHost.kt`), `RexRegistry.instance(of:)` (`rex-apple/Sources/RexCore/RexRuntime.swift`) | the generated link crate |
+| Constructed by | the platform host: `RexHost.create` (`packages/dev/improve/rex/android/api/kotlin/dev/improve/rex/RexHost.kt`), `RexRegistry.instance(of:)` (`rex-apple/Sources/RexCore/RexRuntime.swift`) | the generated link crate |
 | Lives for | the host on Android, the process on Apple (DESIGN.md, "One instance, three callers") | the process, on every target |
 
 A service is per process because what it connects is per process: Rust statics outlive a host. It has no JavaScript
@@ -206,7 +206,7 @@ provider's `Default` must therefore only build its own value: no module calls, n
 
 This is Expo's case. **Recommendation: do not build it.**
 
-- Kotlin already has a lookup: `ExpoContext.module<T>()` (`android/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt`).
+- Kotlin already has a lookup: `ExpoContext.module<T>()` (`repos/expo-modules-v2-android/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt`).
   VRCode uses it widely. Every instance exists once `RexHost.start` returns; only a constructor can see too few.
 - Swift has `RexRegistry.shared.instance(of:)`, which creates on demand and stops with a message when a module reaches
   itself while it initializes.
@@ -511,7 +511,7 @@ Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, chec
   and hold them with `hold()`.
 - **Kotlin compiler plugin.** Required no code changes: concrete `@RS @RexPin` methods on `@RexSpec` already bind to
   the vtable and primitive `fun interface` slot factories. `RexNotInstalledException` (`ERR_REX_NOT_INSTALLED`) was
-  added to `android/api`.
+  added to Rex's `api` (`packages/dev/improve/rex/android/api`).
 - **Swift macro and zero-allocation slots.** `@RexModule` injects `_rexInstalled: RexInstalledClosures` (backed by a
   `Mutex`-guarded array of class boxes so reads avoid existential/function reabstraction allocations), and `@RexSpec`
   synthesizes `<name>`, `<name>OrNull`, and `install<Name>` on the protocol extension (wrapping single closures in a

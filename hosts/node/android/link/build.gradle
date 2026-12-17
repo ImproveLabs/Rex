@@ -26,7 +26,7 @@ android {
     buildFeatures.prefab = true
     externalNativeBuild {
       cmake {
-        path = packaged.exists() ? packaged : file("../../../../android/react/src/main/cpp/CMakeLists.txt")
+        path = packaged.exists() ? packaged : file("../../../../repos.gen/expo-modules-v2-android/react/src/main/cpp/CMakeLists.txt")
         version = '3.22.1'
       }
     }
@@ -57,7 +57,7 @@ kotlin {
 
 dependencies {
   implementation rootProject.ext.rexRuntime
-  // Prefab needs the headers on the compile classpath. Match android/gradle/libs.versions.toml.
+  // Prefab needs the headers on the compile classpath. Match repos/expo-modules-v2-android/gradle/libs.versions.toml.
   if (standalone) implementation 'com.facebook.react:react-android:0.88.1'
   // The compiler expands discoveredExpoModules() from the modules on this classpath.
   rexModuleDirs.each { dir ->

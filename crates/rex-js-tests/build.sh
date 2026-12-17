@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 root=$(cd ../.. && pwd)
-api="$root/android/api"
+api="$root/repos.gen/expo-modules-v2-android/api"
 cpp="$api/src/main/cpp"
 rex_jsi="$root/rex-apple/Sources"
 out="$PWD/target/${1:-desktop}"
@@ -20,7 +20,7 @@ case "${1:-desktop}" in
       flags+=(-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer)
     fi
     if [[ ! -d "$api/build/hermes-env-jsi" || ! -d "$api/build/hermes-env-libs" ]]; then
-      (cd "$root/android" && ./gradlew --max-workers=2 :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)
+      (cd "$root" && ./gradlew --max-workers=2 :api:unpackHermesEnvJsi :api:unpackHermesEnvLibs)
     fi
     if [[ ${1:-desktop} == allocations ]]; then
       flags+=(-DREX_CHECK_ALLOCATIONS AllocationCheck.cpp)

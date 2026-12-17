@@ -136,7 +136,7 @@ Rex adds nothing to the app's list of modules: Expo's autolinking finds Rex modu
   `android/rex-expo-app/modules/rex-spike/android/build.gradle`.
 - **iOS.** Expo's autolinking runs the expo-modules-macros binary to scan Swift sources. Replace
   `node_modules/expo-modules-macros/apple/ExpoModulesMacros` with Rex's build of it (`swift build -c release
-  --product ExpoModulesMacrosTool` in `rex/apple`), which reports each `@RexModule` class to the generated
+  --product ExpoModulesMacrosTool` in `rex/repos.gen/expo-modules-macros`), which reports each `@RexModule` class to the generated
   `ExpoModulesProvider`. Each module's Swift Spec is generated from its Rust declaration
   (`rex-codegen generate`) and checked in. The autolinking scan discovers the implementing class for Expo registration.
 - **Bun and Node.** Build the Swift library with `REX_NODE` and `RexNodeAPI`. Package the Rust crate’s
@@ -168,6 +168,8 @@ A new Expo SDK means new pins: see [UPSTREAM.md](../UPSTREAM.md).
 ```sh
 git clone --recurse-submodules <app repository url> app && cd app
 npm install                                                    # or the app's package manager
+# Rex's patched upstream repositories (repos.gen/)
+(cd rex && vp install)
 # Rex's Android artifacts
 (cd rex/android && ./gradlew -PkotlinVersion=2.3.21 -PrexMavenRepo="$PWD/../maven" -PskipHermesEnvBuild \
   :compiler-plugin:publishAllPublicationsToRexLocalRepository \
@@ -177,8 +179,8 @@ npm install                                                    # or the app's pa
 patch -p1 -d node_modules/expo-modules-core < rex/android/rex-expo-app/expo-modules-core-59.patch
 patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.0.patch
 # Rex's Apple tools: the macros binary for autolinking, the macro plugin
-(cd rex/apple && swift build -c release --product ExpoModulesMacrosTool)
-cp rex/apple/.build/release/ExpoModulesMacrosTool node_modules/expo-modules-macros/apple/ExpoModulesMacros
+(cd rex/repos.gen/expo-modules-macros && swift build -c release --product ExpoModulesMacrosTool)
+cp rex/repos.gen/expo-modules-macros/.build/release/ExpoModulesMacrosTool node_modules/expo-modules-macros/apple/ExpoModulesMacros
 (cd rex/rex-apple && swift build -c release --target RexCore)
 # native projects
 npx expo prebuild

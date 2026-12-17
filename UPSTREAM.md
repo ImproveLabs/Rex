@@ -4,8 +4,8 @@
 
 | Component | Version | In this repository |
 | --- | --- | --- |
-| [expo/expo-modules-macros](https://github.com/expo/expo-modules-macros) | v0.48.0 (337ec7af90) | `apple/`, imported with history (remote `expo-macros`) |
-| [expo/expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) | v0.3.2 (b6f8b78) | `android/`, imported with history (remote `expo-v2-android`) |
+| [expo/expo-modules-macros](https://github.com/expo/expo-modules-macros) | v0.48.0 (337ec7af90) | submodule `repos/expo-modules-macros`, patched into `repos.gen/expo-modules-macros` (below) |
+| [expo/expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) | v0.3.2 (b6f8b78) | `android/`, imported with history (remote `expo-v2-android`); also submodule `repos/expo-modules-v2-android`, which `android/` moves to next (below) |
 | [expo/kolibri](https://github.com/expo/kolibri) | 0.3.2 | not imported: `android/` consumes the published runtime and its `cpp` zip |
 | Expo SDK | 59 | expo-modules-core 59.0.0 depends on exactly expo-modules-macros 0.48.0 and uses expo-modules-v2-android 0.3.2 |
 | expo-modules-core | 59.0.0 | patched in the consuming app (below) |
@@ -21,11 +21,32 @@ Synchronization module), and Android minSdk 24 (the `expo-modules-v2-react` AAR)
 A Rex module is also an Expo module, so each half must match the Expo SDK the consuming app runs. Move a pin only
 together with that Expo SDK.
 
-## How the imports were made
+## Submodules and codemods
 
-Each upstream was imported with a subtree merge (`git read-tree --prefix=…`), so its history is part of this
-repository. expo-modules-macros keeps its own top-level `apple/` directory, so its sources are under
-`apple/apple/Sources`.
+Each upstream is a Git submodule in `repos/<name>`, pinned at the commit in the table, and left unedited. Rex's changes
+to it are [jssg](https://docs.codemod.com/jssg) codemods in
+[`packages/dev/improve/rex/configs/patching/codemods`](packages/dev/improve/rex/configs/patching/codemods), one
+package per set of changes, each naming its repository and the files it edits. `vpx _patch-repos`
+([generator](packages/dev/improve/rex/configs/patching/generator/README.md)) copies the pinned commit of each
+submodule to `repos.gen/<name>` (not committed) and runs the codemods there; the builds use that copy. After a clone:
+
+```sh
+git submodule update --init
+vp install          # runs `vpx _patch-repos`
+```
+
+A codemod selects the declaration it edits by its syntax kind and replaces exact text inside it, so `_patch-repos`
+fails, naming the file and the text, when upstream moves the file or changes that text. Each codemod package's
+`__tests__/expected.patch` is the full diff it makes to the pinned commit, and its test checks it.
+
+Keep Rex's own code in Rex's own directories, and edit an upstream file only where Rex has no other way in: every edit
+is a codemod to maintain. Mark each edit with a `Rex` comment.
+
+## How the Android import was made
+
+`android/` was imported with a subtree merge (`git read-tree --prefix=…`), so its history is part of this repository.
+It moves to `repos/expo-modules-v2-android` and codemods next, as `apple/` did; until then it is taken from upstream as
+below.
 
 `android/` was first imported at upstream `main` (0e1fc5be3e, three breaking commits after v0.3.2) and then set back to
 the v0.3.2 tree by the commit "Pin android/ to expo-modules-v2-android v0.3.2" (c49ae3b). Git therefore considers
@@ -33,19 +54,21 @@ upstream history up to 0e1fc5be3e merged already.
 
 ## Taking upstream changes
 
-```sh
-git remote add expo-macros https://github.com/expo/expo-modules-macros.git      # once
-git remote add expo-v2-android https://github.com/expo/expo-modules-v2-android.git
-git fetch expo-macros --tags && git fetch expo-v2-android --tags
-```
-
-Apple, to a newer release tag:
+expo-modules-macros, to a newer release tag:
 
 ```sh
-git merge -X subtree=apple/ <tag>
+git -C repos/expo-modules-macros fetch --tags
+git -C repos/expo-modules-macros checkout <tag>
+vpx _patch-repos expo-modules-macros        # fails if a codemod's anchors drifted: update the codemod
+REX_UPDATE_EXPECTED=1 bun test packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros
+(cd rex-apple && swift build && swift test)
+git add repos/expo-modules-macros packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros
 ```
 
-Android, to a newer release tag:
+Review the change to `expected.patch`, and update this table.
+
+Android, to a newer release tag (`git remote add expo-v2-android https://github.com/expo/expo-modules-v2-android.git`
+once, then `git fetch expo-v2-android --tags`):
 
 1. If the tag is at or before 0e1fc5be3e, set the tree directly, as the pin commit did:
    `git rm -r -q android && git read-tree --prefix=android/ -u '<tag>^{tree}'`, then re-apply Rex's own changes under
@@ -62,9 +85,10 @@ change often, and edits in place conflict on every merge. Mark each edit to an u
 
 ## Rex's changes inside the upstream trees
 
-### `apple/`
+### expo-modules-macros
 
-5 files, 27 lines added and 4 changed, each marked `// Rex`:
+5 files, in the codemod package
+[`expo-modules-macros`](packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros/README.md):
 
 | File | Change |
 | --- | --- |
@@ -74,7 +98,7 @@ change often, and edits in place conflict on every merge. Mark each edit to an u
 
 ### `android/`
 
-41 upstream files modified since the pin (about +440/−44 lines); everything else Rex adds is in new files. No JSI
+70 upstream files modified since the pin (+1331/−117 lines); everything else Rex adds is in new files. No JSI
 file is touched.
 
 | Area | Change |

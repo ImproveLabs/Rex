@@ -1,0 +1,17 @@
+{
+  "name": "@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#codemod": "./codemod.ts"
+  },
+  "exports": {
+    ".": "./+.ts"
+  },
+  "devDependencies": {
+    "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
+    "@codemod.com/jssg-types": "catalog:",
+    "@types/bun": "catalog:"
+  }
+}

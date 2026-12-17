@@ -38,7 +38,7 @@ for the process (Android: until the `RexHost` is closed).
 
 - **Macros.** `@RexSpec`, on the generated protocol (`rex-apple/Sources/RexMacrosCore`), sees every requirement and
   generates the three halves in an extension that calls the requirements on the instance (REX.md 6.4): Expo's
-  JavaScript half, by running Expo's own macro implementation from `apple/` over the requirements, so it is Expo's
+  JavaScript half, by running Expo's own macro implementation from `repos/expo-modules-macros` over the requirements, so it is Expo's
   expansion with Expo's diagnostics; the Rust half (a vtable and a C thunk per member, each pinning its fingerprint;
   REX.md Appendix B); and, under `REX_NODE`, the Node half. `@RexModule` on the implementing class registers it,
   exports its vtable symbol and expands any extra `@JS` members through Expo's macro.
@@ -49,7 +49,7 @@ for the process (Android: until the `RexHost` is closed).
   check for a module that reaches itself from its `init`), the codec, async calls, and the event dispatcher. Without
   expo-modules-core, `RexCore` supplies Expo's few module-facing types itself (`Exception`, `CodedError`, `@Event`),
   and a Rust test binary links no Expo, JSI, Hermes or React code. With expo-modules-core it re-exports it.
-- **Expo registration.** Expo's `scan-packages` (in Rex's fork of `apple/`) reports a `@RexModule` class as
+- **Expo registration.** Expo's `scan-packages` (as Rex's codemods patch it, `repos.gen/expo-modules-macros`) reports a `@RexModule` class as
   `Class._RexExpoModule`, so the unchanged autolinking template lists it. For a plain class that is an adapter that
   forwards to Rex's instance; for a `Module` subclass it is the class itself, registered as a shared instance through
   the expo-modules-core patch (`rex-apple/patches/expo-modules-core+59.0.0.patch`).

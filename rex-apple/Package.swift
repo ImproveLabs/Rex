@@ -1,6 +1,7 @@
 // swift-tools-version: 6.3
 
 import CompilerPluginSupport
+import Foundation
 import PackageDescription
 
 // Rex for Apple platforms: the macros expand the generated Swift Specs into bindings for Rust
@@ -21,6 +22,14 @@ let swiftSyntax: [Target.Dependency] = [
 // consumer's package graph.
 let fixtureLanguageMode: SwiftLanguageMode = Context.environment["REX_SWIFT_LANGUAGE_MODE"] == "5" ? .v5 : .v6
 
+// Expo's macros, from `repos.gen/expo-modules-macros`: the `repos/expo-modules-macros` submodule with Rex's codemods
+// applied (`packages/dev/improve/rex/configs/patching`). `vp install` at the repository root writes it.
+let expoModulesMacros = Context.packageDirectory + "/../repos.gen/expo-modules-macros"
+if !FileManager.default.fileExists(atPath: expoModulesMacros + "/Package.swift") {
+  fatalError(
+    "\(expoModulesMacros) is missing. Run `git submodule update --init` and `vp install` at the repository root.")
+}
+
 let package = Package(
   name: "rex-apple",
   platforms: [.macOS(.v15), .iOS(.v18)],
@@ -31,14 +40,14 @@ let package = Package(
     .library(name: "RexNodeAPI", targets: ["RexNodeAPI"]),
   ],
   dependencies: [
-    .package(path: "../apple"),
+    .package(path: "../repos.gen/expo-modules-macros"),
     .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0"),
   ],
   targets: [
     .target(
       name: "RexMacrosCore",
       dependencies: [
-        .product(name: "ExpoModulesMacrosCore", package: "apple"),
+        .product(name: "ExpoModulesMacrosCore", package: "expo-modules-macros"),
         .product(name: "_SwiftCompilerPluginMessageHandling", package: "swift-syntax"),
       ] + swiftSyntax
     ),
@@ -68,7 +77,7 @@ let package = Package(
       name: "RexMacrosTests",
       dependencies: [
         "RexMacrosCore",
-        .product(name: "ExpoModulesMacrosCore", package: "apple"),
+        .product(name: "ExpoModulesMacrosCore", package: "expo-modules-macros"),
         .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
       ] + swiftSyntax,

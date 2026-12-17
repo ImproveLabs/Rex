@@ -68,6 +68,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # `vp install` writes repos.gen/expo-modules-macros, which rex-apple builds (UPSTREAM.md).
+      - uses: voidzero-dev/setup-vp@8a7496fd44e8a1b0a88a7459e36213b2fefc1d15
+        with:
+          run-install: false
+
+      - name: Install the workspace and patch the upstream repositories
+        run: vp install --frozen-lockfile
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -131,6 +141,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The package carries expo-modules-macros' LICENSE.
+          submodules: true
 
       - uses: actions/setup-node@v4
         with:

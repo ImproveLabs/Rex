@@ -94,7 +94,7 @@ if (mavenDir) {
 
 // Apple: CocoaPods hook, RexCore podspec + sources, and optional RexMacros binary.
 mkdirSync(join(distDir, "apple"), { recursive: true });
-copyFileSync(join(repoRoot, "apple/LICENSE"), join(distDir, "apple/LICENSE"));
+copyFileSync(join(repoRoot, "repos/expo-modules-macros/LICENSE"), join(distDir, "apple/LICENSE"));
 copyFileSync(join(nodeRoot, "apple/rex_modules.rb"), join(distDir, "apple/rex_modules.rb"));
 copyFileSync(join(repoRoot, "rex-apple/RexCore.podspec"), join(distDir, "apple/RexCore.podspec"));
 for (const dir of ["RexCore", "RexCoreC", "rex-jsi", "RexExpoJSI", "RexCNodeAPI", "RexNodeAPI"]) {

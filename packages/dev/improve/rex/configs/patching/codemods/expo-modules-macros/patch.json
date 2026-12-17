@@ -1,0 +1,16 @@
+{
+  "repo": "expo-modules-macros",
+  "bundles": [
+    { "path": "Package.swift", "language": "swift" },
+    { "path": "apple/Sources/ExpoModulesCLI/Core/Detection.swift", "language": "swift" },
+    {
+      "path": "apple/Sources/ExpoModulesCLI/Commands/ScanPackages/ScanPackages.swift",
+      "language": "swift"
+    },
+    { "path": "apple/Sources/ExpoModulesMacrosCore/Macros/JSMacro.swift", "language": "swift" },
+    {
+      "path": "apple/Sources/ExpoModulesMacrosCore/Support/MacroHelpers.swift",
+      "language": "swift"
+    }
+  ]
+}

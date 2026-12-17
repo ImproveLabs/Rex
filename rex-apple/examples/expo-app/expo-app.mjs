@@ -6,7 +6,7 @@
 //   node rex-apple/examples/expo-app/expo-app.mjs --app DIR [--skip-install] [--keep-simulator]
 //
 // What it does, in order:
-//  1. Builds Rex's fork of expo-modules-macros (`apple/`, the macro plugin and the `scan-packages`
+//  1. Builds Rex's fork of expo-modules-macros (`repos.gen/expo-modules-macros`, the macro plugin and the `scan-packages`
 //     scanner in one binary) and Rex's macro plugin (`RexMacros`), in release for the host.
 //  2. Creates the app (package.json, `expo prebuild`), unless it exists. Precompiled Expo modules are
 //     turned off, so expo-modules-core builds from the patched source.
@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
-const apple = path.join(repo, 'apple');
+const apple = path.join(repo, 'repos.gen/expo-modules-macros');
 const rexApple = path.join(repo, 'rex-apple');
 const patchFile = path.join(rexApple, 'patches/expo-modules-core+59.0.0.patch');
 

@@ -1,8 +1,10 @@
 .build/
 /crates/target/
-apple/node_modules/
-apple/build/
 /crates/rex-android*/target/
 /crates/rex-apple-mocks/target/
 /android/rex-test/hs_err_*.log
 /rex-apple/examples/*/crates/target/
+/node_modules/
+node_modules/
+# The upstream repositories with Rex's codemods applied (`vpx _patch-repos`, run by `vp install`).
+/repos.gen/

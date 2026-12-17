@@ -151,7 +151,7 @@ func normalized(_ source: String) -> String {
 func expoModuleFixtures() -> [(file: String, line: Int, source: String)] {
   let testsDirectory = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("../apple/apple/Tests/ExpoModulesMacrosTests").standardized
+    .appendingPathComponent("../repos.gen/expo-modules-macros/apple/Tests/ExpoModulesMacrosTests").standardized
   let files = (try? FileManager.default.contentsOfDirectory(atPath: testsDirectory.path))?.sorted() ?? []
   var fixtures: [(String, Int, String)] = []
   for file in files where file.hasSuffix(".swift") {

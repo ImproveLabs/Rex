@@ -1,0 +1,15 @@
+{
+  "name": "@-/com.npmjs.proper-lockfile",
+  "private": true,
+  "type": "module",
+  "imports": {},
+  "exports": {
+    ".": "./+.ts"
+  },
+  "dependencies": {
+    "proper-lockfile": "catalog:"
+  },
+  "devDependencies": {
+    "@types/proper-lockfile": "catalog:"
+  }
+}

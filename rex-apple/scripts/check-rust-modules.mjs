@@ -13,7 +13,7 @@ import url from 'node:url';
 const scriptDir = path.dirname(url.fileURLToPath(import.meta.url));
 const rexApple = path.resolve(scriptDir, '..');
 const repo = path.resolve(rexApple, '..');
-const expo = path.join(repo, 'apple');
+const expo = path.join(repo, 'repos.gen/expo-modules-macros');
 const testDir = path.join(scriptDir, 'check-rust-modules');
 
 const customBuild = process.argv[2];

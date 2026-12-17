@@ -14,7 +14,7 @@ import path from 'node:path';
 import url from 'node:url';
 
 const rexApple = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
-const expo = path.resolve(rexApple, '../apple');
+const expo = path.resolve(rexApple, '../repos.gen/expo-modules-macros');
 const rust = path.resolve(rexApple, '../crates');
 const swiftOnly = process.argv.includes('--swift-only');
 const buildRoot = path.resolve(process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? fs.mkdtempSync(path.join(os.tmpdir(), 'rex-check-expo-')));

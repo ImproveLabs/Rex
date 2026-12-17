@@ -1,0 +1,6 @@
+[submodule "repos/expo-modules-macros"]
+	path = repos/expo-modules-macros
+	url = https://github.com/expo/expo-modules-macros.git
+[submodule "repos/expo-modules-v2-android"]
+	path = repos/expo-modules-v2-android
+	url = https://github.com/expo/expo-modules-v2-android.git

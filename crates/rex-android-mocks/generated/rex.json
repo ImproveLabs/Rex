@@ -1626,6 +1626,97 @@
           ],
           "rs": false,
           "text": "ref"
+        },
+        {
+          "async": false,
+          "fingerprint": "c8be12f6913dfce2",
+          "javascriptName": "installProfiles",
+          "js": false,
+          "kind": "installed",
+          "name": "profiles",
+          "platforms": [
+            "android"
+          ],
+          "rs": true,
+          "text": "(fn(KeyEvent{code:i32,name:string})->bool,fn(i64)->())->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "fcbf4f48fd8d8502",
+          "javascriptName": "installInstalledInt",
+          "js": false,
+          "kind": "installed",
+          "name": "installed_int",
+          "platforms": [
+            "android"
+          ],
+          "rs": true,
+          "text": "(fn(i32)->i32)->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "1dc38455397a9071",
+          "javascriptName": "hasProfiles",
+          "js": false,
+          "kind": "function",
+          "name": "has_profiles",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "()->bool"
+        },
+        {
+          "async": false,
+          "fingerprint": "46c8ba15a15a0b54",
+          "javascriptName": "createProfile",
+          "js": false,
+          "kind": "function",
+          "name": "create_profile",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "(i32,string)->bool"
+        },
+        {
+          "async": false,
+          "fingerprint": "321f7c4288706a27",
+          "javascriptName": "releaseProfile",
+          "js": false,
+          "kind": "function",
+          "name": "release_profile",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "(i64)->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "1dc38455397a9071",
+          "javascriptName": "hasInstalledInt",
+          "js": false,
+          "kind": "function",
+          "name": "has_installed_int",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "()->bool"
+        },
+        {
+          "async": false,
+          "fingerprint": "8c5845ef0b64766d",
+          "javascriptName": "callInstalledInt",
+          "js": false,
+          "kind": "function",
+          "name": "call_installed_int",
+          "platforms": [
+            "android"
+          ],
+          "rs": false,
+          "text": "(i32)->i32"
         }
       ],
       "name": "RexTest",

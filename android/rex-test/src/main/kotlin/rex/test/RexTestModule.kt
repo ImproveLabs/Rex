@@ -335,4 +335,16 @@ class RexTestModule : RexTestSpec() {
     }
     return peak.get()
   }
+
+  // --- Installed closures: the Spec holds them; this class writes no field and no bindX ----------
+
+  override fun hasProfiles(): Boolean = profilesOrNull != null
+
+  override fun createProfile(code: Int, name: String): Boolean = profiles.create(KeyEvent(code, name))
+
+  override fun releaseProfile(id: Long) = profiles.release(id)
+
+  override fun hasInstalledInt(): Boolean = installedIntOrNull != null
+
+  override fun callInstalledInt(x: Int): Int = installedInt(x)
 }

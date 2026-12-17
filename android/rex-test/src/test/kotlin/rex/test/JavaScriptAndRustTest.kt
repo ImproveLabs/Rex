@@ -103,6 +103,10 @@ class JavaScriptAndRustTest {
       assertEquals(42, module.counter)
       assertTrue("counterBefore=42" in RustKit.sync(host))
       assertEquals("{\"x\":1,\"y\":2}", js.text("JSON.stringify(expo.modules.RexTest.centroid([{x:0,y:0},{x:2,y:4}]))"))
+      // Installed closures (`#[rex(installed)]`) are Rust-only and never exposed to JavaScript.
+      for (member in listOf("installProfiles", "installInstalledInt", "profiles", "profilesOrNull", "installedInt", "installedIntOrNull")) {
+        assertEquals("false", js.text("'$member' in expo.modules.RexTest"), member)
+      }
     }
   }
 

@@ -61,6 +61,11 @@ fun interface RexCallback_KeyEvent_To_Boolean_dc5676acc4f90900 {
 }
 
 /** A closure Rust passes. Rex calls it on the thread that invokes it. */
+fun interface RexCallback_Long_To_Unit_719885f37e1bf8ff {
+  operator fun invoke(arg0: Long)
+}
+
+/** A closure Rust passes. Rex calls it on the thread that invokes it. */
 fun interface RexCallback_Long_To_Float_8f1142fcb3bcb35d {
   operator fun invoke(arg0: Long): Float
 }

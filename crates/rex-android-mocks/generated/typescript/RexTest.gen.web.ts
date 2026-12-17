@@ -149,6 +149,12 @@ export const RexTest: RexTestModule & { name: string } = {
   },
   get currentToken(): object | null { throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
   set currentToken(value: object | null) { throw Object.assign(new Error("value is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  hasProfiles() { const __out = rexWebInvoke("RexTest", "hasProfiles"); return (__out as boolean); },
+  createProfile(code: number, name: string) { const __out = rexWebInvoke("RexTest", "createProfile", code, name); return (__out as boolean); },
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  releaseProfile(id: number) { rexWebInvoke("RexTest", "releaseProfile", id); },
+  hasInstalledInt() { const __out = rexWebInvoke("RexTest", "hasInstalledInt"); return (__out as boolean); },
+  callInstalledInt(x: number) { const __out = rexWebInvoke("RexTest", "callInstalledInt", x); return (__out as number); },
   /** Listens to one of the module's events (web). */
   addListener<E extends keyof RexTestEvents>(event: E, listener: RexTestEvents[E]) {
     return rexWebAddModuleListener("RexTest", event as string, (payload) => {

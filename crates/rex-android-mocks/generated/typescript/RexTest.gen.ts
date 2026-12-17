@@ -84,6 +84,12 @@ export type RexTestModule = {
   counter: number;
   readonly title: string;
   currentToken: object | null;
+  hasProfiles(): boolean;
+  createProfile(code: number, name: string): boolean;
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  releaseProfile(id: number): void;
+  hasInstalledInt(): boolean;
+  callInstalledInt(x: number): number;
   /** Listens to one of `RexTestEvents`, until `remove()`. */
   addListener<E extends keyof RexTestEvents>(event: E, listener: RexTestEvents[E]): { remove(): void };
 };

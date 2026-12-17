@@ -152,6 +152,7 @@ pub unsafe extern "system" fn Java_rex_test_RustKit_installBenchClosures(_: JNIE
     let ready = Closure::new_in(&host, || BENCH_ACTIONS.fetch_add(1, Ordering::Relaxed) % 2 == 0);
     rex.on_ready(&ready).expect("onReady");
     ready.detach();
+    rex.install_installed_int(Closure::new_in(&host, |x: i32| x + 1)).expect("installInstalledInt");
 }
 
 /// What the benchmark's `Action` and `Ready` closures count.

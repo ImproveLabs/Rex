@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 struct FakeKeys {
     handler: Mutex<Option<rex::HeldClosure<(KeyEvent,), bool>>>,
     async_handler: Mutex<Option<rex::HeldAsyncClosure<(i32,), i32>>>,
+    installed_create: Mutex<Option<rex::HeldClosure<(KeyEvent,), bool>>>,
+    installed_release: Mutex<Option<rex::HeldClosure<(i64,), ()>>>,
 }
 
 impl FakeKeys {
@@ -52,6 +54,30 @@ impl RexTestMock for FakeKeys {
             return rex::AsyncCall::ready(Err(rex::Error::new("ERR_NO_HANDLER", "no async handler")));
         };
         rex::AsyncCall::from_future(async move { Ok(handler.call((x,)).await?.to_string()) })
+    }
+
+    fn install_profiles(
+        &self,
+        create: &rex::Closure<(KeyEvent,), bool>,
+        release: &rex::Closure<(i64,), ()>,
+    ) -> rex::Result<()> {
+        *self.installed_create.lock().unwrap() = Some(create.hold());
+        *self.installed_release.lock().unwrap() = Some(release.hold());
+        Ok(())
+    }
+
+    fn create_profile(&self, code: i32, name: &str) -> rex::Result<bool> {
+        let Some(create) = self.installed_create.lock().unwrap().clone() else {
+            return Err(rex::Error::new("ERR_REX_NOT_INSTALLED", "'RexTest.profiles' is not installed"));
+        };
+        create.call((KeyEvent { code, name: name.into() },))
+    }
+
+    fn release_profile(&self, id: i64) -> rex::Result<()> {
+        let Some(release) = self.installed_release.lock().unwrap().clone() else {
+            return Err(rex::Error::new("ERR_REX_NOT_INSTALLED", "'RexTest.profiles' is not installed"));
+        };
+        release.call((id,))
     }
 }
 
@@ -113,4 +139,28 @@ fn a_mock_keeps_a_closure_and_calls_it_later_from_another_thread() {
     assert_eq!(answer.unwrap(), "42");
     drop(doubled);
     assert_eq!(rex::block_on(module.call_async_handler(1)).unwrap_err().code, "ERR_REX_CLOSURE_DROPPED");
+
+    // Installed closures: `install_profiles` takes closures by value and detaches them on Ok(()).
+    assert_eq!(module.create_profile(1, "x").unwrap_err().code, "ERR_REX_NOT_INSTALLED");
+    let first_freed = Arc::new(AtomicBool::new(false));
+    {
+        let flag = DropFlag(first_freed.clone());
+        module
+            .install_profiles(
+                rex::Closure::new(move |event: KeyEvent| {
+                    let _ = &flag;
+                    event.code > 0
+                }),
+                rex::Closure::new(|_: i64| {}),
+            )
+            .unwrap();
+    }
+    assert!(!first_freed.load(Ordering::SeqCst));
+    assert!(module.create_profile(5, "ok").unwrap());
+    module.release_profile(5).unwrap();
+    module
+        .install_profiles(rex::Closure::new(|event: KeyEvent| event.code < 0), rex::Closure::new(|_: i64| {}))
+        .unwrap();
+    assert!(first_freed.load(Ordering::SeqCst));
+    assert!(!module.create_profile(5, "ok").unwrap());
 }

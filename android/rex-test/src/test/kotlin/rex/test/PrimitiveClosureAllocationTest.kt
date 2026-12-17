@@ -28,17 +28,21 @@ class PrimitiveClosureAllocationTest {
       val primitive = bytesPerCall(3)
       val action = bytesPerCall(4)
       val ready = bytesPerCall(5)
+      val installedCached = bytesPerCall(6)
+      val installedGetter = bytesPerCall(7)
       val boxed = bytesPerCall(1)
       println(
         ("REX-BENCH closure alloc: onInt (Int)->Int %.2f B/call, onPrimitive (Int)->Int %.2f B/call, ()->Unit %.2f B/call, " +
-          "()->Boolean %.2f B/call, onKey (KeyEvent)->Boolean %.2f B/call")
-          .format(int, primitive, action, ready, boxed),
+          "()->Boolean %.2f B/call, installed cached %.2f B/call, installed getter %.2f B/call, onKey (KeyEvent)->Boolean %.2f B/call")
+          .format(int, primitive, action, ready, installedCached, installedGetter, boxed),
       )
       // Below one byte a call: a stray allocation of the measuring itself, never one per call.
       assertTrue(int < 1.0, "the onInt path allocated $int bytes per call")
       assertTrue(primitive < 1.0, "the primitive path allocated $primitive bytes per call")
       assertTrue(action < 1.0, "the () -> Unit path allocated $action bytes per call")
       assertTrue(ready < 1.0, "the () -> Boolean path allocated $ready bytes per call")
+      assertTrue(installedCached < 1.0, "the installed cached path allocated $installedCached bytes per call")
+      assertTrue(installedGetter < 1.0, "the installed getter path allocated $installedGetter bytes per call")
       assertTrue(boxed >= 16.0, "the boxed path allocated only $boxed bytes per call: the measure is broken")
     }
   }

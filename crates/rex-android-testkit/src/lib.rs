@@ -14,6 +14,7 @@ mod counter;
 mod drift;
 mod events;
 mod floor;
+mod installed;
 mod jni;
 mod loaded;
 mod reentrancy;
@@ -39,6 +40,7 @@ pub use bench::{bench_report, run_loop};
 pub use closures::closure_report;
 pub use drift::drift_report;
 pub use events::{subscribe, Sink};
+pub use installed::installed_report;
 pub use reentrancy::{reentrant_report, Reentrant};
 /// The modules and types the scenarios call, declared in Rust (`rex-android-mocks`, `#[rex::module]`).
 pub use rex_android_mocks as generated;
@@ -67,6 +69,7 @@ pub use events::{
     Java_rex_test_RustKit_unsubscribe,
 };
 pub use floor::{Java_rex_test_RustKit_rawBufferFloor, Java_rex_test_RustKit_rawEcho, Java_rex_test_RustKit_rawFloor};
+pub use installed::{Java_rex_test_RustKit_installed, Java_rex_test_RustKit_installedReplacedDropped};
 pub use jni::{Java_rex_test_RustKit_changes, Java_rex_test_RustKit_coexistence};
 pub use loaded::Java_rex_test_RustKit_loaded;
 pub use reentrancy::{

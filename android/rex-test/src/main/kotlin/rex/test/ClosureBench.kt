@@ -16,6 +16,8 @@ object ClosureBench {
     val primitive: RexCallback_Int_To_Int_8480b96b47989035,
     val action: RexCallback_Unit_To_Unit_95b193c000f0c6df,
     val ready: RexCallback_Unit_To_Boolean_42fe5526356638d7,
+    val installedInt: RexCallback_Int_To_Int_8480b96b47989035,
+    val module: RexTestModule,
   )
 
   fun install(host: RexHost): Handlers {
@@ -27,12 +29,14 @@ object ClosureBench {
       checkNotNull(module.primitiveHandler),
       checkNotNull(module.actionHandler),
       checkNotNull(module.readyHandler),
+      module.installedInt,
+      module,
     )
   }
 
   /**
    * Runs [iterations] calls of kind 0 (`onInt`), 1 (`onKey`), 2 (raw native floor), 3 (`onPrimitive`), 4
-   * (`onAction`) or 5 (`onReady`).
+   * (`onAction`), 5 (`onReady`), 6 (`installedInt` cached) or 7 (`module.installedInt` via property getter).
    */
   fun loop(handlers: Handlers, kind: Int, iterations: Int): Long {
     var sink = 0L
@@ -43,6 +47,8 @@ object ClosureBench {
       3 -> for (i in 0 until iterations) sink += handlers.primitive(4096 + i)
       4 -> for (i in 0 until iterations) handlers.action()
       5 -> for (i in 0 until iterations) if (handlers.ready()) sink++
+      6 -> for (i in 0 until iterations) sink += handlers.installedInt(4096 + i)
+      7 -> for (i in 0 until iterations) sink += handlers.module.installedInt(4096 + i)
       else -> for (i in 0 until iterations) sink += RustKit.rawEcho(4096 + i)
     }
     return sink
@@ -51,7 +57,7 @@ object ClosureBench {
   fun run(handlers: Handlers, iterations: Int): String {
     val names = listOf(
       "int (Int)->Int", "key (KeyEvent)->Boolean", "floor static native (I)I", "primitive (Int)->Int",
-      "primitive ()->Unit", "primitive ()->Boolean",
+      "primitive ()->Unit", "primitive ()->Boolean", "installed cached (Int)->Int", "installed getter (Int)->Int",
     )
     return names.indices.joinToString(" ") { kind ->
       loop(handlers, kind, iterations / 10) // warm up

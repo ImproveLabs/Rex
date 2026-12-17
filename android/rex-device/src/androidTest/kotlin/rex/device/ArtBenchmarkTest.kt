@@ -66,6 +66,8 @@ class ArtBenchmarkTest {
         Series("kotlin->rust primitive onPrimitive (Int)->Int") { n -> ClosureBench.loop(handlers, 3, n) },
         Series("kotlin->rust primitive Action ()->Unit") { n -> ClosureBench.loop(handlers, 4, n) },
         Series("kotlin->rust primitive Ready ()->Boolean") { n -> ClosureBench.loop(handlers, 5, n) },
+        Series("kotlin->rust installed cached (Int)->Int") { n -> ClosureBench.loop(handlers, 6, n) },
+        Series("kotlin->rust installed getter (Int)->Int") { n -> ClosureBench.loop(handlers, 7, n) },
         Series("kotlin->rust closure (KeyEvent)->Boolean") { n -> ClosureBench.loop(handlers, 1, n) },
         Series("floor: static external fun (I)I") { n -> ClosureBench.loop(handlers, 2, n) },
       )
@@ -95,7 +97,8 @@ class ArtBenchmarkTest {
       assertTrue(primitive.bytesPerCall < 1.0, "the primitive closure path allocated ${primitive.bytesPerCall} bytes per call")
       for (name in listOf(
         "kotlin->rust primitive onInt (Int)->Int", "kotlin->rust primitive Action ()->Unit",
-        "kotlin->rust primitive Ready ()->Boolean",
+        "kotlin->rust primitive Ready ()->Boolean", "kotlin->rust installed cached (Int)->Int",
+        "kotlin->rust installed getter (Int)->Int",
       )) {
         val bytes = all.single { it.name == name }.bytesPerCall
         assertTrue(bytes < 1.0, "$name allocated $bytes bytes per call")

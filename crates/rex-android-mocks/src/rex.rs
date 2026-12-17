@@ -294,6 +294,15 @@ pub trait RexTest {
     fn tick(payload: Tick);
     #[rex(event)]
     fn token(#[rex(kotlin = "rex.test.Token")] payload: rex::SharedRef);
+    #[rex(installed)]
+    fn profiles(create: rex::Closure<(KeyEvent,), bool>, release: rex::Closure<(i64,), ()>);
+    #[rex(installed)]
+    fn installed_int(run: rex::Closure<(i32,), i32>);
+    fn has_profiles(&self) -> bool;
+    fn create_profile(&self, code: i32, name: &str) -> bool;
+    fn release_profile(&self, id: i64);
+    fn has_installed_int(&self) -> bool;
+    fn call_installed_int(&self, x: i32) -> i32;
 }
 
 #[rex::module(kotlin = "dev.improve.rex.extra.ActivityServicesModule")]

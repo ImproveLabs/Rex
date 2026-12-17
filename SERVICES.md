@@ -324,54 +324,64 @@ Cargo would accept them, not that each is good layering, and I built nothing.
 
 ### 8.2 Slots that break a real cycle (22)
 
-| Slot | File | Provider | Path from provider back to the slot |
-| --- | --- | --- | --- |
-| `ROOM_READY` | `modules/startup/src/opening.rs:97` | `modules/frame/lifecycle` | `xr-app` → `startup` |
-| `VIEWER` | `modules/startup/src/opening.rs:101` | `modules/frame/frame` | `xr-app` → `startup` |
-| `LAYER` | `modules/background/background-quest/runtime/room-runtime/src/room_runtime.rs:57` | `modules/frame/lifecycle` | `background-quest` → `runtime` |
-| `PANELS` | `modules/frame/core/windows/present/src/gaze_badge_panels.rs:12` | `modules/windows` | direct |
-| `DRIVER` | `modules/frame/core/windows/present/src/theme_pane.rs:19` | `modules/windows` | direct |
-| `FOLLOWER` | `modules/frame/core/windows/present/src/window_follower.rs:13` | `modules/xr-app` | `frame/core` → `windows` |
-| `WINDOW_GESTURES_STEP`, `_SOUND` | `modules/frame/core/menus/packet-util/src/gesture_hooks.rs:6` | `modules/frame/core/gesture-wiring` | direct |
-| `EFFECT_SINK` | `modules/terminal-grid/src/android_body.rs:263` | `modules/terminal-spatial/terminal-binding` | direct |
-| `EXTENSION_REGISTRY` | `modules/windows/src/registry.rs:77` | `lib/xr-runtime/extensions` | direct |
-| `LINKS` | `modules/menu/src/runtime.rs:42` | `modules/cast`, `modules/terminal/actions` and others | `notifications` → `menu` |
-| `LIVE_FLAGS` | `modules/xr-app/wearer/src/wearer.rs:46` | `modules/frame/options` | `xr-app` → `wearer` |
-| `ON_DETACH` | `modules/xr-app/admin/src/admin.rs:15` | `modules/xr-app` | direct |
-| `READER` | `modules/connection/platform/src/mac_link.rs:38` | `modules/connection` | direct |
-| `ICE_CHANGED` | `modules/connection/src/app/connection_runner.rs:98` | `modules/desktop/desktop-session` | direct |
-| `OUTPUTS_CHANGED` | `modules/desktop-stream/audio-routes/src/audio_routes.rs:136` | `modules/desktop/desktop-session` | `desktop-stream` |
-| `ON_STOP` | `lib/cast/capture/src/capture_requests.rs:27` | `lib/cast/host/activity` | direct |
-| `SETTINGS_FRAMES` | `lib/speech/service-link/src/service_link.rs:155` | `lib/speech/settings-control` | direct |
-| `FILES_DIR` | `lib/voice/moonshine/src/speech_api.rs:24` | `modules/voice` | direct |
-| `API` | `lib/keyboard/desktop-keys/src/desktop_key_requests.rs:18` | `modules/keyboard` | direct |
-| `NOTICE` | `lib/xr-runtime/running/src/commands.rs:28` | `lib/xr-runtime/extensions` | direct |
-| `LIVE_CALL` | `lib/xr-runtime/running/src/commands.rs:32` | `lib/xr-runtime/extension-host-ports` | direct |
+| Slot | File | Provider | Path from provider back to the slot | Done (phase 2) |
+| --- | --- | --- | --- | --- |
+| `ROOM_READY` | `modules/startup/src/opening.rs:97` | `modules/frame/lifecycle` | `xr-app` → `startup` | `OpeningScene` (startup) ← `FrameOpeningScene` (frame/frame) |
+| `VIEWER` | `modules/startup/src/opening.rs:101` | `modules/frame/frame` | `xr-app` → `startup` | `OpeningScene` (startup) ← `FrameOpeningScene` (frame/frame) |
+| `LAYER` | `modules/background/background-quest/runtime/room-runtime/src/room_runtime.rs:57` | `modules/frame/lifecycle` | `background-quest` → `runtime` | `RoomLayer` (room-runtime) ← `FrameRoomLayer` (frame/lifecycle) |
+| `PANELS` | `modules/frame/core/windows/present/src/gaze_badge_panels.rs:12` | `modules/windows` | direct | `GazeBadgePanels` ← `WindowsGazeBadges` (windows) |
+| `DRIVER` | `modules/frame/core/windows/present/src/theme_pane.rs:19` | `modules/windows` | direct | `ThemePaneDriver` ← `WindowsThemePane` (windows) |
+| `FOLLOWER` | `modules/frame/core/windows/present/src/window_follower.rs:13` | `modules/xr-app` | `frame/core` → `windows` | `WindowFollower` ← `ExtensionViewsFollower` (xr-app) |
+| `WINDOW_GESTURES_STEP`, `_SOUND` | `modules/frame/core/menus/packet-util/src/gesture_hooks.rs:6` | `modules/frame/core/gesture-wiring` | direct | `WindowGestures` ← `GestureWiring` (gesture-wiring) |
+| `EFFECT_SINK` | `modules/terminal-grid/src/android_body.rs:263` | `modules/terminal-spatial/terminal-binding` | direct | `BodyEffects` (android) ← `BindingBodyEffects` (terminal-binding) |
+| `EXTENSION_REGISTRY` | `modules/windows/src/registry.rs:77` | `lib/xr-runtime/extensions` | direct | `ExtensionRegistry` ← `Packs` (xr-runtime/extensions) |
+| `LINKS` | `modules/menu/src/runtime.rs:42` | `modules/cast`, `modules/terminal/actions` and others | `notifications` → `menu` | `MenuLinks` (menu) ← `QuestMenuLinks` in a new crate, `modules/xr-app/menu-links`, which gathers the providers |
+| `LIVE_FLAGS` | `modules/xr-app/wearer/src/wearer.rs:46` | `modules/frame/options` | `xr-app` → `wearer` | `LiveFlags` ← `FrameLiveFlags` (frame/options) |
+| `ON_DETACH` | `modules/xr-app/admin/src/admin.rs:15` | `modules/xr-app` | direct | `AdminDetach` ← `XrAppAdminDetach` (xr-app) |
+| `READER` | `modules/connection/platform/src/mac_link.rs:38` | `modules/connection` | direct | `LinkReader` ← `LinkRunnerReader` (connection) |
+| `ICE_CHANGED` | `modules/connection/src/app/connection_runner.rs:98` | `modules/desktop/desktop-session` | direct | `IceChanged` (connection) ← `DesktopIceChanged` (desktop-session) |
+| `OUTPUTS_CHANGED` | `modules/desktop-stream/audio-routes/src/audio_routes.rs:136` | `modules/desktop/desktop-session` | `desktop-stream` | `OutputsChanged` (audio-routes) ← `DesktopOutputsChanged` (desktop-session) |
+| `ON_STOP` | `lib/cast/capture/src/capture_requests.rs:27` | `lib/cast/host/activity` | direct | `CaptureStopped` ← `CastCaptureStopped` (cast host activity) |
+| `SETTINGS_FRAMES` | `lib/speech/service-link/src/service_link.rs:155` | `lib/speech/settings-control` | direct | `SettingsFrames` ← `ControlSettingsFrames` (settings-control) |
+| `FILES_DIR` | `lib/voice/moonshine/src/speech_api.rs:24` | `modules/voice` | direct | `FilesDir` (moonshine) ← `VoiceFilesDir` (voice) |
+| `API` | `lib/keyboard/desktop-keys/src/desktop_key_requests.rs:18` | `modules/keyboard` | direct | `DesktopKeys` ← `KeyboardDesktopKeys` (keyboard) |
+| `NOTICE` | `lib/xr-runtime/running/src/commands.rs:28` | `lib/xr-runtime/extensions` | direct | `CommandNotice` (running) ← `ExtensionsNotice` (extensions) |
+| `LIVE_CALL` | `lib/xr-runtime/running/src/commands.rs:32` | `lib/xr-runtime/extension-host-ports` | direct | `LiveCall` (running) ← `HostLiveCall` (extension-host-ports) |
 
 In this table "direct" means the provider depends on the slot's crate with nothing between. All 22 can become
 services. Two are also worth splitting instead: `room_ready` only reads a bit of the lifecycle state, and `startup`
 already depends on `frame/core`, so a small crate holding that state below both would remove the slot.
 
+Phase 2 (VRCode trunk, 2026-12-16) made all 22 services, and `SINK`, `HUB`, `CLOUD` and `GESTURES` from 8.3, as the
+last column says. Each trait is declared in the slot's crate, which the provider already depends on, so no crate was
+added for a trait. Two crates were added for providers: `modules/xr-app/menu-links` gathers `LINKS`'s five providers
+behind one trait (Rex allows one provider per service, and the link owner, `xr-app/core`, which assembled them, cannot
+provide), and `modules/settings-store/headset-links` provides `HUB`, `CLOUD` and `GESTURES`, so that the settings
+store's library, which VRCode Mobile also links, does not build those crates. Both are in `rex.link.crates`.
+`ROOM_READY` and `VIEWER` became one service, `OpeningScene`; the split was not done. The frame's standalone test
+library has no link crate, so its `JNI_OnLoad` installs `WindowGestures` by hand. Tests that set a slot install a
+`rex::mock::service` fake.
+
 ### 8.3 Slots that could be a direct dependency (17)
 
-| Slot | File | Provider |
-| --- | --- | --- |
-| `TERMINAL` (bodies) | `modules/frame/terminal-bodies/src/terminal_bodies.rs:37` | `modules/terminal-grid`, **already reached** |
-| `TERMINAL` (drags) | `modules/frame/frame/src/pointer_drags/pointer_drags.rs:28` | `modules/terminal-spatial/terminal-binding`, **already reached** |
-| `SHOWN_FOLLOWER` | `modules/keyboard/src/kotlin/keyboard_host.rs:31` | `modules/menu`, **already reached** |
-| `DISPLAYS` | `modules/frame/frame/src/desktop_panes/desktop_panes.rs:45` | `modules/desktop/panes`, **already reached**, and `modules/desktop` |
-| `SINK` | `modules/frame/core/desktop/pane-input/src/pane_sink.rs:15` | `modules/desktop-stream` |
-| `LAYER` | `lib/cast/shell/scene/src/driver.rs:15` | `modules/frame/layer` |
-| `SCREENS` | `lib/cast/live/src/sources.rs:30` | `modules/terminal-spatial/terminal-binding` |
-| `HUB` | `lib/speech/settings-link/src/settings_connection.rs:102` | `modules/settings-store/ffi` |
-| `CLOUD` | `lib/account/link/src/link.rs:232` | `modules/settings-store/ffi` |
-| `GESTURES` | `modules/layouts/gestures/extensions/src/extensions.rs:40` | `modules/settings-store/ffi` |
-| `PREVIEW_FOLLOWER` | `modules/tutorial/src/hub/lesson_hub.rs:40` | `modules/menu` |
-| `READY` | `lib/xr-runtime/extension-host-ports/src/extension_host.rs:40` | `modules/xr-app` |
-| `EAS` | `modules/xr-app/reinstall/src/reinstall.rs:45` | `lib/cast/builds/host` |
-| `HELD` | `modules/xr-app/reinstall/src/reinstall.rs:46` | `lib/cast/link-builds/host` |
-| `BUILDS_LINKED` | `modules/xr-app/build-link/src/build_link.rs:16` | `lib/cast/link-builds/host` |
-| `OPEN_BUILDS`, `CLOSE_BUILDS` | `modules/xr-app/build-link/src/build_link.rs:17` | `lib/speech/settings-link` |
+| Slot | File | Provider | Done (phase 2) |
+| --- | --- | --- | --- |
+| `TERMINAL` (bodies) | `modules/frame/terminal-bodies/src/terminal_bodies.rs:37` | `modules/terminal-grid`, **already reached** |  |
+| `TERMINAL` (drags) | `modules/frame/frame/src/pointer_drags/pointer_drags.rs:28` | `modules/terminal-spatial/terminal-binding`, **already reached** |  |
+| `SHOWN_FOLLOWER` | `modules/keyboard/src/kotlin/keyboard_host.rs:31` | `modules/menu`, **already reached** |  |
+| `DISPLAYS` | `modules/frame/frame/src/desktop_panes/desktop_panes.rs:45` | `modules/desktop/panes`, **already reached**, and `modules/desktop` |  |
+| `SINK` | `modules/frame/core/desktop/pane-input/src/pane_sink.rs:15` | `modules/desktop-stream` | `PaneInput` (frame pane-input) ← `DesktopStreamPaneInput` (desktop-stream pane-input) |
+| `LAYER` | `lib/cast/shell/scene/src/driver.rs:15` | `modules/frame/layer` |  |
+| `SCREENS` | `lib/cast/live/src/sources.rs:30` | `modules/terminal-spatial/terminal-binding` |  |
+| `HUB` | `lib/speech/settings-link/src/settings_connection.rs:102` | `modules/settings-store/ffi` | `MacHub` (settings-link) ← `SettingsMacHub`, in a new crate `modules/settings-store/headset-links` |
+| `CLOUD` | `lib/account/link/src/link.rs:232` | `modules/settings-store/ffi` | `UseCloud` (account link) ← `SettingsCloud` (headset-links) |
+| `GESTURES` | `modules/layouts/gestures/extensions/src/extensions.rs:40` | `modules/settings-store/ffi` | `GestureRows` (gestures extensions) ← `SettingsGestureRows` (headset-links) |
+| `PREVIEW_FOLLOWER` | `modules/tutorial/src/hub/lesson_hub.rs:40` | `modules/menu` |  |
+| `READY` | `lib/xr-runtime/extension-host-ports/src/extension_host.rs:40` | `modules/xr-app` |  |
+| `EAS` | `modules/xr-app/reinstall/src/reinstall.rs:45` | `lib/cast/builds/host` |  |
+| `HELD` | `modules/xr-app/reinstall/src/reinstall.rs:46` | `lib/cast/link-builds/host` |  |
+| `BUILDS_LINKED` | `modules/xr-app/build-link/src/build_link.rs:16` | `lib/cast/link-builds/host` |  |
+| `OPEN_BUILDS`, `CLOSE_BUILDS` | `modules/xr-app/build-link/src/build_link.rs:17` | `lib/speech/settings-link` |  |
 
 "Already reached" means the slot's crate depends on the provider, directly or not, so the call needs at most a line in
 `Cargo.toml`. The comments there ("the terminal binding is not the frame's dependency") are out of date. For the others,

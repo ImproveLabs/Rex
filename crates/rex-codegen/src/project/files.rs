@@ -85,14 +85,9 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     let selected = types::select_types(project)?;
     let mut native_types: BTreeMap<_, _> =
         projects.iter().map(|(&root, project)| (root, native_types(project))).collect();
-    // A dependency writes only the types its own modules reach, so one reached only by this crate's modules would
-    // have no Kotlin or Swift anywhere: this crate writes it, in the package the dependency places it in.
-    let adopted = adopted_types(project, &selected.dependencies, &native_types);
     let (android, apple) = native_types.get_mut(project.root.as_path()).unwrap();
     android.retain(|name| !selected.omitted.contains(name));
     apple.retain(|name| !selected.omitted.contains(name));
-    android.extend(adopted.android.keys().cloned());
-    apple.extend(adopted.apple.iter().cloned());
     let layouts = projects
         .values()
         .map(|owner| kotlin_type_placements(owner).map(|packages| (owner.root.as_path(), packages)))
@@ -104,7 +99,6 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     own.types.retain(|ty| !selected.omitted.contains(ty.name()));
     let kotlin_package = project.kotlin_package.clone().unwrap_or_default();
     let mut types = RustTypes::from_declarations(&own, &dependencies);
-    types.adopt(adopted.android.keys().chain(&adopted.apple));
     let unplaced = BTreeMap::new();
     let mut type_sources: BTreeMap<_, _> = project
         .declarations
@@ -153,9 +147,6 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     // Each type and callback goes to the package of the modules that use it; one that modules of several packages use
     // goes to `kotlin-package`, as does one no module uses.
     let mut placed = layouts[project.root.as_path()].clone();
-    for (name, owner) in &adopted.android {
-        placed.insert(name.clone(), layouts[owner][name].clone());
-    }
     types.place(placed.clone());
     for (name, packages) in callbacks.uses() {
         let package = if packages.len() == 1 {
@@ -241,7 +232,82 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             );
         }
     }
-    let (android, apple) = &native_types[project.root.as_path()];
+    // The crate that declares a type writes it, whichever crates' members reach it: a crate that uses it only
+    // imports it, and two crates writing one type would define a class twice. Which of its own members reach a type
+    // (and on which platform or audience) decides whether it is written, so a type none of them reach, which only
+    // a crate that uses this one can reach, is written when Kotlin or Swift can represent it.
+    let mut touched = BTreeSet::new();
+    for module in &project.declarations.modules {
+        module.members.iter().for_each(|member| reach_member(&project.declarations, member, &mut touched));
+    }
+    for module in project.declarations.rust_modules.iter().chain(&project.declarations.rust_objects) {
+        for function in &module.functions {
+            for name in types::function_names(function) {
+                reached(&project.declarations, &name, &mut touched);
+            }
+        }
+    }
+    let (mut android, mut apple) = native_types[project.root.as_path()].clone();
+    // Only a crate with a native module writes native types its own members don't reach.
+    let wants_swift = project.declarations.modules.iter().any(|m| m.swift.is_some());
+    let wants_kotlin = project.declarations.modules.iter().any(|m| m.kotlin.is_some());
+    let unreached = |have: &BTreeSet<String>, writes: &dyn Fn(&str) -> bool| {
+        let mut rest: BTreeSet<String> =
+            own.types.iter().map(|t| t.name().to_string()).filter(|n| !touched.contains(n) && writes(n)).collect();
+        // A type that mentions one that can't be written can't be either.
+        loop {
+            let blocked: Vec<String> = rest
+                .iter()
+                .filter(|name| {
+                    let mut named = Vec::new();
+                    match own.find(name) {
+                        Some(RustType::Record { fields, .. }) => fields.iter().for_each(|(_, s)| s.names(&mut named)),
+                        Some(RustType::Union { cases, .. }) => {
+                            cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut named))
+                        }
+                        _ => {}
+                    }
+                    named.iter().any(|n| own.find(n).is_some() && !have.contains(n) && !rest.contains(n))
+                })
+                .cloned()
+                .collect();
+            if blocked.is_empty() {
+                return rest;
+            }
+            blocked.iter().for_each(|n| {
+                rest.remove(n);
+            });
+        }
+    };
+    if wants_kotlin && !kotlin_package.is_empty() {
+        let one =
+            |name: &str| types.kotlin_in(&placed[name], &kotlin_package, &BTreeSet::from([name.to_string()])).is_ok();
+        let more = unreached(&android, &one);
+        android.extend(more);
+    }
+    if wants_swift {
+        // An `ActivityId` is an Android activity: Swift has no form of it.
+        fn activity(shape: &rex_decl::Shape) -> bool {
+            match shape {
+                rex_decl::Shape::Activity => true,
+                rex_decl::Shape::Optional(inner)
+                | rex_decl::Shape::Array(inner)
+                | rex_decl::Shape::Dictionary(inner) => activity(inner),
+                _ => false,
+            }
+        }
+        let one = |name: &str| {
+            let holds_activity = match own.find(name) {
+                Some(RustType::Record { fields, .. }) => fields.iter().any(|(_, s)| activity(s)),
+                Some(RustType::Union { cases, .. }) => cases.iter().flat_map(|c| &c.values).any(|(_, s)| activity(s)),
+                _ => false,
+            };
+            !holds_activity && types.swift(&BTreeSet::from([name.to_string()])).is_ok()
+        };
+        let more = unreached(&apple, &one);
+        apple.extend(more);
+    }
+    let (android, apple) = (&android, &apple);
     if !android.is_empty() || !apple.is_empty() {
         let own_header = |text: String| match text.split_once('\n') {
             Some((_, rest)) => format!("// {header}\n{rest}"),
@@ -362,68 +428,6 @@ fn member_names(declarations: &Declarations, member: &rex_decl::Member) -> Vec<S
         }
     }
     named
-}
-
-/// The types of the crates this one uses that its modules reach and those crates' own modules don't.
-#[derive(Default)]
-struct Adopted<'a> {
-    /// Each Kotlin type, with the dependency that declares it.
-    android: BTreeMap<String, &'a std::path::Path>,
-    apple: BTreeSet<String>,
-}
-
-fn adopted_types<'a>(
-    project: &Project,
-    dependencies: &[(&'a std::path::Path, Declarations)],
-    native_types: &BTreeMap<&std::path::Path, (BTreeSet<String>, BTreeSet<String>)>,
-) -> Adopted<'a> {
-    let own = &project.declarations;
-    let mut adopted = Adopted::default();
-    for android in [true, false] {
-        let mut pending = Vec::new();
-        for module in &own.modules {
-            let declared = if android { module.kotlin.is_some() } else { module.swift.is_some() };
-            if !declared {
-                continue;
-            }
-            for member in module.members.iter().filter(|m| if android { m.on_android() } else { m.on_apple() }) {
-                pending.extend(member_names(own, member));
-            }
-        }
-        let mut seen = BTreeSet::new();
-        while let Some(name) = pending.pop() {
-            if !seen.insert(name.clone()) {
-                continue;
-            }
-            let (declarations, owner) = match own.find(&name) {
-                Some(_) => (own, None),
-                None => match dependencies.iter().find(|(_, d)| d.find(&name).is_some()) {
-                    Some((root, d)) => (d, Some(*root)),
-                    None => continue,
-                },
-            };
-            let Some(ty) = declarations.find(&name) else { continue };
-            if let Some(root) = owner {
-                let (theirs_android, theirs_apple) = &native_types[root];
-                let theirs = if android { theirs_android } else { theirs_apple };
-                if !theirs.contains(&name) {
-                    if android {
-                        adopted.android.insert(name.clone(), root);
-                    } else {
-                        adopted.apple.insert(name.clone());
-                    }
-                }
-            }
-            match ty {
-                RustType::Record { fields, .. } => fields.iter().for_each(|(_, s)| s.names(&mut pending)),
-                RustType::Union { cases, .. } => {
-                    cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut pending))
-                }
-                RustType::Enum { .. } => {}
-            }
-        }
-    }
-    adopted
 }
 
 /// The declared types inside `name`, itself included, of this crate's declarations.

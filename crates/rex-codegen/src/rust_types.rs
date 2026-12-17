@@ -54,15 +54,6 @@ impl RustTypes {
         RustTypes { elsewhere, types, docs, placed: BTreeMap::new() }
     }
 
-    /// Makes this crate write the named types of the crates it uses: those no module of the declaring crate reaches.
-    pub(crate) fn adopt<'a>(&mut self, names: impl IntoIterator<Item = &'a String>) {
-        for name in names {
-            if let Some(index) = self.types.iter().position(|t| t.name() == name) {
-                self.elsewhere[index] = None;
-            }
-        }
-    }
-
     /// Puts each named type in a Kotlin package: [`RustTypes::kotlin`] of a package writes only the types placed there
     /// (and those placed nowhere), and imports the others.
     pub fn place(&mut self, placed: BTreeMap<String, String>) {

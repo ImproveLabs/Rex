@@ -1035,7 +1035,7 @@ pub trait Frame {
 }
 
 #[test]
-fn a_type_only_a_dependent_crate_reaches_is_written_for_both_platforms() {
+fn a_type_is_written_once_by_its_declaring_crate_however_many_crates_reach_it() {
     let dir = scratch("dependent-reach");
     write(
         &dir.join("hinge/Cargo.toml"),
@@ -1046,27 +1046,41 @@ fn a_type_only_a_dependent_crate_reaches_is_written_for_both_platforms() {
         "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle_degrees: f64,\n}\n\n\
          #[derive(rex::Record)]\npub struct Bolt {\n    pub hinge: Hinge,\n}\n\n\
          #[derive(rex::Record)]\npub struct Rivet {\n    pub length: f64,\n}\n\n\
+         /// Kotlin has no unsigned 64-bit integer, so this one is not written for Kotlin.\n\
+         #[derive(rex::Record)]\npub struct Huge {\n    pub count: u64,\n}\n\n\
          #[rex::module(kotlin = \"h.HingeModule\", swift = \"Hinges\")]\npub trait Hinges {\n    fn rivet(&self, rivet: Rivet) -> bool;\n}\n",
     );
-    write(
-        &dir.join("door/Cargo.toml"),
-        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nhinge = { path = \"../hinge\" }\n\n[workspace]\n",
-    );
-    write(
-        &dir.join("door/src/lib.rs"),
-        "#[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn swing(&self, bolt: Bolt) -> bool;\n}\n",
-    );
-    let files = project::files(&project::read(&dir.join("door/Cargo.toml")).unwrap()).unwrap();
-    let kotlin = &files["kotlin/h/Types.kt"];
-    assert!(kotlin.contains("class Bolt"), "{kotlin}");
-    assert!(kotlin.contains("class Hinge"), "{kotlin}");
-    assert!(!kotlin.contains("class Rivet"), "{kotlin}");
-    let swift = files.iter().find(|(path, _)| path.starts_with("swift/") && path.ends_with("Types.swift")).unwrap().1;
+    for (name, module) in [("door", "Door"), ("latch", "Latch")] {
+        write(
+            &dir.join(format!("{name}/Cargo.toml")),
+            &format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nhinge = {{ path = \"../hinge\" }}\n\n[workspace]\n"),
+        );
+        write(
+            &dir.join(format!("{name}/src/lib.rs")),
+            &format!("#[rex::module(kotlin = \"a.{module}Module\", swift = \"{module}\")]\npub trait {module} {{\n    fn swing(&self, bolt: Bolt) -> bool;\n}}\n"),
+        );
+    }
+    let generate =
+        |name: &str| project::files(&project::read(&dir.join(format!("{name}/Cargo.toml"))).unwrap()).unwrap();
+    let owner = generate("hinge");
+    let kotlin = &owner["kotlin/h/Types.kt"];
+    for name in ["Hinge", "Bolt", "Rivet"] {
+        assert_eq!(kotlin.matches(&format!("class {name}(")).count(), 1, "{kotlin}");
+    }
+    assert!(!kotlin.contains("class Huge"), "{kotlin}");
+    let swift = owner.iter().find(|(path, _)| path.ends_with("Types.swift")).unwrap().1;
     assert!(swift.contains("struct Bolt") && swift.contains("struct Hinge"), "{swift}");
-    // The declaring crate writes the types its own modules reach, and only those.
-    let owner = project::files(&project::read(&dir.join("hinge/Cargo.toml")).unwrap()).unwrap();
-    let owned = &owner["kotlin/h/Types.kt"];
-    assert!(owned.contains("class Rivet") && !owned.contains("class Bolt"), "{owned}");
+    // The crates that reach it only import it.
+    for name in ["door", "latch"] {
+        let files = generate(name);
+        let written: Vec<&String> = files
+            .iter()
+            .filter(|(path, text)| path.contains("Types") && text.contains("Bolt("))
+            .map(|(p, _)| p)
+            .collect();
+        assert!(written.is_empty(), "{name} writes Bolt in {written:?}");
+        assert!(files.iter().any(|(path, text)| path.ends_with("Spec.kt") && text.contains("import h.Bolt")), "{name}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 

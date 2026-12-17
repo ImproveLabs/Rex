@@ -653,7 +653,11 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 - A Spec goes in its implementing class's package. A type, and a closure's `fun interface`, goes in the package of
   the Kotlin modules whose members reach it (through records and unions too); one that modules of several packages
   reach goes in the package `kotlin-package` names in `[package.metadata.rex]` (an error naming it and the packages
-  when that key is unset). A Spec imports
+  when that key is unset). A crate with a Kotlin or Swift module also writes each declared type that none of its own
+  members reach and that language can represent (one with `u64` has no Kotlin form, one with `rex::ActivityId` no
+  Swift form), because a crate that uses the type only imports it: a type is written once, by the crate that declares
+  it. A type reached only by an `rs` member of its own crate is not written natively, so a dependent's Kotlin member
+  reaching it needs the declaring crate to reach it natively too. A Spec imports
   only what it uses from other packages. Swift has one module per target, so its `<Crate>Types.swift` is not split; the crate is in the name because Xcode refuses two sources with one file name in a target.
 - Generated files are committed so that a checkout builds with no Rust toolchain on the Kotlin or Swift side, and so
   that a change to a declaration shows its effect on every language in review.

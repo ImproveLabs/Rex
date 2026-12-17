@@ -440,7 +440,7 @@ Sizes are in files and lines because I have not prototyped the generator.
 | 0. Slots that need no service (VRCode) | Remove 8.4 and the "already reached" rows of 8.3, then the direct ones Leon agrees with. Trace the remaining `OnceLock` structs. | Those slots and their `jni_boot.rs` lines are gone, and each remaining slot is marked cycle or chosen. | 11 slots sure, up to 24; small edits |
 | 1. Rust services (Rex), **built** | `#[rex::service]`, `#[rex::provide]`, `rex::service`, `rex::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
 | 2. Convert the cycles (VRCode) | `startup` first, then `frame/core`, `xr-app`, `terminal`, `connection` and `desktop`, `lib/*`, and `menu` last, since its `LINKS` has several providers. | Section 8.2 is empty. Deleting any provider makes `rex generate --all` fail and name it. | 22 slots, about 20 crates |
-| 3. Start hooks (Rex, then VRCode); **Rex part built** | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
+| 3. Start hooks (Rex, then VRCode); **built in both** | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
 | 4. Installed closures (Rex, then VRCode); **Rex part built** | `#[rex(installed)]` in the generator, the Kotlin Spec/runtime and the Swift macro/runtime. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged (verified on JVM, ART, and Apple). | Rex: done (Kotlin compiler plugin needed no changes). VRCode: 33 Kotlin files |
 
 Phases 0 and 1 are independent. Phase 2 needs 1. Phase 3 is easier after 2, when order no longer matters. Phase 4 needs
@@ -494,7 +494,7 @@ Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, chec
 - **Verified** on this Mac (Bun, Node, wasm, a program owning its link crate on the Apple backend) and on an Android
   emulator (the same program, cross-compiled); the Android and iOS simulator libraries build
   (`hosts/node/__tests__/services-fixture/devices.ts`). Not yet run inside an Android or iOS app.
-- **Phase 3 in VRCode** (converting `boot()`s and `jni_boot.rs`) is not started; VRCode is untouched.
+- **Phase 3 in VRCode** is done (section 13).
 
 ## 12. As built (phase 4, 2026-12-16)
 
@@ -524,3 +524,34 @@ Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, chec
   - Android ART emulator (`vrcode-shared`, API 36): `installed cached` 15.3 ns / 0.0 B/call, `installed getter` 15.8 ns / 0.0 B/call (vs stored `onInt`/`onPrimitive` 15.3 ns / 0.0 B/call).
   - Apple release (`rex-apple-fixture`): `installed cached` 13.9 ns median / 0 allocs per 100k calls (vs `iterate` 14.3 ns); `installed per-call lookup` 59.1 ns / 0 allocs per 100k calls. Swift 5 language mode passes with zero warnings (`check-swift5.mjs`).
 - **Phase 4 in VRCode** (converting the 33 Kotlin files) is not started; VRCode is untouched.
+
+## 13. As built (phase 3 in VRCode, 2026-12-16)
+
+VRCode trunk converted the boots that `jni_boot.rs` called by hand into 45 start hooks, each in its own crate and all
+`#[rex::start(host)]`. `.rex/link/src/lib.rs` lists them. What differs from section 8.6:
+
+- **`JNI_OnLoad` keeps** `rex_autolink::start()` (which now runs the hooks), `native_libraries::boot(&vm)` with its
+  health log, the timing log and QuickJS's `RegisterNatives`. Nothing else needs the `JavaVM`. `xr_runtime::register`
+  was in `register_all`; it is a hook now.
+- **One condition for every hook: `host`.** The calls guarded by `Boot::Started` are `host` as expected
+  (`has_host()` is `rex::android::host().is_ok()`, which `native_libraries::boot` also finds). The unguarded ones
+  (logging "no Rex" and going on) are `host` too, because the Bun and Node add-on calls `start()` when it loads and a
+  hook without `host` would run there, with mocks, in every Bun process. The core library loads only in the app's own
+  process, where Rex starts first, so nothing changes on the Quest.
+- **No `cfg` on a hook or its re-export** (`REX0105`). Where the old call sat behind a `cfg` (`capture`'s `shots`,
+  `packs`' `rex`, `terminal-grid`, `lib/cast/video`, the cast shell scene, `background-quest`), the hook is a function
+  at the crate root with the `cfg` on its body; the module's own `boot` stays an ordinary function.
+- **Hooks that join crates which cannot depend on each other** are in `modules/xr-app/menu-links` (the primary ring
+  from Settings, the terminal appearance sources, the Mac-paired watch), the crate that already gathers Mission
+  Control's providers. `menu_links.rs` in the owner crate is gone, and so is `lib/cast/cast-startup`, which only called
+  four boots; they are hooks in `lib/cast/host/activity`, `lib/cast/phone-screen/host`, `modules/cast/kotlin` and
+  `lib/cast/link-packs`. Two crates (`lib/cast/host/activity` and `windows/layout-link`) joined `link.crates`
+  because they were reached only through what moved.
+- **Order.** Every hook still runs before `JNI_OnLoad` returns, so "before the activity can install one" holds. They
+  now run in crate-dependency order, then crate name, where the code was a list; and before `native_libraries::boot`,
+  not after it (the host exists since `RexLink.start`, and the health check only subscribes to its own module).
+  Differences, none forced: `menu` and `connection` start before `frame`, `desktop-session` registers before
+  `desktop/kotlin`, and `xr_runtime`'s `register` follows its `boot`. The standalone test libraries
+  (`frame/standalone`, `pie`, `packs`, `settings-store`, `desktop-stream/jni-entry`, the terminal preview, `cast`'s
+  device test) have no link crate, so they still call the boot functions themselves; Mobile's and the broadcast
+  extension's `install()`s are iOS-only and were not touched.

@@ -309,6 +309,13 @@ private fun variantShapeOf(symbol: FirRegularClassSymbol, session: FirSession): 
     tag,
     valueType = valueType,
     valueClassId = valueType.classId,
+    // A case wrapping a record takes the objects that record takes, as the record itself does: native
+    // code checks the same required fields before it offers an object to the case.
+    requiredFields = if (kind == JsKind.OBJECT && valueClass != null && valueClass.isRecord(session)) {
+      requiredFieldsOf(valueClass)
+    } else {
+      emptySet()
+    },
   )
 }
 

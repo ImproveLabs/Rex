@@ -353,3 +353,29 @@ sealed interface CatchAllsLast {
 
     class Anything(val value: Any) : CatchAllsLast
 }
+
+@Record
+data class Sized(val width: Double)
+
+@Record
+data class Sized2D(val width: Double, val height: Double)
+
+@Record
+data class Labeled(val label: String)
+
+// A case wrapping a record takes the objects that record takes: it needs the record's fields, not every
+// object, so a case wrapping a record with other fields is still picked.
+@Union
+sealed interface WrappedRecords {
+    class Fit(val sized: Sized) : WrappedRecords
+
+    class Named(val labeled: Labeled) : WrappedRecords
+}
+
+// A case wrapping a record needing less takes every object of one needing more, as the record itself would.
+<!UNION_UNREACHABLE_VARIANT!>@Union
+sealed interface WrappedRecordsShadowed<!> {
+    class Fit(val sized: Sized) : WrappedRecordsShadowed
+
+    class Fit2D(val sized: Sized2D) : WrappedRecordsShadowed
+}

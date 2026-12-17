@@ -80,6 +80,53 @@ public final class Callbacks: CallbacksSpec {
   public func twice(value: Int) -> Int {
     value * 2
   }
+
+  public func hasProfiles() -> Bool {
+    profilesOrNull != nil
+  }
+
+  public func createProfile(item: ClipItem) throws -> Bool {
+    try profiles.create(item)
+  }
+
+  public func releaseProfile(id: Int) throws {
+    try profiles.release(id)
+  }
+
+  public func hasStepper() -> Bool {
+    stepperOrNull != nil
+  }
+
+  public func stepInstalled(value: Int) throws -> Int {
+    try stepper(value)
+  }
+
+  /// Calls the installed `stepper` closure `times` times after reading the property once (benchmark parity with `iterate`).
+  public func iterateInstalled(times: Int, start: Int) throws -> Int {
+    let step = try stepper
+    var value = start
+    var index = 0
+    while index < times {
+      value = try step(value)
+      index += 1
+    }
+    return value
+  }
+
+  /// Calls `try stepper(value)` on every iteration (measures property lookup + closure call together).
+  public func iterateInstalledLookup(times: Int, start: Int) throws -> Int {
+    var value = start
+    var index = 0
+    while index < times {
+      value = try stepper(value)
+      index += 1
+    }
+    return value
+  }
+
+  public func runAsyncHook(text: String) async throws -> String {
+    try await asyncHook(text) + "!"
+  }
 }
 
 nonisolated enum RexFixtureError: Error {

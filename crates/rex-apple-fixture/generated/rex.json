@@ -852,6 +852,228 @@
           "rs": false,
           "swiftReturnType": "Int",
           "text": "(i64)->i64"
+        },
+        {
+          "async": false,
+          "fingerprint": "4855b948515d048c",
+          "javascriptName": "installProfiles",
+          "js": false,
+          "kind": "installed",
+          "name": "profiles",
+          "parameters": [
+            {
+              "name": "create",
+              "swiftType": "@escaping @Sendable (ClipItem) throws -> Bool"
+            },
+            {
+              "name": "release",
+              "swiftType": "@escaping @Sendable (Int) throws -> Void"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": true,
+          "swiftReturnType": "Void",
+          "text": "(fn(ClipItem{text:string,tags:[string],pinned:bool,score:f64?})->bool,fn(i64)->())->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "a8431dc78a3d345a",
+          "javascriptName": "installStepper",
+          "js": false,
+          "kind": "installed",
+          "name": "stepper",
+          "parameters": [
+            {
+              "name": "step",
+              "swiftType": "@escaping @Sendable (Int) throws -> Int"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": true,
+          "swiftReturnType": "Void",
+          "text": "(fn(i64)->i64)->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "58bbc7176d0d3870",
+          "javascriptName": "installAsyncHook",
+          "js": false,
+          "kind": "installed",
+          "name": "async_hook",
+          "parameters": [
+            {
+              "name": "run",
+              "swiftType": "@escaping @Sendable (String) async throws -> String"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": true,
+          "swiftReturnType": "Void",
+          "text": "(async fn(string)->string)->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "1dc38455397a9071",
+          "javascriptName": "hasProfiles",
+          "js": false,
+          "kind": "function",
+          "name": "has_profiles",
+          "parameters": [],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Bool",
+          "text": "()->bool"
+        },
+        {
+          "async": false,
+          "fingerprint": "eff7eb6c1ba96483",
+          "javascriptName": "createProfile",
+          "js": false,
+          "kind": "function",
+          "name": "create_profile",
+          "parameters": [
+            {
+              "name": "item",
+              "swiftType": "ClipItem"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Bool",
+          "text": "(ClipItem{text:string,tags:[string],pinned:bool,score:f64?})->bool"
+        },
+        {
+          "async": false,
+          "fingerprint": "321f7c4288706a27",
+          "javascriptName": "releaseProfile",
+          "js": false,
+          "kind": "function",
+          "name": "release_profile",
+          "parameters": [
+            {
+              "name": "id",
+              "swiftType": "Int"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Void",
+          "text": "(i64)->()"
+        },
+        {
+          "async": false,
+          "fingerprint": "1dc38455397a9071",
+          "javascriptName": "hasStepper",
+          "js": false,
+          "kind": "function",
+          "name": "has_stepper",
+          "parameters": [],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Bool",
+          "text": "()->bool"
+        },
+        {
+          "async": false,
+          "fingerprint": "cef6210f15ef4535",
+          "javascriptName": "stepInstalled",
+          "js": false,
+          "kind": "function",
+          "name": "step_installed",
+          "parameters": [
+            {
+              "name": "value",
+              "swiftType": "Int"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Int",
+          "text": "(i64)->i64"
+        },
+        {
+          "async": false,
+          "fingerprint": "72fa60253074a7b8",
+          "javascriptName": "iterateInstalled",
+          "js": false,
+          "kind": "function",
+          "name": "iterate_installed",
+          "parameters": [
+            {
+              "name": "times",
+              "swiftType": "Int"
+            },
+            {
+              "name": "start",
+              "swiftType": "Int"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Int",
+          "text": "(i64,i64)->i64"
+        },
+        {
+          "async": false,
+          "fingerprint": "72fa60253074a7b8",
+          "javascriptName": "iterateInstalledLookup",
+          "js": false,
+          "kind": "function",
+          "name": "iterate_installed_lookup",
+          "parameters": [
+            {
+              "name": "times",
+              "swiftType": "Int"
+            },
+            {
+              "name": "start",
+              "swiftType": "Int"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "Int",
+          "text": "(i64,i64)->i64"
+        },
+        {
+          "async": true,
+          "fingerprint": "a3080d65aa0dd447",
+          "javascriptName": "runAsyncHook",
+          "js": false,
+          "kind": "function",
+          "name": "run_async_hook",
+          "parameters": [
+            {
+              "name": "text",
+              "swiftType": "String"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": false,
+          "swiftReturnType": "String",
+          "text": "async (string)->string"
         }
       ],
       "name": "Callbacks",

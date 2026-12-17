@@ -146,6 +146,20 @@ pub trait Callbacks {
     fn spread(&self, join: &rex::Closure<(i32, i64, f64, bool, String, f32, Vec<i32>, Vec<u8>), String>) -> String;
     fn mix(&self, times: i64, f: &rex::Closure<(i32, i64, f32, f64, bool), f64>) -> f64;
     fn twice(&self, value: i64) -> i64;
+    #[rex(installed)]
+    fn profiles(create: rex::Closure<(ClipItem,), bool>, release: rex::Closure<(i64,), ()>);
+    #[rex(installed)]
+    fn stepper(step: rex::Closure<(i64,), i64>);
+    #[rex(installed)]
+    fn async_hook(run: rex::AsyncClosure<(String,), String>);
+    fn has_profiles(&self) -> bool;
+    fn create_profile(&self, item: &ClipItem) -> bool;
+    fn release_profile(&self, id: i64);
+    fn has_stepper(&self) -> bool;
+    fn step_installed(&self, value: i64) -> i64;
+    fn iterate_installed(&self, times: i64, start: i64) -> i64;
+    fn iterate_installed_lookup(&self, times: i64, start: i64) -> i64;
+    async fn run_async_hook(&self, text: &str) -> String;
 }
 
 #[derive(rex::ErrorCodes)]

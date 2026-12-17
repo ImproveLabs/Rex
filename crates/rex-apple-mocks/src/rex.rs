@@ -84,6 +84,8 @@ pub trait Shapes {
     fn announce(&self, shape: &Shape);
     #[rex(event)]
     fn drawn(payload: Shape);
+    #[rex(installed)]
+    fn handlers(scale: rex::Closure<(Shape, f64), Shape>, tag: rex::Closure<(i64,), String>);
 }
 
 /// How far something reaches: a union with a tag, a case of one named value (which crosses as that value, REX.md

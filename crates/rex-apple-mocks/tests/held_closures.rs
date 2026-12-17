@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex};
 #[derive(Default)]
 struct KeepingShapes {
     change: Mutex<Option<rex::HeldClosure<(Shape,), Shape>>>,
+    scale: Mutex<Option<rex::HeldClosure<(Shape, f64), Shape>>>,
+    tag: Mutex<Option<rex::HeldClosure<(i64,), String>>>,
 }
 
 impl ShapesMock for KeepingShapes {
@@ -28,6 +30,28 @@ impl ShapesMock for KeepingShapes {
         // Lets go of the kept closure, as Swift releasing it.
         self.change.lock().unwrap().take();
         Ok(Vec::new())
+    }
+
+    fn install_handlers(
+        &self,
+        scale: &rex::Closure<(Shape, f64), Shape>,
+        tag: &rex::Closure<(i64,), String>,
+    ) -> rex::Result<()> {
+        *self.scale.lock().unwrap() = Some(scale.hold());
+        *self.tag.lock().unwrap() = Some(tag.hold());
+        Ok(())
+    }
+
+    fn describe(&self, shape: &Shape) -> rex::Result<String> {
+        let Some(scale) = self.scale.lock().unwrap().clone() else {
+            return Err(rex::Error::new("ERR_REX_NOT_INSTALLED", "'Shapes.handlers' is not installed"));
+        };
+        let Some(tag) = self.tag.lock().unwrap().clone() else {
+            return Err(rex::Error::new("ERR_REX_NOT_INSTALLED", "'Shapes.handlers' is not installed"));
+        };
+        let scaled = scale.call((shape.clone(), 2.0))?;
+        let label = tag.call((42,))?;
+        Ok(format!("{label}:{scaled:?}"))
     }
 }
 
@@ -85,4 +109,32 @@ fn a_mock_keeps_a_closure_and_calls_it_later_from_another_thread() {
     drop(doubled);
     assert!(held.is_revoked());
     assert_eq!(rex::block_on(held.call((1,))).unwrap_err().code, "ERR_REX_CLOSURE_DROPPED");
+
+    // Installed closures: `install_handlers` detaches on Ok(()), so the mock's held closures stay alive without a
+    // manual `detach()` and drop when replaced.
+    assert_eq!(module.describe(&Shape::Circle(1.0)).unwrap_err().code, "ERR_REX_NOT_INSTALLED");
+    let first_dropped = Arc::new(AtomicBool::new(false));
+    {
+        let flag = DropFlag(first_dropped.clone());
+        module
+            .install_handlers(
+                rex::Closure::new(move |shape: Shape, factor: f64| {
+                    let _ = &flag;
+                    match shape {
+                        Shape::Circle(r) => Shape::Circle(r * factor),
+                        other => other,
+                    }
+                }),
+                rex::Closure::new(|n: i64| format!("#{n}")),
+            )
+            .unwrap();
+    }
+    assert!(!first_dropped.load(Ordering::SeqCst));
+    assert_eq!(module.describe(&Shape::Circle(3.0)).unwrap(), "#42:Circle(6.0)");
+    // Reinstall drops the previous held closure.
+    module
+        .install_handlers(rex::Closure::new(|shape: Shape, _: f64| shape), rex::Closure::new(|n: i64| format!("v2:{n}")))
+        .unwrap();
+    assert!(first_dropped.load(Ordering::SeqCst));
+    assert_eq!(module.describe(&Shape::Circle(3.0)).unwrap(), "v2:42:Circle(3.0)");
 }

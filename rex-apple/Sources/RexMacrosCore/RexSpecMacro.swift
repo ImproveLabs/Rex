@@ -108,36 +108,60 @@ private func specExtension(_ spec: RexSpec, type: some TypeSyntaxProtocol, javaS
         ?? "_rexEvents.\(javaScript ? "_emit" : "_emitToRust")(\(stringLiteral(name)))"
       members.append("nonisolated public func \(name)\(function.signature.parameterClause.trimmedDescription) {\n\(body)\n}")
     } else if let entry = model.installed.first(where: { $0.installer == name }) {
-      let valueExpr: String
       if entry.isSingle {
-        valueExpr = entry.parameters[0].name
+        // Wrap single closures in a concrete struct so `RexInstalledClosures`'s generic slot lookup never
+        // allocates a Swift function reabstraction thunk per read.
+        let slotType = "\(spec.namespace).Slot\(entry.index)"
+        members.append(
+          """
+          nonisolated public var \(entry.name): \(entry.propertyType) {
+            get throws {
+              try _rexInstalled.require(\(entry.index), member: \(stringLiteral(entry.name)), as: \(slotType).self).value
+            }
+          }
+          """
+        )
+        members.append(
+          """
+          nonisolated public var \(entry.name)OrNull: (\(entry.propertyType))? {
+            _rexInstalled.get(\(entry.index), as: \(slotType).self)?.value
+          }
+          """
+        )
+        members.append(
+          """
+          nonisolated public func \(entry.installer)\(function.signature.parameterClause.trimmedDescription) {
+            _rexInstalled.set(\(entry.index), \(slotType)(value: \(entry.parameters[0].name)))
+          }
+          """
+        )
       } else {
         let fields = entry.parameters.map { "\($0.name): \($0.name)" }.joined(separator: ", ")
-        valueExpr = "\(entry.propertyType)(\(fields))"
-      }
-      members.append(
-        """
-        nonisolated public var \(entry.name): \(entry.propertyType) {
-          get throws {
-            try _rexInstalled.require(\(entry.index), member: \(stringLiteral(entry.name)), as: (\(entry.propertyType)).self)
+        let valueExpr = "\(entry.propertyType)(\(fields))"
+        members.append(
+          """
+          nonisolated public var \(entry.name): \(entry.propertyType) {
+            get throws {
+              try _rexInstalled.require(\(entry.index), member: \(stringLiteral(entry.name)), as: (\(entry.propertyType)).self)
+            }
           }
-        }
-        """
-      )
-      members.append(
-        """
-        nonisolated public var \(entry.name)OrNull: (\(entry.propertyType))? {
-          _rexInstalled.get(\(entry.index), as: (\(entry.propertyType)).self)
-        }
-        """
-      )
-      members.append(
-        """
-        nonisolated public func \(entry.installer)\(function.signature.parameterClause.trimmedDescription) {
-          _rexInstalled.set(\(entry.index), \(valueExpr))
-        }
-        """
-      )
+          """
+        )
+        members.append(
+          """
+          nonisolated public var \(entry.name)OrNull: (\(entry.propertyType))? {
+            _rexInstalled.get(\(entry.index), as: (\(entry.propertyType)).self)
+          }
+          """
+        )
+        members.append(
+          """
+          nonisolated public func \(entry.installer)\(function.signature.parameterClause.trimmedDescription) {
+            _rexInstalled.set(\(entry.index), \(valueExpr))
+          }
+          """
+        )
+      }
     }
   }
   let observed = model.events.filter(\.observed)
@@ -198,7 +222,10 @@ func rustHalf(of spec: RexSpec) -> DeclSyntax {
   }
   entries += model.events.map { ".event(\(stringLiteral($0.name)), \(hex($0.fingerprint)))" }
   let entriesList = entries.isEmpty ? "[]" : "[\n\(entries.joined(separator: ",\n"))\n]"
-  let helpers = model.members.map { helper(for: $0, spec: spec) }
+  let slots = model.installed.filter(\.isSingle).map { entry in
+    "struct Slot\(entry.index): Sendable {\n  let value: \(entry.propertyType)\n}"
+  }
+  let helpers = slots + model.members.map { helper(for: $0, spec: spec) }
   return """
     /// The binding of `\(raw: model.spec)` for Rust (REX.md, Appendix B).
     nonisolated enum \(raw: spec.namespace) {

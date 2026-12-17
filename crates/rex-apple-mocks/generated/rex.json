@@ -683,6 +683,30 @@
           "rs": true,
           "swiftReturnType": "Void",
           "text": "Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string))"
+        },
+        {
+          "async": false,
+          "fingerprint": "f27e36dd634d10d4",
+          "javascriptName": "installHandlers",
+          "js": false,
+          "kind": "installed",
+          "name": "handlers",
+          "parameters": [
+            {
+              "name": "scale",
+              "swiftType": "@escaping @Sendable (Shape, Double) throws -> Shape"
+            },
+            {
+              "name": "tag",
+              "swiftType": "@escaping @Sendable (Int) throws -> String"
+            }
+          ],
+          "platforms": [
+            "apple"
+          ],
+          "rs": true,
+          "swiftReturnType": "Void",
+          "text": "(fn(Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)),f64)->Shape(Empty:tag|Circle:f64|Dot:Point{x:f64,y:f64}|Segment:Segment{from:Point{x:f64,y:f64},to:Point{x:f64,y:f64}}|Polygon:[Point{x:f64,y:f64}]|Nested:Length(Points:f64|Named:string)),fn(i64)->string)->()"
         }
       ],
       "name": "Shapes",

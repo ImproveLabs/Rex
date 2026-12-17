@@ -57,5 +57,17 @@ export const Callbacks: CallbacksModule & { name: string } = {
     } },
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   twice(value: number) { const __out = rexWebInvoke("Callbacks", "twice", value); return (__out as number); },
+  hasProfiles() { const __out = rexWebInvoke("Callbacks", "hasProfiles"); return (__out as boolean); },
+  createProfile(item: ClipItem) { const __out = rexWebInvoke("Callbacks", "createProfile", item); return (__out as boolean); },
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  releaseProfile(id: number) { rexWebInvoke("Callbacks", "releaseProfile", id); },
+  hasStepper() { const __out = rexWebInvoke("Callbacks", "hasStepper"); return (__out as boolean); },
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  stepInstalled(value: number) { const __out = rexWebInvoke("Callbacks", "stepInstalled", value); return (__out as number); },
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  iterateInstalled(times: number, start: number) { const __out = rexWebInvoke("Callbacks", "iterateInstalled", times, start); return (__out as number); },
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  iterateInstalledLookup(times: number, start: number) { const __out = rexWebInvoke("Callbacks", "iterateInstalledLookup", times, start); return (__out as number); },
   async mapAsync(text: string, transform: (arg0: string) => Promise<string>) { throw Object.assign(new Error("transform is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); },
+  async runAsyncHook(text: string) { const __out = await rexWebInvokeAsync("Callbacks", "runAsyncHook", text); return (__out as string); },
 };

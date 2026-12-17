@@ -22,6 +22,18 @@ export type CallbacksModule = {
   mix(times: number, f: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: boolean) => number): number;
   /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
   twice(value: number): number;
+  hasProfiles(): boolean;
+  createProfile(item: ClipItem): boolean;
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  releaseProfile(id: number): void;
+  hasStepper(): boolean;
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  stepInstalled(value: number): number;
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  iterateInstalled(times: number, start: number): number;
+  /** An `i64` crosses as a JavaScript number: values past 2^53 lose precision. */
+  iterateInstalledLookup(times: number, start: number): number;
+  runAsyncHook(text: string): Promise<string>;
 };
 
 /** JavaScript's name for `Callbacks`: `requireNativeModule<CallbacksModule>(Callbacks.name)`. */

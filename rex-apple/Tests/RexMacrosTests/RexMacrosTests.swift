@@ -175,8 +175,8 @@ struct RexSpecTests {
     #expect(rex.source.contains(#"try _rexInstalled.require(0, member: "profiles", as: (FrameProfiles).self)"#), dump(rex))
     #expect(rex.source.contains("_rexInstalled.get(0, as: (FrameProfiles).self)"), dump(rex))
     #expect(rex.source.contains("_rexInstalled.set(0, FrameProfiles(create: create, release: release))"), dump(rex))
-    #expect(rex.source.contains(#"try _rexInstalled.require(1, member: "decider", as: (@Sendable (Int32) throws -> Int32).self)"#), dump(rex))
-    #expect(rex.source.contains("_rexInstalled.set(1, run)"), dump(rex))
+    #expect(rex.source.contains(#"try _rexInstalled.require(1, member: "decider", as: _rexSpec_FrameSpec.Slot1.self).value"#), dump(rex))
+    #expect(rex.source.contains("_rexInstalled.set(1, _rexSpec_FrameSpec.Slot1(value: run))"), dump(rex))
     // JavaScript and Node halves include `ping` and omit installed closures completely.
     let decorateStart = rex.source.range(of: "func _rexDecorateSpec")
     #expect(decorateStart != nil, dump(rex))

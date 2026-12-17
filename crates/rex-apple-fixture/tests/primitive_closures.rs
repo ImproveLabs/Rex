@@ -62,6 +62,20 @@ fn a_closure_of_primitives_allocates_nothing_per_call() {
     let input: Vec<String> = (0..1000).map(|index| index.to_string()).collect();
     let boxed = allocations(|| drop(callbacks.map(&input, &strings).unwrap()));
     assert!(boxed >= 1000, "a closure of String allocated only {boxed} times for 1000 calls: the count is broken");
+
+    // Installed primitive closure: zero allocations per call, both when read once before the loop and on every call.
+    callbacks.install_stepper(Closure::new(|value: i64| value + 1)).unwrap();
+    assert_eq!(callbacks.iterate_installed(10, 0).unwrap(), 10);
+    assert_eq!(callbacks.iterate_installed_lookup(10, 0).unwrap(), 10);
+    let installed_cached = allocations(|| result = callbacks.iterate_installed(CALLS, 0).unwrap());
+    assert_eq!(result, CALLS);
+    let installed_lookup = allocations(|| result = callbacks.iterate_installed_lookup(CALLS, 0).unwrap());
+    assert_eq!(result, CALLS);
+    println!(
+        "allocations for {CALLS} installed closure calls: cached {installed_cached}, per-call lookup {installed_lookup}"
+    );
+    assert!(installed_cached < 16, "{installed_cached} allocations for {CALLS} cached installed calls");
+    assert!(installed_lookup < 16, "{installed_lookup} allocations for {CALLS} per-call lookup installed calls");
 }
 
 #[test]

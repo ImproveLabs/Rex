@@ -462,29 +462,42 @@ public struct RexNotInstalledError: CodedError, Sendable {
   }
 }
 
+private protocol _RexInstalledBox: AnyObject, Sendable {}
+
+private final class _RexInstalledSlot<T: Sendable>: _RexInstalledBox {
+  let value: T
+  init(_ value: T) { self.value = value }
+}
+
 /// Stores closures Rust installs into a module's Spec (`#[rex(installed)]`).
 public final class RexInstalledClosures: Sendable {
   public let module: String
-  private let slots = Mutex<[(any Sendable)?]>([])
+  private let slots = Mutex<[(any _RexInstalledBox)?]>([])
 
   public init(module: String) {
     self.module = module
   }
 
   public func set<T: Sendable>(_ index: Int, _ value: T) {
-    slots.withLock { slots in
+    let box: any _RexInstalledBox = _RexInstalledSlot(value)
+    // Release any replaced box outside the lock so a Rust `Drop` cannot deadlock on this mutex.
+    let previous: (any _RexInstalledBox)? = slots.withLock { slots in
       if slots.count <= index {
         slots.append(contentsOf: repeatElement(nil, count: index - slots.count + 1))
       }
-      slots[index] = value
+      let old = slots[index]
+      slots[index] = box
+      return old
     }
+    _ = previous
   }
 
   public func get<T: Sendable>(_ index: Int, as type: T.Type = T.self) -> T? {
-    slots.withLock { slots in
+    let box = slots.withLock { slots -> (any _RexInstalledBox)? in
       guard index < slots.count else { return nil }
-      return slots[index] as? T
+      return slots[index]
     }
+    return (box as? _RexInstalledSlot<T>)?.value
   }
 
   public func require<T: Sendable>(_ index: Int, member: String, as type: T.Type = T.self) throws -> T {

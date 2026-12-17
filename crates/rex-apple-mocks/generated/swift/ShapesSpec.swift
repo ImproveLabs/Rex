@@ -8,9 +8,10 @@ import RexNodeAPI
 @RexSpec(
   name: "Shapes",
   implementation: Shapes.self,
-  fingerprints: ["describe": "146c1774ef09b4a6", "roundTrip": "661a9dfb255e59f5", "all": "132e57935761bb31", "first": "c94152bdc89f7318", "transform": "a913d9383301e1db", "later": "3df5e29cd0444e8d", "announce": "353797422da8c0c8", "drawn": "636bc73a9a806fc3"],
+  fingerprints: ["describe": "146c1774ef09b4a6", "roundTrip": "661a9dfb255e59f5", "all": "132e57935761bb31", "first": "c94152bdc89f7318", "transform": "a913d9383301e1db", "later": "3df5e29cd0444e8d", "announce": "353797422da8c0c8", "drawn": "636bc73a9a806fc3", "installHandlers": "f27e36dd634d10d4"],
   events: ["drawn"],
   observed: [],
+  installed: ["handlers"],
   rs: [],
   js: [],
   rsModule: true
@@ -24,4 +25,21 @@ nonisolated public protocol ShapesSpec: RexModuleSpec {
   func later(shape: Shape) async throws -> Shape
   func announce(shape: Shape) throws
   func drawn(_ payload: Shape)
+  var handlers: ShapesHandlers { get throws }
+  /// `handlers`, or nil until Rust installs it.
+  var handlersOrNull: ShapesHandlers? { get }
+  func installHandlers(scale: @escaping @Sendable (Shape, Double) throws -> Shape, tag: @escaping @Sendable (Int) throws -> String)
+}
+
+nonisolated public struct ShapesHandlers: Sendable {
+  public let scale: @Sendable (Shape, Double) throws -> Shape
+  public let tag: @Sendable (Int) throws -> String
+
+  public init(
+    scale: @escaping @Sendable (Shape, Double) throws -> Shape,
+    tag: @escaping @Sendable (Int) throws -> String
+  ) {
+    self.scale = scale
+    self.tag = tag
+  }
 }

@@ -76,6 +76,30 @@ fn main() {
         samples[SAMPLES / 2],
         samples[0]
     );
+    callbacks.install_stepper(Closure::try_new(|value: i64| Ok(value.wrapping_add(1)))).unwrap();
+    for (label, call) in [
+        (
+            "installed: cached (Int) throws -> Int",
+            (|c: &Callbacks| c.iterate_installed(CLOSURE_CALLS, black_box(0)).unwrap()) as fn(&Callbacks) -> i64,
+        ),
+        (
+            "installed: per-call lookup (Int) -> Int",
+            (|c: &Callbacks| c.iterate_installed_lookup(CLOSURE_CALLS, black_box(0)).unwrap()) as fn(&Callbacks) -> i64,
+        ),
+    ] {
+        let mut samples: Vec<f64> = (0..SAMPLES)
+            .map(|_| {
+                let rounds = ITERATIONS / CLOSURE_CALLS as usize;
+                let start = Instant::now();
+                for _ in 0..rounds {
+                    black_box(call(&callbacks));
+                }
+                start.elapsed().as_nanos() as f64 / (rounds as f64 * CLOSURE_CALLS as f64)
+            })
+            .collect();
+        samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("{:<44} median {:>7.1} ns/call   min {:>7.1} ns/call", label, samples[SAMPLES / 2], samples[0]);
+    }
     let string = Closure::try_new(|text: String| Ok(text));
     let items: Vec<String> = (0..CLOSURE_CALLS).map(|_| text.to_string()).collect();
     let mut samples: Vec<f64> = (0..SAMPLES)

@@ -100,8 +100,8 @@ rex-codegen = { path = "node_modules/@improvelabs/rex/crates/rex-codegen" }
 After `npm install`, run `rex autolinking link`, commit `.rex/link`, then `cargo check --workspace`.
 
 Call `rex_autolink::start()` from your own `JNI_OnLoad` when app setup must run before RexLink's
-`nativeStart`; the first call runs registration and module `start` hooks, and RexLink's later call is a
-no-op that returns the same result. `rex explain REX0501` describes calling `start()` too late (Rex does
+`nativeStart`; the first call installs services, registers the modules and runs the start hooks, and RexLink's
+later call is a no-op that returns the same result. `rex explain REX0501` describes calling `start()` too late (Rex does
 not detect that automatically).
 
 ### Extra native libraries on Android
@@ -117,14 +117,13 @@ implement the generated Specs, and commit the outputs. The scaffold also generat
 A package opts in with a `"rex"` key in the `expo-module.config.json` next to its `package.json`. Expo
 autolinking reads its own keys and ignores `"rex"`; Rex reads only `"rex"` and checks it strictly. A package that
 is only a Rex module has a file with `"rex"` alone, which Expo autolinking links on no platform. Omit unused parts.
-An optional `start` names a public, zero-argument Rust function called once after registration.
+A crate's start hooks are not configured here: they are `#[rex::start]` functions in its Rust (see below).
 
 ```json
 {
   "platforms": ["apple", "android"],
   "rex": {
     "crate": "rust",
-    "start": "start",
     "android": {
       "project": "android",
       "libraries": [{ "crate": "crates/extra-layer" }]
@@ -143,6 +142,37 @@ An optional `start` names a public, zero-argument Rust function called once afte
 | `rex autolinking link` | Inspect the generated link crate without building it. |
 | `rex rust build --platform android` | Build the link crate. Add `--module <package>` for one test library. Apple builds accept `--platform apple --sdk iphonesimulator --archs arm64`. |
 | `rex cargo check` | Run Cargo with Rex registry configuration and local patches. |
+
+### Services and start hooks
+
+The link crate also connects Rust crates that cannot depend on each other (REX.md section 17). Each crate's
+`generated/rex.json` lists its `#[rex::service]` traits, `#[rex::provide]` impls and `#[rex::start]` functions, and
+the link crate reads them for every crate it reaches: the modules, `link.crates`, and every crate in their dependency
+closure (normal dependencies; an optional one only when a default feature enables it). Its `start()` installs one
+provider per service, then registers the modules, then runs the start hooks, each crate's after those of the crates
+it depends on:
+
+```rust
+fn run() -> bool {
+    let mut ok = true;
+    // scene::Greeting <- frame::FrameGreeting
+    ok &= ::rex::services::install::<dyn scene::Greeting>(::std::boxed::Box::leak(
+        ::std::boxed::Box::<frame::FrameGreeting>::default(),
+    ));
+    // ... rex::js::register(...) as before
+    let host = ::rex::has_host();
+    scene::start();
+    if host { frame::subscribe(); } // #[rex::start(host)]
+    ok
+}
+```
+
+A service with no provider (`REX0504`), two providers on one platform (`REX0505`) or a provider of a service no
+linked crate declares (`REX0506`) stops `rex autolinking link`, `rex generate --all` and every build, and
+`rex autolinking verify` reports them and a committed link crate that differs from the one Rex writes. A test library
+(`--module`) and the Node add-on warn instead. With `link.owner`, the owner crate cannot declare, provide or start
+anything: the link crate cannot name it. An app with no service, provider or start hook gets the link crate it had
+before.
 
 ### Generating for the whole app
 

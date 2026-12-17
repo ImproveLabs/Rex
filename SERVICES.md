@@ -1,6 +1,7 @@
 # Rex services: a plan
 
-**Status: approved by Leon on 2026-12-16 (decisions in section 10); being built.** It covers a way for one Rust crate to use something
+**Status: approved by Leon on 2026-12-16 (decisions in section 10). Phases 1 and 3 (Rex's part) are built (section
+11 lists where the build differs from this plan); REX.md section 17 is the reference.** It covers a way for one Rust crate to use something
 another crate provides when Cargo will not let it depend on that crate, and what VRCode would do with it. VRCode paths
 are relative to `packages/dev/improve/vrcode/` in that repository, read at `371e2a4fbd`. Rex paths are relative to
 this one, read at `e4f36b34`.
@@ -10,7 +11,8 @@ this one, read at `e4f36b34`.
 - A **service** is a Rust trait that one crate declares and another implements. `rex` finds both when it generates the
   link crate, and `rex_autolink::start()` installs every provider before it registers a module or runs a start hook.
 - A missing or duplicate provider is an error from `rex generate --all`, `rex autolinking link` and
-  `rex autolinking verify`. A provider that does not implement the trait is a compile error in the link crate.
+  `rex autolinking verify`. A provider that does not implement the trait, or has no `Default`, is a compile error in
+  its own crate.
 - Rex needs no new dependency. `linkme` and `inventory` find providers at link time, but neither reports a missing or
   duplicate one before the app runs, and `linkme` does not support wasm.
 - Services are Rust to Rust. Kotlin and Swift do not get a service registry: Rex modules can already look each other up.
@@ -147,7 +149,9 @@ crate provides it on each platform the service covers.**
 | `REX0505` | two providers for one platform | both types and files |
 | `REX0506` | a provider names a service in no linked crate | the crate it expected |
 | `REX0115` | the trait is generic, not object-safe, or lacks `Send + Sync` | what to write |
-| compiler | the type does not implement the trait, or has no `Default` | rustc's error at the generated line |
+| `REX0116` | the provider is not a plain, non-generic impl for a named type (built: not in the plan) | what to write |
+| `REX0117` | a start hook is not a public, parameterless, unit function (built: not in the plan) | what to write |
+| compiler | the type does not implement the trait, or has no `Default` | rustc's error at the impl, in the provider's crate |
 
 - `rex generate --all` already finds every workspace crate that depends on `rex` (`codegen-crates.ts`), which is how
   `REX0504` can suggest a crate.
@@ -413,9 +417,9 @@ Sizes are in files and lines because I have not prototyped the generator.
 | Phase | Work | Done when | Size |
 | --- | --- | --- | --- |
 | 0. Slots that need no service (VRCode) | Remove 8.4 and the "already reached" rows of 8.3, then the direct ones Leon agrees with. Trace the remaining `OnceLock` structs. | Those slots and their `jni_boot.rs` lines are gone, and each remaining slot is marked cycle or chosen. | 11 slots sure, up to 24; small edits |
-| 1. Rust services (Rex) | `#[rex::service]`, `#[rex::provide]`, `rex::service`, `rex::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
+| 1. Rust services (Rex), **built** | `#[rex::service]`, `#[rex::provide]`, `rex::service`, `rex::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
 | 2. Convert the cycles (VRCode) | `startup` first, then `frame/core`, `xr-app`, `terminal`, `connection` and `desktop`, `lib/*`, and `menu` last, since its `LINKS` has several providers. | Section 8.2 is empty. Deleting any provider makes `rex generate --all` fail and name it. | 22 slots, about 20 crates |
-| 3. Start hooks (Rex, then VRCode) | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
+| 3. Start hooks (Rex, then VRCode); **Rex part built** | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
 | 4. Installed closures (Rex, then VRCode), if Leon picks B | `#[rex(installed)]` in the generator, the Kotlin compiler plugin and the Swift macro. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged. | the largest Rex change; 33 Kotlin files |
 
 Phases 0 and 1 are independent. Phase 2 needs 1. Phase 3 is easier after 2, when order no longer matters. Phase 4 needs
@@ -437,3 +441,36 @@ A provider or service crate must depend on `rex`. Some do not yet, such as `modu
 5. **Host restarts: keep it as it is.** Start hooks run once per process; document one host per process as the
    supported shape. No "host started" notification for now.
 6. **One provider per service** in v1.
+
+## 11. As built (phases 1 and 3, 2026-12-16)
+
+Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, checks, the `start` key removed) and
+`c94c3b01` (the fixture). Where the build differs from sections 3 to 8:
+
+- **Fakes.** `rex::mock::service` exists with `rex`'s `mock` feature and on desktop hosts (macOS, Linux, Windows),
+  where unit tests run, not only "where mocks are today": a consumer's own `cargo test` has no `mock` feature. A
+  device build (Android, iOS, wasm) has no fakes and keeps the plain load.
+- **Two more codes.** `REX0116` (a provider's shape) and `REX0117` (a start hook's shape) join `REX0115`.
+- **How a provider names its service.** The manifest records the trait as the provider's file imports it:
+  `use scene::Greeting;` or `impl scene::Greeting for …` gives `scene::Greeting`, and the provider's own crate is
+  `crate::Greeting`. A renamed or glob import is not followed; `REX0506` says so.
+- **Reach.** The link crate follows normal dependencies on every target. Build and dev dependencies are left out, and
+  an optional dependency counts only when a default feature enables it. `rex` itself is never listed.
+- **Where the checks run.** The app's library is checked for Android and Apple, its wasm library for the web; a
+  service or provider limited to a platform is gated in the link crate with `::rex::on_<platform>!`. `rex rust build`
+  and the Gradle and CocoaPods builds stop on the errors as `rex autolinking link` does. `rex autolinking verify`
+  compares a committed link crate only when one exists (`.rex/link/Cargo.toml`), and reports an owner crate (`link.owner`)
+  that declares, provides or starts anything.
+- **Start order.** Installs, then JavaScript registration, then hooks: a crate's after those of the crates it depends
+  on, otherwise by crate name, and a crate's own in declaration order. A test library (`--module`) runs the hooks of
+  its crate and of the crates it depends on (the `start` key ran only its own).
+- **The host condition** is `rex::has_host()`: on Android a `RexHost` is current (`RexLink.start` creates it before
+  the library loads, so an app has one, and a bare process has none); on Apple and the web, always; with `rex`'s
+  `mock` feature (the Bun and Node add-on, tests), never.
+- **No service, no change.** An app with no service, provider or start hook gets a byte-identical link crate; the
+  fixtures `node-fixture`, `web-fixture`, `autolinking/app-owned` and `app-owned-ws` were compared against `410479f4`
+  for the app, web and Node builds.
+- **Verified** on this Mac (Bun, Node, wasm, a program owning its link crate on the Apple backend) and on an Android
+  emulator (the same program, cross-compiled); the Android and iOS simulator libraries build
+  (`hosts/node/__tests__/services-fixture/devices.ts`). Not yet run inside an Android or iOS app.
+- **Phase 3 in VRCode** (converting `boot()`s and `jni_boot.rs`) is not started; VRCode is untouched.

@@ -1152,3 +1152,50 @@ To use Tokio, install a spawner before looking up any module, for example
 `rex::js::set_executor(move |task| { handle.spawn(task); })?` with an existing runtime handle.
 An aborted signal rejects the promise and cancels the future. Put any necessary cancellation
 cleanup in Drop. See [the runtime contract](../REX.md#16-modules-implemented-in-rust).
+
+## 17. Services and start hooks
+
+When your crate needs something from a crate that depends on it, declare a service: a Rust trait your crate calls and
+the other crate implements. The app's generated link crate installs the implementation before any Rust runs, and
+generation fails if the app links none or two.
+
+```rust
+// your crate
+#[rex::service]
+pub trait Greeting: Send + Sync {
+    fn greet(&self, name: &str) -> String;
+}
+
+pub fn hello(name: &str) -> String {
+    rex::service::<dyn Greeting>().greet(name)
+}
+
+/// Runs once when the app's Rust starts, after every service is installed.
+#[rex::start]
+pub fn start() { /* subscribe, install closures, ... */ }
+```
+
+```rust
+// a crate that depends on yours
+use your_crate::Greeting;
+
+#[derive(Default)]
+pub struct FrameGreeting;
+
+#[rex::provide]
+impl Greeting for FrameGreeting {
+    fn greet(&self, name: &str) -> String { format!("Hello, {name}") }
+}
+```
+
+- Re-export services, providers and start hooks at the crate root: the link crate names them `<crate>::<Name>`.
+- `#[rex::service(optional)]` may have no provider; call it with `rex::try_service`. Platform flags
+  (`#[rex::provide(android)]`, `#[rex::start(apple, web)]`) limit a declaration to those backends.
+- `#[rex::start(host)]` runs only where the process has a host for Kotlin or Swift modules: not in the Bun and Node
+  add-on or in tests, nor in an Android process that started no `RexHost`. Hooks run once per process; start one
+  host per process.
+- A provider's `Default` only builds its value: on Apple it runs before `main`.
+- In a unit test, install a fake: `let _greeting = rex::mock::service::<dyn Greeting>(FakeGreeting);`. It is used
+  until the guard drops, alongside any module mocks.
+
+The rules, checks and codes are in [REX.md section 17](../REX.md#17-services-and-start-hooks).

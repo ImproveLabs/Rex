@@ -40,7 +40,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             exe: rex-codegen.exe
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -56,7 +56,7 @@ jobs:
           mkdir -p staged/${{ matrix.id }}
           cp crates/target/${{ matrix.target }}/release/${{ matrix.exe }} staged/${{ matrix.id }}/${{ matrix.exe }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: codegen-${{ matrix.id }}
           path: staged/${{ matrix.id }}/${{ matrix.exe }}
@@ -67,7 +67,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -90,7 +90,7 @@ jobs:
           swift build -c release --target RexCore
           [ -x .build/release/RexMacros ] || cp .build/release/RexMacros-tool .build/release/RexMacros
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rex-macros
           path: rex-apple/.build/release/RexMacros
@@ -101,7 +101,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -113,13 +113,13 @@ jobs:
       - name: Install the workspace and patch the upstream repositories
         run: vp install --frozen-lockfile
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: '17'
 
       - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
@@ -138,7 +138,7 @@ jobs:
               :compiler-plugin:publishAllPublicationsToRexLocalRepository
           done < repos.gen/expo-modules-v2-android/gradle/kotlin-versions.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-maven
           path: maven
@@ -149,12 +149,12 @@ jobs:
     needs: [build-codegen, build-apple, build-android]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The package carries the upstream repositories' licenses, and Android sources from repos.gen.
           submodules: true
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '26'
 
@@ -169,7 +169,7 @@ jobs:
         run: vp install --frozen-lockfile
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -261,7 +261,7 @@ jobs:
             fi
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rex-npm-tarballs
           path: hosts/node/tarballs
@@ -277,11 +277,11 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '26'
 
@@ -311,7 +311,7 @@ jobs:
           fi
 
       - name: Download staged tarballs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: rex-npm-tarballs
           path: tarballs

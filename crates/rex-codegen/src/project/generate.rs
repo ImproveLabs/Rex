@@ -5,11 +5,20 @@ use std::path::{Path, PathBuf};
 
 use super::read::read_declared;
 use super::{files, read, Project};
+use crate::native_files::Native;
 
-/// Where each language's files go: `generated/<language>`, or the directory `[package.metadata.rex]` names
-/// (`kotlin-dir`, `swift-dir`, `typescript-dir`, relative to the crate), for a build system that needs them inside
-/// its own source folders.
-/// The file a path of [`files()`] is written to.
+/// How cleanup searches a directory.
+#[derive(Clone, Copy)]
+enum Scan<'a> {
+    /// Every file below it.
+    Deep,
+    /// Its own files only, and with a template only those it names.
+    Flat(Option<&'a str>),
+}
+
+/// The file a path of [`files()`] is written to: in `generated/android/kotlin`, `generated/ios/swift` or
+/// `generated/typescript`, or in the directory `[package.metadata.rex]` names (`kotlin-dir`, `swift-dir`,
+/// `typescript-dir`, relative to the crate), for a build system that needs them inside its own source folders.
 fn target(project: &Project, path: &str) -> PathBuf {
     if let Some((language, file)) = path.split_once('/') {
         project.output_root(language).join(file)
@@ -36,6 +45,16 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
     for (path, text) in &files {
         let target = destination(&target(project, path));
         let old = std::fs::read_to_string(&target).ok();
+        // A directory that holds hand-written files too: a file that is not Rex's is theirs.
+        let language = path.split_once('/').map_or("", |(language, _)| language);
+        if old.is_some() && old.as_deref().and_then(generated_owner).is_none() && !project.owns(language) {
+            return Err(coded(
+                OUTPUT_COLLISION,
+                &target.display().to_string(),
+                format!("`{path}` would overwrite a file that Rex did not generate"),
+                "rename the file or choose a `kotlin-file` / `swift-file` template that does not name it",
+            ));
+        }
         if let Some(owner) = old.as_deref().and_then(generated_owner).filter(|owner| *owner != project.name) {
             return Err(coded(
                 OUTPUT_COLLISION,
@@ -70,18 +89,40 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
     // Only files Rex wrote are removed: an output directory may be a source folder with other files in it.
     // Include the configured roots to find outputs written before native files moved into generated/. TypeScript
     // files are written flat, so its directory, which may be the crate's own (`typescript-dir = "."`), is not
-    // searched below its top level.
-    let mut directories: Vec<_> = project
-        .output_dirs
-        .iter()
-        .map(|(language, directory)| (project.root.join(directory), language != "typescript"))
-        .collect();
-    directories.push((project.root.join("generated"), true));
+    // searched below its top level. Neither is a native directory that holds hand-written files (its files are
+    // marked by their names): Rex looks only in the directories it writes to, for files the template names.
+    let mut directories: Vec<(PathBuf, Scan)> = Vec::new();
+    for (language, directory) in &project.output_dirs {
+        let configured = project.root.join(directory);
+        if language == "typescript" {
+            directories.push((configured, Scan::Flat(None)));
+        } else if project.owns(language) {
+            directories.push((configured, Scan::Deep));
+        } else {
+            // Where the default template wrote before the files were marked by name.
+            directories.push((configured.join("generated"), Scan::Deep));
+            let native = Native::of(language).unwrap();
+            let template = project.template(native);
+            let written: BTreeSet<PathBuf> = targets
+                .keys()
+                .filter(|target| target.starts_with(destination(&configured)))
+                .filter_map(|target| target.parent().map(Path::to_path_buf))
+                .collect();
+            directories.extend(written.into_iter().map(|directory| (directory, Scan::Flat(Some(template)))));
+        }
+    }
+    directories.push((project.root.join("generated"), Scan::Deep));
     let mut visited = BTreeSet::new();
-    for (directory, recursive) in directories.into_iter().map(|(p, recursive)| (destination(&p), recursive)) {
-        for stale in existing(&directory, recursive) {
+    for (directory, scan) in directories.into_iter().map(|(p, scan)| (destination(&p), scan)) {
+        for stale in existing(&directory, matches!(scan, Scan::Deep)) {
             if targets.contains_key(&stale) || !visited.insert(stale.clone()) {
                 continue;
+            }
+            if let Scan::Flat(Some(template)) = scan {
+                let name = stale.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+                if !crate::native_files::matches(template, name) {
+                    continue;
+                }
             }
             let Ok(old) = std::fs::read_to_string(&stale) else { continue };
             if generated_owner(&old) != Some(project.name.as_str()) {
@@ -91,6 +132,14 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
             stale_files.push((relative(&stale), changed_declarations(project, &old, "")));
             if !check {
                 std::fs::remove_file(&stale).map_err(|e| e.to_string())?;
+                // The folders the removal emptied inside the searched directory, such as an old `generated/kotlin`.
+                if matches!(scan, Scan::Deep) {
+                    for parent in stale.ancestors().skip(1).take_while(|parent| *parent != directory) {
+                        if std::fs::remove_dir(parent).is_err() {
+                            break;
+                        }
+                    }
+                }
             }
         }
     }

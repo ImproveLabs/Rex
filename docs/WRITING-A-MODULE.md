@@ -136,10 +136,10 @@ pub trait Clipboard {
 }
 ```
 
-`rex-codegen generate --manifest-path <crate>/Cargo.toml` writes the crate's Kotlin into `generated/kotlin` (or the
+`rex-codegen generate --manifest-path <crate>/Cargo.toml` writes the crate's Kotlin into `generated/android/kotlin` (or the
 `kotlin-dir` of `[package.metadata.rex]`): the abstract `ClipboardSpec`, the records and enums in `Types.kt`, and a
 `fun interface` per closure signature in `Callbacks.kt`. Add that folder to the module package's sources
-(`android.sourceSets.main.java.srcDirs += '<crate>/generated/kotlin'`); the package is an Expo Modules 2.0 package
+(`android.sourceSets.main.java.srcDirs += '<crate>/generated/android/kotlin'`); the package is an Expo Modules 2.0 package
 (`expoModule { v2 true }`; the plugins resolve from Rex's `dev.improve.rex` artifacts, see
 [INTEGRATING.md](INTEGRATING.md)). The implementation extends the Spec:
 
@@ -848,9 +848,13 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
   declaration that changed without regenerating. Every file is byte-for-byte reproducible.
 - Rex follows Rust's module paths, including `#[path]`, and skips `#[cfg(test)]` modules.
 - `kotlin-dir`, `swift-dir`, `typescript-dir` and `kotlin-package` in `[package.metadata.rex]` of the crate's
-  `Cargo.toml` move the output where a build system needs it (REX.md 6.2). Kotlin and Swift files always live
-  under a `generated/` directory. Rex adds that subdirectory to a native output path that lacks it. TypeScript
-  files are named `<Module>.gen.ts` and `types.gen.ts`.
+  `Cargo.toml` move the output where a build system needs it (REX.md 6.2). The defaults follow Nitro Modules'
+  `<platform>/<language>` layout: `generated/android/kotlin/<package path>/`, `generated/ios/swift/`,
+  `generated/typescript/`. A configured native directory without a `generated` component gets a `generated/`
+  subdirectory, unless `kotlin-file` / `swift-file` mark the files by name (`"-{name}.kt"`, `"-{name}.swift"`): then
+  they are written into the directory itself, beside hand-written code, as `typescript-dir = "."` does with
+  `typescript-file = "-{name}.ts"`. TypeScript files are named `<Module>.gen.ts` and `types.gen.ts` unless
+  `typescript-file` says otherwise.
 - A type behind `#[cfg(...)]` is ignored until a module member or event reaches it, directly or through
   another type. If it does, make the type unconditional (`REX0105`).
 - **Types.** Records, enums and unions declared in Rust (`#[derive(rex::Record)]`, `rex::Enum`, `rex::Union`) are the
@@ -870,7 +874,7 @@ cargo run -p rex-codegen --bin rex-codegen -- explain <code>                    
 - **Types another crate owns.** A crate uses another Rex crate's types through a path dependency in its `Cargo.toml`;
   the generator reads the owner's declarations, and the user writes no Kotlin or Swift for them: the owner's
   `generated/` holds one class per type, however many crates use it. In Gradle, the using module's project depends on
-  the project that compiles the owner's `generated/kotlin`.
+  the project that compiles the owner's `generated/android/kotlin`.
 
 What `#[rex::module]` expands to, per module (REX.md 6.1):
 

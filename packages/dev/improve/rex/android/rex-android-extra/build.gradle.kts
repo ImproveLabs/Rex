@@ -21,9 +21,9 @@ android {
     named("main") {
       kotlin.directories += layout.projectDirectory.dir("../rex-test-extra/src/main/kotlin").asFile.path
       // rex-codegen's Specs for both (from rex-android-mocks), and the shared types (from rex-shared-types).
-      kotlin.directories += rustDir.dir("rex-android-mocks/generated/kotlin/rex/extra").asFile.path
-      kotlin.directories += rustDir.dir("rex-android-mocks/generated/kotlin/dev/improve/rex/extra").asFile.path
-      kotlin.directories += rustDir.dir("rex-shared-types/generated/kotlin").asFile.path
+      kotlin.directories += rustDir.dir("rex-android-mocks/generated/android/kotlin/rex/extra").asFile.path
+      kotlin.directories += rustDir.dir("rex-android-mocks/generated/android/kotlin/dev/improve/rex/extra").asFile.path
+      kotlin.directories += rustDir.dir("rex-shared-types/generated/android/kotlin").asFile.path
     }
   }
 }

@@ -1,7 +1,7 @@
 //! The spike module's Rust side. Everything it calls comes from its declaration (`rex.rs`), which
 //! `#[rex::module]` expands into the caller API. JNI is spoken by hand (a few JNIEnv functions).
 
-/// The module, declared in Rust: `#[rex::module]` expands its caller API here, and `generated/kotlin` holds its Kotlin
+/// The module, declared in Rust: `#[rex::module]` expands its caller API here, and `generated/android/kotlin` holds its Kotlin
 /// Spec and records.
 mod rex;
 

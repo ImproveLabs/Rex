@@ -1,5 +1,6 @@
 use super::walk::walk;
 use crate::coded;
+use crate::native_files::Native;
 use rex_decl::codes::PACKAGE;
 use rex_decl::Declarations;
 use std::collections::BTreeMap;
@@ -28,18 +29,66 @@ pub struct Project {
     pub output_dirs: BTreeMap<String, String>,
     /// The template of the TypeScript files' names (`typescript-file`, [`crate::typescript::file_names`]).
     pub typescript_file: String,
+    /// The template of the Kotlin files' names (`kotlin-file`, [`crate::native_files`]).
+    pub kotlin_file: String,
+    /// The template of the Swift files' names (`swift-file`).
+    pub swift_file: String,
 }
 
 impl Project {
+    /// The template of `native`'s files' names.
+    pub(super) fn template(&self, native: Native) -> &str {
+        match native {
+            Native::Kotlin => &self.kotlin_file,
+            Native::Swift => &self.swift_file,
+        }
+    }
+
+    /// Where `language`'s files go: `generated/android/kotlin`, `generated/ios/swift` and `generated/typescript`
+    /// (Nitro Modules' `<platform>/<language>` layout), or the directory `[package.metadata.rex]` names. A native
+    /// directory with no `generated` component gets a `generated/` subdirectory, unless its file template is not the
+    /// default: the files are marked by name then, and sit beside hand-written ones.
     pub(super) fn output_root(&self, language: &str) -> PathBuf {
         let Some(directory) = self.output_dirs.get(language) else {
-            return self.root.join("generated").join(language);
+            let place = match language {
+                "kotlin" => "android/kotlin",
+                "swift" => "ios/swift",
+                other => other,
+            };
+            return self.root.join("generated").join(place);
         };
         let directory = self.root.join(directory);
-        if language == "typescript" || directory.components().any(|part| part.as_os_str() == "generated") {
-            directory
+        match self.appended_generated(language) {
+            "" => directory,
+            subdirectory => directory.join(subdirectory),
+        }
+    }
+
+    /// Whether a configured native directory gets a `generated/` subdirectory.
+    fn appended_generated(&self, language: &str) -> &'static str {
+        let Some(native) = Native::of(language) else { return "" };
+        let configured = self.output_dirs.get(language).map(Path::new);
+        let has = configured.is_some_and(|d| d.components().any(|part| part.as_os_str() == "generated"));
+        if has || self.template(native) != native.default_template() {
+            ""
         } else {
-            directory.join("generated")
+            "generated"
+        }
+    }
+
+    /// Whether Rex owns the directory `language`'s files go in: its own `generated/` folder, so that it may delete
+    /// any file it wrote there. A native directory that holds hand-written files too (a file template that is not the
+    /// default, in a directory with no `generated` component) is not.
+    pub(super) fn owns(&self, language: &str) -> bool {
+        let Some(native) = Native::of(language) else {
+            return language != "typescript" || !self.output_dirs.contains_key(language);
+        };
+        match self.output_dirs.get(language) {
+            None => true,
+            Some(directory) => {
+                Path::new(directory).components().any(|part| part.as_os_str() == "generated")
+                    || self.template(native) == native.default_template()
+            }
         }
     }
 
@@ -59,11 +108,13 @@ impl Project {
 }
 
 /// The keys `[package.metadata.rex]` may hold, each a string.
-const METADATA_KEYS: &[&str] = &["kotlin-package", "kotlin-dir", "swift-dir", "typescript-dir", "typescript-file"];
+const METADATA_KEYS: &[&str] =
+    &["kotlin-package", "kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file"];
 
 /// The keys `[workspace.metadata.rex]` may hold: defaults for every crate of the workspace, which a crate's own
 /// `[package.metadata.rex]` overrides. Directories stay relative to each crate.
-const WORKSPACE_KEYS: &[&str] = &["kotlin-dir", "swift-dir", "typescript-dir", "typescript-file"];
+const WORKSPACE_KEYS: &[&str] =
+    &["kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file"];
 
 fn check_settings(settings: &serde_json::Value, keys: &[&str], place: &str) -> Result<(), String> {
     for (key, value) in settings.as_object().into_iter().flatten() {
@@ -201,6 +252,14 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
     let typescript_file = setting("typescript-file").unwrap_or(crate::typescript::file_names::DEFAULT);
     let typescript_file_place = if own["typescript-file"].is_string() { &place } else { &workspace_place };
     crate::typescript::file_names::check(typescript_file, typescript_file_place)?;
+    let native_file = |native: Native| -> Result<String, String> {
+        let template = setting(native.key()).unwrap_or(native.default_template());
+        let template_place = if own[native.key()].is_string() { &place } else { &workspace_place };
+        crate::native_files::check(native, template, template_place)?;
+        Ok(template.to_string())
+    };
+    let kotlin_file = native_file(Native::Kotlin)?;
+    let swift_file = native_file(Native::Swift)?;
     let root = manifest_path.parent().unwrap().to_path_buf();
     let lib = package["targets"]
         .as_array()
@@ -227,6 +286,8 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
             .filter_map(|l| setting(&format!("{l}-dir")).map(|d| (l.to_string(), d.to_string())))
             .collect(),
         typescript_file: typescript_file.to_string(),
+        kotlin_file,
+        swift_file,
     };
     match lib {
         Some(lib) => walk(Path::new(lib), true, &root, &mut project, None, "")?,

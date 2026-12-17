@@ -141,8 +141,14 @@ mod tests {
     /// The checked-in Kotlin views match these layouts (REX_REGENERATE=1 rewrites them).
     #[test]
     fn kotlin_views_are_current() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/dev/improve/rex/android/rex-test/src/main/kotlin/rex/test/buffers/generated/RexBufferViews.kt");
+        let gradle_project =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/dev/improve/rex/android/rex-test");
+        let path = rex_buffer::codegen::kotlin_path(
+            &gradle_project,
+            None,
+            rex_buffer::codegen::KOTLIN_FILE,
+            "rex.test.buffers",
+        );
         let regenerate = std::env::var("REX_REGENERATE").map(|v| !v.is_empty()).unwrap_or(false);
         rex_buffer::codegen::sync_file(&path, &kotlin_views(), !regenerate).unwrap();
     }

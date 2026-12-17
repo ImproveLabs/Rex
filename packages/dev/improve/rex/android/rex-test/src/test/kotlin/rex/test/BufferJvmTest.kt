@@ -13,7 +13,7 @@ import dev.improve.rex.RexHost
 class BufferJvmTest {
   @Test
   fun `the checked-in Kotlin views are what the Rust layouts generate`() {
-    val file = File(System.getProperty("rex.root"), "packages/dev/improve/rex/android/rex-test/src/main/kotlin/rex/test/buffers/generated/RexBufferViews.kt")
+    val file = File(System.getProperty("rex.root"), "packages/dev/improve/rex/android/rex-test/generated/android/kotlin/rex/test/buffers/RexBufferViews.kt")
     assertEquals(BufferKit.kotlinViews(), file.readText(), "regenerate: REX_REGENERATE=1 cargo test (rust/rex-android-testkit)")
   }
 

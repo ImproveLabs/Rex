@@ -141,8 +141,8 @@ mod tests {
     /// The checked-in Swift views match these layouts (REX_REGENERATE=1 rewrites them).
     #[test]
     fn swift_views_are_current() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../rex-apple/Sources/RexAppleFixture/generated/RexBufferViews.swift");
+        let target = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rex-apple/Sources/RexAppleFixture");
+        let path = rex_buffer::codegen::swift_path(&target, None, rex_buffer::codegen::SWIFT_FILE);
         let regenerate = std::env::var("REX_REGENERATE").map(|v| !v.is_empty()).unwrap_or(false);
         rex_buffer::codegen::sync_file(&path, &swift_views(), !regenerate).unwrap();
     }

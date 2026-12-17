@@ -79,7 +79,8 @@ fn dependency_web_wrappers(
     Ok(out)
 }
 
-/// The files of `generated/`, by their path inside it.
+/// The files of `generated/`, by their path: the language (`kotlin`, `swift`, `typescript`, `web`) and the file, which
+/// lands in the language's output directory (`generated/android/kotlin`, `generated/ios/swift`, ...).
 pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     let projects = types::projects_in_scope(project)?;
     let selected = types::select_types(project)?;
@@ -340,7 +341,11 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             ));
         }
     }
-    Ok(out)
+    // Every Kotlin and Swift file goes through the file templates (`kotlin-file`, `swift-file`).
+    Ok(out
+        .into_iter()
+        .map(|(path, text)| (crate::native_files::apply(&path, &project.kotlin_file, &project.swift_file), text))
+        .collect())
 }
 
 fn write_native_errors(

@@ -494,6 +494,58 @@ fn swift_view(out: &mut String, desc: &'static LayoutDesc) {
     let _ = writeln!(out, "}}");
 }
 
+// --- Where the views go ------------------------------------------------------------------------------
+
+/// The base name of the generated Kotlin and Swift views files, `{name}` of the file templates.
+pub const VIEWS_NAME: &str = "RexBufferViews";
+
+/// The Kotlin file template when none is set (`kotlin-file`, as for `rex-codegen`).
+pub const KOTLIN_FILE: &str = "{name}.kt";
+
+/// The Swift file template when none is set (`swift-file`, as for `rex-codegen`).
+pub const SWIFT_FILE: &str = "{name}.swift";
+
+/// Fails unless `template` has exactly one `{name}`, ends in `extension` and names a file rather than a path.
+pub fn check_template(template: &str, extension: &str) -> Result<(), String> {
+    if template.matches("{name}").count() != 1 {
+        Err(format!("`{template}` must hold `{{name}}` exactly once"))
+    } else if !template.ends_with(extension) {
+        Err(format!("`{template}` must end in `{extension}`"))
+    } else if template.contains(['/', '\\']) {
+        Err(format!("`{template}` names a file, not a path"))
+    } else {
+        Ok(())
+    }
+}
+
+/// The directory a language's files go in, the way `rex-codegen` places them: `<crate>/generated/<platform>/<language>`
+/// unless `configured` (`kotlin-dir` / `swift-dir`, relative to the crate) is set. A configured directory with no
+/// `generated` component gets a `generated/` subdirectory under the default template; under another the files are
+/// marked by name and go straight into it, beside hand-written ones.
+fn root(krate: &std::path::Path, configured: Option<&str>, platform_language: &str, template: &str, default: &str) -> std::path::PathBuf {
+    let Some(configured) = configured else { return krate.join("generated").join(platform_language) };
+    let directory = krate.join(configured);
+    let has_generated = std::path::Path::new(configured).components().any(|part| part.as_os_str() == "generated");
+    if has_generated || template != default { directory } else { directory.join("generated") }
+}
+
+/// Where the Kotlin views of `package` are written: `<crate>/generated/android/kotlin/<package path>/RexBufferViews.kt`
+/// by default, `kotlin_dir` and `template` being the crate's `kotlin-dir` and `kotlin-file`.
+pub fn kotlin_path(krate: &std::path::Path, kotlin_dir: Option<&str>, template: &str, package: &str) -> std::path::PathBuf {
+    let directory = root(krate, kotlin_dir, "android/kotlin", template, KOTLIN_FILE);
+    package
+        .split('.')
+        .filter(|part| !part.is_empty())
+        .fold(directory, |path, part| path.join(part))
+        .join(template.replace("{name}", VIEWS_NAME))
+}
+
+/// Where the Swift views are written: `<crate>/generated/ios/swift/RexBufferViews.swift` by default, `swift_dir` and
+/// `template` being the crate's `swift-dir` and `swift-file`.
+pub fn swift_path(krate: &std::path::Path, swift_dir: Option<&str>, template: &str) -> std::path::PathBuf {
+    root(krate, swift_dir, "ios/swift", template, SWIFT_FILE).join(template.replace("{name}", VIEWS_NAME))
+}
+
 /// Writes `text` to `path`, or with `check` fails when the file differs: what a build or test runs so
 /// that checked-in views cannot drift from their Rust layouts unnoticed.
 pub fn sync_file(path: &std::path::Path, text: &str, check: bool) -> Result<bool, String> {
@@ -861,5 +913,39 @@ mod tests {
         assert_eq!(swift_name("internal"), "`internal`");
         assert_eq!(swift_name("deinit"), "`deinit`");
         assert_eq!(kotlin_name("open"), "open");
+    }
+
+    #[test]
+    fn views_follow_the_default_layout_and_the_file_templates() {
+        use std::path::Path;
+        let krate = Path::new("/c");
+        assert_eq!(
+            kotlin_path(krate, None, KOTLIN_FILE, "rex.test.buffers"),
+            Path::new("/c/generated/android/kotlin/rex/test/buffers/RexBufferViews.kt")
+        );
+        assert_eq!(swift_path(krate, None, SWIFT_FILE), Path::new("/c/generated/ios/swift/RexBufferViews.swift"));
+        // A configured directory with no `generated` component keeps its `generated/` under the default template and
+        // is written into directly when the template marks the files.
+        assert_eq!(swift_path(krate, Some("../swift"), SWIFT_FILE), Path::new("/c/../swift/generated/RexBufferViews.swift"));
+        assert_eq!(
+            swift_path(krate, Some("../swift"), "-{name}.swift"),
+            Path::new("/c/../swift/-RexBufferViews.swift")
+        );
+        assert_eq!(
+            kotlin_path(krate, Some("../kotlin"), "-{name}.kt", "a.b"),
+            Path::new("/c/../kotlin/a/b/-RexBufferViews.kt")
+        );
+        assert_eq!(
+            kotlin_path(krate, Some("../android/generated"), KOTLIN_FILE, "a"),
+            Path::new("/c/../android/generated/a/RexBufferViews.kt")
+        );
+    }
+
+    #[test]
+    fn templates_are_checked() {
+        assert!(check_template("-{name}.kt", ".kt").is_ok());
+        for bad in ["{name}{name}.kt", "Views.kt", "{name}.swift", "kt/{name}.kt"] {
+            assert!(check_template(bad, ".kt").is_err(), "{bad}");
+        }
     }
 }

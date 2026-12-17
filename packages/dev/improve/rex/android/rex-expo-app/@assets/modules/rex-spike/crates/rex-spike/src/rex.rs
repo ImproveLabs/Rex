@@ -1,5 +1,5 @@
 //! The spike module, declared in Rust: rex-codegen generates its Kotlin Spec, `RexSpikeSpec`, and its records into
-//! `generated/kotlin` (`rex-codegen generate --manifest-path rust/Cargo.toml`), which the Android library compiles.
+//! `generated/android/kotlin` (`rex-codegen generate --manifest-path rust/Cargo.toml`), which the Android library compiles.
 
 /// A point in the plane.
 #[derive(Debug, Clone, PartialEq, rex::Record)]

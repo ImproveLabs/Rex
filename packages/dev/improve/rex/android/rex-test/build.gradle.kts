@@ -6,7 +6,7 @@ plugins {
 
 sourceSets {
   // The rex.test Specs, types and closure types rex-codegen generates from rex-android-mocks' declarations.
-  main { java.setSrcDirs(listOf("src/main/kotlin", layout.settingsDirectory.dir("crates/rex-android-mocks/generated/kotlin/rex/test"))) }
+  main { java.setSrcDirs(listOf("src/main/kotlin", "generated/android/kotlin", layout.settingsDirectory.dir("crates/rex-android-mocks/generated/android/kotlin/rex/test"))) }
   test { java.setSrcDirs(listOf("src/test/kotlin", "src/sharedTest/kotlin")) }
 }
 

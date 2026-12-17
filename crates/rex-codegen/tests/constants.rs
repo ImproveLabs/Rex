@@ -212,7 +212,8 @@ fn typescript_values_keep_safe_numbers_readonly_tuples_and_nullable_types() {
     ] {
         assert!(ts.contains(expected), "missing {expected}: {ts}");
     }
-    let kotlin = std::fs::read_to_string(dir.join("generated/kotlin/sample_crate/SampleCrateConstants.kt")).unwrap();
+    let kotlin =
+        std::fs::read_to_string(dir.join("generated/android/kotlin/sample_crate/SampleCrateConstants.kt")).unwrap();
     assert!(kotlin.contains("const val MANIFEST: UInt = 1u") && !kotlin.contains("PACK_MANIFEST"));
 
     std::fs::write(

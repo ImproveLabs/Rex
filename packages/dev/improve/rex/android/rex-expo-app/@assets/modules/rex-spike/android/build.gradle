@@ -19,7 +19,7 @@ android {
   }
   // The Spec, records and closure types rex-codegen generates from ../crates/rex-spike/src/rex.rs
   // (rex-codegen generate --manifest-path ../crates/rex-spike/Cargo.toml).
-  sourceSets.main.java.srcDirs += '../crates/rex-spike/generated/kotlin'
+  sourceSets.main.java.srcDirs += '../crates/rex-spike/generated/android/kotlin'
 }
 
 dependencies {

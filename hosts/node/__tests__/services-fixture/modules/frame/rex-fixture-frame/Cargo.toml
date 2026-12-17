@@ -7,4 +7,4 @@ publish = false
 [dependencies]
 rex = { path = "../../../../../../../crates/rex" }
 # Frame depends on the scene, so the scene cannot depend on frame: it reaches frame's greeting through a service.
-rex-fixture-scene = { path = "../../scene/crate" }
+rex-fixture-scene = { path = "../../scene/rex-fixture-scene" }

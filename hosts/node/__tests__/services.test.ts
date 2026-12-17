@@ -60,7 +60,7 @@ test("web: the wasm library installs frame's provider before the scene is called
 test("Apple backend: a program that owns its link crate runs start() on this Mac", () => {
   if (process.platform !== "darwin") return;
   writeLinkCrate(linkCrate(resolveModules(runner)), runner);
-  const run = spawnSync("cargo", ["run", "-q"], { cwd: join(runner, "crate"), encoding: "utf8" });
+  const run = spawnSync("cargo", ["run", "-q"], { cwd: join(runner, "rex-services-runner"), encoding: "utf8" });
   expect(run.status, run.stderr).toBe(0);
   expect(run.stdout.trim().split("\n")).toEqual([
     "start: true",

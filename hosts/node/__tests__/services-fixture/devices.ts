@@ -58,8 +58,8 @@ check("iOS simulator: the app's library builds", apple.split("/").pop() ?? "", "
 // The program that owns its link crate, cross-compiled for the device and run there.
 writeLinkCrate(linkCrate(resolveModules(runner)), runner);
 const triple = "aarch64-linux-android";
-run("cargo", ["build", "-q", "--target", triple], { cwd: join(runner, "crate"), env: androidEnv(ndk(), "arm64-v8a", 24) });
-const binary = join(runner, "crate", "target", triple, "debug", "rex-services-runner");
+run("cargo", ["build", "-q", "--target", triple], { cwd: join(runner, "rex-services-runner"), env: androidEnv(ndk(), "arm64-v8a", 24) });
+const binary = join(runner, "rex-services-runner", "target", triple, "debug", "rex-services-runner");
 const adb = (...args: string[]) => run("adb", [...(serial ? ["-s", serial] : []), ...args]);
 const remote = "/data/local/tmp/rex-services-runner";
 adb("push", binary, remote);

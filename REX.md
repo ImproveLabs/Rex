@@ -911,6 +911,9 @@ error[REX0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REX0111` | macro, generator | a Rust export must be safe and use named parameters and concrete types. Object methods and synchronous listener methods take immutable `&self` |
 | `REX0112` | macro, generator | a constant export must be public, unconditional and list one or more of TypeScript, Kotlin and Swift, with an optional valid TypeScript name |
 | `REX0113` | macro | a `#[rex::module]` trait or impl is outside the crate's `src/rex.rs` |
+| `REX0115` | macro, generator | a `#[rex::service]` trait's shape: public, not generic, `Send + Sync`, only `&self` methods that a `dyn` can call (section 17) |
+| `REX0116` | macro, generator | a `#[rex::provide]` impl's shape: a plain, non-generic impl of a service trait for a named type |
+| `REX0117` | macro, generator | a `#[rex::start]` function's shape: public, no parameters, no result, not generic, `async`, `unsafe` or `extern` |
 | `REX0201` | macro | a type with no Kotlin, Swift or JavaScript form |
 | `REX0202` | macro, generator | an unknown type: a path Rex does not know, or a name no Rex crate declares |
 | `REX0203` | macro | borrowing: a parameter is borrowed (`&str`, `&[T]`, `&T`), anything else owned |
@@ -1295,6 +1298,122 @@ RustCounter.nextValue(4, 3); // 7
 - `crates/rex-node-tests` builds the Hermes harness's fixture as an add-on and runs its scripts (`test.js`, `drift.js`,
   `gate.js`, `lifetimes.js`) unchanged under both runtimes, with lifecycle cases for exit, liveness, `AbortSignal`,
   uncaught listener errors and worker teardown: `bun crates/rex-node-tests/test.ts`.
+
+## 17. Services and start hooks
+
+A Rex module crate sometimes needs something from a crate that depends on it, which Cargo forbids. A **service** is a
+Rust trait one crate declares and another implements; the generated link crate (docs/AUTOLINKING.md), which sits
+above every module crate, installs the implementation before anything runs. A **start hook** is a Rust function the
+link crate calls once at start. Both are Rust to Rust: neither has a JavaScript, Kotlin or Swift surface. SERVICES.md
+has the design and the reasons.
+
+### Declaring, providing, using
+
+```rust
+// scene: declares the service, and calls it
+#[rex::service]
+pub trait Greeting: Send + Sync {
+    fn greet(&self, name: &str) -> String;
+}
+
+pub fn hello(name: &str) -> String {
+    rex::service::<dyn Greeting>().greet(name) // &'static dyn Greeting
+}
+```
+
+```rust
+// frame: depends on scene, and provides its service
+#[derive(Default)]
+pub struct FrameGreeting;
+
+#[rex::provide]
+impl scene::Greeting for FrameGreeting {
+    fn greet(&self, name: &str) -> String { format!("Hello, {name}") }
+}
+```
+
+- `#[rex::service]` goes on a trait anywhere in the crate, which must be reachable as `<crate>::<Trait>`: the link crate
+  names it from the crate root, so a trait in a submodule is re-exported there. It is public and not generic, has
+  `Send + Sync` among its supertraits and only methods, each taking `&self`, not `async`, and without generics or
+  `Self` or `impl Trait` in its signature (`REX0115`). Any Rust type may cross it: there is no codec or fingerprint.
+- `#[rex::provide]` goes on the impl of a service for a named type that implements `Default` (a compile error at the
+  impl otherwise). Rex constructs it once, before anything else runs, and keeps it for the process; `Default` only
+  builds the value, since on Apple it runs before `main`: no module calls, other services or I/O. The impl names the
+  trait as the crate imports it, `use scene::Greeting;` then `impl Greeting for …`, or by its path `scene::Greeting`;
+  a renamed or glob import is not followed. A crate may provide its own service. A provider must be reachable as
+  `<crate>::<Type>` too.
+- `rex::service::<dyn T>()` returns the provider, or panics with `ERR_REX_NO_SERVICE` naming the trait;
+  `rex::try_service::<dyn T>()` returns a `rex::Result`. In a checked app the call can only fail before
+  `rex_autolink::start()`, or in a test that installed no fake. A call is an atomic load and a virtual call.
+- `#[rex::service(optional)]` may have no provider; call it with `try_service`.
+- `#[rex::service(android)]`, `#[rex::provide(apple, web)]` and `#[rex::start(android)]` limit a declaration to the
+  platforms listed (`android`, `apple`, `web`, the backends of section 16), as `#[rex(android)]` does for a member. Rex
+  writes the `cfg`; a hand-written `cfg` or `cfg_attr` on one is `REX0105`.
+
+### The checks
+
+The generator lists each crate's services, providers and start hooks in `generated/rex.json` (section 6.7, as
+`services`, `providers` and `starts`). When it writes the link crate, `rex` reads them for every crate the link crate
+reaches: its modules and `link.crates`, and every crate in their dependency closure (normal dependencies, an optional
+one only when a default feature enables it). The rule: **each service a linked crate declares has exactly one linked
+provider on each platform the service covers.** The app's library is checked for Android and Apple, its wasm library
+for the web.
+
+| Code | Problem | Help |
+| --- | --- | --- |
+| `REX0504` | a service has no provider on a platform | an unlinked workspace crate that provides it, to add to `link.crates`, or `optional` |
+| `REX0505` | two providers of a service on one platform | both types and their files |
+| `REX0506` | a provider names a service no linked crate declares | the crate it expected |
+
+`rex generate --all`, `rex autolinking link`, `rex rust build` and the Gradle and CocoaPods builds stop on these, and
+`rex autolinking verify` reports them, and a committed link crate that differs from the one Rex would write. A test
+library (`--module`) and the Bun and Node add-on link only part of the app and mock the rest, so there they are
+warnings, and the call fails with `ERR_REX_NO_SERVICE` as a mocked module's does with `ERR_REX_NOT_MOCKED`. A provider
+that does not implement its trait is rustc's error in the provider crate.
+
+The owner crate of `link.owner` cannot declare, provide or start anything: the link crate cannot name the crate that
+depends on it (`verify` reports it). Move those into a crate the owner depends on.
+
+### Start hooks
+
+```rust
+#[rex::start]
+pub fn start() { subscribe_to_activities(); }
+
+#[rex::start(host)]
+pub fn start_with_host() { install_closures(); }
+```
+
+- A start hook is a public function with no parameters and no result, not generic, `async`, `unsafe` or `extern`
+  (`REX0117`), reachable as `<crate>::<function>`. A crate may have several.
+- `rex_autolink::start()` runs once per process: it installs every service, registers the JavaScript modules, then
+  runs the hooks, each crate's after those of the crates it depends on, otherwise by crate name, and a crate's in
+  declaration order. A hook may call any service.
+- `#[rex::start(host)]` is skipped where the process has no host for platform modules (`rex::has_host()`): on
+  Android, when no `RexHost` was started before the library loaded (`RexLink.start` starts it first); with `rex`'s
+  `mock` feature, in the Bun and Node add-on and in tests. On Apple and the web there is always one.
+- Hooks run once per process, and a subscription or closure a hook installs belongs to the host that was current then.
+  One host per process is the supported shape; a later host is not started again.
+- Calling `rex_autolink::start()` from the app's own code before Rex does runs the hooks then; Rex's later call
+  returns the first result (docs/AUTOLINKING.md).
+
+### Tests
+
+The link crate is not in a unit test, so nothing is installed. A test installs a fake, as it mocks a module:
+
+```rust
+struct FakeGreeting;
+impl Greeting for FakeGreeting {
+    fn greet(&self, _: &str) -> String { "hi".into() }
+}
+
+let _greeting = rex::mock::service::<dyn Greeting>(FakeGreeting);
+assert_eq!(scene::hello("Rex"), "hi");
+```
+
+The fake is used, before any provider, until the returned `rex::mock::Mocked` guard drops, which puts back what was
+there. Guards share module mocks' process-wide lock, so a test may hold both. Fakes exist with `rex`'s `mock` feature
+and wherever a desktop host runs the test (macOS, Linux, Windows); a device build has none and keeps the plain load.
 
 ## Appendix A. The Spec's binding contract
 

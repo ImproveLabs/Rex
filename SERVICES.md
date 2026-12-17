@@ -228,18 +228,29 @@ installed, and never look up a Rust API.
 
 No Rex work. The boilerplate and the `UninitializedPropertyAccessException` stay.
 
-### Option B: the Spec stores the closures (recommended)
+### Option B: the Spec stores the closures (built in Rex)
 
 ```rust
 #[rex(installed)]
 fn profiles(create: rex::Closure<(ProfileOptions,), bool>, release: rex::Closure<(i64,), ()>);
 ```
 
-- The Kotlin Spec gets a concrete `profiles` property holding the generated `fun interface`s, and the Swift Spec the
-  same. The implementing class writes neither a field nor a `bindProfiles`.
-- Reading it before Rust installed it throws `ERR_REX_NOT_INSTALLED` with the module and member. `profilesOrNull`
-  covers callers that tolerate absence, as several nullable fields in `FrameModule.kt` do.
-- Rust installs with one call that also keeps the closures alive, replacing the `detach()` calls.
+- The Kotlin Spec gets concrete `profiles` / `profilesOrNull` properties and a concrete `@RS @RexPin fun installProfiles(...)`;
+  the Swift Spec gets `var profiles { get throws }`, `var profilesOrNull`, and `func installProfiles(...)` synthesized
+  in the protocol extension by `@RexSpec` (backed by `_rexInstalled` from `@RexModule`). The implementing class writes
+  neither a field nor a `bindProfiles`.
+- Single-closure members expose the closure directly (`RexCallback_…` in Kotlin; `@Sendable (…) throws -> …` in Swift);
+  groups of 2–8 closures generate a top-level holder `<Module><Name>` (`class FrameProfiles` / `struct FrameProfiles: Sendable`)
+  in the Spec file.
+- Reading it before Rust installed it throws `ERR_REX_NOT_INSTALLED` with the module and member
+  (`RexNotInstalledException` / `RexNotInstalledError`). `<name>OrNull` covers callers that tolerate absence, as
+  several nullable fields in `FrameModule.kt` do.
+- Rust installs (and reinstalls) with one call `module.install_profiles(create, release)?` taking closures by value and
+  calling `.detach()` on `Ok(())`, replacing manual `detach()` calls. Reinstalling replaces the stored closures.
+- Implicitly Rust-only (`rs`): omitted from JavaScript/TypeScript. The Node host still verifies its vtable entry from
+  `rex.json`; web does not support it (`ERR_REX_UNSUPPORTED_PLATFORM`, omitted from `web/<Module>Spec.ts`).
+- The Kotlin compiler plugin required no code changes: concrete `@RS @RexPin` methods on `@RexSpec` already bind to
+  the vtable and primitive `fun interface` slot factories cleanly.
 - The precedent is events: "The Spec owns the event" (REX.md 5.3).
 
 **Rule: unchanged.** Rust still decides what to install and when. It removes the storage, not the install step, so a
@@ -420,7 +431,7 @@ Sizes are in files and lines because I have not prototyped the generator.
 | 1. Rust services (Rex), **built** | `#[rex::service]`, `#[rex::provide]`, `rex::service`, `rex::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
 | 2. Convert the cycles (VRCode) | `startup` first, then `frame/core`, `xr-app`, `terminal`, `connection` and `desktop`, `lib/*`, and `menu` last, since its `LINKS` has several providers. | Section 8.2 is empty. Deleting any provider makes `rex generate --all` fail and name it. | 22 slots, about 20 crates |
 | 3. Start hooks (Rex, then VRCode); **Rex part built** | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
-| 4. Installed closures (Rex, then VRCode), if Leon picks B | `#[rex(installed)]` in the generator, the Kotlin compiler plugin and the Swift macro. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged. | the largest Rex change; 33 Kotlin files |
+| 4. Installed closures (Rex, then VRCode); **Rex part built** | `#[rex(installed)]` in the generator, the Kotlin Spec/runtime and the Swift macro/runtime. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged (verified on JVM, ART, and Apple). | Rex: done (Kotlin compiler plugin needed no changes). VRCode: 33 Kotlin files |
 
 Phases 0 and 1 are independent. Phase 2 needs 1. Phase 3 is easier after 2, when order no longer matters. Phase 4 needs
 none of the others. In phase 2 a half-converted `jni_boot.rs` is fine, because `start()` already runs first there.
@@ -474,3 +485,32 @@ Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, chec
   emulator (the same program, cross-compiled); the Android and iOS simulator libraries build
   (`hosts/node/__tests__/services-fixture/devices.ts`). Not yet run inside an Android or iOS app.
 - **Phase 3 in VRCode** (converting `boot()`s and `jni_boot.rs`) is not started; VRCode is untouched.
+
+## 12. As built (phase 4, 2026-12-16)
+
+- **Declaration and diagnostics.** `#[rex(installed)]` on a `#[rex::module]` trait member takes 1 to 8 owned
+  `rex::Closure` or `rex::AsyncClosure` parameters, no receiver, no return type, and is implicitly Rust-only (`rs`).
+  Shape errors report `REX0118` (joining `REX0115`–`REX0117`).
+- **Single closure vs group.** A single-closure member exposes the generated `RexCallback_…` (Kotlin) or
+  `@Sendable (…) throws -> …` (Swift) property directly; a group of 2–8 closures generates a top-level holder
+  `<Module><Name>` (`class FrameProfiles` in Kotlin, `nonisolated public struct FrameProfiles: Sendable` in Swift) in
+  the Spec file so it cannot shadow records or collide across modules in one package.
+- **Rust API and lifetime.** Rust installs and reinstalls via `module.install_<name>(c1, c2, …)?`, taking closures by
+  value and calling `.detach()` internally on `Ok(())`. Reinstalling drops the replaced closures immediately on Apple
+  (outside the slot mutex) and once collected on Android. Mocks receive `&rex::Closure<…>` on `<Module>Mock::install_<name>`
+  and hold them with `hold()`.
+- **Kotlin compiler plugin.** Required no code changes: concrete `@RS @RexPin` methods on `@RexSpec` already bind to
+  the vtable and primitive `fun interface` slot factories. `RexNotInstalledException` (`ERR_REX_NOT_INSTALLED`) was
+  added to `android/api`.
+- **Swift macro and zero-allocation slots.** `@RexModule` injects `_rexInstalled: RexInstalledClosures` (backed by a
+  `Mutex`-guarded array of class boxes so reads avoid existential/function reabstraction allocations), and `@RexSpec`
+  synthesizes `<name>`, `<name>OrNull`, and `install<Name>` on the protocol extension (wrapping single closures in a
+  concrete struct inside `_rexSpec_<Spec>`).
+- **Backends.** Node omits installed closures from JavaScript while validating their vtable entries (`kind: "installed"`
+  maps to vtable function kind `"0"` in `hosts/node/src/manifest.ts`). Web does not support `#[rex(installed)]`
+  (`ERR_REX_UNSUPPORTED_PLATFORM`, omitted from `web/<Module>Spec.ts` and `.gen*.ts`).
+- **Measured call cost (unchanged vs stored closures).**
+  - Desktop JVM: `installed cached` 8.3 ns / 0.00 B/call, `installed getter` 9.0 ns / 0.00 B/call (vs stored `onPrimitive` 8.3 ns, `onInt` 8.6 ns, 0.00 B/call).
+  - Android ART emulator (`vrcode-shared`, API 36): `installed cached` 15.3 ns / 0.0 B/call, `installed getter` 15.8 ns / 0.0 B/call (vs stored `onInt`/`onPrimitive` 15.3 ns / 0.0 B/call).
+  - Apple release (`rex-apple-fixture`): `installed cached` 13.9 ns median / 0 allocs per 100k calls (vs `iterate` 14.3 ns); `installed per-call lookup` 59.1 ns / 0 allocs per 100k calls. Swift 5 language mode passes with zero warnings (`check-swift5.mjs`).
+- **Phase 4 in VRCode** (converting the 33 Kotlin files) is not started; VRCode is untouched.

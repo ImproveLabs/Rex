@@ -491,6 +491,68 @@ let result = rex::block_on(callbacks.map_async("hi", &later))?;
   `Float` and `Double` (or that returns nothing) is called that way already, with its values in 64-bit slots on the
   stack (`RexRustFunction.callSlots`), where any other closure encodes its arguments and result (3 allocations a call).
 
+### Installed closures (`#[rex(installed)]`)
+
+When Rust installs long-lived callbacks into a Kotlin or Swift module during startup, declare them with
+`#[rex(installed)]` instead of writing `lateinit var` fields and `bind*` methods by hand:
+
+```rust
+#[rex::module(kotlin = "dev.improve.frame.FrameModule", swift = "FrameModule")]
+pub trait Frame {
+    #[rex(installed)]
+    fn profiles(create: rex::Closure<(ProfileOptions,), bool>, release: rex::Closure<(i64,), ()>);
+
+    #[rex(installed)]
+    fn decider(run: rex::Closure<(i32,), i32>);
+}
+```
+
+- **The Spec owns the storage.** The implementing class writes no field and no `bind*` override.
+  - A single-closure member exposes the closure directly: `val decider: RexCallback_…` in Kotlin,
+    `var decider: @Sendable (Int32) throws -> Int32 { get throws }` in Swift.
+  - A group of 2–8 closures generates a holder in the Spec file: `class FrameProfiles(val create: …, val release: …)`
+    in Kotlin, `public struct FrameProfiles: Sendable` in Swift.
+- **Reading before install.** Reading `profiles` or `decider` before Rust installs it throws
+  `ERR_REX_NOT_INSTALLED` naming the module and member (`RexNotInstalledException` in Kotlin,
+  `RexNotInstalledError` in Swift). Use `profilesOrNull` / `deciderOrNull` when absence is expected.
+- **Installing from Rust.** Rust calls `install_<name>` with owned closures:
+
+  ```rust
+  frame.install_profiles(
+      rex::Closure::new(|opts: ProfileOptions| create_profile(opts)),
+      rex::Closure::new(|id: i64| release_profile(id)),
+  )?;
+  ```
+
+  `install_<name>` detaches each closure on `Ok(())` so you do not call `.detach()` by hand. Calling it again
+  replaces the stored closures (the previous closures are dropped immediately on Apple and reclaimed by GC on
+  Android).
+- **Use in Kotlin and Swift:**
+
+  ```kotlin
+  // Implementing class: no field, no override fun bindProfiles(...)
+  val ok = profiles.create(options)
+  profilesOrNull?.release(id)
+  val next = decider(42)
+  ```
+
+  ```swift
+  // Implementing class: no stored property, no func bindProfiles(...)
+  let ok = try profiles.create(options)
+  try profilesOrNull?.release(id)
+  let next = try decider(42)
+  ```
+
+- **Cost.** Installed closures use the exact same `fun interface` / slot-call path as stored closures: zero
+  allocations per call on both JVM/ART and Apple. For hot loops in Swift, bind `let f = try decider` once outside
+  the loop to avoid repeating the lock read per iteration.
+- **Mocks.** `<Module>Mock` provides `fn install_<name>(&self, c: &rex::Closure<…>, …) -> rex::Result<()>`. Store
+  `c.hold()` in the mock; `install_<name>` detaches the closures when the mock returns `Ok(())`.
+- **Node and Web.** `#[rex(installed)]` is implicitly Rust-only (`rs`) and omitted from JavaScript and TypeScript.
+  The Node host still verifies its vtable fingerprint from `generated/rex.json`. Web does not support installed
+  closures: calling `install_<name>` on web returns `ERR_REX_UNSUPPORTED_PLATFORM`, and `web/<Module>Spec.ts`
+  omits them.
+
 ## 8. Main-actor members (Apple)
 
 A member declared `#[rex(main_actor)]` is `@MainActor` in the Spec, and the class implements it on the main actor.

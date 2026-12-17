@@ -85,9 +85,14 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     let selected = types::select_types(project)?;
     let mut native_types: BTreeMap<_, _> =
         projects.iter().map(|(&root, project)| (root, native_types(project))).collect();
+    // A dependency writes only the types its own modules reach, so one reached only by this crate's modules would
+    // have no Kotlin or Swift anywhere: this crate writes it, in the package the dependency places it in.
+    let adopted = adopted_types(project, &selected.dependencies, &native_types);
     let (android, apple) = native_types.get_mut(project.root.as_path()).unwrap();
     android.retain(|name| !selected.omitted.contains(name));
     apple.retain(|name| !selected.omitted.contains(name));
+    android.extend(adopted.android.keys().cloned());
+    apple.extend(adopted.apple.iter().cloned());
     let layouts = projects
         .values()
         .map(|owner| kotlin_type_placements(owner).map(|packages| (owner.root.as_path(), packages)))
@@ -99,6 +104,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     own.types.retain(|ty| !selected.omitted.contains(ty.name()));
     let kotlin_package = project.kotlin_package.clone().unwrap_or_default();
     let mut types = RustTypes::from_declarations(&own, &dependencies);
+    types.adopt(adopted.android.keys().chain(&adopted.apple));
     let unplaced = BTreeMap::new();
     let mut type_sources: BTreeMap<_, _> = project
         .declarations
@@ -147,6 +153,9 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     // Each type and callback goes to the package of the modules that use it; one that modules of several packages use
     // goes to `kotlin-package`, as does one no module uses.
     let mut placed = layouts[project.root.as_path()].clone();
+    for (name, owner) in &adopted.android {
+        placed.insert(name.clone(), layouts[owner][name].clone());
+    }
     types.place(placed.clone());
     for (name, packages) in callbacks.uses() {
         let package = if packages.len() == 1 {
@@ -246,7 +255,10 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             );
         }
         if !apple.is_empty() {
-            out.insert(format!("swift/{}.swift", spec::swift_types_file(&project.name)), own_header(types.swift(apple)?));
+            out.insert(
+                format!("swift/{}.swift", spec::swift_types_file(&project.name)),
+                own_header(types.swift(apple)?),
+            );
         }
     }
     write_native_errors(project, &krate, &types, &header, &mut out)?;
@@ -333,6 +345,13 @@ fn native_types(project: &Project) -> (BTreeSet<String>, BTreeSet<String>) {
 }
 
 fn reach_member(declarations: &Declarations, member: &rex_decl::Member, used: &mut BTreeSet<String>) {
+    for name in member_names(declarations, member) {
+        reached(declarations, &name, used);
+    }
+}
+
+/// The type names a member's parameters, result and error mention.
+fn member_names(declarations: &Declarations, member: &rex_decl::Member) -> Vec<String> {
     let mut named = Vec::new();
     member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
     names(&member.returns, &mut named);
@@ -342,9 +361,69 @@ fn reach_member(declarations: &Declarations, member: &rex_decl::Member, used: &m
             super::rust_exports::error_names(error, &mut named);
         }
     }
-    for name in named {
-        reached(declarations, &name, used);
+    named
+}
+
+/// The types of the crates this one uses that its modules reach and those crates' own modules don't.
+#[derive(Default)]
+struct Adopted<'a> {
+    /// Each Kotlin type, with the dependency that declares it.
+    android: BTreeMap<String, &'a std::path::Path>,
+    apple: BTreeSet<String>,
+}
+
+fn adopted_types<'a>(
+    project: &Project,
+    dependencies: &[(&'a std::path::Path, Declarations)],
+    native_types: &BTreeMap<&std::path::Path, (BTreeSet<String>, BTreeSet<String>)>,
+) -> Adopted<'a> {
+    let own = &project.declarations;
+    let mut adopted = Adopted::default();
+    for android in [true, false] {
+        let mut pending = Vec::new();
+        for module in &own.modules {
+            let declared = if android { module.kotlin.is_some() } else { module.swift.is_some() };
+            if !declared {
+                continue;
+            }
+            for member in module.members.iter().filter(|m| if android { m.on_android() } else { m.on_apple() }) {
+                pending.extend(member_names(own, member));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        while let Some(name) = pending.pop() {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let (declarations, owner) = match own.find(&name) {
+                Some(_) => (own, None),
+                None => match dependencies.iter().find(|(_, d)| d.find(&name).is_some()) {
+                    Some((root, d)) => (d, Some(*root)),
+                    None => continue,
+                },
+            };
+            let Some(ty) = declarations.find(&name) else { continue };
+            if let Some(root) = owner {
+                let (theirs_android, theirs_apple) = &native_types[root];
+                let theirs = if android { theirs_android } else { theirs_apple };
+                if !theirs.contains(&name) {
+                    if android {
+                        adopted.android.insert(name.clone(), root);
+                    } else {
+                        adopted.apple.insert(name.clone());
+                    }
+                }
+            }
+            match ty {
+                RustType::Record { fields, .. } => fields.iter().for_each(|(_, s)| s.names(&mut pending)),
+                RustType::Union { cases, .. } => {
+                    cases.iter().flat_map(|c| &c.values).for_each(|(_, s)| s.names(&mut pending))
+                }
+                RustType::Enum { .. } => {}
+            }
+        }
     }
+    adopted
 }
 
 /// The declared types inside `name`, itself included, of this crate's declarations.

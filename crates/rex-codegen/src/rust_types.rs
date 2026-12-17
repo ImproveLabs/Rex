@@ -54,6 +54,15 @@ impl RustTypes {
         RustTypes { elsewhere, types, docs, placed: BTreeMap::new() }
     }
 
+    /// Makes this crate write the named types of the crates it uses: those no module of the declaring crate reaches.
+    pub(crate) fn adopt<'a>(&mut self, names: impl IntoIterator<Item = &'a String>) {
+        for name in names {
+            if let Some(index) = self.types.iter().position(|t| t.name() == name) {
+                self.elsewhere[index] = None;
+            }
+        }
+    }
+
     /// Puts each named type in a Kotlin package: [`RustTypes::kotlin`] of a package writes only the types placed there
     /// (and those placed nowhere), and imports the others.
     pub fn place(&mut self, placed: BTreeMap<String, String>) {
@@ -238,7 +247,9 @@ impl RustTypes {
                         return Err(format!("{name} has no fields: a Kotlin record needs one"));
                     }
                     record = true;
-                    let fields = self.kotlin_fields(fields, name).map_err(|e| format!("{name}.{e}"))?;
+                    let fields = self
+                        .kotlin_fields(fields, name, &|name| Ok(name.to_string()))
+                        .map_err(|e| format!("{name}.{e}"))?;
                     body.push_str(&kdoc(self.doc(name), ""));
                     writeln!(body, "@Record\ndata class {name}(\n{fields})").unwrap();
                 }
@@ -263,6 +274,7 @@ impl RustTypes {
                     body.push_str(&kdoc(self.doc(name), ""));
                     body.push_str(if ambiguity.is_some() { "@RexUnion\n" } else { "@Union\n" });
                     writeln!(body, "sealed interface {name} {{").unwrap();
+                    let qualified = self.qualifier(cases, package, default);
                     for case in cases {
                         let variant = &case.name;
                         let case_doc = self.doc(&format!("{name}::{variant}"));
@@ -280,7 +292,9 @@ impl RustTypes {
                             [(field, shape)] => {
                                 let value =
                                     if case.style == CaseStyle::Tuple { "value".into() } else { lower_camel(field) };
-                                let ty = self.kotlin_type(shape).map_err(|e| format!("{name}::{variant}: {e}"))?;
+                                let ty = self
+                                    .kotlin_type_with(shape, &qualified)
+                                    .map_err(|e| format!("{name}::{variant}: {e}"))?;
                                 let value_doc = self
                                     .doc(&format!("{name}::{variant}.{field}"))
                                     .map(|doc| format!("@property {value} {doc}"));
@@ -299,7 +313,7 @@ impl RustTypes {
                             values => {
                                 record = true;
                                 let fields = self
-                                    .kotlin_fields(values, &format!("{name}::{variant}"))
+                                    .kotlin_fields(values, &format!("{name}::{variant}"), &qualified)
                                     .map_err(|e| format!("{name}::{variant}.{e}"))?
                                     .lines()
                                     .map(|line| format!("  {line}\n"))
@@ -358,7 +372,12 @@ impl RustTypes {
     }
 
     /// A record's fields as Kotlin constructor properties, one per line.
-    fn kotlin_fields(&self, fields: &[(String, Shape)], owner: &str) -> Result<String, String> {
+    fn kotlin_fields(
+        &self,
+        fields: &[(String, Shape)],
+        owner: &str,
+        named: &dyn Fn(&str) -> Result<String, String>,
+    ) -> Result<String, String> {
         let mut out = String::new();
         for (field, shape) in fields {
             let doc = self.doc(&format!("{owner}.{field}"));
@@ -368,13 +387,48 @@ impl RustTypes {
                 (Some(doc), Some(range)) => Some(format!("{doc}\n\n{range}")),
             };
             out.push_str(&kdoc(doc.as_deref(), "  "));
-            let ty = self.kotlin_type(shape).map_err(|e| format!("{field}: {e}"))?;
+            let ty = self.kotlin_type_with(shape, named).map_err(|e| format!("{field}: {e}"))?;
             writeln!(out, "  val {}: {ty},", kotlin_identifier(&lower_camel(field))).unwrap();
         }
         Ok(out)
     }
 
     pub(crate) fn kotlin_type(&self, shape: &Shape) -> Result<String, String> {
+        self.kotlin_type_with(shape, &|name| Ok(name.to_string()))
+    }
+
+    /// The Kotlin name of a case's field type in a union that has a case of the same name: inside the sealed
+    /// type the bare name is the case, so the type is written with its package.
+    fn qualifier<'a>(
+        &'a self,
+        cases: &'a [UnionCase],
+        package: &'a str,
+        default: &'a str,
+    ) -> impl Fn(&str) -> Result<String, String> + 'a {
+        move |name| {
+            if !cases.iter().any(|case| case.name == name) {
+                return Ok(name.to_string());
+            }
+            let index = self.types.iter().position(|t| t.name() == name).expect("checked when parsed");
+            let owner = self.elsewhere[index]
+                .as_deref()
+                .unwrap_or_else(|| self.placed.get(name).map_or(default, String::as_str));
+            let owner = if owner.is_empty() { package } else { owner };
+            if owner.is_empty() {
+                return Err(format!(
+                    "{name} is a case of this union and the type of a field, which Kotlin can only tell apart with a \
+                     package: set `kotlin-package`, or rename the case"
+                ));
+            }
+            Ok(format!("{owner}.{name}"))
+        }
+    }
+
+    fn kotlin_type_with(
+        &self,
+        shape: &Shape,
+        named: &dyn Fn(&str) -> Result<String, String>,
+    ) -> Result<String, String> {
         Ok(match shape {
             Shape::Scalar(rust) => match *rust {
                 "bool" => "Boolean",
@@ -405,10 +459,10 @@ impl RustTypes {
             Shape::Optional(inner) if matches!(**inner, Shape::Optional(_)) => {
                 return Err("an optional of an optional has no Kotlin form".into())
             }
-            Shape::Optional(inner) => format!("{}?", self.kotlin_type(inner)?),
-            Shape::Array(inner) => format!("List<{}>", self.kotlin_type(inner)?),
-            Shape::Dictionary(inner) => format!("Map<String, {}>", self.kotlin_type(inner)?),
-            Shape::Named(name) => name.clone(),
+            Shape::Optional(inner) => format!("{}?", self.kotlin_type_with(inner, named)?),
+            Shape::Array(inner) => format!("List<{}>", self.kotlin_type_with(inner, named)?),
+            Shape::Dictionary(inner) => format!("Map<String, {}>", self.kotlin_type_with(inner, named)?),
+            Shape::Named(name) => named(name)?,
         })
     }
 

@@ -890,7 +890,10 @@ fn typescript_file_names_follow_the_template_the_workspace_or_crate_sets() {
 
 /// The crate's generated Swift types file, `swift/<Crate>Types.swift` (REX.md 6.6).
 fn swift_types<'a>(files: impl IntoIterator<Item = (&'a String, &'a String)>) -> Option<&'a String> {
-    files.into_iter().find(|(path, _)| path.starts_with("swift/") && path.ends_with("Types.swift")).map(|(_, text)| text)
+    files
+        .into_iter()
+        .find(|(path, _)| path.starts_with("swift/") && path.ends_with("Types.swift"))
+        .map(|(_, text)| text)
 }
 
 #[test]
@@ -1028,5 +1031,85 @@ pub trait Frame {
     assert_eq!(profiles["rs"], true);
     assert_eq!(profiles["platforms"], serde_json::json!(["android", "apple"]));
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_type_only_a_dependent_crate_reaches_is_written_for_both_platforms() {
+    let dir = scratch("dependent-reach");
+    write(
+        &dir.join("hinge/Cargo.toml"),
+        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\nkotlin-package = \"h\"\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("hinge/src/lib.rs"),
+        "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle_degrees: f64,\n}\n\n\
+         #[derive(rex::Record)]\npub struct Bolt {\n    pub hinge: Hinge,\n}\n\n\
+         #[derive(rex::Record)]\npub struct Rivet {\n    pub length: f64,\n}\n\n\
+         #[rex::module(kotlin = \"h.HingeModule\", swift = \"Hinges\")]\npub trait Hinges {\n    fn rivet(&self, rivet: Rivet) -> bool;\n}\n",
+    );
+    write(
+        &dir.join("door/Cargo.toml"),
+        "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nhinge = { path = \"../hinge\" }\n\n[workspace]\n",
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn swing(&self, bolt: Bolt) -> bool;\n}\n",
+    );
+    let files = project::files(&project::read(&dir.join("door/Cargo.toml")).unwrap()).unwrap();
+    let kotlin = &files["kotlin/h/Types.kt"];
+    assert!(kotlin.contains("class Bolt"), "{kotlin}");
+    assert!(kotlin.contains("class Hinge"), "{kotlin}");
+    assert!(!kotlin.contains("class Rivet"), "{kotlin}");
+    let swift = files.iter().find(|(path, _)| path.starts_with("swift/") && path.ends_with("Types.swift")).unwrap().1;
+    assert!(swift.contains("struct Bolt") && swift.contains("struct Hinge"), "{swift}");
+    // The declaring crate writes the types its own modules reach, and only those.
+    let owner = project::files(&project::read(&dir.join("hinge/Cargo.toml")).unwrap()).unwrap();
+    let owned = &owner["kotlin/h/Types.kt"];
+    assert!(owned.contains("class Rivet") && !owned.contains("class Bolt"), "{owned}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_union_case_named_like_its_field_s_type_writes_the_type_with_its_package() {
+    let dir = scratch("case-named-like-type");
+    let manifest = door(
+        &dir,
+        "kotlin-package = \"a\"",
+        "#[derive(rex::Record)]\npub struct Shortcut {\n    pub key: String,\n}\n\n\
+         #[derive(rex::Union)]\npub enum Ask {\n    Shortcut(Shortcut),\n    Chord { shortcut: Option<Shortcut>, held: i32 },\n    Other(i32),\n}\n\n\
+         #[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn ask(&self, ask: Ask) -> bool;\n}\n",
+    );
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let kotlin = &files["kotlin/a/Types.kt"];
+    assert!(kotlin.contains("value class Shortcut(val value: a.Shortcut) : Ask"), "{kotlin}");
+    assert!(kotlin.contains("val shortcut: a.Shortcut?,"), "{kotlin}");
+    // The record itself and a field of another name stay as they were.
+    assert!(kotlin.contains("data class Shortcut(\n  val key: String,"), "{kotlin}");
+    assert!(kotlin.contains("value class Other(val value: Int) : Ask"), "{kotlin}");
+    let swift = files.iter().find(|(path, _)| path.ends_with("Types.swift")).unwrap().1;
+    assert!(swift.contains("case shortcut(Shortcut)"), "{swift}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_case_wrapping_a_record_is_told_apart_by_that_record_s_required_fields() {
+    // The Kotlin compiler plugin reads such a case the same way (`wrappedRecords` in its `unionShapeErrors.kt`), so
+    // the `@Union` this writes is one it accepts.
+    let dir = scratch("wrapped-record-cases");
+    let manifest = door(
+        &dir,
+        "kotlin-package = \"a\"",
+        "#[derive(rex::Record)]\npub struct Sized {\n    pub width: f64,\n}\n\n\
+         #[derive(rex::Record)]\npub struct Sized2D {\n    pub width: f64,\n    pub height: f64,\n}\n\n\
+         #[derive(rex::Record)]\npub struct Labeled {\n    pub label: String,\n}\n\n\
+         #[derive(rex::Union)]\npub enum Apart {\n    Fit(Sized),\n    Named(Labeled),\n}\n\n\
+         #[derive(rex::Union)]\npub enum Shadowed {\n    Fit(Sized),\n    Fit2D(Sized2D),\n}\n\n\
+         #[rex::module(kotlin = \"a.DoorModule\", swift = \"Door\")]\npub trait Door {\n    fn apart(&self, a: Apart) -> bool;\n    #[rex(android, rs)]\n    fn shadowed(&self, s: Shadowed) -> bool;\n}\n",
+    );
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    let kotlin = &files["kotlin/a/Types.kt"];
+    assert!(kotlin.contains("@Union\nsealed interface Apart"), "{kotlin}");
+    assert!(kotlin.contains("@RexUnion\nsealed interface Shadowed"), "{kotlin}");
     let _ = std::fs::remove_dir_all(&dir);
 }

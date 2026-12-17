@@ -12,10 +12,15 @@ Rex publishes `@improvelabs/rex` and its five platform packages (`@improvelabs/r
    git push origin main:production
    ```
 
-The [Release workflow](.github/workflows/release.yml) builds native artifacts, stages packages, runs verification,
+The [Release workflow](../.github/workflows/release.yml) builds native artifacts, stages packages, runs verification,
 publishes any package that is not already on npm at that version, then creates and pushes the git tag `v<version>` at
 the same commit (if the tag does not exist yet). A push that does not change the version publishes nothing and
 succeeds.
+
+The workflow is generated: edit its TypeScript source,
+[`release.wac.ts`](../packages/dev/improve/rex/configs/github/workflows/release.wac.ts) and its job modules, and
+`vp install` (or `vpx wac-fest generate`) writes `.github/workflows/release.yml`. Commit both. The steps it shares
+with other ImproveLabs repositories come from [wac-fest](https://github.com/ImproveLabs/wac-fest).
 
 To exercise the build and verification without publishing, run **Release** from the Actions tab with
 **workflow_dispatch** (always a dry run).

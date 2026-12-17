@@ -17,20 +17,23 @@
       "eslint-plugin-flatcap": "0.7.2",
       "proper-lockfile": "4.1.2",
       "typescript": "6.0.3",
-      "vite-plus": "1.5.0"
+      "vite-plus": "1.5.0",
+      "wac-fest": "0.1.0"
     }
   },
   "type": "module",
   "scripts": {
-    "postinstall": "bun ./packages/dev/improve/rex/configs/patching/generator/_patch-repos.ts"
+    "postinstall": "bun ./packages/dev/improve/rex/configs/patching/generator/_patch-repos.ts && bun --bun wac-fest generate --warn-only"
   },
   "devDependencies": {
+    "@-/dev.improve.rex.configs.github.workflows": "workspace:*",
     "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
     "@types/bun": "catalog:",
     "codemod": "catalog:",
     "eslint-plugin-flatcap": "catalog:",
     "typescript": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wac-fest": "catalog:"
   },
   "engines": {
     "bun": ">=1.4.5"

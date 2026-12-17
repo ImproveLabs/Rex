@@ -1,0 +1,114 @@
+import { ACTIONS, downloadArtifactStep, setupNodeStep, sh, uploadArtifactStep } from "wac-fest";
+import { workspaceSteps } from "#workspace-steps";
+
+/**
+ * Builds `@improvelabs/rex` and its platform packages from the build jobs' artifacts, verifies them, and packs them
+ * into the artifact `rex-npm-tarballs`, which the publish job publishes.
+ */
+export const stageJob = {
+  name: "Stage and verify @improvelabs/rex",
+  needs: ["build-codegen", "build-apple", "build-android"],
+  "runs-on": "ubuntu-24.04",
+  steps: [
+    // The package carries the upstream repositories' licenses, and Android sources from repos.gen.
+    ...workspaceSteps([setupNodeStep("26"), { name: "Set up Bun", uses: ACTIONS.setupBun }]),
+    downloadArtifactStep("artifacts"),
+    {
+      name: "Stage codegen binaries",
+      run: sh`
+        mkdir -p codegen
+        for dir in artifacts/codegen-*; do
+          id="\${dir#artifacts/codegen-}"
+          mkdir -p "codegen/$id"
+          cp -a "$dir"/. "codegen/$id/"
+        done
+      `,
+    },
+    {
+      name: "Build and stage packages",
+      "working-directory": "hosts/node",
+      run: sh`
+        bun install --frozen-lockfile
+        ARGS=(--maven "$GITHUB_WORKSPACE/artifacts/android-maven" --macros "$GITHUB_WORKSPACE/artifacts/rex-macros/RexMacros" --codegen-dir "$GITHUB_WORKSPACE/codegen")
+        ./node_modules/.bin/tsc -p tsconfig.build.json
+        bun scripts/package.ts "\${ARGS[@]}"
+      `,
+    },
+    {
+      name: "Verify staged packages",
+      "working-directory": "hosts/node",
+      run: sh`
+        node dist/bin/rex.js --help
+        export REX_CODEGEN="$PWD/dist/platforms/linux-x64/bin/rex-codegen"
+        node dist/bin/rex.js autolinking verify --project __tests__/autolinking/app
+        bun test __tests__/autolinking.test.ts
+        test -x dist/apple/bin/RexMacros
+        test -f dist/apple/Package.swift
+        test -f dist/apple/RexNodeAPI/Runtime.swift
+        test -f dist/apple/RexCNodeAPI/module.modulemap
+        test -f dist/android/cpp/CMakeLists.txt
+        test -d dist/android/maven/dev/improve/rex/expo-modules-v2-react
+        npm pack ./dist --dry-run
+        for dir in dist/platforms/*; do
+          test -f "$dir/package.json"
+          ls "$dir/bin/"
+        done
+      `,
+    },
+    {
+      name: "Pack tarballs for artifact upload",
+      "working-directory": "hosts/node",
+      run: sh`
+        set -euo pipefail
+        mkdir -p tarballs
+        for dir in dist/platforms/*; do
+          npm pack "$dir" --pack-destination tarballs
+        done
+        npm pack ./dist --pack-destination tarballs
+
+        tar_entry_mode() {
+          tar -tvzf "$1" | awk -v want="$2" '$NF == want && !found { print $1; found = 1 }'
+        }
+
+        require_present() {
+          local tgz="$1" path="$2"
+          local perms
+          perms="$(tar_entry_mode "$tgz" "$path")"
+          if [ -z "$perms" ]; then
+            echo "::error::$tgz: missing $path"
+            exit 1
+          fi
+        }
+
+        require_exec() {
+          local tgz="$1" path="$2"
+          local perms
+          perms="$(tar_entry_mode "$tgz" "$path")"
+          if [ -z "$perms" ]; then
+            echo "::error::$tgz: missing $path"
+            exit 1
+          fi
+          case "$perms" in
+            -rwx*) ;;
+            *)
+              echo "::error::$tgz: $path not executable (mode $perms)"
+              exit 1
+              ;;
+          esac
+        }
+
+        for tgz in ./tarballs/*.tgz; do
+          pkg_name="$(tar -xOzf "$tgz" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).name")"
+          if [ "$pkg_name" = "@improvelabs/rex" ]; then
+            require_exec "$tgz" package/apple/bin/RexMacros
+          elif [ "$pkg_name" = "@improvelabs/rex-win32-x64" ]; then
+            require_present "$tgz" package/bin/rex-codegen.exe
+          else
+            require_exec "$tgz" package/bin/rex-codegen
+          fi
+        done
+      `,
+    },
+    uploadArtifactStep("rex-npm-tarballs", "hosts/node/tarballs"),
+  ],
+};

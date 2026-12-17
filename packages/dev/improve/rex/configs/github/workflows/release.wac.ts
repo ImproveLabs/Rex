@@ -1,0 +1,24 @@
+import { defineWorkflow } from "wac-fest";
+import { buildAndroidJob } from "#build-android-job";
+import { buildAppleJob } from "#build-apple-job";
+import { buildCodegenJob } from "#build-codegen-job";
+import { publishJob } from "#publish-job";
+import { stageJob } from "#stage-job";
+
+/**
+ * Builds, stages and publishes `@improvelabs/rex` and its platform packages. Bump `hosts/node/package.json` on
+ * `main`, then `git push origin main:production`. `gh workflow run release.yml --ref main` is a dry run: everything
+ * but the publish job.
+ */
+export const releaseWorkflow = defineWorkflow("release", {
+  name: "Release",
+  on: { push: { branches: ["production"] }, workflow_dispatch: {} },
+  concurrency: { group: "release-${{ github.ref }}", "cancel-in-progress": false },
+  jobs: {
+    "build-codegen": buildCodegenJob,
+    "build-apple": buildAppleJob,
+    "build-android": buildAndroidJob,
+    stage: stageJob,
+    publish: publishJob,
+  },
+});

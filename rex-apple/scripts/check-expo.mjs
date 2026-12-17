@@ -100,17 +100,7 @@ final class InlineExecutor: SerialExecutor {
   func checkIsolated() {}
 }
 `;
-  // Functions are kept, so the check can call them as JavaScript would.
-  patch(
-    '  public var boundFunctions: [String] = []\n',
-    `  public var boundFunctions: [String] = []
-  public var functions: [String: JavaScriptRuntime.HostFunctionClosure] = [:]
-`
-  );
-  patch(
-    '  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {\n    storage.boundFunctions.append(name)\n',
-    '  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {\n    storage.boundFunctions.append(name)\n    storage.functions[name] = function\n'
-  );
+  // The stand-in keeps the synchronous host functions (`hostFunctions`), so the check calls them as JavaScript would.
   // The listener hooks (`Module.swift:52-56`, `AnyModule.swift:56`).
   patch(
     '  func definition() -> ModuleDefinition\n',
@@ -124,7 +114,7 @@ final class InlineExecutor: SerialExecutor {
     '    _eventDispatcher.emitter = self\n  }\n',
     '    _eventDispatcher.emitter = self\n  }\n\n  open func didStartListening(event: String) {}\n  open func didStopListening(event: String) {}\n'
   );
-  // Rex's patch of expo-modules-core (`patches/expo-modules-core+59.0.0.patch`), in the stand-in's terms: a module
+  // Rex's patch of expo-modules-core (`patches/expo-modules-core+59.0.3.patch`), in the stand-in's terms: a module
   // created before any app context and attached to each one, the registry asking a shared-instance type for its
   // instance, and the event dispatcher's forward and listening gate.
   patch(
@@ -144,8 +134,8 @@ final class InlineExecutor: SerialExecutor {
 `
   );
   patch(
-    "  _ = type._viewTypes\n  return type.init(appContext: appContext)\n",
-    `  _ = type._viewTypes
+    "  _ = type._isAvailableInWorklets\n  return type.init(appContext: appContext)\n",
+    `  _ = type._isAvailableInWorklets
   if let shared = type as? any _SharedInstanceModule.Type {
     return shared._sharedInstance(attachingTo: appContext) as! M
   }

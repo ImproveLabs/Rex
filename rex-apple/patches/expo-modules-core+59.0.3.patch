@@ -1,6 +1,5 @@
-diff -ru a/ios/ExpoModulesCore/Core/AppContext.swift b/ios/ExpoModulesCore/Core/AppContext.swift
---- a/ios/ExpoModulesCore/Core/AppContext.swift	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCore/Core/AppContext.swift	2026-12-12 17:20:48
+--- a/ios/ExpoModulesCore/Core/AppContext.swift
++++ b/ios/ExpoModulesCore/Core/AppContext.swift
 @@ -127,6 +127,10 @@
        }
        if _runtime != nil && _runtime != oldValue {
@@ -23,7 +22,7 @@ diff -ru a/ios/ExpoModulesCore/Core/AppContext.swift b/ios/ExpoModulesCore/Core/
    /**
     JSI runtime of the running app.
     */
-@@ -941,6 +949,8 @@
+@@ -950,6 +958,8 @@
     */
    @JavaScriptActor
    private func releaseRuntimeObjects() {
@@ -32,10 +31,11 @@ diff -ru a/ios/ExpoModulesCore/Core/AppContext.swift b/ios/ExpoModulesCore/Core/
      sharedObjectRegistry.clear()
      classRegistry.clear()
  
-@@ -1022,15 +1032,35 @@
+@@ -1030,6 +1040,22 @@
+     /// main runtime; subordinate runtimes pin the app context and enable recovery without
      /// destroying it.
      internal let ownsLifecycle: Bool
- 
++
 +    private let rustModulesRuntimeStorage = Mutex<_RexRustModulesRuntime?>(nil)
 +
 +    internal func setRustModulesRuntime(_ runtime: _RexRustModulesRuntime?) {
@@ -51,10 +51,10 @@ diff -ru a/ios/ExpoModulesCore/Core/AppContext.swift b/ios/ExpoModulesCore/Core/
 +      }
 +      runtime?.close()
 +    }
-+
+ 
      internal init(appContext: AppContext, ownsLifecycle: Bool) {
        self.appContext = appContext
-       self.pinnedAppContext = appContext.ownsRuntime ? nil : appContext
+@@ -1037,9 +1063,13 @@
        self.ownsLifecycle = ownsLifecycle
        super.init()
        setDeallocator { nativeState in
@@ -69,20 +69,19 @@ diff -ru a/ios/ExpoModulesCore/Core/AppContext.swift b/ios/ExpoModulesCore/Core/
          // Hermes runs this on its finalizer thread while the JS thread waits in the runtime's
          // destructor, so nothing else uses the runtime and `destroy()` can release JS objects
          // here. Don't send that work to another thread: it would run after Hermes frees its
-@@ -1089,6 +1119,10 @@
-   }
+@@ -1099,6 +1129,10 @@
  
    // MARK: - Statics
-+
+ 
 +  internal static func rustModulesProvider() -> _RexRustModulesProviding.Type? {
 +    return NSClassFromString("_RexRustModulesBridge") as? _RexRustModulesProviding.Type
 +  }
- 
++
    private struct CachedModulesProvider {
      let imageCount: UInt32
-diff -ru a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift b/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift
---- a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift	2026-12-12 17:20:33
+     let providerType: ModulesProvider.Type
+--- a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift
++++ b/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift
 @@ -30,6 +30,10 @@
  
    public var onEventSent: (([String: Any]) -> Void)?
@@ -111,16 +110,17 @@ diff -ru a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift b/ios/ExpoModul
    }
  
    /// The native state that the events of the module go to, or `nil` when the module has no module object.
-diff -ru a/ios/ExpoModulesCore/Core/ModuleHolder.swift b/ios/ExpoModulesCore/Core/ModuleHolder.swift
---- a/ios/ExpoModulesCore/Core/ModuleHolder.swift	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCore/Core/ModuleHolder.swift	2026-12-12 17:20:33
-@@ -522,6 +522,14 @@
+--- a/ios/ExpoModulesCore/Core/ModuleHolder.swift
++++ b/ios/ExpoModulesCore/Core/ModuleHolder.swift
+@@ -544,8 +544,16 @@
+     // of its module object, as it did before the module objects shared this native state.
+     guard isPrimaryRuntime(runtime) else {
        try super.listeningDidChange(emitter, event: event, eventValue: eventValue, isListening: isListening, in: runtime)
-       return
-     }
-+    if let listening = moduleEventDispatcher?._listening, !listening(event, isListening) {  // Rex
 +      return
 +    }
++    if let listening = moduleEventDispatcher?._listening, !listening(event, isListening) {  // Rex
+       return
+     }
 +    runListeningHooks(event: event, isListening: isListening)
 +  }
 +
@@ -129,9 +129,8 @@ diff -ru a/ios/ExpoModulesCore/Core/ModuleHolder.swift b/ios/ExpoModulesCore/Cor
      if isListening {
        module?.didStartListening(event: event)
      } else {
-diff -ru a/ios/ExpoModulesCore/Core/ModuleRegistry.swift b/ios/ExpoModulesCore/Core/ModuleRegistry.swift
---- a/ios/ExpoModulesCore/Core/ModuleRegistry.swift	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCore/Core/ModuleRegistry.swift	2026-12-12 17:20:33
+--- a/ios/ExpoModulesCore/Core/ModuleRegistry.swift
++++ b/ios/ExpoModulesCore/Core/ModuleRegistry.swift
 @@ -1,3 +1,9 @@
 +/// Rex: a module type with one instance for every app context. The registry registers that instance instead of
 +/// creating one.
@@ -142,21 +141,20 @@ diff -ru a/ios/ExpoModulesCore/Core/ModuleRegistry.swift b/ios/ExpoModulesCore/C
  public final class ModuleRegistry: Sequence {
    public typealias Element = ModuleHolder
  
-@@ -65,6 +71,11 @@
-   public func register(moduleType: AnyModule.Type, name: String?, preventModuleOverriding: Bool = false) {
-     guard let appContext else {
+@@ -67,6 +73,11 @@
        log.error("Unable to register a module '\(moduleType)', the app context is unavailable")
-+      return
-+    }
+       return
+     }
 +    if let shared = moduleType as? any _SharedInstanceModule.Type {  // Rex
 +      register(
 +        module: shared._sharedInstance(attachingTo: appContext), name: name, preventModuleOverriding: preventModuleOverriding)
-       return
-     }
++      return
++    }
      register(
-diff -ru a/ios/ExpoModulesCore/Core/Modules/Module.swift b/ios/ExpoModulesCore/Core/Modules/Module.swift
---- a/ios/ExpoModulesCore/Core/Modules/Module.swift	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCore/Core/Modules/Module.swift	2026-12-12 17:20:33
+       module: moduleType.init(appContext: appContext), name: name, preventModuleOverriding: preventModuleOverriding)
+   }
+--- a/ios/ExpoModulesCore/Core/Modules/Module.swift
++++ b/ios/ExpoModulesCore/Core/Modules/Module.swift
 @@ -25,6 +25,15 @@
      self.appContext = appContext
    }
@@ -173,9 +171,8 @@ diff -ru a/ios/ExpoModulesCore/Core/Modules/Module.swift b/ios/ExpoModulesCore/C
    /**
     Sends an event with given name and body to JavaScript.
     */
-diff -ru a/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift b/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift
---- a/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift	2026-12-12 18:07:15
+--- a/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift
++++ b/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift
 @@ -1,6 +1,6 @@
  // Copyright 2025-present 650 Industries. All rights reserved.
  
@@ -310,11 +307,10 @@ diff -ru a/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift b/ios/ExpoModulesCo
        }
      )
  
-@@ -241,4 +323,79 @@
-       + "the `expo.packages` object is owned by the native runtime and its bindings cannot be replaced from JavaScript. "
+@@ -242,3 +324,78 @@
        + "Define or override behavior inside the native module instead."
    }
-+}
+ }
 +
 +@objc(_RexRustModulesProviding)
 +public protocol _RexRustModulesProviding: NSObjectProtocol {
@@ -389,10 +385,9 @@ diff -ru a/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift b/ios/ExpoModulesCo
 +  }
 +
 +  override var message: String { reason }
- }
-diff -ru a/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm b/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm
---- a/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm	2026-12-12 17:20:48
++}
+--- a/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm
++++ b/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm
 @@ -26,6 +26,13 @@
    }
  }
@@ -407,9 +402,8 @@ diff -ru a/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm b/ios/ExpoModulesCoreObjC/JS/
  void *EXJSUtilsCreateEventListener(void *runtimePointer, const void *functionPointer)
  {
    auto &runtime = *static_cast<jsi::Runtime *>(runtimePointer);
-diff -ru a/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h b/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h
---- a/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h	1985-10-26 04:15:00
-+++ b/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h	2026-12-12 17:20:48
+--- a/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h
++++ b/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h
 @@ -101,4 +101,10 @@
  void EXJSUtilsDestroyValue(void *_Nonnull valuePointer)
    NS_SWIFT_NAME(destroyJSValue(_:));

@@ -26,7 +26,7 @@ end
 
 **Expo SDK 59** also needs Rex's changes to the Expo host to share instances and expose the Rust registry.
 Keep Expo autolinking enabled, call `use_expo_modules!` before `use_rex_modules!`, apply the packaged
-`expo-modules-core+59.0.0.patch` to `expo-modules-core@59.0.0` with your package manager and set
+`expo-modules-core+59.0.3.patch` to `expo-modules-core@59.0.3` with your package manager and set
 `expo.core.buildFromSource=true` in `gradle.properties`. Plain native apps skip this step.
 [Manual integration](INTEGRATING.md) describes why the host changes are needed.
 

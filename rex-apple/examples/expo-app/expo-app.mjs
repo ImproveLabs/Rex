@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Recreates, builds and runs the Rex spike app: Expo SDK 59 (expo-modules-core 59.0.0, React Native
+// Recreates, builds and runs the Rex spike app: Expo SDK 59 (expo-modules-core 59.0.3, React Native
 // 0.89.0, Hermes) with the Rex modules in `module/`, called from Hermes (`app/App.js`) and from a
 // Rust static library (`rust/`). The app lives outside the repository (`--app DIR`).
 //
@@ -12,7 +12,7 @@
 //     turned off, so expo-modules-core builds from the patched source.
 //  3. Puts Rex's macros binary where expo-modules-macros keeps its own (`apple/ExpoModulesMacros`):
 //     autolinking runs it to scan the packages and CocoaPods loads it as the macro plugin.
-//  4. Applies `../../patches/expo-modules-core+59.0.0.patch` to node_modules/expo-modules-core, if
+//  4. Applies `../../patches/expo-modules-core+59.0.3.patch` to node_modules/expo-modules-core, if
 //     the file exists.
 //  5. Copies the local module to `modules/rex-spike-modules` with RexCore's sources, the C header and
 //     the RexMacros plugin; builds the Rust static library for aarch64-apple-ios-sim into it.
@@ -32,7 +32,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
 const apple = path.join(repo, 'repos.gen/expo-modules-macros');
 const rexApple = path.join(repo, 'rex-apple');
-const patchFile = path.join(rexApple, 'patches/expo-modules-core+59.0.0.patch');
+const patchFile = path.join(rexApple, 'patches/expo-modules-core+59.0.3.patch');
 
 const args = process.argv.slice(2);
 const option = (name) => {

@@ -132,8 +132,8 @@ const androidPatch = readFileSync(join(repoRoot, "android/rex-expo-app/expo-modu
     "app's installed @improvelabs/rex package.")
   .replace('rootDir.resolve("../../../rex/maven")',
     `File(providers.exec { workingDir(gradle.startParameter.currentDir); commandLine("node", "-p", "require.resolve('@improvelabs/rex/package.json')") }.standardOutput.asText.get().trim()).parentFile.resolve("android/maven")`);
-const applePatch = readFileSync(join(repoRoot, "rex-apple/patches/expo-modules-core+59.0.0.patch"), "utf8");
-writeFileSync(join(distDir, "expo-modules-core+59.0.0.patch"), androidPatch + applePatch);
+const applePatch = readFileSync(join(repoRoot, "rex-apple/patches/expo-modules-core+59.0.3.patch"), "utf8");
+writeFileSync(join(distDir, "expo-modules-core+59.0.3.patch"), androidPatch + applePatch);
 
 const optionalDependencies = Object.fromEntries(
   PLATFORMS.map((p) => [`@improvelabs/rex-${p.os}-${p.cpu}`, version]),
@@ -147,7 +147,7 @@ writeFileSync(
       version,
       exports: compiled(pkg.exports),
       bin,
-      files: ["src", "bin", "android", "apple", "crates", "templates", "expo-modules-core+59.0.0.patch", "README.md", "LICENSE", "NOTICE"],
+      files: ["src", "bin", "android", "apple", "crates", "templates", "expo-modules-core+59.0.3.patch", "README.md", "LICENSE", "NOTICE"],
       optionalDependencies,
     },
     null,

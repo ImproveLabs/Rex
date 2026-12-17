@@ -4,11 +4,11 @@
 
 | Component | Version | In this repository |
 | --- | --- | --- |
-| [expo/expo-modules-macros](https://github.com/expo/expo-modules-macros) | v0.48.0 (337ec7af90) | submodule `repos/expo-modules-macros`, patched into `repos.gen/expo-modules-macros` (below) |
+| [expo/expo-modules-macros](https://github.com/expo/expo-modules-macros) | v0.49.0 (a9b296deb6) | submodule `repos/expo-modules-macros`, patched into `repos.gen/expo-modules-macros` (below) |
 | [expo/expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) | v0.3.2 (b6f8b78) | `android/`, imported with history (remote `expo-v2-android`); also submodule `repos/expo-modules-v2-android`, which `android/` moves to next (below) |
 | [expo/kolibri](https://github.com/expo/kolibri) | 0.3.2 | not imported: `android/` consumes the published runtime and its `cpp` zip |
-| Expo SDK | 59 | expo-modules-core 59.0.0 depends on exactly expo-modules-macros 0.48.0 and uses expo-modules-v2-android 0.3.2 |
-| expo-modules-core | 59.0.0 | patched in the consuming app (below) |
+| Expo SDK | 59 | expo-modules-core 59.0.3 depends on exactly expo-modules-macros 0.49.0 and uses expo-modules-v2-android 0.3.2 |
+| expo-modules-core | 59.0.3 | patched in the consuming app (below) |
 | React Native | 0.89.0 | the Expo 59 example apps |
 | Kotlin | 2.3.21 | `-PkotlinVersion=2.3.21`; the catalog default stays upstream's 2.2.10 |
 | Android NDK | 28.2.13676358 | what expo-modules-core 59 compiles `librex-core` with in an app; the fork's own `:react` and `:rex-device` builds pin 27.1.12297006 |
@@ -159,7 +159,7 @@ a cached Maven Central artifact. The repository may equally be a private Maven s
 
 ## The expo-modules-core 59 patches
 
-Both are `diff -ru a/ b/` against the root of the npm package `expo-modules-core@59.0.0`, applied with
+Both are `diff -ru a/ b/` against the root of the npm package `expo-modules-core@59.0.3`, applied with
 `patch -p1` inside `node_modules/expo-modules-core` (or kept as a patch-package patch). They touch different files.
 
 **Android**, `android/rex-expo-app/expo-modules-core-59.patch`, 3 files:
@@ -173,31 +173,34 @@ Both are `diff -ru a/ b/` against the root of the npm package `expo-modules-core
 The repository path in the third file (`rootDir.resolve("../../../rex/maven")`, relative to
 `node_modules/expo-modules-core/expo-module-gradle-plugin`) is the example app's layout; point it at your repository.
 
-**Apple**, `rex-apple/patches/expo-modules-core+59.0.0.patch`, 4 files, 51 lines added and none removed, each hunk
-marked `Rex`. It is needed only for `@RexModule` classes that subclass Expo's `Module`:
+**Apple**, `rex-apple/patches/expo-modules-core+59.0.3.patch`, 8 files, each hunk marked `Rex`:
 
 | File | Change |
 | --- | --- |
-| `ios/ExpoModulesCore/Core/Modules/Module.swift` | `BaseModule.init(_detached:)`, which needs no app context, and `_attach(appContext:)`. |
+| `ios/ExpoModulesCore/Core/Modules/Module.swift` | `BaseModule.init(_detached:)`, which needs no app context, and `_attach(appContext:)`, for `@RexModule` classes that subclass Expo's `Module`. |
 | `ios/ExpoModulesCore/Core/ModuleRegistry.swift` | `_SharedInstanceModule`: `register(moduleType:)` registers the type's one instance. |
 | `ios/ExpoModulesCore/Core/Events/EventDispatcher.swift` | `_forward`, `_listening` and `_runListeningHooks`: events reach Rust, and the hooks follow Rex's count. |
 | `ios/ExpoModulesCore/Core/ModuleHolder.swift` | The listening hooks ask that gate. |
+| `ios/ExpoModulesCore/Core/AppContext.swift`, `ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift` | Modules implemented in Rust: `expo.modules` looks a name up in Rex (`_RexRustModulesProviding`, which `RexCore/RexExpo.swift` implements) after Swift's modules, and lists both. |
+| `ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm`, `ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h` | `EXJSUtilsReportJSError`, so a Rust module's JavaScript error reaches React Native's handler. |
 
 To regenerate a patch (for a fix, or for a new Expo SDK):
 
 ```sh
-npm pack expo-modules-core@59.0.0
+npm pack expo-modules-core@59.0.3
 mkdir -p a b
-tar -xzf expo-modules-core-59.0.0.tgz -C a --strip-components=1
+tar -xzf expo-modules-core-59.0.3.tgz -C a --strip-components=1
 cp -R a/. b/
-# apply the current patch to b/, or re-make each `Rex` hunk by hand on a new version, then:
-for f in android/build.gradle android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt \
-  expo-module-gradle-plugin/build.gradle.kts; do diff -u "a/$f" "b/$f"; done > expo-modules-core-59.patch
-for f in ios/ExpoModulesCore/Core/Modules/Module.swift ios/ExpoModulesCore/Core/ModuleRegistry.swift \
-  ios/ExpoModulesCore/Core/Events/EventDispatcher.swift ios/ExpoModulesCore/Core/ModuleHolder.swift; do
-  diff -u "a/$f" "b/$f"; done > expo-modules-core+59.0.0.patch
+# apply the current patches to b/, or re-make each `Rex` hunk by hand on a new version, then:
+for patch in android/rex-expo-app/expo-modules-core-59.patch rex-apple/patches/expo-modules-core+59.0.3.patch; do
+  for f in $(awk '/^\+\+\+ /{sub("^b/", "", $2); print $2}' "$REX/$patch"); do
+    diff -u --label "a/$f" --label "b/$f" "a/$f" "b/$f"
+  done > "$(basename "$patch")"
+done
 ```
 
-Diff only the files listed: a diff of the whole package also picks up anything else that differs.
+(`$REX` is the Rex checkout.) On a new version, rename the Apple patch to the version, as patch-package names it.
+
+Diff only the files each patch touches: a diff of the whole package also picks up anything else that differs.
 After regenerating, rebuild the example apps (`android/rex-expo-app/create-app.sh`,
 `rex-apple/examples/expo-app/expo-app.mjs`), which apply the patches.

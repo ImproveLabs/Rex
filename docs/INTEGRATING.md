@@ -111,11 +111,11 @@ the vtables of modules Rust does not use; without it every module's thunks stay 
 
 ## 4. The expo-modules-core patches
 
-Both patches are against `expo-modules-core@59.0.0`, applied inside its package directory:
+Both patches are against `expo-modules-core@59.0.3`, applied inside its package directory:
 
 ```sh
 patch -p1 -d node_modules/expo-modules-core < rex/android/rex-expo-app/expo-modules-core-59.patch   # Android
-patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.0.patch   # iOS
+patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.3.patch   # iOS
 ```
 
 Apply them on every install: with patch-package, put them in `patches/` under its naming; or run them from a
@@ -177,7 +177,7 @@ npm install                                                    # or the app's pa
   :react:publishAllPublicationsToRexLocalRepository)
 # expo-modules-core
 patch -p1 -d node_modules/expo-modules-core < rex/android/rex-expo-app/expo-modules-core-59.patch
-patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.0.patch
+patch -p1 -d node_modules/expo-modules-core < rex/rex-apple/patches/expo-modules-core+59.0.3.patch
 # Rex's Apple tools: the macros binary for autolinking, the macro plugin
 (cd rex/repos.gen/expo-modules-macros && swift build -c release --product ExpoModulesMacrosTool)
 cp rex/repos.gen/expo-modules-macros/.build/release/ExpoModulesMacrosTool node_modules/expo-modules-macros/apple/ExpoModulesMacros

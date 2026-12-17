@@ -66,7 +66,7 @@ final class ExpoHost: @unchecked Sendable {
   }
 
   func call(_ module: String, _ function: String, _ arguments: [JSStorage]) throws -> JSStorage {
-    let body = objects[module]!.functions[function]!
+    let body = objects[module]!.hostFunctions[function]!
     let runtime = self.runtime
     return try JavaScriptActor.assumeIsolated {
       let slot = JavaScriptValue.Slot()

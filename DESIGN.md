@@ -52,7 +52,7 @@ for the process (Android: until the `RexHost` is closed).
 - **Expo registration.** Expo's `scan-packages` (as Rex's codemods patch it, `repos.gen/expo-modules-macros`) reports a `@RexModule` class as
   `Class._RexExpoModule`, so the unchanged autolinking template lists it. For a plain class that is an adapter that
   forwards to Rex's instance; for a `Module` subclass it is the class itself, registered as a shared instance through
-  the expo-modules-core patch (`rex-apple/patches/expo-modules-core+59.0.0.patch`).
+  the expo-modules-core patch (`rex-apple/patches/expo-modules-core+59.0.3.patch`).
 - **Linking.** Rust refers to each vtable symbol it uses, so registration is a link-time reference, not a lookup.
   Swift marks public symbols `no_dead_strip`; with `-Xfrontend -internalize-at-link` and `-dead_strip`, the vtables
   Rust uses stay and the others are removed.
@@ -381,7 +381,7 @@ one yet: such a member throws `ERR_REX_NOT_ON_NODE`, and such an event is not de
 Rex's Android fork is published under the group `dev.improve.rex`, with Expo's artifact ids and a version
 `<upstream>-rex.N`, so it can never be confused with, or shadowed by, Expo's own `0.3.2` in a Gradle cache. Rex's own
 Kotlin code is in `dev.improve.rex`; Expo's packages keep their names. An Expo app applies two small patches to
-expo-modules-core 59.0.0: on Android, to resolve the fork and let React hosts serve Rex's instances; on Apple, to let a
+expo-modules-core 59.0.3: on Android, to resolve the fork and let React hosts serve Rex's instances; on Apple, to let a
 `Module` subclass be created by Rex and registered as a shared instance. See [UPSTREAM.md](UPSTREAM.md).
 
 ## Platform differences kept visible

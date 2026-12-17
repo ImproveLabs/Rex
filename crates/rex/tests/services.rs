@@ -132,19 +132,17 @@ fn a_fake_stands_in_for_a_service_nothing_provides() {
 
 #[test]
 fn a_platform_service_exists_only_on_its_backend() {
-    #[cfg(all(not(target_arch = "wasm32"), not(target_vendor = "apple")))]
-    assert!(rex::try_service::<dyn AndroidOnly>().is_err());
-    #[cfg(target_vendor = "apple")]
-    {
-        // `AndroidOnly` is not declared here: naming it would not compile.
+    // On the Android backend (Android, Linux, Windows, or macOS with `jvm`) the service exists, with no provider.
+    // Elsewhere it is not declared, so naming it would not compile.
+    rex::on_android! {
+        assert!(rex::try_service::<dyn AndroidOnly>().is_err());
     }
 }
 
 #[test]
 fn has_host_is_false_without_a_platform_host() {
-    // A desktop test has no RexHost on the Android backend; the Apple backend's registry is the process's own.
-    #[cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))]
-    assert!(!rex::has_host());
-    #[cfg(all(target_vendor = "apple", not(feature = "mock")))]
-    assert!(rex::has_host());
+    // A desktop test has no RexHost on the Android backend; the Apple backend's and the web's registry is the
+    // process's own. With `mock` there is never a host.
+    let own_registry = cfg!(any(target_arch = "wasm32", all(target_vendor = "apple", not(feature = "jvm"))));
+    assert_eq!(rex::has_host(), own_registry && !cfg!(feature = "mock"));
 }

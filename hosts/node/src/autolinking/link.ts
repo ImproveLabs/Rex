@@ -4,8 +4,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { stringify } from "smol-toml";
 import { formatCfg } from "./cfg.ts";
-import { readCrate, REX_CRATES, REX_REGISTRY, type LinkedPlatform, type ResolvedCrate } from "./crate.ts";
+import type { LinkPlatform } from "./config.ts";
+import { isRexCrate, readCrate, REX_PACKAGE, type LinkedPlatform, type ResolvedCrate } from "./crate.ts";
 import { linked } from "./linked.ts";
+import { definingCrate } from "./objects.ts";
 import { APP_LINK_RLIB, linkOwnership } from "./link-mode.ts";
 import { declaredWorkspaceMember } from "./workspace.ts";
 import type { Resolution, ResolvedModule } from "./resolve.ts";
@@ -24,6 +26,9 @@ export interface LinkOptions {
 /** Where the Node add-on's link crate goes: `.rex/node/link`, or `.rex/test-node/<lib>` for one module. */
 export const NODE_LINK_DIR = ".rex/node/link";
 export const NODE_LIBRARY = "rex_node";
+/** Where the wasm link crate goes: build output beside the web host in `.rex/web`, never the committed `rex.link.dir`,
+ * whose native flavour it would overwrite. */
+export const WEB_LINK_DIR = ".rex/web/link";
 
 export interface LinkCrate {
   dir: string;
@@ -44,8 +49,12 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   const web = options.web === true;
   const node = options.node === true;
   let modules: ResolvedModule[] = resolution.modules;
-  let appCrates: ResolvedCrate[] = resolution.appCrates;
-  let dir = resolve(projectRoot, node ? NODE_LINK_DIR : config.link.dir);
+  // link.crates entries limited to other platforms stay out of this link crate.
+  const linking: LinkPlatform[] = web ? ["web"] : node ? ["node"] : ["android", "apple"];
+  let appCrates: ResolvedCrate[] = resolution.appCrates.filter(
+    (c) => c.linkPlatforms === undefined || c.linkPlatforms.some((p) => linking.includes(p)),
+  );
+  let dir = resolve(projectRoot, node ? NODE_LINK_DIR : web ? WEB_LINK_DIR : config.link.dir);
   const appOwned = !web && !node && linkOwnership(config) === "app" && options.only === undefined;
   let library = node ? NODE_LIBRARY : appOwned ? APP_LINK_RLIB : config.link.library;
   if (options.only !== undefined) {
@@ -70,7 +79,22 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   }
   const unique = [...new Map(crates.map((c) => [c.package, c])).values()];
   const javascriptModules = unique.flatMap((c) => c.rustModules.map((name) => `${c.lib}::${name}`));
-  const webBufferModules = unique.flatMap((c) => c.rustWebModules.map((name) => `${c.lib}::${name}`));
+  // An object is named at the crate that defines it, which the link then depends on.
+  const objectCrates = new Map<string, ResolvedCrate>();
+  const webBufferModules = [
+    ...new Set(
+      unique.flatMap((c) =>
+        c.rustWebModules.map((name) => {
+          if (c.rustModules.includes(name)) return `${c.lib}::${name}`;
+          const defining = definingCrate(c, name);
+          if (defining && !unique.some((other) => other.package === defining.package)) {
+            objectCrates.set(defining.package, defining);
+          }
+          return `${(defining ?? c).lib}::${name}`;
+        }),
+      ),
+    ),
+  ];
   const path = (target: string) => posix(relative(dir, target));
   // The app's library is checked for Android and Apple, the wasm one for the web. A test library and the Node add-on
   // link part of the app, with mocks for the rest, so a missing provider there is a warning.
@@ -81,15 +105,15 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   const dependencies: Record<string, unknown> = {};
   if (web) {
     const needsJs = javascriptModules.length > 0 || webBufferModules.length > 0;
-    dependencies.rex = { version: "*", registry: REX_REGISTRY, features: needsJs ? ["js"] : [] };
+    dependencies.rex = { package: REX_PACKAGE, version: "*", features: needsJs ? ["js"] : [] };
     dependencies["wasm-bindgen"] = "=0.2.130";
   } else if (node) {
     // No Swift or Kotlin is built for Bun and Node: Rust's calls into those modules go to mocks (ERR_REX_NOT_MOCKED).
-    dependencies.rex = { version: "*", registry: REX_REGISTRY, features: ["js", "node", "mock"] };
+    dependencies.rex = { package: REX_PACKAGE, version: "*", features: ["js", "node", "mock"] };
   } else if (javascriptModules.length > 0) {
-    dependencies.rex = { version: "*", registry: REX_REGISTRY, features: ["js"] };
+    dependencies.rex = { package: REX_PACKAGE, version: "*", features: ["js"] };
   } else if (items.needsRex) {
-    dependencies.rex = { version: "*", registry: REX_REGISTRY };
+    dependencies.rex = { package: REX_PACKAGE, version: "*" };
   }
   for (const crate of unique) dependencies[crate.package] = { path: path(crate.dir) };
   // A crate the linked ones take only under a target cfg is the link crate's dependency under that cfg too.
@@ -98,36 +122,36 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
     if (cfg === undefined) dependencies[crate.package] = { path: path(crate.dir) };
     else (target[`cfg(${formatCfg(cfg)})`] ??= { dependencies: {} }).dependencies[crate.package] = { path: path(crate.dir) };
   }
+  // Each crate that defines an object a linked crate's module returns.
+  for (const crate of objectCrates.values()) dependencies[crate.package] = { path: path(crate.dir) };
 
-  // Every crate a module takes from the `rex` registry is patched to its path: Rex's own, and module crates.
+  // Every Rex crate and module crate taken by name is patched to its path ([patch.crates-io]). A name that is neither
+  // is an ordinary crates.io dependency.
   const patch: Record<string, unknown> = {};
   // Test libraries still need patches for the selected module's transitive dependencies.
-  const fromRegistry = new Set<string>();
-  // A crate taken by path is built in the link crate too, so its own `rex` registry dependencies need patching.
+  const byName = new Set<string>();
+  // A crate taken by path is built in the link crate too, so the crates it takes by name need patching.
   const visited = new Set<string>();
   const visit = (crate: ResolvedCrate) => {
     if (visited.has(crate.dir)) return;
     visited.add(crate.dir);
-    if (crate.rex?.registry === REX_REGISTRY) fromRegistry.add("rex");
-    for (const name of crate.registryDependencies) {
-      fromRegistry.add(name);
+    if (crate.rex?.named) byName.add(REX_PACKAGE);
+    for (const name of crate.namedDependencies) {
+      if (isRexCrate(name)) byName.add(name);
       const dependency = byPackage.get(name);
-      if (dependency) visit(dependency);
+      if (dependency) {
+        byName.add(name);
+        visit(dependency);
+      }
     }
     for (const dir of crate.pathDependencies) {
       if (!visited.has(dir) && existsSync(join(dir, "Cargo.toml"))) visit(readCrate(dir));
     }
   };
   unique.forEach(visit);
-  if (web || node || javascriptModules.length > 0 || webBufferModules.length > 0 || items.needsRex) fromRegistry.add("rex");
-  for (const name of [...fromRegistry].sort()) {
-    if (REX_CRATES.some((builtin) => builtin === name)) {
-      patch[name] = { path: path(join(rex.crates, name)) };
-    } else {
-      const crate = byPackage.get(name);
-      if (!crate) throw new Error(`a module crate depends on ${name} from the rex registry, but no linked module provides it`);
-      patch[name] = { path: path(crate.dir) };
-    }
+  if (web || node || javascriptModules.length > 0 || webBufferModules.length > 0 || items.needsRex) byName.add(REX_PACKAGE);
+  for (const name of [...byName].sort()) {
+    patch[name] = { path: path(isRexCrate(name) ? join(rex.crates, name) : byPackage.get(name)!.dir) };
   }
 
   const crateTypes = web || node ? ["cdylib"] : appOwned ? ["rlib"] : ["cdylib", "staticlib"];
@@ -136,34 +160,16 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
     lib: { name: library, path: "src/lib.rs", "crate-type": crateTypes },
     dependencies,
     ...(Object.keys(target).length > 0 ? { target } : {}),
-    // A workspace member takes [patch.rex] from the workspace root; Cargo ignores a member's own.
-    ...(Object.keys(patch).length > 0 && !member ? { patch: { [REX_REGISTRY]: patch } } : {}),
+    // A workspace member takes [patch.crates-io] from the workspace root; Cargo ignores a member's own.
+    ...(Object.keys(patch).length > 0 && !member ? { patch: { "crates-io": patch } } : {}),
     ...(appOwned || member ? {} : { workspace: {} }),
   };
 
   const files: Record<string, string> = {
     "Cargo.toml": `# ${HEADER}\n${stringify(manifest)}\n`,
     "src/lib.rs": libRs(unique, javascriptModules, webBufferModules, items.installs, items.hooks, appOwned, web, node),
-    ".cargo/config.toml": cargoConfig(),
   };
   return { dir, library, javascriptModules, files, warnings: items.warnings };
-}
-
-/** The `rex` registry: named so module crates can depend on it, replaced by an empty directory source so Cargo
- * never looks for it on the network, and patched by each workspace root (docs/AUTOLINKING.md). */
-export function cargoConfig(): string {
-  const url = "sparse+https://rex.invalid/";
-  return `# ${HEADER.replace("rex autolinking", "rex")}
-# The \`rex\` registry that module crates name for Rex's crates. It has no index: the workspace root's [patch.rex]
-# supplies every crate, and Cargo reads the (empty) directory source below instead of the network.
-${stringify({
-  registries: { [REX_REGISTRY]: { index: url } },
-  source: {
-    [REX_REGISTRY]: { registry: url, "replace-with": "rex-none" },
-    "rex-none": { directory: ".cargo" },
-  },
-}).trimEnd()}
-`;
 }
 
 function libRs(
@@ -197,7 +203,7 @@ function libRs(
     ? "\n#[cfg(target_arch = \"wasm32\")]\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure, rex_web_dispose_object};\n"
     : "";
   const nodeEntry = `
-/// Called by Bun or Node when it loads the add-on (\`loadRexRustLibrary\` from \`@improvelabs/rex\`), once per environment.
+/// Called by Bun or Node when it loads the add-on (\`loadRexRustLibrary\` from \`rexc\`), once per environment.
 ///
 /// # Safety
 /// Node-API calls it on the environment's JavaScript thread.
@@ -271,8 +277,7 @@ export function writeLinkCrate(crate: LinkCrate, projectRoot: string): string[] 
   const written: string[] = [];
   for (const file of Object.keys(crate.files)) {
     const path = join(crate.dir, file);
-    const header = file === ".cargo/config.toml" ? "# Generated by rex. Do not edit." : HEADER;
-    if (existsSync(path) && !readFileSync(path, "utf8").split("\n", 1)[0]?.includes(header)) {
+    if (existsSync(path) && !readFileSync(path, "utf8").split("\n", 1)[0]?.includes(HEADER)) {
       throw new Error(`refusing to overwrite ${path}: choose an empty rex.link.dir`);
     }
   }

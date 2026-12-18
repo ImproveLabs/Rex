@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_NAME = "@improvelabs/rex";
+export const PACKAGE_NAME = "rexc";
 
 export interface RexPaths {
   /** The package root (the directory of its package.json). */
@@ -12,7 +12,7 @@ export interface RexPaths {
   version: string;
   /** `true` in a Rex checkout, where the crates and Apple sources are outside the package. */
   checkout: boolean;
-  /** The directory holding the crates (`rex`, `rex-macros`, ..., `rex-codegen`). */
+  /** The directory holding the crates (`rexc`, `rexc-macros`, ..., `rexc-codegen`). */
   crates: string;
   /** The CLI entry point, run with Node (or Bun). */
   cli: string;
@@ -37,7 +37,7 @@ export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.met
     version: string;
     bin?: Record<string, string>;
   };
-  const checkout = !existsSync(join(root, "crates", "rex", "Cargo.toml"));
+  const checkout = !existsSync(join(root, "crates", "rexc", "Cargo.toml"));
   const repo = resolve(root, "../..");
   const appleSources = checkout ? join(repo, "rex-apple", "Sources") : join(root, "apple");
   const packagedMaven = join(root, "android", "maven");
@@ -62,11 +62,16 @@ export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.met
   };
 }
 
-/** The `@improvelabs/rex` an app at `projectRoot` installed, else the one running. */
+/** The `rexc` an app at `projectRoot` installed, else the one running. */
 export function rexPathsFor(projectRoot: string): RexPaths {
   for (const dir of nodeModulePaths(projectRoot)) {
     const candidate = join(dir, PACKAGE_NAME);
-    if (existsSync(join(candidate, "package.json"))) return rexPaths(realpath(candidate));
+    if (existsSync(join(candidate, "package.json"))) {
+      const paths = rexPaths(realpath(candidate));
+      // Generated manifests name Rex's crates through the app's node_modules, not the store path it resolves to, so
+      // they stay the same across checkouts, worktrees with a linked node_modules, and Rex versions.
+      return paths.checkout ? paths : { ...paths, crates: join(candidate, "crates") };
+    }
   }
   return rexPaths();
 }

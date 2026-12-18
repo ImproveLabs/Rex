@@ -74,69 +74,69 @@ dependencies = [
 ]
 
 [[package]]
-name = "rex"
-version = "0.1.0"
-dependencies = [
- "js-sys",
- "rex-buffer",
- "rex-macros",
- "wasm-bindgen",
- "wasm-bindgen-futures",
-]
-
-[[package]]
 name = "rex-android-mocks"
 version = "0.1.0"
 dependencies = [
- "rex",
  "rex-shared-types",
+ "rexc",
 ]
 
 [[package]]
 name = "rex-android-testkit"
 version = "0.1.0"
 dependencies = [
- "rex",
  "rex-android-mocks",
  "rex-counter",
  "rex-shared-types",
+ "rexc",
 ]
-
-[[package]]
-name = "rex-buffer"
-version = "0.1.0"
 
 [[package]]
 name = "rex-counter"
 version = "0.1.0"
 dependencies = [
- "rex",
-]
-
-[[package]]
-name = "rex-decl"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn",
-]
-
-[[package]]
-name = "rex-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "rex-decl",
- "syn",
+ "rexc",
 ]
 
 [[package]]
 name = "rex-shared-types"
 version = "0.1.0"
 dependencies = [
- "rex",
+ "rexc",
+]
+
+[[package]]
+name = "rexc"
+version = "0.10.0"
+dependencies = [
+ "js-sys",
+ "rexc-buffer",
+ "rexc-macros",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "rexc-buffer"
+version = "0.10.0"
+
+[[package]]
+name = "rexc-decl"
+version = "0.10.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "rexc-macros"
+version = "0.10.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rexc-decl",
+ "syn",
 ]
 
 [[package]]

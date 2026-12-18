@@ -23,7 +23,7 @@ const targets = [
   },
 ];
 
-/** Builds `rex-codegen` for each platform package (`@improvelabs/rex-<id>`), each as the artifact `codegen-<id>`. */
+/** Builds `rex-codegen` for each platform package (`rexc-<id>`), each as the artifact `codegen-<id>`. */
 export const buildCodegenJob = {
   name: "Build rex-codegen (${{ matrix.id }})",
   "runs-on": "${{ matrix.runner }}",
@@ -39,7 +39,7 @@ export const buildCodegenJob = {
     {
       name: "Build rex-codegen",
       "working-directory": "crates",
-      run: "cargo build --release --target ${{ matrix.target }} -p rex-codegen --bin rex-codegen",
+      run: "cargo build --release --target ${{ matrix.target }} -p rexc-codegen --bin rex-codegen",
     },
     {
       name: "Stage binary",

@@ -15,7 +15,7 @@ export const rexNodeTypesCommand = defineCommand({
       default: "package",
       description: "What the library path is relative to: 'package' (the package root, or the host's import.meta.resolvePackageFile), 'module' (the generated file), or 'import' (--library is a module specifier whose default export is the path, as a bundler's asset import)",
     },
-    runtime: { type: "string", default: "@improvelabs/rex", description: "The runtime's import specifier" },
+    runtime: { type: "string", default: "rexc", description: "The runtime's import specifier" },
     "named-exports": {
       type: "boolean",
       default: true,

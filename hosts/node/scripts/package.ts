@@ -1,6 +1,6 @@
-// Stages the publishable @improvelabs/rex package into dist/ (compiled JS + declarations, Android Gradle
+// Stages the publishable rexc package into dist/ (compiled JS + declarations, Android Gradle
 // plugin + :rex-link + Maven repository, Apple CocoaPods hook + RexCore sources + RexMacros, Rust crate
-// sources, and templates) and the per-platform @improvelabs/rex-<os>-<cpu> rex-codegen packages under
+// sources, and templates) and the per-platform rexc-<os>-<cpu> rex-codegen packages under
 // dist/platforms/.
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -135,14 +135,14 @@ cpSync(join(nodeRoot, "templates"), join(distDir, "templates"), { recursive: tru
 // an independent Gradle build, so resolve the app's installed Maven repository from that build too.
 const androidPatch = readFileSync(join(repoRoot, "packages/dev/improve/rex/android/rex-expo-app/expo-modules-core-59.patch"), "utf8")
   .replace("app's rex/maven by create-app.sh. This directory is <app>/node_modules/expo-modules-core/expo-module-gradle-plugin.",
-    "app's installed @improvelabs/rex package.")
+    "app's installed rexc package.")
   .replace('rootDir.resolve("../../../rex/maven")',
-    `File(providers.exec { workingDir(gradle.startParameter.currentDir); commandLine("node", "-p", "require.resolve('@improvelabs/rex/package.json')") }.standardOutput.asText.get().trim()).parentFile.resolve("android/maven")`);
+    `File(providers.exec { workingDir(gradle.startParameter.currentDir); commandLine("node", "-p", "require.resolve('rexc/package.json')") }.standardOutput.asText.get().trim()).parentFile.resolve("android/maven")`);
 const applePatch = readFileSync(join(repoRoot, "rex-apple/patches/expo-modules-core+59.0.3.patch"), "utf8");
 writeFileSync(join(distDir, "expo-modules-core+59.0.3.patch"), androidPatch + applePatch);
 
 const optionalDependencies = Object.fromEntries(
-  PLATFORMS.map((p) => [`@improvelabs/rex-${p.os}-${p.cpu}`, version]),
+  PLATFORMS.map((p) => [`rexc-${p.os}-${p.cpu}`, version]),
 );
 
 writeFileSync(
@@ -177,13 +177,13 @@ for (const platform of PLATFORMS) {
   copyFileSync(join(nodeRoot, "LICENSE"), join(dir, "LICENSE"));
   writeFileSync(
     join(dir, "README.md"),
-    `# @improvelabs/rex-${id}\n\nPrebuilt \`rex-codegen\` binary for ${id}, installed as an optional dependency of \`@improvelabs/rex\`.\n`,
+    `# rexc-${id}\n\nPrebuilt \`rex-codegen\` binary for ${id}, installed as an optional dependency of \`rexc\`.\n`,
   );
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify(
       {
-        name: `@improvelabs/rex-${id}`,
+        name: `rexc-${id}`,
         version,
         description: `Prebuilt rex-codegen binary for ${id}`,
         license: metadata.license,

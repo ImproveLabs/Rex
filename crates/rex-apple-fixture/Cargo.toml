@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-rex = { path = "../rex" }
+rex = { package = "rexc", path = "../rexc" }
 
 [package.metadata.rex]
 # The Swift Specs and types land in the Swift target that implements them.

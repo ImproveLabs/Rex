@@ -8,7 +8,6 @@
   "types": "src/index.ts",
   "files": [
     "src",
-    ".cargo/config.toml",
     "crates/__CRATE__/Cargo.toml",
     "crates/__CRATE__/src",
     "crates/__CRATE__/generated",
@@ -24,9 +23,9 @@
     "check": "rex check"
   },
   "peerDependencies": {
-    "@improvelabs/rex": "^__REX_VERSION__"
+    "rexc": "^__REX_VERSION__"
   },
   "devDependencies": {
-    "@improvelabs/rex": "__REX_VERSION__"
+    "rexc": "__REX_VERSION__"
   }
 }

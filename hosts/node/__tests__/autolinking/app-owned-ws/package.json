@@ -4,7 +4,7 @@
   "private": true,
   "description": "App-owned native library inside the app's Cargo workspace",
   "dependencies": {
-    "@improvelabs/rex": "*"
+    "rexc": "*"
   },
   "rex": {
     "link": {

@@ -271,9 +271,9 @@ function ensureAppOwnedWorkspace(resolution: Resolution, link: LinkCrate): strin
   const owner = resolution.ownerCrate!;
   const root = join(resolution.projectRoot, ".rex");
   mkdirSync(root, { recursive: true });
-  const linkManifest = parseToml(link.files["Cargo.toml"]!) as { patch?: { rex?: Record<string, { path?: string }> } };
+  const linkManifest = parseToml(link.files["Cargo.toml"]!) as { patch?: { "crates-io"?: Record<string, { path?: string }> } };
   const patch: Record<string, { path: string }> = {};
-  for (const [name, spec] of Object.entries(linkManifest.patch?.rex ?? {})) {
+  for (const [name, spec] of Object.entries(linkManifest.patch?.["crates-io"] ?? {})) {
     if (!spec?.path) continue;
     patch[name] = { path: posix(relative(root, resolve(link.dir, spec.path))) };
   }
@@ -286,13 +286,10 @@ function ensureAppOwnedWorkspace(resolution: Resolution, link: LinkCrate): strin
   symlinkSync(owner.dir, ownerLink, "dir");
   const workspaceToml = `${stringifyToml({
     workspace: { resolver: "2", members: ["link", "owner"] },
-    ...(Object.keys(patch).length > 0 ? { patch: { rex: patch } } : {}),
+    ...(Object.keys(patch).length > 0 ? { patch: { "crates-io": patch } } : {}),
   })}\n`;
   const path = join(root, "Cargo.toml");
   if (!existsSync(path) || readFileSync(path, "utf8") !== workspaceToml) writeFileSync(path, workspaceToml);
-  const cargoDir = join(root, ".cargo");
-  mkdirSync(cargoDir, { recursive: true });
-  writeFileSync(join(cargoDir, "config.toml"), link.files[".cargo/config.toml"]!);
   return root;
 }
 
@@ -339,6 +336,11 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
   const cleared = [...XCODE_ENV, ...strayDeploymentTargets(build.sdk, process.env)];
   const saved = Object.fromEntries(cleared.map((k) => [k, process.env[k]]));
   for (const key of cleared) delete process.env[key];
+  // With SDKROOT cleared, host build scripts that compile C (blake3, through wgsl_bindgen) run the clang on Xcode's
+  // PATH, which has no default SDK, and find no <assert.h>; cc-rs passes no -isysroot for macOS. So they get the macOS
+  // SDK. cc-rs and rustc ignore an SDKROOT of another platform for the Apple target.
+  const macosSdk = spawnSync("xcrun", ["--sdk", "macosx", "--show-sdk-path"], { encoding: "utf8" }).stdout?.trim();
+  if (macosSdk) process.env.SDKROOT = macosSdk;
   try {
     const targetDir = join(resolution.projectRoot, ".rex", "target");
     const libs = triples.map((triple) =>
@@ -367,7 +369,10 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
     }
     return dest;
   } finally {
-    for (const [key, value] of Object.entries(saved)) if (value !== undefined) process.env[key] = value;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value !== undefined) process.env[key] = value;
+      else delete process.env[key];
+    }
   }
 }
 
@@ -390,7 +395,7 @@ export function buildWeb(resolution: Resolution, build: WebBuild, only?: string)
   writeLinkCrate(link, resolution.projectRoot);
   const shippedLib = shippedLibrary(resolution);
   const shippedName = only !== undefined ? link.library : shippedLib.library;
-  let shippedDir = only !== undefined ? link.dir : shippedLib.dir;
+  let shippedDir = only !== undefined || !shippedLib.ownerCrate ? link.dir : shippedLib.dir;
   let ownerPackage: string | undefined;
   if (only === undefined && shippedLib.ownerCrate) {
     const root = appOwnedBuildRoot(resolution, link);

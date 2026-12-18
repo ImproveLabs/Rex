@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { defineCommand } from "citty-universal";
 import {
@@ -144,21 +143,13 @@ function findNdk(explicit?: string): string {
 
 export function runCargo(cargoArgs: string[], cwd = process.cwd()): number {
   const rex = rexPathsFor(cwd);
-  const emptyDir = join(tmpdir(), "rex-empty-registry");
-  mkdirSync(emptyDir, { recursive: true });
   const tomlString = (value: string) => JSON.stringify(value);
-  const configs = [
-    `registries.rex.index=${tomlString("sparse+https://rex.invalid/")}`,
-    `source.rex.registry=${tomlString("sparse+https://rex.invalid/")}`,
-    `source.rex.replace-with=${tomlString("rex-none")}`,
-    `source.rex-none.directory=${tomlString(emptyDir)}`,
-    ...REX_CRATES.map((crate) => `patch.rex.${crate}.path=${tomlString(join(rex.crates, crate))}`),
-  ];
+  const configs = REX_CRATES.map((crate) => `patch.crates-io.${crate}.path=${tomlString(join(rex.crates, crate))}`);
   try {
     const projectRoot = findProjectRoot(cwd);
     const resolution = resolveModules(projectRoot);
     for (const module of resolution.modules) {
-      if (module.crate) configs.push(`patch.rex.${module.crate.package}.path=${tomlString(module.crate.dir)}`);
+      if (module.crate) configs.push(`patch.crates-io.${module.crate.package}.path=${tomlString(module.crate.dir)}`);
     }
   } catch {
     // Running outside an app package is fine: only Rex itself is patched.
@@ -348,7 +339,7 @@ const rustCommand = defineCommand({
 });
 
 const cargoCommand = defineCommand({
-  meta: { name: "cargo", description: "Run Cargo with the rex registry configured" },
+  meta: { name: "cargo", description: "Run Cargo with Rex's crates and the app's module crates patched in" },
   run({ rawArgs }) {
     const status = runCargo(rawArgs);
     if (status !== 0) process.exitCode = status;

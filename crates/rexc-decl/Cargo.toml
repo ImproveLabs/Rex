@@ -1,0 +1,18 @@
+[package]
+name = "rexc-decl"
+version = "0.10.0"
+description = "Reads Rex declarations written in Rust (records, enums, unions and module traits) into one model, for the attribute macro and rex-codegen alike"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/ImproveLabs/Rex"
+homepage = "https://github.com/ImproveLabs/Rex"
+
+[lib]
+# Published as rexc-decl; code names it rex_decl.
+name = "rex_decl"
+
+[dependencies]
+syn = { version = "3", features = ["full", "extra-traits"] }
+quote = "1"
+# `span-locations`: a declaration's line and column outside a macro, so rex-codegen's errors name them too.
+proc-macro2 = { version = "1", features = ["span-locations"] }

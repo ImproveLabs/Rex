@@ -196,7 +196,12 @@ export function resolveModules(projectRoot: string, options: ResolveOptions = {}
     config,
     rex,
     modules: kept,
-    appCrates: config.link.crates.map((dir) => readCrate(resolve(root, dir))),
+    // An entry naming its platforms joins only those link crates (linkCrate filters by `linkPlatforms`).
+    appCrates: config.link.crates.map((entry) =>
+      typeof entry === "string"
+        ? readCrate(resolve(root, entry))
+        : { ...readCrate(resolve(root, entry.path)), linkPlatforms: entry.platforms },
+    ),
     ownerCrate,
     androidExtraLibraries,
     duplicates,

@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 rex-counter = { path = "../rex-counter", features = ["js", "jvm"] }
-rex = { path = "../rex", features = ["js", "jvm", "node"] }
+rex = { package = "rexc", path = "../rexc", features = ["js", "jvm", "node"] }
 
 # Keep the node feature local to this fixture.
 [workspace]

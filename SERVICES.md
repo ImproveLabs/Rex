@@ -133,7 +133,7 @@ it can name both sides of any cycle. Three consequences:
 - **Names.** The link crate writes `<crate>::<Type>`, so services and providers must be public at the crate root. Rust
   modules already follow that rule (`${c.lib}::${name}` in `link.ts`).
 - **Reach.** The link crate lists modules and `link.crates`. It must also list each crate in their dependency closure
-  that declares or provides a service. `linkCrate` already walks `pathDependencies` for `[patch.rex]`. That walk counts
+  that declares or provides a service. `linkCrate` already walks `pathDependencies` for `[patch.crates-io]`. That walk counts
   optional dependencies whose feature is off, which this use must exclude.
 - **The owner crate cannot provide.** With `link.owner`, the app's library depends on the link crate, so the link crate
   cannot name it. VRCode's adapters in `modules/xr-app/core/src/workspace_routes.rs` must move out.
@@ -277,7 +277,7 @@ B does not block C. I recommend B, then looking at which bindings are left.
 
 **Host restarts.** Services are untouched when a `RexHost` closes and another starts. A provider that calls a Kotlin
 module must call `Module::try_get()` each time and not store the `Bound`: `HostCache`
-(`crates/rex/src/android/host.rs`) binds again for a new host, but a held `Arc` keeps calling the old one.
+(`crates/rexc/src/android/host.rs`) binds again for a new host, but a held `Arc` keeps calling the old one.
 
 Subscriptions and installed closures do belong to a host. Today `rex_api` only reports the current host when asked
 (`current_host`), and start hooks run once per process, so after a restart nothing subscribes again. Services neither
@@ -305,7 +305,7 @@ atomic load and a virtual call, so it suits per-frame code.
 let _scene = rex::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
 ```
 
-It returns the existing `rex::mock::Mocked` guard (`crates/rex/src/mock.rs`): one process-wide lock, the earlier value
+It returns the existing `rex::mock::Mocked` guard (`crates/rexc/src/mock.rs`): one process-wide lock, the earlier value
 restored on drop, and mixing with module mocks in one test. It would be available where mocks are today, so a device
 build keeps the plain load. This also improves on `OnceLock` slots, which one test sets for every later test.
 

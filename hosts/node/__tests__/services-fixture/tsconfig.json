@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
     "baseUrl": ".",
-    "paths": { "@improvelabs/rex/web": ["../../src/web/index.ts"] }
+    "paths": { "rexc/web": ["../../src/web/index.ts"] }
   }
 }

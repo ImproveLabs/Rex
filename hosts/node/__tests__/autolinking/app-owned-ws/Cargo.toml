@@ -9,9 +9,9 @@ edition = "2021"
 [workspace.dependencies]
 rex-fixture-shared = { path = "crates/rex-fixture-shared" }
 
-[patch.rex]
-rex = { path = "../../../../../crates/rex" }
-rex-macros = { path = "../../../../../crates/rex-macros" }
-rex-buffer = { path = "../../../../../crates/rex-buffer" }
-rex-decl = { path = "../../../../../crates/rex-decl" }
-rex-codegen = { path = "../../../../../crates/rex-codegen" }
+[patch.crates-io]
+rexc = { path = "../../../../../crates/rexc" }
+rexc-macros = { path = "../../../../../crates/rexc-macros" }
+rexc-buffer = { path = "../../../../../crates/rexc-buffer" }
+rexc-decl = { path = "../../../../../crates/rexc-decl" }
+rexc-codegen = { path = "../../../../../crates/rexc-codegen" }

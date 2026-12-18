@@ -9,8 +9,8 @@ publish = false
 rex-autolink = { path = "../.rex/link" }
 rex-fixture-scene = { path = "../../modules/scene/rex-fixture-scene" }
 
-# The link crate takes `rex` from the `rex` registry (.cargo/config.toml), which this checkout supplies.
-[patch.rex]
-rex = { path = "../../../../../../crates/rex" }
+# The link crate takes `rexc` by name; this checkout supplies it.
+[patch.crates-io]
+rexc = { path = "../../../../../../crates/rexc" }
 
 [workspace]

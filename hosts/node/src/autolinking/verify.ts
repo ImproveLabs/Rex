@@ -7,9 +7,8 @@ import { LinkError } from "./linked.ts";
 import { APP_LINK_RLIB } from "./link-mode.ts";
 import {
   findEnclosingWorkspace,
-  hasRexRegistryConfig,
   isWorkspaceMember,
-  readRootPatchRex,
+  readRootCratesIoPatch,
   requiredRexPatchesFromLinkManifest,
   workspaceMemberPath,
 } from "./workspace.ts";
@@ -17,7 +16,7 @@ import semver from "semver";
 import { codegenTargetDir, findCodegen } from "./codegen.ts";
 import { codegenCrates } from "./codegen-crates.ts";
 import { readJson } from "./config.ts";
-import { readCrate, REX_REGISTRY, type ResolvedCrate } from "./crate.ts";
+import { readCrate, type ResolvedCrate } from "./crate.ts";
 import { PACKAGE_NAME, realpath } from "./paths.ts";
 import type { Resolution } from "./resolve.ts";
 
@@ -35,22 +34,16 @@ export function verify(resolution: Resolution): Problem[] {
       message: `installed more than once (${duplicate.roots.map(at).join(", ")}); the app links the first. Dedupe it.`,
     });
   }
-  const checkCrate = (crate: ResolvedCrate, own: boolean) => {
-    if (crate.rex && crate.rex.registry !== REX_REGISTRY && !crate.rex.path?.startsWith(resolution.rex.crates)) {
+  const checkCrate = (crate: ResolvedCrate) => {
+    if (crate.rex && !crate.rex.named && !crate.rex.path?.startsWith(resolution.rex.crates)) {
       problems.push({
         where: at(join(crate.dir, "Cargo.toml")),
-        message: `depends on rex other than from the rex registry: write rex = { version = "*", registry = "${REX_REGISTRY}" }`,
-      });
-    }
-    if (own && crate.rex?.registry === REX_REGISTRY && !hasCargoConfig(crate.dir)) {
-      problems.push({
-        where: at(crate.dir),
-        message: "names the rex registry but no .cargo/config.toml above it defines it (rex new writes one)",
+        message: 'depends on rexc other than by name, which the app patches: write rex = { package = "rexc", version = "*" }',
       });
     }
   };
   for (const module of resolution.modules) {
-    if (module.crate) checkCrate(module.crate, module.local);
+    if (module.crate) checkCrate(module.crate);
     const pkg = existsSync(join(module.root, "package.json"))
       ? (readJson(join(module.root, "package.json")) as { peerDependencies?: Record<string, string> })
       : {};
@@ -68,12 +61,12 @@ export function verify(resolution: Resolution): Problem[] {
       problems.push({ where: module.name, message: `no podspec at ${at(module.apple.podspec)}` });
     }
   }
-  for (const crate of resolution.appCrates) checkCrate(crate, true);
+  for (const crate of resolution.appCrates) checkCrate(crate);
   problems.push(...verifyLinkCrate(resolution));
 
   if (resolution.ownerCrate) {
     const owner = resolution.ownerCrate;
-    checkCrate(owner, true);
+    checkCrate(owner);
     if (owner.services.length > 0 || owner.providers.length > 0 || owner.starts.length > 0) {
       problems.push({
         where: at(join(owner.dir, "Cargo.toml")),
@@ -119,7 +112,7 @@ export function verify(resolution: Resolution): Problem[] {
         message: `extra native library ${extra.lib} must be a cdylib crate`,
       });
     }
-    checkCrate(crate, false);
+    checkCrate(crate);
   }
 
   return problems;
@@ -200,13 +193,6 @@ export function verifyCodegen(resolution: Resolution, binary = findCodegen(resol
   return problems;
 }
 
-function hasCargoConfig(dir: string): boolean {
-  for (let current = resolve(dir); ; current = dirname(current)) {
-    if (existsSync(join(current, ".cargo", "config.toml"))) return true;
-    if (dirname(current) === current) return false;
-  }
-}
-
 function verifyEnclosingWorkspace(resolution: Resolution): Problem[] {
   const owner = resolution.ownerCrate;
   if (!owner) return [];
@@ -230,7 +216,7 @@ function verifyEnclosingWorkspace(resolution: Resolution): Problem[] {
   const linkToml = link.files["Cargo.toml"];
   if (linkToml) {
     const need = requiredRexPatchesFromLinkManifest(linkToml, linkDir, workspace.rootDir);
-    const have = readRootPatchRex(workspace.rootManifest);
+    const have = readRootCratesIoPatch(workspace.rootManifest);
     const missing = Object.keys(need)
       .filter((name) => {
         const expected = need[name]!;
@@ -242,16 +228,9 @@ function verifyEnclosingWorkspace(resolution: Resolution): Problem[] {
       const lines = missing.map((name) => `${name} = { path = "${need[name]}" }`).join("\n");
       problems.push({
         where: at(workspace.rootManifest),
-        message: `add [patch.rex] entries:\n${lines}\n(rex explain REX0502)`,
+        message: `add [patch.crates-io] entries:\n${lines}\n(rex explain REX0502)`,
       });
     }
-  }
-
-  if (!hasRexRegistryConfig(workspace.rootDir)) {
-    problems.push({
-      where: at(join(workspace.rootDir, ".cargo", "config.toml")),
-      message: `add a .cargo/config.toml at the workspace root with the rex registry (run rex autolinking link and copy from ${at(linkDir)}/.cargo/config.toml, or rex explain REX0502)`,
-    });
   }
 
   return problems;

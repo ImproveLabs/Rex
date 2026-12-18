@@ -1,5 +1,5 @@
 platform :ios, '18.0'
-require File.join(File.dirname(`node --print "require.resolve('@improvelabs/rex/package.json')"`.strip), 'apple/rex_modules')
+require File.join(File.dirname(`node --print "require.resolve('rexc/package.json')"`.strip), 'apple/rex_modules')
 
 target 'RexFixtureApp' do
   use_rex_modules!

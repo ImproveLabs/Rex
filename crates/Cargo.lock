@@ -182,86 +182,86 @@ dependencies = [
 ]
 
 [[package]]
-name = "rex"
-version = "0.1.0"
-dependencies = [
- "async-executor",
- "futures-lite",
- "futures-util",
- "js-sys",
- "napi-sys",
- "rex-buffer",
- "rex-decl",
- "rex-macros",
- "wasm-bindgen",
- "wasm-bindgen-futures",
-]
-
-[[package]]
 name = "rex-apple-fixture"
 version = "0.1.0"
 dependencies = [
  "futures-executor",
- "rex",
  "rex-apple-fixture-expo",
  "rex-counter",
+ "rexc",
 ]
 
 [[package]]
 name = "rex-apple-fixture-expo"
 version = "0.1.0"
 dependencies = [
- "rex",
-]
-
-[[package]]
-name = "rex-buffer"
-version = "0.1.0"
-dependencies = [
- "rex-decl",
-]
-
-[[package]]
-name = "rex-codegen"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "rex-decl",
- "serde_json",
- "syn",
+ "rexc",
 ]
 
 [[package]]
 name = "rex-counter"
 version = "0.1.0"
 dependencies = [
- "rex",
-]
-
-[[package]]
-name = "rex-decl"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn",
-]
-
-[[package]]
-name = "rex-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "rex-decl",
- "syn",
+ "rexc",
 ]
 
 [[package]]
 name = "rex-shared-types"
 version = "0.1.0"
 dependencies = [
- "rex",
+ "rexc",
+]
+
+[[package]]
+name = "rexc"
+version = "0.10.0"
+dependencies = [
+ "async-executor",
+ "futures-lite",
+ "futures-util",
+ "js-sys",
+ "napi-sys",
+ "rexc-buffer",
+ "rexc-decl",
+ "rexc-macros",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "rexc-buffer"
+version = "0.10.0"
+dependencies = [
+ "rexc-decl",
+]
+
+[[package]]
+name = "rexc-codegen"
+version = "0.10.0"
+dependencies = [
+ "proc-macro2",
+ "rexc-decl",
+ "serde_json",
+ "syn",
+]
+
+[[package]]
+name = "rexc-decl"
+version = "0.10.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "rexc-macros"
+version = "0.10.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rexc-decl",
+ "syn",
 ]
 
 [[package]]

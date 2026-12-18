@@ -24,6 +24,16 @@ export const moduleConfigSchema = z.strictObject({
 });
 export type ModuleConfig = z.infer<typeof moduleConfigSchema>;
 
+/** The link crates a `link.crates` entry can join: `android` and `apple` (the app's library), `web`
+ * (`rex rust build --platform web`) and `node` (the Node add-on). */
+export const LINK_PLATFORMS = ["android", "apple", "web", "node"] as const;
+export type LinkPlatform = (typeof LINK_PLATFORMS)[number];
+/** A `link.crates` entry: a crate directory, linked by every link crate, or one with the link crates it joins. */
+const linkCrateSchema = z.union([
+  z.string().min(1),
+  z.strictObject({ path: z.string().min(1), platforms: z.array(z.enum(LINK_PLATFORMS)).min(1) }),
+]);
+
 export const appConfigSchema = z.strictObject({
   autolinking: z
     .strictObject({
@@ -36,7 +46,7 @@ export const appConfigSchema = z.strictObject({
       /** When set, this app crate is the shipped cdylib/staticlib; the generated link crate is an rlib. */
       owner: z.string().min(1).optional(),
       library: z.string().regex(/^[a-z_][a-z0-9_]*$/).default("rex_app"),
-      crates: z.array(z.string()).default([]),
+      crates: z.array(linkCrateSchema).default([]),
       dir: z.string().default(".rex/link"),
       autoStart: z.boolean().default(true),
     })

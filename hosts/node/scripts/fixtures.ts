@@ -19,7 +19,7 @@ for (const [name, product, crate] of [
 ] as const) {
   const destination = join(out, name);
   mkdirSync(destination, { recursive: true });
-  await $`cargo run -q -p rex-codegen --bin rex-codegen -- check --manifest-path ${join(crate, "Cargo.toml")}`.cwd(crates);
+  await $`cargo run -q -p rexc-codegen --bin rex-codegen -- check --manifest-path ${join(crate, "Cargo.toml")}`.cwd(crates);
   await $`cp ${join(build, `lib${product}.dylib`)} ${join(destination, `lib${name}.dylib`)}`;
   await $`cp ${join(crate, "generated/rex.json")} ${join(destination, "rex.json")}`;
   console.log(`fixture ${name}`);

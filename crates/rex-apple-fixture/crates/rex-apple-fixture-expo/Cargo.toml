@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-rex = { path = "../../../rex" }
+rex = { package = "rexc", path = "../../../rexc" }
 
 # Its Spec lands beside the class, which only `rex-apple/scripts/check-expo.mjs` builds (with expo-modules-core).
 [package.metadata.rex]

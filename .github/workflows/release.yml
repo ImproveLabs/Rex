@@ -50,7 +50,7 @@ jobs:
           targets: ${{ matrix.target }}
       - name: Build rex-codegen
         working-directory: crates
-        run: cargo build --release --target ${{ matrix.target }} -p rex-codegen --bin rex-codegen
+        run: cargo build --release --target ${{ matrix.target }} -p rexc-codegen --bin rex-codegen
       - name: Stage binary
         shell: bash
         run: |
@@ -136,7 +136,7 @@ jobs:
           path: maven
           if-no-files-found: error
   stage:
-    name: Stage and verify @improvelabs/rex
+    name: Stage and verify rexc
     needs:
       - build-codegen
       - build-apple
@@ -239,9 +239,9 @@ jobs:
 
           for tgz in ./tarballs/*.tgz; do
             pkg_name="$(tar -xOzf "$tgz" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).name")"
-            if [ "$pkg_name" = "@improvelabs/rex" ]; then
+            if [ "$pkg_name" = "rexc" ]; then
               require_exec "$tgz" package/apple/bin/RexMacros
-            elif [ "$pkg_name" = "@improvelabs/rex-win32-x64" ]; then
+            elif [ "$pkg_name" = "rexc-win32-x64" ]; then
               require_present "$tgz" package/bin/rex-codegen.exe
             else
               require_exec "$tgz" package/bin/rex-codegen
@@ -291,7 +291,7 @@ jobs:
         with:
           name: rex-npm-tarballs
           path: tarballs
-      - name: Publish platform packages and @improvelabs/rex
+      - name: Publish platform packages and rexc
         run: |
           set -euo pipefail
           pkg_field() {
@@ -317,7 +317,7 @@ jobs:
 
           for tgz in ./tarballs/*.tgz; do
             name="$(pkg_field "$tgz" name)"
-            if [ "$name" = "@improvelabs/rex" ]; then
+            if [ "$name" = "rexc" ]; then
               main_tgz="$tgz"
               main_version="$(pkg_field "$tgz" version)"
             else
@@ -326,7 +326,7 @@ jobs:
           done
 
           if [ -z "$main_tgz" ] || [ -z "$main_version" ]; then
-            echo "::error::Main @improvelabs/rex tarball missing from artifact"
+            echo "::error::Main rexc tarball missing from artifact"
             exit 1
           fi
 
@@ -344,13 +344,13 @@ jobs:
             fi
           done
 
-          if npm view "@improvelabs/rex@${main_version}" version >/dev/null 2>&1; then
-            echo "Skip @improvelabs/rex@${main_version} (already on npm)"
+          if npm view "rexc@${main_version}" version >/dev/null 2>&1; then
+            echo "Skip rexc@${main_version} (already on npm)"
           else
             npm publish "$main_tgz" --access public
           fi
 
-          if wait_for_npm_version "@improvelabs/rex" "${main_version}"; then
+          if wait_for_npm_version "rexc" "${main_version}"; then
             TAG="v${main_version}"
             if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
               echo "Tag ${TAG} already exists"
@@ -359,6 +359,6 @@ jobs:
               git push origin "refs/tags/${TAG}"
             fi
           else
-            echo "::error::@improvelabs/rex@${main_version} is not on npm after publish"
+            echo "::error::rexc@${main_version} is not on npm after publish"
             exit 1
           fi

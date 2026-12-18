@@ -836,9 +836,9 @@ which is committed. [REX.md](../REX.md) section 6 says what each file holds and 
 
 ```sh
 cd rust
-cargo run -p rex-codegen --bin rex-codegen -- generate --manifest-path <crate>/Cargo.toml
-cargo run -p rex-codegen --bin rex-codegen -- check --manifest-path <crate>/Cargo.toml   # in CI
-cargo run -p rex-codegen --bin rex-codegen -- explain <code>                             # e.g. REX0401
+cargo run -p rexc-codegen --bin rex-codegen -- generate --manifest-path <crate>/Cargo.toml
+cargo run -p rexc-codegen --bin rex-codegen -- check --manifest-path <crate>/Cargo.toml   # in CI
+cargo run -p rexc-codegen --bin rex-codegen -- explain <code>                             # e.g. REX0401
 ```
 
 - `generate` writes `generated/` (Specs, `Types.kt`/`<Crate>Types.swift`, `Callbacks.kt`, the registration lists
@@ -1122,7 +1122,7 @@ import RexNodeAPI
 `generated/rex.json` beside the dynamic library as `rex.json`, then load it:
 
 ```ts
-import { loadRexLibrary } from "@improvelabs/rex";
+import { loadRexLibrary } from "rexc";
 
 const clipboard = loadRexLibrary("./libClipboardModules.dylib").module("Clipboard");
 clipboard.write("hello");

@@ -9,7 +9,7 @@ import {
 
 /**
  * Publishes the staged tarballs to npm through trusted publishing (OIDC, no token), the platform packages before
- * `@improvelabs/rex`, which depends on them, and tags the commit `v<version>`. Only a push to `production` publishes;
+ * `rexc`, which depends on them, and tags the commit `v<version>`. Only a push to `production` publishes;
  * a manual run stops after staging. A version already on npm is skipped.
  */
 export const publishJob = {
@@ -26,7 +26,7 @@ export const publishJob = {
     requireCommitOnBranchStep("main"),
     downloadArtifactStep("tarballs", { name: "rex-npm-tarballs" }),
     {
-      name: "Publish platform packages and @improvelabs/rex",
+      name: "Publish platform packages and rexc",
       run: sh`
         set -euo pipefail
         pkg_field() {
@@ -52,7 +52,7 @@ export const publishJob = {
 
         for tgz in ./tarballs/*.tgz; do
           name="$(pkg_field "$tgz" name)"
-          if [ "$name" = "@improvelabs/rex" ]; then
+          if [ "$name" = "rexc" ]; then
             main_tgz="$tgz"
             main_version="$(pkg_field "$tgz" version)"
           else
@@ -61,7 +61,7 @@ export const publishJob = {
         done
 
         if [ -z "$main_tgz" ] || [ -z "$main_version" ]; then
-          echo "::error::Main @improvelabs/rex tarball missing from artifact"
+          echo "::error::Main rexc tarball missing from artifact"
           exit 1
         fi
 
@@ -79,13 +79,13 @@ export const publishJob = {
           fi
         done
 
-        if npm view "@improvelabs/rex@\${main_version}" version >/dev/null 2>&1; then
-          echo "Skip @improvelabs/rex@\${main_version} (already on npm)"
+        if npm view "rexc@\${main_version}" version >/dev/null 2>&1; then
+          echo "Skip rexc@\${main_version} (already on npm)"
         else
           npm publish "$main_tgz" --access public
         fi
 
-        if wait_for_npm_version "@improvelabs/rex" "\${main_version}"; then
+        if wait_for_npm_version "rexc" "\${main_version}"; then
           TAG="v\${main_version}"
           if git rev-parse "refs/tags/\${TAG}" >/dev/null 2>&1; then
             echo "Tag \${TAG} already exists"
@@ -94,7 +94,7 @@ export const publishJob = {
             git push origin "refs/tags/\${TAG}"
           fi
         else
-          echo "::error::@improvelabs/rex@\${main_version} is not on npm after publish"
+          echo "::error::rexc@\${main_version} is not on npm after publish"
           exit 1
         fi
       `,

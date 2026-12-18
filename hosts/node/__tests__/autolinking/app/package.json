@@ -4,7 +4,7 @@
   "private": true,
   "description": "An app that links two Rex modules with no scripts of its own",
   "dependencies": {
-    "@improvelabs/rex": "*"
+    "rexc": "*"
   },
   "rex": {
     "link": { "library": "rex_fixture" }

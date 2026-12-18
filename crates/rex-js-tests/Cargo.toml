@@ -13,7 +13,7 @@ allocation-check = []
 
 [dependencies]
 rex-counter = { path = "../rex-counter", features = ["js", "jvm"] }
-rex = { path = "../rex", features = ["js", "jvm"] }
+rex = { package = "rexc", path = "../rexc", features = ["js", "jvm"] }
 
 # Keep JS feature selection local to the Hermes fixture.
 [workspace]

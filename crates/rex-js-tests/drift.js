@@ -29,7 +29,7 @@
   const existing = native.start("test", () => {});
   const prototype = Object.getPrototypeOf(existing);
   if (Object.getOwnPropertyDescriptor(prototype, "cancel").value) delete prototype.cancel;
-  const { Downloads } = require("../rex-codegen/tests/fixtures/crates/rex-lifetimes-fixture/generated/typescript/Downloads.gen");
+  const { Downloads } = require("../rexc-codegen/tests/fixtures/crates/rex-lifetimes-fixture/generated/typescript/Downloads.gen");
   if (Downloads === native) throw Error("missing object drift check");
   for (const object of [existing, Downloads.start("test", () => {})]) {
     try {

@@ -56,27 +56,22 @@ export function workspaceMemberPath(workspace: EnclosingWorkspace, projectRoot: 
   return posix(relative(workspace.rootDir, resolve(projectRoot, dir)));
 }
 
-/** `[patch.rex]` entries the generated link crate needs, as paths relative to `workspaceRoot`. */
+type PatchedManifest = { patch?: { "crates-io"?: Record<string, { path?: string }> } };
+
+/** `[patch.crates-io]` entries the generated link crate needs, as paths relative to `workspaceRoot`. */
 export function requiredRexPatchesFromLinkManifest(linkCargoToml: string, linkDir: string, workspaceRoot: string): Record<string, string> {
-  const parsed = parseToml(linkCargoToml) as { patch?: { rex?: Record<string, { path?: string }> } };
+  const parsed = parseToml(linkCargoToml) as PatchedManifest;
   const out: Record<string, string> = {};
-  for (const [name, spec] of Object.entries(parsed.patch?.rex ?? {})) {
+  for (const [name, spec] of Object.entries(parsed.patch?.["crates-io"] ?? {})) {
     if (!spec?.path) continue;
     out[name] = posix(relative(workspaceRoot, resolve(linkDir, spec.path)));
   }
   return out;
 }
 
-export function readRootPatchRex(rootManifest: string): Record<string, { path?: string }> {
-  const parsed = parseToml(readFileSync(rootManifest, "utf8")) as { patch?: { rex?: Record<string, { path?: string }> } };
-  return parsed.patch?.rex ?? {};
-}
-
-export function hasRexRegistryConfig(dir: string): boolean {
-  const path = join(dir, ".cargo", "config.toml");
-  if (!existsSync(path)) return false;
-  const text = readFileSync(path, "utf8");
-  return text.includes('registry = "rex"') || text.includes("registries.rex");
+export function readRootCratesIoPatch(rootManifest: string): Record<string, { path?: string }> {
+  const parsed = parseToml(readFileSync(rootManifest, "utf8")) as PatchedManifest;
+  return parsed.patch?.["crates-io"] ?? {};
 }
 /**
  * The root of the nearest enclosing Cargo workspace whose `members` list `dir` (exactly, or by a `*` glob), read from

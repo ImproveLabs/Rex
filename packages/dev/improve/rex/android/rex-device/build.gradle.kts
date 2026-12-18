@@ -92,11 +92,11 @@ val cargoBuildAndroid by tasks.registering(Exec::class) {
     "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER",
     File(ndkDir, "toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang").path,
   )
-  inputs.dir(rustDir.dir("rex/src"))
-  inputs.dir(rustDir.dir("rex-macros/src"))
-  inputs.dir(rustDir.dir("rex-decl/src"))
+  inputs.dir(rustDir.dir("rexc/src"))
+  inputs.dir(rustDir.dir("rexc-macros/src"))
+  inputs.dir(rustDir.dir("rexc-decl/src"))
   inputs.dir(testkitDir.dir("src"))
-  inputs.dir(rustDir.dir("rex-buffer/src"))
+  inputs.dir(rustDir.dir("rexc-buffer/src"))
   inputs.dir(rustDir.dir("rex-shared-types/src"))
   outputs.file(testkitDir.file("target/aarch64-linux-android/release/librex_android_testkit.so"))
 }

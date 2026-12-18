@@ -15,7 +15,7 @@ describe("rex web browser", () => {
       outdir: www,
       target: "browser",
       alias: {
-        "@improvelabs/rex/web": join(import.meta.dir, "../src/web/index.ts"),
+        "rexc/web": join(import.meta.dir, "../src/web/index.ts"),
       },
     });
     writeFileSync(

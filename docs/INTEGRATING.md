@@ -70,16 +70,16 @@ rules of its own for Rex.
 
 ## 3. Rust crates and the Swift package
 
-**Rust**: depend on the crates by path. A crate that calls modules depends on `rex`, and generates its API with
+**Rust**: depend on the crates by path (published as `rexc`, `rexc-buffer`, ...; code names them `rex`, `rex_buffer`). A crate that calls modules depends on `rex`, and generates its API with
 `rex-codegen` in its build script ([WRITING-A-MODULE.md](WRITING-A-MODULE.md), section 12):
 
 ```toml
 [dependencies]
-rex = { path = "../rex/crates/rex" }
-rex-buffer = { path = "../rex/crates/rex-buffer" }   # only if it declares buffer layouts
+rex = { package = "rexc", path = "../rex/crates/rexc" }
+rex-buffer = { package = "rexc-buffer", path = "../rex/crates/rexc-buffer" }   # only if it declares buffer layouts
 
 [build-dependencies]
-rex-codegen = { path = "../rex/crates/rex-codegen" }
+rex-codegen = { package = "rexc-codegen", path = "../rex/crates/rexc-codegen" }
 ```
 
 Build the library for each target the app ships: `aarch64-linux-android` (a `cdylib`, linked with the NDK's clang,

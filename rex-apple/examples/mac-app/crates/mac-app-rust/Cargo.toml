@@ -11,7 +11,7 @@ name = "mac_app_rust"
 crate-type = ["staticlib"]
 
 [dependencies]
-rex = { path = "../../../../../crates/rex" }
+rex = { package = "rexc", path = "../../../../../crates/rexc" }
 mac-app-info = { path = "../mac-app-info" }
 
 # The Specs and types of the library target's modules land in that target.

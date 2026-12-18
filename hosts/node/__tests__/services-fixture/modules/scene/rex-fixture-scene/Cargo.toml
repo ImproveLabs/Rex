@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-rex = { path = "../../../../../../../crates/rex", features = ["js"] }
+rex = { package = "rexc", path = "../../../../../../../crates/rexc", features = ["js"] }
 
 [package.metadata.rex]
 typescript-dir = "../src/generated"

@@ -19,21 +19,21 @@ name = "rex-fixture-shared"
 version = "0.1.0"
 
 [[patch.unused]]
-name = "rex"
-version = "0.1.0"
+name = "rexc"
+version = "0.10.0"
 
 [[patch.unused]]
-name = "rex-buffer"
-version = "0.1.0"
+name = "rexc-buffer"
+version = "0.10.0"
 
 [[patch.unused]]
-name = "rex-codegen"
-version = "0.1.0"
+name = "rexc-codegen"
+version = "0.10.0"
 
 [[patch.unused]]
-name = "rex-decl"
-version = "0.1.0"
+name = "rexc-decl"
+version = "0.10.0"
 
 [[patch.unused]]
-name = "rex-macros"
-version = "0.1.0"
+name = "rexc-macros"
+version = "0.10.0"

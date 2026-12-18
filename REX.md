@@ -754,7 +754,7 @@ Everything Rex writes for other languages lives in one folder per crate, committ
 
 **Web runtime.** `<Module>.gen.web.ts` implements the same `<Module>Module` type for wasm. Generated
 methods call the linked module through `rexWebInvoke` or `rexWebInvokeAsync`.
-The `@improvelabs/rex/web` entry supplies `rexWebReady`, the generated codec, and `rexWebInvoke`. Build with
+The `rexc/web` entry supplies `rexWebReady`, the generated codec, and `rexWebInvoke`. Build with
 `rex rust build --platform web` (wasm-bindgen 0.2.130, one link crate per app). Await `rexWebReady` once at
 startup. Calls before initialization finishes throw `ERR_REX_WEB_NOT_READY`.
 
@@ -767,7 +767,7 @@ override that URL.
 a precompiled `WebAssembly.Module`, Rex passes it straight to wasm-bindgen without fetching or compiling bytes.
 
 ```ts
-import { rexWebReady } from "@improvelabs/rex/web";
+import { rexWebReady } from "rexc/web";
 import * as glue from "./.rex/web/rex_link.js";
 import wasm from "./.rex/web/rex_link_bg.wasm";
 
@@ -810,7 +810,7 @@ listener closure types in event maps (implemented on native only).
 
 Constants that exist only on Kotlin or Swift remain unavailable on web unless duplicated in the `web=` TypeScript Spec.
 
-**Host JVM tests (`librex-core`).** The `@improvelabs/rex` npm package mirrors Expo's Android tree under
+**Host JVM tests (`librex-core`).** The `rexc` npm package mirrors Expo's Android tree under
 `android/cpp/`. Its top-level `CMakeLists.txt` is the React Native bridge (`find_package(ReactAndroid …)`), so an app
 that only runs Kotlin JVM unit tests on a Mac or Linux host cannot configure that file without React Native's prefab. For
 that case Rex ships `android/cpp/host/CMakeLists.txt`, which builds `librex-core` from Rex's `rex/*.cpp` sources and a
@@ -820,9 +820,9 @@ Unpack kolibri's published `cpp` classifier zip, drop kolibri's `env.cpp`, and o
 `android/cpp/kolibri-patches/` (see `UPSTREAM.md`), the way `:api:unpackKolibriCpp` does. Then configure and build:
 
 ```sh
-cmake -S node_modules/@improvelabs/rex/android/cpp/host -B build/rex-host -G Ninja \
+cmake -S node_modules/rexc/android/cpp/host -B build/rex-host -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DREX_CPP_DIR=node_modules/@improvelabs/rex/android/cpp \
+  -DREX_CPP_DIR=node_modules/rexc/android/cpp \
   -DKOLIBRI_DIR=build/kolibri-cpp \
   -DJAVA_HOME="$(/usr/libexec/java_home)"
 cmake --build build/rex-host --target rex-core
@@ -1139,8 +1139,8 @@ hand in the form of Appendix A, and take the generator's output as soon as S0 em
 the equivalent `#[rex::module]` trait and type derives, since that generator already knew every member. The class
 then extends its Spec, its members gain `override` and lose their annotations, and its events move to the Spec. The
 compiler lists what is left. Modules are converted in one pass, not kept running on the old shape meanwhile. The tool
-is not part of Rex's shipped surface: it was `rex-convert` in `crates/rex-codegen`, and S5 removed it with the manifest
-generator, so a module still class-first is converted with `cargo run -p rex-codegen --bin rex-convert` at revision
+is not part of Rex's shipped surface: it was `rex-convert` in `crates/rexc-codegen`, and S5 removed it with the manifest
+generator, so a module still class-first is converted with `cargo run -p rexc-codegen --bin rex-convert` at revision
 `f5ac3ccf`, the last that has it.
 
 ## 14. Risks and open questions
@@ -1344,7 +1344,7 @@ is its own workspace. No Swift or Kotlin is built for it: the link crate enables
 into platform modules fail with `ERR_REX_NOT_MOCKED`.
 
 ```ts
-import { loadRexRustLibrary } from "@improvelabs/rex";
+import { loadRexRustLibrary } from "rexc";
 
 loadRexRustLibrary(".rex/node/rex_node.node"); // installs the modules in globalThis.expo.modules
 const { RustCounter } = await import("./generated/typescript/RustCounter.gen.ts");

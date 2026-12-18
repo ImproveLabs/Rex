@@ -3,5 +3,5 @@
   "version": "0.1.0",
   "description": "A Rex module implemented in Rust, which JavaScript calls",
   "main": "src/index.ts",
-  "peerDependencies": { "@improvelabs/rex": "*" }
+  "peerDependencies": { "rexc": "*" }
 }

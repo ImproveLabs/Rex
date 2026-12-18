@@ -2,11 +2,11 @@ import { ACTIONS, downloadArtifactStep, setupNodeStep, sh, uploadArtifactStep } 
 import { workspaceSteps } from "#workspace-steps";
 
 /**
- * Builds `@improvelabs/rex` and its platform packages from the build jobs' artifacts, verifies them, and packs them
+ * Builds `rexc` and its platform packages from the build jobs' artifacts, verifies them, and packs them
  * into the artifact `rex-npm-tarballs`, which the publish job publishes.
  */
 export const stageJob = {
-  name: "Stage and verify @improvelabs/rex",
+  name: "Stage and verify rexc",
   needs: ["build-codegen", "build-apple", "build-android"],
   "runs-on": "ubuntu-24.04",
   steps: [
@@ -99,9 +99,9 @@ export const stageJob = {
 
         for tgz in ./tarballs/*.tgz; do
           pkg_name="$(tar -xOzf "$tgz" package/package.json | node -pe "JSON.parse(fs.readFileSync(0,'utf8')).name")"
-          if [ "$pkg_name" = "@improvelabs/rex" ]; then
+          if [ "$pkg_name" = "rexc" ]; then
             require_exec "$tgz" package/apple/bin/RexMacros
-          elif [ "$pkg_name" = "@improvelabs/rex-win32-x64" ]; then
+          elif [ "$pkg_name" = "rexc-win32-x64" ]; then
             require_present "$tgz" package/bin/rex-codegen.exe
           else
             require_exec "$tgz" package/bin/rex-codegen

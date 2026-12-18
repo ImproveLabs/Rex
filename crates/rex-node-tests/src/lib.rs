@@ -1,7 +1,7 @@
 //! The rex-js-tests fixture, compiled unchanged and exported through Rex's Node-API host.
 #[path = "../../rex-js-tests/src/bench.rs"]
 mod bench;
-#[path = "../../rex-codegen/tests/fixtures/crates/rex-lifetimes-fixture/src/rex.rs"]
+#[path = "../../rexc-codegen/tests/fixtures/crates/rex-lifetimes-fixture/src/rex.rs"]
 mod downloads;
 #[path = "../../rex-js-tests/src/lifetimes.rs"]
 mod lifetimes;

@@ -41,7 +41,7 @@ export async function rexBench(options: RexBenchOptions): Promise<number> {
   const rex = join(here, "rex/.build/release/libBenchRex.dylib");
   const manifest = join(here, "rex/crates/rex-node-bench/generated/rex.json");
   if (options.build) {
-    run("cargo", ["run", "-q", "-p", "rex-codegen", "--bin", "rex-codegen", "--", "check", "--manifest-path", join(here, "rex/crates/rex-node-bench/Cargo.toml")], join(root, "../../crates"));
+    run("cargo", ["run", "-q", "-p", "rexc-codegen", "--bin", "rex-codegen", "--", "check", "--manifest-path", join(here, "rex/crates/rex-node-bench/Cargo.toml")], join(root, "../../crates"));
     // The flags NodeSwift's builder passes.
     const napi = 8;
     const nodeswiftFlags = [

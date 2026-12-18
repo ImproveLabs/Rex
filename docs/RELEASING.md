@@ -1,6 +1,6 @@
 # Releasing
 
-Rex publishes `@improvelabs/rex` and its five platform packages (`@improvelabs/rex-<os>-<cpu>`) to npm when the
+Rex publishes `rexc` and its five platform packages (`rexc-<os>-<cpu>`) to npm when the
 `production` branch is updated. The version is always the one in `hosts/node/package.json` on that commit.
 
 ## Ship a release
@@ -32,12 +32,12 @@ To exercise the build and verification without publishing, run **Release** from 
 - On npmjs.com, register trusted publishing for each package (OIDC), for example:
 
   ```sh
-  npm trust github @improvelabs/rex --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
-  npm trust github @improvelabs/rex-darwin-arm64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
-  npm trust github @improvelabs/rex-darwin-x64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
-  npm trust github @improvelabs/rex-linux-arm64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
-  npm trust github @improvelabs/rex-linux-x64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
-  npm trust github @improvelabs/rex-win32-x64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
+  npm trust github rexc --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
+  npm trust github rexc-darwin-arm64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
+  npm trust github rexc-darwin-x64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
+  npm trust github rexc-linux-arm64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
+  npm trust github rexc-linux-x64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
+  npm trust github rexc-win32-x64 --repo ImproveLabs/Rex --file release.yml --env npm --allow-publish
   ```
 
 The workflow uses npm trusted publishing (no `NPM_TOKEN`). The publish job requires npm **11.5.1** or newer and refuses

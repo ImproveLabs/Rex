@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import type { RexPaths } from "./paths.ts";
 
 export function platformPackageName(platform = process.platform, arch = process.arch): string {
-  return `@improvelabs/rex-${platform}-${arch}`;
+  return `rexc-${platform}-${arch}`;
 }
 
 const exe = (name: string) => (process.platform === "win32" ? `${name}.exe` : name);
@@ -28,7 +28,7 @@ function prebuilt(rex: RexPaths): string | undefined {
 export function buildCodegen(rex: RexPaths, targetDir: string): string {
   const result = spawnSync(
     process.env.CARGO ?? "cargo",
-    ["build", "--release", "-p", "rex-codegen", "--bin", "rex-codegen", "--message-format=json-render-diagnostics"],
+    ["build", "--release", "-p", "rexc-codegen", "--bin", "rex-codegen", "--message-format=json-render-diagnostics"],
     {
       cwd: rex.crates,
       env: { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDir },
@@ -57,7 +57,7 @@ export function findCodegen(rex: RexPaths, targetDir = codegenTargetDir(rex)): s
   return process.env.REX_CODEGEN || prebuilt(rex) || buildCodegen(rex, targetDir);
 }
 
-/** Runs rex-codegen in the crate's directory, so Cargo reads the crate's `.cargo/config.toml` (its `rex` registry). */
+/** Runs rex-codegen in the crate's directory, so Cargo reads the crate's own workspace and its patches. */
 export function runCodegen(binary: string, args: string[], cwd: string): number {
   const result = spawnSync(binary, args, { cwd, stdio: "inherit" });
   if (result.error) throw result.error;

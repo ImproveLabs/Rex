@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "imports": {
-    "@improvelabs/rex/web": "../../hosts/node/src/web/index.ts"
+    "rexc/web": "../../hosts/node/src/web/index.ts"
   }
 }

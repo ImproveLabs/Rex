@@ -140,26 +140,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "rex"
+name = "rex-web-fixture"
 version = "0.1.0"
+dependencies = [
+ "rexc",
+]
+
+[[package]]
+name = "rexc"
+version = "0.10.0"
 dependencies = [
  "async-executor",
  "futures-lite",
  "futures-util",
  "js-sys",
- "rex-buffer",
- "rex-macros",
+ "rexc-buffer",
+ "rexc-macros",
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
 
 [[package]]
-name = "rex-buffer"
-version = "0.1.0"
+name = "rexc-buffer"
+version = "0.10.0"
 
 [[package]]
-name = "rex-decl"
-version = "0.1.0"
+name = "rexc-decl"
+version = "0.10.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -167,20 +174,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "rex-macros"
-version = "0.1.0"
+name = "rexc-macros"
+version = "0.10.0"
 dependencies = [
  "proc-macro2",
  "quote",
- "rex-decl",
+ "rexc-decl",
  "syn",
-]
-
-[[package]]
-name = "rex-web-fixture"
-version = "0.1.0"
-dependencies = [
- "rex",
 ]
 
 [[package]]

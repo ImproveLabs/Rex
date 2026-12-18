@@ -2,6 +2,7 @@
 // workspace that depends on `rex` (docs/AUTOLINKING.md, "Generating for the whole app").
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
+import { REX_PACKAGE } from "./crate.ts";
 import { realpath } from "./paths.ts";
 import type { Resolution } from "./resolve.ts";
 
@@ -39,7 +40,7 @@ export function workspaceRexCrates(projectRoot: string): string[] {
   const metadata = JSON.parse(result.stdout) as CargoMetadata;
   const members = new Set(metadata.workspace_members);
   return metadata.packages
-    .filter((p) => members.has(p.id) && p.dependencies.some((d) => d.name === "rex" && d.kind !== "dev"))
+    .filter((p) => members.has(p.id) && p.dependencies.some((d) => d.name === REX_PACKAGE && d.kind !== "dev"))
     .map((p) => p.manifest_path)
     .sort();
 }

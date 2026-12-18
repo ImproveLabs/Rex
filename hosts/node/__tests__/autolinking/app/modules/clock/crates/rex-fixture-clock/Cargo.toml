@@ -5,12 +5,12 @@ edition = "2021"
 publish = false
 
 [dependencies]
-rex = { version = "*", registry = "rex", features = ["js"] }
+rex = { package = "rexc", version = "*", features = ["js"] }
 
 [package.metadata.rex]
 typescript-dir = "../../src/generated"
 
-[patch.rex]
-rex = { path = "../../../../../../../../crates/rex" }
+[patch.crates-io]
+rexc = { path = "../../../../../../../../crates/rexc" }
 
 [workspace]

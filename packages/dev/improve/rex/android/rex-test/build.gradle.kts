@@ -28,18 +28,18 @@ val cargoBuild by tasks.registering(Exec::class) {
   workingDir = rustDir.dir("rex-android-testkit").asFile
   commandLine("cargo", "build", "--release", "--offline")
   environment("CARGO_TARGET_DIR", rustTarget.asFile.path)
-  inputs.dir(rustDir.dir("rex/src"))
-  inputs.dir(rustDir.dir("rex-macros/src"))
-  inputs.dir(rustDir.dir("rex-decl/src"))
+  inputs.dir(rustDir.dir("rexc/src"))
+  inputs.dir(rustDir.dir("rexc-macros/src"))
+  inputs.dir(rustDir.dir("rexc-decl/src"))
   inputs.dir(rustDir.dir("rex-android-testkit"))
-  inputs.dir(rustDir.dir("rex-buffer"))
+  inputs.dir(rustDir.dir("rexc-buffer"))
   inputs.dir(rustDir.dir("rex-shared-types/src"))
   outputs.file(testkit)
 }
 
 val cargoTest by tasks.registering(Exec::class) {
   // The rex crate's own tests, on its Android backend (`jvm`: the Android backend on this host).
-  workingDir = rustDir.dir("rex").asFile
+  workingDir = rustDir.dir("rexc").asFile
   commandLine("cargo", "test", "--release", "--offline", "--features", "jvm")
   environment("CARGO_TARGET_DIR", rustTarget.asFile.path)
 }

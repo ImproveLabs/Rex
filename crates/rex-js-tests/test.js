@@ -99,7 +99,7 @@ import { RustCounter } from "../rex-counter/generated/typescript/RustCounter.gen
 // The same declaration is compiled into the test library and read by rex-codegen.
 // Only an identical transitive fingerprint selects the original module.
 (function () {
-  const { Downloads } = require("../rex-codegen/tests/fixtures/crates/rex-lifetimes-fixture/generated/typescript/Downloads.gen");
+  const { Downloads } = require("../rexc-codegen/tests/fixtures/crates/rex-lifetimes-fixture/generated/typescript/Downloads.gen");
   if (Downloads !== expo.modules.Downloads) throw Error("object or listener fingerprint drift");
   const download = Downloads.start("test", () => {});
   if (Downloads.group([download]).items[0] !== download || Downloads.active(download).handle !== download)

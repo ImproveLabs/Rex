@@ -1,6 +1,6 @@
 {
-  "name": "@improvelabs/rex",
-  "version": "0.9.1",
+  "name": "rexc",
+  "version": "0.10.0",
   "private": true,
   "description": "Declare modules in Rust, generate Swift, Kotlin and TypeScript bindings, and autolink them in native apps. Includes the Bun and Node host.",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "type": "module",
   "workspaces": ["__tests__/web-fixture"],
   "imports": {
-    "@improvelabs/rex/web": "./src/web/index.ts"
+    "rexc/web": "./src/web/index.ts"
   },
   "exports": {
     ".": "./src/index.ts",

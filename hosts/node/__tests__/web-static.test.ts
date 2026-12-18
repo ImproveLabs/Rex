@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { $ } from "bun";
 import { Miniflare } from "miniflare";
 import { join } from "node:path";
-import { rexWebReady } from "@improvelabs/rex/web";
+import { rexWebReady } from "rexc/web";
 import * as glue from "./web-fixture/.rex/web/rex_link.js";
 
 const fixture = join(import.meta.dir, "web-fixture");

@@ -1,4 +1,4 @@
-import { rexWebReady } from "@improvelabs/rex/web";
+import { rexWebReady } from "rexc/web";
 import * as glue from "./.rex/web/rex_link.js";
 import wasm from "./.rex/web/rex_link_bg.wasm";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";

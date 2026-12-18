@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-rex = { path = "../rex" }
+rex = { package = "rexc", path = "../rexc" }
 
 [package.metadata.rex]
 # The Swift Spec lands in the Swift target that implements it (the end-to-end fixture).

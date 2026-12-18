@@ -1,7 +1,6 @@
 // `rex new`: a module package with Rust, Kotlin, Swift and TypeScript halves, from templates/module.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { cargoConfig } from "./link.ts";
 import type { RexPaths } from "./paths.ts";
 
 export interface NewModuleOptions {
@@ -59,7 +58,6 @@ export function newModule(rex: RexPaths, options: NewModuleOptions): string[] {
     }
   };
   copy(join(rex.templates, "module"), dir);
-  write(join(dir, ".cargo", "config.toml"), cargoConfig());
   write(join(dir, ".gitignore"), "node_modules/\ncrates/target/\ncrates/Cargo.lock\n");
   return written;
 }

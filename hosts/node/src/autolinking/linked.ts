@@ -13,7 +13,7 @@ import {
   type ManifestService,
   type ManifestStart,
   readCrate,
-  REX_CRATES,
+  isRexCrate,
   type ResolvedCrate,
 } from "./crate.ts";
 
@@ -72,8 +72,7 @@ export interface LinkedOptions {
 
 /**
  * The services, providers and start hooks of `roots` (the linked crates) and of the crates their dependencies reach,
- * checked, with the lines `run()` gets. `byPackage` holds the module crates, which others take from the `rex`
- * registry by package name.
+ * checked, with the lines `run()` gets. `byPackage` holds the module crates, which others take by package name.
  */
 export function linked(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCrate>, options: LinkedOptions): Linked {
   const graph = dependencyGraph(roots, byPackage);
@@ -228,7 +227,7 @@ interface Graph {
   cfg: Map<string, Cfg>;
 }
 
-/** The crates `roots` link, following their linked dependencies by path and from the `rex` registry. */
+/** The crates `roots` link, following their linked dependencies by path and by name (module crates, by package). */
 function dependencyGraph(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCrate>): Graph {
   const crates = new Map<string, ResolvedCrate>();
   const closures = new Map<string, Set<string>>();
@@ -238,8 +237,8 @@ function dependencyGraph(roots: ResolvedCrate[], byPackage: Map<string, Resolved
       ...crate.linked.paths
         .filter((dir) => existsSync(join(dir, "Cargo.toml")))
         .map((dir) => ({ crate: crates.get(dir) ?? readCrate(dir), cfg: crate.linked.cfg.get(dir) })),
-      ...crate.linked.registry
-        .filter((name) => !REX_CRATES.some((builtin) => builtin === name))
+      ...crate.linked.named
+        .filter((name) => !isRexCrate(name))
         .flatMap((name) => {
           const dependency = byPackage.get(name);
           return dependency ? [{ crate: dependency, cfg: crate.linked.cfg.get(name) }] : [];

@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-rex = { version = "*", registry = "rex" }
+rex = { package = "rexc", version = "*" }
 
 [package.metadata.rex]
 kotlin-dir = "../../android/generated"
@@ -14,7 +14,7 @@ typescript-dir = "../../src/generated"
 
 # The module's own builds take Rex from this checkout. In an app, the link crate patches `rex` instead: Cargo
 # ignores [patch] in a dependency.
-[patch.rex]
-rex = { path = "../../../../../../../../crates/rex" }
+[patch.crates-io]
+rexc = { path = "../../../../../../../../crates/rexc" }
 
 [workspace]

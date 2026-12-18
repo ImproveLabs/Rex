@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-rex = { path = "../rex" }
+rex = { package = "rexc", path = "../rexc" }
 
 # The Kotlin package `generated/android/kotlin` writes the types in.
 [package.metadata.rex]

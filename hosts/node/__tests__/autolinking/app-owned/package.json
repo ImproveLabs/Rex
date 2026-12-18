@@ -4,7 +4,7 @@
   "private": true,
   "description": "Autolinking fixture where the app owns the shipped native library",
   "dependencies": {
-    "@improvelabs/rex": "*"
+    "rexc": "*"
   },
   "rex": {
     "link": {

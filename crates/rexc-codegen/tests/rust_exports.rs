@@ -113,7 +113,10 @@ fn a_union_imported_from_a_platform_crate_cannot_change_shapes() {
     let dir = scratch("imported-union");
     let native = dir.join("native");
     let remote_manifest = native.join("Cargo.toml");
-    write(&remote_manifest, "[package]\nname = \"native\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n");
+    write(
+        &remote_manifest,
+        "[package]\nname = \"native\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nrexc = \"*\"\n\n[workspace]\n",
+    );
     write(
         &native.join("src/lib.rs"),
         r#"

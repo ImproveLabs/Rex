@@ -203,7 +203,7 @@ impl Placement<'_> {
                     TypeParamBound::Trait(bound) => bound.path.segments.last().is_some_and(|part| {
                         let name = part.ident.to_string();
                         std::iter::once(self.owner)
-                            .chain(&self.owner.dependencies)
+                            .chain(self.owner.dependencies.iter().map(|dependency| &**dependency))
                             .any(|p| types::listener(p, &name).is_some())
                     }),
                     _ => false,
@@ -242,7 +242,7 @@ impl Placement<'_> {
                         }
                     }
                 } else if std::iter::once(self.owner)
-                    .chain(&self.owner.dependencies)
+                    .chain(self.owner.dependencies.iter().map(|dependency| &**dependency))
                     .any(|p| types::object(p, &name).is_some())
                 {
                     let acceptable = !map
@@ -257,7 +257,7 @@ impl Placement<'_> {
                         return Err(error("invalid object ownership or container", "use &Object or Arc<Object> as a parameter, Object or Arc<Object> as a result, and Arc<Object> in lists, optionals, records and unions; use a list of records instead of a map"));
                     }
                 } else if std::iter::once(self.owner)
-                    .chain(&self.owner.dependencies)
+                    .chain(self.owner.dependencies.iter().map(|dependency| &**dependency))
                     .any(|p| types::listener(p, &name).is_some())
                     || matches!(handle, Handle::Arc | Handle::Box)
                 {

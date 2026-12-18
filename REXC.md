@@ -912,10 +912,11 @@ rexc-codegen explain  REXC0210                                                  
   model, the checks and the canonical text). A declaration cannot mean one thing to `rustc` and another to the
   generator.
 - **Types from other crates** are resolved through the crate's path dependencies that are Rexc crates, by reading
-  their declarations the same way. Each referenced type must have a Rexc declaration in its crate or an eligible path
-  dependency. The check follows member parameters and results, closure signatures, and every record field and union
-  payload, including nested collections. A path dependency with no library, or a proc-macro crate, holds none and is
-  skipped.
+  their declarations the same way. A Rexc crate is one that depends on `rexc` (a normal dependency): the macros are its
+  declarations, so a crate without it declares nothing and its sources are never read, as Nitrogen reads only `.nitro.ts`
+  files. Each referenced type must have a Rexc declaration in its crate or an eligible path dependency. The check follows
+  member parameters and results, closure signatures, and every record field and union payload, including nested
+  collections. A path dependency with no library, or a proc-macro crate, holds none and is skipped.
 - **Declarations must be written out.** A declaration produced by another macro is invisible to the generator. The
   macros detect this case when they can and report `REXC0106`: a proc macro's output carries its call's span, so a
   declaration whose name or `trait`/`struct`/`enum` keyword does not read as itself in the source came from one. A

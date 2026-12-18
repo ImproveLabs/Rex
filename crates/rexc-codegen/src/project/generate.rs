@@ -30,16 +30,73 @@ fn target(project: &Project, path: &str) -> PathBuf {
 /// Writes the crate's generated files, removing those Rexc wrote before and writes no longer; with `check`, writes
 /// nothing and fails naming every file that differs. Returns the files that changed (or would), relative to the crate.
 pub fn generate(manifest_path: &Path, check: bool) -> Result<Vec<String>, String> {
-    generate_project(&read(manifest_path)?, manifest_path, check)
+    plan(manifest_path, check)?.apply(&mut BTreeMap::new())
 }
 
 /// [`generate()`] for a crate that declares something, and nothing (`None`) for one with no library or nothing
 /// declared in it (`--declared-only`).
 pub fn generate_declared(manifest_path: &Path, check: bool) -> Result<Option<Vec<String>>, String> {
-    read_declared(manifest_path)?.map(|project| generate_project(&project, manifest_path, check)).transpose()
+    plan_declared(manifest_path, check)?.map(|plan| plan.apply(&mut BTreeMap::new())).transpose()
 }
 
-fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Result<Vec<String>, String> {
+/// What [`generate()`] does to one crate's files, worked out without writing anything: the part that reads and
+/// renders, which may run on any thread. [`Plan::apply()`] then writes, on one thread, in the crates' order.
+pub struct Plan {
+    name: String,
+    /// The files to write, with their text. Empty with `check`.
+    writes: Vec<(PathBuf, String)>,
+    /// The files Rex wrote before and writes no longer, each with the directory searched and whether deeply: the
+    /// folders a removal empties inside a deep one are removed too. Empty with `check`.
+    removals: Vec<(PathBuf, PathBuf, bool)>,
+    /// Every file that differs (or would), relative to the crate.
+    changed: Vec<String>,
+}
+
+/// [`generate()`]'s plan for a crate.
+pub fn plan(manifest_path: &Path, check: bool) -> Result<Plan, String> {
+    plan_project(&*read(manifest_path)?, manifest_path, check)
+}
+
+/// [`generate_declared()`]'s plan for a crate.
+pub fn plan_declared(manifest_path: &Path, check: bool) -> Result<Option<Plan>, String> {
+    read_declared(manifest_path)?.map(|project| plan_project(&project, manifest_path, check)).transpose()
+}
+
+impl Plan {
+    /// Writes and removes the plan's files. `written` names, by crate, each file the run wrote so far: two crates
+    /// that generate one file are an error, as one crate finding the other's file there is.
+    pub fn apply(self, written: &mut BTreeMap<PathBuf, String>) -> Result<Vec<String>, String> {
+        for (target, _) in &self.writes {
+            if let Some(owner) = written.get(target).filter(|owner| **owner != self.name) {
+                return Err(coded(
+                    OUTPUT_COLLISION,
+                    &target.display().to_string(),
+                    format!("crates `{owner}` and `{}` both generate this file", self.name),
+                    "choose distinct output directories for these files",
+                ));
+            }
+        }
+        for (target, text) in &self.writes {
+            std::fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::write(target, text).map_err(|e| format!("{}: {e}", target.display()))?;
+            written.insert(target.clone(), self.name.clone());
+        }
+        for (stale, directory, deep) in &self.removals {
+            std::fs::remove_file(stale).map_err(|e| e.to_string())?;
+            // The folders the removal emptied inside the searched directory, such as an old `generated/kotlin`.
+            if *deep {
+                for parent in stale.ancestors().skip(1).take_while(|parent| parent != directory) {
+                    if std::fs::remove_dir(parent).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(self.changed)
+    }
+}
+
+fn plan_project(project: &Project, manifest_path: &Path, check: bool) -> Result<Plan, String> {
     let files = files(project)?;
     let mut targets = BTreeMap::new();
     for (path, text) in &files {
@@ -72,6 +129,7 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
             ));
         }
     }
+    let (mut writes, mut removals) = (Vec::new(), Vec::new());
     let mut changed = Vec::new();
     // Each stale file with the declarations whose text differs in it.
     let mut stale_files = Vec::new();
@@ -81,8 +139,7 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
             changed.push(relative(&target));
             stale_files.push((relative(&target), changed_declarations(project, old.as_deref().unwrap_or(""), text)));
             if !check {
-                std::fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
-                std::fs::write(target, text).map_err(|e| format!("{}: {e}", target.display()))?;
+                writes.push((target.clone(), text.to_string()));
             }
         }
     }
@@ -131,15 +188,7 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
             changed.push(relative(&stale));
             stale_files.push((relative(&stale), changed_declarations(project, &old, "")));
             if !check {
-                std::fs::remove_file(&stale).map_err(|e| e.to_string())?;
-                // The folders the removal emptied inside the searched directory, such as an old `generated/kotlin`.
-                if matches!(scan, Scan::Deep) {
-                    for parent in stale.ancestors().skip(1).take_while(|parent| *parent != directory) {
-                        if std::fs::remove_dir(parent).is_err() {
-                            break;
-                        }
-                    }
-                }
+                removals.push((stale, directory.clone(), matches!(scan, Scan::Deep)));
             }
         }
     }
@@ -162,7 +211,7 @@ fn generate_project(project: &Project, manifest_path: &Path, check: bool) -> Res
             format!("run `rexc-codegen generate --manifest-path {}` and commit the result", manifest_path.display()),
         ));
     }
-    Ok(changed)
+    Ok(Plan { name: project.name.clone(), writes, removals, changed })
 }
 
 /// The crate's modules and types (its own and its dependencies') named on a line that is in one of `old` and `new`
@@ -173,7 +222,7 @@ fn changed_declarations(project: &Project, old: &str, new: &str) -> Vec<String> 
         .symmetric_difference(&new_lines)
         .flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_'))
         .collect();
-    let projects = std::iter::once(project).chain(&project.dependencies);
+    let projects = std::iter::once(project).chain(project.dependencies.iter().map(|dependency| &**dependency));
     let mut names: Vec<String> = Vec::new();
     for declarations in projects.map(|p| &p.declarations) {
         let modules = declarations.modules.iter().map(|m| (m.name.as_str(), &m.members));

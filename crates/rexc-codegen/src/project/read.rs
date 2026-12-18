@@ -3,9 +3,11 @@ use crate::coded;
 use crate::native_files::Native;
 use rex_decl::codes::PACKAGE;
 use rex_decl::Declarations;
-use std::collections::BTreeMap;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 /// One crate's declarations.
 pub struct Project {
@@ -21,8 +23,8 @@ pub struct Project {
     pub kotlin_package: Option<String>,
     /// Whether `kotlin-package` is set, rather than taken from the first module.
     pub kotlin_package_declared: bool,
-    /// The Rex crates this one depends on (by path).
-    pub dependencies: Vec<Project>,
+    /// The Rex crates this one depends on (by path), shared with every other crate of the run that depends on them.
+    pub dependencies: Vec<Rc<Project>>,
     pub(super) dependency_imports: BTreeMap<String, Option<PathBuf>>,
     /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]` or
     /// `[workspace.metadata.rex]`.
@@ -133,24 +135,36 @@ fn check_settings(settings: &serde_json::Value, keys: &[&str], place: &str) -> R
     Ok(())
 }
 
+/// `cargo metadata` by manifest, for every package each run listed, kept for the threads that called
+/// [`share_metadata()`]. One store for the process, so that the threads of one `rex-codegen` run share each run.
+static METADATA: Mutex<BTreeMap<PathBuf, Arc<serde_json::Value>>> = Mutex::new(BTreeMap::new());
+
+/// A crate read, by its canonical manifest and whether it was read as a root (`read_with`'s `root_project`).
+type ReadKey = (PathBuf, bool);
+
 thread_local! {
-    /// `cargo metadata` by manifest, for every package each run listed, once [`share_metadata()`] is called.
-    static METADATA: std::cell::RefCell<Option<BTreeMap<PathBuf, Rc<serde_json::Value>>>> = Default::default();
+    /// Whether this thread called [`share_metadata()`].
+    static SHARING: Cell<bool> = const { Cell::new(false) };
+    /// Each crate this thread read, once it shares: a crate that many crates depend on is read once per thread, not
+    /// once per crate that reaches it. Per thread because declarations hold `syn` values, which cannot be sent.
+    static READS: RefCell<HashMap<ReadKey, Rc<Project>>> = RefCell::default();
 }
 
-/// Keeps each `cargo metadata` run for the rest of the process, for every crate it lists. `--no-deps` lists every
-/// member of the workspace, so one run then serves all the crates of a workspace the process reads. Only for a
-/// process in which no manifest changes, such as one run of the `rex-codegen` command.
+/// Keeps each `cargo metadata` run for the rest of the process, for every crate it lists, and each crate this thread
+/// reads. `--no-deps` lists every member of the workspace, so one run then serves all the crates of a workspace the
+/// process reads, and a crate's declarations are read once however many crates depend on it. Only for a process in
+/// which no manifest or source changes, such as one run of the `rex-codegen` command. Call it on every thread that
+/// reads.
 pub fn share_metadata() {
-    METADATA.with_borrow_mut(|cache| {
-        cache.get_or_insert_default();
-    });
+    SHARING.set(true);
 }
 
-fn metadata(manifest_path: &Path) -> Result<Rc<serde_json::Value>, String> {
+fn metadata(manifest_path: &Path) -> Result<Arc<serde_json::Value>, String> {
     let manifest_path = &manifest_path.canonicalize().unwrap_or_else(|_| manifest_path.to_path_buf());
-    if let Some(metadata) = METADATA.with_borrow(|cache| cache.as_ref()?.get(manifest_path).cloned()) {
-        return Ok(metadata);
+    // Held while Cargo runs, so threads that need the same workspace wait for one run instead of starting their own.
+    let mut shared = SHARING.get().then(|| METADATA.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+    if let Some(metadata) = shared.as_ref().and_then(|cache| cache.get(manifest_path)) {
+        return Ok(metadata.clone());
     }
     let place = manifest_path.display().to_string();
     let failed =
@@ -165,17 +179,16 @@ fn metadata(manifest_path: &Path) -> Result<Rc<serde_json::Value>, String> {
     if !output.status.success() {
         return Err(failed(format!("`cargo metadata` failed: {}", String::from_utf8_lossy(&output.stderr).trim())));
     }
-    let metadata: Rc<serde_json::Value> =
-        Rc::new(serde_json::from_slice(&output.stdout).map_err(|e| failed(format!("`cargo metadata`: {e}")))?);
-    METADATA.with_borrow_mut(|cache| {
-        let Some(cache) = cache else { return };
+    let metadata: Arc<serde_json::Value> =
+        Arc::new(serde_json::from_slice(&output.stdout).map_err(|e| failed(format!("`cargo metadata`: {e}")))?);
+    if let Some(cache) = shared.as_mut() {
         for package in metadata["packages"].as_array().into_iter().flatten() {
             if let Some(path) = package["manifest_path"].as_str() {
                 cache.insert(PathBuf::from(path), metadata.clone());
             }
         }
         cache.insert(manifest_path.clone(), metadata.clone());
-    });
+    }
     Ok(metadata)
 }
 
@@ -202,20 +215,20 @@ pub fn manifest_of(manifest_path: &Path, package: &str) -> Result<PathBuf, Strin
 }
 
 /// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rex crates it depends on by path.
-pub fn read(manifest_path: &Path) -> Result<Project, String> {
+pub fn read(manifest_path: &Path) -> Result<Rc<Project>, String> {
     read_with(manifest_path, &mut Vec::new(), true)
 }
 
 /// Like [`read()`], but `None` for a crate with no library or nothing declared in it, which has no generated files:
 /// for crates found in a Cargo workspace rather than named (`rex generate --all`).
-pub fn read_declared(manifest_path: &Path) -> Result<Option<Project>, String> {
+pub fn read_declared(manifest_path: &Path) -> Result<Option<Rc<Project>>, String> {
     let project = read_with(manifest_path, &mut Vec::new(), false)?;
     Ok(project.has_declarations().then_some(project))
 }
 
 /// `root_project` is a crate generated for: it must have a library, and its path dependencies are read even when it
 /// declares nothing itself.
-fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: bool) -> Result<Project, String> {
+fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: bool) -> Result<Rc<Project>, String> {
     let manifest_path = manifest_path.canonicalize().map_err(|e| format!("{}: {e}", manifest_path.display()))?;
     if ancestors.contains(&manifest_path) {
         return Err(coded(
@@ -225,6 +238,19 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
             "remove the dependency cycle",
         ));
     }
+    let key = (manifest_path, root_project);
+    if let Some(project) = READS.with_borrow(|reads| reads.get(&key).cloned()) {
+        return Ok(project);
+    }
+    let project = Rc::new(read_uncached(&key.0, ancestors, root_project)?);
+    if SHARING.get() {
+        READS.with_borrow_mut(|reads| reads.insert(key, project.clone()));
+    }
+    Ok(project)
+}
+
+fn read_uncached(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: bool) -> Result<Project, String> {
+    let manifest_path = manifest_path.to_path_buf();
     let metadata = metadata(&manifest_path)?;
     let package = metadata["packages"]
         .as_array()

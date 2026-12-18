@@ -126,7 +126,7 @@ pub(super) fn error_codes<'a>(
             || owner.declarations.conditional_types.contains_key(&name)
     };
     let mut owners: Vec<_> = std::iter::once(project)
-        .chain(&project.dependencies)
+        .chain(project.dependencies.iter().map(|dependency| &**dependency))
         .filter(|owner| dependency.is_none_or(|path| path.as_ref() == Some(&owner.root)))
         .filter(declares)
         .collect();

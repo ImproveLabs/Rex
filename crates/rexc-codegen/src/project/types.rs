@@ -150,12 +150,13 @@ impl<'a> TypeSelection<'a> {
                 .dependencies
                 .iter()
                 .find(|dependency| Some(&dependency.root) == path.as_ref() && has_name(dependency))
+                .map(|dependency| &**dependency)
                 .ok_or_else(unknown);
         }
         if has_name(scope) {
             return Ok(scope);
         }
-        let mut matches = scope.dependencies.iter().filter(|dep| has_name(dep));
+        let mut matches = scope.dependencies.iter().map(|dependency| &**dependency).filter(|dep| has_name(dep));
         let owner = matches.next().ok_or_else(unknown)?;
         if let Some(other) = matches.next() {
             return Err(coded(

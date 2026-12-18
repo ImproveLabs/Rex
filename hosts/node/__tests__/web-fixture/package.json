@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "rexc": "workspace:*"
+    "@improvelabs/rexc": "workspace:*"
   },
   "imports": {
-    "rexc/web": "../../src/web/index.ts"
+    "@improvelabs/rexc/web": "../../src/web/index.ts"
   },
   "rex": {
     "link": { "library": "rex_link" }

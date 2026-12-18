@@ -1,4 +1,4 @@
-# rexc
+# @improvelabs/rexc
 
 Declare modules in Rust and implement the generated Specs in Kotlin and Swift. The package includes
 the `rex` CLI, Rust crates, Android Gradle plugins and runtime, Apple pods, and the Bun and Node host.
@@ -18,7 +18,7 @@ Rex for Bun and Node: loads a Swift `@RexModule` library through the Node-API ha
 calls its declared members from JavaScript. macOS only. Requires Bun 1.4.5 or later, or Node 26 or later.
 
 ```ts
-import { loadRexLibrary } from "rexc";
+import { loadRexLibrary } from "@improvelabs/rexc";
 
 const library = loadRexLibrary("./libClipboardModules.dylib"); // reads rex.json beside it
 const clipboard = library.module<ClipboardModule>("Clipboard");
@@ -34,7 +34,7 @@ Modules implemented in Rust (`#[rex::module]` on an `impl`) run in Bun and Node 
 Swift and Kotlin modules that Rust calls are mocks there (`ERR_REX_NOT_MOCKED`). Tested on macOS with Bun 1.4.5 and Node 26.
 
 ```ts
-import { loadRexRustLibrary } from "rexc";
+import { loadRexRustLibrary } from "@improvelabs/rexc";
 
 const library = loadRexRustLibrary(".rex/node/rex_node.node");
 const { RustCounter } = await import("./generated/typescript/RustCounter.gen.ts");
@@ -70,7 +70,7 @@ sources: the macros are the prebuilt plugin `apple/bin/RexMacros`, which the bui
 
 ```swift
 // Package.swift
-dependencies: [.package(path: "node_modules/rexc/apple")],
+dependencies: [.package(path: "node_modules/@improvelabs/rexc/apple")],
 targets: [
   .target(
     name: "ClipboardModules",
@@ -84,7 +84,7 @@ targets: [
 ```
 
 ```sh
-swift build -Xswiftc -load-plugin-executable -Xswiftc node_modules/rexc/apple/bin/RexMacros#RexMacros
+swift build -Xswiftc -load-plugin-executable -Xswiftc node_modules/@improvelabs/rexc/apple/bin/RexMacros#RexMacros
 ```
 
 ## API
@@ -170,7 +170,7 @@ writes:
 
 Use `import defer * as clipboard from "./clipboard.gen.ts"` to defer initialization until a call
 such as `clipboard.pick(100)` in a runtime or bundler that supports deferred imports. Where deferred imports aren't
-available, `--no-named-exports` (`namedExports: false` from `rexc/typegen`) leaves the named exports out,
+available, `--no-named-exports` (`namedExports: false` from `@improvelabs/rexc/typegen`) leaves the named exports out,
 so importing the file opens nothing and the library opens on the first `loadX()` call. Use `loadX()`
 for properties, listeners, methods shared by multiple modules, and names reserved by the loader or
 JavaScript (including `then`).

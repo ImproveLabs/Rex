@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_NAME = "rexc";
+export const PACKAGE_NAME = "@improvelabs/rexc";
 
 export interface RexPaths {
   /** The package root (the directory of its package.json). */
@@ -62,7 +62,7 @@ export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.met
   };
 }
 
-/** The `rexc` an app at `projectRoot` installed, else the one running. */
+/** The `@improvelabs/rexc` an app at `projectRoot` installed, else the one running. */
 export function rexPathsFor(projectRoot: string): RexPaths {
   for (const dir of nodeModulePaths(projectRoot)) {
     const candidate = join(dir, PACKAGE_NAME);

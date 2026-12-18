@@ -17,7 +17,7 @@ export interface GenerateOptions {
   /** The parsed generated/rex.json document. */
   manifest: unknown;
   library: Location;
-  /** The runtime's import specifier. Default `rexc`. */
+  /** The runtime's import specifier. Default `@improvelabs/rexc`. */
   runtime?: string;
   /** For the header: what the file was generated from. */
   source?: string;
@@ -97,7 +97,7 @@ export function generate(options: GenerateOptions): string {
   const manifest = readManifest(options.manifest);
   const modules = nodeModules(manifest);
   const types = new Types(manifest);
-  const runtime = options.runtime ?? "rexc";
+  const runtime = options.runtime ?? "@improvelabs/rexc";
   const out: string[] = [];
   const line = (text = "") => out.push(text);
 

@@ -203,7 +203,7 @@ function libRs(
     ? "\n#[cfg(target_arch = \"wasm32\")]\npub use ::rex::web::{rex_web_invoke, rex_web_invoke_async, rex_web_retain_closure, rex_web_dispose_object};\n"
     : "";
   const nodeEntry = `
-/// Called by Bun or Node when it loads the add-on (\`loadRexRustLibrary\` from \`rexc\`), once per environment.
+/// Called by Bun or Node when it loads the add-on (\`loadRexRustLibrary\` from \`@improvelabs/rexc\`), once per environment.
 ///
 /// # Safety
 /// Node-API calls it on the environment's JavaScript thread.

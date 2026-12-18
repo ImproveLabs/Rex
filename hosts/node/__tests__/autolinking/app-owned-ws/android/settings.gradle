@@ -4,7 +4,7 @@ pluginManagement {
     mavenCentral()
     gradlePluginPortal()
   }
-  includeBuild("../node_modules/rexc/android/autolinking")
+  includeBuild("../node_modules/@improvelabs/rexc/android/autolinking")
 }
 
 plugins {

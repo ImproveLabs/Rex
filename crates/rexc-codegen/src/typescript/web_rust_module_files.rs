@@ -29,7 +29,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     let registry = encode_string(&module.js_name);
 
     let async_import = if module.functions.iter().any(|f| f.is_async) { ", rexWebInvokeAsync" } else { "" };
-    writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "rexc/web";"#).unwrap();
+    writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "@improvelabs/rexc/web";"#).unwrap();
     writeln!(body, "import type {{ {name}Module }} from {:?};\n", krate.ts_import(&name)).unwrap();
     for object in super::web_handles::objects(krate, module) {
         writeln!(body, "import {{ encode{object}, decode{object} }} from \"{}\";", krate.web_wrapper(&object)).unwrap();

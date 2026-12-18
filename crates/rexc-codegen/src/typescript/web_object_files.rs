@@ -29,7 +29,7 @@ fn object_file(krate: &Crate<'_>, header: &str, object: &RustModuleDecl, inputs:
 
     let has_async = object.functions.iter().any(|f| f.is_async);
     let async_import = if has_async { ", rexWebInvokeAsync" } else { "" };
-    writeln!(body, r#"import {{ rexWebInvoke{async_import}, rexWebDisposeObject }} from "rexc/web";"#)
+    writeln!(body, r#"import {{ rexWebInvoke{async_import}, rexWebDisposeObject }} from "@improvelabs/rexc/web";"#)
         .unwrap();
     for dep in super::web_handles::objects(krate, object) {
         if dep != *name {

@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
-      "rexc/web": [
+      "@improvelabs/rexc/web": [
         "../src/web/index.ts"
       ]
     }

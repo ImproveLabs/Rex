@@ -611,7 +611,7 @@ describe("verify", () => {
     writeJson(join(app, "node_modules/bad-mod/package.json"), {
       name: "bad-mod",
       version: "1.0.0",
-      peerDependencies: { "rexc": "^99.0.0" },
+      peerDependencies: { "@improvelabs/rexc": "^99.0.0" },
     });
     writeModuleConfig(join(app, "node_modules/bad-mod"), {
       crate: "crates/bad-mod",

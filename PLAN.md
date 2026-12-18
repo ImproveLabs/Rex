@@ -104,7 +104,7 @@ value as itself, a record case as an object) in both, and union types in `rex-no
 
 ## Bun and Node
 
-### Publishing `rexc`
+### Publishing `@improvelabs/rexc`
 
 The package is not published. Its entry points are TypeScript (`src/index.ts`, `src/typegen.ts`, the `rex-node-types`
 bin), which Bun runs as is; Node strips types only outside `node_modules`, so an installed copy would not load under

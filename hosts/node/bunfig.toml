@@ -2,4 +2,4 @@
 root = "."
 
 [resolve]
-"rexc/web" = "./src/web/index.ts"
+"@improvelabs/rexc/web" = "./src/web/index.ts"

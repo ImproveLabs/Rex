@@ -109,7 +109,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
 
     writeln!(
         body,
-        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure, rexWebReleaseClosure }} from \"rexc/web\";"
+        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure, rexWebReleaseClosure }} from \"@improvelabs/rexc/web\";"
     )
     .unwrap();
     writeln!(

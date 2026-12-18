@@ -99,7 +99,7 @@ class RexAutolinkingSettingsPlugin implements Plugin<Settings> {
       spec.commandLine(
         nodeExec,
         "--print",
-        "const path=require('path'); const pkgPath=require.resolve('rexc/package.json'); const pkg=require(pkgPath); path.join(path.dirname(pkgPath), (pkg.bin && pkg.bin.rex) || 'bin/rex.js')",
+        "const path=require('path'); const pkgPath=require.resolve('@improvelabs/rexc/package.json'); const pkg=require(pkgPath); path.join(path.dirname(pkgPath), (pkg.bin && pkg.bin.rex) || 'bin/rex.js')",
       )
     }
     return result.standardOutput.asText.get().trim()

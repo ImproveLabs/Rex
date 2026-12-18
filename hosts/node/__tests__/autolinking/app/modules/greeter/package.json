@@ -3,5 +3,5 @@
   "version": "0.1.0",
   "description": "A Rex module declared in Rust and implemented in Kotlin and Swift, with Rust of its own",
   "main": "src/index.ts",
-  "peerDependencies": { "rexc": "*" }
+  "peerDependencies": { "@improvelabs/rexc": "*" }
 }

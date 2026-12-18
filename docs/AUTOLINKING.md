@@ -1,6 +1,6 @@
 # Autolinking
 
-Install `rexc` and the module packages as app dependencies. Each module ships its generated
+Install `@improvelabs/rexc` and the module packages as app dependencies. Each module ships its generated
 TypeScript, Kotlin and Swift alongside its Rust sources. The app needs Node 26, Cargo and the Rust targets
 for its architectures. The [fixture](../hosts/node/__tests__/autolinking/app) uses two local packages.
 
@@ -10,7 +10,7 @@ Add these entries to the existing blocks in `android/settings.gradle.kts`. Adjus
 if the package manager hoists Rex above the app.
 
 ```kotlin
-pluginManagement { includeBuild("../node_modules/rexc/android/autolinking") }
+pluginManagement { includeBuild("../node_modules/@improvelabs/rexc/android/autolinking") }
 plugins { id("dev.improve.rex.autolinking") }
 ```
 
@@ -18,7 +18,7 @@ In the Podfile for iOS 18 or macOS 15, load the hook before declaring targets. R
 changing dependencies. Apple builds use Swift 6.4 and the bundled macro executable on Apple Silicon.
 
 ```ruby
-require File.join(File.dirname(`node --print "require.resolve('rexc/package.json')"`.strip), 'apple/rex_modules')
+require File.join(File.dirname(`node --print "require.resolve('@improvelabs/rexc/package.json')"`.strip), 'apple/rex_modules')
 target 'App' do
   use_rex_modules!
 end
@@ -91,11 +91,11 @@ version = "0.1.0"
 edition = "2021"
 
 [patch.crates-io]
-rexc = { path = "node_modules/rexc/crates/rexc" }
-rexc-macros = { path = "node_modules/rexc/crates/rexc-macros" }
-rexc-buffer = { path = "node_modules/rexc/crates/rexc-buffer" }
-rexc-decl = { path = "node_modules/rexc/crates/rexc-decl" }
-rexc-codegen = { path = "node_modules/rexc/crates/rexc-codegen" }
+rexc = { path = "node_modules/@improvelabs/rexc/crates/rexc" }
+rexc-macros = { path = "node_modules/@improvelabs/rexc/crates/rexc-macros" }
+rexc-buffer = { path = "node_modules/@improvelabs/rexc/crates/rexc-buffer" }
+rexc-decl = { path = "node_modules/@improvelabs/rexc/crates/rexc-decl" }
+rexc-codegen = { path = "node_modules/@improvelabs/rexc/crates/rexc-codegen" }
 ```
 
 After `npm install`, run `rex autolinking link`, commit `.rex/link`, then `cargo check --workspace`.
@@ -217,7 +217,7 @@ crate the app names is always generated. `rex autolinking verify` checks the sam
   from each `generated/rex.json`. Rex's crates are on crates.io as `rexc`, `rexc-macros`, `rexc-buffer`,
   `rexc-decl` and `rexc-codegen`; their library names stay `rex`, `rex_macros` and so on, so code writes
   `rex::`. Module manifests use `rex = { package = "rexc", version = "*" }`, and the app's workspace root
-  patches the name to its installed `rexc/crates/rexc` with `[patch.crates-io]`, so an app always builds
+  patches the name to its installed `@improvelabs/rexc/crates/rexc` with `[patch.crates-io]`, so an app always builds
   the crates of the npm version it installed. A module crate takes another linked module crate the same
   way, by package name with `version = "*"`, and the link crate patches that name to the module's
   directory. No `.cargo/config.toml` is needed.
@@ -226,7 +226,7 @@ crate the app names is always generated. `rex autolinking verify` checks the sam
 
 One npm version pins the existing Bun and Node host, compiled CLI, declarations, templates, Android
 plugin and Maven artifacts, Apple pods and macros, and Rust workspace. The crates.io crates carry the
-npm version; Maven versions stay independent. The tag workflow stages five matching optional `rexc-<os>-<cpu>` packages
+npm version; Maven versions stay independent. The tag workflow stages five matching optional `@improvelabs/rexc-<os>-<cpu>` packages
 for macOS and glibc Linux on arm64/x64, and Windows x64. The CLI tries `REX_CODEGEN`, a matching prebuilt
 binary, then Cargo. The workflow publishes platform packages before the main package on a `v<semver>` tag
 with `NPM_TOKEN`. Use the manual dry run to validate the matrix first. SwiftPM integration remains deferred.

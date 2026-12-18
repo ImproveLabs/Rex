@@ -2,13 +2,13 @@
 
 import PackageDescription
 
-// Rex for Swift Package Manager, as installed from npm (`node_modules/rexc/apple`). It has the runtime
+// Rex for Swift Package Manager, as installed from npm (`node_modules/@improvelabs/rexc/apple`). It has the runtime
 // (RexCore) and the Node half (RexNodeAPI) but not the macros' sources: the macros are the prebuilt plugin
 // `bin/RexMacros`, so a package that depends on this one builds with
 //
 //   swift build -Xswiftc -load-plugin-executable -Xswiftc <this directory>/bin/RexMacros#RexMacros
 //
-// A dependency by path: `.package(path: "node_modules/rexc/apple")`, whose products are
+// A dependency by path: `.package(path: "node_modules/@improvelabs/rexc/apple")`, whose products are
 // `.product(name: "RexCore", package: "apple")` and `.product(name: "RexNodeAPI", package: "apple")`.
 let package = Package(
   name: "rex-apple",

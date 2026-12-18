@@ -1122,7 +1122,7 @@ import RexNodeAPI
 `generated/rex.json` beside the dynamic library as `rex.json`, then load it:
 
 ```ts
-import { loadRexLibrary } from "rexc";
+import { loadRexLibrary } from "@improvelabs/rexc";
 
 const clipboard = loadRexLibrary("./libClipboardModules.dylib").module("Clipboard");
 clipboard.write("hello");

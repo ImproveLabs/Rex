@@ -92,7 +92,7 @@ pub(super) fn helpers(
         })
     });
     if needs_encoder {
-        writeln!(out, r#"import {{ rexWebEncode }} from "rexc/web";"#).unwrap();
+        writeln!(out, r#"import {{ rexWebEncode }} from "@improvelabs/rexc/web";"#).unwrap();
     }
     for op in ["encode", "decode"] {
         for name in dependencies(krate, module, op == "encode") {

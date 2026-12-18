@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rexWebReady } from "rexc/web";
+import { rexWebReady } from "@improvelabs/rexc/web";
 import * as glue from "./.rex/web/rex_link.js";
 import { WebFixturePlatform } from "./platform.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";

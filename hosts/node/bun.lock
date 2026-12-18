@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "rexc",
+      "name": "@improvelabs/rexc",
       "dependencies": {
         "citty-universal": "0.2.2",
         "semver": "7.7.3",
@@ -22,7 +22,7 @@
       "name": "rex-web-fixture-app",
       "version": "0.0.0",
       "dependencies": {
-        "rexc": "workspace:*",
+        "@improvelabs/rexc": "workspace:*",
       },
     },
   },
@@ -177,7 +177,7 @@
 
     "rex-web-fixture-app": ["rex-web-fixture-app@workspace:__tests__/web-fixture"],
 
-    "rexc": ["rexc@root:", {}],
+    "@improvelabs/rexc": ["@improvelabs/rexc@root:", {}],
 
     "semver": ["semver@7.7.3", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q=="],
 

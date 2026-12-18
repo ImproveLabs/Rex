@@ -16,6 +16,6 @@ typescript-dir = "../../src/generated"
 # This package's own builds take Rex from its node_modules. In an app, the app's link crate patches `rexc`
 # instead: Cargo ignores [patch] in a dependency.
 [patch.crates-io]
-rexc = { path = "../../node_modules/rexc/crates/rexc" }
+rexc = { path = "../../node_modules/@improvelabs/rexc/crates/rexc" }
 
 [workspace]

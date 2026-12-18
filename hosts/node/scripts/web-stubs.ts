@@ -9,7 +9,7 @@ const destination = join(import.meta.dirname, "../__tests__/web-fixture/stubs/ty
 export function* webStubs() {
   for (const name of readdirSync(source).filter((file) => file.endsWith(".ts"))) {
     const text = readFileSync(join(source, name), "utf8")
-      .replaceAll('"rexc/web"', '"../../../../src/web/index.ts"')
+      .replaceAll('"@improvelabs/rexc/web"', '"../../../../src/web/index.ts"')
       .replaceAll(/"\.\/([\w]+)\.gen"/g, '"./$1.gen.ts"');
     yield { path: join(destination, name), text };
   }

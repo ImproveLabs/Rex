@@ -23,9 +23,9 @@
     "check": "rex check"
   },
   "peerDependencies": {
-    "rexc": "^__REX_VERSION__"
+    "@improvelabs/rexc": "^__REX_VERSION__"
   },
   "devDependencies": {
-    "rexc": "__REX_VERSION__"
+    "@improvelabs/rexc": "__REX_VERSION__"
   }
 }

@@ -11,7 +11,7 @@ Swift 6.4 and CocoaPods. Rust needs the Android and iOS simulator targets below.
 app=hosts/node/__tests__/autolinking/app
 (cd hosts/node && bun install --frozen-lockfile && bun test __tests__/autolinking.test.ts)
 mkdir -p "$app/node_modules"
-ln -s "$PWD/hosts/node" "$app/node_modules/rexc"
+ln -s "$PWD/hosts/node" "$app/node_modules/@improvelabs/rexc"
 node hosts/node/bin/rex.ts autolinking verify --project "$app"
 
 rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios-sim

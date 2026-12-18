@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import type { RexPaths } from "./paths.ts";
 
 export function platformPackageName(platform = process.platform, arch = process.arch): string {
-  return `rexc-${platform}-${arch}`;
+  return `@improvelabs/rexc-${platform}-${arch}`;
 }
 
 const exe = (name: string) => (process.platform === "win32" ? `${name}.exe` : name);

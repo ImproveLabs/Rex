@@ -145,7 +145,7 @@ await counter.settle(10);
 | `crates/rexc-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |
 | `crates/rex-counter` | One declaration, one call site, both platforms. |
 | `crates/rex-apple-fixture`, `crates/rex-android-testkit` | The Rust end-to-end tests for each platform. |
-| `hosts/node/` | `rexc` contains the CLI, native autolinking, type generators and the Bun and Node host. |
+| `hosts/node/` | `@improvelabs/rexc` contains the CLI, native autolinking, type generators and the Bun and Node host. |
 
 ## Development
 
@@ -174,7 +174,7 @@ Rex's Android fork is published under the Maven group `dev.improve.rex` with Exp
 
 - [REX.md](REX.md): the specification. The other documents point at it rather than repeat it.
 - [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a declaration to calls from Rust and Bun.
-- [Releasing](docs/RELEASING.md): publish `rexc` to npm from the `production` branch.
+- [Releasing](docs/RELEASING.md): publish `@improvelabs/rexc` to npm from the `production` branch.
 - [Autolinking and the Rex CLI](docs/AUTOLINKING.md) covers npm integration and module creation.
 - [Manual integration](docs/INTEGRATING.md) covers building Rex from a checkout.
 - [DESIGN.md](DESIGN.md): the runtime, and every place Rex departs from Expo and why.

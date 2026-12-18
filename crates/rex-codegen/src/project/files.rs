@@ -238,21 +238,30 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     // (and on which platform or audience) decides whether it is written, so a type none of them reach, which only
     // a crate that uses this one can reach, is written when Kotlin or Swift can represent it.
     let mut touched = BTreeSet::new();
+    // What only a Swift module's members reach is still unwritten for Kotlin, and the other way round.
+    let mut touched_kotlin = BTreeSet::new();
     for module in &project.declarations.modules {
         module.members.iter().for_each(|member| reach_member(&project.declarations, member, &mut touched));
+        if module.kotlin.is_some() {
+            module.members.iter().for_each(|member| reach_member(&project.declarations, member, &mut touched_kotlin));
+        }
     }
     for module in project.declarations.rust_modules.iter().chain(&project.declarations.rust_objects) {
         for function in &module.functions {
             for name in types::function_names(function) {
                 reached(&project.declarations, &name, &mut touched);
+                reached(&project.declarations, &name, &mut touched_kotlin);
             }
         }
     }
     let (mut android, mut apple) = native_types[project.root.as_path()].clone();
-    // Only a crate with a native module writes native types its own members don't reach.
+    // Only a crate with a native module writes native types its own members don't reach. A crate that names its
+    // `kotlin-package` also writes them for Kotlin, whatever its modules are: its module may be Swift-only while the
+    // crate that uses its types needs them in Kotlin, and Kotlin has no other place to get them from.
     let wants_swift = project.declarations.modules.iter().any(|m| m.swift.is_some());
-    let wants_kotlin = project.declarations.modules.iter().any(|m| m.kotlin.is_some());
-    let unreached = |have: &BTreeSet<String>, writes: &dyn Fn(&str) -> bool| {
+    let wants_kotlin =
+        project.kotlin_package_declared || project.declarations.modules.iter().any(|m| m.kotlin.is_some());
+    let unreached = |touched: &BTreeSet<String>, have: &BTreeSet<String>, writes: &dyn Fn(&str) -> bool| {
         let mut rest: BTreeSet<String> =
             own.types.iter().map(|t| t.name().to_string()).filter(|n| !touched.contains(n) && writes(n)).collect();
         // A type that mentions one that can't be written can't be either.
@@ -283,7 +292,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
     if wants_kotlin && !kotlin_package.is_empty() {
         let one =
             |name: &str| types.kotlin_in(&placed[name], &kotlin_package, &BTreeSet::from([name.to_string()])).is_ok();
-        let more = unreached(&android, &one);
+        let more = unreached(&touched_kotlin, &android, &one);
         android.extend(more);
     }
     if wants_swift {
@@ -305,7 +314,7 @@ pub fn files(project: &Project) -> Result<BTreeMap<String, String>, String> {
             };
             !holds_activity && types.swift(&BTreeSet::from([name.to_string()])).is_ok()
         };
-        let more = unreached(&apple, &one);
+        let more = unreached(&touched, &apple, &one);
         apple.extend(more);
     }
     let (android, apple) = (&android, &apple);

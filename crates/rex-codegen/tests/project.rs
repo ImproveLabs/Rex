@@ -905,7 +905,7 @@ fn rex_json_lists_services_providers_and_start_hooks_and_nothing_else_is_generat
     );
     write(
         &dir.join("scene/src/lib.rs"),
-        "mod boot;\npub use boot::*;\n\n/// Whether the scene is up.\n#[rex::service]\npub trait Scene: Send + Sync {\n    fn ready(&self) -> bool;\n}\n\n\
+        "mod boot;\npub use boot::*;\n\n/// Whether the scene is up.\n#[rex::service]\npub trait Scene: Send + Sync {\n    fn stage(&self) -> Stage;\n}\n\n\
          #[rex::service(optional, android)]\npub trait Telemetry: Send + Sync {\n    fn count(&self) -> usize;\n}\n\n\
          #[derive(Default)]\npub struct Local;\n\n#[rex::provide(apple)]\nimpl Scene for Local {\n    fn ready(&self) -> bool {\n        true\n    }\n}\n\n\
          #[rex::provide]\nimpl startup::Opening for Local {}\n",
@@ -1317,5 +1317,19 @@ fn kotlin_and_swift_file_templates_are_checked_like_typescript_s() {
             && error.contains("must end in `.swift`"),
         "{error}"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_crate_with_a_swift_only_module_writes_its_types_for_kotlin_when_it_names_a_kotlin_package() {
+    let dir = scratch("swift-only-kotlin-types");
+    let source = "#[derive(rex::Enum)]\npub enum Stage {\n    Setup,\n    Sharing,\n}\n\n\
+                  #[rex::module(swift = \"Door\")]\npub trait Door {\n    fn ready(&self) -> bool;\n}\n";
+    let manifest = door(&dir, "", source);
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(!files.keys().any(|path| path.starts_with("kotlin/")), "no Kotlin without a Kotlin package");
+    let manifest = door(&dir, "kotlin-package = \"a\"", source);
+    let files = project::files(&project::read(&manifest).unwrap()).unwrap();
+    assert!(files["kotlin/a/Types.kt"].contains("enum class Stage"), "{:?}", files.keys().collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(&dir);
 }

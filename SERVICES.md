@@ -476,7 +476,9 @@ Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, chec
   `use scene::Greeting;` or `impl scene::Greeting for …` gives `scene::Greeting`, and the provider's own crate is
   `crate::Greeting`. A renamed or glob import is not followed; `REX0506` says so.
 - **Reach.** The link crate follows normal dependencies on every target. Build and dev dependencies are left out, and
-  an optional dependency counts only when a default feature enables it. `rex` itself is never listed.
+  an optional dependency counts only when a default feature enables it. `rex` itself is never listed. A crate reached
+  only through `[target.'cfg(…)'.dependencies]` tables is a dependency of the link crate under the same cfg (joined
+  along the path), its lines in `run()` carry it, and a platform the cfg rules out does not check its services.
 - **Where the checks run.** The app's library is checked for Android and Apple, its wasm library for the web; a
   service or provider limited to a platform is gated in the link crate with `::rex::on_<platform>!`. `rex rust build`
   and the Gradle and CocoaPods builds stop on the errors as `rex autolinking link` does. `rex autolinking verify`

@@ -5,6 +5,7 @@
 // provider, or with two, is an error here, when `rex` writes the link crate, naming the service and the crates.
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { bothCfg, type Cfg, cfgMayHold, eitherCfg, formatCfg } from "./cfg.ts";
 import { workspaceRexCrates } from "./codegen-crates.ts";
 import {
   type LinkedPlatform,
@@ -40,10 +41,17 @@ interface Provider extends ManifestProvider {
   servicePath: string;
 }
 
+export interface LinkedExtra {
+  crate: ResolvedCrate;
+  /** The condition the linked crates take it under, when only `[target.'cfg(…)'.dependencies]` tables lead to it:
+   * the link crate depends on it under the same cfg. */
+  cfg?: Cfg;
+}
+
 export interface Linked {
   /** The crates the link crate depends on beyond the modules and `link.crates`: those of their closure with any of
    * the three. */
-  extra: ResolvedCrate[];
+  extra: LinkedExtra[];
   /** `run()`'s lines that install the providers, before anything else. */
   installs: string;
   /** `run()`'s lines that call the start hooks, after the modules are registered. */
@@ -73,7 +81,13 @@ export function linked(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCr
   const crates = [...graph.crates.values()].filter(
     (c) => rootDirs.has(c.dir) || c.services.length > 0 || c.providers.length > 0 || c.starts.length > 0,
   );
-  const extra = crates.filter((c) => !rootDirs.has(c.dir)).sort((a, b) => a.package.localeCompare(b.package));
+  const extra = crates
+    .filter((c) => !rootDirs.has(c.dir))
+    .sort((a, b) => a.package.localeCompare(b.package))
+    .map((crate) => ({ crate, cfg: graph.cfg.get(crate.dir) }));
+  // A crate taken only under a target cfg: on a platform where that cfg never holds it is not built, so it needs no
+  // provider there and installs or starts nothing; elsewhere its lines carry the cfg.
+  const builtOn = (crate: ResolvedCrate, platform: LinkedPlatform) => cfgMayHold(graph.cfg.get(crate.dir), platform);
   const at = (crate: ResolvedCrate, source: string) => relative(options.projectRoot, join(crate.dir, source)) || source;
 
   const services = new Map<string, Service>();
@@ -109,7 +123,7 @@ export function linked(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCr
   const installs: string[] = [];
   for (const service of [...services.values()].sort((a, b) => a.path.localeCompare(b.path))) {
     const own = providers.filter((p) => p.servicePath === service.path);
-    for (const platform of options.platforms.filter((p) => service.platforms.includes(p))) {
+    for (const platform of options.platforms.filter((p) => service.platforms.includes(p) && builtOn(service.crate, p))) {
       const here = own.filter((p) => p.platforms.includes(platform));
       if (here.length === 0 && !service.optional) {
         report(
@@ -131,21 +145,32 @@ export function linked(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCr
       }
     }
     for (const provider of own) {
-      const platforms = LINKED_PLATFORMS.filter((p) => provider.platforms.includes(p) && service.platforms.includes(p));
+      const platforms = LINKED_PLATFORMS.filter(
+        (p) => provider.platforms.includes(p) && service.platforms.includes(p) && builtOn(provider.crate, p) && builtOn(service.crate, p),
+      );
       if (platforms.length === 0) continue;
+      const cfg = bothCfg(graph.cfg.get(service.crate.dir), graph.cfg.get(provider.crate.dir));
       const line = `ok &= ::rex::services::install::<dyn ${service.path}>(::std::boxed::Box::leak(
         ::std::boxed::Box::<${provider.crate.lib}::${provider.type}>::default(),
     ));`;
-      installs.push(`    // ${service.path} <- ${provider.crate.lib}::${provider.type}\n${gate(platforms, line)}`);
+      installs.push(`    // ${service.path} <- ${provider.crate.lib}::${provider.type}\n${gate(platforms, line, cfg)}`);
     }
   }
 
   const ordered = startOrder(crates.filter((c) => c.starts.length > 0), graph.closures);
-  const starts = ordered.flatMap((crate) => crate.starts.map((start) => ({ crate, start })));
+  const starts = ordered.flatMap((crate) =>
+    crate.starts
+      .map((start) => ({ crate, start: { ...start, platforms: start.platforms.filter((p) => builtOn(crate, p)) } }))
+      .filter(({ start }) => start.platforms.length > 0),
+  );
   const anyHost = starts.some(({ start }) => start.host);
   const hooks = starts.map(({ crate, start }) => {
     const call = `${crate.lib}::${start.name}();`;
-    const line = gate(LINKED_PLATFORMS.filter((p) => start.platforms.includes(p)), start.host ? `if host { ${call} }` : call);
+    const line = gate(
+      LINKED_PLATFORMS.filter((p) => start.platforms.includes(p)),
+      start.host ? `if host { ${call} }` : call,
+      graph.cfg.get(crate.dir),
+    );
     return `    // ${start.host ? "#[rex::start(host)] " : ""}${at(crate, start.source)}\n${line}`;
   });
   return {
@@ -158,8 +183,10 @@ export function linked(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCr
   };
 }
 
-/** A statement on the platforms named: inside `rex`'s platform macros unless it is on every one. */
-function gate(platforms: readonly LinkedPlatform[], statement: string): string {
+/** A statement on the platforms named: inside `rex`'s platform macros unless it is on every one, and under `cfg`
+ * when it names a crate the link crate takes under one. */
+function gate(platforms: readonly LinkedPlatform[], line: string, cfg?: Cfg): string {
+  const statement = cfg === undefined ? line : `#[cfg(${formatCfg(cfg)})] { ${line} }`;
   if (LINKED_PLATFORMS.every((p) => platforms.includes(p))) return `    ${statement}`;
   return platforms.map((p) => `    ::rex::on_${p}! { ${statement} }`).join("\n");
 }
@@ -196,18 +223,31 @@ interface Graph {
   crates: Map<string, ResolvedCrate>;
   /** The directories each crate depends on, directly or not. */
   closures: Map<string, Set<string>>;
+  /** The condition the roots reach a crate under, by directory, for a crate every path to which passes through a
+   * `[target.'cfg(…)'.dependencies]` table; the roots and every other crate are reached on every target. */
+  cfg: Map<string, Cfg>;
 }
 
 /** The crates `roots` link, following their linked dependencies by path and from the `rex` registry. */
 function dependencyGraph(roots: ResolvedCrate[], byPackage: Map<string, ResolvedCrate>): Graph {
   const crates = new Map<string, ResolvedCrate>();
   const closures = new Map<string, Set<string>>();
-  const direct = (crate: ResolvedCrate): ResolvedCrate[] => [
-    ...crate.linked.paths.filter((dir) => existsSync(join(dir, "Cargo.toml"))).map((dir) => crates.get(dir) ?? readCrate(dir)),
-    ...crate.linked.registry
-      .filter((name) => !REX_CRATES.some((builtin) => builtin === name))
-      .flatMap((name) => byPackage.get(name) ?? []),
-  ];
+  const edges = new Map<string, { crate: ResolvedCrate; cfg?: Cfg }[]>();
+  const direct = (crate: ResolvedCrate): ResolvedCrate[] => {
+    const list = [
+      ...crate.linked.paths
+        .filter((dir) => existsSync(join(dir, "Cargo.toml")))
+        .map((dir) => ({ crate: crates.get(dir) ?? readCrate(dir), cfg: crate.linked.cfg.get(dir) })),
+      ...crate.linked.registry
+        .filter((name) => !REX_CRATES.some((builtin) => builtin === name))
+        .flatMap((name) => {
+          const dependency = byPackage.get(name);
+          return dependency ? [{ crate: dependency, cfg: crate.linked.cfg.get(name) }] : [];
+        }),
+    ];
+    edges.set(crate.dir, list);
+    return list.map((edge) => edge.crate);
+  };
   const visit = (crate: ResolvedCrate): Set<string> => {
     const known = closures.get(crate.dir);
     if (known) return known;
@@ -222,7 +262,20 @@ function dependencyGraph(roots: ResolvedCrate[], byPackage: Map<string, Resolved
     return closure;
   };
   roots.forEach(visit);
-  return { crates, closures };
+  // Each crate's condition is any of its dependents' conditions joined with the edge's: walk dependents first.
+  const reached = new Map<string, Cfg | null>(roots.map((root) => [root.dir, null]));
+  for (const crate of startOrder([...crates.values()], closures).reverse()) {
+    const own = reached.get(crate.dir);
+    if (own === undefined) continue;
+    for (const edge of edges.get(crate.dir) ?? []) {
+      const cfg = bothCfg(own ?? undefined, edge.cfg);
+      const known = reached.get(edge.crate.dir);
+      reached.set(edge.crate.dir, (known === undefined ? cfg : eitherCfg(known ?? undefined, cfg)) ?? null);
+    }
+  }
+  const cfg = new Map<string, Cfg>();
+  for (const [dir, condition] of reached) if (condition !== null) cfg.set(dir, condition);
+  return { crates, closures, cfg };
 }
 
 /** The crates in an order where each comes after those it depends on; otherwise by library name. */

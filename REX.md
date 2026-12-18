@@ -1425,7 +1425,9 @@ The generator lists each crate's services, providers and start hooks in `generat
 reaches: its modules and `link.crates`, and every crate in their dependency closure (normal dependencies, an optional
 one only when a default feature enables it). The rule: **each service a linked crate declares has exactly one linked
 provider on each platform the service covers.** The app's library is checked for Android and Apple, its wasm library
-for the web.
+for the web. A crate reached only through `[target.'cfg(…)'.dependencies]` tables is reached under their cfg, joined
+along each path: the link crate depends on it under that cfg, its install and start lines carry it, and it is not
+checked on a platform none of whose targets satisfies it (`cfg(target_os = "ios")` rules out Android and the web).
 
 | Code | Problem | Help |
 | --- | --- | --- |

@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse } from "smol-toml";
+import { type Cfg, eitherCfg, targetCfg } from "./cfg.ts";
 import { ConfigError, readJson } from "./config.ts";
 
 /** The registry name module crates use for Rex's crates (docs/AUTOLINKING.md, "How a module crate depends on Rex"). */
@@ -40,8 +41,9 @@ export interface ResolvedCrate {
   /** The Swift classes implementing its modules on Apple (`swift` in rex.json). */
   swiftModules: string[];
   /** The crates linked into a library with it: its `[dependencies]` for any target, with an optional one only when a
-   * default feature turns it on. Build and dev dependencies are not linked. */
-  linked: { paths: string[]; registry: string[] };
+   * default feature turns it on. Build and dev dependencies are not linked. `cfg` holds, by path or registry name,
+   * those only `[target.'cfg(…)'.dependencies]` tables name: the condition Cargo builds them under. */
+  linked: { paths: string[]; registry: string[]; cfg: Map<string, Cfg> };
   /** Its `#[rex::service]` traits (`services` in rex.json, SERVICES.md 3.2). */
   services: ManifestService[];
   /** Its `#[rex::provide]` impls (`providers` in rex.json). */
@@ -126,21 +128,30 @@ export function readCrate(dir: string): ResolvedCrate {
     : typeof crateType === "string"
       ? [crateType]
       : [];
-  const normal = [table(toml.dependencies)];
-  const build = [table(toml["build-dependencies"])];
-  for (const target of Object.values(table(toml.target))) {
-    normal.push(table(table(target).dependencies));
-    build.push(table(table(target)["build-dependencies"]));
+  const dependencies: { group: Record<string, unknown>; cfg?: Cfg; normal: boolean }[] = [
+    { group: table(toml.dependencies), normal: true },
+    { group: table(toml["build-dependencies"]), normal: false },
+  ];
+  for (const [key, target] of Object.entries(table(toml.target))) {
+    const cfg = targetCfg(key);
+    dependencies.push({ group: table(table(target).dependencies), cfg, normal: true });
+    dependencies.push({ group: table(table(target)["build-dependencies"]), cfg, normal: false });
   }
-  const dependencies = [...normal.map((group) => ({ group, normal: true })), ...build.map((group) => ({ group, normal: false }))];
   const enabled = defaultEnabledDependencies(table(toml.features));
-  const linked: ResolvedCrate["linked"] = { paths: [], registry: [] };
+  const linked: ResolvedCrate["linked"] = { paths: [], registry: [], cfg: new Map() };
+  // Each linked dependency's condition, null when some table names it for every target.
+  const conditions = new Map<string, Cfg | null>();
+  const link = (list: string[], id: string, cfg: Cfg | undefined) => {
+    if (!list.includes(id)) list.push(id);
+    const known = conditions.get(id);
+    conditions.set(id, known === null ? null : (known === undefined ? cfg : eitherCfg(known, cfg)) ?? null);
+  };
   let rex: RexDependency | undefined;
   const registryDependencies: string[] = [];
   const pathDependencies: string[] = [];
   const workspace = enclosingWorkspaceDependencies(dir);
-  const entries = dependencies.flatMap(({ group, normal }) => Object.entries(group).map(([key, value]) => ({ key, value, normal })));
-  for (const { key, value, normal: isNormal } of entries) {
+  const entries = dependencies.flatMap(({ group, cfg, normal }) => Object.entries(group).map(([key, value]) => ({ key, value, cfg, normal })));
+  for (const { key, value, cfg, normal: isNormal } of entries) {
     let spec = typeof value === "string" ? { version: value } : table(value);
     let base = dir;
     if (spec.workspace === true && workspace) {
@@ -151,9 +162,9 @@ export function readCrate(dir: string): ResolvedCrate {
     const name = typeof spec.package === "string" ? spec.package : key;
     const registry = typeof spec.registry === "string" ? spec.registry : undefined;
     if (isNormal && name !== "rex" && (spec.optional !== true || enabled.has(key))) {
-      if (registry === REX_REGISTRY && !linked.registry.includes(name)) linked.registry.push(name);
+      if (registry === REX_REGISTRY) link(linked.registry, name, cfg);
       const path = typeof spec.path === "string" ? resolve(base, spec.path) : undefined;
-      if (registry !== REX_REGISTRY && path && !linked.paths.includes(path)) linked.paths.push(path);
+      if (registry !== REX_REGISTRY && path) link(linked.paths, path, cfg);
     }
     if (name === "rex") {
       rex = {
@@ -167,6 +178,7 @@ export function readCrate(dir: string): ResolvedCrate {
       pathDependencies.push(resolve(base, spec.path));
     }
   }
+  for (const [id, cfg] of conditions) if (cfg !== null) linked.cfg.set(id, cfg);
   return {
     dir,
     crateTypes,

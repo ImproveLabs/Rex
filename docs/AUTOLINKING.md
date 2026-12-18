@@ -148,7 +148,8 @@ A crate's start hooks are not configured here: they are `#[rex::start]` function
 The link crate also connects Rust crates that cannot depend on each other (REX.md section 17). Each crate's
 `generated/rex.json` lists its `#[rex::service]` traits, `#[rex::provide]` impls and `#[rex::start]` functions, and
 the link crate reads them for every crate it reaches: the modules, `link.crates`, and every crate in their dependency
-closure (normal dependencies; an optional one only when a default feature enables it). Its `start()` installs one
+closure (normal dependencies; an optional one only when a default feature enables it; one in a
+`[target.'cfg(…)'.dependencies]` table under that cfg, and only on the platforms it can hold on). Its `start()` installs one
 provider per service, then registers the modules, then runs the start hooks, each crate's after those of the crates
 it depends on:
 

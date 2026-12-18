@@ -24,6 +24,7 @@ import {
   verify,
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
+import { cfgMayHold, formatCfg, targetCfg } from "../src/autolinking/cfg.ts";
 import { appOwnedBuildRoot, strayDeploymentTargets } from "../src/autolinking/rust-build.ts";
 import { findEnclosingWorkspace } from "../src/autolinking/workspace.ts";
 
@@ -125,6 +126,34 @@ other-mod = { version = "*", registry = "rex" }
     expect(crate.rustModules).toEqual(["RustJs"]);
     expect(crate.kotlinModules).toEqual(["dev.ex.NativeMod"]);
     expect(crate.swiftModules).toEqual(["NativeMod"]);
+  });
+});
+
+describe("cfg", () => {
+  test("parses a target table's cfg and judges it for each platform", () => {
+    const format = (key: string) => {
+      const cfg = targetCfg(key);
+      return cfg && formatCfg(cfg);
+    };
+    expect(format('cfg(target_os = "android")')).toBe('target_os = "android"');
+    expect(format("cfg( all( unix , not(target_vendor=\"apple\") ) )")).toBe('all(unix, not(target_vendor = "apple"))');
+    // A target triple or a malformed key is not a cfg Rex reads: its dependencies count on every target.
+    expect(targetCfg("aarch64-linux-android")).toBeUndefined();
+    expect(targetCfg("cfg(any(unix")).toBeUndefined();
+    expect(targetCfg('cfg(unix, windows)')).toBeUndefined();
+    const on = (key: string) => ALL.filter((p) => cfgMayHold(targetCfg(key), p as "android" | "apple" | "web"));
+    expect(on('cfg(target_os = "android")')).toEqual(["android"]);
+    expect(on('cfg(target_os = "ios")')).toEqual(["apple"]);
+    expect(on('cfg(target_vendor = "apple")')).toEqual(["apple"]);
+    expect(on('cfg(not(target_vendor = "apple"))')).toEqual(["android", "web"]);
+    expect(on('cfg(target_arch = "wasm32")')).toEqual(["web"]);
+    expect(on('cfg(not(target_arch = "wasm32"))')).toEqual(["android", "apple"]);
+    expect(on("cfg(unix)")).toEqual(["android", "apple"]);
+    expect(on('cfg(any(target_os = "android", target_os = "ios"))')).toEqual(["android", "apple"]);
+    expect(on('cfg(all(target_os = "android", target_arch = "wasm32"))')).toEqual([]);
+    // What Rex does not know about a platform never rules it out.
+    expect(on('cfg(target_env = "gnu")')).toEqual(ALL);
+    expect(on('cfg(not(target_os = "android"))')).toEqual(ALL);
   });
 });
 
@@ -427,6 +456,48 @@ describe("services", () => {
     expect(link.files["src/lib.rs"]).toContain("Box::<deep_scene::Local>::default()");
     expect(link.files["src/lib.rs"]).toContain("tool::boot();");
     expect(link.files["src/lib.rs"]).not.toContain("unused::boot");
+  });
+
+  test("a crate taken only under a target cfg is linked, checked and started under that cfg", () => {
+    const app = makeTemp();
+    writeJson(join(app, "package.json"), { name: "app" });
+    writeModuleConfig(join(app, "modules/phone"), { crate: "crate" });
+    crate(join(app, "modules/phone/crate"), "phone", ['shared = { path = "../../../shared" }'], {});
+    writeFile(
+      join(app, "modules/phone/crate/Cargo.toml"),
+      readFileSync(join(app, "modules/phone/crate/Cargo.toml"), "utf8") +
+        "[target.'cfg(target_os = \"android\")'.dependencies]\n" +
+        'ice = { path = "../../../ice" }\nshared = { path = "../../../shared" }\n' +
+        "[target.'cfg(target_vendor = \"apple\")'.dependencies]\nbroadcast = { path = \"../../../broadcast\" }\n",
+    );
+    // ice's service has a provider on Android alone: on Apple, where ice is not built, that is no REX0504.
+    crate(join(app, "ice"), "ice", [], {
+      services: [service("Endpoint")],
+      providers: [provider("AndroidEndpoint", "crate::Endpoint", ["android"])],
+      starts: [start("boot")],
+    });
+    writeFile(join(app, "ice/Cargo.toml"), readFileSync(join(app, "ice/Cargo.toml"), "utf8") + "[target.'cfg(unix)'.dependencies]\nsocket = { path = \"../socket\" }\n");
+    crate(join(app, "socket"), "socket", [], { starts: [start("open")] });
+    crate(join(app, "broadcast"), "broadcast", [], { starts: [start("boot", { platforms: ["apple"] })] });
+    crate(join(app, "shared"), "shared", [], { starts: [start("boot")] });
+    const link = linkCrate(resolveModules(app));
+    const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
+    // Taken unconditionally by one table and under a cfg by another: unconditional.
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(["phone", "rex", "shared"]);
+    expect(manifest.target).toEqual({
+      'cfg(target_os = "android")': { dependencies: { ice: { path: "../../ice" } } },
+      'cfg(all(target_os = "android", unix))': { dependencies: { socket: { path: "../../socket" } } },
+      'cfg(target_vendor = "apple")': { dependencies: { broadcast: { path: "../../broadcast" } } },
+    });
+    const libRs = link.files["src/lib.rs"]!;
+    expect(libRs).toContain('    ::rex::on_android! { #[cfg(target_os = "android")] { ok &= ::rex::services::install::<dyn ice::Endpoint>(');
+    expect(libRs).toContain('    ::rex::on_android! { #[cfg(target_os = "android")] { ice::boot(); } }');
+    expect(libRs).toContain('    ::rex::on_android! { #[cfg(all(target_os = "android", unix))] { socket::open(); } }');
+    expect(libRs).toContain('    ::rex::on_apple! { #[cfg(target_vendor = "apple")] { broadcast::boot(); } }');
+    expect(libRs).toContain("    shared::boot();");
+    expect(link.warnings).toEqual([]);
+    // The wasm library, checked for the web, builds none of them: no provider is missing there either.
+    expect(linkCrate(resolveModules(app), { web: true }).warnings).toEqual([]);
   });
 
   test("REX0504: a service with no provider names the service, the platform and the linked crates", () => {

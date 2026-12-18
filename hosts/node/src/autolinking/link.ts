@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { stringify } from "smol-toml";
+import { formatCfg } from "./cfg.ts";
 import { readCrate, REX_CRATES, REX_REGISTRY, type LinkedPlatform, type ResolvedCrate } from "./crate.ts";
 import { linked } from "./linked.ts";
 import { APP_LINK_RLIB, linkOwnership } from "./link-mode.ts";
@@ -90,7 +91,13 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   } else if (items.needsRex) {
     dependencies.rex = { version: "*", registry: REX_REGISTRY };
   }
-  for (const crate of [...unique, ...items.extra]) dependencies[crate.package] = { path: path(crate.dir) };
+  for (const crate of unique) dependencies[crate.package] = { path: path(crate.dir) };
+  // A crate the linked ones take only under a target cfg is the link crate's dependency under that cfg too.
+  const target: Record<string, { dependencies: Record<string, unknown> }> = {};
+  for (const { crate, cfg } of items.extra) {
+    if (cfg === undefined) dependencies[crate.package] = { path: path(crate.dir) };
+    else (target[`cfg(${formatCfg(cfg)})`] ??= { dependencies: {} }).dependencies[crate.package] = { path: path(crate.dir) };
+  }
 
   // Every crate a module takes from the `rex` registry is patched to its path: Rex's own, and module crates.
   const patch: Record<string, unknown> = {};
@@ -128,6 +135,7 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
     package: { name: library.replaceAll("_", "-"), version: "0.0.0", edition: "2021", publish: false },
     lib: { name: library, path: "src/lib.rs", "crate-type": crateTypes },
     dependencies,
+    ...(Object.keys(target).length > 0 ? { target } : {}),
     // A workspace member takes [patch.rex] from the workspace root; Cargo ignores a member's own.
     ...(Object.keys(patch).length > 0 && !member ? { patch: { [REX_REGISTRY]: patch } } : {}),
     ...(appOwned || member ? {} : { workspace: {} }),

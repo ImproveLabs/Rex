@@ -1,0 +1,20 @@
+[package]
+name = "rexc-fixture-greeter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rexc = { version = "*" }
+
+[package.metadata.rexc]
+kotlin-dir = "../../android/generated"
+swift-dir = "../../ios/generated"
+typescript-dir = "../../src/generated"
+
+# The module's own builds take Rexc from this checkout. In an app, the link crate patches `rexc` instead: Cargo
+# ignores [patch] in a dependency.
+[patch.crates-io]
+rexc = { path = "../../../../../../../../crates/rexc" }
+
+[workspace]

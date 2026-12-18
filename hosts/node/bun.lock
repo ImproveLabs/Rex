@@ -19,7 +19,7 @@
       },
     },
     "__tests__/web-fixture": {
-      "name": "rex-web-fixture-app",
+      "name": "rexc-web-fixture-app",
       "version": "0.0.0",
       "dependencies": {
         "@improvelabs/rexc": "workspace:*",
@@ -175,7 +175,7 @@
 
     "miniflare": ["miniflare@5.20261208.1", "", { "dependencies": { "@cloudflare/workers-types": "5.20261208.1", "@cspotcode/source-map-support": "0.8.1", "@types/ws": "8.5.10", "sharp": "0.35.5", "undici": "8.13.1", "workerd": "1.20261208.1", "ws": "8.23.1", "youch": "4.1.0-beta.10", "zod": "4.6.6" }, "peerDependencies": { "kerberos": "^2.0.0" }, "optionalPeers": ["kerberos"] }, "sha512-sw2IubEPKq5wjnFbSUUsb3kFv2VBaAKf52rzM9FZbAR1Le0euWVSAIfb1BIcpsE42kShKYl6zmsrpI5uDkELOQ=="],
 
-    "rex-web-fixture-app": ["rex-web-fixture-app@workspace:__tests__/web-fixture"],
+    "rexc-web-fixture-app": ["rexc-web-fixture-app@workspace:__tests__/web-fixture"],
 
     "@improvelabs/rexc": ["@improvelabs/rexc@root:", {}],
 

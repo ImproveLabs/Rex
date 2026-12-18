@@ -1,18 +1,14 @@
 [package]
 name = "rexc-buffer"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
-description = "Rex buffers: typed, zero-copy views of memory that Kotlin or Swift and Rust share, and the layouts they are generated from"
+description = "Rexc buffers: typed, zero-copy views of memory that Kotlin or Swift and Rust share, and the layouts they are generated from"
 license = "MIT"
 repository = "https://github.com/ImproveLabs/Rex"
 homepage = "https://github.com/ImproveLabs/Rex"
-
-[lib]
-# Published as rexc-buffer; code names it rex_buffer.
-name = "rex_buffer"
 
 [dependencies]
 
 [dev-dependencies]
 # Only to test that the keyword lists are the declaration reader's.
-rex-decl = { package = "rexc-decl", version = "0.10.0", path = "../rexc-decl" }
+rexc-decl = { version = "0.11.0", path = "../rexc-decl" }

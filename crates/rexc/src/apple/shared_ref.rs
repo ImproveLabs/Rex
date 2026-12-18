@@ -2,9 +2,9 @@
 //! (DESIGN.md, "Platform objects").
 //!
 //! ```ignore
-//! let layer: rex::SharedRef = module.output()?;             // `@Rex func output() -> SharedRef<CAMetalLayer>`
+//! let layer: rexc::SharedRef = module.output()?;             // `@Rexc func output() -> SharedRef<CAMetalLayer>`
 //! let pointer = layer.as_ptr();                              // the `CAMetalLayer *`, valid while `layer` lives
-//! module.attach(Some(&layer))?;                              // `@Rex func attach(_ target: SharedRef<CAMetalLayer>?)`
+//! module.attach(Some(&layer))?;                              // `@Rexc func attach(_ target: SharedRef<CAMetalLayer>?)`
 //! ```
 //!
 //! The pointer crosses in the call's buffer as an `i64`. Arguments and payloads are lent, results are given: a
@@ -35,7 +35,7 @@ unsafe impl Send for SharedRef {}
 unsafe impl Sync for SharedRef {}
 
 impl SharedRef {
-    /// Retains `object`. `ERR_REX_NULL` for null.
+    /// Retains `object`. `ERR_REXC_NULL` for null.
     ///
     /// # Safety
     /// `object` is null or a live Objective-C (or toll-free bridged) object.
@@ -71,7 +71,7 @@ impl SharedRef {
 }
 
 fn null() -> Error {
-    Error::new("ERR_REX_NULL", "a SharedRef needs an object, not null")
+    Error::new("ERR_REXC_NULL", "a SharedRef needs an object, not null")
 }
 
 impl Clone for SharedRef {

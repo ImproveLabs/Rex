@@ -1,6 +1,6 @@
 {
   "name": "@improvelabs/rexc",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Declare modules in Rust, generate Swift, Kotlin and TypeScript bindings, and autolink them in native apps. Includes the Bun and Node host.",
   "license": "MIT",
@@ -25,17 +25,17 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "rex": "./bin/rex.ts",
-    "rex-node-types": "./bin/_rex-node-types.ts"
+    "rexc": "./bin/rexc.ts",
+    "rexc-node-types": "./bin/_rexc-node-types.ts"
   },
   "files": [
     "src/index.ts",
     "src/rust.ts",
     "src/typegen.ts",
     "src/manifest.ts",
-    "bin/_rex-node-types.ts",
-    "bin/rex-node-types-command.ts",
-    "bin/rex-node-types.ts",
+    "bin/_rexc-node-types.ts",
+    "bin/rexc-node-types-command.ts",
+    "bin/rexc-node-types.ts",
     "README.md",
     "LICENSE"
   ],
@@ -46,7 +46,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && bun scripts/package.ts",
     "fixtures": "bun scripts/fixtures.ts",
-    "test": "bun test __tests__/host.test.ts __tests__/typegen.test.ts __tests__/names.test.ts __tests__/autolinking.test.ts __tests__/rust.test.ts __tests__/services.test.ts && node --expose-gc --test __tests__/host.node-test.ts __tests__/typegen.node-test.ts __tests__/rust.node-test.ts && bun ../../crates/rex-node-tests/test.ts"
+    "test": "bun test __tests__/host.test.ts __tests__/typegen.test.ts __tests__/names.test.ts __tests__/autolinking.test.ts __tests__/rust.test.ts __tests__/services.test.ts && node --expose-gc --test __tests__/host.node-test.ts __tests__/typegen.node-test.ts __tests__/rust.node-test.ts && bun ../../crates/rexc-node-tests/test.ts"
   },
   "dependencies": {
     "citty-universal": "0.2.2",

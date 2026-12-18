@@ -1,6 +1,6 @@
 Median of all batches (range), 3 process(es) per column.
 
-| Measurement | NodeSwift add-on (Bun) | Rex, generated Node half (Bun) | Rex, Swift table host (Bun) | Rex, Rust table host (rejected) (Bun) | NodeSwift add-on (Node) | Rex, generated Node half (Node) | Rex, Swift table host (Node) | Rex, Rust table host (rejected) (Node) |
+| Measurement | NodeSwift add-on (Bun) | Rexc, generated Node half (Bun) | Rexc, Swift table host (Bun) | Rexc, Rust table host (rejected) (Bun) | NodeSwift add-on (Node) | Rexc, generated Node half (Node) | Rexc, Swift table host (Node) | Rexc, Rust table host (rejected) (Node) |
 |---|---|---|---|---|---|---|---|---|
 | load library (first, in process) [ms] | 4.61 (4.09–7.99) | 7.57 (7.49–9.26) | 6.98 (6.88–8.81) | 5.54 (4.87–7.79) | 5.61 (3.89–15.1) | 3.56 (2.13–3.97) | 8.84 (7.85–9.36) | 5.51 (2.98–5.87) |
 | add(1, 2) [ns/call] | 4563 (3863–17922) | 180 (125–582) | 105 (90.0–146) | 143 (117–399) | 5653 (4122–10155) | 98.5 (89.3–403) | 135 (76.7–754) | 198 (85.4–716) |

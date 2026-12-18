@@ -100,7 +100,7 @@ impl Function {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn invoke_buffer(&self, _args: &[u8]) -> Result<Vec<u8>> {
         Err(crate::Error::new(
-            "ERR_REX_UNSUPPORTED_PLATFORM",
+            "ERR_REXC_UNSUPPORTED_PLATFORM",
             "web platform invoke needs wasm32",
         ))
     }
@@ -108,7 +108,7 @@ impl Function {
     #[cfg(target_arch = "wasm32")]
     pub fn invoke_buffer(&self, _args: &[u8]) -> Result<Vec<u8>> {
         Err(crate::Error::new(
-            "ERR_REX_UNSUPPORTED_PLATFORM",
+            "ERR_REXC_UNSUPPORTED_PLATFORM",
             "web platform byte invoke was removed; use invoke_js",
         ))
     }

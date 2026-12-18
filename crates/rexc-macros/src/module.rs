@@ -1,14 +1,14 @@
-//! `#[rex::module]`: the trait becomes a struct with the module's typed caller API (REX.md 6.1), bound to Kotlin through
-//! Rex's host on Android, to Swift through the module's vtable on Apple platforms (Appendix B), and to a mock where the
-//! platform has no implementation or the `mock` feature of `rex` is on.
+//! `#[rexc::module]`: the trait becomes a struct with the module's typed caller API (REXC.md 6.1), bound to Kotlin through
+//! Rexc's host on Android, to Swift through the module's vtable on Apple platforms (Appendix B), and to a mock where the
+//! platform has no implementation or the `mock` feature of `rexc` is on.
 //!
-//! The API is written once per platform, each inside `rex::on_android!` or `rex::on_apple!`, so a member that exists on
-//! one platform only (`#[rex(android)]`) is simply absent from the other. Within a platform the native half and the mock
-//! half sit in `rex`'s gate macros, which `rex`'s own features decide.
+//! The API is written once per platform, each inside `rexc::on_android!` or `rexc::on_apple!`, so a member that exists on
+//! one platform only (`#[rexc(android)]`) is simply absent from the other. Within a platform the native half and the mock
+//! half sit in `rexc`'s gate macros, which `rexc`'s own features decide.
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
-use rex_decl::{transport, Audience, Member, MemberKind, ModuleDecl, TypeRef};
+use rexc_decl::{transport, Audience, Member, MemberKind, ModuleDecl, TypeRef};
 use syn::{Ident, Type};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,8 +46,8 @@ pub fn expand(item: &syn::ItemTrait, decl: &ModuleDecl) -> TokenStream {
             pub const NAME: &'static str = #js_name;
 
             /// The module, bound on first use. Panics when it is not the module this code was compiled from, or
-            /// (Android) while no `RexHost` is started; `try_get` returns the error instead.
-            pub fn get() -> rex::Bound<#name> {
+            /// (Android) while no `RexcHost` is started; `try_get` returns the error instead.
+            pub fn get() -> rexc::Bound<#name> {
                 match Self::try_get() {
                     Ok(module) => module,
                     Err(error) => panic!("{error}"),
@@ -55,9 +55,9 @@ pub fn expand(item: &syn::ItemTrait, decl: &ModuleDecl) -> TokenStream {
             }
         }
 
-        rex::on_android! { #android }
-        rex::on_apple! { #apple }
-        rex::on_web! { #web }
+        rexc::on_android! { #android }
+        rexc::on_apple! { #apple }
+        rexc::on_web! { #web }
     }
 }
 
@@ -70,7 +70,7 @@ fn ident(name: &str) -> Ident {
     syn::parse_str::<Ident>(name).unwrap_or_else(|_| Ident::new_raw(name, Span::call_site()))
 }
 
-/// How a platform's half is gated: native and mock inside `rex`'s gates, or only a mock where the platform has no
+/// How a platform's half is gated: native and mock inside `rexc`'s gates, or only a mock where the platform has no
 /// implementation.
 struct Gate {
     platform: Platform,
@@ -81,18 +81,18 @@ impl Gate {
     fn native(&self, tokens: TokenStream) -> TokenStream {
         match (self.native, self.platform) {
             (false, _) => TokenStream::new(),
-            (true, Platform::Android) => quote! { rex::kotlin_native! { #tokens } },
-            (true, Platform::Apple) => quote! { rex::apple_native! { #tokens } },
-            (true, Platform::Web) => quote! { rex::web_native! { #tokens } },
+            (true, Platform::Android) => quote! { rexc::kotlin_native! { #tokens } },
+            (true, Platform::Apple) => quote! { rexc::apple_native! { #tokens } },
+            (true, Platform::Web) => quote! { rexc::web_native! { #tokens } },
         }
     }
 
     fn mock(&self, tokens: TokenStream) -> TokenStream {
         match (self.native, self.platform) {
             (false, _) => tokens,
-            (true, Platform::Android) => quote! { rex::kotlin_mock! { #tokens } },
-            (true, Platform::Apple) => quote! { rex::apple_mock! { #tokens } },
-            (true, Platform::Web) => quote! { rex::web_mock! { #tokens } },
+            (true, Platform::Android) => quote! { rexc::kotlin_mock! { #tokens } },
+            (true, Platform::Apple) => quote! { rexc::apple_mock! { #tokens } },
+            (true, Platform::Web) => quote! { rexc::web_mock! { #tokens } },
         }
     }
 
@@ -142,7 +142,7 @@ fn api(decl: &ModuleDecl, vis: &syn::Visibility, platform: Platform) -> TokenStr
         #[allow(clippy::type_complexity)]
         impl #name {
             /// Every member as this code was compiled from its declaration: what binding checks.
-            pub fn signatures() -> Vec<rex::wire::Signature> {
+            pub fn signatures() -> Vec<rexc::wire::Signature> {
                 vec![#(#signatures),*]
             }
 
@@ -154,7 +154,7 @@ fn api(decl: &ModuleDecl, vis: &syn::Visibility, platform: Platform) -> TokenStr
 // MARK: - Types and texts
 
 fn wire(ty: &Type) -> TokenStream {
-    quote! { <#ty as rex::Wire>::write as rex::wire::Part }
+    quote! { <#ty as rexc::Wire>::write as rexc::wire::Part }
 }
 
 fn result(member: &Member) -> TokenStream {
@@ -181,15 +181,15 @@ fn text(member: &Member, setter: bool) -> TokenStream {
         MemberKind::Function | MemberKind::Installed => {
             let parameters = member.parameters.iter().map(|p| wire(&p.syntax));
             let is_async = member.is_async;
-            quote! { rex::wire::function(#is_async, &[#(#parameters),*], <#result as rex::Wire>::write) }
+            quote! { rexc::wire::function(#is_async, &[#(#parameters),*], <#result as rexc::Wire>::write) }
         }
         MemberKind::Property { .. } if setter => {
-            quote! { rex::wire::function(false, &[<#result as rex::Wire>::write as rex::wire::Part], <() as rex::Wire>::write) }
+            quote! { rexc::wire::function(false, &[<#result as rexc::Wire>::write as rexc::wire::Part], <() as rexc::Wire>::write) }
         }
-        MemberKind::Property { .. } => quote! { rex::wire::function(false, &[], <#result as rex::Wire>::write) },
+        MemberKind::Property { .. } => quote! { rexc::wire::function(false, &[], <#result as rexc::Wire>::write) },
         MemberKind::Event { .. } => {
             let payload = payload(member);
-            quote! { rex::wire::Text::of::<#payload>() }
+            quote! { rexc::wire::Text::of::<#payload>() }
         }
     }
 }
@@ -270,13 +270,13 @@ fn signatures(decl: &ModuleDecl, members: &[&Member]) -> Vec<TokenStream> {
         };
         let member_shape = shape(transport::member(member));
         out.push(quote! {
-            rex::wire::Signature { kind: rex::wire::Kind::#kind, name: #name, text: #text, shape: #member_shape }
+            rexc::wire::Signature { kind: rexc::wire::Kind::#kind, name: #name, text: #text, shape: #member_shape }
         });
         if member.kind == (MemberKind::Property { settable: true }) {
             let text = text_setter(member);
             let setter_shape = shape(Some(transport::setter(member)));
             out.push(quote! {
-                rex::wire::Signature { kind: rex::wire::Kind::Setter, name: #name, text: #text, shape: #setter_shape }
+                rexc::wire::Signature { kind: rexc::wire::Kind::Setter, name: #name, text: #text, shape: #setter_shape }
             });
         }
     }
@@ -301,26 +301,26 @@ fn android_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
                 let field = field(member, "f");
                 let shape = transport::member(member).unwrap_or_default();
                 let text = text(member, false);
-                fields.push(quote! { #field: rex::android::Function, });
+                fields.push(quote! { #field: rexc::android::Function, });
                 binds.push(quote! {
-                    #field: module.bind(rex::android::Kind::Function, #js, &rex::wire::android_binding(#shape, &#text))?,
+                    #field: module.bind(rexc::android::Kind::Function, #js, &rexc::wire::android_binding(#shape, &#text))?,
                 });
             }
             MemberKind::Property { settable } => {
                 let get = field(member, "get");
                 let shape = transport::member(member).unwrap_or_default();
                 let text = text(member, false);
-                fields.push(quote! { #get: rex::android::Function, });
+                fields.push(quote! { #get: rexc::android::Function, });
                 binds.push(quote! {
-                    #get: module.bind(rex::android::Kind::Getter, #js, &rex::wire::android_binding(#shape, &#text))?,
+                    #get: module.bind(rexc::android::Kind::Getter, #js, &rexc::wire::android_binding(#shape, &#text))?,
                 });
                 if settable {
                     let set = field(member, "set");
                     let shape = transport::setter(member);
                     let text = text_setter(member);
-                    fields.push(quote! { #set: rex::android::Function, });
+                    fields.push(quote! { #set: rexc::android::Function, });
                     binds.push(quote! {
-                        #set: module.bind(rex::android::Kind::Setter, #js, &rex::wire::android_binding(#shape, &#text))?,
+                        #set: module.bind(rexc::android::Kind::Setter, #js, &rexc::wire::android_binding(#shape, &#text))?,
                     });
                 }
             }
@@ -330,9 +330,9 @@ fn android_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
                 let field = field(member, "install");
                 let shape = transport::member(member).unwrap_or_default();
                 let text = text(member, false);
-                fields.push(quote! { #field: rex::android::Function, });
+                fields.push(quote! { #field: rexc::android::Function, });
                 binds.push(quote! {
-                    #field: module.bind(rex::android::Kind::Function, #wire_name, &rex::wire::android_binding(#shape, &#text))?,
+                    #field: module.bind(rexc::android::Kind::Function, #wire_name, &rexc::wire::android_binding(#shape, &#text))?,
                 });
             }
         }
@@ -340,30 +340,30 @@ fn android_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     quote! {
         #[doc(hidden)]
         struct #inner {
-            module: rex::android::Module,
+            module: rexc::android::Module,
             #(#fields)*
         }
 
         impl #name {
-            /// The module bound to the process's current host (`rex::android::host`), bound again when the host
-            /// changes. Fails while no `RexHost` is started.
-            pub fn try_get() -> rex::Result<rex::Bound<#name>> {
-                static MODULE: rex::android::HostCache<#name> = rex::android::HostCache::new();
-                MODULE.get(Self::bind).map(rex::Bound::from)
+            /// The module bound to the process's current host (`rexc::android::host`), bound again when the host
+            /// changes. Fails while no `RexcHost` is started.
+            pub fn try_get() -> rexc::Result<rexc::Bound<#name>> {
+                static MODULE: rexc::android::HostCache<#name> = rexc::android::HostCache::new();
+                MODULE.get(Self::bind).map(rexc::Bound::from)
             }
 
-            pub fn bind(host: &rex::android::Host) -> rex::Result<Self> {
+            pub fn bind(host: &rexc::android::Host) -> rexc::Result<Self> {
                 Self::bind_as(host, Self::NAME)
             }
 
             /// Binds every member once; a module that drifted from this declaration fails here, naming the member.
-            pub fn bind_as(host: &rex::android::Host, name: &str) -> rex::Result<Self> {
+            pub fn bind_as(host: &rexc::android::Host, name: &str) -> rexc::Result<Self> {
                 let module = host.module(name)?;
                 Ok(#name { inner: #inner { #(#binds)* module } })
             }
 
             /// The bound Kotlin module, for the runtime's generic calls.
-            pub fn raw(&self) -> &rex::android::Module {
+            pub fn raw(&self) -> &rexc::android::Module {
                 &self.inner.module
             }
         }
@@ -394,22 +394,22 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
             MemberKind::Function => {
                 let field = field(member, "f");
                 let closure_args = web_closure_arg_indices(member);
-                fields.push(quote! { #field: rex::web::Function, });
+                fields.push(quote! { #field: rexc::web::Function, });
                 binds.push(quote! {
-                    #field: binding.bind(rex::web::Kind::Function, #js, &#text, None, #closure_args)?,
+                    #field: binding.bind(rexc::web::Kind::Function, #js, &#text, None, #closure_args)?,
                 });
             }
             MemberKind::Property { settable } => {
                 let get = field(member, "get");
                 let empty = quote! { &[] as &[u8] };
-                fields.push(quote! { #get: rex::web::Function, });
-                binds.push(quote! { #get: binding.bind(rex::web::Kind::Getter, #js, &#text, None, #empty)?, });
+                fields.push(quote! { #get: rexc::web::Function, });
+                binds.push(quote! { #get: binding.bind(rexc::web::Kind::Getter, #js, &#text, None, #empty)?, });
                 if settable {
                     let set = field(member, "set");
                     let set_text = text_setter(member);
-                    fields.push(quote! { #set: rex::web::Function, });
+                    fields.push(quote! { #set: rexc::web::Function, });
                     binds.push(quote! {
-                        #set: binding.bind(rex::web::Kind::Setter, #js, &#set_text, None, #empty)?,
+                        #set: binding.bind(rexc::web::Kind::Setter, #js, &#set_text, None, #empty)?,
                     });
                 }
             }
@@ -419,13 +419,13 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     quote! {
         #[doc(hidden)]
         struct #inner {
-            module: rex::web::Module,
+            module: rexc::web::Module,
             #(#fields)*
         }
 
         impl #name {
-            pub fn try_get() -> rex::Result<rex::Bound<#name>> {
-                static MODULE: rex::web::HostCache<#name> = rex::web::HostCache::new();
+            pub fn try_get() -> rexc::Result<rexc::Bound<#name>> {
+                static MODULE: rexc::web::HostCache<#name> = rexc::web::HostCache::new();
                 MODULE.get(|host| {
                     let module = host.module(Self::NAME)?;
                     let binding = module.clone();
@@ -433,7 +433,7 @@ fn web_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
                         module,
                         #(#binds)*
                     } })
-                }).map(|module| rex::Bound::from(std::sync::Arc::new(module)))
+                }).map(|module| rexc::Bound::from(std::sync::Arc::new(module)))
             }
         }
     }
@@ -447,7 +447,7 @@ fn web_js_arguments(member: &Member) -> TokenStream {
             quote! {
                 arr.push(&match &#name {
                     Some(value) => value.into_js_arg(),
-                    None => ::rex::web::js_wire::JsValue::NULL,
+                    None => ::rexc::web::js_wire::JsValue::NULL,
                 });
             }
         } else {
@@ -456,8 +456,8 @@ fn web_js_arguments(member: &Member) -> TokenStream {
     });
     quote! {
         {
-            use ::rex::web::js_wire::IntoJsArg as _;
-            let arr = ::rex::web::js_wire::Array::new();
+            use ::rexc::web::js_wire::IntoJsArg as _;
+            let arr = ::rexc::web::js_wire::Array::new();
             #(#pushes)*
             arr.into()
         }
@@ -473,7 +473,7 @@ fn web_call(member: &Member, prefix: &str) -> TokenStream {
             return quote! {
                 let js_args = #args;
                 let call = self.inner.#field.clone();
-                return rex::AsyncCall::spawn(async move {
+                return rexc::AsyncCall::spawn(async move {
                     call.invoke_js_async(js_args).await?;
                     Ok(())
                 });
@@ -482,9 +482,9 @@ fn web_call(member: &Member, prefix: &str) -> TokenStream {
         return quote! {
             let js_args = #args;
             let call = self.inner.#field.clone();
-            return rex::AsyncCall::spawn(async move {
+            return rexc::AsyncCall::spawn(async move {
                 let value = call.invoke_js_async(js_args).await?;
-                <#result as ::rex::web::JsArg>::from_js(&value)
+                <#result as ::rexc::web::JsArg>::from_js(&value)
             });
         };
     }
@@ -497,7 +497,7 @@ fn web_call(member: &Member, prefix: &str) -> TokenStream {
         quote! {
             let js_args = #args;
             let value = self.inner.#field.invoke_js(js_args)?;
-            <#result as ::rex::web::JsArg>::from_js(&value)
+            <#result as ::rexc::web::JsArg>::from_js(&value)
         }
     }
 }
@@ -509,8 +509,8 @@ fn web_getter(member: &Member) -> TokenStream {
 fn web_setter(member: &Member) -> TokenStream {
     let field = field(member, "set");
     quote! {
-        let arr = ::rex::web::js_wire::Array::new();
-        arr.push(&::rex::web::js_wire::into_js_arg(&value));
+        let arr = ::rexc::web::js_wire::Array::new();
+        arr.push(&::rexc::web::js_wire::into_js_arg(&value));
         return self.inner.#field.invoke_js(arr.into()).map(|_| ());
     }
 }
@@ -538,14 +538,14 @@ fn apple_abi(member: &Member, setter: bool) -> TokenStream {
         quote! { Buffer }
     };
     let main_actor = member.main_actor;
-    quote! { Some((rex::apple::Abi::#abi, #main_actor)) }
+    quote! { Some((rexc::apple::Abi::#abi, #main_actor)) }
 }
 
 fn apple_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
     let name = ident(&decl.name);
     let inner = format_ident!("{}Inner", decl.name);
     let class = decl.swift.as_deref().unwrap_or_default();
-    let symbol = format_ident!("rex_apple_{class}_vtable");
+    let symbol = format_ident!("rexc_apple_{class}_vtable");
     let mut fields = Vec::new();
     let mut binds = Vec::new();
     let mut checks = Vec::new();
@@ -556,67 +556,67 @@ fn apple_binding(decl: &ModuleDecl, members: &[&Member]) -> TokenStream {
                 let field = field(member, "f");
                 let text = text(member, false);
                 let abi = apple_abi(member, false);
-                fields.push(quote! { #field: rex::apple::Entry, });
-                binds.push(quote! { #field: module.member(#js, rex::apple::Kind::Function, &#text, #abi)?, });
+                fields.push(quote! { #field: rexc::apple::Entry, });
+                binds.push(quote! { #field: module.member(#js, rexc::apple::Kind::Function, &#text, #abi)?, });
             }
             MemberKind::Property { settable } => {
                 let get = field(member, "get");
                 let text = text(member, false);
                 let abi = apple_abi(member, false);
-                fields.push(quote! { #get: rex::apple::Entry, });
-                binds.push(quote! { #get: module.member(#js, rex::apple::Kind::Getter, &#text, #abi)?, });
+                fields.push(quote! { #get: rexc::apple::Entry, });
+                binds.push(quote! { #get: module.member(#js, rexc::apple::Kind::Getter, &#text, #abi)?, });
                 if settable {
                     let set = field(member, "set");
                     let set_name = format!("set:{js}");
                     let text = text_setter(member);
                     let abi = apple_abi(member, true);
-                    fields.push(quote! { #set: rex::apple::Entry, });
-                    binds.push(quote! { #set: module.member(#set_name, rex::apple::Kind::Setter, &#text, #abi)?, });
+                    fields.push(quote! { #set: rexc::apple::Entry, });
+                    binds.push(quote! { #set: module.member(#set_name, rexc::apple::Kind::Setter, &#text, #abi)?, });
                 }
             }
             MemberKind::Event { .. } => {
                 let text = text(member, false);
-                checks.push(quote! { module.member(#js, rex::apple::Kind::Event, &#text, None)?; });
+                checks.push(quote! { module.member(#js, rexc::apple::Kind::Event, &#text, None)?; });
             }
             MemberKind::Installed => {
                 let wire_name = member.wire_name();
                 let field = field(member, "install");
                 let text = text(member, false);
                 let abi = apple_abi(member, false);
-                fields.push(quote! { #field: rex::apple::Entry, });
-                binds.push(quote! { #field: module.member(#wire_name, rex::apple::Kind::Function, &#text, #abi)?, });
+                fields.push(quote! { #field: rexc::apple::Entry, });
+                binds.push(quote! { #field: module.member(#wire_name, rexc::apple::Kind::Function, &#text, #abi)?, });
             }
         }
     }
     quote! {
         unsafe extern "C" {
-            fn #symbol() -> *const rex::apple::VTable;
+            fn #symbol() -> *const rexc::apple::VTable;
         }
 
         #[doc(hidden)]
         struct #inner {
-            module: rex::apple::Module,
+            module: rexc::apple::Module,
             #(#fields)*
         }
 
         impl #name {
             /// The module, bound once: every member is found by name and its fingerprint checked against this
             /// declaration, so a Swift side built from another revision fails here, naming the member.
-            pub fn try_get() -> rex::Result<rex::Bound<#name>> {
-                static MODULE: std::sync::OnceLock<rex::Result<#name>> = std::sync::OnceLock::new();
+            pub fn try_get() -> rexc::Result<rexc::Bound<#name>> {
+                static MODULE: std::sync::OnceLock<rexc::Result<#name>> = std::sync::OnceLock::new();
                 MODULE
                     .get_or_init(|| {
-                        let module = unsafe { rex::apple::Module::bind(#symbol(), Self::NAME)? };
+                        let module = unsafe { rexc::apple::Module::bind(#symbol(), Self::NAME)? };
                         #(#checks)*
                         Ok(#name { inner: #inner { #(#binds)* module } })
                     })
                     .as_ref()
-                    .map(rex::Bound::from)
+                    .map(rexc::Bound::from)
                     .map_err(Clone::clone)
             }
 
             /// The bound Swift module, for the runtime's generic calls.
-            pub fn raw(&self) -> &rex::apple::Module {
+            pub fn raw(&self) -> &rexc::apple::Module {
                 &self.inner.module
             }
         }
@@ -642,7 +642,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
     for member in members {
         let js = &member.js_name;
         let method = method_name(member);
-        let not_mocked = quote! { rex::mock::not_mocked(#name::NAME, #js) };
+        let not_mocked = quote! { rexc::mock::not_mocked(#name::NAME, #js) };
         let doc = doc(member.doc.as_deref());
         match member.kind {
             MemberKind::Function => {
@@ -651,14 +651,14 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                 if member.is_async {
                     methods.push(quote! {
                         #doc
-                        fn #method(&self, #(#parameters),*) -> rex::AsyncCall<#result> {
-                            rex::AsyncCall::ready(Err(#not_mocked))
+                        fn #method(&self, #(#parameters),*) -> rexc::AsyncCall<#result> {
+                            rexc::AsyncCall::ready(Err(#not_mocked))
                         }
                     });
                 } else {
                     methods.push(quote! {
                         #doc
-                        fn #method(&self, #(#parameters),*) -> rex::Result<#result> {
+                        fn #method(&self, #(#parameters),*) -> rexc::Result<#result> {
                             Err(#not_mocked)
                         }
                     });
@@ -668,7 +668,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                 let result = result(member);
                 methods.push(quote! {
                     #doc
-                    fn #method(&self) -> rex::Result<#result> {
+                    fn #method(&self) -> rexc::Result<#result> {
                         Err(#not_mocked)
                     }
                 });
@@ -676,7 +676,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                     let set = format_ident!("set_{}", member.name.trim_start_matches("r#"));
                     let value = borrowed(member.returns_syntax.as_ref().expect("a property has a type"));
                     methods.push(quote! {
-                        fn #set(&self, value: #value) -> rex::Result<()> {
+                        fn #set(&self, value: #value) -> rexc::Result<()> {
                             Err(#not_mocked)
                         }
                     });
@@ -688,8 +688,8 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                 let emit = format_ident!("emit_{}", member.name.trim_start_matches("r#"));
                 let text =
                     format!(" Sends `{js}` to its Rust listeners on this thread, as the {language} module would.");
-                fields.push(quote! { #field: rex::mock::Listeners<#payload>, });
-                listeners.push(quote! { #field: rex::mock::Listeners::new(), });
+                fields.push(quote! { #field: rexc::mock::Listeners<#payload>, });
+                listeners.push(quote! { #field: rexc::mock::Listeners::new(), });
                 scoped.push(quote! { &module.inner.#field });
                 emitters.push(if member.parameters.is_empty() {
                     quote! {
@@ -697,7 +697,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                         pub fn #emit(&self) {
                             self.inner.#field.emit(());
                             #[cfg(target_arch = "wasm32")]
-                            rex::web::emit::<()>(Self::NAME, #js, ());
+                            rexc::web::emit::<()>(Self::NAME, #js, ());
                         }
                     }
                 } else {
@@ -706,7 +706,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                         pub fn #emit(&self, payload: #payload) {
                             self.inner.#field.emit(payload.clone());
                             #[cfg(target_arch = "wasm32")]
-                            rex::web::emit(Self::NAME, #js, payload);
+                            rexc::web::emit(Self::NAME, #js, payload);
                         }
                     }
                 });
@@ -723,10 +723,10 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
                         quote! { #name: &#ty }
                     })
                     .collect();
-                let not_mocked = quote! { rex::mock::not_mocked(#name::NAME, #wire_name) };
+                let not_mocked = quote! { rexc::mock::not_mocked(#name::NAME, #wire_name) };
                 methods.push(quote! {
                     #doc
-                    fn #install(&self, #(#borrowed_params),*) -> rex::Result<()> {
+                    fn #install(&self, #(#borrowed_params),*) -> rexc::Result<()> {
                         Err(#not_mocked)
                     }
                 });
@@ -734,7 +734,7 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
         }
     }
     let mock_doc = format!(
-        " `{}` as a test implements it (`{}::mock`): a member it leaves out fails with `ERR_REX_NOT_MOCKED`.",
+        " `{}` as a test implements it (`{}::mock`): a member it leaves out fails with `ERR_REXC_NOT_MOCKED`.",
         decl.name, decl.name
     );
     quote! {
@@ -747,23 +747,23 @@ fn mock_binding(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member], p
 
         #[doc(hidden)]
         struct #inner {
-            mock: rex::mock::Slot<dyn #mock>,
+            mock: rexc::mock::Slot<dyn #mock>,
             #(#fields)*
         }
 
         impl #name {
             /// The module, which answers with the mock a test installed (`mock`).
-            pub fn try_get() -> rex::Result<rex::Bound<#name>> {
-                static MODULE: rex::mock::Instance<#name> = rex::mock::Instance::new();
-                Ok(MODULE.get(|| #name { inner: #inner { mock: rex::mock::Slot::new(), #(#listeners)* } }))
+            pub fn try_get() -> rexc::Result<rexc::Bound<#name>> {
+                static MODULE: rexc::mock::Instance<#name> = rexc::mock::Instance::new();
+                Ok(MODULE.get(|| #name { inner: #inner { mock: rexc::mock::Slot::new(), #(#listeners)* } }))
             }
 
             /// Makes `mock` answer every call until the returned guard drops, which puts back the mock before and
             /// removes the listeners subscribed since. Keep it for the whole test: `let _mock = Module::mock(...);`.
-            /// Tests that install mocks run one at a time ([`rex::mock::Mocked`]).
-            pub fn mock(mock: impl #mock) -> rex::mock::Mocked {
+            /// Tests that install mocks run one at a time ([`rexc::mock::Mocked`]).
+            pub fn mock(mock: impl #mock) -> rexc::mock::Mocked {
                 let module = Self::get();
-                rex::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[#(#scoped),*])
+                rexc::mock::Mocked::install(&module.inner.mock, std::sync::Arc::new(mock), &[#(#scoped),*])
             }
 
             #(#emitters)*
@@ -793,35 +793,35 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 Platform::Web => gate.both(web_call(member, "f"), mock_now),
             };
             let later_native = match gate.platform {
-                Platform::Android => quote! { return rex::AsyncCall::ready(self.#now(#(#arguments),*)); },
+                Platform::Android => quote! { return rexc::AsyncCall::ready(self.#now(#(#arguments),*)); },
                 Platform::Apple => apple_call(member, true),
                 Platform::Web => quote! {
-                    return rex::AsyncCall::failed(rex::Error::new(
-                        "ERR_REX_UNSUPPORTED_PLATFORM",
+                    return rexc::AsyncCall::failed(rexc::Error::new(
+                        "ERR_REXC_UNSUPPORTED_PLATFORM",
                         "main-actor platform members are not supported on web",
                     ));
                 },
             };
             let later_body =
-                gate.both(later_native, quote! { return rex::AsyncCall::ready(self.#now(#(#arguments),*)); });
+                gate.both(later_native, quote! { return rexc::AsyncCall::ready(self.#now(#(#arguments),*)); });
             let note = format!(
                 " `{js}` is isolated to the main actor on Apple platforms: this runs it on the main queue and resolves \
                  when it has run, so it completes only while the main thread's run loop runs."
             );
             let now_doc = format!(
                 " `{js}` in place, on this thread: on Apple platforms only on the main thread, else \
-                 `ERR_REX_NOT_MAIN_THREAD`."
+                 `ERR_REXC_NOT_MAIN_THREAD`."
             );
             quote! {
                 #doc
                 #[doc = ""]
                 #[doc = #note]
-                pub fn #method(&self, #(#parameters),*) -> rex::AsyncCall<#result> {
+                pub fn #method(&self, #(#parameters),*) -> rexc::AsyncCall<#result> {
                     #later_body
                 }
 
                 #[doc = #now_doc]
-                pub fn #now(&self, #(#parameters),*) -> rex::Result<#result> {
+                pub fn #now(&self, #(#parameters),*) -> rexc::Result<#result> {
                     #now_body
                 }
             }
@@ -831,7 +831,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 quote! {
                     return match self.inner.mock.get(Self::NAME, #js) {
                         Ok(mock) => mock.#method(#(#arguments),*),
-                        Err(error) => rex::AsyncCall::ready(Err(error)),
+                        Err(error) => rexc::AsyncCall::ready(Err(error)),
                     };
                 }
             } else {
@@ -847,9 +847,9 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             };
             let body = gate.both(native, mock);
             let returns = if member.is_async {
-                quote! { rex::AsyncCall<#result> }
+                quote! { rexc::AsyncCall<#result> }
             } else {
-                quote! { rex::Result<#result> }
+                quote! { rexc::Result<#result> }
             };
             quote! {
                 #doc
@@ -880,7 +880,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 let set_doc = format!(" Sets `{js}`.");
                 quote! {
                     #[doc = #set_doc]
-                    pub fn #set(&self, value: #value) -> rex::Result<()> {
+                    pub fn #set(&self, value: #value) -> rexc::Result<()> {
                         #body
                     }
                 }
@@ -888,7 +888,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             quote! {
                 #doc
                 #[inline]
-                pub fn #method(&self) -> rex::Result<#result> {
+                pub fn #method(&self) -> rexc::Result<#result> {
                     #body
                 }
 
@@ -902,7 +902,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             let text = text(member, false);
             let native = match gate.platform {
                 Platform::Android => quote! {
-                    let fingerprint = format!("{:016x}", rex::wire::fingerprint(&#text));
+                    let fingerprint = format!("{:016x}", rexc::wire::fingerprint(&#text));
                     return self.inner.module.subscribe::<#payload, F>(#js, &fingerprint, handler);
                 },
                 Platform::Apple => quote! {
@@ -922,10 +922,10 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 #doc
                 #[doc = ""]
                 #[doc = #on_doc]
-                pub fn #on<F: Fn(rex::Result<#payload>) + Send + Sync + 'static>(
+                pub fn #on<F: Fn(rexc::Result<#payload>) + Send + Sync + 'static>(
                     &self,
                     handler: F,
-                ) -> rex::Result<rex::Subscription> {
+                ) -> rexc::Result<rexc::Subscription> {
                     #body
                 }
             }
@@ -936,22 +936,22 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
             let field = field(member, "install");
             let native = match gate.platform {
                 Platform::Android => quote! {
-                    rex::android::Call::new(&self.inner.#field) #(.closure(&#arguments))* .invoke()?.unit();
+                    rexc::android::Call::new(&self.inner.#field) #(.closure(&#arguments))* .invoke()?.unit();
                     #(#arguments.detach();)*
                     return Ok(());
                 },
                 Platform::Apple => quote! {
                     #[allow(unused_mut)]
-                    let mut arguments = rex::Writer::new();
-                    #(rex::Encode::encode(&#arguments, &mut arguments);)*
+                    let mut arguments = rexc::Writer::new();
+                    #(rexc::Encode::encode(&#arguments, &mut arguments);)*
                     self.inner.module.call::<()>(self.inner.#field, &arguments)?;
                     #(#arguments.detach();)*
                     return Ok(());
                 },
                 Platform::Web => quote! {
                     #(let _ = #arguments;)*
-                    return Err(rex::Error::new(
-                        "ERR_REX_UNSUPPORTED_PLATFORM",
+                    return Err(rexc::Error::new(
+                        "ERR_REXC_UNSUPPORTED_PLATFORM",
                         "installed closures are not supported on web",
                     ));
                 },
@@ -970,7 +970,7 @@ fn method(member: &Member, gate: &Gate) -> TokenStream {
                 #doc
                 #[doc = ""]
                 #[doc = #install_doc]
-                pub fn #install(&self, #(#parameters),*) -> rex::Result<()> {
+                pub fn #install(&self, #(#parameters),*) -> rexc::Result<()> {
                     #body
                 }
             }
@@ -1041,7 +1041,7 @@ fn android_call(member: &Member, prefix: &TokenStream) -> TokenStream {
         let name = ident(&p.name);
         android_argument(&quote! { #name }, &p.ty)
     });
-    let call = quote! { rex::android::Call::new(&self.inner.#field) #(#arguments)* };
+    let call = quote! { rexc::android::Call::new(&self.inner.#field) #(#arguments)* };
     if member.is_async {
         let result = result(member);
         quote! { return #call.start::<#result>(); }
@@ -1052,13 +1052,13 @@ fn android_call(member: &Member, prefix: &TokenStream) -> TokenStream {
 
 fn android_getter(member: &Member) -> TokenStream {
     let field = field(member, "get");
-    android_result(quote! { rex::android::Call::new(&self.inner.#field) }, &member.returns)
+    android_result(quote! { rexc::android::Call::new(&self.inner.#field) }, &member.returns)
 }
 
 fn android_setter(member: &Member) -> TokenStream {
     let field = field(member, "set");
     let argument = android_argument(&quote! { value }, &member.returns);
-    quote! { return rex::android::Call::new(&self.inner.#field) #argument .invoke().map(|outcome| outcome.unit()); }
+    quote! { return rexc::android::Call::new(&self.inner.#field) #argument .invoke().map(|outcome| outcome.unit()); }
 }
 
 // MARK: - Apple calls
@@ -1068,14 +1068,14 @@ fn android_setter(member: &Member) -> TokenStream {
 fn apple_arguments<'a>(values: impl Iterator<Item = (TokenStream, &'a TypeRef)>) -> TokenStream {
     let statements = values.map(|(name, ty)| {
         if is_shared_ref(ty).is_some() {
-            quote! { rex::apple::lend(#name, &mut arguments); }
+            quote! { rexc::apple::lend(#name, &mut arguments); }
         } else {
-            quote! { rex::Encode::encode(&#name, &mut arguments); }
+            quote! { rexc::Encode::encode(&#name, &mut arguments); }
         }
     });
     quote! {
         #[allow(unused_mut)]
-        let mut arguments = rex::Writer::new();
+        let mut arguments = rexc::Writer::new();
         #(#statements)*
     }
 }
@@ -1096,11 +1096,11 @@ fn apple_direct(field: &Ident, values: &[(TokenStream, &TypeRef)], result: &Type
     let names = values.iter().map(|(n, _)| n);
     let c_result = c_type(result);
     quote! {
-        let thunk: extern "C" fn(*const std::ffi::c_void, #(#c_parameters,)* *mut rex::apple::RexBuf) -> #c_result =
+        let thunk: extern "C" fn(*const std::ffi::c_void, #(#c_parameters,)* *mut rexc::apple::RexcBuf) -> #c_result =
             unsafe { std::mem::transmute(self.inner.#field.get()) };
-        let mut error = rex::apple::RexBuf::empty();
+        let mut error = rexc::apple::RexcBuf::empty();
         let value = thunk(self.inner.module.instance(), #(#names,)* &mut error);
-        return rex::apple::Module::direct(value, error);
+        return rexc::apple::Module::direct(value, error);
     }
 }
 
@@ -1124,7 +1124,7 @@ fn apple_call(member: &Member, on_main: bool) -> TokenStream {
     if on_main {
         let kept = member.parameters.iter().filter(|p| is_shared_ref(&p.ty).is_some()).map(|p| {
             let name = ident(&p.name);
-            quote! { rex::apple::SharedRefArg::kept(#name) }
+            quote! { rexc::apple::SharedRefArg::kept(#name) }
         });
         let call = match shared {
             None => quote! { call_on_main_keeping },
@@ -1160,7 +1160,7 @@ fn apple_getter(member: &Member) -> TokenStream {
         Some(false) => quote! { call_shared_ref },
         Some(true) => quote! { call_opt_shared_ref },
     };
-    quote! { return self.inner.module.#call(self.inner.#field, &rex::Writer::new()); }
+    quote! { return self.inner.module.#call(self.inner.#field, &rexc::Writer::new()); }
 }
 
 fn apple_setter(member: &Member) -> TokenStream {
@@ -1230,7 +1230,7 @@ fn events_trait(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member]) -
         #vis trait #trait_name: Send + Sync + 'static {
             #(#methods)*
             /// An event whose payload failed to decode, named by its JavaScript name.
-            fn #failed(&self, event: &'static str, error: rex::Error) {
+            fn #failed(&self, event: &'static str, error: rexc::Error) {
                 let _ = (event, error);
             }
         }
@@ -1238,10 +1238,10 @@ fn events_trait(decl: &ModuleDecl, vis: &syn::Visibility, members: &[&Member]) -
         impl #name {
             /// Subscribes `events` to every event of the module. Dropping the one subscription it returns removes
             /// them all.
-            pub fn subscribe_all(&self, events: impl #trait_name) -> rex::Result<rex::Subscription> {
+            pub fn subscribe_all(&self, events: impl #trait_name) -> rexc::Result<rexc::Subscription> {
                 let events = std::sync::Arc::new(events);
                 let subscriptions = vec![#(#subscriptions),*];
-                Ok(rex::Subscription::from_fn(move || drop(subscriptions)))
+                Ok(rexc::Subscription::from_fn(move || drop(subscriptions)))
             }
         }
     }

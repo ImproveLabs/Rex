@@ -9,7 +9,7 @@ pub fn test_only(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
-/// Finds a conditional attribute that can change the declaration Rex sees.
+/// Finds a conditional attribute that can change the declaration Rexc sees.
 pub fn conditional_attribute(attrs: &[syn::Attribute]) -> Option<&syn::Attribute> {
     attrs.iter().find(|attr| attr.path().is_ident("cfg")).or_else(|| {
         conditional_contains(attrs, |meta| {
@@ -17,7 +17,7 @@ pub fn conditional_attribute(attrs: &[syn::Attribute]) -> Option<&syn::Attribute
             if path.is_ident("derive") {
                 return types::derive_in(meta).is_some();
             }
-            // These attributes do not change the declaration's types or Rex attributes.
+            // These attributes do not change the declaration's types or Rexc attributes.
             !["cfg_attr", "doc", "allow", "warn", "deny", "forbid", "deprecated", "must_use"]
                 .iter()
                 .any(|name| path.is_ident(*name))
@@ -27,8 +27,8 @@ pub fn conditional_attribute(attrs: &[syn::Attribute]) -> Option<&syn::Attribute
 
 pub fn conditional(attr: &syn::Attribute) -> Diagnostic {
     use syn::spanned::Spanned;
-    Diagnostic::new(codes::CONDITIONAL, attr.span(), "Rex cannot generate a conditional declaration")
-        .help("declare it unconditionally; target a platform with `#[rex(android)]` or `#[rex(apple)]` on a member")
+    Diagnostic::new(codes::CONDITIONAL, attr.span(), "Rexc cannot generate a conditional declaration")
+        .help("declare it unconditionally; target a platform with `#[rexc(android)]` or `#[rexc(apple)]` on a member")
 }
 
 /// Checks nested `cfg_attr` payloads without treating the predicate as an attribute.

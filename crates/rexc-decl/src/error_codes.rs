@@ -7,7 +7,7 @@ use syn::{Data, DeriveInput, Fields, Meta};
 
 use crate::{codes, conditional_attribute, doc_text, read_args, Diagnostic, Result};
 
-/// The codes and messages declared by a `rex::ErrorCodes` enum.
+/// The codes and messages declared by a `rexc::ErrorCodes` enum.
 #[derive(Clone, Debug)]
 pub struct ErrorCodesDecl {
     pub name: String,
@@ -91,11 +91,11 @@ pub fn read_error_codes(input: &DeriveInput) -> Result<ErrorCodesDecl> {
             let help = || {
                 at(span, "expected one code and at most one message")
                     .within(&place)
-                    .help("write `#[rex(code = \"ERR_EXAMPLE\")]`, optionally with `message = \"…\"`")
+                    .help("write `#[rexc(code = \"ERR_EXAMPLE\")]`, optionally with `message = \"…\"`")
             };
             let mut code = None;
             let mut message = None;
-            for attr in variant.attrs.iter().filter(|attr| attr.path().is_ident("rex")) {
+            for attr in variant.attrs.iter().filter(|attr| attr.path().is_ident("rexc")) {
                 let Meta::List(list) = &attr.meta else { return Err(help()) };
                 for arg in read_args(list.tokens.clone())? {
                     match (arg.name.as_str(), arg.value.filter(|s| !s.is_empty())) {
@@ -157,7 +157,7 @@ fn message_template(value: &str, fields: &[(String, crate::Shape)]) -> std::resu
     Ok(parts)
 }
 
-/// Whether this attribute declares Rex error codes.
+/// Whether this attribute declares Rexc error codes.
 pub(crate) fn is_error_codes(meta: &Meta) -> bool {
     let Meta::List(list) = meta else { return false };
     if !list.path.is_ident("derive") {
@@ -169,7 +169,7 @@ pub(crate) fn is_error_codes(meta: &Meta) -> bool {
             paths.iter().any(|path| {
                 path.is_ident("ErrorCodes")
                     || path.segments.len() == 2
-                        && path.segments[0].ident == "rex"
+                        && path.segments[0].ident == "rexc"
                         && path.segments[1].ident == "ErrorCodes"
             })
         },

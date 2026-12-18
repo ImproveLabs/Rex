@@ -1,15 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
     <provider
-      android:name="dev.improve.rex.link.RexLinkInitProvider"
-      android:authorities="${applicationId}.rex-link"
+      android:name="dev.improve.rexc.link.RexcLinkInitProvider"
+      android:authorities="${applicationId}.rexc-link"
       android:exported="false"
-      android:enabled="${rexLinkAutoStart}" />
+      android:enabled="${rexcLinkAutoStart}" />
     <meta-data
-      android:name="dev.improve.rex.link.LIBRARY"
-      android:value="${rexLinkLibrary}" />
+      android:name="dev.improve.rexc.link.LIBRARY"
+      android:value="${rexcLinkLibrary}" />
     <meta-data
-      android:name="dev.improve.rex.link.REGISTERS_JS"
-      android:value="${rexLinkRegistersJavaScript}" />
+      android:name="dev.improve.rexc.link.REGISTERS_JS"
+      android:value="${rexcLinkRegistersJavaScript}" />
   </application>
 </manifest>

@@ -2,32 +2,32 @@
 
 import PackageDescription
 
-// Rex for Swift Package Manager, as installed from npm (`node_modules/@improvelabs/rexc/apple`). It has the runtime
-// (RexCore) and the Node half (RexNodeAPI) but not the macros' sources: the macros are the prebuilt plugin
-// `bin/RexMacros`, so a package that depends on this one builds with
+// Rexc for Swift Package Manager, as installed from npm (`node_modules/@improvelabs/rexc/apple`). It has the runtime
+// (RexcCore) and the Node half (RexcNodeAPI) but not the macros' sources: the macros are the prebuilt plugin
+// `bin/RexcMacros`, so a package that depends on this one builds with
 //
-//   swift build -Xswiftc -load-plugin-executable -Xswiftc <this directory>/bin/RexMacros#RexMacros
+//   swift build -Xswiftc -load-plugin-executable -Xswiftc <this directory>/bin/RexcMacros#RexcMacros
 //
 // A dependency by path: `.package(path: "node_modules/@improvelabs/rexc/apple")`, whose products are
-// `.product(name: "RexCore", package: "apple")` and `.product(name: "RexNodeAPI", package: "apple")`.
+// `.product(name: "RexcCore", package: "apple")` and `.product(name: "RexcNodeAPI", package: "apple")`.
 let package = Package(
-  name: "rex-apple",
+  name: "rexc-apple",
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
-    .library(name: "RexCore", targets: ["RexCore"]),
+    .library(name: "RexcCore", targets: ["RexcCore"]),
     // The Node half. A module library that depends on it is a Node-API add-on.
-    .library(name: "RexNodeAPI", targets: ["RexNodeAPI"]),
+    .library(name: "RexcNodeAPI", targets: ["RexcNodeAPI"]),
   ],
   targets: [
-    .target(name: "RexCoreC", path: "RexCoreC"),
-    .target(name: "RexCore", dependencies: ["RexCoreC"], path: "RexCore"),
+    .target(name: "RexcCoreC", path: "RexcCoreC"),
+    .target(name: "RexcCore", dependencies: ["RexcCoreC"], path: "RexcCore"),
     // Node-API's C headers, vendored from Node 26.15.0 (MIT). Node-API's functions are found in the process that
     // loads the add-on.
-    .systemLibrary(name: "RexCNodeAPI", path: "RexCNodeAPI"),
+    .systemLibrary(name: "RexcCNodeAPI", path: "RexcCNodeAPI"),
     .target(
-      name: "RexNodeAPI",
-      dependencies: ["RexCNodeAPI", "RexCore"],
-      path: "RexNodeAPI",
+      name: "RexcNodeAPI",
+      dependencies: ["RexcCNodeAPI", "RexcCore"],
+      path: "RexcNodeAPI",
       linkerSettings: [.unsafeFlags(["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup"])]
     ),
   ],

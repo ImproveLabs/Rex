@@ -1,5 +1,5 @@
 {
-  "name": "rex-web-fixture-app",
+  "name": "rexc-web-fixture-app",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
   "imports": {
     "@improvelabs/rexc/web": "../../src/web/index.ts"
   },
-  "rex": {
-    "link": { "library": "rex_link" }
+  "rexc": {
+    "link": { "library": "rexc_link" }
   }
 }

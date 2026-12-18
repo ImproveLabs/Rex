@@ -1,7 +1,7 @@
 use proc_macro2::Span;
 use std::fmt;
 
-/// What is wrong with a declaration, and where: the macro reports it at the span, rex-codegen as `file:line:column`.
+/// What is wrong with a declaration, and where: the macro reports it at the span, rexc-codegen as `file:line:column`.
 /// Every diagnostic has a stable code ([`crate::codes`]).
 #[derive(Clone, Debug)]
 pub struct Diagnostic {
@@ -46,7 +46,7 @@ impl Diagnostic {
         (start.line, start.column + 1)
     }
 
-    /// The message as the macro reports it: `` [REX0102] `Counter::add`: message ``, then `= help: ...` on its own
+    /// The message as the macro reports it: `` [REXC0102] `Counter::add`: message ``, then `= help: ...` on its own
     /// line.
     pub fn text(&self) -> String {
         match &self.help {
@@ -55,7 +55,7 @@ impl Diagnostic {
         }
     }
 
-    /// `error[REX0102]: message` and `  --> file:line:column`, as rustc writes an error.
+    /// `error[REXC0102]: message` and `  --> file:line:column`, as rustc writes an error.
     pub fn in_file(&self, file: &str) -> String {
         let (line, column) = self.line_column();
         let mut out = format!("error[{}]: {}\n  --> {file}:{line}:{column}", self.code, self.located());

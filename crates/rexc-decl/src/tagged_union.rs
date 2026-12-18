@@ -17,11 +17,11 @@ pub struct UnionTag {
     fields: BTreeMap<(String, String), Span>,
 }
 
-/// Reads a `rex::Union` enum's `#[rex(tag = "...")]`, defaulting to `type`.
+/// Reads a `rexc::Union` enum's `#[rexc(tag = "...")]`, defaulting to `type`.
 pub fn read_union_tag(input: &DeriveInput) -> Result<UnionTag> {
     let owner = input.ident.unraw().to_string();
     let mut tag = None;
-    for attr in input.attrs.iter().filter(|attr| attr.path().is_ident("rex")) {
+    for attr in input.attrs.iter().filter(|attr| attr.path().is_ident("rexc")) {
         let Meta::List(list) = &attr.meta else { return Err(tag_error(attr.span()).within(&owner)) };
         for arg in read_args(list.tokens.clone())? {
             match (arg.name.as_str(), arg.value.filter(|s| !s.is_empty()), &tag) {
@@ -49,7 +49,7 @@ pub fn read_union_tag(input: &DeriveInput) -> Result<UnionTag> {
 
 fn tag_error(span: Span) -> Diagnostic {
     Diagnostic::new(codes::UNION_TAG, span, "expected one non-empty union tag")
-        .help("write `#[rex(tag = \"kind\")]` on the enum, or omit it to use `type`")
+        .help("write `#[rexc(tag = \"kind\")]` on the enum, or omit it to use `type`")
 }
 
 /// Resolves a case's fields in the tagged JavaScript shape, including a flattened record payload.
@@ -71,7 +71,7 @@ pub fn tagged_case_fields<'a>(
             _ => None,
         }
         .ok_or_else(|| {
-            Diagnostic::new(codes::TAGGED_CASE, span, "a tagged case's unnamed value must be a Rex record")
+            Diagnostic::new(codes::TAGGED_CASE, span, "a tagged case's unnamed value must be a Rexc record")
                 .within(&place)
                 .help(format!("name the field, for example `{} {{ value: T }}`", case.name))
         })?
@@ -86,7 +86,7 @@ pub fn tagged_case_fields<'a>(
             format!("a JavaScript field uses the union tag `{}`", tag.name),
         )
         .within(format!("{place}.{field}"))
-        .help("rename the field or choose another tag, such as `#[rex(tag = \"kind\")]`"));
+        .help("rename the field or choose another tag, such as `#[rexc(tag = \"kind\")]`"));
     }
     Ok(fields)
 }

@@ -5,8 +5,8 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use super::rex_core::{rex_apple_task_cancel, rex_apple_task_release};
-use super::status::{error_from_status, REX_OK};
+use super::rexc_core::{rexc_apple_task_cancel, rexc_apple_task_release};
+use super::status::{error_from_status, REXC_OK};
 use crate::codec::Decode;
 use crate::{Error, Result};
 
@@ -34,7 +34,7 @@ struct State<R> {
 pub(super) extern "C" fn complete<R>(context: *mut c_void, status: i32, ptr: *const u8, len: usize) {
     let shared = unsafe { Arc::from_raw(context as *const Shared<R>) };
     let bytes: &[u8] = if ptr.is_null() { &[] } else { unsafe { std::slice::from_raw_parts(ptr, len) } };
-    let result = if status == REX_OK { (shared.decode)(bytes) } else { Err(error_from_status(status, bytes)) };
+    let result = if status == REXC_OK { (shared.decode)(bytes) } else { Err(error_from_status(status, bytes)) };
     let waker = {
         let mut state = shared.state.lock().unwrap();
         state.result = Some(result);
@@ -61,7 +61,7 @@ pub struct AsyncCall<R> {
 impl<R: Send + 'static> AsyncCall<R> {
     /// A call that Rust answers with `future`, such as a mock module's.
     pub fn from_future(future: impl Future<Output = Result<R>> + Send + 'static) -> AsyncCall<R> {
-        let shared = Shared::new(|_| Err(Error::new("ERR_REX_UNREACHABLE", "a call Rust answers has no Swift result")));
+        let shared = Shared::new(|_| Err(Error::new("ERR_REXC_UNREACHABLE", "a call Rust answers has no Swift result")));
         AsyncCall {
             shared,
             handle: std::ptr::null_mut(),
@@ -120,8 +120,8 @@ impl<R> Drop for AsyncCall<R> {
 pub(super) fn end_task(handle: *mut c_void, finished: bool) {
     unsafe {
         if !finished {
-            rex_apple_task_cancel(handle);
+            rexc_apple_task_cancel(handle);
         }
-        rex_apple_task_release(handle);
+        rexc_apple_task_release(handle);
     }
 }

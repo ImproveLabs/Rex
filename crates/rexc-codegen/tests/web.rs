@@ -1,8 +1,8 @@
-use rex_codegen::project;
+use rexc_codegen::project;
 use std::collections::BTreeMap;
 
 fn generated(test: &str, source: &str) -> BTreeMap<String, String> {
-    let dir = std::env::temp_dir().join(format!("rex-web-{test}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rexc-web-{test}-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     let manifest = dir.join("Cargo.toml");
     std::fs::write(&manifest, "[package]\nname = \"sample\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n")
@@ -18,9 +18,9 @@ fn containers_cast_to_the_declared_output_type() {
     let files = generated(
         "containers",
         r#"
-        #[derive(rex::Record)]
+        #[derive(rexc::Record)]
         struct OwnerUsageRow { count: Option<i32> }
-        #[rex::module]
+        #[rexc::module]
         impl Usage {
             pub fn extension_usage() -> HashMap<String, OwnerUsageRow> { todo!() }
             pub fn owners() -> Vec<Option<OwnerUsageRow>> { todo!() }
@@ -41,17 +41,17 @@ fn listener_stub_throws_before_invoking_wasm() {
     let files = generated(
         "listener",
         r#"
-        #[rex::listener]
+        #[rexc::listener]
         trait LiveMountListener: Send + Sync { fn changed(&self); }
-        #[rex::object]
+        #[rexc::object]
         impl View { pub fn mount(&self, owner: i32, listener: Arc<dyn LiveMountListener>) {} }
-        #[rex::module]
+        #[rexc::module]
         impl Views { pub fn view() -> Arc<View> { todo!() } }
     "#,
     );
     let web = &files["typescript/View.gen.web.ts"];
     let mount = web.lines().find(|line| line.contains("mount(")).unwrap();
-    assert!(mount.contains(") { throw Object.assign") && mount.contains("ERR_REX_UNSUPPORTED_PLATFORM"), "{mount}");
+    assert!(mount.contains(") { throw Object.assign") && mount.contains("ERR_REXC_UNSUPPORTED_PLATFORM"), "{mount}");
     assert!(!mount.contains("call("));
 }
 
@@ -60,13 +60,13 @@ fn imports_types_used_only_in_casts() {
     let files = generated(
         "casts",
         r#"
-        #[derive(rex::Record)]
+        #[derive(rexc::Record)]
         struct LiveViewOwner { id: String }
-        #[rex::object]
+        #[rexc::object]
         impl View { pub fn placement(&self) -> LiveViewOwner { todo!() } }
-        #[rex::module]
+        #[rexc::module]
         impl Views { pub fn view() -> Arc<View> { todo!() } }
-        #[rex::module(web = "Platform")]
+        #[rexc::module(web = "Platform")]
         trait Owners { fn placement(&self) -> Option<LiveViewOwner>; }
     "#,
     );
@@ -78,7 +78,7 @@ fn imports_types_used_only_in_casts() {
 
 #[test]
 fn typescript_files_have_one_final_newline() {
-    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rex-web-fixture/Cargo.toml");
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rexc-web-fixture/Cargo.toml");
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
     for (name, text) in files.iter().filter(|(name, _)| name.ends_with(".ts")) {
         assert_eq!(text, &format!("{}\n", text.trim_end()), "{name}");
@@ -91,13 +91,13 @@ fn nested_handles_import_their_object_wrappers() {
     let files = generated(
         "nested",
         r#"
-        #[rex::object]
+        #[rexc::object]
         impl View { pub fn show(&self) {} }
-        #[derive(rex::Record)]
+        #[derive(rexc::Record)]
         struct Row { view: Arc<View> }
-        #[derive(rex::Union)]
+        #[derive(rexc::Union)]
         enum State { Empty, Visible { rows: Vec<Option<Row>> } }
-        #[rex::module]
+        #[rexc::module]
         impl Views { pub fn echo(state: State) -> State { todo!() } }
     "#,
     );
@@ -113,15 +113,15 @@ fn nested_handles_import_their_object_wrappers() {
     }
 }
 
-/// The two checked-in crates of a split module: `rex-dependency-fixture` declares a listener, an object and a record
-/// that holds the object; `rex-dependent-fixture` declares the `#[rex::module]` that uses them.
+/// The two checked-in crates of a split module: `rexc-dependency-fixture` declares a listener, an object and a record
+/// that holds the object; `rexc-dependent-fixture` declares the `#[rexc::module]` that uses them.
 fn split_module() -> (std::path::PathBuf, std::path::PathBuf) {
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/crates");
-    (crates.join("rex-dependency-fixture"), crates.join("rex-dependent-fixture"))
+    (crates.join("rexc-dependency-fixture"), crates.join("rexc-dependent-fixture"))
 }
 
 const UNSUPPORTED: &str =
-    r#"throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" });"#;
+    r#"throw Object.assign(new Error("listener is not supported on web"), { code: "ERR_REXC_UNSUPPORTED_PLATFORM" });"#;
 
 #[test]
 fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
@@ -130,17 +130,17 @@ fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
         project::generate(&crate_dir.join("Cargo.toml"), true).unwrap();
     }
     // The declaring crate's types declare the object and listener its wrapper names, though no module of its own hands
-    // them out; its rex.json lists none, so the host registers them only under the crate whose module does.
+    // them out; its rexc.json lists none, so the host registers them only under the crate whose module does.
     let types = std::fs::read_to_string(dependency.join("generated/typescript/types.gen.ts")).unwrap();
     for declaration in
         ["export interface Watch extends Disposable {", "export type Progress = (bytes: bigint) => void;"]
     {
         assert!(types.contains(declaration), "{types}");
     }
-    let manifest = std::fs::read_to_string(dependency.join("generated/rex.json")).unwrap();
+    let manifest = std::fs::read_to_string(dependency.join("generated/rexc.json")).unwrap();
     assert!(!manifest.contains("\"objects\"") && !manifest.contains("\"listeners\""), "{manifest}");
     // The wrapper of a dependency's object is that crate's, imported from where it writes it.
-    let wrapper = r#"import { encodeWatch, decodeWatch } from "../../../rex-dependency-fixture/generated/typescript/Watch.gen.web.ts";"#;
+    let wrapper = r#"import { encodeWatch, decodeWatch } from "../../../rexc-dependency-fixture/generated/typescript/Watch.gen.web.ts";"#;
     let web = std::fs::read_to_string(dependent.join("generated/typescript/Streams.gen.web.ts")).unwrap();
     let line = |member: &str| {
         web.lines()
@@ -148,13 +148,13 @@ fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
             .unwrap_or_else(|| panic!("{web}"))
     };
     for member in ["watch(", "settle("] {
-        assert!(line(member).contains(UNSUPPORTED) && !line(member).contains("rexWebInvoke"), "{}", line(member));
+        assert!(line(member).contains(UNSUPPORTED) && !line(member).contains("rexcWebInvoke"), "{}", line(member));
     }
     assert!(line("open(").contains("return decodeWatch(__out);"), "{}", line("open("));
     assert!(line("cancel(").contains("encodeWatch(watch)"), "{}", line("cancel("));
     let group = line("group(");
     assert!(
-        group.contains("rexWebEncode.list(items, (item) => encodeWatch(item))")
+        group.contains("rexcWebEncode.list(items, (item) => encodeWatch(item))")
             && group.contains("decodeWatchGroup(__out)"),
         "{group}"
     );
@@ -164,7 +164,7 @@ fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
     let bundle = std::fs::read_to_string(dependent.join("generated/typescript/Bundle.gen.web.ts")).unwrap();
     for expected in [
         wrapper,
-        r#"add(watch: RexInputs.Watch) { call("add", encodeWatch(watch)); },"#,
+        r#"add(watch: RexcInputs.Watch) { call("add", encodeWatch(watch)); },"#,
         r#"first() { const __out = call("first"); return (__out == null ? null : decodeWatch(__out)); },"#,
     ] {
         assert!(bundle.contains(expected), "{bundle}");
@@ -175,7 +175,7 @@ fn a_dependency_s_listeners_and_objects_behave_as_the_crate_s_own_on_web() {
 
 #[test]
 fn web_spec_resolves_custom_typescript_output() {
-    let dir = std::env::temp_dir().join(format!("rex-web-layout-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rexc-web-layout-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     let manifest = dir.join("Cargo.toml");
     std::fs::write(
@@ -185,7 +185,7 @@ fn web_spec_resolves_custom_typescript_output() {
         name = "layout"
         version = "0.1.0"
         edition = "2021"
-        [package.metadata.rex]
+        [package.metadata.rexc]
         typescript-dir = "src/generated"
         [workspace]
     "#,
@@ -194,9 +194,9 @@ fn web_spec_resolves_custom_typescript_output() {
     std::fs::write(
         dir.join("src/lib.rs"),
         r#"
-        #[derive(rex::Record)]
+        #[derive(rexc::Record)]
         struct Location { x: i32 }
-        #[rex::module(web = "Platform")]
+        #[rexc::module(web = "Platform")]
         trait MapView { fn move_to(&self, point: &Location) -> Location; }
     "#,
     )

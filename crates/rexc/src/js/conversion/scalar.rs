@@ -99,7 +99,7 @@ macro_rules! integer_read {
             if n >= Self::MIN as f64 && n < (Self::MAX as f64 + 1.) && n.trunc() == n {
                 Ok(n as Self)
             } else {
-                Err(Error::new("ERR_REX_ARGUMENT", format!("expected {}, got {n}", stringify!($ty))))
+                Err(Error::new("ERR_REXC_ARGUMENT", format!("expected {}, got {n}", stringify!($ty))))
             }
         }
     };

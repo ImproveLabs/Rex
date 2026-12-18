@@ -1,7 +1,7 @@
 //! Derive the plain JavaScript wire format alongside the binary codec.
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use rex_decl::{
+use rexc_decl::{
     names::{lower_camel, raw_value},
     Derive,
 };
@@ -15,11 +15,11 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
             let fields: Vec<_> = record.fields.iter().map(|f| f.ident.as_ref().unwrap()).collect();
             let keys: Vec<_> = fields.iter().map(|id| lower_camel(&id.unraw().to_string())).collect();
             exports = quote! {
-                fn from_export(value: &wire::JsValue) -> ::rex::Result<Self> {
+                fn from_export(value: &wire::JsValue) -> ::rexc::Result<Self> {
                     let obj = wire::as_object(value)?;
                     Ok(Self { #(#fields: wire::export_field(&obj, #keys)?,)* })
                 }
-                fn to_export(&self) -> ::rex::Result<wire::JsValue> {
+                fn to_export(&self) -> ::rexc::Result<wire::JsValue> {
                     let obj = wire::Object::new();
                     #(wire::set(&obj, #keys, wire::JsArg::to_export(&self.#fields)?);)*
                     Ok(obj.into())
@@ -45,7 +45,7 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
                 quote! {
                     match wire::read_string(value)?.as_str() {
                         #(#raws => Ok(Self::#ids),)*
-                        other => Err(::rex::Error::new("ERR_REX_ARGUMENT",
+                        other => Err(::rexc::Error::new("ERR_REXC_ARGUMENT",
                             format!("expected {} ({}), got '{}'", stringify!(#name), #known, other))),
                     }
                 },
@@ -53,7 +53,7 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
             )
         }
         (Data::Enum(data), Derive::Union) => {
-            let tag = rex_decl::read_union_tag(input).map_err(|e| e.to_syn())?.name;
+            let tag = rexc_decl::read_union_tag(input).map_err(|e| e.to_syn())?.name;
             let mut read = Vec::new();
             let mut write = Vec::new();
             let mut known = Vec::new();
@@ -62,7 +62,7 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
             for variant in &data.variants {
                 let case = &variant.ident;
                 let raw = raw_value(&case.unraw().to_string());
-                // Platform cases are tried in declaration order, as validated by REX0210.
+                // Platform cases are tried in declaration order, as validated by REXC0210.
                 // Zero fields are literals, one is the value itself, and several form a record.
                 let ids: Vec<_> = variant.fields.iter().filter_map(|f| f.ident.as_ref()).collect();
                 let vars: Vec<_> = (0..ids.len()).map(|i| format_ident!("field_{i}")).collect();
@@ -90,7 +90,7 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
                     }
                     _ => (
                         quote! {
-                            if let Ok(item) = (|| -> ::rex::Result<Self> {
+                            if let Ok(item) = (|| -> ::rexc::Result<Self> {
                                 let obj = wire::as_object(value)?;
                                 Ok(Self::#case { #(#ids: wire::field(&obj, #keys)?,)* })
                             })() { return Ok(item); }
@@ -139,21 +139,21 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
             };
             let tagged = arms(write);
             exports = quote! {
-                fn from_export(value: &wire::JsValue) -> ::rex::Result<Self> {
+                fn from_export(value: &wire::JsValue) -> ::rexc::Result<Self> {
                     let obj = wire::as_object(value)?;
                     let tag: ::std::string::String = wire::field(&obj, #tag)?;
                     match tag.as_str() {
                         #(#read)*
-                        other => Err(::rex::Error::new("ERR_REX_ARGUMENT",
+                        other => Err(::rexc::Error::new("ERR_REXC_ARGUMENT",
                             format!("expected {}.{} ({}), got '{}'", stringify!(#name), #tag, #known, other))),
                     }
                 }
-                fn to_export(&self) -> ::rex::Result<wire::JsValue> { #tagged }
+                fn to_export(&self) -> ::rexc::Result<wire::JsValue> { #tagged }
             };
             (
                 quote! {
                     #(#platform_read)*
-                    Err(::rex::Error::new("ERR_REX_ARGUMENT",
+                    Err(::rexc::Error::new("ERR_REXC_ARGUMENT",
                         format!("expected {} ({})", stringify!(#name), #known)))
                 },
                 arms(platform_write),
@@ -162,12 +162,12 @@ pub fn expand(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream> {
         _ => unreachable!("checked by read_type"),
     };
     Ok(quote! {
-        ::rex::on_web! {
+        ::rexc::on_web! {
             const _: () = {
-                use ::rex::web::js_wire as wire;
+                use ::rexc::web::js_wire as wire;
                 impl wire::JsArg for #name {
                     #exports
-                    fn from_js(value: &wire::JsValue) -> ::rex::Result<Self> { #read }
+                    fn from_js(value: &wire::JsValue) -> ::rexc::Result<Self> { #read }
                     fn to_js_value(&self) -> wire::JsValue { #write }
                 }
             };

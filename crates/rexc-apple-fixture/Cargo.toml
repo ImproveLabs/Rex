@@ -1,0 +1,35 @@
+[package]
+name = "rexc-apple-fixture"
+version = "0.1.0"
+description = "End-to-end tests and benchmarks: Rust calling the Swift RexcAppleFixture module"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rexc = { path = "../rexc" }
+
+[package.metadata.rexc]
+# The Swift Specs and types land in the Swift target that implements them.
+swift-dir = "../../rexc-apple/Sources/RexcAppleFixture/rexc-apple-fixture"
+
+[dev-dependencies]
+rexc-apple-fixture-expo = { path = "crates/rexc-apple-fixture-expo" }
+futures-executor = "0.3"
+rexc-counter = { path = "../rexc-counter" }
+
+[[bench]]
+name = "calls"
+harness = false
+
+[[test]]
+name = "main_actor"
+harness = false
+
+[[test]]
+name = "shared_refs"
+harness = false
+
+[[bench]]
+name = "buffers"
+harness = false

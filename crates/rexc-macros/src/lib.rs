@@ -1,5 +1,5 @@
-//! Rex's macros: `#[rex::module]`, a module declared on a Rust trait or inherent impl, and the derives of the types it uses
-//! (`rex::Record`, `rex::Enum`, `rex::Union`). Declarations are read by `rex-decl`, the one reader `rex-codegen` uses
+//! Rexc's macros: `#[rexc::module]`, a module declared on a Rust trait or inherent impl, and the derives of the types it uses
+//! (`rexc::Record`, `rexc::Enum`, `rexc::Union`). Declarations are read by `rexc-decl`, the one reader `rexc-codegen` uses
 //! too, and what is wrong with one is a compile error at the line that says it.
 //!
 //! The trait becomes the module's caller API and mock (`module`); the derives write the codec and canonical text of a
@@ -31,33 +31,33 @@ pub fn module(args: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// A record: a struct with named fields, crossing as Expo's record.
-#[proc_macro_derive(Record, attributes(rex))]
+#[proc_macro_derive(Record, attributes(rexc))]
 pub fn derive_record(input: TokenStream) -> TokenStream {
-    entry::derive(input, rex_decl::Derive::Record)
+    entry::derive(input, rexc_decl::Derive::Record)
 }
 
-/// Shorthand for `#[derive(rex::Record)]`.
+/// Shorthand for `#[derive(rexc::Record)]`.
 #[proc_macro_attribute]
 pub fn record(args: TokenStream, item: TokenStream) -> TokenStream {
     syn::parse_macro_input!(args as syn::parse::Nothing);
     let item = proc_macro2::TokenStream::from(item);
-    quote::quote!(#[derive(::rex::Record)] #item).into()
+    quote::quote!(#[derive(::rexc::Record)] #item).into()
 }
 
 /// An enum of unit variants, crossing by the variant's name in camel case.
-#[proc_macro_derive(Enum, attributes(rex))]
+#[proc_macro_derive(Enum, attributes(rexc))]
 pub fn enumeration(input: TokenStream) -> TokenStream {
-    entry::derive(input, rex_decl::Derive::Enum)
+    entry::derive(input, rexc_decl::Derive::Enum)
 }
 
 /// A union: an enum whose variants carry nothing, one value, or named values (a record named after the variant).
-#[proc_macro_derive(Union, attributes(rex))]
+#[proc_macro_derive(Union, attributes(rexc))]
 pub fn union(input: TokenStream) -> TokenStream {
-    entry::derive(input, rex_decl::Derive::Union)
+    entry::derive(input, rexc_decl::Derive::Union)
 }
 
 /// Declared codes and messages for a Rust module's fallible functions.
-#[proc_macro_derive(ErrorCodes, attributes(rex))]
+#[proc_macro_derive(ErrorCodes, attributes(rexc))]
 pub fn error_codes(input: TokenStream) -> TokenStream {
     entry::error_codes(input)
 }
@@ -72,7 +72,7 @@ pub fn listener(args: TokenStream, item: TokenStream) -> TokenStream {
     entry::listener(args, item)
 }
 
-/// A service: a trait one crate declares and another implements, which Rust calls with `rex::service::<dyn Trait>()`.
+/// A service: a trait one crate declares and another implements, which Rust calls with `rexc::service::<dyn Trait>()`.
 #[proc_macro_attribute]
 pub fn service(args: TokenStream, item: TokenStream) -> TokenStream {
     linked::service(args, item)

@@ -1,0 +1,25 @@
+[package]
+name = "rexc-spike"
+version = "0.1.0"
+description = "The Rust side of the Expo app spike: a static library that calls the app's Rexc modules"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+rexc = { path = "../../../../../crates/rexc", features = ["js"] }
+rexc-counter = { path = "../../../../../crates/rexc-counter", features = ["js"] }
+
+# The Specs and types land beside the module's Swift sources.
+[package.metadata.rexc]
+swift-dir = "../../module/ios/Rexc"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

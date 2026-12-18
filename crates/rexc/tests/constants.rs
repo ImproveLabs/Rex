@@ -1,8 +1,8 @@
 /// A normal Rust constant also exported by the generator.
-#[rex::constant(typescript, kotlin, swift)]
+#[rexc::constant(typescript, kotlin, swift)]
 pub const EXPORTED: u32 = 1 << 6;
 
-#[rex::constant(typescript, name = "PACK_MANIFEST")]
+#[rexc::constant(typescript, name = "PACK_MANIFEST")]
 pub const MANIFEST: &[(&str, Option<usize>)] = &[("first", Some(7)), ("second", None)];
 
 const USED_IN_RUST: u32 = EXPORTED + 1;

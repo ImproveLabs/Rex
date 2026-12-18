@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use rex_decl::{
+use rexc_decl::{
     names::{lower_camel, raw_value},
     Derive,
 };
@@ -8,7 +8,7 @@ use syn::{ext::IdentExt, Data, DeriveInput, Fields};
 
 fn key(name: &str) -> TokenStream {
     quote! {{
-        static KEY: ::rex::js::Key=::rex::js::Key::new(#name);
+        static KEY: ::rexc::js::Key=::rexc::js::Key::new(#name);
         &KEY
     }}
 }
@@ -42,17 +42,17 @@ pub fn conversions(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream
             let known = raws.join(", ");
             (
                 quote! {
-                    let raw=<::std::string::String as ::rex::js::FromJs>::from_js(value)?;
+                    let raw=<::std::string::String as ::rexc::js::FromJs>::from_js(value)?;
                     match raw.as_str(){
                         #(#raws=>Ok(Self::#variants),)*
-                        other=>Err(::rex::Error::new("ERR_REX_ARGUMENT",format!("expected {} ({}), got '{}'",#label,#known,other))),
+                        other=>Err(::rexc::Error::new("ERR_REXC_ARGUMENT",format!("expected {} ({}), got '{}'",#label,#known,other))),
                     }
                 },
-                quote! {::rex::js::ToJs::to_js(self.raw_value(),call)},
+                quote! {::rexc::js::ToJs::to_js(self.raw_value(),call)},
             )
         }
         (Data::Enum(data), Derive::Union) => {
-            let tag = rex_decl::read_union_tag(input).map_err(|d| d.to_syn())?.name;
+            let tag = rexc_decl::read_union_tag(input).map_err(|d| d.to_syn())?.name;
             let tag_key = key(&tag);
             let mut read = Vec::new();
             let mut write = Vec::new();
@@ -63,9 +63,9 @@ pub fn conversions(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream
                 let (construct, pattern, object) = match &variant.fields {
                     Fields::Unit => (quote! {}, quote! {}, quote! {call.object()?}),
                     Fields::Unnamed(_) => (
-                        quote! {(::rex::js::FromJs::from_js(obj)?)},
+                        quote! {(::rexc::js::FromJs::from_js(obj)?)},
                         quote! {(inner)},
-                        quote! {::rex::js::ToJs::to_js(inner,call)?.record(#label)?},
+                        quote! {::rexc::js::ToJs::to_js(inner,call)?.record(#label)?},
                     ),
                     Fields::Named(fields) => {
                         let ids: Vec<_> = fields.named.iter().map(|f| f.ident.as_ref().unwrap()).collect();
@@ -97,7 +97,7 @@ pub fn conversions(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream
                     let tag: ::std::string::String=obj.field(#tag_key)?;
                     match tag.as_str(){
                         #(#read)*
-                        other=>Err(::rex::Error::new("ERR_REX_ARGUMENT",format!("expected {}.{} ({}), got '{}'",#label,#tag,#known,other))),
+                        other=>Err(::rexc::Error::new("ERR_REXC_ARGUMENT",format!("expected {}.{} ({}), got '{}'",#label,#tag,#known,other))),
                     }
                 },
                 quote! {match self{#(#write),*}},
@@ -109,19 +109,19 @@ pub fn conversions(input: &DeriveInput, kind: Derive) -> syn::Result<TokenStream
     let (checks, bounds) = super::bounds::bounds(name, &fields);
     let types = fields.iter().map(|(_, f)| &f.ty);
     let visit = quote! {
-        impl ::rex::js::Visit for #name #bounds {
-            fn visit(deps:&mut ::rex::js::Dependencies){#(deps.visit::<#types>();)*}
+        impl ::rexc::js::Visit for #name #bounds {
+            fn visit(deps:&mut ::rexc::js::Dependencies){#(deps.visit::<#types>();)*}
         }
     };
     let snapshot = super::snapshot::snapshot(input, &bounds);
     Ok(quote! { const _: () = {
         #checks
         #visit #snapshot
-        impl ::rex::js::FromJs for #name #bounds {
-            fn from_js(value: ::rex::js::Value<'_>)->::rex::Result<Self>{#read}
+        impl ::rexc::js::FromJs for #name #bounds {
+            fn from_js(value: ::rexc::js::Value<'_>)->::rexc::Result<Self>{#read}
         }
-        impl ::rex::js::ToJs for #name #bounds {
-            fn to_js(self,call: ::rex::js::Call<'_>)->::rex::Result<::rex::js::Value<'_>>{#write}
+        impl ::rexc::js::ToJs for #name #bounds {
+            fn to_js(self,call: ::rexc::js::Call<'_>)->::rexc::Result<::rexc::js::Value<'_>>{#write}
         }
     }; })
 }

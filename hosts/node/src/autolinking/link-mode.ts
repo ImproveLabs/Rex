@@ -3,10 +3,10 @@ import type { AppConfig } from "./config.ts";
 import type { ResolvedCrate } from "./crate.ts";
 import type { Resolution } from "./resolve.ts";
 
-export type LinkOwnership = "rex" | "app";
+export type LinkOwnership = "rexc" | "app";
 
 /** The generated link crate's Cargo `[lib] name` (rlib when the app owns the cdylib). */
-export const APP_LINK_RLIB = "rex_autolink";
+export const APP_LINK_RLIB = "rexc_autolink";
 
 export interface ShippedLibrary {
   ownership: LinkOwnership;
@@ -18,7 +18,7 @@ export interface ShippedLibrary {
 }
 
 export function linkOwnership(config: AppConfig): LinkOwnership {
-  return config.link.owner ? "app" : "rex";
+  return config.link.owner ? "app" : "rexc";
 }
 
 export function shippedLibrary(resolution: Resolution): ShippedLibrary {
@@ -27,7 +27,7 @@ export function shippedLibrary(resolution: Resolution): ShippedLibrary {
     return { ownership: "app", library: ownerCrate.lib, dir: ownerCrate.dir, ownerCrate };
   }
   return {
-    ownership: "rex",
+    ownership: "rexc",
     library: config.link.library,
     dir: resolve(projectRoot, config.link.dir),
   };

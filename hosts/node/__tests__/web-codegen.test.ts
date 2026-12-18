@@ -10,7 +10,7 @@ test("wasm round trips use current generated bindings", () => {
   }
 });
 
-test("all generated web bindings typecheck against the Rex web runtime", () => {
+test("all generated web bindings typecheck against the Rexc web runtime", () => {
   const root = join(import.meta.dir, "..");
   const tsc = spawnSync(join(root, "node_modules/.bin/tsc"), ["--noEmit", "-p", "__tests__/tsconfig.web.json"], {
     cwd: root,
@@ -20,8 +20,8 @@ test("all generated web bindings typecheck against the Rex web runtime", () => {
 }, 60_000);
 
 test("the lifetimes fixture builds for wasm with JS object handles", () => {
-  const fixture = join(import.meta.dir, "../../../crates/rexc-codegen/tests/fixtures/crates/rex-lifetimes-fixture");
-  const build = spawnSync("cargo", ["build", "--target", "wasm32-unknown-unknown", "--features", "rex/js"], {
+  const fixture = join(import.meta.dir, "../../../crates/rexc-codegen/tests/fixtures/crates/rexc-lifetimes-fixture");
+  const build = spawnSync("cargo", ["build", "--target", "wasm32-unknown-unknown", "--features", "rexc/js"], {
     cwd: fixture,
     encoding: "utf8",
   });

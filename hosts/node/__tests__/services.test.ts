@@ -9,20 +9,20 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildNode, buildWeb, linkCrate, resolveModules, writeLinkCrate } from "../src/autolinking/index.ts";
-import * as rexWeb from "../src/web/index.ts";
+import * as rexcWeb from "../src/web/index.ts";
 
 const app = join(import.meta.dirname, "services-fixture");
 const runner = join(app, "runner");
-const GREETING = "Hello from frame, Rex!";
+const GREETING = "Hello from frame, Rexc!";
 
 // biome-ignore lint: the generated declarations type the module; here, loosely.
 type Any = any;
 
 test("Bun: JavaScript calls the scene, which greets through frame's service", async () => {
-  const library = buildNode(resolveModules(app), { profile: "debug", out: join(app, ".rex", "node") });
-  const { loadRexRustLibrary } = await import("../src/index.ts");
-  const scene: Any = loadRexRustLibrary(library).module("Scene");
-  expect(scene.hello("Rex")).toBe(GREETING);
+  const library = buildNode(resolveModules(app), { profile: "debug", out: join(app, ".rexc", "node") });
+  const { loadRexcRustLibrary } = await import("../src/index.ts");
+  const scene: Any = loadRexcRustLibrary(library).module("Scene");
+  expect(scene.hello("Rexc")).toBe(GREETING);
   // The add-on has no host (platform modules are mocks there), so the host hook is skipped.
   expect(scene.started()).toEqual(["scene", "frame"]);
 
@@ -31,9 +31,9 @@ test("Bun: JavaScript calls the scene, which greets through frame's service", as
     [
       "--input-type=module",
       "-e",
-      `const { loadRexRustLibrary } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, "../src/index.ts")).href)});
-       const scene = loadRexRustLibrary(${JSON.stringify(library)}).module("Scene");
-       console.log(JSON.stringify([scene.hello("Rex"), scene.started()]));`,
+      `const { loadRexcRustLibrary } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, "../src/index.ts")).href)});
+       const scene = loadRexcRustLibrary(${JSON.stringify(library)}).module("Scene");
+       console.log(JSON.stringify([scene.hello("Rexc"), scene.started()]));`,
     ],
     { encoding: "utf8" },
   );
@@ -42,25 +42,25 @@ test("Bun: JavaScript calls the scene, which greets through frame's service", as
 }, 300_000);
 
 test("web: the wasm library installs frame's provider before the scene is called", async () => {
-  const built = buildWeb(resolveModules(app), { profile: "debug", out: join(app, ".rex", "web") });
-  const globals = globalThis as { RexWebHost?: unknown };
-  const previousHost = globals.RexWebHost;
+  const built = buildWeb(resolveModules(app), { profile: "debug", out: join(app, ".rexc", "web") });
+  const globals = globalThis as { RexcWebHost?: unknown };
+  const previousHost = globals.RexcWebHost;
   try {
-    await rexWeb.rexWebReady({ glueUrl: pathToFileURL(built.js).href, wasmUrl: pathToFileURL(built.wasm).href });
+    await rexcWeb.rexcWebReady({ glueUrl: pathToFileURL(built.js).href, wasmUrl: pathToFileURL(built.wasm).href });
     const { Scene }: Any = await import("./services-fixture/modules/scene/src/generated/Scene.gen.web.ts");
-    expect(Scene.hello("Rex")).toBe(GREETING);
+    expect(Scene.hello("Rexc")).toBe(GREETING);
     // The web's registry is the page's own: the host hook runs.
     expect(Scene.started()).toEqual(["scene", "scene with a host", "frame"]);
   } finally {
-    if (previousHost === undefined) delete globals.RexWebHost;
-    else globals.RexWebHost = previousHost;
+    if (previousHost === undefined) delete globals.RexcWebHost;
+    else globals.RexcWebHost = previousHost;
   }
 }, 300_000);
 
 test("Apple backend: a program that owns its link crate runs start() on this Mac", () => {
   if (process.platform !== "darwin") return;
   writeLinkCrate(linkCrate(resolveModules(runner)), runner);
-  const run = spawnSync("cargo", ["run", "-q"], { cwd: join(runner, "rex-services-runner"), encoding: "utf8" });
+  const run = spawnSync("cargo", ["run", "-q"], { cwd: join(runner, "rexc-services-runner"), encoding: "utf8" });
   expect(run.status, run.stderr).toBe(0);
   expect(run.stdout.trim().split("\n")).toEqual([
     "start: true",

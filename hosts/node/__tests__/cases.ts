@@ -5,19 +5,19 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { hostStats, loadRexLibrary, requireRexModule } from "../src/index.ts";
+import { hostStats, loadRexcLibrary, requireRexcModule } from "../src/index.ts";
 
 const fixtures = join(import.meta.dirname, "fixtures");
-const nodeFixture = join(fixtures, "RexNodeFixture/libRexNodeFixture.dylib");
-// rex-apple's Rust end-to-end fixture, built again with its Node half (fixture/, target RexAppleFixtureNode).
-const appleFixture = join(fixtures, "RexAppleFixture/libRexAppleFixture.dylib");
+const nodeFixture = join(fixtures, "RexcNodeFixture/libRexcNodeFixture.dylib");
+// rexc-apple's Rust end-to-end fixture, built again with its Node half (fixture/, target RexcAppleFixtureNode).
+const appleFixture = join(fixtures, "RexcAppleFixture/libRexcAppleFixture.dylib");
 
 // biome-ignore lint: module objects are typed by generated declarations elsewhere; here, loosely.
 type Any = any;
 
-const everything = (): Any => loadRexLibrary(nodeFixture).module("Everything");
-const clipboard = (): Any => loadRexLibrary(appleFixture).module("Clipboard");
-const mainThread = (): Any => loadRexLibrary(appleFixture).module("MainThread");
+const everything = (): Any => loadRexcLibrary(nodeFixture).module("Everything");
+const clipboard = (): Any => loadRexcLibrary(appleFixture).module("Clipboard");
+const mainThread = (): Any => loadRexcLibrary(appleFixture).module("MainThread");
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -119,7 +119,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     const error = await call.then(undefined, (e: Any) => e);
     assert.equal(error.message, "stop");
     await until(() => clip.cancellations === before + 1);
-    // The call stays pending in the host until Swift's completion (REX_CANCELLED) releases its task.
+    // The call stays pending in the host until Swift's completion (REXC_CANCELLED) releases its task.
     await until(() => hostStats().pending === 0);
     // An already aborted signal never starts the call.
     const early = await clip.pick(1, { signal: AbortSignal.abort() }).then(undefined, (e: Any) => e);
@@ -195,10 +195,10 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     e.increment();
     assert.equal(e.counter, before + 1);
     assert.ok(Array.isArray(e.hooks));
-    const counter: Any = loadRexLibrary(nodeFixture).module("Counter");
+    const counter: Any = loadRexcLibrary(nodeFixture).module("Counter");
     const start = counter.current;
     assert.equal(counter.increment(5), start + 5);
-    assert.equal(requireRexModule("Counter"), counter);
+    assert.equal(requireRexcModule("Counter"), counter);
   },
 
   "an error from each kind of member": async () => {
@@ -336,38 +336,38 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
     assert.equal(c.remove(), undefined);
   },
 
-  "two libraries, each with its own RexCore, in one process": () => {
+  "two libraries, each with its own RexcCore, in one process": () => {
     const e = everything();
     const clip = clipboard();
     clip.write("both");
     assert.equal(e.add(1, 1) + clip.add(1, 1), 4);
     assert.equal(clip.read(), "both");
-    assert.notEqual(loadRexLibrary(nodeFixture), loadRexLibrary(appleFixture));
-    assert.equal(loadRexLibrary(nodeFixture), loadRexLibrary(nodeFixture));
+    assert.notEqual(loadRexcLibrary(nodeFixture), loadRexcLibrary(appleFixture));
+    assert.equal(loadRexcLibrary(nodeFixture), loadRexcLibrary(nodeFixture));
   },
 
   "a stale manifest: the drift check names the member and nothing crashes": () => {
-    const directory = mkdtempSync(join(tmpdir(), "rex-node-drift-"));
+    const directory = mkdtempSync(join(tmpdir(), "rexc-node-drift-"));
     try {
-      const copy = join(directory, "libRexNodeFixture.dylib");
+      const copy = join(directory, "libRexcNodeFixture.dylib");
       copyFileSync(nodeFixture, copy);
-      const pristine = readFileSync(join(dirname(nodeFixture), "rex.json"), "utf8");
+      const pristine = readFileSync(join(dirname(nodeFixture), "rexc.json"), "utf8");
       const manifest = JSON.parse(pristine);
       const module = manifest.modules.find((m: Any) => m.name === "Everything");
       module.members.find((m: Any) => m.name === "add").fingerprint = "0000000000000000";
-      writeFileSync(join(directory, "rex.json"), JSON.stringify(manifest));
-      const error = thrown(() => loadRexLibrary(copy));
-      assert.equal(error.code, "ERR_REX_DRIFT");
-      assert.match(error.message, /Rex module 'Everything': the Swift member 'add' differs/);
+      writeFileSync(join(directory, "rexc.json"), JSON.stringify(manifest));
+      const error = thrown(() => loadRexcLibrary(copy));
+      assert.equal(error.code, "ERR_REXC_DRIFT");
+      assert.match(error.message, /Rexc module 'Everything': the Swift member 'add' differs/);
 
       // Changing a nested record's layout changes the fingerprint of any member that uses it.
       const layout = JSON.parse(pristine);
       layout.modules.find((m: Any) => m.name === "Everything").members
         .find((m: Any) => m.name === "round_trip").fingerprint = "0000000000000000";
-      assert.match(thrown(() => loadRexLibrary(copy, { manifest: layout })).message, /Swift member 'roundTrip' differs/);
-      const restored: Any = loadRexLibrary(copy, { manifest: JSON.parse(pristine) }).module("Everything");
+      assert.match(thrown(() => loadRexcLibrary(copy, { manifest: layout })).message, /Swift member 'roundTrip' differs/);
+      const restored: Any = loadRexcLibrary(copy, { manifest: JSON.parse(pristine) }).module("Everything");
       assert.equal(restored.add(1, 2), 3);
-      assert.equal(thrown(() => loadRexLibrary(join(directory, "missing.dylib"), { manifest: {} })).code, "ERR_REX_LIBRARY_NOT_FOUND");
+      assert.equal(thrown(() => loadRexcLibrary(join(directory, "missing.dylib"), { manifest: {} })).code, "ERR_REXC_LIBRARY_NOT_FOUND");
       assert.equal(everything().add(1, 2), 3);
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -410,8 +410,8 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
   "the event loop: pending calls keep it alive, nothing else does, and exit is clean": () => {
     const index = join(import.meta.dirname, "../src/index.ts");
     const run = (source: string) => {
-      const script = join(mkdtempSync(join(tmpdir(), "rex-node-exit-")), "script.ts");
-      writeFileSync(script, `import { loadRexLibrary, hostStats } from ${JSON.stringify(index)};\nconst e = loadRexLibrary(${JSON.stringify(nodeFixture)}).module("Everything");\n${source}`);
+      const script = join(mkdtempSync(join(tmpdir(), "rexc-node-exit-")), "script.ts");
+      writeFileSync(script, `import { loadRexcLibrary, hostStats } from ${JSON.stringify(index)};\nconst e = loadRexcLibrary(${JSON.stringify(nodeFixture)}).module("Everything");\n${source}`);
       const started = Date.now();
       const result = spawnSync(process.execPath, [script], {
         encoding: "utf8",

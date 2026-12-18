@@ -1,6 +1,6 @@
-import RexCore
+import RexcCore
 
-@RexModule
+@RexcModule
 public final class Greeter: GreeterSpec {
   public func greet(name: String) -> String { "Hello, \(name), from Swift" }
 }

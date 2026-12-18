@@ -1,10 +1,10 @@
-// The resolver: the Rex modules an app links, found the way expo-modules-autolinking finds Expo modules
+// The resolver: the Rexc modules an app links, found the way expo-modules-autolinking finds Expo modules
 // (docs/AUTOLINKING.md, "The resolver").
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { type AppConfig, type ModuleConfig, readAppConfig, readJson, readModuleConfig } from "./config.ts";
 import { type ResolvedCrate, readCrate } from "./crate.ts";
-import { nodeModulePaths, realpath, type RexPaths, rexPathsFor } from "./paths.ts";
+import { nodeModulePaths, realpath, type RexcPaths, rexcPathsFor } from "./paths.ts";
 
 export type Platform = "android" | "apple" | "web";
 
@@ -38,7 +38,7 @@ export interface Duplicate {
 export interface Resolution {
   projectRoot: string;
   config: AppConfig;
-  rex: RexPaths;
+  rexc: RexcPaths;
   modules: ResolvedModule[];
   /** The app's own crates (`link.crates`). */
   appCrates: ResolvedCrate[];
@@ -50,7 +50,7 @@ export interface Resolution {
 
 export interface ResolveOptions {
   platform?: Platform;
-  rex?: RexPaths;
+  rexc?: RexcPaths;
 }
 
 const MAX_DEPTH = 9;
@@ -128,7 +128,7 @@ function localModules(projectRoot: string, config: AppConfig, platform?: Platfor
 export function resolveModules(projectRoot: string, options: ResolveOptions = {}): Resolution {
   const root = realpath(resolve(projectRoot));
   const config = readAppConfig(root);
-  const rex = options.rex ?? rexPathsFor(root);
+  const rexc = options.rexc ?? rexcPathsFor(root);
   const excluded = new Set(config.autolinking.exclude);
   const local = localModules(root, config, options.platform).filter((m) => !excluded.has(m.name));
   const localNames = new Set(local.map((m) => m.name));
@@ -194,7 +194,7 @@ export function resolveModules(projectRoot: string, options: ResolveOptions = {}
   return {
     projectRoot: root,
     config,
-    rex,
+    rexc,
     modules: kept,
     // An entry naming its platforms joins only those link crates (linkCrate filters by `linkPlatforms`).
     appCrates: config.link.crates.map((entry) =>
@@ -208,18 +208,18 @@ export function resolveModules(projectRoot: string, options: ResolveOptions = {}
   };
 }
 
-/** The resolution as the Gradle plugin and the Podfile read it (`rex autolinking resolve --json`). */
+/** The resolution as the Gradle plugin and the Podfile read it (`rexc autolinking resolve --json`). */
 export function resolutionJson(resolution: Resolution) {
-  const { projectRoot, config, rex } = resolution;
+  const { projectRoot, config, rexc } = resolution;
   return {
     projectRoot,
-    rex: {
-      root: rex.root,
-      version: rex.version,
-      cli: rex.cli,
-      crates: rex.crates,
-      android: rex.android,
-      apple: rex.apple,
+    rexc: {
+      root: rexc.root,
+      version: rexc.version,
+      cli: rexc.cli,
+      crates: rexc.crates,
+      android: rexc.android,
+      apple: rexc.apple,
     },
     link: {
       ...config.link,
@@ -227,7 +227,7 @@ export function resolutionJson(resolution: Resolution) {
       owner: resolution.ownerCrate
         ? { dir: resolution.ownerCrate.dir, package: resolution.ownerCrate.package, lib: resolution.ownerCrate.lib }
         : null,
-      ownership: resolution.ownerCrate ? "app" : "rex",
+      ownership: resolution.ownerCrate ? "app" : "rexc",
       shippedLibrary: resolution.ownerCrate?.lib ?? config.link.library,
       registersJavaScript: [...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates].some(
         (c) => c.rustModules.length > 0,
@@ -263,5 +263,5 @@ export function resolutionText(resolution: Resolution): string {
     return `${m.name}@${m.version} (${parts || "no native parts"}) ${where}`;
   });
   for (const duplicate of resolution.duplicates) lines.push(`duplicate ${duplicate.name}: ${duplicate.roots.join(", ")}`);
-  return lines.length ? lines.join("\n") : "no Rex modules";
+  return lines.length ? lines.join("\n") : "no Rexc modules";
 }

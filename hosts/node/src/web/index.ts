@@ -1,18 +1,18 @@
-export { rexWebEncode } from "./arguments.ts";
-export { rexWebReady, rexWebRustSyncClosureTableSize, type RexWebReadyOptions } from "./ready.ts";
+export { rexcWebEncode } from "./arguments.ts";
+export { rexcWebReady, rexcWebRustSyncClosureTableSize, type RexcWebReadyOptions } from "./ready.ts";
 export {
   assertReady,
-  rexWebInvoke,
-  rexWebInvokeAsync,
-  rexWebDisposeObject,
-  rexWebAddModuleListener,
-  RexWebHost,
+  rexcWebInvoke,
+  rexcWebInvokeAsync,
+  rexcWebDisposeObject,
+  rexcWebAddModuleListener,
+  RexcWebHost,
   type PlatformHalf,
   type PlatformMember,
 } from "./host.ts";
 export {
-  rexWebRetainClosure,
-  rexWebReleaseClosure,
-  rexWebCallClosure,
-  rexWebClosureTableSize,
+  rexcWebRetainClosure,
+  rexcWebReleaseClosure,
+  rexcWebCallClosure,
+  rexcWebClosureTableSize,
 } from "./closures.ts";

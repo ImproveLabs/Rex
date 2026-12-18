@@ -1,5 +1,5 @@
-//! The Bun and Node host for Rust modules: the rex_js.h table implemented over Node-API, so a link crate built as a
-//! Node add-on serves the same module objects Hermes gets from the JSI host. See REX.md section 16.
+//! The Bun and Node host for Rust modules: the rexc_js.h table implemented over Node-API, so a link crate built as a
+//! Node add-on serves the same module objects Hermes gets from the JSI host. See REXC.md section 16.
 mod addon;
 mod call;
 mod functions;

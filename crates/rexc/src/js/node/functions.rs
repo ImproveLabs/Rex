@@ -75,7 +75,7 @@ pub(super) fn method_property(env: napi_env, member: &'static Member) -> Option<
 /// Every member's host function: read the arguments, run the trampoline, and rethrow what it raised.
 unsafe extern "C" fn invoke(env: napi_env, info: sys::napi_callback_info) -> napi_value {
     catch_unwind(AssertUnwindSafe(|| call_member(env, info))).unwrap_or_else(|_| {
-        throw(env, "ERR_REX_PANIC", "the Rex Node host panicked");
+        throw(env, "ERR_REXC_PANIC", "the Rexc Node host panicked");
         std::ptr::null_mut()
     })
 }
@@ -100,11 +100,11 @@ unsafe fn call_member(env: napi_env, info: sys::napi_callback_info) -> napi_valu
     };
     let member = &*data.cast_const().cast::<Member>();
     let Some(scope) = Scope::get(env) else {
-        throw(env, "ERR_REX_CLOSED", "Rex runtime closed");
+        throw(env, "ERR_REXC_CLOSED", "Rexc runtime closed");
         return std::ptr::null_mut();
     };
     if scope.closed.get() {
-        throw(env, "ERR_REX_CLOSED", "Rex runtime closed");
+        throw(env, "ERR_REXC_CLOSED", "Rexc runtime closed");
         return std::ptr::null_mut();
     }
     let mut call = NodeCall::new(env, &scope, args);
@@ -117,7 +117,7 @@ unsafe fn call_member(env: napi_env, info: sys::napi_callback_info) -> napi_valu
         return std::ptr::null_mut();
     }
     if result.is_null() {
-        throw(env, "ERR_REX_ABI", "incompatible Rex JS table");
+        throw(env, "ERR_REXC_ABI", "incompatible Rexc JS table");
         return std::ptr::null_mut();
     }
     super::call::value(result)

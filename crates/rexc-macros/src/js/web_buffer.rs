@@ -1,9 +1,9 @@
-//! `REX_WEB`: JavaScript dispatch for pure-Rust modules on wasm.
+//! `REXC_WEB`: JavaScript dispatch for pure-Rust modules on wasm.
 
 use super::argument::argument;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use rex_decl::{RustFunction, RustModuleDecl, TypeRef};
+use rexc_decl::{RustFunction, RustModuleDecl, TypeRef};
 use syn::{ImplItem, ItemImpl, Visibility};
 
 fn web_supported(function: &RustFunction) -> bool {
@@ -35,9 +35,9 @@ pub fn web_buffer(item: &ItemImpl, decl: &RustModuleDecl, object: bool) -> Token
         .map(|(function, method)| buffer_member(ty, function, method, object))
         .collect();
     quote! {
-        ::rex::on_web! {
+        ::rexc::on_web! {
             impl #ty {
-                pub const REX_WEB: ::rex::web::BufferModule = ::rex::web::BufferModule::new(
+                pub const REXC_WEB: ::rexc::web::BufferModule = ::rexc::web::BufferModule::new(
                     #name,
                     &[#(#members),*],
                 );
@@ -52,8 +52,8 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
     let mut js_decodes = Vec::new();
     if object {
         js_decodes.push(quote! {
-            let handle = <u32 as ::rex::web::JsArg>::from_js(&arr.get(0))?;
-            let receiver = ::rex::web::objects::unwrap_arc::<#ty>(handle)?;
+            let handle = <u32 as ::rexc::web::JsArg>::from_js(&arr.get(0))?;
+            let receiver = ::rexc::web::objects::unwrap_arc::<#ty>(handle)?;
         });
     }
     for (index, p) in function.parameters.iter().enumerate() {
@@ -62,27 +62,27 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
         args.push(value);
         let slot = if object { index as u32 + 1 } else { index as u32 };
         js_decodes.push(quote! {
-            let #local: #owned = <#owned as ::rex::web::JsArg>::from_export(&arr.get(#slot))?;
+            let #local: #owned = <#owned as ::rexc::web::JsArg>::from_export(&arr.get(#slot))?;
         });
     }
     let invoke = if object { quote!(receiver.#method(#(#args),*)) } else { quote!(<#ty>::#method(#(#args),*)) };
     let value = |call: TokenStream| match &function.error {
-        Some(error) => quote! { #call.map_err(<#error as ::rex::ErrorCodes>::into_error)? },
+        Some(error) => quote! { #call.map_err(<#error as ::rexc::ErrorCodes>::into_error)? },
         None => call,
     };
     let js_decode = quote! {
-        let arr = ::rex::web::js_wire::Array::from(&args);
+        let arr = ::rexc::web::js_wire::Array::from(&args);
         #(#js_decodes)*
     };
     if function.is_async {
         let result = value(quote!(#invoke.await));
         return quote! {
-            ::rex::web::BufferMember {
+            ::rexc::web::BufferMember {
                 name: #js_name,
-                invoke_js: |_| Err(::rex::Error::new("ERR_REX_WEB_ASYNC_REQUIRED", #js_name)),
+                invoke_js: |_| Err(::rexc::Error::new("ERR_REXC_WEB_ASYNC_REQUIRED", #js_name)),
                 invoke_js_async: Some(|args| ::std::boxed::Box::pin(async move {
                     #js_decode
-                    ::rex::web::js_wire::ExportResult::into_result(#result)
+                    ::rexc::web::js_wire::ExportResult::into_result(#result)
                 })),
             }
         };
@@ -90,11 +90,11 @@ fn buffer_member(ty: &syn::Type, function: &RustFunction, method: &syn::Ident, o
     let result = value(invoke);
     quote! {
         {
-            ::rex::web::BufferMember {
+            ::rexc::web::BufferMember {
                 name: #js_name,
                 invoke_js: |args| {
                     #js_decode
-                    ::rex::web::js_wire::ExportResult::into_result(#result)
+                    ::rexc::web::js_wire::ExportResult::into_result(#result)
                 },
                 invoke_js_async: None,
             }

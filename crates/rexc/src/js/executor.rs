@@ -10,14 +10,14 @@ static SPAWN: OnceLock<Spawn> = OnceLock::new();
 pub fn set_executor(spawn: impl Fn(Task) + Send + Sync + 'static) -> crate::Result<()> {
     SPAWN
         .set(Box::new(spawn))
-        .map_err(|_| crate::Error::new("ERR_REX_EXECUTOR", "the JavaScript executor was already configured"))
+        .map_err(|_| crate::Error::new("ERR_REXC_EXECUTOR", "the JavaScript executor was already configured"))
 }
 
 pub(super) fn spawn(task: Task) {
     SPAWN.get_or_init(|| {
         static EXECUTOR: Executor<'static> = Executor::new();
         std::thread::Builder::new()
-            .name("rex-js".into())
+            .name("rexc-js".into())
             .spawn(|| loop {
                 futures_lite::future::block_on(EXECUTOR.tick());
                 let mut idle = 0;
@@ -30,7 +30,7 @@ pub(super) fn spawn(task: Task) {
                     }
                 }
             })
-            .expect("start Rex worker");
+            .expect("start Rexc worker");
         Box::new(|task| EXECUTOR.spawn(task).detach())
     })(task)
 }

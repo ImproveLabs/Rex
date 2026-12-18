@@ -1,43 +1,43 @@
-# Rex
+# Rexc
 
-Rex is a module system for Expo apps, built on a fork of Expo Modules 2.0. A native module is declared once, in Rust,
-as a `#[rex::module]` trait, and Kotlin and Swift implement it. From the declaration:
+Rexc is a module system for Expo apps, built on a fork of Expo Modules 2.0. A native module is declared once, in Rust,
+as a `#[rexc::module]` trait, and Kotlin and Swift implement it. From the declaration:
 
 - the macro expands Rust's typed caller API and its mock in place;
-- `rex-codegen` writes, into the crate's committed `generated/` folder, a Kotlin and a Swift **Spec** (an Expo module
+- `rexc-codegen` writes, into the crate's committed `generated/` folder, a Kotlin and a Swift **Spec** (an Expo module
   with the bodies left out), the types, the TypeScript types, and the list of modules to register;
 - the Kotlin and Swift classes implement their Spec, and each compiler holds them to it: a missing member, or one of
   the wrong type, does not compile.
 
 The one instance of each module is called from TypeScript on Hermes, through Expo, exactly as an Expo module; from
 TypeScript on Bun or Node, through a generated Node-API half (Apple only); from TypeScript on web, through generated
-`<Module>.gen.web.ts` and a linked wasm module (`rex rust build --platform web`, then `rexWebReady` once at startup);
-and from Rust, with no JavaScript engine in the process. [REX.md](REX.md) is the specification: the declaration language, what is generated, the generator, its
+`<Module>.gen.web.ts` and a linked wasm module (`rexc rust build --platform web`, then `rexcWebReady` once at startup);
+and from Rust, with no JavaScript engine in the process. [REXC.md](REXC.md) is the specification: the declaration language, what is generated, the generator, its
 diagnostics and the runtime contract.
 
 The first consumer is VRCode, a spatial terminal app.
 
 ## Example
 
-A crate's Rex modules are `src/rex.rs`. Declare and re-export the module in `src/lib.rs`.
+A crate's Rexc modules are `src/rexc.rs`. Declare and re-export the module in `src/lib.rs`.
 
 ```rust
 // src/lib.rs
-mod rex;
-pub use rex::*;
+mod rexc;
+pub use rexc::*;
 ```
 
 ```rust
-// src/rex.rs
+// src/rexc.rs
 /// One change of the count.
-#[derive(Debug, Clone, PartialEq, rex::Record)]
+#[derive(Debug, Clone, PartialEq, rexc::Record)]
 pub struct Tick {
     pub count: i64,
     pub label: String,
 }
 
 /// A counter the platform keeps.
-#[rex::module(kotlin = "dev.example.counter.CounterModule", swift = "Counter")]
+#[rexc::module(kotlin = "dev.example.counter.CounterModule", swift = "Counter")]
 pub trait Counter {
     /// Adds two numbers.
     fn add(&self, a: i32, b: i32) -> i32;
@@ -49,16 +49,16 @@ pub trait Counter {
     async fn settle(&self, delay_ms: i64) -> i64;
 
     /// Sent after every increment.
-    #[rex(event)]
+    #[rexc(event)]
     fn ticked(tick: Tick);
 }
 ```
 
-`rex-codegen generate` writes `CounterSpec.kt`, `CounterSpec.swift` and `Tick` for each platform. The implementations
+`rexc-codegen generate` writes `CounterSpec.kt`, `CounterSpec.swift` and `Tick` for each platform. The implementations
 are plain overrides and conformances:
 
 ```kotlin
-@RexModule
+@RexcModule
 class CounterModule : CounterSpec() {
   private val count = AtomicLong()
 
@@ -75,7 +75,7 @@ class CounterModule : CounterSpec() {
 ```
 
 ```swift
-@RexModule
+@RexcModule
 public final class Counter: CounterSpec {
   private let count = Mutex(0)
 
@@ -97,17 +97,17 @@ public final class Counter: CounterSpec {
 One Rust call site compiles for both platforms, with nothing generated for Rust:
 
 ```rust
-fn run() -> rex::Result<()> {
-    let counter = Counter::try_get()?;          // rex::Bound<Counter>
-    let sum = counter.add(1, 2)?;               // rex::Result<i32>
-    let _subscription = counter.on_ticked(|tick: rex::Result<Tick>| {
+fn run() -> rexc::Result<()> {
+    let counter = Counter::try_get()?;          // rexc::Bound<Counter>
+    let sum = counter.add(1, 2)?;               // rexc::Result<i32>
+    let _subscription = counter.on_ticked(|tick: rexc::Result<Tick>| {
         if let Ok(tick) = tick {
             println!("{} {}", tick.count, tick.label);
         }
     })?;
     counter.increment(sum as i64)?;
-    let call: rex::AsyncCall<i64> = counter.settle(10); // already started; dropping it cancels
-    let settled = rex::block_on(call)?;
+    let call: rexc::AsyncCall<i64> = counter.settle(10); // already started; dropping it cancels
+    let settled = rexc::block_on(call)?;
     assert_eq!(settled, 3);
     Ok(())
 }
@@ -125,7 +125,7 @@ counter.addListener("ticked", (tick) => console.log(tick.count));
 await counter.settle(10);
 ```
 
-`crates/rex-counter` is the smallest real instance: `Adder::try_get()?.add(1, 2)`, against a Swift `Adder` and a Kotlin
+`crates/rexc-counter` is the smallest real instance: `Adder::try_get()?.add(1, 2)`, against a Swift `Adder` and a Kotlin
 `AdderModule` that implement the Spec generated from one declaration.
 
 ## Layout
@@ -133,18 +133,18 @@ await counter.settle(10);
 | Path | What |
 | --- | --- |
 | `repos/` | Expo's upstream repositories as Git submodules, unedited: [expo-modules-macros](https://github.com/expo/expo-modules-macros) (macros and the `scan-exports` scanner) and [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android). |
-| `repos.gen/` | Not committed: each of `repos/` with Rex's codemods applied, which the builds use. `vp install` writes it ([UPSTREAM.md](UPSTREAM.md)). |
-| `packages/` | The Flatcap workspace (Bun, Vite+): `dev/improve/rex/configs/patching` holds the codemods and `vpx _patch-repos`. |
-| `packages/dev/improve/rex/android/` | Rex on Android, built with Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) (K2 compiler plugin, runtime, Gradle plugin) from `repos.gen/`: Rex's Kotlin (`dev.improve.rex`), `api/cpp/rex/` (`librex-core`, the C ABI Rust calls), and the test projects. |
-| `settings.gradle.kts` | Rex's Gradle build: `repos.gen/expo-modules-v2-android` as the root project, and Rex's projects. Run `./gradlew` here. |
-| `rex-apple/` | Rex for Swift: the `@RexSpec`, `@RexModule`, `@RexRecord` and `@RexUnion` macros (the generated Swift uses them), the `RexCore` runtime, the `RexNodeAPI` Node half, examples and check scripts. The Bun and Node host uses the Rust crate’s `generated/rex.json`. |
+| `repos.gen/` | Not committed: each of `repos/` with Rexc's codemods applied, which the builds use. `vp install` writes it ([UPSTREAM.md](UPSTREAM.md)). |
+| `packages/` | The Flatcap workspace (Bun, Vite+): `dev/improve/rexc/configs/patching` holds the codemods and `vpx _patch-repos`. |
+| `packages/dev/improve/rexc/android/` | Rexc on Android, built with Expo's [expo-modules-v2-android](https://github.com/expo/expo-modules-v2-android) (K2 compiler plugin, runtime, Gradle plugin) from `repos.gen/`: Rexc's Kotlin (`dev.improve.rexc`), `api/cpp/rexc/` (`librexc-core`, the C ABI Rust calls), and the test projects. |
+| `settings.gradle.kts` | Rexc's Gradle build: `repos.gen/expo-modules-v2-android` as the root project, and Rexc's projects. Run `./gradlew` here. |
+| `rexc-apple/` | Rexc for Swift: the `@RexcSpec`, `@RexcModule`, `@RexcRecord` and `@RexcUnion` macros (the generated Swift uses them), the `RexcCore` runtime, the `RexcNodeAPI` Node half, examples and check scripts. The Bun and Node host uses the Rust crate’s `generated/rexc.json`. |
 | `crates/rexc` | The Rust runtime: one crate, an Apple backend and an Android (JNI) backend chosen by the target. |
-| `crates/rexc-decl`, `crates/rexc-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rex::module]` and the type derives. |
-| `crates/rex-android-mocks`, `crates/rex-apple-mocks`, `crates/rex-shared-types` | Sample declarations with their committed `generated/` folders; Rex's own Kotlin and Swift test modules implement them. |
+| `crates/rexc-decl`, `crates/rexc-macros` | The declaration reader (parser, model, checks, canonical text) and the macros built on it: `#[rexc::module]` and the type derives. |
+| `crates/rexc-android-mocks`, `crates/rexc-apple-mocks`, `crates/rexc-shared-types` | Sample declarations with their committed `generated/` folders; Rexc's own Kotlin and Swift test modules implement them. |
 | `crates/rexc-codegen` | The generator: reads a crate's declarations and writes or checks its `generated/` folder (`generate`, `check`, `explain`). Library and CLI. |
 | `crates/rexc-buffer` | Zero-copy shared buffers: layouts declared in Rust, generated Kotlin and Swift views. |
-| `crates/rex-counter` | One declaration, one call site, both platforms. |
-| `crates/rex-apple-fixture`, `crates/rex-android-testkit` | The Rust end-to-end tests for each platform. |
+| `crates/rexc-counter` | One declaration, one call site, both platforms. |
+| `crates/rexc-apple-fixture`, `crates/rexc-android-testkit` | The Rust end-to-end tests for each platform. |
 | `hosts/node/` | `@improvelabs/rexc` contains the CLI, native autolinking, type generators and the Bun and Node host. |
 
 ## Development
@@ -153,32 +153,32 @@ await counter.settle(10);
 git clone --recurse-submodules https://github.com/ImproveLabs/Rex.git && cd Rex
 vp install     # the workspace, then `vpx _patch-repos`, which writes repos.gen/
 vp check
-./gradlew :rex-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild   # Android, desktop JVM
-(cd rex-apple && swift build && swift test)
+./gradlew :rexc-test:test :compiler-plugin:test :api:test :test-app:test -PskipHermesEnvBuild   # Android, desktop JVM
+(cd rexc-apple && swift build && swift test)
 ```
 
 ## Requirements
 
 | | |
 | --- | --- |
-| Apple | iOS 18, macOS 15. Swift 6.4, swift-syntax 604. Rex builds in Swift 6 language mode; a module target may use Swift 5 or 6 mode. |
+| Apple | iOS 18, macOS 15. Swift 6.4, swift-syntax 604. Rexc builds in Swift 6 language mode; a module target may use Swift 5 or 6 mode. |
 | Android | minSdk 24 (the `expo-modules-v2-react` AAR). Kotlin 2.3.21, NDK 28.2.13676358 in an Expo 59 app, JDK 17, AGP 9.2.1. |
 | Expo | Expo SDK 59: expo-modules-core 59.0.3, expo-modules-macros 0.49.0, expo-modules-v2-android v0.3.2 (Kolibri 0.3.2), React Native 0.89.0. |
 | Rust | Stable. Tested targets: `aarch64-apple-darwin`, `aarch64-apple-ios-sim`, `aarch64-linux-android`. |
 | Bun / Node | Bun 1.4.5 or later, Node 26 or later (macOS only). |
 
-Rex's Android fork is published under the Maven group `dev.improve.rex` with Expo's artifact ids and the version
-`0.3.2-rex.1`. It is not on Maven Central; build it into a local Maven repository (see [UPSTREAM.md](UPSTREAM.md)).
+Rexc's Android fork is published under the Maven group `dev.improve.rexc` with Expo's artifact ids and the version
+`0.3.2-rexc.1`. It is not on Maven Central; build it into a local Maven repository (see [UPSTREAM.md](UPSTREAM.md)).
 
 ## Documentation
 
-- [REX.md](REX.md): the specification. The other documents point at it rather than repeat it.
+- [REXC.md](REXC.md): the specification. The other documents point at it rather than repeat it.
 - [docs/WRITING-A-MODULE.md](docs/WRITING-A-MODULE.md): a tutorial, from a declaration to calls from Rust and Bun.
 - [Releasing](docs/RELEASING.md): publish `@improvelabs/rexc` to npm from the `production` branch.
-- [Autolinking and the Rex CLI](docs/AUTOLINKING.md) covers npm integration and module creation.
-- [Manual integration](docs/INTEGRATING.md) covers building Rex from a checkout.
-- [DESIGN.md](DESIGN.md): the runtime, and every place Rex departs from Expo and why.
-- [UPSTREAM.md](UPSTREAM.md): the pinned Expo versions, Rex's changes inside Expo's trees, and how to merge upstream.
+- [Autolinking and the Rexc CLI](docs/AUTOLINKING.md) covers npm integration and module creation.
+- [Manual integration](docs/INTEGRATING.md) covers building Rexc from a checkout.
+- [DESIGN.md](DESIGN.md): the runtime, and every place Rexc departs from Expo and why.
+- [UPSTREAM.md](UPSTREAM.md): the pinned Expo versions, Rexc's changes inside Expo's trees, and how to merge upstream.
 - [docs/STATUS.md](docs/STATUS.md): what is verified, and how.
 - [PLAN.md](PLAN.md): future work.
 - [hosts/node/README.md](hosts/node/README.md): the Bun and Node host.

@@ -1,5 +1,5 @@
-//! Rex buffers: memory that Kotlin or Swift and Rust share without copying, and the typed views over
-//! it, for both Rex platforms (`rex::android`, `rex::apple`). The design is in DESIGN.md, "Buffers".
+//! Rexc buffers: memory that Kotlin or Swift and Rust share without copying, and the typed views over
+//! it, for both Rexc platforms (`rexc::android`, `rexc::apple`). The design is in DESIGN.md, "Buffers".
 //!
 //! # The region contract
 //!
@@ -9,7 +9,7 @@
 //! - A view's field accessors ([`Scalar::get`], [`Scalar::set`]) are one atomic access of the field's
 //!   width, relaxed unless asked otherwise. On arm64 and x86_64 that is a plain load or store.
 //! - The other side accesses each field only at its declared offset and width, as one aligned access,
-//!   and never writes overlapping bytes with another width while Rust may access them. Rex's
+//!   and never writes overlapping bytes with another width while Rust may access them. Rexc's
 //!   generated Kotlin and Swift views do exactly that.
 //! - Consistency across fields needs a phase handover: a call (the native side writes, then calls or
 //!   returns; Rust reads after), or a `sync` field written with Release after the payload and read
@@ -19,7 +19,7 @@
 //! concurrently; at worst a value is stale.
 
 #[cfg(target_endian = "big")]
-compile_error!("Rex buffers are little-endian; big-endian targets are not supported");
+compile_error!("Rexc buffers are little-endian; big-endian targets are not supported");
 
 mod bound;
 pub mod codegen;

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { rexWebReady } from "../src/web/index.ts";
+import { rexcWebReady } from "../src/web/index.ts";
 import { WebRust } from "./web-fixture/stubs/typescript/WebRust.gen.web.ts";
 import { WebFixturePlatform } from "./web-fixture/platform.ts";
 
-const glueUrl = new URL("./web-fixture/.rex/web/rex_link.js", import.meta.url).href;
+const glueUrl = new URL("./web-fixture/.rexc/web/rexc_link.js", import.meta.url).href;
 
 describe("wasm scalar wire (Rust ↔ JS)", () => {
   test("every width round-trips through WebRust echo helpers", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
 
     expect(WebRust.echoU8(255)).toBe(255);
     expect(WebRust.echoU16(65_535)).toBe(65_535);
@@ -27,7 +27,7 @@ describe("wasm scalar wire (Rust ↔ JS)", () => {
         throw new Error("expected throw");
       } catch (error) {
         const err = error as { code?: string; message?: string };
-        expect(err.code).toBe("ERR_REX_ARGUMENT");
+        expect(err.code).toBe("ERR_REXC_ARGUMENT");
         for (const part of parts) expect(String(err.message)).toContain(part);
       }
     };
@@ -46,7 +46,7 @@ describe("wasm scalar wire (Rust ↔ JS)", () => {
     const roundDate = WebRust.echoDate(date);
     expect(roundDate.getTime()).toBe(date.getTime());
 
-    expect(WebRust.echoString("Rex")).toBe("Rex");
+    expect(WebRust.echoString("Rexc")).toBe("Rexc");
     expect(WebRust.echoString("😀")).toBe("😀");
     expect(WebRust.echoString("héllo ✓")).toBe("héllo ✓");
   });

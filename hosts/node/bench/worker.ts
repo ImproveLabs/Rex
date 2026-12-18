@@ -1,15 +1,15 @@
 // One benchmark process: one path (how JavaScript reaches the Swift library) in one runtime (Bun or
-// Node). The orchestrator (rex-bench.ts) starts it with its configuration in REX_BENCH and reads one
+// Node). The orchestrator (rexc-bench.ts) starts it with its configuration in REXC_BENCH and reads one
 // JSON line from stdout. Each measurement runs in batches; the orchestrator reports the median batch
 // and the range.
-import { loadRexLibrary } from "../src/index.ts";
+import { loadRexcLibrary } from "../src/index.ts";
 
 type Path = "nodeswift" | "node";
 
 interface Config {
   path: Path;
   nodeswift: string;
-  rex: string;
+  rexc: string;
   manifest: string;
   pump: string | null;
   quick: boolean;
@@ -21,7 +21,7 @@ export interface Measurement {
   batches: number[];
 }
 
-const config = JSON.parse(process.env.REX_BENCH ?? "{}") as Config;
+const config = JSON.parse(process.env.REXC_BENCH ?? "{}") as Config;
 const bun = (globalThis as { Bun?: unknown }).Bun !== undefined;
 const scale = config.quick ? 0.1 : 1;
 
@@ -36,7 +36,7 @@ function open(path: Path): Any {
       return holder.exports;
     }
     case "node":
-      return loadRexLibrary(config.rex, { manifest: config.manifest }).module("Bench");
+      return loadRexcLibrary(config.rexc, { manifest: config.manifest }).module("Bench");
   }
 }
 

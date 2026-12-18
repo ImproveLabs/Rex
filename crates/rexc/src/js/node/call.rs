@@ -1,4 +1,4 @@
-//! RexJsCall for Node-API: the environment, the scope and the arguments of one invocation. Handles are `napi_value`s,
+//! RexcJsCall for Node-API: the environment, the scope and the arguments of one invocation. Handles are `napi_value`s,
 //! which the enclosing handle scope keeps alive until the call returns, so no storage of our own is needed.
 use super::scope::Scope;
 use crate::js::abi::{Handle, Raw};

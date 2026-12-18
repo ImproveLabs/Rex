@@ -11,7 +11,7 @@ pub use wasm_bindgen::JsValue;
 
 #[cfg(target_arch = "wasm32")]
 fn bad_arg(message: impl Into<String>) -> Error {
-    Error::new("ERR_REX_ARGUMENT", message)
+    Error::new("ERR_REXC_ARGUMENT", message)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -364,7 +364,7 @@ impl<A, R> IntoJsArg for &super::Closure<A, R> {
 }
 
 #[cfg(target_arch = "wasm32")]
-impl IntoJsArg for &super::RexBuffer {
+impl IntoJsArg for &super::RexcBuffer {
     fn into_js_arg(&self) -> JsValue {
         write_bytes(self.as_slice())
     }
@@ -531,7 +531,7 @@ fn read_field<T>(object: &Object, name: &str, read: impl FnOnce(&JsValue) -> Res
 }
 
 pub fn set(object: &Object, key: &str, value: JsValue) {
-    js_sys::Reflect::set(object, &JsValue::from_str(key), &value).expect("fresh Rex object");
+    js_sys::Reflect::set(object, &JsValue::from_str(key), &value).expect("fresh Rexc object");
 }
 
 use std::collections::HashMap;
@@ -561,7 +561,7 @@ impl<T: JsArg> JsArg for HashMap<String, T> {
         read_map(value, T::from_js)
     }
     fn to_js_value(&self) -> JsValue {
-        write_map(self, |v| Ok(v.to_js_value())).expect("Rex dictionary entries")
+        write_map(self, |v| Ok(v.to_js_value())).expect("Rexc dictionary entries")
     }
     fn from_export(value: &JsValue) -> Result<Self> {
         read_map(value, T::from_export)

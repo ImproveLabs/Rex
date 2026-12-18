@@ -1,12 +1,12 @@
-// Rust modules on Bun and Node: opens a link crate built with `rex rust build --platform node` (the `node` feature of
-// the `rex` crate: rex_js.h over Node-API) and installs its modules in `globalThis.expo.modules`, where every generated
+// Rust modules on Bun and Node: opens a link crate built with `rexc rust build --platform node` (the `node` feature of
+// the `rexc` crate: rexc_js.h over Node-API) and installs its modules in `globalThis.expo.modules`, where every generated
 // `<Module>.gen.ts` looks them up, as it does on Hermes. Runs unchanged on Bun and on Node.
 
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** What the add-on's scope holds: pending calls, held listeners, live object wrappers, listener errors reported. */
-export interface RexRustStats {
+export interface RexcRustStats {
   pending: number;
   listeners: number;
   objects: number;
@@ -14,18 +14,18 @@ export interface RexRustStats {
 }
 
 interface RustHost {
-  stats(): RexRustStats;
+  stats(): RexcRustStats;
   onListenerError(reporter: ((error: unknown) => void) | undefined): void;
 }
 
-export interface RexRustLibrary {
+export interface RexcRustLibrary {
   /** The library file, resolved. */
   readonly path: string;
   /** The module objects by their JavaScript name, as Hermes sees them in `expo.modules`. */
   readonly modules: Readonly<Record<string, Record<string, unknown>>>;
   /** One module, typed by the generated declarations. Throws for a name the library lacks. */
   module<T = Record<string, unknown>>(name: string): T;
-  stats(): RexRustStats;
+  stats(): RexcRustStats;
   /**
    * Receive exceptions thrown by JavaScript listeners that Rust calls. Without a reporter they are uncaught, as an
    * exception from an EventEmitter listener is. Pass undefined to remove it.
@@ -40,23 +40,23 @@ export interface LoadRustOptions {
 
 type ExpoGlobal = { expo?: { modules?: Record<string, unknown> } };
 
-const libraries = new Map<string, RexRustLibrary>();
+const libraries = new Map<string, RexcRustLibrary>();
 
 function toPath(location: string | URL): string {
   return location instanceof URL || location.startsWith("file:") ? fileURLToPath(location) : location;
 }
 
 /**
- * Open a Rex link library built for Bun and Node and make its Rust modules callable. Import the generated
+ * Open a Rexc link library built for Bun and Node and make its Rust modules callable. Import the generated
  * `<Module>.gen.ts` after this returns: it reads `globalThis.expo.modules` when it is evaluated.
  */
-export function loadRexRustLibrary(library: string | URL, options: LoadRustOptions = {}): RexRustLibrary {
+export function loadRexcRustLibrary(library: string | URL, options: LoadRustOptions = {}): RexcRustLibrary {
   let path = toPath(library);
   try {
     path = realpathSync(path);
   } catch {
-    throw Object.assign(new Error(`rex-node: no library at ${path}; build it with \`rex rust build --platform node\``), {
-      code: "ERR_REX_NO_LIBRARY",
+    throw Object.assign(new Error(`rexc-node: no library at ${path}; build it with \`rexc rust build --platform node\``), {
+      code: "ERR_REXC_NO_LIBRARY",
     });
   }
   const cached = libraries.get(path);
@@ -66,20 +66,20 @@ export function loadRexRustLibrary(library: string | URL, options: LoadRustOptio
   }
   const addon = { exports: {} as Record<string, unknown> };
   process.dlopen(addon, path);
-  const { __rexHost, ...exported } = addon.exports;
-  if (!__rexHost) {
-    throw Object.assign(new Error(`rex-node: ${path} is not a Rex Rust library (no __rexHost export)`), {
-      code: "ERR_REX_NOT_RUST",
+  const { __rexcHost, ...exported } = addon.exports;
+  if (!__rexcHost) {
+    throw Object.assign(new Error(`rexc-node: ${path} is not a Rexc Rust library (no __rexcHost export)`), {
+      code: "ERR_REXC_NOT_RUST",
     });
   }
-  const host = __rexHost as RustHost;
+  const host = __rexcHost as RustHost;
   const modules = Object.freeze(exported as Record<string, Record<string, unknown>>);
-  const loaded: RexRustLibrary = {
+  const loaded: RexcRustLibrary = {
     path,
     modules,
     module<T>(name: string): T {
       const found = modules[name];
-      if (!found) throw Object.assign(new Error(`rex-node: ${path} has no module ${name}`), { code: "ERR_REX_NO_MODULE" });
+      if (!found) throw Object.assign(new Error(`rexc-node: ${path} has no module ${name}`), { code: "ERR_REXC_NO_MODULE" });
       return found as T;
     },
     stats: () => host.stats(),
@@ -91,22 +91,22 @@ export function loadRexRustLibrary(library: string | URL, options: LoadRustOptio
 }
 
 /** Two libraries may not install modules of the same name. */
-function install(library: RexRustLibrary): void {
+function install(library: RexcRustLibrary): void {
   const global = globalThis as ExpoGlobal;
   const expo = (global.expo ??= {});
   const modules = (expo.modules ??= {});
   for (const [name, module] of Object.entries(library.modules)) {
     const existing = modules[name];
     if (existing !== undefined && existing !== module) {
-      throw Object.assign(new Error(`rex-node: another library already installed the module ${name}`), {
-        code: "ERR_REX_DUPLICATE",
+      throw Object.assign(new Error(`rexc-node: another library already installed the module ${name}`), {
+        code: "ERR_REXC_DUPLICATE",
       });
     }
     modules[name] = module;
   }
 }
 
-/** A module of any Rust library loaded so far, for `requireRexModule`. */
+/** A module of any Rust library loaded so far, for `requireRexcModule`. */
 export function loadedRustModule(name: string): Record<string, unknown> | undefined {
   for (const library of libraries.values()) {
     if (Object.hasOwn(library.modules, name)) return library.modules[name];

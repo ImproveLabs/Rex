@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>dev.rexfixture.app</string>
+  <string>dev.rexcfixture.app</string>
   <key>CFBundleName</key>
-  <string>RexFixtureApp</string>
+  <string>RexcFixtureApp</string>
   <key>CFBundleExecutable</key>
   <string>$(EXECUTABLE_NAME)</string>
   <key>CFBundlePackageType</key>

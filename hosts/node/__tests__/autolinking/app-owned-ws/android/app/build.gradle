@@ -4,12 +4,12 @@ plugins {
 }
 
 android {
-  namespace 'dev.rexfixture.app'
+  namespace 'dev.rexcfixture.app'
   compileSdk 36
   ndkVersion '28.2.13676358'
 
   defaultConfig {
-    applicationId 'dev.rexfixture.app'
+    applicationId 'dev.rexcfixture.app'
     minSdk 24
     targetSdk 36
     versionCode 1

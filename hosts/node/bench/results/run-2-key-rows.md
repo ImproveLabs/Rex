@@ -1,6 +1,6 @@
 Median of all batches (range), 3 process(es) per column.
 
-| Measurement | NodeSwift add-on (Bun) | Rex, generated Node half (Bun) | NodeSwift add-on (Node) | Rex, generated Node half (Node) |
+| Measurement | NodeSwift add-on (Bun) | Rexc, generated Node half (Bun) | NodeSwift add-on (Node) | Rexc, generated Node half (Node) |
 |---|---|---|---|---|
 | load library (first, in process) [ms] | 5.61 (4.05–6.49) | 6.11 (5.22–10.0) | 6.13 (3.70–13.5) | 2.40 (1.65–3.50) |
 | add(1, 2) [ns/call] | 4456 (3858–7263) | 123 (107–216) | 4325 (3839–12326) | 112 (91.0–282) |

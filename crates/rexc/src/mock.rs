@@ -7,7 +7,7 @@
 //! modules compiles and tests there as it is.
 //!
 //! A test installs a mock with `let _mock = <Module>::mock(...)`; each member it doesn't implement fails with
-//! `ERR_REX_NOT_MOCKED`, as does every member of a module with no mock installed. A test sends a module's event with
+//! `ERR_REXC_NOT_MOCKED`, as does every member of a module with no mock installed. A test sends a module's event with
 //! `<Module>::get().emit_<event>(...)`, which runs the Rust listeners as the module would.
 //!
 //! A module and its mock are per process, but a mock is installed only while the [`Mocked`] guard `mock()` returns
@@ -102,16 +102,16 @@ impl Mocked {
 }
 
 /// Installs `fake` as the provider of the service `T` (`dyn Trait`) while the returned guard lives, in place of any
-/// provider the link crate installed: what a unit test of a crate that calls `rex::service::<dyn Trait>()` uses, since
+/// provider the link crate installed: what a unit test of a crate that calls `rexc::service::<dyn Trait>()` uses, since
 /// no link crate is there. It takes the same process-wide lock as a module's `mock()`, so a test may mix both, and
 /// dropping the guard puts back the fake installed before, none in a fresh test. The fake is leaked, so a reference
-/// `rex::service` returned stays valid after the guard drops.
+/// `rexc::service` returned stays valid after the guard drops.
 ///
 /// ```ignore
-/// let _scene = rex::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
+/// let _scene = rexc::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
 /// ```
 ///
-/// It exists in a build for macOS, Linux or Windows and wherever `rex`'s `mock` feature is on: an Android, iOS or web
+/// It exists in a build for macOS, Linux or Windows and wherever `rexc`'s `mock` feature is on: an Android, iOS or web
 /// build without `mock` keeps a service call to the provider's plain load.
 #[cfg(any(
     feature = "mock",
@@ -129,7 +129,7 @@ pub fn service<T: ?Sized + crate::Service>(fake: impl crate::services::Fake<T>) 
 }
 
 /// The mock lock alone, with nothing installed: for a test that checks how a module behaves with no mock (every
-/// member `ERR_REX_NOT_MOCKED`) while other tests install theirs. Keep it as `let _exclusive = rex::mock::exclusive();`
+/// member `ERR_REXC_NOT_MOCKED`) while other tests install theirs. Keep it as `let _exclusive = rexc::mock::exclusive();`
 /// before the check; installing mocks on the same thread afterwards is allowed.
 pub fn exclusive() -> Mocked {
     let lock = MockLockHold::take();
@@ -183,9 +183,9 @@ impl<T> Default for Instance<T> {
     }
 }
 
-/// `ERR_REX_NOT_MOCKED`: a test called a member that its mock doesn't implement, or a module with no mock.
+/// `ERR_REXC_NOT_MOCKED`: a test called a member that its mock doesn't implement, or a module with no mock.
 pub fn not_mocked(module: &str, member: &str) -> Error {
-    Error::new("ERR_REX_NOT_MOCKED", format!("Rex module '{module}': '{member}' is not mocked"))
+    Error::new("ERR_REXC_NOT_MOCKED", format!("Rexc module '{module}': '{member}' is not mocked"))
 }
 
 /// The mock a module answers with: none until a test installs one.
@@ -206,7 +206,7 @@ impl<M: ?Sized + Send + Sync + 'static> Slot<M> {
         Box::new(move || *slot.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = previous)
     }
 
-    /// The installed mock, or `ERR_REX_NOT_MOCKED` naming the module and member.
+    /// The installed mock, or `ERR_REXC_NOT_MOCKED` naming the module and member.
     pub fn get(&self, module: &str, member: &str) -> Result<Arc<M>> {
         self.mock
             .read()
@@ -318,14 +318,14 @@ impl Activities {
 ///
 /// Report from the thread that holds a [`Mocked`] guard (a module's `mock()`, or [`exclusive`]): when the guard drops,
 /// the activities created and the listeners subscribed since are gone, so nothing of one test reaches the next.
-/// Fails with `ERR_REX_MOCK_ACTIVITY`, reporting nothing, on another thread, for a `Created` of an activity alive and
+/// Fails with `ERR_REXC_MOCK_ACTIVITY`, reporting nothing, on another thread, for a `Created` of an activity alive and
 /// for a `Destroyed` of one that isn't: Android sends neither.
 pub fn activity(change: ActivityChange) -> Result<()> {
-    let refused = |message: String| Err(Error::new("ERR_REX_MOCK_ACTIVITY", message));
+    let refused = |message: String| Err(Error::new("ERR_REXC_MOCK_ACTIVITY", message));
     let me = std::thread::current().id();
     if MOCK_LOCK.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).0 != Some(me) {
         return refused(format!(
-            "report {change:?} from the thread that holds a mock guard (a module's mock(), or rex::mock::exclusive())"
+            "report {change:?} from the thread that holds a mock guard (a module's mock(), or rexc::mock::exclusive())"
         ));
     }
     let state = activities();

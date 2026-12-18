@@ -1,0 +1,417 @@
+--- a/ios/ExpoModulesCore/Core/AppContext.swift
++++ b/ios/ExpoModulesCore/Core/AppContext.swift
+@@ -127,6 +127,10 @@
+       }
+       if _runtime != nil && _runtime != oldValue {
+         JavaScriptActor.assumeIsolated {
++          if oldValue != nil {
++            mainRuntimeRustModules?.close()
++            mainRuntimeRustModules = nil
++          }
+           // Try to install the core object automatically when the runtime changes.
+           try? prepareRuntime()
+         }
+@@ -134,6 +138,10 @@
+     }
+   }
+ 
++  /// Rust-implemented module registry attached to `_runtime` (closed during `destroy()` before
++  /// invalidation while JSI still works).
++  internal var mainRuntimeRustModules: _RexcRustModulesRuntime?
++
+   /**
+    JSI runtime of the running app.
+    */
+@@ -950,6 +958,8 @@
+    */
+   @JavaScriptActor
+   private func releaseRuntimeObjects() {
++    mainRuntimeRustModules?.close()
++    mainRuntimeRustModules = nil
+     sharedObjectRegistry.clear()
+     classRegistry.clear()
+ 
+@@ -1030,6 +1040,22 @@
+     /// main runtime; subordinate runtimes pin the app context and enable recovery without
+     /// destroying it.
+     internal let ownsLifecycle: Bool
++
++    private let rustModulesRuntimeStorage = Mutex<_RexcRustModulesRuntime?>(nil)
++
++    internal func setRustModulesRuntime(_ runtime: _RexcRustModulesRuntime?) {
++      rustModulesRuntimeStorage.withLock { $0 = runtime }
++    }
++
++    internal func closeRustModules() {
++      let runtime = rustModulesRuntimeStorage.withLock { stored in
++        defer {
++          stored = nil
++        }
++        return stored
++      }
++      runtime?.close()
++    }
+ 
+     internal init(appContext: AppContext, ownsLifecycle: Bool) {
+       self.appContext = appContext
+@@ -1037,9 +1063,13 @@
+       self.ownsLifecycle = ownsLifecycle
+       super.init()
+       setDeallocator { nativeState in
+-        guard let nativeState = nativeState as? NativeState, nativeState.ownsLifecycle else {
++        guard let nativeState = nativeState as? NativeState else {
+           return
+         }
++        nativeState.closeRustModules()
++        guard nativeState.ownsLifecycle else {
++          return
++        }
+         // Hermes runs this on its finalizer thread while the JS thread waits in the runtime's
+         // destructor, so nothing else uses the runtime and `destroy()` can release JS objects
+         // here. Don't send that work to another thread: it would run after Hermes frees its
+@@ -1099,6 +1129,10 @@
+ 
+   // MARK: - Statics
+ 
++  internal static func rustModulesProvider() -> _RexcRustModulesProviding.Type? {
++    return NSClassFromString("_RexcRustModulesBridge") as? _RexcRustModulesProviding.Type
++  }
++
+   private struct CachedModulesProvider {
+     let imageCount: UInt32
+     let providerType: ModulesProvider.Type
+--- a/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift
++++ b/ios/ExpoModulesCore/Core/Events/EventDispatcher.swift
+@@ -30,6 +30,10 @@
+ 
+   public var onEventSent: (([String: Any]) -> Void)?
+ 
++  /// Rexc: called when the listeners of the main runtime start or stop listening to an event. It returns whether the
++  /// listening hooks of the module run, so another host that listens too can count its own listeners.
++  public var _listening: (@Sendable (_ event: String, _ isListening: Bool) -> Bool)?
++
+   /// What the events of a module or a shared object go to. Core sets it when the module or the shared object gets its
+   /// JavaScript object and clears it when they part. Use it only under the lock of this dispatcher (`withLock`).
+   private var target: EventTarget? = nil
+@@ -363,6 +367,16 @@
+     }
+     // The old target can be deallocated here, so it is released after the lock is unlocked.
+     _ = consume oldTarget
++  }
++
++  /// Rexc: runs the listening hooks of the module, as the listeners of its main runtime do. Returns `false` when the
++  /// module has no module object.
++  public func _runListeningHooks(event: String, isListening: Bool) -> Bool {
++    guard let nativeState = moduleNativeState else {
++      return false
++    }
++    nativeState.runListeningHooks(event: event, isListening: isListening)
++    return true
+   }
+ 
+   /// The native state that the events of the module go to, or `nil` when the module has no module object.
+--- a/ios/ExpoModulesCore/Core/ModuleHolder.swift
++++ b/ios/ExpoModulesCore/Core/ModuleHolder.swift
+@@ -544,8 +544,16 @@
+     // of its module object, as it did before the module objects shared this native state.
+     guard isPrimaryRuntime(runtime) else {
+       try super.listeningDidChange(emitter, event: event, eventValue: eventValue, isListening: isListening, in: runtime)
++      return
++    }
++    if let listening = moduleEventDispatcher?._listening, !listening(event, isListening) {  // Rexc
+       return
+     }
++    runListeningHooks(event: event, isListening: isListening)
++  }
++
++  /// Calls the listening hooks of the module and the observing definitions.
++  internal func runListeningHooks(event: String, isListening: Bool) {
+     if isListening {
+       module?.didStartListening(event: event)
+     } else {
+--- a/ios/ExpoModulesCore/Core/ModuleRegistry.swift
++++ b/ios/ExpoModulesCore/Core/ModuleRegistry.swift
+@@ -1,3 +1,9 @@
++/// Rexc: a module type with one instance for every app context. The registry registers that instance instead of
++/// creating one.
++public protocol _SharedInstanceModule: AnyModule {
++  static func _sharedInstance(attachingTo appContext: AppContext) -> AnyModule
++}
++
+ public final class ModuleRegistry: Sequence {
+   public typealias Element = ModuleHolder
+ 
+@@ -67,6 +73,11 @@
+       log.error("Unable to register a module '\(moduleType)', the app context is unavailable")
+       return
+     }
++    if let shared = moduleType as? any _SharedInstanceModule.Type {  // Rexc
++      register(
++        module: shared._sharedInstance(attachingTo: appContext), name: name, preventModuleOverriding: preventModuleOverriding)
++      return
++    }
+     register(
+       module: moduleType.init(appContext: appContext), name: name, preventModuleOverriding: preventModuleOverriding)
+   }
+--- a/ios/ExpoModulesCore/Core/Modules/Module.swift
++++ b/ios/ExpoModulesCore/Core/Modules/Module.swift
+@@ -25,6 +25,15 @@
+     self.appContext = appContext
+   }
+ 
++  /// Rexc: creates a module before any app context exists. `_attach(appContext:)` gives it each app context that
++  /// registers it (see `_SharedInstanceModule`).
++  public init(_detached: Void) {}
++
++  /// Rexc: the app context that registers the module now.
++  public func _attach(appContext: AppContext) {
++    self.appContext = appContext
++  }
++
+   /**
+    Sends an event with given name and body to JavaScript.
+    */
+--- a/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift
++++ b/ios/ExpoModulesCore/JS/ExpoRuntimeInstaller.swift
+@@ -1,6 +1,6 @@
+ // Copyright 2025-present 650 Industries. All rights reserved.
+ 
+-import ExpoModulesJSI
++@_spi(Internal) import ExpoModulesJSI
+ 
+ /// Property name of the core object in the global scope of the Expo JS runtime, i.e. `global.expo`.
+ internal let globalCoreObjectPropertyName = "expo"
+@@ -79,23 +79,98 @@
+       // Host object already installed
+       return
+     }
+-    // The getter is chosen here, so accessing a module doesn't check which runtime it is in.
+-    let getModule: @JavaScriptActor (_ moduleName: String) throws -> JavaScriptValue
+-    if isMainRuntime {
+-      getModule = { [weak appContext] moduleName in
+-        return appContext?.getNativeModuleObject(moduleName) ?? .undefined()
++    // The getters reach the runtime through its handle instead of capturing it. The runtime owns the host object,
++    // so a capture would keep a runtime that owns its engine alive, and the wrapper can be freed before the engine
++    // runtime (for example, when attaching the runtime fails).
++    let runtimeHandle = runtime.handle
++    let provider = AppContext.rustModulesProvider()
++    let rustModulesRuntime: _RexcRustModulesRuntime?
++    let rustModulesError: String?
++    if let provider {
++      let scheduleFn: @convention(c) (
++        UnsafeMutableRawPointer,
++        @convention(c) (UnsafeMutableRawPointer?) -> Void,
++        UnsafeMutableRawPointer?,
++        @convention(c) (UnsafeMutableRawPointer?) -> Void
++      ) -> Void = { schedulerPointer, runFn, taskContext, destroyFn in
++        let scheduler = Unmanaged<JavaScriptRuntime.Scheduler>.fromOpaque(schedulerPointer).takeUnretainedValue()
++        let box = _RexcScheduledTask(context: taskContext, run: runFn, destroy: destroyFn)
++        guard scheduler.mayBeAlive else {
++          return
++        }
++        scheduler.schedule { _ in
++          box.invoke()
++        }
+       }
++      let reportErrorFn: @convention(c) (UnsafeMutableRawPointer, UnsafeRawPointer) -> Void = {
++        runtimePointer, jsErrorPointer in
++        reportJSError(runtimePointer: runtimePointer, jsErrorPointer: jsErrorPointer)
++      }
++      let schedulePointer: UnsafeRawPointer? = runtime.supportsAsyncScheduling
++        ? unsafeBitCast(scheduleFn, to: UnsafeRawPointer.self)
++        : nil
++      var createError: NSString?
++      rustModulesRuntime = runtime.withUnsafePointee { runtimePointer in
++        provider.createRuntime(
++          forPointer: runtimePointer,
++          scheduler: runtime.scheduler,
++          scheduleFn: schedulePointer,
++          reportErrorFn: unsafeBitCast(reportErrorFn, to: UnsafeRawPointer.self),
++          errorMessage: &createError
++        )
++      }
++      rustModulesError = createError as String?
++      coreObject.getNativeState(as: AppContext.NativeState.self)?.setRustModulesRuntime(rustModulesRuntime)
++      if isMainRuntime {
++        appContext.mainRuntimeRustModules = rustModulesRuntime
++      }
+     } else {
+-      // The getter reaches the runtime through its handle instead of capturing it. The runtime owns the host object,
+-      // so a capture would keep a runtime that owns its engine alive, and the wrapper can be freed before the engine
+-      // runtime (for example, when attaching the runtime fails).
+-      let runtimeHandle = runtime.handle
+-      getModule = { [weak appContext] moduleName in
++      rustModulesRuntime = nil
++      rustModulesError = nil
++    }
++    let getModule: @JavaScriptActor (_ moduleName: String) throws -> JavaScriptValue = {
++      [weak appContext, rustModulesRuntime, rustModulesError] moduleName in
++      guard let appContext else {
++        return .undefined()
++      }
++      let hasSwiftModule = appContext.hasModule(moduleName)
++      let hasRustModule = provider?.hasModule(named: moduleName) ?? false
++      if hasSwiftModule && hasRustModule {
++        throw DuplicateRustModuleException(moduleName)
++      }
++      if hasSwiftModule {
++        if isMainRuntime {
++          return appContext.getNativeModuleObject(moduleName) ?? .undefined()
++        }
+         guard let runtime = runtimeHandle.runtime else {
+           return .undefined()
+         }
+-        return appContext?.getNativeModuleObject(moduleName, inAttachedRuntime: runtime) ?? .undefined()
++        return appContext.getNativeModuleObject(moduleName, inAttachedRuntime: runtime) ?? .undefined()
+       }
++      if hasRustModule {
++        guard let rustModulesRuntime else {
++          throw RustModuleMaterializationException((moduleName, rustModulesError ?? "Rust modules runtime is not attached"))
++        }
++        guard let runtime = runtimeHandle.runtime else {
++          return .undefined()
++        }
++        var object = runtime.createObject()
++        var errorMessage: NSString?
++        let found = object.withUnsafeMutablePointee { objectPointer in
++          rustModulesRuntime.materializeModule(
++            named: moduleName,
++            intoObjectPointer: objectPointer,
++            errorMessage: &errorMessage
++          )
++        }
++        if let errorMessage {
++          throw RustModuleMaterializationException((moduleName, errorMessage as String))
++        }
++        if found {
++          return object.asValue()
++        }
++      }
++      return .undefined()
+     }
+     let modulesHostObject = runtime.createHostObject(
+       get: getModule,
+@@ -103,7 +178,14 @@
+         throw ReadOnlyExpoModulesPropertyException(propertyName)
+       },
+       getPropertyNames: { [weak appContext] in
+-        return appContext?.getModuleNames() ?? []
++        var names = appContext?.getModuleNames() ?? []
++        if let rustNames = provider?.getModuleNames() {
++          var seen = Set(names)
++          for name in rustNames where seen.insert(name).inserted {
++            names.append(name)
++          }
++        }
++        return names
+       }
+     )
+ 
+@@ -242,3 +324,78 @@
+       + "Define or override behavior inside the native module instead."
+   }
+ }
++
++@objc(_RexcRustModulesProviding)
++public protocol _RexcRustModulesProviding: NSObjectProtocol {
++  @objc(createRuntimeForPointer:scheduler:scheduleFn:reportErrorFn:errorMessage:)
++  static func createRuntime(
++    forPointer runtimePointer: UnsafeMutableRawPointer,
++    scheduler: AnyObject?,
++    scheduleFn: UnsafeRawPointer?,
++    reportErrorFn: UnsafeRawPointer?,
++    errorMessage: AutoreleasingUnsafeMutablePointer<NSString?>
++  ) -> _RexcRustModulesRuntime?
++
++  @objc(hasModuleNamed:)
++  static func hasModule(named name: String) -> Bool
++
++  @objc(getModuleNames)
++  static func getModuleNames() -> [String]
++}
++
++@objc(_RexcRustModulesRuntime)
++public protocol _RexcRustModulesRuntime: NSObjectProtocol, Sendable {
++  @objc(materializeModuleNamed:intoObjectPointer:errorMessage:)
++  func materializeModule(
++    named name: String,
++    intoObjectPointer objectPointer: UnsafeMutableRawPointer,
++    errorMessage: AutoreleasingUnsafeMutablePointer<NSString?>
++  ) -> Bool
++
++  @objc func close()
++}
++
++private final class _RexcScheduledTask: @unchecked Sendable {
++  typealias TaskFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
++
++  private var context: UnsafeMutableRawPointer?
++  private let runFn: TaskFn
++  private let destroyFn: TaskFn
++
++  init(context: UnsafeMutableRawPointer?, run: TaskFn, destroy: TaskFn) {
++    self.context = context
++    self.runFn = run
++    self.destroyFn = destroy
++  }
++
++  func invoke() {
++    guard let ctx = context else {
++      return
++    }
++    context = nil
++    runFn(ctx)
++  }
++
++  deinit {
++    if let ctx = context {
++      context = nil
++      destroyFn(ctx)
++    }
++  }
++}
++
++internal final class DuplicateRustModuleException: GenericException<String>, @unchecked Sendable {
++  override var reason: String {
++    "A Rust module and a Swift module cannot share the same name '\(param)'"
++  }
++
++  override var message: String { reason }
++}
++
++internal final class RustModuleMaterializationException: GenericException<(String, String)>, @unchecked Sendable {
++  override var reason: String {
++    "Failed to materialize Rust module '\(param.0)': \(param.1)"
++  }
++
++  override var message: String { reason }
++}
+--- a/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm
++++ b/ios/ExpoModulesCoreObjC/JS/EXJSUtils.mm
+@@ -26,6 +26,13 @@
+   }
+ }
+ 
++void EXJSUtilsReportJSError(void *runtimePointer, const void *jsErrorPointer)
++{
++  auto &runtime = *static_cast<jsi::Runtime *>(runtimePointer);
++  auto &error = *static_cast<const jsi::JSError *>(jsErrorPointer);
++  handleEventListenerError(runtime, const_cast<jsi::JSError &>(error));
++}
++
+ void *EXJSUtilsCreateEventListener(void *runtimePointer, const void *functionPointer)
+ {
+   auto &runtime = *static_cast<jsi::Runtime *>(runtimePointer);
+--- a/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h
++++ b/ios/ExpoModulesCoreObjC/include/ExpoModulesCore/EXJSUtils.h
+@@ -101,4 +101,10 @@
+ void EXJSUtilsDestroyValue(void *_Nonnull valuePointer)
+   NS_SWIFT_NAME(destroyJSValue(_:));
+ 
++/**
++ Reports a `facebook::jsi::JSError` to the React Native error handler without throwing.
++ */
++void EXJSUtilsReportJSError(void *_Nonnull runtimePointer, const void *_Nonnull jsErrorPointer)
++  NS_SWIFT_NAME(reportJSError(runtimePointer:jsErrorPointer:));
++
+ EX_EXTERN_C_END

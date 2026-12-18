@@ -1,0 +1,57 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.rexcspike'
+version = '0.0.1'
+
+expoModule {
+  v2 true
+}
+
+android {
+  namespace "dev.rexcspike.module"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.1"
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  // The Spec, records and closure types rexc-codegen generates from ../crates/rexc-spike/src/rexc.rs
+  // (rexc-codegen generate --manifest-path ../crates/rexc-spike/Cargo.toml).
+  sourceSets.main.java.srcDirs += '../crates/rexc-spike/generated/android/kotlin'
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+}
+
+// The module's Rust crate, which declares the module (`#[rexc::module]`, ../crates/rexc-spike/src/rexc.rs), built per variant
+// and packed into the module's jniLibs (arm64-v8a).
+def ndkClang = { ->
+  def sdk = System.getenv('ANDROID_HOME') ?: "${System.getProperty('user.home')}/Library/Android/sdk"
+  def ndk = android.ndkVersion ?: '28.2.13676358'
+  "${sdk}/ndk/${ndk}/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang"
+}
+def rustDir = file('../crates/rexc-spike')
+['debug', 'release'].each { variant ->
+  def V = variant.capitalize()
+  def jniOut = layout.buildDirectory.dir("rexc-rust/${variant}/jniLibs").get().asFile
+  def target = layout.buildDirectory.dir('rexc-rust/target').get().asFile
+  def cargo = tasks.register("cargoBuild${V}", Exec) {
+    workingDir rustDir
+    inputs.dir(new File(rustDir, 'src'))
+    outputs.dir(jniOut)
+    environment 'CARGO_TARGET_DIR', target.path
+    environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', ndkClang()
+    commandLine 'cargo', 'build', '--release', '--offline', '--target', 'aarch64-linux-android'
+    doLast {
+      copy {
+        from new File(target, 'aarch64-linux-android/release/librexc_spike.so')
+        into new File(jniOut, 'arm64-v8a')
+      }
+    }
+  }
+  android.sourceSets[variant].jniLibs.srcDirs += jniOut
+  tasks.matching { it.name == "merge${V}JniLibFolders" }.configureEach { dependsOn cargo }
+}

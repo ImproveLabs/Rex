@@ -10,14 +10,14 @@ pub(crate) fn error_from_js(value: JsValue) -> crate::Error {
             .ok()
             .and_then(|v| v.as_string())
             .filter(|c| !c.is_empty())
-            .unwrap_or_else(|| "ERR_REX_WEB".to_string());
+            .unwrap_or_else(|| "ERR_REXC_WEB".to_string());
         let message = js_sys::Reflect::get(object, &JsValue::from_str("message"))
             .ok()
             .and_then(|v| v.as_string())
             .unwrap_or_else(|| format!("{value:?}"));
         return crate::Error::new(code, message);
     }
-    crate::Error::new("ERR_REX_WEB", format!("{value:?}"))
+    crate::Error::new("ERR_REXC_WEB", format!("{value:?}"))
 }
 
 #[cfg(target_arch = "wasm32")]

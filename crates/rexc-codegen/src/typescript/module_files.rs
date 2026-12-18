@@ -1,4 +1,4 @@
-//! The TypeScript a crate's declarations give JavaScript (REX.md 6.5): `<Module>.gen.ts` for each module JavaScript can
+//! The TypeScript a crate's declarations give JavaScript (REXC.md 6.5): `<Module>.gen.ts` for each module JavaScript can
 //! call, with the module's type, its event map and its registry name, and `types.gen.ts` with the records, enums and unions.
 //! `rs` modules, members and events are left out, and so is a type JavaScript cannot carry (one that reaches a
 //! union JavaScript cannot tell the cases of apart).
@@ -9,8 +9,8 @@ use crate::project::RustExports;
 use crate::rust_types::lower_camel_ident;
 use crate::spec::Crate;
 use crate::RustTypes;
-use rex_decl::names::lower_camel;
-use rex_decl::{Member, MemberKind, ModuleDecl, Only, RustType, Shape, TypeRef};
+use rexc_decl::names::lower_camel;
+use rexc_decl::{Member, MemberKind, ModuleDecl, Only, RustType, Shape, TypeRef};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
@@ -26,7 +26,7 @@ pub fn files(
         .declarations
         .modules
         .iter()
-        .filter(|m| m.audience != rex_decl::Audience::Rs)
+        .filter(|m| m.audience != rexc_decl::Audience::Rs)
         .collect();
     for module in &modules {
         out.insert(krate.ts_file(&module.name), module_file(krate, &krate.header(module), module));
@@ -41,7 +41,7 @@ pub fn files(
         let path = krate.ts_file(&module.name);
         if out.contains_key(&path) {
             return Err(crate::coded(
-                rex_decl::codes::OUTPUT_COLLISION,
+                rexc_decl::codes::OUTPUT_COLLISION,
                 &path,
                 format!("the Rust module `{}` would overwrite a TypeScript output", module.name),
                 "rename the Rust module's type",
@@ -231,7 +231,7 @@ pub(crate) fn doc(indent: &str, doc: Option<&str>, notes: &[String]) -> String {
 
 /// A parameter's name, with `_` after a word JavaScript reserves.
 pub(crate) fn parameter_name(name: &str) -> String {
-    if rex_decl::names::is_javascript_reserved(name) {
+    if rexc_decl::names::is_javascript_reserved(name) {
         format!("{name}_")
     } else {
         name.to_string()
@@ -313,7 +313,7 @@ pub(crate) fn i64_shape(shape: &Shape) -> bool {
 #[cfg(test)]
 mod scalar_tests {
     use super::{scalar, shape, ts_type};
-    use rex_decl::{Shape, TypeRef};
+    use rexc_decl::{Shape, TypeRef};
     use std::collections::BTreeSet;
 
     #[test]

@@ -1,18 +1,18 @@
-//! The names of the Kotlin and Swift files Rex writes, from `kotlin-file` and `swift-file` in
-//! `[package.metadata.rex]` or `[workspace.metadata.rex]`: a template with one `{name}` that ends in `.kt` (Kotlin)
+//! The names of the Kotlin and Swift files Rexc writes, from `kotlin-file` and `swift-file` in
+//! `[package.metadata.rexc]` or `[workspace.metadata.rexc]`: a template with one `{name}` that ends in `.kt` (Kotlin)
 //! or `.swift` (Swift), `{name}.kt` and `{name}.swift` unless set (`-{name}.kt` writes `-CounterSpec.kt`). `{name}` is
 //! the file's base name: `CounterSpec`, `Types`, `Callbacks`, `<Crate>Modules`, `<Crate>Types`, an error type's name.
 //! Class and type names inside the files do not change.
 
 use crate::coded;
-use rex_decl::codes::PACKAGE;
+use rexc_decl::codes::PACKAGE;
 
 /// The Kotlin template when none is set.
 pub const KOTLIN_DEFAULT: &str = "{name}.kt";
 /// The Swift template when none is set.
 pub const SWIFT_DEFAULT: &str = "{name}.swift";
 
-/// A language Rex writes native files in.
+/// A language Rexc writes native files in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Native {
     Kotlin,

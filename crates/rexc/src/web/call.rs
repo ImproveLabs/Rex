@@ -15,8 +15,8 @@ use wasm_bindgen_futures::{spawn_local, JsFuture};
 
 /// A buffer whose clones share one 8-aligned allocation, as on Quest and Apple: Rust code lends it to several owners
 /// and views it through [`Region`] (`RegionExt::bytes`, `view`). JavaScript still gets a copy where one crosses
-/// (see REX.md): the browser has no other side that writes into this memory.
-pub struct RexBuffer {
+/// (see REXC.md): the browser has no other side that writes into this memory.
+pub struct RexcBuffer {
     block: Arc<Block>,
 }
 
@@ -26,21 +26,21 @@ struct Block {
     layout: Mutex<Option<String>>,
 }
 
-// SAFETY: the region contract (rex_buffer) governs access to the shared words; wasm32-unknown-unknown has one thread.
+// SAFETY: the region contract (rexc_buffer) governs access to the shared words; wasm32-unknown-unknown has one thread.
 unsafe impl Send for Block {}
 unsafe impl Sync for Block {}
 
-impl RexBuffer {
+impl RexcBuffer {
     pub fn allocate(len: usize) -> Result<Self> {
-        if len > rex_buffer::MAX_SIZE {
-            return Err(Error::new("ERR_REX_OUT_OF_MEMORY", format!("no memory for a RexBuffer of {len} bytes")));
+        if len > rexc_buffer::MAX_SIZE {
+            return Err(Error::new("ERR_REXC_OUT_OF_MEMORY", format!("no memory for a RexcBuffer of {len} bytes")));
         }
         let words = (0..len.div_ceil(8)).map(|_| UnsafeCell::new(0u64)).collect();
-        Ok(RexBuffer { block: Arc::new(Block { words, len, layout: Mutex::new(None) }) })
+        Ok(RexcBuffer { block: Arc::new(Block { words, len, layout: Mutex::new(None) }) })
     }
 
     pub fn from_bytes(bytes: Vec<u8>) -> Self {
-        let mut buffer = RexBuffer::allocate(bytes.len()).expect("a Vec fits a RexBuffer");
+        let mut buffer = RexcBuffer::allocate(bytes.len()).expect("a Vec fits a RexcBuffer");
         buffer.as_mut_slice().copy_from_slice(&bytes);
         buffer
     }
@@ -51,23 +51,23 @@ impl RexBuffer {
 
     pub fn as_slice(&self) -> &[u8] {
         // SAFETY: `len` bytes of the block's words, alive while `self` lives.
-        unsafe { std::slice::from_raw_parts(rex_buffer::Region::as_ptr(self), self.block.len) }
+        unsafe { std::slice::from_raw_parts(rexc_buffer::Region::as_ptr(self), self.block.len) }
     }
 
     pub fn as_mut_slice(&mut self) -> &mut [u8] {
         // SAFETY: as `as_slice`; the region contract makes the caller's writes exclusive.
-        unsafe { std::slice::from_raw_parts_mut(rex_buffer::Region::as_ptr(self), self.block.len) }
+        unsafe { std::slice::from_raw_parts_mut(rexc_buffer::Region::as_ptr(self), self.block.len) }
     }
 }
 
-impl Clone for RexBuffer {
+impl Clone for RexcBuffer {
     fn clone(&self) -> Self {
-        RexBuffer { block: Arc::clone(&self.block) }
+        RexcBuffer { block: Arc::clone(&self.block) }
     }
 }
 
 // SAFETY: the words never move or free while any clone lives, and are 8-aligned.
-unsafe impl rex_buffer::Region for RexBuffer {
+unsafe impl rexc_buffer::Region for RexcBuffer {
     fn as_ptr(&self) -> *mut u8 {
         self.block.words.as_ptr() as *mut u8
     }
@@ -76,15 +76,15 @@ unsafe impl rex_buffer::Region for RexBuffer {
         self.block.len
     }
 
-    fn record_layout(&self, canonical: &str) -> rex_buffer::Recorded {
+    fn record_layout(&self, canonical: &str) -> rexc_buffer::Recorded {
         let mut recorded = self.block.layout.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         match recorded.as_deref() {
             None => {
                 *recorded = Some(canonical.to_owned());
-                rex_buffer::Recorded::Same
+                rexc_buffer::Recorded::Same
             }
-            Some(held) if held == canonical => rex_buffer::Recorded::Same,
-            Some(held) => rex_buffer::Recorded::Other(held.to_owned()),
+            Some(held) if held == canonical => rexc_buffer::Recorded::Same,
+            Some(held) => rexc_buffer::Recorded::Other(held.to_owned()),
         }
     }
 
@@ -93,16 +93,16 @@ unsafe impl rex_buffer::Region for RexBuffer {
     }
 }
 
-impl Encode for RexBuffer {
+impl Encode for RexcBuffer {
     fn encode(&self, writer: &mut Writer) {
         self.as_slice().to_vec().encode(writer);
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-impl super::JsArg for RexBuffer {
+impl super::JsArg for RexcBuffer {
     fn from_js(value: &wasm_bindgen::JsValue) -> Result<Self> {
-        Ok(RexBuffer::from_bytes(super::js_wire::read_bytes(value)?))
+        Ok(RexcBuffer::from_bytes(super::js_wire::read_bytes(value)?))
     }
 
     fn to_js_value(&self) -> wasm_bindgen::JsValue {
@@ -110,14 +110,14 @@ impl super::JsArg for RexBuffer {
     }
 }
 
-impl Decode for RexBuffer {
+impl Decode for RexcBuffer {
     fn decode(reader: &mut Reader<'_>) -> Result<Self> {
-        Ok(RexBuffer::from_bytes(Vec::<u8>::decode(reader)?))
+        Ok(RexcBuffer::from_bytes(Vec::<u8>::decode(reader)?))
     }
 }
 
 /// A platform object a module handed over, or Rust hands to one: on the web a JavaScript object (a canvas, an
-/// OffscreenCanvas, a VideoFrame, a MediaStreamTrack), passed through unchanged. Not shared memory (see `RexBuffer`).
+/// OffscreenCanvas, a VideoFrame, a MediaStreamTrack), passed through unchanged. Not shared memory (see `RexcBuffer`).
 #[derive(Clone)]
 pub struct SharedRef {
     #[cfg(target_arch = "wasm32")]
@@ -316,7 +316,7 @@ impl<A: crate::closure::EncodeArgsJs + crate::closure::DecodeArgsJs, R: super::J
             return <R as super::JsArg>::from_js(&value);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        Err(Error::new("ERR_REX_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
+        Err(Error::new("ERR_REXC_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
     }
 
     pub fn hold(&self) -> HeldClosure<A, R> {
@@ -404,7 +404,7 @@ impl<A: crate::closure::EncodeArgsJs + 'static, R: super::JsArg + Send + 'static
                 return <R as super::JsArg>::from_js(&value);
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Err(Error::new("ERR_REX_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
+            Err(Error::new("ERR_REXC_UNSUPPORTED_PLATFORM", "web closures need wasm32"))
         })
     }
 }
@@ -420,5 +420,5 @@ pub async fn invoke_async(module: &str, member: &str, args: wasm_bindgen::JsValu
     use wasm_bindgen_futures::JsFuture;
     JsFuture::from(web_invoke_async_inner(module, member, args))
         .await
-        .map_err(|error| Error::new("ERR_REX_WEB_ASYNC", format!("{error:?}")))
+        .map_err(|error| Error::new("ERR_REXC_WEB_ASYNC", format!("{error:?}")))
 }

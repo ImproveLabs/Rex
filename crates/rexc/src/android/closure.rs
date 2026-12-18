@@ -1,13 +1,13 @@
-//! Rust closures for function-typed parameters: `@Rex fun onKey(handler: (KeyEvent) -> Boolean)`
+//! Rust closures for function-typed parameters: `@Rexc fun onKey(handler: (KeyEvent) -> Boolean)`
 //! takes a [`Closure`], and Kotlin receives the same plain `(KeyEvent) -> Boolean` it receives for a
 //! JavaScript function.
 //!
 //! When Kotlin invokes the lambda, the closure runs inline on that thread: Kotlin writes the
-//! arguments to the thread's binary buffer with the parameter's converters, librex-core calls
+//! arguments to the thread's binary buffer with the parameter's converters, librexc-core calls
 //! [`call`] with them, and the result goes back on the same buffer. No thread hop, no latch.
 //!
 //! Lifetime: Rust holds the [`Closure`]; every Kotlin lambda made from it holds the closure too.
-//! Dropping the `Closure` revokes it: a lambda Kotlin kept then throws `ERR_REX_CLOSURE_DROPPED`
+//! Dropping the `Closure` revokes it: a lambda Kotlin kept then throws `ERR_REXC_CLOSURE_DROPPED`
 //! (a call already running finishes first). [`Closure::detach`] hands it to Kotlin instead: it lives
 //! until Kotlin drops the last lambda, collected by the garbage collector. Either way the boxed Rust
 //! closure is dropped exactly once, when nothing can call it any more.
@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context as TaskContext, Poll, Wake, Waker};
 
-use super::sys::{rex_api, rex_closure, rex_error, REX_PENDING};
+use super::sys::{rexc_api, rexc_closure, rexc_error, REXC_PENDING};
 use super::Host;
 use crate::closure::{AsyncCallable, BoxFuture, Callable};
 use crate::codec::{Encode, Reader, Writer};
@@ -28,7 +28,7 @@ use crate::{Args, Error, ErrorKind, Result};
 
 /// A Rust closure for a parameter of Kotlin type `(A...) -> R`. See the module docs for its lifetime.
 pub struct Closure<A, R> {
-    /// The closure librex-core holds for Kotlin; `None` for one that only Rust calls (a mock build's).
+    /// The closure librexc-core holds for Kotlin; `None` for one that only Rust calls (a mock build's).
     native: Option<Native>,
     body: Arc<Body<SyncBody<A, R>>>,
     _types: PhantomData<fn(A) -> R>,
@@ -36,22 +36,22 @@ pub struct Closure<A, R> {
 
 #[derive(Clone, Copy)]
 struct Native {
-    api: &'static rex_api,
-    raw: *mut rex_closure,
+    api: &'static rexc_api,
+    raw: *mut rexc_closure,
 }
 
 unsafe impl<A, R> Send for Closure<A, R> {}
 unsafe impl<A, R> Sync for Closure<A, R> {}
 
 struct Context<F> {
-    api: &'static rex_api,
+    api: &'static rexc_api,
     function: F,
 }
 
 /// A fallible closure body: what both constructors make.
 type SyncBody<A, R> = Box<dyn Fn(A) -> Result<R> + Send + Sync>;
 
-/// A closure body, shared by its Rust owner and librex-core, and whether the owner revoked it.
+/// A closure body, shared by its Rust owner and librexc-core, and whether the owner revoked it.
 struct Body<F> {
     function: F,
     revoked: AtomicBool,
@@ -78,16 +78,16 @@ impl<F> Body<F> {
 
 /// A primitive call of a closure whose types are not all JVM primitives: Kotlin never makes one, as the manifests agree.
 fn not_primitive() -> Error {
-    Error::new("ERR_REX_CLOSURE", "the closure's arguments or result are not all JVM primitives")
+    Error::new("ERR_REXC_CLOSURE", "the closure's arguments or result are not all JVM primitives")
 }
 
 fn dropped() -> Error {
-    Error::with_kind(ErrorKind::ClosureDropped, "ERR_REX_CLOSURE_DROPPED", "the Rust closure was dropped by its owner")
+    Error::with_kind(ErrorKind::ClosureDropped, "ERR_REXC_CLOSURE_DROPPED", "the Rust closure was dropped by its owner")
 }
 
 impl<A: Args, R: Encode + 'static> Closure<A, R> {
     /// A closure from a Rust function of the closure's arguments that can't fail, on the process's host
-    /// (`rex::android::init`). Panics when there is no host yet: use [`Closure::new_in`] with one. With `rex`'s
+    /// (`rexc::android::init`). Panics when there is no host yet: use [`Closure::new_in`] with one. With `rexc`'s
     /// `mock` feature it needs no host: only Rust calls it ([`Closure::call`]).
     pub fn new<F: Callable<A, R>>(function: F) -> Self {
         Self::from_body(Box::new(move |args| Ok(function.call_with(args))))
@@ -118,7 +118,7 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
     }
 
     /// Calls the closure from Rust, as Kotlin would (a mock module calls the closures it is given so): its result,
-    /// or `ERR_REX_CLOSURE_DROPPED` once it was revoked.
+    /// or `ERR_REXC_CLOSURE_DROPPED` once it was revoked.
     pub fn call(&self, arguments: A) -> Result<R> {
         (self.body.live()?)(arguments)
     }
@@ -134,7 +134,7 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
             ctx: *mut c_void,
             data: *const u8,
             len: usize,
-            error: *mut *mut rex_error,
+            error: *mut *mut rexc_error,
         ) -> i64 {
             let context = &*(ctx as *const Context<Arc<Body<SyncBody<A, R>>>>);
             let api = context.api;
@@ -156,10 +156,10 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
                     if !writer.overflowed() {
                         return writer.position() as i64;
                     }
-                    Error::new("ERR_REX_RESULT_TOO_LARGE", "the closure's result does not fit the binary buffer")
+                    Error::new("ERR_REXC_RESULT_TOO_LARGE", "the closure's result does not fit the binary buffer")
                 }
                 Ok(Err(decode)) => decode,
-                Err(panic) => Error::new("ERR_REX_PANIC", crate::panic_message(&*panic)),
+                Err(panic) => Error::new("ERR_REXC_PANIC", crate::panic_message(&*panic)),
             };
             let code = CString::new(failure.code.replace('\0', "?")).unwrap();
             let message = CString::new(failure.message.replace('\0', "?")).unwrap();
@@ -167,12 +167,12 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
             -1
         }
         /// The primitive path: a Kotlin lambda of a `fun interface` whose types are all JVM primitives calls this, with
-        /// its arguments in slots and nothing on the buffer (rex_android.h, rex_closure_slots_fn).
+        /// its arguments in slots and nothing on the buffer (rexc_android.h, rexc_closure_slots_fn).
         unsafe extern "C" fn call_slots<A: Args, R: Encode>(
             ctx: *mut c_void,
             slots: *const i64,
             out: *mut i64,
-            error: *mut *mut rex_error,
+            error: *mut *mut rexc_error,
         ) -> i32 {
             let context = &*(ctx as *const Context<Arc<Body<SyncBody<A, R>>>>);
             let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<i64> {
@@ -186,7 +186,7 @@ impl<A: Args, R: Encode + 'static> Closure<A, R> {
                     return 0;
                 }
                 Ok(Err(failure)) => failure,
-                Err(panic) => Error::new("ERR_REX_PANIC", crate::panic_message(&*panic)),
+                Err(panic) => Error::new("ERR_REXC_PANIC", crate::panic_message(&*panic)),
             };
             let code = CString::new(failure.code.replace('\0', "?")).unwrap();
             let message = CString::new(failure.message.replace('\0', "?")).unwrap();
@@ -215,13 +215,13 @@ impl<A, R> Closure<A, R> {
             unsafe { (native.api.closure_release)(native.raw, 0) };
         }
         // Not revoked: Kotlin's lambdas (or a mock's held references) keep calling the body, which
-        // librex-core's context and the holders own now.
+        // librexc-core's context and the holders own now.
         let this = std::mem::ManuallyDrop::new(self);
         drop(unsafe { std::ptr::read(&this.body) });
     }
 
     /// Revokes the closure now, as dropping it does: a later call from Kotlin or Rust fails with
-    /// `ERR_REX_CLOSURE_DROPPED`.
+    /// `ERR_REXC_CLOSURE_DROPPED`.
     pub fn revoke(&self) {
         self.body.revoke();
     }
@@ -238,7 +238,7 @@ impl<A, R> Closure<A, R> {
 /// returned.
 ///
 /// It sees what Kotlin sees. While the owner keeps the `Closure`, [`HeldClosure::call`] runs it. Once the
-/// owner drops or revokes it, a call fails with `ERR_REX_CLOSURE_DROPPED`. After [`Closure::detach`] it
+/// owner drops or revokes it, a call fails with `ERR_REXC_CLOSURE_DROPPED`. After [`Closure::detach`] it
 /// stays callable until the last holder lets go: dropping every `HeldClosure` (and every lambda Kotlin
 /// holds) drops the Rust function, as the collector freeing the last lambda does. Each clone is one more
 /// holder.
@@ -248,7 +248,7 @@ pub struct HeldClosure<A, R> {
 
 impl<A, R> HeldClosure<A, R> {
     /// Calls the closure with its arguments as a tuple, on this thread: its result, or
-    /// `ERR_REX_CLOSURE_DROPPED` once its owner dropped or revoked it.
+    /// `ERR_REXC_CLOSURE_DROPPED` once its owner dropped or revoked it.
     pub fn call(&self, arguments: A) -> Result<R> {
         (self.body.live()?)(arguments)
     }
@@ -293,10 +293,10 @@ impl<A, R> ClosureArg for AsyncClosure<A, R> {
 }
 
 fn panic_error(panic: Box<dyn std::any::Any + Send>) -> Error {
-    Error::new("ERR_REX_PANIC", crate::panic_message(&*panic))
+    Error::new("ERR_REXC_PANIC", crate::panic_message(&*panic))
 }
 
-unsafe fn report(api: &rex_api, error: *mut *mut rex_error, failure: Error) -> i64 {
+unsafe fn report(api: &rexc_api, error: *mut *mut rexc_error, failure: Error) -> i64 {
     let code = CString::new(failure.code.replace('\0', "?")).unwrap();
     let message = CString::new(failure.message.replace('\0', "?")).unwrap();
     *error = (api.error_new)(code.as_ptr(), message.as_ptr());
@@ -325,7 +325,7 @@ unsafe impl<A, R> Sync for AsyncClosure<A, R> {}
 
 /// A pending call's future, polled where it is woken.
 struct Task<R> {
-    api: &'static rex_api,
+    api: &'static rexc_api,
     call: i64,
     future: Mutex<Option<BoxFuture<R>>>,
     /// A wake arrived that no poll has seen yet.
@@ -417,7 +417,7 @@ impl<R: Send + 'static> Cancel for Task<R> {
 }
 
 /// Hands the outcome of a pending call to Kotlin: any size, encoded into memory of its own.
-fn settle<R: Encode>(api: &rex_api, call: i64, output: Result<R>) {
+fn settle<R: Encode>(api: &rexc_api, call: i64, output: Result<R>) {
     match output {
         Ok(value) => {
             let mut scratch = vec![0u8; 512];
@@ -439,8 +439,8 @@ fn settle<R: Encode>(api: &rex_api, call: i64, output: Result<R>) {
 
 impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
     /// An async closure from a Rust async function of the closure's arguments, on the process's host
-    /// (`rex::android::init`). Panics when there is no host yet: use [`AsyncClosure::new_in`] with one.
-    /// With `rex`'s `mock` feature it needs no host: only Rust calls it ([`AsyncClosure::call`]).
+    /// (`rexc::android::init`). Panics when there is no host yet: use [`AsyncClosure::new_in`] with one.
+    /// With `rexc`'s `mock` feature it needs no host: only Rust calls it ([`AsyncClosure::call`]).
     pub fn new<F: AsyncCallable<A, R>>(function: F) -> Self {
         let body: AsyncBody<A, R> = Box::new(move |args| function.start_with(args));
         #[cfg(feature = "mock")]
@@ -453,7 +453,7 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
         Self::make(host, Box::new(move |args| function.start_with(args)))
     }
 
-    /// Calls the closure from Rust, as Kotlin would: its future, or `ERR_REX_CLOSURE_DROPPED` once it was revoked.
+    /// Calls the closure from Rust, as Kotlin would: its future, or `ERR_REXC_CLOSURE_DROPPED` once it was revoked.
     pub fn call(&self, arguments: A) -> BoxFuture<R> {
         match self.body.live() {
             Ok(function) => function(arguments),
@@ -467,7 +467,7 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
             data: *const u8,
             len: usize,
             call: i64,
-            error: *mut *mut rex_error,
+            error: *mut *mut rexc_error,
         ) -> i64 {
             let context = &*(ctx as *const Context<Arc<Body<AsyncBody<A, R>>>>);
             let api = context.api;
@@ -492,7 +492,7 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
             });
             pending().lock().unwrap().insert(call, task.clone());
             match task.run(true) {
-                None => REX_PENDING,
+                None => REXC_PENDING,
                 // Ready at the first poll: the result goes back on this thread's buffer, as for a
                 // plain closure, unless it does not fit; then it is settled like a late one.
                 Some(Ok(value)) => {
@@ -511,14 +511,14 @@ impl<A: Args, R: Encode + Send + 'static> AsyncClosure<A, R> {
                                 std::ptr::null(),
                                 std::ptr::null(),
                             );
-                            REX_PENDING
+                            REXC_PENDING
                         }
                     }
                 }
-                // Settled now rather than thrown, so Kotlin maps ERR_REX_CANCELLED the same way either way.
+                // Settled now rather than thrown, so Kotlin maps ERR_REXC_CANCELLED the same way either way.
                 Some(Err(failure)) => {
                     settle::<R>(api, call, Err(failure));
-                    REX_PENDING
+                    REXC_PENDING
                 }
             }
         }
@@ -569,7 +569,7 @@ pub struct HeldAsyncClosure<A, R> {
 }
 
 impl<A, R: Send + 'static> HeldAsyncClosure<A, R> {
-    /// Starts the closure with its arguments as a tuple: its future, or `ERR_REX_CLOSURE_DROPPED` once
+    /// Starts the closure with its arguments as a tuple: its future, or `ERR_REXC_CLOSURE_DROPPED` once
     /// its owner dropped or revoked it.
     pub fn call(&self, arguments: A) -> BoxFuture<R> {
         match self.body.live() {

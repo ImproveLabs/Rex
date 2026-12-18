@@ -13,7 +13,7 @@
     "../../../crates/**/generated/web/*.ts",
     "../../../crates/**/generated/typescript/*.gen.web.ts",
     "../../../android/**/generated/typescript/*.gen.web.ts",
-    "../../../rex-apple/**/generated/typescript/*.gen.web.ts",
+    "../../../rexc-apple/**/generated/typescript/*.gen.web.ts",
     "../fixture/**/generated/typescript/*.gen.web.ts",
     "../bench/**/generated/typescript/*.gen.web.ts",
     "autolinking/app/modules/*/src/generated/*.gen.web.ts",

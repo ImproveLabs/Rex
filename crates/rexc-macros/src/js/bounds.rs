@@ -6,11 +6,11 @@ use syn::{ext::IdentExt, Field, Ident};
 // is used. Give each field a private trait so rustc can name the exact field,
 // including cases where the exported type comes from another crate.
 pub fn bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)]) -> (TokenStream, TokenStream) {
-    field_bounds(name, fields, quote!(::rex::js::FromJs + ::rex::js::ToJs + ::rex::js::Visit + ::rex::js::Snapshot))
+    field_bounds(name, fields, quote!(::rexc::js::FromJs + ::rexc::js::ToJs + ::rexc::js::Visit + ::rexc::js::Snapshot))
 }
 
 pub fn error_bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)]) -> (TokenStream, TokenStream) {
-    field_bounds(name, fields, quote!(::rex::js::ToJs + ::rex::js::Visit))
+    field_bounds(name, fields, quote!(::rexc::js::ToJs + ::rexc::js::Visit))
 }
 
 fn field_bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)], traits: TokenStream) -> (TokenStream, TokenStream) {
@@ -30,7 +30,7 @@ fn field_bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)], traits: Token
         }
         let diag =
             format!("`{path}` cannot cross the JavaScript bridge because `{{Self}}` has no JavaScript representation");
-        let check = format_ident!("__RexField{}", predicates.len());
+        let check = format_ident!("__RexcField{}", predicates.len());
         checks.extend(quote! {
             #[diagnostic::on_unimplemented(
                 message = #diag,
@@ -42,7 +42,7 @@ fn field_bounds(name: &Ident, fields: &[(Option<&Ident>, &Field)], traits: Token
             impl<T: #traits> #check for T {}
         });
         let span = f.ident.as_ref().or(variant).unwrap_or(name).span();
-        predicates.push(quote_spanned!(span=>for<'__rex> #ty: #check));
+        predicates.push(quote_spanned!(span=>for<'__rexc> #ty: #check));
     }
     (checks, quote!(where #(#predicates,)*))
 }

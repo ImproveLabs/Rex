@@ -34,7 +34,7 @@ impl HeapRegion {
         let layout = AllocLayout::from_size_align(len.max(1), HEAP_ALIGN).expect("layout");
         // SAFETY: non-zero size.
         let ptr = NonNull::new(unsafe { alloc_zeroed(layout) })
-            .ok_or_else(|| Error::new("ERR_REX_OUT_OF_MEMORY", format!("{len} bytes")))?;
+            .ok_or_else(|| Error::new("ERR_REXC_OUT_OF_MEMORY", format!("{len} bytes")))?;
         Ok(HeapRegion {
             inner: Arc::new(HeapInner { ptr, len, layout: Mutex::new(None), closed: AtomicBool::new(false) }),
         })

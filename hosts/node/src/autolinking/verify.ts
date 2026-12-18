@@ -1,4 +1,4 @@
-// `rex autolinking verify`: what would make an app's link wrong, found before a build.
+// `rexc autolinking verify`: what would make an app's link wrong, found before a build.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -9,7 +9,7 @@ import {
   findEnclosingWorkspace,
   isWorkspaceMember,
   readRootCratesIoPatch,
-  requiredRexPatchesFromLinkManifest,
+  requiredRexcPatchesFromLinkManifest,
   workspaceMemberPath,
 } from "./workspace.ts";
 import semver from "semver";
@@ -35,10 +35,10 @@ export function verify(resolution: Resolution): Problem[] {
     });
   }
   const checkCrate = (crate: ResolvedCrate) => {
-    if (crate.rex && !crate.rex.named && !crate.rex.path?.startsWith(resolution.rex.crates)) {
+    if (crate.rexc && !crate.rexc.named && !crate.rexc.path?.startsWith(resolution.rexc.crates)) {
       problems.push({
         where: at(join(crate.dir, "Cargo.toml")),
-        message: 'depends on rexc other than by name, which the app patches: write rex = { package = "rexc", version = "*" }',
+        message: 'depends on rexc other than by name, which the app patches: write rexc = { version = "*" }',
       });
     }
   };
@@ -48,10 +48,10 @@ export function verify(resolution: Resolution): Problem[] {
       ? (readJson(join(module.root, "package.json")) as { peerDependencies?: Record<string, string> })
       : {};
     const range = pkg.peerDependencies?.[PACKAGE_NAME];
-    if (range && !semver.satisfies(resolution.rex.version, range, { includePrerelease: true })) {
+    if (range && !semver.satisfies(resolution.rexc.version, range, { includePrerelease: true })) {
       problems.push({
         where: module.name,
-        message: `needs ${PACKAGE_NAME}@${range}, but the app has ${resolution.rex.version}`,
+        message: `needs ${PACKAGE_NAME}@${range}, but the app has ${resolution.rexc.version}`,
       });
     }
     if (module.android && !existsSync(module.android.project)) {
@@ -83,7 +83,7 @@ export function verify(resolution: Resolution): Problem[] {
     }
     const manifest = readFileSync(join(owner.dir, "Cargo.toml"), "utf8");
     const linkDep = relative(owner.dir, linkDir).replaceAll("\\", "/");
-    if (!manifest.includes(linkDep) && !manifest.includes("rex-autolink") && !manifest.includes(APP_LINK_RLIB)) {
+    if (!manifest.includes(linkDep) && !manifest.includes("rexc-autolink") && !manifest.includes(APP_LINK_RLIB)) {
       problems.push({
         where: at(join(owner.dir, "Cargo.toml")),
         message: `add a path dependency on the generated link crate at ${at(linkDir)}`,
@@ -92,10 +92,10 @@ export function verify(resolution: Resolution): Problem[] {
     const libRs = join(owner.dir, "src", "lib.rs");
     if (existsSync(libRs)) {
       const src = readFileSync(libRs, "utf8");
-      if (!src.includes("::start()") && !src.includes("rex_link_start")) {
+      if (!src.includes("::start()") && !src.includes("rexc_link_start")) {
         problems.push({
           where: at(libRs),
-          message: `call ${APP_LINK_RLIB}::start() (or export rex_link_start that does) from the app native entry point`,
+          message: `call ${APP_LINK_RLIB}::start() (or export rexc_link_start that does) from the app native entry point`,
         });
       }
     } else {
@@ -119,8 +119,8 @@ export function verify(resolution: Resolution): Problem[] {
 }
 
 /**
- * The link crate as `rex` would write it: its services must each have one provider (`REX0504`, `REX0505`,
- * `REX0506`), and the committed copy must be the same, or a stale one could hide a missing provider. A link crate not
+ * The link crate as `rexc` would write it: its services must each have one provider (`REXC0504`, `REXC0505`,
+ * `REXC0506`), and the committed copy must be the same, or a stale one could hide a missing provider. A link crate not
  * written yet is not checked: the build writes it.
  */
 function verifyLinkCrate(resolution: Resolution): Problem[] {
@@ -139,7 +139,7 @@ function verifyLinkCrate(resolution: Resolution): Problem[] {
     ? []
     : [{
         where: relative(resolution.projectRoot, link.dir) || ".",
-        message: `differs from what rex writes (${stale.join(", ")}): run rex autolinking link and commit the result`,
+        message: `differs from what rexc writes (${stale.join(", ")}): run rexc autolinking link and commit the result`,
       }];
 }
 
@@ -148,11 +148,11 @@ function crateTypesInclude(crate: ResolvedCrate, kind: string): boolean {
   return crate.crateTypes.includes(kind);
 }
 
-/** `rex check` warnings: Kotlin/Swift platform halves with no `web=` attribute. */
+/** `rexc check` warnings: Kotlin/Swift platform halves with no `web=` attribute. */
 export function verifyWebWarnings(manifestPath: string): string[] {
-  const rexJsonPath = join(dirname(manifestPath), "generated/rex.json");
-  if (!existsSync(rexJsonPath)) return [];
-  const manifest = readJson(rexJsonPath) as {
+  const rexcJsonPath = join(dirname(manifestPath), "generated/rexc.json");
+  if (!existsSync(rexcJsonPath)) return [];
+  const manifest = readJson(rexcJsonPath) as {
     modules?: { name: string; kotlin?: string; swift?: string; web?: string }[];
   };
   const warnings: string[] = [];
@@ -160,14 +160,14 @@ export function verifyWebWarnings(manifestPath: string): string[] {
     const native = Boolean(module.kotlin || module.swift);
     if (native && !module.web) {
       warnings.push(
-        `module ${module.name} has a native platform half but no web= implementation (members will throw ERR_REX_UNSUPPORTED_PLATFORM on web unless pure Rust)`,
+        `module ${module.name} has a native platform half but no web= implementation (members will throw ERR_REXC_UNSUPPORTED_PLATFORM on web unless pure Rust)`,
       );
     }
   }
   return warnings;
 }
 
-export function verifyCodegen(resolution: Resolution, binary = findCodegen(resolution.rex, codegenTargetDir(resolution.rex, resolution.projectRoot))): Problem[] {
+export function verifyCodegen(resolution: Resolution, binary = findCodegen(resolution.rexc, codegenTargetDir(resolution.rexc, resolution.projectRoot))): Problem[] {
   const problems: Problem[] = [];
   const at = (path: string) => relative(resolution.projectRoot, path) || ".";
   const named = [...resolution.modules.flatMap((m) => m.crate ?? []), ...resolution.appCrates].map((crate) => ({
@@ -187,7 +187,7 @@ export function verifyCodegen(resolution: Resolution, binary = findCodegen(resol
       problems.push({ where: at(crate.dir), message: result.error.message });
     } else if (result.status !== 0) {
       const detail = `${result.stderr ?? ""}${result.stdout ?? ""}`.trim();
-      problems.push({ where: at(crate.dir), message: detail || `rex-codegen check exited ${result.status}` });
+      problems.push({ where: at(crate.dir), message: detail || `rexc-codegen check exited ${result.status}` });
     }
   }
   return problems;
@@ -208,14 +208,14 @@ function verifyEnclosingWorkspace(resolution: Resolution): Problem[] {
     const member = workspaceMemberPath(workspace, resolution.projectRoot, resolution.config.link.dir);
     problems.push({
       where: at(workspace.rootManifest),
-      message: `add "${member}" to [workspace] members (required when link.owner is in this workspace; rex explain REX0502)`,
+      message: `add "${member}" to [workspace] members (required when link.owner is in this workspace; rexc explain REXC0502)`,
     });
   }
 
   const link = linkCrate(resolution);
   const linkToml = link.files["Cargo.toml"];
   if (linkToml) {
-    const need = requiredRexPatchesFromLinkManifest(linkToml, linkDir, workspace.rootDir);
+    const need = requiredRexcPatchesFromLinkManifest(linkToml, linkDir, workspace.rootDir);
     const have = readRootCratesIoPatch(workspace.rootManifest);
     const missing = Object.keys(need)
       .filter((name) => {
@@ -228,7 +228,7 @@ function verifyEnclosingWorkspace(resolution: Resolution): Problem[] {
       const lines = missing.map((name) => `${name} = { path = "${need[name]}" }`).join("\n");
       problems.push({
         where: at(workspace.rootManifest),
-        message: `add [patch.crates-io] entries:\n${lines}\n(rex explain REX0502)`,
+        message: `add [patch.crates-io] entries:\n${lines}\n(rexc explain REXC0502)`,
       });
     }
   }

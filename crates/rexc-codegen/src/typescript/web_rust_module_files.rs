@@ -1,10 +1,10 @@
-//! `<RustModule>.gen.web.ts`: wasm calls into pure-Rust modules (`REX_WEB`).
+//! `<RustModule>.gen.web.ts`: wasm calls into pure-Rust modules (`REXC_WEB`).
 
 use super::module_files::{doc, parameter_name, ts_type, I64_NOTE};
 use super::web_codec;
 use crate::project::RustExports;
 use crate::spec::Crate;
-use rex_decl::{RustFunction, RustModuleDecl, TypeRef};
+use rexc_decl::{RustFunction, RustModuleDecl, TypeRef};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -28,8 +28,8 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &RustModuleDecl, inputs:
     let mut body = String::new();
     let registry = encode_string(&module.js_name);
 
-    let async_import = if module.functions.iter().any(|f| f.is_async) { ", rexWebInvokeAsync" } else { "" };
-    writeln!(body, r#"import {{ rexWebInvoke{async_import} }} from "@improvelabs/rexc/web";"#).unwrap();
+    let async_import = if module.functions.iter().any(|f| f.is_async) { ", rexcWebInvokeAsync" } else { "" };
+    writeln!(body, r#"import {{ rexcWebInvoke{async_import} }} from "@improvelabs/rexc/web";"#).unwrap();
     writeln!(body, "import type {{ {name}Module }} from {:?};\n", krate.ts_import(&name)).unwrap();
     for object in super::web_handles::objects(krate, module) {
         writeln!(body, "import {{ encode{object}, decode{object} }} from \"{}\";", krate.web_wrapper(&object)).unwrap();
@@ -99,9 +99,9 @@ pub(super) fn web_function(
     let member = encode_string(&function.js_name);
     let call = match (registry, function.is_async) {
         (Some(registry), true) => {
-            format!("await {}", super::web_module_files::rex_web_invoke_async_call(registry, &member, &args))
+            format!("await {}", super::web_module_files::rexc_web_invoke_async_call(registry, &member, &args))
         }
-        (Some(registry), false) => super::web_module_files::rex_web_invoke_call(registry, &member, &args),
+        (Some(registry), false) => super::web_module_files::rexc_web_invoke_call(registry, &member, &args),
         (None, is_async) => {
             let invoke = if is_async { "await callAsync" } else { "call" };
             let sep = if args.is_empty() { "" } else { ", " };

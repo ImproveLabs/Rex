@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rex_decl::{
+use rexc_decl::{
     codes,
     rust_module::{extend_rust_fingerprint, rust_listener_fingerprint, rust_module_fingerprint},
     Diagnostic, ListenerDecl, RustFunction, RustModuleDecl, RustType,
@@ -16,7 +16,7 @@ pub(crate) struct Lifetimes<'a> {
     pub(crate) listeners: BTreeMap<&'a str, &'a ListenerDecl>,
     pub(crate) dependencies: BTreeMap<&'a str, (u64, BTreeSet<&'a str>)>,
     pub(crate) records: BTreeSet<String>,
-    /// The objects and listeners the crate's own modules reach: those `rex.json` lists, and the host registers
+    /// The objects and listeners the crate's own modules reach: those `rexc.json` lists, and the host registers
     /// under this crate. `objects` and `listeners` also hold the ones the crate declares, for its TypeScript.
     pub(crate) reached: BTreeSet<&'a str>,
 }
@@ -33,9 +33,9 @@ pub(super) fn read<'a>(project: &'a Project, projects: &BTreeMap<&Path, &Project
             .chain(owner.declarations.rust_listeners.iter().map(|value| (&value.name, value.span)))
         {
             if !names.insert(name.as_str()) {
-                return Err(Diagnostic::new(codes::DUPLICATE_TYPE, span, "more than one Rex type has this name")
+                return Err(Diagnostic::new(codes::DUPLICATE_TYPE, span, "more than one Rexc type has this name")
                     .within(name)
-                    .help("give each Rex type in this crate a distinct name")
+                    .help("give each Rexc type in this crate a distinct name")
                     .in_file(owner.files.get(name).map(String::as_str).unwrap_or("src")));
             }
         }
@@ -140,7 +140,7 @@ fn enqueue_functions<'a>(
     project: &'a Project,
     module: &str,
     functions: &[RustFunction],
-    pending: &mut Vec<(&'a Project, Option<&'a rex_decl::TypeImports>, String)>,
+    pending: &mut Vec<(&'a Project, Option<&'a rexc_decl::TypeImports>, String)>,
 ) -> Result<(), String> {
     let imports = project.declarations.rust_module_imports.get(module);
     pending.extend(functions.iter().flat_map(types::function_names).map(|name| (project, imports, name)));

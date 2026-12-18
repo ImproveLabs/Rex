@@ -1,10 +1,10 @@
-//! The canonical text of a type (REX.md 10.3), worked out from the compiled types: what a module's caller binds with.
-//! `rex-decl` writes the same text from the declarations for the Kotlin and Swift Specs, and the two must agree, so a
+//! The canonical text of a type (REXC.md 10.3), worked out from the compiled types: what a module's caller binds with.
+//! `rexc-decl` writes the same text from the declarations for the Kotlin and Swift Specs, and the two must agree, so a
 //! Rust library and a platform binary built from different revisions of a declaration fail at bind with
-//! `ERR_REX_DRIFT`.
+//! `ERR_REXC_DRIFT`.
 //!
 //! Every type that crosses implements [`Wire`]: the built-in ones here, records, enums and unions through their
-//! derives (`#[derive(rex::Record)]` and its siblings).
+//! derives (`#[derive(rexc::Record)]` and its siblings).
 
 use std::collections::HashMap;
 
@@ -144,7 +144,7 @@ pub struct Signature {
     pub kind: Kind,
     /// Kotlin's, Swift's and JavaScript's name.
     pub name: &'static str,
-    /// The canonical text (REX.md 10.3).
+    /// The canonical text (REXC.md 10.3).
     pub text: String,
     /// Android's shape; `None` for an event, or a module with no Kotlin side.
     pub shape: Option<&'static str>,
@@ -180,7 +180,7 @@ macro_rules! named {
 named! {
     bool => "bool", i8 => "i8", i16 => "i16", i32 => "i32", i64 => "i64", u16 => "u16", u32 => "u32",
     u64 => "u64", f32 => "f32", f64 => "f64", str => "string", String => "string", () => "()",
-    crate::Url => "url", crate::Date => "date", crate::RexBuffer => "buffer", crate::SharedRef => "ref",
+    crate::Url => "url", crate::Date => "date", crate::RexcBuffer => "buffer", crate::SharedRef => "ref",
     crate::ActivityId => "activity",
 }
 

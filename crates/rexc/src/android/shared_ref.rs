@@ -2,14 +2,14 @@
 //! `Surface` that the NDK turns into an `ANativeWindow` (DESIGN.md, "Platform objects").
 //!
 //! ```ignore
-//! let target: rex::SharedRef = module.output()?;                 // `@Rex fun output(): SharedRef<Surface>`
-//! let env = rex::android::env()?;                                 // this thread's JNIEnv
+//! let target: rexc::SharedRef = module.output()?;                 // `@Rexc fun output(): SharedRef<Surface>`
+//! let env = rexc::android::env()?;                                 // this thread's JNIEnv
 //! let window = unsafe { ANativeWindow_fromSurface(env, target.as_raw()) };
 //! ```
 
 use std::ffi::c_void;
 
-use super::sys::rex_api;
+use super::sys::rexc_api;
 use crate::codec::{Decode, Encode, Reader, Writer};
 use crate::{Error, Result};
 
@@ -17,7 +17,7 @@ use crate::{Error, Result};
 /// `SharedRef<T>` carries, for any `T`. It owns one JNI global reference, so the object stays alive while it lives,
 /// on every thread. `Clone` takes another global reference, `Drop` deletes one, on whatever thread it happens.
 pub struct SharedRef {
-    api: &'static rex_api,
+    api: &'static rexc_api,
     raw: *mut c_void,
 }
 
@@ -26,7 +26,7 @@ unsafe impl Send for SharedRef {}
 unsafe impl Sync for SharedRef {}
 
 impl SharedRef {
-    /// Takes a new global reference to `object`. `ERR_REX_NULL` for null; `ERR_REX_NO_HOST` before Rex is loaded.
+    /// Takes a new global reference to `object`. `ERR_REXC_NULL` for null; `ERR_REXC_NO_HOST` before Rexc is loaded.
     ///
     /// # Safety
     /// `object` is null or a JNI reference (local or global) that is live and usable on the calling thread.
@@ -45,15 +45,15 @@ impl SharedRef {
 
     unsafe fn new(object: *mut c_void, delete_local: bool) -> Result<SharedRef> {
         if object.is_null() {
-            return Err(Error::new("ERR_REX_NULL", "a SharedRef needs an object, not null"));
+            return Err(Error::new("ERR_REXC_NULL", "a SharedRef needs an object, not null"));
         }
         let api = super::api()?;
         let raw = (api.ref_new)(object, delete_local as i32);
         Ok(SharedRef { api, raw })
     }
 
-    /// Takes ownership of a global reference librex-core made for Rust (a `P` result).
-    pub(crate) fn adopt(api: &'static rex_api, global: *mut c_void) -> SharedRef {
+    /// Takes ownership of a global reference librexc-core made for Rust (a `P` result).
+    pub(crate) fn adopt(api: &'static rexc_api, global: *mut c_void) -> SharedRef {
         SharedRef { api, raw: global }
     }
 

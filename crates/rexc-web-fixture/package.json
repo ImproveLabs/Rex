@@ -1,0 +1,8 @@
+{
+  "name": "rexc-web-fixture-root",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "@improvelabs/rexc/web": "../../hosts/node/src/web/index.ts"
+  }
+}

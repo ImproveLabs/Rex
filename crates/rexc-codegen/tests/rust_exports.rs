@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rex_codegen::project;
-use rex_decl::codes;
+use rexc_codegen::project;
+use rexc_decl::codes;
 
 fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/crates/rex-rust-exports-fixture")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/crates/rexc-rust-exports-fixture")
 }
 
 fn write(path: &Path, contents: &str) {
@@ -14,7 +14,7 @@ fn write(path: &Path, contents: &str) {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("rex-rust-exports-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rexc-rust-exports-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
@@ -33,13 +33,13 @@ fn both_module_kinds_match_the_checked_in_outputs() {
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
     assert!(files.contains_key("kotlin/example/DeviceSpec.kt"));
     assert!(!files.keys().any(|name| name.starts_with("swift/") || name.ends_with("JobsSpec.kt")));
-    let data: serde_json::Value = serde_json::from_str(&files["rex.json"]).unwrap();
+    let data: serde_json::Value = serde_json::from_str(&files["rexc.json"]).unwrap();
     let modules = data["modules"].as_array().unwrap();
     assert_eq!(modules.len(), 2);
     assert_eq!(modules[0]["name"], "Device");
     let jobs = &modules[1];
     assert_eq!(jobs["implementation"], "rust");
-    assert_eq!(jobs["source"], "src/rex.rs");
+    assert_eq!(jobs["source"], "src/rexc.rs");
     assert_eq!(jobs["members"][0]["parameters"][0]["typescriptType"], "bigint");
     assert_eq!(jobs["members"][1]["typescriptReturnType"], "number");
     assert_eq!(jobs["members"][0]["errorCodes"][1]["message"], "The queue is busy.");
@@ -85,16 +85,16 @@ fn lookup_preserves_available_functions_when_fingerprints_differ() {
 fn conflicting_union_shapes_name_the_members_through_nested_types() {
     let dir = scratch("two-shapes");
     let source = r#"
-        #[derive(rex::Union)]
+        #[derive(rexc::Union)]
         pub enum State { Idle, Running { done: u32 } }
 
-        #[derive(rex::Record)]
+        #[derive(rexc::Record)]
         pub struct Update { state: State }
 
-        #[rex::module]
+        #[rexc::module]
         impl Local { pub fn update() -> Update { todo!() } }
 
-        #[rex::module(swift = "Remote")]
+        #[rexc::module(swift = "Remote")]
         pub trait Remote { fn state(&self) -> Option<State>; }
     "#;
     let manifest = project_file(&dir, source);
@@ -102,7 +102,7 @@ fn conflicting_union_shapes_name_the_members_through_nested_types() {
     for part in [codes::UNION_JS_SHAPES, "sample::State", "Local::update", "Remote::state", "help:"] {
         assert!(error.contains(part), "{error}");
     }
-    let manifest = project_file(&dir, &source.replace("fn state(&self)", "#[rex(rs)] fn state(&self)"));
+    let manifest = project_file(&dir, &source.replace("fn state(&self)", "#[rexc(rs)] fn state(&self)"));
     project::generate(&manifest, false).unwrap();
     project::generate(&manifest, true).unwrap();
     let _ = std::fs::remove_dir_all(dir);
@@ -117,9 +117,9 @@ fn a_union_imported_from_a_platform_crate_cannot_change_shapes() {
     write(
         &native.join("src/lib.rs"),
         r#"
-        #[derive(rex::Union)]
+        #[derive(rexc::Union)]
         pub enum State { Idle, Running { done: u32 } }
-        #[rex::module(kotlin = "example.RemoteModule")]
+        #[rexc::module(kotlin = "example.RemoteModule")]
         pub trait Remote { fn state(&self) -> State; }
     "#,
     );
@@ -127,7 +127,7 @@ fn a_union_imported_from_a_platform_crate_cannot_change_shapes() {
         &dir.join("app"),
         r#"
         use native::State;
-        #[rex::module]
+        #[rexc::module]
         impl Local { pub fn state() -> State { todo!() } }
     "#,
     );
@@ -144,16 +144,16 @@ fn a_union_imported_from_a_platform_crate_cannot_change_shapes() {
 fn invalid_tags_cases_and_error_types_have_actionable_diagnostics() {
     let dir = scratch("diagnostics");
     let cases = [
-        ("#[rex(tag = \"\")] enum State { Idle }", "State", codes::UNION_TAG, "tag"),
+        ("#[rexc(tag = \"\")] enum State { Idle }", "State", codes::UNION_TAG, "tag"),
         ("enum State { Value(i32) }", "State", codes::TAGGED_CASE, "name the field"),
         ("enum State { Value { r#type: i32 } }", "State", codes::TAGGED_CASE, "rename the field"),
-        ("enum State { Idle }", "Result<State, MissingError>", codes::ERROR_CODES, "rex::ErrorCodes"),
+        ("enum State { Idle }", "Result<State, MissingError>", codes::ERROR_CODES, "rexc::ErrorCodes"),
     ];
     for (union, returns, code, fix) in cases {
         let manifest = project_file(
             &dir,
             &format!(
-            "#[derive(rex::Union)] {union}\n#[rex::module] impl Local {{ pub fn state() -> {returns} {{ todo!() }} }}"
+            "#[derive(rexc::Union)] {union}\n#[rexc::module] impl Local {{ pub fn state() -> {returns} {{ todo!() }} }}"
         ),
         );
         let error = project::generate(&manifest, false).unwrap_err();
@@ -169,12 +169,12 @@ fn rs_crates_write_no_native_facades() {
     let manifest = project_file(
         &dir,
         r#"
-        #[derive(rex::Record)] pub struct State { value: u32 }
-        #[rex::module] impl Local { pub fn state() -> State { todo!() } }
+        #[derive(rexc::Record)] pub struct State { value: u32 }
+        #[rexc::module] impl Local { pub fn state() -> State { todo!() } }
     "#,
     );
     let mut package = std::fs::read_to_string(&manifest).unwrap();
-    package.push_str("\n[package.metadata.rex]\nswift-dir = \"swift\"\nkotlin-package = \"sample\"\n");
+    package.push_str("\n[package.metadata.rexc]\nswift-dir = \"swift\"\nkotlin-package = \"sample\"\n");
     write(&manifest, &package);
     let files = project::files(&project::read(&manifest).unwrap()).unwrap();
     assert!(files.contains_key("typescript/Local.gen.ts"));
@@ -193,7 +193,7 @@ fn explain_describes_rust_export_errors() {
         codes::ERROR_CODES,
         codes::UNION_JS_SHAPES,
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_rex-codegen")).args(["explain", code]).output().unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_rexc-codegen")).args(["explain", code]).output().unwrap();
         assert!(output.status.success(), "{code}");
         assert!(String::from_utf8_lossy(&output.stdout).contains(codes::describe(code).unwrap()));
     }

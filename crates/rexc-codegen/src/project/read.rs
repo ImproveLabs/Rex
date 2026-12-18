@@ -1,8 +1,8 @@
 use super::walk::walk;
 use crate::coded;
 use crate::native_files::Native;
-use rex_decl::codes::PACKAGE;
-use rex_decl::Declarations;
+use rexc_decl::codes::PACKAGE;
+use rexc_decl::Declarations;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -17,15 +17,15 @@ pub struct Project {
     /// Each module's file, relative to the crate.
     pub files: BTreeMap<String, String>,
     pub(super) type_files: Vec<String>,
-    /// The Kotlin package of the crate's types: `[package.metadata.rex] kotlin-package`, else the first module's.
+    /// The Kotlin package of the crate's types: `[package.metadata.rexc] kotlin-package`, else the first module's.
     pub kotlin_package: Option<String>,
     /// Whether `kotlin-package` is set, rather than taken from the first module.
     pub kotlin_package_declared: bool,
-    /// The Rex crates this one depends on (by path).
+    /// The Rexc crates this one depends on (by path).
     pub dependencies: Vec<Project>,
     pub(super) dependency_imports: BTreeMap<String, Option<PathBuf>>,
-    /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rex]` or
-    /// `[workspace.metadata.rex]`.
+    /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rexc]` or
+    /// `[workspace.metadata.rexc]`.
     pub output_dirs: BTreeMap<String, String>,
     /// The template of the TypeScript files' names (`typescript-file`, [`crate::typescript::file_names`]).
     pub typescript_file: String,
@@ -45,7 +45,7 @@ impl Project {
     }
 
     /// Where `language`'s files go: `generated/android/kotlin`, `generated/ios/swift` and `generated/typescript`
-    /// (Nitro Modules' `<platform>/<language>` layout), or the directory `[package.metadata.rex]` names. A native
+    /// (Nitro Modules' `<platform>/<language>` layout), or the directory `[package.metadata.rexc]` names. A native
     /// directory with no `generated` component gets a `generated/` subdirectory, unless its file template is not the
     /// default: the files are marked by name then, and sit beside hand-written ones.
     pub(super) fn output_root(&self, language: &str) -> PathBuf {
@@ -76,7 +76,7 @@ impl Project {
         }
     }
 
-    /// Whether Rex owns the directory `language`'s files go in: its own `generated/` folder, so that it may delete
+    /// Whether Rexc owns the directory `language`'s files go in: its own `generated/` folder, so that it may delete
     /// any file it wrote there. A native directory that holds hand-written files too (a file template that is not the
     /// default, in a directory with no `generated` component) is not.
     pub(super) fn owns(&self, language: &str) -> bool {
@@ -107,12 +107,12 @@ impl Project {
     }
 }
 
-/// The keys `[package.metadata.rex]` may hold, each a string.
+/// The keys `[package.metadata.rexc]` may hold, each a string.
 const METADATA_KEYS: &[&str] =
     &["kotlin-package", "kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file"];
 
-/// The keys `[workspace.metadata.rex]` may hold: defaults for every crate of the workspace, which a crate's own
-/// `[package.metadata.rex]` overrides. Directories stay relative to each crate.
+/// The keys `[workspace.metadata.rexc]` may hold: defaults for every crate of the workspace, which a crate's own
+/// `[package.metadata.rexc]` overrides. Directories stay relative to each crate.
 const WORKSPACE_KEYS: &[&str] =
     &["kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file"];
 
@@ -122,7 +122,7 @@ fn check_settings(settings: &serde_json::Value, keys: &[&str], place: &str) -> R
             return Err(coded(
                 PACKAGE,
                 place,
-                format!("Rex has no setting `{key}` here"),
+                format!("Rexc has no setting `{key}` here"),
                 format!("the settings are {}", keys.join(", ")),
             ));
         }
@@ -140,7 +140,7 @@ thread_local! {
 
 /// Keeps each `cargo metadata` run for the rest of the process, for every crate it lists. `--no-deps` lists every
 /// member of the workspace, so one run then serves all the crates of a workspace the process reads. Only for a
-/// process in which no manifest changes, such as one run of the `rex-codegen` command.
+/// process in which no manifest changes, such as one run of the `rexc-codegen` command.
 pub fn share_metadata() {
     METADATA.with_borrow_mut(|cache| {
         cache.get_or_insert_default();
@@ -201,13 +201,13 @@ pub fn manifest_of(manifest_path: &Path, package: &str) -> Result<PathBuf, Strin
         })
 }
 
-/// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rex crates it depends on by path.
+/// Reads the crate of `manifest_path` (a `Cargo.toml`) and the Rexc crates it depends on by path.
 pub fn read(manifest_path: &Path) -> Result<Project, String> {
     read_with(manifest_path, &mut Vec::new(), true)
 }
 
 /// Like [`read()`], but `None` for a crate with no library or nothing declared in it, which has no generated files:
-/// for crates found in a Cargo workspace rather than named (`rex generate --all`).
+/// for crates found in a Cargo workspace rather than named (`rexc generate --all`).
 pub fn read_declared(manifest_path: &Path) -> Result<Option<Project>, String> {
     let project = read_with(manifest_path, &mut Vec::new(), false)?;
     Ok(project.has_declarations().then_some(project))
@@ -221,7 +221,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
         return Err(coded(
             PACKAGE,
             &manifest_path.display().to_string(),
-            "cyclic Rex path dependency",
+            "cyclic Rexc path dependency",
             "remove the dependency cycle",
         ));
     }
@@ -239,13 +239,13 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
                 "give the package with `--package <name>`, or the package's own `--manifest-path`",
             )
         })?;
-    let place = format!("{} [package.metadata.rex]", manifest_path.display());
-    let own = &package["metadata"]["rex"];
+    let place = format!("{} [package.metadata.rexc]", manifest_path.display());
+    let own = &package["metadata"]["rexc"];
     check_settings(own, METADATA_KEYS, &place)?;
-    let workspace = &metadata["metadata"]["rex"];
+    let workspace = &metadata["metadata"]["rexc"];
     let workspace_place = match metadata["workspace_root"].as_str() {
-        Some(root) => format!("{}/Cargo.toml [workspace.metadata.rex]", root),
-        None => "[workspace.metadata.rex]".to_string(),
+        Some(root) => format!("{}/Cargo.toml [workspace.metadata.rexc]", root),
+        None => "[workspace.metadata.rexc]".to_string(),
     };
     check_settings(workspace, WORKSPACE_KEYS, &workspace_place)?;
     let setting = |key: &str| own[key].as_str().or_else(|| workspace[key].as_str());
@@ -277,8 +277,8 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
         declarations: Declarations::default(),
         files: BTreeMap::new(),
         type_files: Vec::new(),
-        kotlin_package: package["metadata"]["rex"]["kotlin-package"].as_str().map(str::to_string),
-        kotlin_package_declared: package["metadata"]["rex"]["kotlin-package"].is_string(),
+        kotlin_package: package["metadata"]["rexc"]["kotlin-package"].as_str().map(str::to_string),
+        kotlin_package_declared: package["metadata"]["rexc"]["kotlin-package"].is_string(),
         dependencies: Vec::new(),
         dependency_imports: BTreeMap::new(),
         output_dirs: ["kotlin", "swift", "typescript"]
@@ -295,7 +295,7 @@ fn read_with(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_project: b
             return Err(coded(
                 PACKAGE,
                 &manifest_path.display().to_string(),
-                "the package has no library target, where Rex reads declarations from",
+                "the package has no library target, where Rexc reads declarations from",
                 "declare the modules and types in the crate's `src/lib.rs`",
             ))
         }

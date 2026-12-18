@@ -1,0 +1,12 @@
+[package]
+name = "rexc-fixture-owned"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "rexc_fixture_owned"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+rexc-autolink = { path = "../../.rexc/link" }

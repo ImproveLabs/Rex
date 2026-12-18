@@ -1,5 +1,5 @@
-//! `#[rex::object]` values: one JavaScript object per live Rust object, with a prototype per type that holds its
-//! methods, getters and `dispose`. A Rex type tag marks the wrappers, so an object from another add-on is never read as
+//! `#[rexc::object]` values: one JavaScript object per live Rust object, with a prototype per type that holds its
+//! methods, getters and `dispose`. A Rexc type tag marks the wrappers, so an object from another add-on is never read as
 //! one of ours.
 use super::call::{deref, error, get, handle, ok, reference, string, throw, type_of, undefined, value, NodeCall};
 use super::functions::{member_function, method_property};
@@ -236,13 +236,13 @@ unsafe extern "C" fn dispose(env: napi_env, info: sys::napi_callback_info) -> na
             let object = state.object.take();
             let _ = catch_unwind(AssertUnwindSafe(|| drop(object)));
         }
-        _ => throw(env, "ERR_REX_ARGUMENT", &format!("expected {}", (*module).name())),
+        _ => throw(env, "ERR_REXC_ARGUMENT", &format!("expected {}", (*module).name())),
     }
     undefined(env)
 }
 
 impl Scope {
-    /// `__rexExpect({ Type: ["member", …] })`: the generated TypeScript names members a stale library lacks.
+    /// `__rexcExpect({ Type: ["member", …] })`: the generated TypeScript names members a stale library lacks.
     pub fn expect(&self, object: napi_value) {
         let env = self.env;
         let Some(types) = own_keys(env, object) else { return };
@@ -328,7 +328,7 @@ pub(super) fn read_string(env: napi_env, item: napi_value) -> Option<String> {
     String::from_utf8(buffer).ok()
 }
 
-/// Getters for the expected members the prototype lacks, each throwing ERR_REX_DRIFT.
+/// Getters for the expected members the prototype lacks, each throwing ERR_REXC_DRIFT.
 fn missing(scope: &Scope, prototype: napi_value, type_name: &str, names: &[String]) {
     let env = scope.env;
     for name in names {
@@ -361,7 +361,7 @@ unsafe extern "C" fn drift(env: napi_env, info: sys::napi_callback_info) -> napi
     sys::napi_get_cb_info(env, info, &mut count, std::ptr::null_mut(), std::ptr::null_mut(), &mut data);
     let message = std::ffi::CStr::from_ptr(data.cast()).to_string_lossy();
     if !super::call::pending(env) {
-        sys::napi_throw(env, error(env, "ERR_REX_DRIFT", &message));
+        sys::napi_throw(env, error(env, "ERR_REXC_DRIFT", &message));
     }
     std::ptr::null_mut()
 }

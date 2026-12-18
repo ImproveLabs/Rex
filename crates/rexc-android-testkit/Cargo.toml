@@ -1,0 +1,25 @@
+[package]
+name = "rexc-android-testkit"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `jvm`: the Android backend on any host, so the desktop JVM tests (packages/dev/improve/rexc/android/rexc-test) load this crate built for macOS.
+rexc = { path = "../rexc", features = ["jvm"] }
+rexc-counter = { path = "../rexc-counter", features = ["jvm"] }
+# Types another crate owns, which the modules and `src/changes.rs` use.
+rexc-shared-types = { path = "../rexc-shared-types" }
+# The modules and types it calls, declared in Rust (`#[rexc::module]`), whose Kotlin Specs the Android test modules
+# implement.
+rexc-android-mocks = { path = "../rexc-android-mocks" }
+
+
+# Its own workspace root: Gradle builds it (packages/dev/improve/rexc/android/rexc-test, packages/dev/improve/rexc/android/rexc-device) into its own target directory.
+[workspace]
+
+[profile.release]
+debug = 1

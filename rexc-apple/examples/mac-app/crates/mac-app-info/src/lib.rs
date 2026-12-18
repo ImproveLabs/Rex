@@ -1,0 +1,5 @@
+//! The module the Mac example's executable target implements (`Sources/MacApp/AppInfo.swift`). A crate of its own
+//! because a Spec lands in the Swift target that implements it, one output directory per crate.
+
+mod rexc;
+pub use rexc::*;

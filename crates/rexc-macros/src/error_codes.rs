@@ -1,17 +1,17 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use rex_decl::{ErrorCode, MessagePart};
+use rexc_decl::{ErrorCode, MessagePart};
 use syn::{ext::IdentExt, Data, DeriveInput, Fields, Variant};
 
 pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
-    let decl = rex_decl::read_error_codes(&input).map_err(|d| d.to_syn())?;
+    let decl = rexc_decl::read_error_codes(&input).map_err(|d| d.to_syn())?;
     let name = &input.ident;
     let Data::Enum(data) = &input.data else { unreachable!() };
     let all = crate::fields::fields(&input);
     let binary =
         all.iter().filter(|(_, field)| field.ident.as_ref().unwrap().unraw() != "message").map(|(_, field)| &field.ty);
     let bounds =
-        quote!(where Self: ::rex::fields::Fields<Codec = __RexCodec>, #(__RexCodec: ::rex::fields::Field<#binary>,)*);
+        quote!(where Self: ::rexc::fields::Fields<Codec = __RexcCodec>, #(__RexcCodec: ::rexc::fields::Field<#binary>,)*);
     let mut codes = Vec::new();
     let mut messages = Vec::new();
     let mut encode = Vec::new();
@@ -40,20 +40,20 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                 reads.push(quote!(#field: error.message.clone(),));
             } else {
                 let local = binding(&field.unraw().to_string());
-                writes.push(quote!(<__RexCodec as ::rex::fields::Field<#ty>>::encode(#local, &mut writer);));
-                reads.push(quote!(#field: <__RexCodec as ::rex::fields::Field<#ty>>::decode(&mut reader).ok()?,));
+                writes.push(quote!(<__RexcCodec as ::rexc::fields::Field<#ty>>::encode(#local, &mut writer);));
+                reads.push(quote!(#field: <__RexcCodec as ::rexc::fields::Field<#ty>>::decode(&mut reader).ok()?,));
             }
         }
         encode.push(quote! {
             #pattern => {
-                let mut writer = ::rex::Writer::new();
+                let mut writer = ::rexc::Writer::new();
                 #(#writes)*
                 error.with_fields(writer.into_bytes())
             },
         });
         decode.push(quote! {
             #code => {
-                let mut reader = ::rex::Reader::new(error.fields());
+                let mut reader = ::rexc::Reader::new(error.fields());
                 let value = Self::#case { #(#reads)* };
                 (reader.remaining() == 0).then_some(value)
             },
@@ -65,30 +65,30 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     let js = TokenStream::new();
     let into_error = decl.variants.iter().any(|variant| !variant.fields.is_empty()).then(|| {
         quote! {
-            fn into_error(self) -> ::rex::Error {
-                let error = ::rex::Error::new(self.__rex_code(), self.__rex_message());
+            fn into_error(self) -> ::rexc::Error {
+                let error = ::rexc::Error::new(self.__rexc_code(), self.__rexc_message());
                 match &self { #(#encode)* }
             }
         }
     });
     Ok(quote! {
-        impl<__RexCodec> ::rex::ErrorCodes for #name #bounds {
+        impl<__RexcCodec> ::rexc::ErrorCodes for #name #bounds {
             fn code(&self) -> &'static str {
-                self.__rex_code()
+                self.__rexc_code()
             }
             fn message(&self) -> ::std::borrow::Cow<'_, str> {
-                self.__rex_message()
+                self.__rexc_message()
             }
             #into_error
         }
         impl #name {
-            fn __rex_code(&self) -> &'static str {
+            fn __rexc_code(&self) -> &'static str {
                 match *self { #(#codes)* }
             }
-            fn __rex_message(&self) -> ::std::borrow::Cow<'_, str> {
+            fn __rexc_message(&self) -> ::std::borrow::Cow<'_, str> {
                 match self { #(#messages)* }
             }
-            pub fn of<__RexCodec>(error: &::rex::Error) -> ::std::option::Option<Self> #bounds {
+            pub fn of<__RexcCodec>(error: &::rexc::Error) -> ::std::option::Option<Self> #bounds {
                 match error.code.as_str() {
                     #(#decode)*
                     _ => None,
@@ -100,7 +100,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 fn binding(field: &str) -> syn::Ident {
-    format_ident!("__rex_field_{field}")
+    format_ident!("__rexc_field_{field}")
 }
 
 fn pattern(variant: &Variant, selected: impl Fn(&str) -> bool) -> TokenStream {
@@ -144,7 +144,7 @@ fn message(syntax: &Variant, variant: &ErrorCode) -> (TokenStream, TokenStream) 
 }
 
 #[cfg(feature = "js")]
-fn javascript(input: &DeriveInput, data: &syn::DataEnum, decl: &rex_decl::ErrorCodesDecl) -> TokenStream {
+fn javascript(input: &DeriveInput, data: &syn::DataEnum, decl: &rexc_decl::ErrorCodesDecl) -> TokenStream {
     let name = &input.ident;
     let all = crate::fields::fields(input);
     let (checks, bounds) = crate::js::error_bounds(name, &all);
@@ -153,7 +153,7 @@ fn javascript(input: &DeriveInput, data: &syn::DataEnum, decl: &rex_decl::ErrorC
         let pattern = pattern(syntax, |name| name != "message");
         let properties = variant.fields.iter().filter(|(name, _)| name != "message").map(|(name, _)| {
             let local = binding(name);
-            let name = rex_decl::names::lower_camel(name);
+            let name = rexc_decl::names::lower_camel(name);
             quote!(fields.insert(#name, #local)?;)
         });
         if variant.fields.iter().all(|(name, _)| name == "message") {
@@ -169,14 +169,14 @@ fn javascript(input: &DeriveInput, data: &syn::DataEnum, decl: &rex_decl::ErrorC
     quote! {
         const _: () = {
             #checks
-            impl ::rex::js::JsError for #name #bounds {
-                fn visit_errors(deps: &mut ::rex::js::Dependencies) {
-                    #(<#types as ::rex::js::Visit>::visit(deps);)*
+            impl ::rexc::js::JsError for #name #bounds {
+                fn visit_errors(deps: &mut ::rexc::js::Dependencies) {
+                    #(<#types as ::rexc::js::Visit>::visit(deps);)*
                 }
 
-                fn raise(self, call: ::rex::js::Call<'_>) -> ::rex::Result<::rex::js::Value<'_>> {
-                    let code = self.__rex_code();
-                    let message = self.__rex_message().into_owned();
+                fn raise(self, call: ::rexc::js::Call<'_>) -> ::rexc::Result<::rexc::js::Value<'_>> {
+                    let code = self.__rexc_code();
+                    let message = self.__rexc_message().into_owned();
                     let fields = match self { #(#arms)* };
                     call.raise(code, &message, fields)
                 }

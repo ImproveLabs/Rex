@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::thread;
 
-use rex_buffer::{layout, Error, HeapRegion, Kind, RegionExt, ERR_CLOSED, ERR_LAYOUT_DRIFT, ERR_RANGE, ERR_TOO_SMALL};
+use rexc_buffer::{layout, Error, HeapRegion, Kind, RegionExt, ERR_CLOSED, ERR_LAYOUT_DRIFT, ERR_RANGE, ERR_TOO_SMALL};
 
 layout! {
     /// A pose: position, then rotation.
@@ -37,7 +37,7 @@ layout! {
 }
 
 mod renamed {
-    rex_buffer::layout! {
+    rexc_buffer::layout! {
         /// Same name, one field fewer: what a Kotlin file generated before `wide` was added records.
         pub struct Wrist(WristView) = 128 {
             op: i32 = 0,
@@ -120,19 +120,19 @@ fn drift_names_the_field() {
 fn drift_messages_cover_kind_offset_extra_and_size() {
     let ours = "Wrist(16/8){op:i32@0,time:u64@8}";
     assert_eq!(
-        rex_buffer::describe_drift(ours, "Wrist(16/8){op:i32@0,time:i64@8}", "the Kotlin side"),
+        rexc_buffer::describe_drift(ours, "Wrist(16/8){op:i32@0,time:i64@8}", "the Kotlin side"),
         "layout Wrist: field 'time' is u64 at 8 in Rust but i64 at 8 on the Kotlin side"
     );
     assert_eq!(
-        rex_buffer::describe_drift(ours, "Wrist(16/8){op:i32@0,time:u64@8,more:u8@12}", "the Swift side"),
+        rexc_buffer::describe_drift(ours, "Wrist(16/8){op:i32@0,time:u64@8,more:u8@12}", "the Swift side"),
         "layout Wrist: field 'more' (u8 at 12) exists only on the Swift side"
     );
     assert_eq!(
-        rex_buffer::describe_drift(ours, "Wrist(24/8){op:i32@0,time:u64@8}", "the Kotlin side"),
+        rexc_buffer::describe_drift(ours, "Wrist(24/8){op:i32@0,time:u64@8}", "the Kotlin side"),
         "layout Wrist: it is 16 bytes in Rust but 24 on the Kotlin side"
     );
     assert_eq!(
-        rex_buffer::describe_drift(
+        rexc_buffer::describe_drift(
             "A(28/4){p:Pose@0}+Pose(28/4){tx:f32@0}",
             "A(28/4){p:Pose@0}+Pose(28/4){tx:f64@0}",
             "the Kotlin side"
@@ -202,7 +202,7 @@ fn two_threads_hand_frames_over_through_a_sync_field() {
                 let input = wrist.time().get() as i32 + wrist.window().tx().get() as i32;
                 wrist.step().set(input * 2);
                 // `op` doubles as the reply's sequence word here: a release store of an i32.
-                rex_buffer::Scalar::store_release(&wrist.op(), frame as i32);
+                rexc_buffer::Scalar::store_release(&wrist.op(), frame as i32);
             }
         })
     };
@@ -224,10 +224,10 @@ fn two_threads_hand_frames_over_through_a_sync_field() {
 
 #[test]
 fn a_bound_region_hands_out_views_without_rechecking() {
-    let bound = rex_buffer::Bound::<_, Wrist>::new(HeapRegion::new(Wrist::SIZE).unwrap()).unwrap();
+    let bound = rexc_buffer::Bound::<_, Wrist>::new(HeapRegion::new(Wrist::SIZE).unwrap()).unwrap();
     bound.view().op().set(5);
     assert_eq!(bound.view().op().get(), 5);
     let stale = HeapRegion::new(Wrist::SIZE).unwrap();
     stale.view::<WristStale>().unwrap();
-    assert_eq!(rex_buffer::Bound::<_, Wrist>::new(stale).err().map(|e| e.code), Some(ERR_LAYOUT_DRIFT.to_string()));
+    assert_eq!(rexc_buffer::Bound::<_, Wrist>::new(stale).err().map(|e| e.code), Some(ERR_LAYOUT_DRIFT.to_string()));
 }

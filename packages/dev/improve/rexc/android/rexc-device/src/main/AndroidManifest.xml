@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:label="Rexc device tests" android:extractNativeLibs="false">
+    <activity android:name="rexc.device.ProbeActivity" android:exported="false" />
+    <activity android:name="rexc.device.EarlyActivity" android:exported="false" />
+    <!-- A service in a process of its own, with its own Rexc host (SecondProcessTest). -->
+    <service android:name="rexc.device.SecondProcessService" android:exported="false" android:process=":second" />
+  </application>
+</manifest>

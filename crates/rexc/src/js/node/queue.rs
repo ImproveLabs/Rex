@@ -50,7 +50,7 @@ impl Queue {
     /// the event loop alive.
     pub fn new(env: napi_env) -> Option<Arc<Self>> {
         let mut function = std::ptr::null_mut();
-        let name = super::call::string(env, "rex");
+        let name = super::call::string(env, "rexc");
         let created = ok(unsafe {
             sys::napi_create_threadsafe_function(
                 env,

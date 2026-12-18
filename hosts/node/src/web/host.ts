@@ -1,14 +1,14 @@
 import {
   configureWebEvents,
-  rexWebAddListener,
-  rexWebDeliverEvent,
-  rexWebRustObserver,
+  rexcWebAddListener,
+  rexcWebDeliverEvent,
+  rexcWebRustObserver,
 } from "./events.ts";
 import {
-  rexWebAddRefClosure,
-  rexWebCallClosure,
-  rexWebReleaseClosure,
-  rexWebRetainClosure,
+  rexcWebAddRefClosure,
+  rexcWebCallClosure,
+  rexcWebReleaseClosure,
+  rexcWebRetainClosure,
 } from "./closures.ts";
 import type { ObservedHook } from "./events.ts";
 
@@ -61,13 +61,13 @@ export function configureWebHost(options: {
 
 export function assertReady() {
   if (!ready || !wasmInvoke) {
-    throw Object.assign(new Error("call rexWebReady() before using Rex modules on web"), {
-      code: "ERR_REX_WEB_NOT_READY",
+    throw Object.assign(new Error("call rexcWebReady() before using Rexc modules on web"), {
+      code: "ERR_REXC_WEB_NOT_READY",
     });
   }
 }
 
-export async function rexWebPlatformInvokeAsync(
+export async function rexcWebPlatformInvokeAsync(
   module: string,
   member: string,
   ...args: unknown[]
@@ -76,84 +76,84 @@ export async function rexWebPlatformInvokeAsync(
   if (!half) {
     throw Object.assign(
       new Error(`${module}.${member} has no web implementation`),
-      { code: "ERR_REX_UNSUPPORTED_PLATFORM" },
+      { code: "ERR_REXC_UNSUPPORTED_PLATFORM" },
     );
   }
   const out = half(...args);
   return out instanceof Promise ? out : out;
 }
 
-export function rexWebPlatformInvoke(module: string, member: string, ...args: unknown[]): unknown {
+export function rexcWebPlatformInvoke(module: string, member: string, ...args: unknown[]): unknown {
   const half = platform[module]?.[member];
   if (!half) {
     throw Object.assign(
       new Error(`${module}.${member} has no web implementation`),
-      { code: "ERR_REX_UNSUPPORTED_PLATFORM" },
+      { code: "ERR_REXC_UNSUPPORTED_PLATFORM" },
     );
   }
   const out = half(...args);
   if (out instanceof Promise) {
     throw Object.assign(new Error(`${module}.${member} is async; use the async invoke path`), {
-      code: "ERR_REX_WEB_ASYNC_REQUIRED",
+      code: "ERR_REXC_WEB_ASYNC_REQUIRED",
     });
   }
   return out;
 }
 
-/** Called from wasm imports (RexWebHost). */
-export const RexWebHost = {
-  rex_web_platform_invoke(module: string, member: string, args: unknown) {
+/** Called from wasm imports (RexcWebHost). */
+export const RexcWebHost = {
+  rexc_web_platform_invoke(module: string, member: string, args: unknown) {
     const unpacked = Array.isArray(args) ? args : args === undefined ? [] : [args];
-    return rexWebPlatformInvoke(module, member, ...unpacked);
+    return rexcWebPlatformInvoke(module, member, ...unpacked);
   },
-  rex_web_platform_invoke_async(module: string, member: string, args: unknown) {
+  rexc_web_platform_invoke_async(module: string, member: string, args: unknown) {
     const unpacked = Array.isArray(args) ? args : args === undefined ? [] : [args];
-    return rexWebPlatformInvokeAsync(module, member, ...unpacked);
+    return rexcWebPlatformInvokeAsync(module, member, ...unpacked);
   },
-  rex_web_deliver_event(module: string, event: string, payload: unknown) {
-    rexWebDeliverEvent(module, event, payload);
+  rexc_web_deliver_event(module: string, event: string, payload: unknown) {
+    rexcWebDeliverEvent(module, event, payload);
   },
-  rex_web_deliver_rust_event(module: string, event: string, payload: unknown) {
+  rexc_web_deliver_rust_event(module: string, event: string, payload: unknown) {
     const deliver = wasmDeliverRustEvent;
     if (!deliver) {
-      throw Object.assign(new Error("rexWebReady did not configure rust event delivery"), {
-        code: "ERR_REX_WEB_EVENT",
+      throw Object.assign(new Error("rexcWebReady did not configure rust event delivery"), {
+        code: "ERR_REXC_WEB_EVENT",
       });
     }
     deliver(module, event, payload);
   },
-  rex_web_rust_observer(module: string, event: string, delta: number) {
-    rexWebRustObserver(module, event, delta);
+  rexc_web_rust_observer(module: string, event: string, delta: number) {
+    rexcWebRustObserver(module, event, delta);
   },
-  rex_web_host_retain_closure(callback: (...args: unknown[]) => unknown) {
-    return rexWebRetainClosure((packed: unknown) => {
+  rexc_web_host_retain_closure(callback: (...args: unknown[]) => unknown) {
+    return rexcWebRetainClosure((packed: unknown) => {
       const args = Array.isArray(packed) ? packed : [packed];
       return callback(...args);
     });
   },
-  rex_web_host_release_closure(id: number) {
-    rexWebReleaseClosure(id);
+  rexc_web_host_release_closure(id: number) {
+    rexcWebReleaseClosure(id);
   },
-  rex_web_host_addref_closure(id: number) {
-    rexWebAddRefClosure(id);
+  rexc_web_host_addref_closure(id: number) {
+    rexcWebAddRefClosure(id);
   },
-  rex_web_call_closure_sync(id: number, args: unknown) {
-    const out = rexWebCallClosure(id, args);
+  rexc_web_call_closure_sync(id: number, args: unknown) {
+    const out = rexcWebCallClosure(id, args);
     if (out instanceof Promise) {
       throw Object.assign(new Error("async closure used from a sync Rust call"), {
-        code: "ERR_REX_WEB_CLOSURE",
+        code: "ERR_REXC_WEB_CLOSURE",
       });
     }
     return out;
   },
-  rex_web_call_closure_async(id: number, args: unknown) {
-    return Promise.resolve(rexWebCallClosure(id, args));
+  rexc_web_call_closure_async(id: number, args: unknown) {
+    return Promise.resolve(rexcWebCallClosure(id, args));
   },
-  rex_web_call_rust_sync_closure(id: number, args: unknown) {
+  rexc_web_call_rust_sync_closure(id: number, args: unknown) {
     const call = wasmRustSyncClosure;
     if (!call) {
-      throw Object.assign(new Error("rexWebReady did not configure rust sync closures"), {
-        code: "ERR_REX_WEB_CLOSURE",
+      throw Object.assign(new Error("rexcWebReady did not configure rust sync closures"), {
+        code: "ERR_REXC_WEB_CLOSURE",
       });
     }
     return call(id, args);
@@ -162,25 +162,25 @@ export const RexWebHost = {
 
 let wasmRustSyncClosure: ((id: number, args: unknown) => unknown) | null = null;
 
-export function rexWebInvoke(module: string, member: string, ...args: unknown[]) {
+export function rexcWebInvoke(module: string, member: string, ...args: unknown[]) {
   assertReady();
   return wasmInvoke!(module, member, packInvokeArgs(args));
 }
 
-export async function rexWebInvokeAsync(module: string, member: string, ...args: unknown[]) {
+export async function rexcWebInvokeAsync(module: string, member: string, ...args: unknown[]) {
   assertReady();
   if (wasmInvokeAsync) return wasmInvokeAsync(module, member, packInvokeArgs(args));
-  throw Object.assign(new Error("rexWebReady did not configure async wasm invoke"), {
-    code: "ERR_REX_WEB_ASYNC",
+  throw Object.assign(new Error("rexcWebReady did not configure async wasm invoke"), {
+    code: "ERR_REXC_WEB_ASYNC",
   });
 }
 
-export function rexWebDisposeObject(typeName: string, handle: number) {
+export function rexcWebDisposeObject(typeName: string, handle: number) {
   assertReady();
   const dispose = wasmDisposeObject;
   if (!dispose) {
-    throw Object.assign(new Error("rexWebReady did not configure object dispose"), {
-      code: "ERR_REX_WEB_OBJECT",
+    throw Object.assign(new Error("rexcWebReady did not configure object dispose"), {
+      code: "ERR_REXC_WEB_OBJECT",
     });
   }
   dispose(typeName, handle);
@@ -188,10 +188,10 @@ export function rexWebDisposeObject(typeName: string, handle: number) {
 
 let wasmDisposeObject: ((typeName: string, handle: number) => void) | null = null;
 
-export function rexWebAddModuleListener(
+export function rexcWebAddModuleListener(
   module: string,
   event: string,
   listener: (payload: unknown) => void,
 ) {
-  return rexWebAddListener(module, event, listener);
+  return rexcWebAddListener(module, event, listener);
 }

@@ -1,4 +1,4 @@
-// Where the parts of Rex are: in the published package, or in a Rex checkout (hosts/node inside the repository).
+// Where the parts of Rexc are: in the published package, or in a Rexc checkout (hosts/node inside the repository).
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -6,11 +6,11 @@ import { fileURLToPath } from "node:url";
 
 export const PACKAGE_NAME = "@improvelabs/rexc";
 
-export interface RexPaths {
+export interface RexcPaths {
   /** The package root (the directory of its package.json). */
   root: string;
   version: string;
-  /** `true` in a Rex checkout, where the crates and Apple sources are outside the package. */
+  /** `true` in a Rexc checkout, where the crates and Apple sources are outside the package. */
   checkout: boolean;
   /** The directory holding the crates (`rexc`, `rexc-macros`, ..., `rexc-codegen`). */
   crates: string;
@@ -31,22 +31,22 @@ function packageRootFrom(start: string): string {
   }
 }
 
-/** The paths of the Rex package at `root` (by default, the one this file belongs to). */
-export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.meta.url)))): RexPaths {
+/** The paths of the Rexc package at `root` (by default, the one this file belongs to). */
+export function rexcPaths(root = packageRootFrom(dirname(fileURLToPath(import.meta.url)))): RexcPaths {
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
     version: string;
     bin?: Record<string, string>;
   };
   const checkout = !existsSync(join(root, "crates", "rexc", "Cargo.toml"));
   const repo = resolve(root, "../..");
-  const appleSources = checkout ? join(repo, "rex-apple", "Sources") : join(root, "apple");
+  const appleSources = checkout ? join(repo, "rexc-apple", "Sources") : join(root, "apple");
   const packagedMaven = join(root, "android", "maven");
   return {
     root,
     version: pkg.version,
     checkout,
     crates: checkout ? join(repo, "crates") : join(root, "crates"),
-    cli: join(root, pkg.bin?.rex ?? "bin/rex.js"),
+    cli: join(root, pkg.bin?.rexc ?? "bin/rexc.js"),
     android: {
       autolinking: join(root, "android", "autolinking"),
       link: join(root, "android", "link"),
@@ -54,26 +54,26 @@ export function rexPaths(root = packageRootFrom(dirname(fileURLToPath(import.met
     },
     apple: {
       dir: join(root, "apple"),
-      core: checkout ? join(repo, "rex-apple") : join(root, "apple"),
-      macros: checkout ? join(repo, "rex-apple", ".build", "release", "RexMacros") : join(root, "apple", "bin", "RexMacros"),
-      modulemap: join(appleSources, "RexCoreC", "module.modulemap"),
+      core: checkout ? join(repo, "rexc-apple") : join(root, "apple"),
+      macros: checkout ? join(repo, "rexc-apple", ".build", "release", "RexcMacros") : join(root, "apple", "bin", "RexcMacros"),
+      modulemap: join(appleSources, "RexcCoreC", "module.modulemap"),
     },
     templates: join(root, "templates"),
   };
 }
 
 /** The `@improvelabs/rexc` an app at `projectRoot` installed, else the one running. */
-export function rexPathsFor(projectRoot: string): RexPaths {
+export function rexcPathsFor(projectRoot: string): RexcPaths {
   for (const dir of nodeModulePaths(projectRoot)) {
     const candidate = join(dir, PACKAGE_NAME);
     if (existsSync(join(candidate, "package.json"))) {
-      const paths = rexPaths(realpath(candidate));
-      // Generated manifests name Rex's crates through the app's node_modules, not the store path it resolves to, so
-      // they stay the same across checkouts, worktrees with a linked node_modules, and Rex versions.
+      const paths = rexcPaths(realpath(candidate));
+      // Generated manifests name Rexc's crates through the app's node_modules, not the store path it resolves to, so
+      // they stay the same across checkouts, worktrees with a linked node_modules, and Rexc versions.
       return paths.checkout ? paths : { ...paths, crates: join(candidate, "crates") };
     }
   }
-  return rexPaths();
+  return rexcPaths();
 }
 
 /** Use the host's package search paths, including workspace and isolated installs. */

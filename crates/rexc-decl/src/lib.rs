@@ -1,5 +1,5 @@
-//! One reading of the declarations Rex takes from Rust (REX.md): `#[rex::module]` traits and the types with a Rex
-//! derive. The macros and `rex-codegen` read declarations through this crate and nowhere else, so a declaration
+//! One reading of the declarations Rexc takes from Rust (REXC.md): `#[rexc::module]` traits and the types with a Rexc
+//! derive. The macros and `rexc-codegen` read declarations through this crate and nowhere else, so a declaration
 //! cannot mean one thing to `rustc` and another to the generator. It also holds what both derive from a declaration:
 //! the canonical text and fingerprint of every member ([`canonical`]) and its Android transport ([`transport`]).
 //! Every error points at the declaration it is about and has a code ([`codes`]).

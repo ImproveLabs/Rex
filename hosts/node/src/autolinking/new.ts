@@ -1,7 +1,7 @@
-// `rex new`: a module package with Rust, Kotlin, Swift and TypeScript halves, from templates/module.
+// `rexc new`: a module package with Rust, Kotlin, Swift and TypeScript halves, from templates/module.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import type { RexPaths } from "./paths.ts";
+import type { RexcPaths } from "./paths.ts";
 
 export interface NewModuleOptions {
   /** The package directory to create. */
@@ -10,7 +10,7 @@ export interface NewModuleOptions {
   name?: string;
   /** The module's name in PascalCase (default: from the package name). */
   module?: string;
-  /** The Kotlin package (default: `rex.modules.<name>`). */
+  /** The Kotlin package (default: `rexc.modules.<name>`). */
   kotlinPackage?: string;
 }
 
@@ -22,7 +22,7 @@ const pascal = (name: string) =>
     .map((part) => part[0]!.toUpperCase() + part.slice(1))
     .join("");
 
-export function newModule(rex: RexPaths, options: NewModuleOptions): string[] {
+export function newModule(rexc: RexcPaths, options: NewModuleOptions): string[] {
   const dir = resolve(options.dir);
   if (existsSync(dir) && readdirSync(dir).length > 0) throw new Error(`${dir} exists and is not empty`);
   const name = options.name ?? basename(dir);
@@ -30,7 +30,7 @@ export function newModule(rex: RexPaths, options: NewModuleOptions): string[] {
   const module = options.module ?? pascal(name);
   if (!/^[A-Z][A-Za-z0-9]*$/.test(module)) throw new Error(`${module} is not a PascalCase module name`);
   const crate = name.replace(/^@[^/]+\//, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const kotlinPackage = options.kotlinPackage ?? `rex.modules.${crate.replaceAll("-", "")}`;
+  const kotlinPackage = options.kotlinPackage ?? `rexc.modules.${crate.replaceAll("-", "")}`;
   if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(kotlinPackage)) throw new Error(`${kotlinPackage} is not a Kotlin package`);
 
   const tokens: Record<string, string> = {
@@ -39,7 +39,7 @@ export function newModule(rex: RexPaths, options: NewModuleOptions): string[] {
     __CRATE__: crate,
     __KOTLIN_PACKAGE__: kotlinPackage,
     __KOTLIN_PATH__: kotlinPackage.replaceAll(".", "/"),
-    __REX_VERSION__: rex.version,
+    __REXC_VERSION__: rexc.version,
   };
   const fill = (text: string) => text.replace(/__[A-Z_]+__/g, (token) => tokens[token] ?? token);
 
@@ -57,7 +57,7 @@ export function newModule(rex: RexPaths, options: NewModuleOptions): string[] {
       else write(target, fill(readFileSync(source, "utf8")));
     }
   };
-  copy(join(rex.templates, "module"), dir);
+  copy(join(rexc.templates, "module"), dir);
   write(join(dir, ".gitignore"), "node_modules/\ncrates/target/\ncrates/Cargo.lock\n");
   return written;
 }

@@ -1,4 +1,4 @@
-// App-owned owner crates inside the app's Cargo workspace (rex 0.4.1).
+// App-owned owner crates inside the app's Cargo workspace (rexc 0.4.1).
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -59,7 +59,7 @@ export function workspaceMemberPath(workspace: EnclosingWorkspace, projectRoot: 
 type PatchedManifest = { patch?: { "crates-io"?: Record<string, { path?: string }> } };
 
 /** `[patch.crates-io]` entries the generated link crate needs, as paths relative to `workspaceRoot`. */
-export function requiredRexPatchesFromLinkManifest(linkCargoToml: string, linkDir: string, workspaceRoot: string): Record<string, string> {
+export function requiredRexcPatchesFromLinkManifest(linkCargoToml: string, linkDir: string, workspaceRoot: string): Record<string, string> {
   const parsed = parseToml(linkCargoToml) as PatchedManifest;
   const out: Record<string, string> = {};
   for (const [name, spec] of Object.entries(parsed.patch?.["crates-io"] ?? {})) {

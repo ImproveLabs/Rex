@@ -4,7 +4,7 @@ plugins {
   id 'io.github.expo.modules.v2'
 }
 
-def abis = providers.gradleProperty("rex.android.abis")
+def abis = providers.gradleProperty("rexc.android.abis")
   .orElse(providers.gradleProperty("reactNativeArchitectures"))
   .getOrElse("arm64-v8a").split(",").collect { it.trim() }
 def packaged = file("../cpp/CMakeLists.txt")
@@ -18,7 +18,7 @@ def minSdkVal = rootProject.extensions.extraProperties.has('minSdkVersion')
   : 24
 
 android {
-  namespace 'dev.improve.rex.link'
+  namespace 'dev.improve.rexc.link'
   compileSdk sdkVersion
   if (standalone) {
     // The Maven AAR leaves both libraries to the host so there is only one copy of Kolibri.
@@ -56,11 +56,11 @@ kotlin {
 }
 
 dependencies {
-  implementation rootProject.ext.rexRuntime
+  implementation rootProject.ext.rexcRuntime
   // Prefab needs the headers on the compile classpath. Match repos/expo-modules-v2-android/gradle/libs.versions.toml.
   if (standalone) implementation 'com.facebook.react:react-android:0.88.1'
   // The compiler expands discoveredExpoModules() from the modules on this classpath.
-  rexModuleDirs.each { dir ->
+  rexcModuleDirs.each { dir ->
     implementation rootProject.allprojects.find { it.projectDir.canonicalPath == dir }
   }
 }

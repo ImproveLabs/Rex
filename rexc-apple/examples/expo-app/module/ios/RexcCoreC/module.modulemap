@@ -1,0 +1,8 @@
+// RexcCore's C types and its buffers (rexc_apple.h, rexc_buffers.h, copied in from rexc-apple/Sources/RexcCoreC by expo-app.mjs) and the
+// functions that the Rust static library exports to the harness (rexc_spike.h).
+module RexcCoreC {
+  header "rexc_apple.h"
+  header "rexc_buffers.h"
+  header "rexc_spike.h"
+  export *
+}

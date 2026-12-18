@@ -6,7 +6,7 @@ function plainObject(value: unknown): boolean {
 }
 
 class ArgumentError extends Error {
-  readonly code = "ERR_REX_ARGUMENT";
+  readonly code = "ERR_REXC_ARGUMENT";
 }
 
 function argument<T>(expected: string, convert: () => T): T {
@@ -19,7 +19,7 @@ function argument<T>(expected: string, convert: () => T): T {
   }
 }
 
-export const rexWebEncode = {
+export const rexcWebEncode = {
   record<T extends object>(name: string, value: T, encode: (record: T) => unknown): unknown {
     return argument(`a plain ${name} object`, () => {
       if (!plainObject(value)) throw new TypeError("Invalid record");

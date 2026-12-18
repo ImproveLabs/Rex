@@ -1,4 +1,4 @@
-// The two configs autolinking reads, each a `"rex"` key in a file the package already has: a module's in its
+// The two configs autolinking reads, each a `"rexc"` key in a file the package already has: a module's in its
 // `expo-module.config.json`, beside Expo's own keys, and the app's in its package.json (docs/AUTOLINKING.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { z } from "zod";
 
 /** The file holding a module's config, under {@link MODULE_CONFIG_KEY}. Expo ignores keys it does not know. */
 export const MODULE_CONFIG_FILE = "expo-module.config.json";
-export const MODULE_CONFIG_KEY = "rex";
+export const MODULE_CONFIG_KEY = "rexc";
 
 const androidLibrarySchema = z.strictObject({
   crate: z.string().min(1),
@@ -25,7 +25,7 @@ export const moduleConfigSchema = z.strictObject({
 export type ModuleConfig = z.infer<typeof moduleConfigSchema>;
 
 /** The link crates a `link.crates` entry can join: `android` and `apple` (the app's library), `web`
- * (`rex rust build --platform web`) and `node` (the Node add-on). */
+ * (`rexc rust build --platform web`) and `node` (the Node add-on). */
 export const LINK_PLATFORMS = ["android", "apple", "web", "node"] as const;
 export type LinkPlatform = (typeof LINK_PLATFORMS)[number];
 /** A `link.crates` entry: a crate directory, linked by every link crate, or one with the link crates it joins. */
@@ -45,12 +45,12 @@ export const appConfigSchema = z.strictObject({
     .strictObject({
       /** When set, this app crate is the shipped cdylib/staticlib; the generated link crate is an rlib. */
       owner: z.string().min(1).optional(),
-      library: z.string().regex(/^[a-z_][a-z0-9_]*$/).default("rex_app"),
+      library: z.string().regex(/^[a-z_][a-z0-9_]*$/).default("rexc_app"),
       crates: z.array(linkCrateSchema).default([]),
-      dir: z.string().default(".rex/link"),
+      dir: z.string().default(".rexc/link"),
       autoStart: z.boolean().default(true),
     })
-    .default({ library: "rex_app", crates: [], dir: ".rex/link", autoStart: true }),
+    .default({ library: "rexc_app", crates: [], dir: ".rexc/link", autoStart: true }),
 });
 export type AppConfig = z.infer<typeof appConfigSchema>;
 
@@ -73,8 +73,8 @@ export function readJson(path: string): unknown {
 }
 
 /**
- * The module config at a package root: the `"rex"` key of its `expo-module.config.json`, or `undefined` when
- * there is no such key and the package is not a Rex module.
+ * The module config at a package root: the `"rexc"` key of its `expo-module.config.json`, or `undefined` when
+ * there is no such key and the package is not a Rexc module.
  */
 export function readModuleConfig(packageRoot: string): ModuleConfig | undefined {
   const path = join(packageRoot, MODULE_CONFIG_FILE);
@@ -86,6 +86,6 @@ export function readModuleConfig(packageRoot: string): ModuleConfig | undefined 
 
 export function readAppConfig(projectRoot: string): AppConfig {
   const path = join(projectRoot, "package.json");
-  const pkg = readJson(path) as { rex?: unknown };
-  return parse(appConfigSchema, pkg.rex ?? {}, `${path} "rex"`);
+  const pkg = readJson(path) as { rexc?: unknown };
+  return parse(appConfigSchema, pkg.rexc ?? {}, `${path} "rexc"`);
 }

@@ -1,6 +1,6 @@
-/// Whether the process has a host for platform modules, which a start hook marked `#[rex::start(host)]` needs: on
-/// Android, a `RexHost` started (and not closed) when it is asked; on Apple platforms and the web, always, since their
-/// registry is the process's own. Never with `rex`'s `mock` feature (the Bun and Node add-on, or a test), where every
+/// Whether the process has a host for platform modules, which a start hook marked `#[rexc::start(host)]` needs: on
+/// Android, a `RexcHost` started (and not closed) when it is asked; on Apple platforms and the web, always, since their
+/// registry is the process's own. Never with `rexc`'s `mock` feature (the Bun and Node add-on, or a test), where every
 /// platform module is a mock.
 pub fn has_host() -> bool {
     #[cfg(feature = "mock")]

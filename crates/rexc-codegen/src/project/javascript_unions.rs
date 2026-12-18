@@ -1,10 +1,10 @@
 use crate::coded;
 use crate::RustTypes;
-use rex_decl::{Declarations, RustType};
+use rexc_decl::{Declarations, RustType};
 
 use super::types::names;
 
-/// REX0210: a member JavaScript calls must not reach a union JavaScript cannot tell the cases of apart.
+/// REXC0210: a member JavaScript calls must not reach a union JavaScript cannot tell the cases of apart.
 /// The union `name` reaches (itself included) that JavaScript cannot tell the cases of apart, and why.
 pub(crate) fn javascript_ambiguity_of(types: &RustTypes, name: &str) -> Option<(String, String)> {
     ambiguous(types, name, &mut Vec::new())
@@ -37,19 +37,19 @@ fn ambiguous(types: &RustTypes, name: &str, open: &mut Vec<String>) -> Option<(S
 }
 
 pub(super) fn check_javascript_unions(declarations: &Declarations, types: &RustTypes) -> Result<(), String> {
-    for module in declarations.modules.iter().filter(|m| m.audience != rex_decl::Audience::Rs) {
+    for module in declarations.modules.iter().filter(|m| m.audience != rexc_decl::Audience::Rs) {
         for member in module.members.iter().filter(|m| m.exported_to_javascript(module)) {
             let mut named = Vec::new();
             member.parameters.iter().for_each(|p| names(&p.ty, &mut named));
             names(&member.returns, &mut named);
             if let Some((union, reason)) = named.iter().find_map(|n| javascript_ambiguity_of(types, n)) {
                 return Err(coded(
-                    rex_decl::codes::JAVASCRIPT_UNION,
+                    rexc_decl::codes::JAVASCRIPT_UNION,
                     &format!("{}::{}", module.name, member.name),
                     format!(
                         "it reaches the union `{union}`, which JavaScript cannot tell the cases of apart ({reason})"
                     ),
-                    "mark the member `#[rex(rs)]`, or give the cases values JavaScript tells apart",
+                    "mark the member `#[rexc(rs)]`, or give the cases values JavaScript tells apart",
                 ));
             }
         }

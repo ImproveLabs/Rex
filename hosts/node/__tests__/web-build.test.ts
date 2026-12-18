@@ -18,16 +18,16 @@ test("Metro sees the ignore directive first in the published glue import", () =>
 
 test.each(["ts", "js"])("the published loader imports relative .%s glue as JavaScript", async (ext) => {
   // Each loader caches its first initialization. Give each case a fresh module.
-  const { rexWebReady } = await import(`${ready}?${ext}`);
-  const wasmUrl = new URL("./web-fixture/.rex/web/rex_link_bg.wasm", import.meta.url).href;
-  const glueUrl = `../../../__tests__/web-fixture/.rex/web/rex_link.${ext}`;
+  const { rexcWebReady } = await import(`${ready}?${ext}`);
+  const wasmUrl = new URL("./web-fixture/.rexc/web/rexc_link_bg.wasm", import.meta.url).href;
+  const glueUrl = `../../../__tests__/web-fixture/.rexc/web/rexc_link.${ext}`;
   // The source runtime's round-trip tests share this global with the built runtime.
-  const globals = globalThis as { RexWebHost?: unknown };
-  const previousHost = globals.RexWebHost;
+  const globals = globalThis as { RexcWebHost?: unknown };
+  const previousHost = globals.RexcWebHost;
   try {
-    await expect(rexWebReady({ glueUrl, wasmUrl })).resolves.toBeUndefined();
+    await expect(rexcWebReady({ glueUrl, wasmUrl })).resolves.toBeUndefined();
   } finally {
-    if (previousHost === undefined) delete globals.RexWebHost;
-    else globals.RexWebHost = previousHost;
+    if (previousHost === undefined) delete globals.RexcWebHost;
+    else globals.RexcWebHost = previousHost;
   }
 });

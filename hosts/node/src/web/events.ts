@@ -30,7 +30,7 @@ export function configureWebEvents(
   deliverRustEvent = rustDeliver;
 }
 
-export function rexWebDeliverEvent(module: string, event: string, payload: unknown) {
+export function rexcWebDeliverEvent(module: string, event: string, payload: unknown) {
   deliverRustEvent?.(module, event, payload);
   const k = key(module, event);
   const entries = listeners.get(k);
@@ -47,7 +47,7 @@ export function rexWebDeliverEvent(module: string, event: string, payload: unkno
   }
 }
 
-export function rexWebRustObserver(module: string, event: string, delta: number) {
+export function rexcWebRustObserver(module: string, event: string, delta: number) {
   const k = key(module, event);
   const next = (rustObservers.get(k) ?? 0) + delta;
   if (next <= 0) {
@@ -61,13 +61,13 @@ export function rexWebRustObserver(module: string, event: string, delta: number)
   }
 }
 
-export function rexWebAddListener(
+export function rexcWebAddListener(
   module: string,
   event: string,
   listener: (payload: unknown) => void,
 ): { remove(): void } {
   if (typeof listener !== "function") {
-    throw new TypeError("rex web: a listener must be a function");
+    throw new TypeError("rexc web: a listener must be a function");
   }
   const entry: ListenerEntry = { listener, active: true };
   const current = listFor(module, event);

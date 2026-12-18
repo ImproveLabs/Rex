@@ -1,7 +1,7 @@
 // Services the main dispatch queue (where Swift's MainActor runs) from Bun's JavaScript thread, which
 // is the process's main thread: plain `bun` never runs the main CFRunLoop, so `await MainActor.run`
 // would wait forever. A host that runs Bun on a worker thread and the run loop on the main thread needs no
-// pump. The same pump serves the NodeSwift and the Rex add-on.
+// pump. The same pump serves the NodeSwift and the Rexc add-on.
 import { dlopen, FFIType } from "bun:ffi";
 
 const cf = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", {

@@ -17,7 +17,7 @@ pub(super) fn return_type(output: &ReturnType) -> Result<(TypeRef, Option<Type>,
     }
     let bad_result = |span| {
         Diagnostic::new(codes::RUST_RESULT, span, "a fallible Rust export declares both its value and error types")
-            .help("write `Result<T, E>` with a named error type that implements `rex::ErrorCodes`")
+            .help("write `Result<T, E>` with a named error type that implements `rexc::ErrorCodes`")
     };
     let PathArguments::AngleBracketed(arguments) = &last.arguments else { return Err(bad_result(ty.span())) };
     let args: Vec<_> = arguments.args.iter().collect();

@@ -1,13 +1,13 @@
 # Run 3: main-actor members (Bun only)
 
-After `@MainActor @Rex` async members started their task on the main actor (no global-executor hop). The bench
-member is `@MainActor @Rex func onMain() async -> Bool { true }`; the NodeSwift add-on uses the same body through a
+After `@MainActor @Rexc` async members started their task on the main actor (no global-executor hop). The bench
+member is `@MainActor @Rexc func onMain() async -> Bool { true }`; the NodeSwift add-on uses the same body through a
 `mainActorPromise` helper. macOS, Apple silicon, release builds, Bun 1.4.5, a shared machine under load (load average
 about 20 to 35).
 
 Median of all batches (range), 3 process(es) per column.
 
-| Measurement | NodeSwift add-on (Bun) | Rex, generated Node half (Bun) |
+| Measurement | NodeSwift add-on (Bun) | Rexc, generated Node half (Bun) |
 |---|---|---|
 | load library (first, in process) [ms] | 4.18 (3.65–5.37) | 4.02 (4.01–5.93) |
 | add(1, 2) [ns/call] | 3897 (3791–4003) | 106 (102–110) |

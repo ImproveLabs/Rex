@@ -1,7 +1,7 @@
 import Foundation
 import NodeAPI
 
-// The same bodies as ../rex/Sources/BenchRex/Bench.swift.
+// The same bodies as ../rexc/Sources/BenchRexc/Bench.swift.
 
 struct BenchState: Encodable, Sendable {
   var bundleId: String?
@@ -45,7 +45,7 @@ func mainActorPromise<T: NodeValueConvertible & Sendable>(
   return deferred.promise
 }
 
-/// The same, with the body on Swift's global executor (what a Rex async member does).
+/// The same, with the body on Swift's global executor (what a Rexc async member does).
 @NodeActor
 func globalPromise<T: NodeValueConvertible & Sendable>(
   _ operation: @escaping @Sendable () async throws -> T

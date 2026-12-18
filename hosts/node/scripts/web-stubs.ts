@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const source = join(import.meta.dirname, "../../../crates/rex-web-fixture/generated/typescript");
+const source = join(import.meta.dirname, "../../../crates/rexc-web-fixture/generated/typescript");
 const destination = join(import.meta.dirname, "../__tests__/web-fixture/stubs/typescript");
 
 export function* webStubs() {

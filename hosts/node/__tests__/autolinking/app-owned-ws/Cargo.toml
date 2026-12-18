@@ -1,13 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/rex-fixture-shared", "crates/rex-fixture-owned-ws", ".rex/link"]
+members = ["crates/rexc-fixture-shared", "crates/rexc-fixture-owned-ws", ".rexc/link"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 
 [workspace.dependencies]
-rex-fixture-shared = { path = "crates/rex-fixture-shared" }
+rexc-fixture-shared = { path = "crates/rexc-fixture-shared" }
 
 [patch.crates-io]
 rexc = { path = "../../../../../crates/rexc" }

@@ -2,7 +2,7 @@ mod platform_fields;
 use platform_fields::{Batch, Change, Event, Handles};
 
 pub struct Events;
-#[rex::module]
+#[rexc::module]
 impl Events {
     pub fn submit(event: Event) {
         let _ = event;
@@ -13,29 +13,29 @@ impl Events {
     }
 }
 
-#[rex::listener]
+#[rexc::listener]
 pub trait Updates: Send + Sync {
     fn changed(&self, change: &Change);
 }
 
 pub struct Session;
-#[rex::object]
+#[rexc::object]
 impl Session {
     pub fn handles(&self) -> Handles {
         unreachable!()
     }
 }
 
-#[derive(rex::ErrorCodes)]
+#[derive(rexc::ErrorCodes)]
 pub enum ExportError {
-    #[rex(code = "ERR_ACTIVITY")]
-    Gone { activity: rex::ActivityId },
+    #[rexc(code = "ERR_ACTIVITY")]
+    Gone { activity: rexc::ActivityId },
 }
 
 pub struct Activities;
-#[rex::module]
+#[rexc::module]
 impl Activities {
     pub fn activity() -> Result<(), ExportError> {
-        Err(ExportError::Gone { activity: rex::ActivityId(1) })
+        Err(ExportError::Gone { activity: rexc::ActivityId(1) })
     }
 }

@@ -12,7 +12,7 @@ pub struct Member {
 unsafe impl Sync for Member {}
 impl Member {
     /// # Safety
-    /// `invoke` must obey rex_js.h and return only a handle from the supplied call, or null.
+    /// `invoke` must obey rexc_js.h and return only a handle from the supplied call, or null.
     pub const unsafe fn new(name: &'static str, arity: u32, invoke: Invoke) -> Self {
         Self { name: Span::new(name), arity, flags: 0, invoke }
     }

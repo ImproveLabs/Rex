@@ -2,7 +2,7 @@
 
 // The benchmark library as a NodeSwift add-on, as NodeSwift add-ons are commonly built (NodeSwift 1.5.1,
 // promises through a NodeAsyncQueue, settled by a mainActorPromise helper). Same Swift bodies as
-// ../rex.
+// ../rexc.
 import PackageDescription
 
 let package = Package(

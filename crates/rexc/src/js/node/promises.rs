@@ -86,7 +86,7 @@ impl Scope {
 
     fn run(&self, member: &Member, c: &mut NodeCall, id: u64, options: Option<napi_value>) -> Result<(), napi_value> {
         let env = self.env;
-        let failed = |fallback: &str| take_exception(env).unwrap_or_else(|| error(env, "ERR_REX_JS", fallback));
+        let failed = |fallback: &str| take_exception(env).unwrap_or_else(|| error(env, "ERR_REXC_JS", fallback));
         if let Some(options) = options {
             let signal = get(env, options, "signal").ok_or_else(|| failed("could not read the signal"))?;
             if type_of(env, signal) != Some(ValueType::napi_undefined) {
@@ -138,7 +138,7 @@ impl Scope {
             return Err(failure);
         }
         if result.is_null() {
-            return Err(error(env, "ERR_REX_JS", "invalid Rex future"));
+            return Err(error(env, "ERR_REXC_JS", "invalid Rexc future"));
         }
         Ok(())
     }

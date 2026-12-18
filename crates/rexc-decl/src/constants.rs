@@ -87,10 +87,10 @@ pub fn constant_export(item: &ItemConst, args: &[Arg]) -> Result<ConstantExport>
     let error = |span, message| {
         Diagnostic::new(codes::CONSTANT_ATTRIBUTE, span, message)
             .within(item.ident.to_string())
-            .help("write a pub const with #[rex::constant(typescript, kotlin, swift)], listing only the languages that need it")
+            .help("write a pub const with #[rexc::constant(typescript, kotlin, swift)], listing only the languages that need it")
     };
     if !matches!(item.vis, Visibility::Public(_)) {
-        return Err(error(item.ident.span(), "a Rex constant must be public"));
+        return Err(error(item.ident.span(), "a Rexc constant must be public"));
     }
     let mut export = ConstantExport::default();
     for arg in args {
@@ -135,5 +135,5 @@ pub fn constant_export(item: &ItemConst, args: &[Arg]) -> Result<ConstantExport>
 
 pub(crate) fn is_constant_attribute(meta: &syn::Meta) -> bool {
     let path = &meta.path().segments;
-    meta.path().is_ident("constant") || path.len() == 2 && path[0].ident == "rex" && path[1].ident == "constant"
+    meta.path().is_ident("constant") || path.len() == 2 && path[0].ident == "rexc" && path[1].ident == "constant"
 }

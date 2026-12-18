@@ -1,14 +1,14 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use rex_decl::{Arg, ConstantLanguage, MAX_SAFE_INTEGER};
+use rexc_decl::{Arg, ConstantLanguage, MAX_SAFE_INTEGER};
 use syn::{ItemConst, Type};
 
 pub(super) fn expand(item: ItemConst, args: &[Arg]) -> syn::Result<TokenStream> {
-    let export = rex_decl::constant_export(&item, args).map_err(|error| error.to_syn())?;
+    let export = rexc_decl::constant_export(&item, args).map_err(|error| error.to_syn())?;
     let checks = if export.languages.contains(&ConstantLanguage::TypeScript) {
         let name = &item.ident;
         let message = quote!(::core::concat!(
-            "[REX0218] ",
+            "[REXC0218] ",
             ::core::module_path!(),
             "::",
             ::core::stringify!(#name),
@@ -28,12 +28,12 @@ pub(super) fn expand(item: ItemConst, args: &[Arg]) -> syn::Result<TokenStream> 
 
 /// Check the evaluated Rust value, so aliases and casts use rustc's target width and const semantics.
 fn check(ty: &Type, value: TokenStream, message: &TokenStream) -> TokenStream {
-    if let Some(inner) = rex_decl::option_inner(ty) {
-        let check = check(inner, quote!(__rex_value), message);
+    if let Some(inner) = rexc_decl::option_inner(ty) {
+        let check = check(inner, quote!(__rexc_value), message);
         return if check.is_empty() {
             check
         } else {
-            quote!(if let ::core::option::Option::Some(__rex_value) = #value { #check })
+            quote!(if let ::core::option::Option::Some(__rexc_value) = #value { #check })
         };
     }
     match ty {
@@ -42,8 +42,8 @@ fn check(ty: &Type, value: TokenStream, message: &TokenStream) -> TokenStream {
             if last.arguments.is_empty() && matches!(last.ident.to_string().as_str(), "i64" | "u64" | "isize" | "usize")
             {
                 quote! {
-                    let __rex_integer = *(#value) as i128;
-                    ::core::assert!(__rex_integer >= -#MAX_SAFE_INTEGER && __rex_integer <= #MAX_SAFE_INTEGER, #message);
+                    let __rexc_integer = *(#value) as i128;
+                    ::core::assert!(__rexc_integer >= -#MAX_SAFE_INTEGER && __rexc_integer <= #MAX_SAFE_INTEGER, #message);
                 }
             } else {
                 TokenStream::new()
@@ -66,17 +66,17 @@ fn check(ty: &Type, value: TokenStream, message: &TokenStream) -> TokenStream {
 }
 
 fn check_list(element: &Type, value: TokenStream, message: &TokenStream) -> TokenStream {
-    let check = check(element, quote!(__rex_item), message);
+    let check = check(element, quote!(__rexc_item), message);
     if check.is_empty() {
         return check;
     }
     quote! {{
-        let __rex_items = #value;
-        let mut __rex_index = 0;
-        while __rex_index < __rex_items.len() {
-            let __rex_item = &__rex_items[__rex_index];
+        let __rexc_items = #value;
+        let mut __rexc_index = 0;
+        while __rexc_index < __rexc_items.len() {
+            let __rexc_item = &__rexc_items[__rexc_index];
             #check
-            __rex_index += 1;
+            __rexc_index += 1;
         }
     }}
 }

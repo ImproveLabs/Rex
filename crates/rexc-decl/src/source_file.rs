@@ -8,12 +8,12 @@ use crate::error_codes::is_error_codes;
 
 fn has_attribute(meta: &syn::Meta, name: &str) -> bool {
     let path = &meta.path().segments;
-    meta.path().is_ident(name) || path.len() == 2 && path[0].ident == "rex" && path[1].ident == name
+    meta.path().is_ident(name) || path.len() == 2 && path[0].ident == "rexc" && path[1].ident == name
 }
 
 fn is_module_attribute(meta: &syn::Meta) -> bool {
     let segments: Vec<String> = meta.path().segments.iter().map(|s| s.ident.to_string()).collect();
-    segments == ["rex", "module"] || segments == ["module"]
+    segments == ["rexc", "module"] || segments == ["module"]
 }
 
 /// Reads one source file's declarations, and those of its inline `mod` blocks.
@@ -54,7 +54,7 @@ fn type_imports(items: &[syn::Item]) -> TypeImports {
     imports
 }
 
-/// The `#[rex::service]`, `#[rex::provide]` or `#[rex::start]` attribute among `attrs`, with its arguments, when it is
+/// The `#[rexc::service]`, `#[rexc::provide]` or `#[rexc::start]` attribute among `attrs`, with its arguments, when it is
 /// there: an error when it is conditional (under a `cfg_attr`, or in a module under a `cfg`).
 fn linked_attribute(
     attrs: &[syn::Attribute],
@@ -70,7 +70,7 @@ fn linked_attribute(
     if let Some(gate) = parent {
         return Err(conditional(gate)
             .within(place())
-            .help(format!("declare it unconditionally; target a platform with `#[rex::{}(android)]`", kind.name())));
+            .help(format!("declare it unconditionally; target a platform with `#[rexc::{}(android)]`", kind.name())));
     }
     Ok(Some(match &attr.meta {
         syn::Meta::List(list) => read_args(list.tokens.clone())?,
@@ -152,7 +152,7 @@ fn read_items(
                             "duplicate constant export",
                         )
                         .within(item.ident.to_string())
-                        .help("list the languages in one #[rex::constant(...)] attribute"));
+                        .help("list the languages in one #[rexc::constant(...)] attribute"));
                     }
                     let args = match &attr.meta {
                         syn::Meta::List(list) => read_args(list.tokens.clone())?,
@@ -193,7 +193,7 @@ fn read_items(
                             "a listener takes no attribute arguments",
                         )
                         .within(item.ident.to_string())
-                        .help("write #[rex::listener] on the trait"));
+                        .help("write #[rexc::listener] on the trait"));
                     }
                     let listener = crate::read_rust_listener(item)?;
                     out.rust_module_imports.insert(listener.name.clone(), imports.clone());

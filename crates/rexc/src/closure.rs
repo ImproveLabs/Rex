@@ -1,13 +1,13 @@
 //! What the closures Rust passes to a module have in common on both backends: their arguments arrive as one tuple,
 //! decoded in order, and a closure is any Rust function of that many arguments.
 //!
-//! A generated method takes `&rex::Closure<(A, B), R>` for a Swift parameter `(A, B) throws -> R` or a Kotlin
-//! parameter `(A, B) -> R`, and `&rex::AsyncClosure<(A, B), R>` for an `async` Swift closure or a Kotlin `suspend`
+//! A generated method takes `&rexc::Closure<(A, B), R>` for a Swift parameter `(A, B) throws -> R` or a Kotlin
+//! parameter `(A, B) -> R`, and `&rexc::AsyncClosure<(A, B), R>` for an `async` Swift closure or a Kotlin `suspend`
 //! lambda (or one returning `Promise<R>`). `Closure::new(|a, b| ...)` builds one from a function that can't fail;
-//! `Closure::try_new(|a, b| -> rex::Result<R> ...)` from one that can.
+//! `Closure::try_new(|a, b| -> rexc::Result<R> ...)` from one that can.
 //!
 //! A closure takes at most eight arguments ([`MAX_CLOSURE_ARGUMENTS`]), as many as a Kotlin lambda parameter may declare
-//! (Expo's `Trampoline.MAX_ARGUMENTS`). The Swift macro, the Kotlin compiler plugin and rex-codegen refuse a wider
+//! (Expo's `Trampoline.MAX_ARGUMENTS`). The Swift macro, the Kotlin compiler plugin and rexc-codegen refuse a wider
 //! one, each saying to pass a record instead.
 
 use crate::codec::{Decode, Reader};

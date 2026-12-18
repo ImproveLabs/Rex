@@ -1,7 +1,7 @@
-//! The canonical text and fingerprint of a member (REX.md 10.3, DESIGN.md "The manifest"): scalars by width,
+//! The canonical text and fingerprint of a member (REXC.md 10.3, DESIGN.md "The manifest"): scalars by width,
 //! `string`, `bytes`, `T?`, `[T]`, `{string:T}`, records `Name{field:T,...}` with their layout inlined, enums
 //! `Name{raw|raw}`, unions `Name(Case:T|Case:tag)`, closures `fn(A,B)->R` (`async fn`), `ref`, `buffer`,
-//! `activity`, a member `(A,B)->R` (`async (A)->R`), and a type inside itself by name only. `rex::Wire` writes the
+//! `activity`, a member `(A,B)->R` (`async (A)->R`), and a type inside itself by name only. `rexc::Wire` writes the
 //! same text from the compiled types; the generator writes it from the declarations, and the two must agree.
 
 use crate::module::{Member, MemberKind, TypeRef};

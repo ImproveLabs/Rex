@@ -1,0 +1,10 @@
+[package]
+name = "rexc-rust-exports-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rexc = { path = "../../../../../rexc" }
+
+[workspace]

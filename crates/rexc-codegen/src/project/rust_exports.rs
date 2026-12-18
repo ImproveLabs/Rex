@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rex_decl::{codes, quote_type, Diagnostic, ErrorCodesDecl, RustType, TypeImports};
+use rexc_decl::{codes, quote_type, Diagnostic, ErrorCodesDecl, RustType, TypeImports};
 use syn::spanned::Spanned;
 
 use crate::{coded, spec::Crate, typescript};
@@ -52,7 +52,7 @@ pub(super) fn read_rust_exports<'a>(
             ));
         }
         for function in &module.functions {
-            if matches!(function.js_name.as_str(), "__rexFingerprint" | "__rexExpect") {
+            if matches!(function.js_name.as_str(), "__rexcFingerprint" | "__rexcExpect") {
                 return Err(coded(
                     codes::RESERVED_NAME,
                     &format!("{}::{}", module.name, function.name),
@@ -153,10 +153,10 @@ pub(super) fn error_codes<'a>(
         [] => Err(Diagnostic::new(
             codes::ERROR_CODES,
             ty.span(),
-            format!("`{}` has no Rex error declaration", quote_type(&syn::Type::Path(ty.clone()))),
+            format!("`{}` has no Rexc error declaration", quote_type(&syn::Type::Path(ty.clone()))),
         )
         .within(site)
-        .help("derive `rex::ErrorCodes` on the named error enum and give each variant a `#[rex(code = \"…\")]`")
+        .help("derive `rexc::ErrorCodes` on the named error enum and give each variant a `#[rexc(code = \"…\")]`")
         .in_file(file)),
     }
 }
@@ -186,7 +186,7 @@ fn check_union_uses<'a>(projects: &BTreeMap<&'a Path, &'a Project>) -> Result<()
                 )?;
             }
         }
-        for module in project.declarations.modules.iter().filter(|m| m.audience != rex_decl::Audience::Rs) {
+        for module in project.declarations.modules.iter().filter(|m| m.audience != rexc_decl::Audience::Rs) {
             for member in module.members.iter().filter(|m| {
                 m.exported_to_javascript(module)
                     && (module.kotlin.is_some() && m.on_android() || module.swift.is_some() && m.on_apple())
@@ -210,7 +210,7 @@ fn check_union_uses<'a>(projects: &BTreeMap<&'a Path, &'a Project>) -> Result<()
             codes::UNION_JS_SHAPES,
             &format!("{}::{name}", owner.name),
             format!("`{rust}` uses the tagged JavaScript shape and `{platform}` uses the platform JavaScript shape"),
-            "declare separate unions for the two shapes or mark the platform member `#[rex(rs)]`",
+            "declare separate unions for the two shapes or mark the platform member `#[rexc(rs)]`",
         ));
     }
     Ok(())
@@ -220,7 +220,7 @@ fn record_uses<'a, 't>(
     project: &'a Project,
     imports: Option<&'a TypeImports>,
     site: &str,
-    roots: impl Iterator<Item = &'t rex_decl::TypeRef>,
+    roots: impl Iterator<Item = &'t rexc_decl::TypeRef>,
     rust: bool,
     unions: &mut BTreeMap<(&'a Path, String), UnionUses<'a>>,
 ) -> Result<(), String> {

@@ -25,11 +25,11 @@ pub struct Declarations {
     pub module_imports: BTreeMap<String, TypeImports>,
     /// Types under a cfg gate, which are errors only when a member reaches them.
     pub conditional_types: BTreeMap<String, ConditionalType>,
-    /// `#[rex::service]` traits.
+    /// `#[rexc::service]` traits.
     pub services: Vec<crate::linked::ServiceDecl>,
-    /// `#[rex::provide]` impls.
+    /// `#[rexc::provide]` impls.
     pub providers: Vec<crate::linked::ProviderDecl>,
-    /// `#[rex::start]` functions, in the order of the source.
+    /// `#[rexc::start]` functions, in the order of the source.
     pub starts: Vec<crate::linked::StartDecl>,
 }
 

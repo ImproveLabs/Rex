@@ -1,7 +1,7 @@
 {
-  "name": "rex-fixture-clock",
+  "name": "rexc-fixture-clock",
   "version": "0.1.0",
-  "description": "A Rex module implemented in Rust, which JavaScript calls",
+  "description": "A Rexc module implemented in Rust, which JavaScript calls",
   "main": "src/index.ts",
   "peerDependencies": { "@improvelabs/rexc": "*" }
 }

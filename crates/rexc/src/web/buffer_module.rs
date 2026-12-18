@@ -1,4 +1,4 @@
-//! JavaScript value dispatch for `#[rex::module] impl` modules on wasm (no JSI).
+//! JavaScript value dispatch for `#[rexc::module] impl` modules on wasm (no JSI).
 
 use crate::{Error, Result};
 use std::future::Future;
@@ -32,7 +32,7 @@ impl BufferModule {
 
     fn member(&self, member: &str) -> Result<&BufferMember> {
         self.members.iter().find(|m| m.name == member).ok_or_else(|| {
-            Error::new("ERR_REX_NO_MEMBER", format!("Rust module '{}' has no web member '{member}'", self.name))
+            Error::new("ERR_REXC_NO_MEMBER", format!("Rust module '{}' has no web member '{member}'", self.name))
         })
     }
 
@@ -59,7 +59,7 @@ fn panic_error<T>(payload: Box<dyn std::any::Any + Send>) -> Result<T> {
     if let Err(second) = catch_unwind(AssertUnwindSafe(|| drop(payload))) {
         std::mem::forget(second);
     }
-    Err(Error::new("ERR_REX_PANIC", message))
+    Err(Error::new("ERR_REXC_PANIC", message))
 }
 
 #[cfg(feature = "js")]
@@ -68,13 +68,13 @@ use std::sync::Mutex;
 #[cfg(feature = "js")]
 static BUFFER_MODULES: Mutex<Vec<&'static BufferModule>> = Mutex::new(Vec::new());
 
-/// Registers pure-Rust modules for wasm buffer dispatch (`REX_WEB`).
+/// Registers pure-Rust modules for wasm buffer dispatch (`REXC_WEB`).
 #[cfg(feature = "js")]
 pub fn register_buffer(modules: &[&'static BufferModule]) -> Result<()> {
     let mut store = BUFFER_MODULES.lock().expect("wasm buffer module registry");
     for module in modules {
         if store.iter().any(|m| m.name == module.name) {
-            return Err(Error::new("ERR_REX_DUPLICATE", format!("duplicate Rust web module '{}'", module.name)));
+            return Err(Error::new("ERR_REXC_DUPLICATE", format!("duplicate Rust web module '{}'", module.name)));
         }
         store.push(module);
     }
@@ -94,7 +94,7 @@ pub(crate) fn invoke_buffer_module_js(
     args: wasm_bindgen::JsValue,
 ) -> Result<wasm_bindgen::JsValue> {
     let Some(descriptor) = find_buffer_module(module) else {
-        return Err(Error::new("ERR_REX_NO_MODULE", format!("no Rust web module '{module}' is registered")));
+        return Err(Error::new("ERR_REXC_NO_MODULE", format!("no Rust web module '{module}' is registered")));
     };
     descriptor.invoke_js(member, args)
 }

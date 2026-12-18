@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use super::async_call::{complete, release, AsyncCall, Pending, Shared, State};
 use super::sys;
-use super::sys::{rex_api, rex_bytes, rex_jvalue, rex_result};
-use super::{ClosureArg, Function, RexBuffer, SharedRef, SharedRefArg};
+use super::sys::{rexc_api, rexc_bytes, rexc_jvalue, rexc_result};
+use super::{ClosureArg, Function, RexcBuffer, SharedRef, SharedRefArg};
 use crate::codec::{Decode, Encode, Reader, Writer};
 use crate::{Error, Result};
 
@@ -23,11 +23,11 @@ const MAX_SLOTS: usize = 11;
 pub struct Call<'f> {
     function: &'f Function,
     // Only the first `count` are written and read: left uninitialised, so a call does not zero them.
-    slots: [MaybeUninit<rex_jvalue>; MAX_SLOTS],
+    slots: [MaybeUninit<rexc_jvalue>; MAX_SLOTS],
     count: usize,
     writer: Option<Writer>,
     /// Byte-array arguments by slot (`B`); a bit per slot that holds one.
-    bytes: [MaybeUninit<rex_bytes>; MAX_SLOTS],
+    bytes: [MaybeUninit<rexc_bytes>; MAX_SLOTS],
     byte_slots: u32,
 }
 
@@ -45,7 +45,7 @@ impl<'f> Call<'f> {
     }
 
     #[inline]
-    fn slot(mut self, value: rex_jvalue) -> Self {
+    fn slot(mut self, value: rexc_jvalue) -> Self {
         self.slots[self.count] = MaybeUninit::new(value);
         self.count += 1;
         self
@@ -53,38 +53,38 @@ impl<'f> Call<'f> {
 
     #[inline]
     pub fn bool(self, value: bool) -> Self {
-        self.slot(rex_jvalue { z: value as u8 })
+        self.slot(rexc_jvalue { z: value as u8 })
     }
     #[inline]
     pub fn int(self, value: i32) -> Self {
-        self.slot(rex_jvalue { i: value })
+        self.slot(rexc_jvalue { i: value })
     }
     #[inline]
     pub fn long(self, value: i64) -> Self {
-        self.slot(rex_jvalue { j: value })
+        self.slot(rexc_jvalue { j: value })
     }
     #[inline]
     pub fn float(self, value: f32) -> Self {
-        self.slot(rex_jvalue { f: value })
+        self.slot(rexc_jvalue { f: value })
     }
     #[inline]
     pub fn double(self, value: f64) -> Self {
-        self.slot(rex_jvalue { d: value })
+        self.slot(rexc_jvalue { d: value })
     }
 
     /// A function-typed argument (shape code `f`): Kotlin receives a lambda that calls `closure`.
     #[inline]
     pub fn closure<C: ClosureArg>(self, closure: &C) -> Self {
-        self.slot(rex_jvalue { l: closure.raw_closure() })
+        self.slot(rexc_jvalue { l: closure.raw_closure() })
     }
 
     /// A `ByteArray` argument (shape code `B`): copied once, into a Kotlin byte[], when the call is made.
     /// It does not use the binary buffer, so it has no 256 KiB limit. `value` must outlive the call.
     #[inline]
     pub fn bytes(mut self, value: &[u8]) -> Self {
-        self.bytes[self.count] = MaybeUninit::new(rex_bytes { data: value.as_ptr(), len: value.len() as i64 });
+        self.bytes[self.count] = MaybeUninit::new(rexc_bytes { data: value.as_ptr(), len: value.len() as i64 });
         self.byte_slots |= 1 << self.count;
-        self.slot(rex_jvalue { j: 0 })
+        self.slot(rexc_jvalue { j: 0 })
     }
 
     /// A primitive-array argument other than bytes (shape codes `N G R U O`: `IntArray`, `LongArray`,
@@ -93,24 +93,24 @@ impl<'f> Call<'f> {
     #[inline]
     pub fn array<T: ArrayElement>(mut self, value: &[T]) -> Self {
         self.bytes[self.count] =
-            MaybeUninit::new(rex_bytes { data: value.as_ptr() as *const u8, len: value.len() as i64 });
+            MaybeUninit::new(rexc_bytes { data: value.as_ptr() as *const u8, len: value.len() as i64 });
         self.byte_slots |= 1 << self.count;
-        self.slot(rex_jvalue { j: 0 })
+        self.slot(rexc_jvalue { j: 0 })
     }
 
-    /// A Rex buffer argument (shape code `X`): Kotlin receives the same `RexBuffer` object, so the same
+    /// A Rexc buffer argument (shape code `X`): Kotlin receives the same `RexcBuffer` object, so the same
     /// memory; nothing is copied. `buffer` must outlive the call. A closed buffer fails the call with
-    /// `ERR_REX_BUFFER_CLOSED`.
+    /// `ERR_REXC_BUFFER_CLOSED`.
     #[inline]
-    pub fn buffer(self, buffer: &RexBuffer) -> Self {
-        self.slot(rex_jvalue { l: buffer.as_raw() })
+    pub fn buffer(self, buffer: &RexcBuffer) -> Self {
+        self.slot(rexc_jvalue { l: buffer.as_raw() })
     }
 
     /// A platform-object argument (shape code `P`): a [`SharedRef`], or an `Option<&SharedRef>` for a nullable
-    /// parameter. Kotlin receives a `RexSharedRef` carrying the same object. `value` must outlive the call.
+    /// parameter. Kotlin receives a `RexcSharedRef` carrying the same object. `value` must outlive the call.
     #[inline]
     pub fn shared_ref(self, value: impl SharedRefArg) -> Self {
-        self.slot(rex_jvalue { l: value.raw_object() })
+        self.slot(rexc_jvalue { l: value.raw_object() })
     }
 
     /// A buffered argument, encoded now on this thread's buffer.
@@ -132,7 +132,7 @@ impl<'f> Call<'f> {
             let index = bits.trailing_zeros() as usize;
             bits &= bits - 1;
             // Points into this Call, which stays put until the call returns.
-            self.slots[index] = MaybeUninit::new(rex_jvalue { l: self.bytes[index].as_ptr() as *mut c_void });
+            self.slots[index] = MaybeUninit::new(rexc_jvalue { l: self.bytes[index].as_ptr() as *mut c_void });
         }
         if let Some(writer) = &self.writer {
             let length = match writer.spilled() {
@@ -151,7 +151,7 @@ impl<'f> Call<'f> {
                 }
                 None => writer.position() as i32,
             };
-            self.slots[self.count] = MaybeUninit::new(rex_jvalue { i: length });
+            self.slots[self.count] = MaybeUninit::new(rexc_jvalue { i: length });
             self.count += 1;
         }
         Ok(())
@@ -162,13 +162,13 @@ impl<'f> Call<'f> {
     pub fn invoke(mut self) -> Result<Outcome> {
         self.finish()?;
         let api = self.function.api;
-        let mut result = rex_result { value: rex_jvalue { j: 0 }, data: std::ptr::null(), len: 0, is_null: 0 };
+        let mut result = rexc_result { value: rexc_jvalue { j: 0 }, data: std::ptr::null(), len: 0, is_null: 0 };
         let mut error = std::ptr::null_mut();
         // The thread's JNIEnv, asked of the VM on every call and never remembered: another library in the process
         // (JNA, jni-rs) may detach this thread between two calls, which leaves a remembered env dead (CoexistenceTest).
         let env = unsafe { (api.current_env)() };
         let status = unsafe {
-            (api.call_on)(env, self.function.raw, self.slots.as_ptr() as *const rex_jvalue, &mut result, &mut error)
+            (api.call_on)(env, self.function.raw, self.slots.as_ptr() as *const rexc_jvalue, &mut result, &mut error)
         };
         if status != 0 {
             return Err(unsafe { Error::take(api, error) });
@@ -198,7 +198,7 @@ impl<'f> Call<'f> {
         let id = unsafe {
             (api.call_async)(
                 self.function.raw,
-                self.slots.as_ptr() as *const rex_jvalue,
+                self.slots.as_ptr() as *const rexc_jvalue,
                 complete::<T>,
                 release::<T>,
                 ctx,
@@ -233,12 +233,12 @@ mod private {
 
 /// What a synchronous call returned; read it as the member's result type.
 pub struct Outcome {
-    result: rex_result,
+    result: rexc_result,
     /// The thread's call count when this result arrived: buffered and String results point into
     /// per-thread memory the next call on the thread reuses.
     generation: u64,
-    api: &'static rex_api,
-    /// Whether the result is a RexBuffer reference not yet adopted by `buffer()`: dropping the Outcome
+    api: &'static rexc_api,
+    /// Whether the result is a RexcBuffer reference not yet adopted by `buffer()`: dropping the Outcome
     /// then releases it, so an unread buffer result never leaks.
     owns_buffer: bool,
     /// Whether the result is a platform object's global reference not yet adopted by `shared_ref()`: dropping the
@@ -252,12 +252,12 @@ impl Drop for Outcome {
             unsafe { (self.api.ref_delete)(self.result.value.l) }
         }
         if self.owns_buffer {
-            let raw = sys::rex_buffer_ref {
+            let raw = sys::rexc_buffer_ref {
                 r#ref: unsafe { self.result.value.l },
                 data: self.result.data as *mut u8,
                 len: self.result.len,
             };
-            drop(RexBuffer::from_result(self.api, raw));
+            drop(RexcBuffer::from_result(self.api, raw));
         }
     }
 }
@@ -289,7 +289,7 @@ impl Outcome {
     fn bytes(&self) -> Result<&[u8]> {
         if CALLS.with(|calls| calls.get()) != self.generation {
             return Err(Error::new(
-                "ERR_REX_STALE_RESULT",
+                "ERR_REXC_STALE_RESULT",
                 "another call on this thread reused the memory this result pointed into; read a result before making the next call",
             ));
         }
@@ -311,13 +311,13 @@ impl Outcome {
 
     /// A `String` returned in a JNI slot.
     pub fn string(self) -> Result<String> {
-        self.opt_string()?.ok_or_else(|| Error::new("ERR_REX_NULL", "a non-null String result was null"))
+        self.opt_string()?.ok_or_else(|| Error::new("ERR_REXC_NULL", "a non-null String result was null"))
     }
 
     /// A `ByteArray` returned in its JNI slot.
     pub fn byte_array(self) -> Result<Vec<u8>> {
         if self.result.is_null != 0 {
-            return Err(Error::new("ERR_REX_NULL", "a non-null ByteArray result was null"));
+            return Err(Error::new("ERR_REXC_NULL", "a non-null ByteArray result was null"));
         }
         Ok(self.bytes()?.to_vec())
     }
@@ -330,21 +330,21 @@ impl Outcome {
 
     /// A `SharedRef<T>` returned in its JNI slot (shape code `P`): the object it carries.
     pub fn shared_ref(self) -> Result<SharedRef> {
-        self.opt_shared_ref().ok_or_else(|| Error::new("ERR_REX_NULL", "a non-null SharedRef result was null"))
+        self.opt_shared_ref().ok_or_else(|| Error::new("ERR_REXC_NULL", "a non-null SharedRef result was null"))
     }
 
-    /// A `RexBuffer` returned in its JNI slot (shape code `X`): an owning handle on the same memory.
-    pub fn buffer(mut self) -> Result<RexBuffer> {
+    /// A `RexcBuffer` returned in its JNI slot (shape code `X`): an owning handle on the same memory.
+    pub fn buffer(mut self) -> Result<RexcBuffer> {
         self.owns_buffer = false;
         if self.result.is_null != 0 {
-            return Err(Error::new("ERR_REX_NULL", "a non-null RexBuffer result was null"));
+            return Err(Error::new("ERR_REXC_NULL", "a non-null RexcBuffer result was null"));
         }
-        let raw = sys::rex_buffer_ref {
+        let raw = sys::rexc_buffer_ref {
             r#ref: unsafe { self.result.value.l },
             data: self.result.data as *mut u8,
             len: self.result.len,
         };
-        RexBuffer::from_result(self.api, raw)
+        RexcBuffer::from_result(self.api, raw)
     }
 
     /// A buffered result.

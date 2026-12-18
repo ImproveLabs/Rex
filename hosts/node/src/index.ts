@@ -1,5 +1,5 @@
-// The JavaScript half of Rex's Node host: opens a Rex module library as the Node-API add-on it is (a library that
-// depends on RexNodeAPI gets a Node half from @RexModule, in the shape of Expo's `_decorateModule`), and gives each
+// The JavaScript half of Rexc's Node host: opens a Rexc module library as the Node-API add-on it is (a library that
+// depends on RexcNodeAPI gets a Node half from @RexcModule, in the shape of Expo's `_decorateModule`), and gives each
 // module the listener surface an Expo module has (`addListener` returning a subscription with `remove()`,
 // `removeListener`, `removeAllListeners`, `listenerCount`, `emit`). The members (functions, async functions,
 // getters) are defined by the library's generated Node half. Runs unchanged on Bun and on Node.
@@ -11,44 +11,44 @@ import { fileURLToPath } from "node:url";
 import { moduleContract, nodeModules, readManifest, type MemberFingerprint, type ModuleContract } from "./manifest.ts";
 import { loadedRustModule } from "./rust.ts";
 
-export { loadRexRustLibrary, type LoadRustOptions, type RexRustLibrary, type RexRustStats } from "./rust.ts";
+export { loadRexcRustLibrary, type LoadRustOptions, type RexcRustLibrary, type RexcRustStats } from "./rust.ts";
 
 /** What an async member accepts after its declared parameters. */
-export interface RexCallOptions {
+export interface RexcCallOptions {
   /** Aborting rejects the call at once with the signal's reason and cancels the Swift task. */
   signal?: AbortSignal;
 }
 
 /** What `addListener` returns, as in Expo. */
-export interface RexEventSubscription {
+export interface RexcEventSubscription {
   remove(): void;
 }
 
 // biome-ignore lint: a map of event names to listener signatures, as Expo's `EventsMap`.
-export type RexEventsMap = Record<string, (...args: any[]) => void>;
+export type RexcEventsMap = Record<string, (...args: any[]) => void>;
 
-/** The listener surface every Rex module object has, typed by its events (Expo's `NativeModule<EventsMap>`). */
-export interface RexModule<Events extends RexEventsMap = RexEventsMap> {
-  addListener<Name extends keyof Events & string>(eventName: Name, listener: Events[Name]): RexEventSubscription;
+/** The listener surface every Rexc module object has, typed by its events (Expo's `NativeModule<EventsMap>`). */
+export interface RexcModule<Events extends RexcEventsMap = RexcEventsMap> {
+  addListener<Name extends keyof Events & string>(eventName: Name, listener: Events[Name]): RexcEventSubscription;
   removeListener<Name extends keyof Events & string>(eventName: Name, listener: Events[Name]): void;
   removeAllListeners(eventName: keyof Events & string): void;
   listenerCount(eventName: keyof Events & string): number;
   emit<Name extends keyof Events & string>(eventName: Name, ...args: Parameters<Events[Name]>): void;
 }
 
-export interface RexLibrary {
+export interface RexcLibrary {
   /** The library file, resolved. */
   readonly path: string;
   /** The module objects by their JavaScript name. */
-  readonly modules: Readonly<Record<string, RexModule>>;
+  readonly modules: Readonly<Record<string, RexcModule>>;
   /** One module, typed by the generated declarations. Throws for a name the library lacks. */
-  module<T = RexModule>(name: string): T;
+  module<T = RexcModule>(name: string): T;
 }
 
 export interface LoadOptions {
-  /** The class contracts embedded by rex-node-types. */
+  /** The class contracts embedded by rexc-node-types. */
   classes?: Record<string, ModuleContract>;
-  /** The manifest: a path, a file URL or the parsed object. Default: `rex.json` beside the library. */
+  /** The manifest: a path, a file URL or the parsed object. Default: `rexc.json` beside the library. */
   manifest?: string | URL | object;
 }
 
@@ -146,13 +146,13 @@ function deliver(entries: Entry[], payload: unknown[]): void {
   }
 }
 
-function addListener(state: ModuleState, object: object, eventName: string, listener: (...args: unknown[]) => void): RexEventSubscription {
-  if (typeof listener !== "function") throw new TypeError("rex-node: a listener must be a function");
+function addListener(state: ModuleState, object: object, eventName: string, listener: (...args: unknown[]) => void): RexcEventSubscription {
+  if (typeof listener !== "function") throw new TypeError("rexc-node: a listener must be a function");
   const entry: Entry = { listener, active: true };
   const current = state.listeners.get(eventName) ?? [];
   state.listeners.set(eventName, [...current, entry]);
   if (current.length === 0) {
-    // The first listener: Rex counts it and runs `didStartListening` on its 0 → 1.
+    // The first listener: Rexc counts it and runs `didStartListening` on its 0 → 1.
     const id = state.descriptor.subscribe(eventName, object);
     if (id >= 0) state.subscriptions.set(eventName, id);
   }
@@ -175,7 +175,7 @@ function removeEntry(state: ModuleState, eventName: string, entry: Entry): void 
   }
 }
 
-function decorate(descriptor: ModuleDescriptor, native: NativeHost): RexModule {
+function decorate(descriptor: ModuleDescriptor, native: NativeHost): RexcModule {
   const object = descriptor.object;
   const state: ModuleState = { descriptor, native, listeners: new Map(), subscriptions: new Map() };
   states.set(object, state);
@@ -198,36 +198,36 @@ function decorate(descriptor: ModuleDescriptor, native: NativeHost): RexModule {
     // Expo's module object is an EventEmitter, so these names are taken; a member by the same name would
     // be lost (the native object makes its members unconfigurable), so say which.
     if (Object.hasOwn(object, name)) {
-      throw Object.assign(new TypeError(`Rex module '${descriptor.name}': its member '${name}' has the name of an EventEmitter method; rename it in the Rust declaration`), { code: "ERR_REX_RESERVED_NAME" });
+      throw Object.assign(new TypeError(`Rexc module '${descriptor.name}': its member '${name}' has the name of an EventEmitter method; rename it in the Rust declaration`), { code: "ERR_REXC_RESERVED_NAME" });
     }
     Object.defineProperty(object, name, { value, enumerable: false, writable: false, configurable: false });
   }
-  Object.defineProperty(object, Symbol.toStringTag, { value: `RexModule ${descriptor.name}` });
-  return object as RexModule;
+  Object.defineProperty(object, Symbol.toStringTag, { value: `RexcModule ${descriptor.name}` });
+  return object as RexcModule;
 }
 
 // MARK: - Libraries
 
-const libraries = new Map<string, RexLibrary>();
+const libraries = new Map<string, RexcLibrary>();
 
 function manifestOf(library: string, manifest: LoadOptions["manifest"]): unknown {
   if (manifest !== undefined && typeof manifest === "object" && !(manifest instanceof URL)) return manifest;
-  const path = manifest === undefined ? join(dirname(library), "rex.json") : toPath(manifest);
+  const path = manifest === undefined ? join(dirname(library), "rexc.json") : toPath(manifest);
   let source: string;
   try {
     source = readFileSync(path, "utf8");
   } catch (error) {
-    throw Object.assign(new Error(`rex-node: can't read the Rex manifest ${path}: ${(error as Error).message}`), { code: "ERR_REX_NO_MANIFEST" });
+    throw Object.assign(new Error(`rexc-node: can't read the Rexc manifest ${path}: ${(error as Error).message}`), { code: "ERR_REXC_NO_MANIFEST" });
   }
   return JSON.parse(source);
 }
 
 /**
- * Loads a Rex module library and returns its modules. The manifest is checked against the library
- * (Rex's drift check names the member that changed). Loading the same file again returns the same
+ * Loads a Rexc module library and returns its modules. The manifest is checked against the library
+ * (Rexc's drift check names the member that changed). Loading the same file again returns the same
  * modules. Libraries are never unloaded.
  */
-export function loadRexLibrary(library: string | URL, options: LoadOptions = {}): RexLibrary {
+export function loadRexcLibrary(library: string | URL, options: LoadOptions = {}): RexcLibrary {
   let path = toPath(library);
   try {
     path = realpathSync(path);
@@ -236,7 +236,7 @@ export function loadRexLibrary(library: string | URL, options: LoadOptions = {})
   }
   const cached = libraries.get(path);
   if (cached) return cached;
-  const modules: Record<string, RexModule> = Object.create(null);
+  const modules: Record<string, RexcModule> = Object.create(null);
   const native = openNodeHalf(path);
   const classes = options.classes ?? Object.fromEntries(
     nodeModules(readManifest(manifestOf(path, options.manifest))).map((module) => [module.swift, moduleContract(module)]),
@@ -247,12 +247,12 @@ export function loadRexLibrary(library: string | URL, options: LoadOptions = {})
     return descriptor;
   });
   for (const descriptor of descriptors) modules[descriptor.name] = decorate(descriptor, native);
-  const loaded: RexLibrary = {
+  const loaded: RexcLibrary = {
     path,
     modules: Object.freeze(modules),
     module<T>(name: string): T {
       const found = modules[name];
-      if (!found) throw Object.assign(new Error(`rex-node: ${path} has no module ${name}`), { code: "ERR_REX_NO_MODULE" });
+      if (!found) throw Object.assign(new Error(`rexc-node: ${path} has no module ${name}`), { code: "ERR_REXC_NO_MODULE" });
       return found as T;
     },
   };
@@ -262,8 +262,8 @@ export function loadRexLibrary(library: string | URL, options: LoadOptions = {})
 
 function checkContract(expected: ModuleContract, actual: ModuleDescriptor): void {
   const drift = (message: string) => Object.assign(
-    new Error(`Rex module '${expected.name}': ${message}; regenerate the manifest and rebuild the library`),
-    { code: "ERR_REX_DRIFT" },
+    new Error(`Rexc module '${expected.name}': ${message}; regenerate the manifest and rebuild the library`),
+    { code: "ERR_REXC_DRIFT" },
   );
   if (expected.name !== actual.name) throw drift(`the library exports it as '${actual.name}'`);
   const members = new Map(actual.fingerprints.map(([name, kind, fingerprint]) => [name, { kind, fingerprint }]));
@@ -282,14 +282,14 @@ function checkContract(expected: ModuleContract, actual: ModuleDescriptor): void
 /** Opens a library with a Node half as the add-on it is (any file name: `process.dlopen`, not `require`). */
 function openNodeHalf(path: string): NodeHalf {
   if (!existsSync(path)) {
-    throw Object.assign(new Error(`rex-node: no library at ${path}`), { code: "ERR_REX_LIBRARY_NOT_FOUND" });
+    throw Object.assign(new Error(`rexc-node: no library at ${path}`), { code: "ERR_REXC_LIBRARY_NOT_FOUND" });
   }
   const holder = { exports: {} as NodeHalf };
   process.dlopen(holder, path);
   const native = holder.exports;
   if (typeof native.module !== "function") {
-    throw Object.assign(new Error(`rex-node: ${path} has no Node half (build it with RexNodeAPI and import RexNodeAPI in its module files)`), {
-      code: "ERR_REX_NO_NODE_HALF",
+    throw Object.assign(new Error(`rexc-node: ${path} has no Node half (build it with RexcNodeAPI and import RexcNodeAPI in its module files)`), {
+      code: "ERR_REXC_NO_NODE_HALF",
     });
   }
   if (!hosts.has(native)) {
@@ -300,13 +300,13 @@ function openNodeHalf(path: string): NodeHalf {
 }
 
 /** A module of any library loaded so far, Swift or Rust, by name, as Expo's `requireNativeModule`. */
-export function requireRexModule<T = RexModule>(name: string): T {
+export function requireRexcModule<T = RexcModule>(name: string): T {
   for (const library of libraries.values()) {
     if (name in library.modules) return library.modules[name] as T;
   }
   const rust = loadedRustModule(name);
   if (rust) return rust as T;
-  throw Object.assign(new Error(`rex-node: no loaded Rex library has a module ${name}`), { code: "ERR_REX_NO_MODULE" });
+  throw Object.assign(new Error(`rexc-node: no loaded Rexc library has a module ${name}`), { code: "ERR_REXC_NO_MODULE" });
 }
 
 /**
@@ -318,7 +318,7 @@ export function packageRoot(from: string | URL): string {
   for (;;) {
     if (existsSync(join(directory, "package.json"))) return directory;
     const parent = dirname(directory);
-    if (parent === directory) throw new Error(`rex-node: no package.json above ${toPath(from)}`);
+    if (parent === directory) throw new Error(`rexc-node: no package.json above ${toPath(from)}`);
     directory = parent;
   }
 }

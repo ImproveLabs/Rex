@@ -15,16 +15,16 @@ pub(super) fn walk(
 ) -> Result<(), String> {
     let source = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let relative = file.strip_prefix(root).unwrap_or(file).display().to_string();
-    let parsed = syn::parse_file(&source).map_err(|e| rex_decl::Diagnostic::from(e).in_file(&relative))?;
-    if rex_decl::test_only(&parsed.attrs) {
+    let parsed = syn::parse_file(&source).map_err(|e| rexc_decl::Diagnostic::from(e).in_file(&relative))?;
+    if rexc_decl::test_only(&parsed.attrs) {
         return Ok(());
     }
     let parent = file.parent().unwrap();
     let directory = if owns_directory { parent.to_path_buf() } else { file.with_extension("") };
     let conditional =
-        conditional.or_else(|| rex_decl::conditional_attribute(&parsed.attrs).map(|attr| (attr, relative.as_str())));
-    let mut declarations = rex_decl::read_source(&parsed, conditional.map(|(attr, _)| attr)).map_err(|e| {
-        e.in_file(conditional.filter(|_| e.code == rex_decl::codes::CONDITIONAL).map_or(&relative, |(_, file)| file))
+        conditional.or_else(|| rexc_decl::conditional_attribute(&parsed.attrs).map(|attr| (attr, relative.as_str())));
+    let mut declarations = rexc_decl::read_source(&parsed, conditional.map(|(attr, _)| attr)).map_err(|e| {
+        e.in_file(conditional.filter(|_| e.code == rexc_decl::codes::CONDITIONAL).map_or(&relative, |(_, file)| file))
     })?;
     for module in &declarations.modules {
         project.files.insert(module.name.clone(), relative.clone());
@@ -68,7 +68,7 @@ fn walk_items(
 ) -> Result<(), String> {
     for item in items {
         let syn::Item::Mod(module) = item else { continue };
-        if rex_decl::test_only(&module.attrs) {
+        if rexc_decl::test_only(&module.attrs) {
             continue;
         }
         let explicit = module.attrs.iter().find(|a| a.path().is_ident("path")).and_then(|a| match &a.meta {
@@ -80,7 +80,7 @@ fn walk_items(
         });
         let name = module.ident.unraw().to_string();
         let conditional =
-            conditional.or_else(|| rex_decl::conditional_attribute(&module.attrs).map(|attr| (attr, relative)));
+            conditional.or_else(|| rexc_decl::conditional_attribute(&module.attrs).map(|attr| (attr, relative)));
         let namespace = &format!("{namespace}{name}::");
         match &module.content {
             Some((_, items)) => {

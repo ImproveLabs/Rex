@@ -1,4 +1,4 @@
 import CNodeAPI
-import RexNodeAPI
+import RexcNodeAPI
 
 public func bothModulesResolve() -> Int32 { cnodeapi_stand_in() }

@@ -1,4 +1,4 @@
-//! Records, enums and unions declared in Rust: every struct and enum with a Rex derive.
+//! Records, enums and unions declared in Rust: every struct and enum with a Rexc derive.
 
 use crate::codes;
 use crate::diagnostic::{Diagnostic, Result};
@@ -45,7 +45,7 @@ pub enum Shape {
     Data,
     Url,
     Date,
-    /// `rex::ActivityId`.
+    /// `rexc::ActivityId`.
     Activity,
     Optional(Box<Shape>),
     Array(Box<Shape>),
@@ -64,7 +64,7 @@ impl Shape {
     }
 }
 
-/// Which Rex derive a type carries: `#[derive(rex::Record)]`, `rex::Enum` or `rex::Union` (or the bare names).
+/// Which Rexc derive a type carries: `#[derive(rexc::Record)]`, `rexc::Enum` or `rexc::Union` (or the bare names).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Derive {
     Record,
@@ -72,7 +72,7 @@ pub enum Derive {
     Union,
 }
 
-/// The Rex derive among `attrs`, if any.
+/// The Rexc derive among `attrs`, if any.
 pub fn derived(attrs: &[syn::Attribute]) -> Option<Derive> {
     attrs.iter().filter_map(|attr| derive_in(&attr.meta)).last()
 }
@@ -80,7 +80,7 @@ pub fn derived(attrs: &[syn::Attribute]) -> Option<Derive> {
 pub(crate) fn derive_in(meta: &syn::Meta) -> Option<Derive> {
     use syn::parse::Parser;
     let path = &meta.path().segments;
-    if meta.path().is_ident("record") || path.len() == 2 && path[0].ident == "rex" && path[1].ident == "record" {
+    if meta.path().is_ident("record") || path.len() == 2 && path[0].ident == "rexc" && path[1].ident == "record" {
         return Some(Derive::Record);
     }
     let syn::Meta::List(list) = meta else { return None };
@@ -93,8 +93,8 @@ pub(crate) fn derive_in(meta: &syn::Meta) -> Option<Derive> {
         .iter()
         .filter_map(|path| {
             let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
-            let rex = segments.len() == 1 || (segments.len() == 2 && segments[0] == "rex");
-            match segments.last().map(String::as_str).filter(|_| rex) {
+            let rexc = segments.len() == 1 || (segments.len() == 2 && segments[0] == "rexc");
+            match segments.last().map(String::as_str).filter(|_| rexc) {
                 Some("Record") => Some(Derive::Record),
                 Some("Enum") => Some(Derive::Enum),
                 Some("Union") => Some(Derive::Union),
@@ -104,7 +104,7 @@ pub(crate) fn derive_in(meta: &syn::Meta) -> Option<Derive> {
         .last()
 }
 
-/// The types of one file's items that carry a Rex derive, in order.
+/// The types of one file's items that carry a Rexc derive, in order.
 pub fn read_types(items: &[Item]) -> Result<Vec<RustType>> {
     let mut types = Vec::new();
     for input in items.iter().filter_map(type_input) {
@@ -130,7 +130,7 @@ pub(crate) fn read_type_input(input: &syn::DeriveInput) -> Result<Option<RustTyp
     derived(&input.attrs).map(|derive| read_type(input, derive)).transpose()
 }
 
-/// One type as its derive declares it: what `#[derive(rex::Record)]` and its siblings read.
+/// One type as its derive declares it: what `#[derive(rexc::Record)]` and its siblings read.
 pub fn read_type(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
     read_type_in(input, derive).map_err(|e| e.within(input.ident.to_string()))
 }
@@ -181,7 +181,7 @@ fn read_type_in(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
         (syn::Data::Struct(data), Derive::Record) => {
             let Fields::Named(fields) = &data.fields else {
                 return Err(at(input.ident.span(), "a record has named fields".to_string())
-                    .help(format!("write `struct {name} {{ x: T }}`, or derive `rex::Union` for an enum")));
+                    .help(format!("write `struct {name} {{ x: T }}`, or derive `rexc::Union` for an enum")));
             };
             Ok(RustType::Record { fields: fields_of(&name, fields)?, name })
         }
@@ -189,7 +189,7 @@ fn read_type_in(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
             if let Some(v) = data.variants.iter().find(|v| !matches!(v.fields, Fields::Unit)) {
                 return Err(at(v.span(), "an enum's variants are units: this one carries values".to_string())
                     .within(format!("{name}::{}", v.ident))
-                    .help("derive `rex::Union` instead"));
+                    .help("derive `rexc::Union` instead"));
             }
             if let Some(v) = data.variants.iter().find(|v| v.discriminant.is_some()) {
                 return Err(at(v.span(), "an enum crosses by its variant's name, not a discriminant".to_string())
@@ -220,10 +220,10 @@ fn read_type_in(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
             Ok(RustType::Union { name, cases })
         }
         (_, Derive::Record) => Err(at(input.ident.span(), "a record is a struct".to_string())
-            .help("derive `rex::Union` for an enum whose cases carry values")),
+            .help("derive `rexc::Union` for an enum whose cases carry values")),
         (_, _) => {
             Err(at(input.ident.span(), "an enum or union is an enum".to_string())
-                .help("derive `rex::Record` for a struct"))
+                .help("derive `rexc::Record` for a struct"))
         }
     }
 }
@@ -232,7 +232,7 @@ fn read_type_in(input: &syn::DeriveInput, derive: Derive) -> Result<RustType> {
 pub fn shape(ty: &Type) -> Result<Shape> {
     let at = |message: String| {
         Diagnostic::new(codes::NO_FORM, ty.span(), message)
-            .help("use a scalar, `String`, `Vec`, `HashMap<String, _>`, `Option`, a `rex::` type or a Rex type")
+            .help("use a scalar, `String`, `Vec`, `HashMap<String, _>`, `Option`, a `rexc::` type or a Rexc type")
     };
     let Type::Path(path) = ty else {
         return Err(at(format!("the type `{}` has no Swift form", quote_type(ty))));
@@ -252,23 +252,23 @@ pub fn shape(ty: &Type) -> Result<Shape> {
             }
         };
     let last_name = last.ident.to_string();
-    let rex_path = segments.len() == 2 && segments[0] == "rex";
+    let rexc_path = segments.len() == 2 && segments[0] == "rexc";
     Ok(match last_name.as_str() {
         "bool" | "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "f32" | "f64" if segments.len() == 1 => {
             Shape::Scalar(scalar_name(&last_name))
         }
         "String" => Shape::String,
-        "Url" if rex_path => Shape::Url,
-        "Date" if rex_path => Shape::Date,
-        "ActivityId" if rex_path => Shape::Activity,
-        "Closure" | "AsyncClosure" if rex_path => {
+        "Url" if rexc_path => Shape::Url,
+        "Date" if rexc_path => Shape::Date,
+        "ActivityId" if rexc_path => Shape::Activity,
+        "Closure" | "AsyncClosure" if rexc_path => {
             return Err(Diagnostic::new(
                 codes::CLOSURE_POSITION,
                 ty.span(),
-                "a record or union cannot own a Rex closure",
+                "a record or union cannot own a Rexc closure",
             )
             .help(format!(
-                "keep the data in the record and take a separate `&rex::{last_name}<Args, Result>` parameter"
+                "keep the data in the record and take a separate `&rexc::{last_name}<Args, Result>` parameter"
             )));
         }
         "Arc" if matches!(argument(0)?, Type::Path(_)) => shape(argument(0)?)?,

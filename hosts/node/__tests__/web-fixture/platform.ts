@@ -1,4 +1,4 @@
-import { rexWebCallClosure } from "../../src/web/index.ts";
+import { rexcWebCallClosure } from "../../src/web/index.ts";
 
 let caption = "";
 
@@ -36,7 +36,7 @@ export const WebFixturePlatform: Record<
       return "web-fixture";
     },
     runCallback(id: unknown) {
-      return rexWebCallClosure(id as number, [2]) as number;
+      return rexcWebCallClosure(id as number, [2]) as number;
     },
     touchBuffer(buffer: unknown) {
       const copy = (buffer as Uint8Array).slice();
@@ -60,7 +60,7 @@ export const WebFixturePlatform: Record<
       const delayMs = ms as number;
       if (delayMs === -1) {
         return Promise.reject(
-          Object.assign(new Error("delayed rejected"), { code: "ERR_REX_WEB_ASYNC" }),
+          Object.assign(new Error("delayed rejected"), { code: "ERR_REXC_WEB_ASYNC" }),
         );
       }
       return new Promise((resolve) => {

@@ -3,10 +3,10 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use super::async_call::{complete, end_task, AsyncCall, Shared};
-use super::rex_core::{rex_apple_event_subscribe, rex_apple_event_unsubscribe};
+use super::rexc_core::{rexc_apple_event_subscribe, rexc_apple_event_unsubscribe};
 use super::shared_ref;
-use super::status::{error_from_status, REX_ERROR, REX_OK};
-use super::{Abi, AsyncThunk, BufferThunk, Kind, RexBuf, SharedRef, VTable, ABI_VERSION, MAIN_ACTOR};
+use super::status::{error_from_status, REXC_ERROR, REXC_OK};
+use super::{Abi, AsyncThunk, BufferThunk, Kind, RexcBuf, SharedRef, VTable, ABI_VERSION, MAIN_ACTOR};
 use crate::codec::{decode_all, Decode, Writer};
 use crate::{Error, Result};
 
@@ -34,22 +34,22 @@ pub struct Module {
     name: &'static str,
 }
 
-// The instance is a Swift class instance that the registry keeps for the process, and every `@Rex`
+// The instance is a Swift class instance that the registry keeps for the process, and every `@Rexc`
 // member is callable from any thread.
 unsafe impl Send for Module {}
 unsafe impl Sync for Module {}
 
 impl Module {
-    /// Binds a module: checks its vtable's version, then asks the Rex registry for the instance (creating it if this is
+    /// Binds a module: checks its vtable's version, then asks the Rexc registry for the instance (creating it if this is
     /// the first use). Each member is bound after, by name ([`Module::member`]).
     ///
     /// # Safety
-    /// `vtable` must be what a `rex_apple_<Class>_vtable` symbol returned.
+    /// `vtable` must be what a `rexc_apple_<Class>_vtable` symbol returned.
     pub unsafe fn bind(vtable: *const VTable, module: &'static str) -> Result<Module> {
         let vtable = &*vtable;
         if vtable.abi_version != ABI_VERSION {
             return Err(Error::drift(format!(
-                "Rex module '{module}': vtable version {} (this crate speaks {ABI_VERSION}): rebuild the Swift side",
+                "Rexc module '{module}': vtable version {} (this crate speaks {ABI_VERSION}): rebuild the Swift side",
                 vtable.abi_version
             )));
         }
@@ -58,14 +58,14 @@ impl Module {
     }
 
     /// Binds one member: the one named `name` of `kind`, whose fingerprint must be that of `text`, the canonical text
-    /// this Rust code was compiled from, and whose convention `abi`. Else `ERR_REX_NO_MEMBER` or `ERR_REX_DRIFT`,
+    /// this Rust code was compiled from, and whose convention `abi`. Else `ERR_REXC_NO_MEMBER` or `ERR_REXC_DRIFT`,
     /// naming the member.
     pub fn member(&self, name: &str, kind: Kind, text: &str, abi: Option<(Abi, bool)>) -> Result<Entry> {
         let members = unsafe { std::slice::from_raw_parts(self.vtable.members, self.vtable.count as usize) };
         let found = members.iter().find(|m| unsafe { CStr::from_ptr(m.name) }.to_bytes() == name.as_bytes());
         let Some(found) = found.filter(|m| m.kind == kind as u32) else {
             return Err(Error::new(
-                "ERR_REX_NO_MEMBER",
+                "ERR_REXC_NO_MEMBER",
                 format!("the Swift module '{}' has no {kind:?} '{name}': rebuild it from the declaration", self.name),
             ));
         };
@@ -96,11 +96,11 @@ impl Module {
 
     /// The result of a direct call: `Err` with what the thunk wrote into `error`, if it wrote anything.
     #[inline]
-    pub fn direct<R>(value: R, error: RexBuf) -> Result<R> {
+    pub fn direct<R>(value: R, error: RexcBuf) -> Result<R> {
         if error.ptr.is_null() {
             Ok(value)
         } else {
-            Err(error_from_status(REX_ERROR, error.as_slice()))
+            Err(error_from_status(REXC_ERROR, error.as_slice()))
         }
     }
 
@@ -108,10 +108,10 @@ impl Module {
     #[inline]
     pub fn call<R: Decode>(&self, entry: Entry, arguments: &Writer) -> Result<R> {
         let thunk: BufferThunk = unsafe { std::mem::transmute(entry.get()) };
-        let mut out = RexBuf::empty();
+        let mut out = RexcBuf::empty();
         let bytes = arguments.bytes();
         let status = thunk(self.instance, bytes.as_ptr(), bytes.len(), &mut out);
-        if status != REX_OK {
+        if status != REXC_OK {
             return Err(error_from_status(status, out.as_slice()));
         }
         decode_all(out.as_slice())
@@ -211,7 +211,7 @@ impl Module {
         }
         extern "C" fn run(job: *mut c_void) {
             let job = unsafe { Box::from_raw(job as *mut Job) };
-            let mut out = RexBuf::empty();
+            let mut out = RexcBuf::empty();
             let status =
                 (job.thunk)(job.instance as *const c_void, job.arguments.as_ptr(), job.arguments.len(), &mut out);
             let bytes = out.as_slice();
@@ -244,12 +244,12 @@ impl Module {
         let callback: Box<dyn Fn(&[u8]) + Send + Sync> = Box::new(move |bytes: &[u8]| listener(decode_all::<P>(bytes)));
         let context = Box::into_raw(Box::new(callback)) as *mut c_void;
         let token = unsafe {
-            rex_apple_event_subscribe(self.instance, event.as_ptr(), event.len(), context, deliver, drop_listener)
+            rexc_apple_event_subscribe(self.instance, event.as_ptr(), event.len(), context, deliver, drop_listener)
         };
         // The removal is kept with the subscription, so only a build that subscribes to Swift references Swift's
-        // symbol: a mock build of Kotlin modules on this backend links without RexCore.
+        // symbol: a mock build of Kotlin modules on this backend links without RexcCore.
         let instance = self.instance as usize;
-        let remove = move || unsafe { rex_apple_event_unsubscribe(instance as *const c_void, token) };
+        let remove = move || unsafe { rexc_apple_event_unsubscribe(instance as *const c_void, token) };
         Subscription { on_drop: Some(Box::new(remove)) }
     }
 }
@@ -259,7 +259,7 @@ extern "C" fn deliver(context: *mut c_void, ptr: *const u8, len: usize) {
     let bytes = if ptr.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(ptr, len) } };
     // A panic must not unwind into Swift.
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(bytes))).is_err() {
-        eprintln!("Rex: an event listener panicked");
+        eprintln!("Rexc: an event listener panicked");
     }
 }
 

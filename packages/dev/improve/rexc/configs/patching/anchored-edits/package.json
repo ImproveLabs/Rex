@@ -1,0 +1,15 @@
+{
+  "name": "@-/dev.improve.rexc.configs.patching.anchored-edits",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#anchored-edits": "./anchored-edits.ts"
+  },
+  "exports": {
+    ".": "./+.ts"
+  },
+  "devDependencies": {
+    "@codemod.com/jssg-types": "catalog:"
+  }
+}

@@ -25,5 +25,5 @@ kotlin {
 }
 
 dependencies {
-  api rootProject.ext.rexRuntime
+  api rootProject.ext.rexcRuntime
 }

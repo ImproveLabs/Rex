@@ -1,21 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import {
-  rexWebReady,
-  rexWebClosureTableSize,
-  rexWebRustSyncClosureTableSize,
+  rexcWebReady,
+  rexcWebClosureTableSize,
+  rexcWebRustSyncClosureTableSize,
 } from "../../src/web/index.ts";
-import { RexWebHost } from "../../src/web/host.ts";
+import { RexcWebHost } from "../../src/web/host.ts";
 import { WebFixture } from "./stubs/typescript/WebFixture.gen.web.ts";
 import { WorkspaceShell } from "./stubs/typescript/WorkspaceShell.gen.web.ts";
 import { WebRust } from "./stubs/typescript/WebRust.gen.web.ts";
 import { WEB_FIXTURE_VERSION } from "./stubs/typescript/constants.gen.ts";
 import { WebFixturePlatform } from "./platform.ts";
 
-const glueUrl = new URL("./.rex/web/rex_link.js", import.meta.url).href;
+const glueUrl = new URL("./.rexc/web/rexc_link.js", import.meta.url).href;
 
-describe("rex web wasm", () => {
+describe("rexc web wasm", () => {
   test("round-trips through wasm and the web platform half", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     expect(WEB_FIXTURE_VERSION).toBe(7);
     expect(WebFixture.add(2, 3)).toBe(5);
     expect(WebFixture.echo("hi")).toBe("hi");
@@ -31,40 +31,40 @@ describe("rex web wasm", () => {
     const touch = new Uint8Array([1, 2]);
     expect(WebFixture.touchBuffer(touch)).toBe(9);
     expect(touch[0]).toBe(9);
-    const closuresBefore = rexWebClosureTableSize();
+    const closuresBefore = rexcWebClosureTableSize();
     expect(WebFixture.runCallback((n) => n * 10)).toBe(20);
-    expect(rexWebClosureTableSize()).toBe(closuresBefore);
+    expect(rexcWebClosureTableSize()).toBe(closuresBefore);
 
-    const rustSyncBefore = rexWebRustSyncClosureTableSize();
-    const jsBeforeRustClosure = rexWebClosureTableSize();
+    const rustSyncBefore = rexcWebRustSyncClosureTableSize();
+    const jsBeforeRustClosure = rexcWebClosureTableSize();
     expect(WebRust.passClosureToPlatform()).toBe(3);
-    expect(rexWebRustSyncClosureTableSize()).toBe(rustSyncBefore);
-    expect(rexWebClosureTableSize()).toBe(jsBeforeRustClosure);
+    expect(rexcWebRustSyncClosureTableSize()).toBe(rustSyncBefore);
+    expect(rexcWebClosureTableSize()).toBe(jsBeforeRustClosure);
     WebFixture.caption = "set-on-web";
     expect(WebFixture.caption).toBe("set-on-web");
     await expect(WebFixture.echoDelayed("async-args")).resolves.toBe("async-args");
     try {
-      RexWebHost.rex_web_platform_invoke("Missing", "nope", []);
+      RexcWebHost.rexc_web_platform_invoke("Missing", "nope", []);
       throw new Error("expected throw");
     } catch (error) {
-      expect((error as { code?: string }).code).toBe("ERR_REX_UNSUPPORTED_PLATFORM");
+      expect((error as { code?: string }).code).toBe("ERR_REXC_UNSUPPORTED_PLATFORM");
     }
 
     const jsEvents: number[] = [];
     const sub = WebFixture.addListener("tick", (n) => jsEvents.push(n as number));
-    RexWebHost.rex_web_deliver_event("WebFixture", "tick", 4);
+    RexcWebHost.rexc_web_deliver_event("WebFixture", "tick", 4);
     WebRust.emitFixtureTick(9);
     expect(jsEvents).toEqual([4, 9]);
 
     WebRust.beginRustTickListen();
     WebRust.emitFixtureTick(11);
-    RexWebHost.rex_web_deliver_event("WebFixture", "tick", 12);
+    RexcWebHost.rexc_web_deliver_event("WebFixture", "tick", 12);
     expect(WebRust.drainRustTicks().sort((a, b) => a - b)).toEqual([11, 12]);
     WebRust.endRustTickListen();
     expect(jsEvents).toEqual([4, 9, 11, 12]);
 
     sub.remove();
-    RexWebHost.rex_web_deliver_event("WebFixture", "tick", 1);
+    RexcWebHost.rexc_web_deliver_event("WebFixture", "tick", 1);
     expect(jsEvents).toEqual([4, 9, 11, 12]);
 
     expect(WebRust.combine(40, 2)).toBe(42);
@@ -84,8 +84,8 @@ describe("rex web wasm", () => {
   });
 
   test("declared types round-trip through sync and async Rust exports", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
-    const row = { displayName: "Rex", axis: "vertical", bytes: new Uint8Array([1, 2]) } as const;
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
+    const row = { displayName: "Rexc", axis: "vertical", bytes: new Uint8Array([1, 2]) } as const;
     const output = { ...row, lastSeen: null };
     expect(WorkspaceShell.extensionUsage()).toEqual({ sample: output });
     expect(WorkspaceShell.nested()).toBeNull();
@@ -100,27 +100,27 @@ describe("rex web wasm", () => {
     await expect(WorkspaceShell.validateOwner({ ...row, displayName: "" })).rejects.toMatchObject({
       code: "ERR_INVALID_OWNER",
     });
-    expect(await WorkspaceShell.delayedOwner(row)).toBe("Rex");
+    expect(await WorkspaceShell.delayedOwner(row)).toBe("Rexc");
     await expect(WorkspaceShell.applyChange({ kind: "invalid" } as never)).rejects.toMatchObject({
-      code: "ERR_REX_ARGUMENT",
+      code: "ERR_REXC_ARGUMENT",
     });
     await expect(WorkspaceShell.delayedOwner({ ...row, axis: "invalid" as never })).rejects.toMatchObject({
-      code: "ERR_REX_ARGUMENT",
+      code: "ERR_REXC_ARGUMENT",
     });
   });
 
   test("platform unions use literal, scalar and record cases", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     expect(WebRust.platformScale(3)).toBe("3");
     expect(WebRust.platformScale(0)).toBe("idle");
     expect(WebRust.platformScale(1)).toBe("1..5");
-    expect(WebRust.platformScale(-1)).toBe("ERR_REX_ARGUMENT");
+    expect(WebRust.platformScale(-1)).toBe("ERR_REXC_ARGUMENT");
     expect(WebRust.platformScale(4)).toBe("4");
   });
 
   test("malformed integers never truncate, saturate or wrap", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
-    const invalid = { code: "ERR_REX_ARGUMENT" };
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
+    const invalid = { code: "ERR_REXC_ARGUMENT" };
     for (const x of [NaN, Infinity, 3.75, 2 ** 31, -(2 ** 31) - 1]) {
       expect(() => WebRust.translate({ x, y: 1 }, 0, 0)).toThrow(expect.objectContaining(invalid));
       await expect(WorkspaceShell.applyChange({ kind: "moveBy", deltaX: x, nextAxis: "horizontal" }))
@@ -143,10 +143,10 @@ describe("rex web wasm", () => {
   });
 
   test("only plain dictionaries cross as maps", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     for (const value of [new Map([["x", []]]), new Date(), new Set(), []]) {
       expect(() => WorkspaceShell.nested(value as never))
-        .toThrow(expect.objectContaining({ code: "ERR_REX_ARGUMENT" }));
+        .toThrow(expect.objectContaining({ code: "ERR_REXC_ARGUMENT" }));
     }
     const rows = Object.create(null);
     rows.__proto__ = [null];
@@ -154,7 +154,7 @@ describe("rex web wasm", () => {
   });
 
   test("nested handles survive wasm in both directions", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     const owned = WorkspaceShell.ownedCounter(6);
     const sync = WorkspaceShell.echoBox({ item: owned, more: [] });
     owned.dispose();
@@ -176,14 +176,14 @@ describe("rex web wasm", () => {
 
   for (const nested of [false, true]) {
     test(`handle dictionaries validate the original ${nested ? "record field" : "argument"}`, async () => {
-      await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+      await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
       const item = WorkspaceShell.ownedCounter(3);
       const box = { item, more: [] };
       const echo = (rows: Record<string, typeof box>) =>
         nested ? WorkspaceShell.echoIndex({ rows }).rows : WorkspaceShell.echoBoxes(rows);
       try {
         for (const invalid of [new Map([["x", box]]), new Date(), [], Object.create({ x: box }), null]) {
-          expect(() => echo(invalid as never)).toThrow(expect.objectContaining({ code: "ERR_REX_ARGUMENT" }));
+          expect(() => echo(invalid as never)).toThrow(expect.objectContaining({ code: "ERR_REXC_ARGUMENT" }));
         }
         for (const prototype of [Object.prototype, null]) {
           const input = Object.assign(Object.create(prototype), { x: box });
@@ -201,9 +201,9 @@ describe("rex web wasm", () => {
   }
 
   test("handle records validate required lists before conversion", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     const item = WorkspaceShell.ownedCounter(3);
-    const invalid = expect.objectContaining({ code: "ERR_REX_ARGUMENT" });
+    const invalid = expect.objectContaining({ code: "ERR_REXC_ARGUMENT" });
     try {
       for (const value of [
         { item }, null, { item, more: "x" }, { item, more: { map: () => [] } },
@@ -219,10 +219,10 @@ describe("rex web wasm", () => {
   });
 
   test("handle lists reject non-arrays at the top level", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     for (const value of [null, "x", new Set(), { map: () => [] }]) {
       expect(() => WorkspaceShell.echoCounters(value as never))
-        .toThrow(expect.objectContaining({ code: "ERR_REX_ARGUMENT" }));
+        .toThrow(expect.objectContaining({ code: "ERR_REXC_ARGUMENT" }));
     }
     const item = WorkspaceShell.ownedCounter(3);
     const copies = WorkspaceShell.echoCounters([item]);
@@ -232,11 +232,11 @@ describe("rex web wasm", () => {
   });
 
   test("async handle unions reject malformed payloads with a coded error", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     const item = WorkspaceShell.ownedCounter(3);
     try {
       await expect(WorkspaceShell.echoState({ kind: "group", item, more: "x" } as never))
-        .rejects.toMatchObject({ code: "ERR_REX_ARGUMENT" });
+        .rejects.toMatchObject({ code: "ERR_REXC_ARGUMENT" });
       expect(item.bump()).toBe(4);
     } finally {
       item.dispose();
@@ -244,12 +244,12 @@ describe("rex web wasm", () => {
   });
 
   test("async handle unions validate the record and discriminant", async () => {
-    await rexWebReady({ glueUrl, platform: WebFixturePlatform });
+    await rexcWebReady({ glueUrl, platform: WebFixturePlatform });
     for (const value of [
       null, undefined, [], {}, { kind: 1 }, { kind: "unknown" },
       { get kind() { throw new Error("unreadable tag"); } },
     ]) {
-      await expect(WorkspaceShell.echoState(value as never)).rejects.toMatchObject({ code: "ERR_REX_ARGUMENT" });
+      await expect(WorkspaceShell.echoState(value as never)).rejects.toMatchObject({ code: "ERR_REXC_ARGUMENT" });
     }
     expect(await WorkspaceShell.echoState({ kind: "empty" })).toEqual({ kind: "empty" });
   });

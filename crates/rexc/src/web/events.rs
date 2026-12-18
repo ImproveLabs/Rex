@@ -110,7 +110,7 @@ where
     F: Fn(Result<T>) + Send + Sync + 'static,
 {
     Err(crate::Error::new(
-        "ERR_REX_UNSUPPORTED_PLATFORM",
+        "ERR_REXC_UNSUPPORTED_PLATFORM",
         "web events are only available on wasm32",
     ))
 }

@@ -1,23 +1,23 @@
-use rex::{RexBuffer, SharedRef};
+use rexc::{RexcBuffer, SharedRef};
 
-#[derive(Debug, PartialEq, rex::Record)]
+#[derive(Debug, PartialEq, rexc::Record)]
 pub struct Event {
-    pub activity: rex::ActivityId,
+    pub activity: rexc::ActivityId,
 }
 
-#[derive(Debug, PartialEq, rex::Union)]
+#[derive(Debug, PartialEq, rexc::Union)]
 pub enum Change {
-    Presented { activity: rex::ActivityId },
+    Presented { activity: rexc::ActivityId },
     Event(Event),
 }
 
-#[derive(rex::Record)]
+#[derive(rexc::Record)]
 pub struct Handles {
-    pub buffer: RexBuffer,
+    pub buffer: RexcBuffer,
     pub reference: SharedRef,
 }
 
-#[derive(rex::Record)]
+#[derive(rexc::Record)]
 pub struct Batch {
     pub events: Vec<Option<Event>>,
 }

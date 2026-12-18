@@ -1,0 +1,27 @@
+{
+  "name": "@-/dev.improve.rexc.configs.patching.generator",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "_patch-repos": "./_patch-repos.ts"
+  },
+  "type": "module",
+  "imports": {
+    "#codemod-diff": "./codemod-diff.ts",
+    "#patch-config": "./patch-config.ts",
+    "#patch-repos": "./patch-repos.ts",
+    "#patch-repos-command": "./patch-repos-command.ts",
+    "#repos": "./repos.ts"
+  },
+  "exports": {
+    ".": "./+.ts"
+  },
+  "dependencies": {
+    "@-/com.npmjs.citty-universal": "workspace:*",
+    "@-/com.npmjs.proper-lockfile": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "codemod": "catalog:"
+  }
+}

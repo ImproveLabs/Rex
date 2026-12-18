@@ -1,4 +1,4 @@
-//! Unified wasm export for JavaScript calls into Rex (platform or Rust modules).
+//! Unified wasm export for JavaScript calls into Rexc (platform or Rust modules).
 
 use crate::web::interop::platform_invoke_js;
 use crate::Result;
@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::*;
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_invoke(
+pub fn rexc_web_invoke(
     module: &str,
     member: &str,
     args: JsValue,
@@ -20,7 +20,7 @@ pub fn rex_web_invoke(
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_invoke_async(module: &str, member: &str, args: JsValue) -> js_sys::Promise {
+pub fn rexc_web_invoke_async(module: &str, member: &str, args: JsValue) -> js_sys::Promise {
     let module = module.to_string();
     let member = member.to_string();
     let args = args.clone();
@@ -34,19 +34,19 @@ pub fn rex_web_invoke_async(module: &str, member: &str, args: JsValue) -> js_sys
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_retain_closure(callback: &js_sys::Function) -> u32 {
+pub fn rexc_web_retain_closure(callback: &js_sys::Function) -> u32 {
     super::interop::retain_js_closure(callback)
 }
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_release_closure(id: u32) {
+pub fn rexc_web_release_closure(id: u32) {
     super::interop::release_js_closure(id);
 }
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_deliver_rust_event(module: &str, event: &str, payload: JsValue) {
+pub fn rexc_web_deliver_rust_event(module: &str, event: &str, payload: JsValue) {
     super::events::deliver_rust_event_js(module, event, &payload);
 }
 
@@ -82,17 +82,17 @@ pub(crate) async fn web_invoke_async_with_closures(
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn web_invoke_async_inner(module: &str, member: &str, args: JsValue) -> js_sys::Promise {
-    rex_web_invoke_async(module, member, args)
+    rexc_web_invoke_async(module, member, args)
 }
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_call_rust_sync_closure(id: u32, args: JsValue) -> JsValue {
+pub fn rexc_web_call_rust_sync_closure(id: u32, args: JsValue) -> JsValue {
     super::closures::call_rust_sync(id, args)
 }
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn rex_web_rust_sync_closure_count() -> usize {
+pub fn rexc_web_rust_sync_closure_count() -> usize {
     super::closures::rust_sync_table_len()
 }

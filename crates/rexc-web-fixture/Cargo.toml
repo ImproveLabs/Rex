@@ -1,0 +1,12 @@
+[package]
+name = "rexc-web-fixture"
+version = "0.1.0"
+description = "Declaration surface for Rexc web wasm round-trip tests"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+rexc = { path = "../rexc", features = ["js"] }
+
+[workspace]

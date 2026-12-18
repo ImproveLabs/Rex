@@ -2,8 +2,8 @@ use std::fmt::Write;
 
 use crate::rust_types::{kotlin_identifier, lower_camel_ident, swift_identifier};
 use crate::RustTypes;
-use rex_decl::names::lower_camel;
-use rex_decl::{ErrorCode, ErrorCodesDecl, MessagePart};
+use rexc_decl::names::lower_camel;
+use rexc_decl::{ErrorCode, ErrorCodesDecl, MessagePart};
 
 pub(crate) fn kotlin(types: &RustTypes, error: &ErrorCodesDecl) -> Result<String, String> {
     let mut body = String::new();
@@ -35,12 +35,12 @@ pub(crate) fn kotlin(types: &RustTypes, error: &ErrorCodesDecl) -> Result<String
         let message = message(variant, kotlin_identifier, kotlin_literal, |field| format!("{field}.toString()"));
         write!(body, ") : JavaScriptThrowable({message})").unwrap();
         if !payload_fields.is_empty() {
-            body.push_str(", RexErrorFields");
+            body.push_str(", RexcErrorFields");
         }
         writeln!(body, " {{\n  override val code: String get() = {}", kotlin_literal(&variant.code)).unwrap();
         if !payload_fields.is_empty() {
             let values = payload_fields.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(", ");
-            writeln!(body, "  override fun rexErrorFields(): ByteArray = RexErrorFields.encode({payload}({values}))")
+            writeln!(body, "  override fun rexcErrorFields(): ByteArray = RexcErrorFields.encode({payload}({values}))")
                 .unwrap();
         }
         body.push_str("}\n");
@@ -50,7 +50,7 @@ pub(crate) fn kotlin(types: &RustTypes, error: &ErrorCodesDecl) -> Result<String
 
 pub(crate) fn swift(header: &str, error: &ErrorCodesDecl) -> String {
     let mut out = format!(
-        "// {header}\nimport Foundation\nimport RexCore\n\nnonisolated public enum {}: RexErrorFields {{\n",
+        "// {header}\nimport Foundation\nimport RexcCore\n\nnonisolated public enum {}: RexcErrorFields {{\n",
         error.name
     );
     for variant in &error.variants {
@@ -87,7 +87,7 @@ pub(crate) fn swift(header: &str, error: &ErrorCodesDecl) -> String {
         writeln!(out, "    case {pattern}: return {message}").unwrap();
     }
     out.push_str(
-        "    }\n  }\n\n  public func rexEncodeErrorFields(into writer: inout RexWriter) {\n    switch self {\n",
+        "    }\n  }\n\n  public func rexcEncodeErrorFields(into writer: inout RexcWriter) {\n    switch self {\n",
     );
     for variant in &error.variants {
         let pattern = swift_pattern(variant, |name| name != "message");
@@ -96,7 +96,7 @@ pub(crate) fn swift(header: &str, error: &ErrorCodesDecl) -> String {
             out.push_str("      break\n");
         }
         for (name, _) in variant.fields.iter().filter(|(name, _)| name != "message") {
-            writeln!(out, "      {}.rexEncode(into: &writer)", swift_binding(&lower_camel(name))).unwrap();
+            writeln!(out, "      {}.rexcEncode(into: &writer)", swift_binding(&lower_camel(name))).unwrap();
         }
     }
     out.push_str("    }\n  }\n}\n");
@@ -121,7 +121,7 @@ fn swift_pattern(variant: &ErrorCode, use_field: impl Fn(&str) -> bool) -> Strin
 }
 
 fn swift_binding(name: &str) -> String {
-    format!("__rex_{name}")
+    format!("__rexc_{name}")
 }
 
 fn message(

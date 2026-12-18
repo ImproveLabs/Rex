@@ -1,8 +1,8 @@
-//! The Android backend: typed calls into the Kotlin modules Rex created, through librex-core's C table.
+//! The Android backend: typed calls into the Kotlin modules Rexc created, through librexc-core's C table.
 //!
-//! Generated bindings (one struct per module, one method per `@Rex` member) bind each member once with its
+//! Generated bindings (one struct per module, one method per `@Rexc` member) bind each member once with its
 //! `shape#fingerprint` ([`Module::bind`]), then call it through a [`Call`]. Nothing here needs, loads or waits on
-//! JavaScript. Rust gets the host from Kotlin as two numbers (`RexHost.apiPointer`, `RexHost.nativePointer`):
+//! JavaScript. Rust gets the host from Kotlin as two numbers (`RexcHost.apiPointer`, `RexcHost.nativePointer`):
 //! [`init`] keeps the first host for `Module::get()` and for closures and buffers made without one.
 
 mod activity;
@@ -20,7 +20,7 @@ pub use crate::activity::{ActivityChange, ActivityId};
 pub(crate) use activity::on_activity;
 pub use async_call::AsyncCall;
 pub use async_call::Pending;
-pub use buffer::RexBuffer;
+pub use buffer::RexcBuffer;
 pub use call::{ArrayElement, Call, Outcome};
 pub use closure::{pending_async_calls, AsyncClosure, Closure, ClosureArg, HeldAsyncClosure, HeldClosure};
 pub use host::{api, check_abi, env, host, init, library_api, Host, HostCache};

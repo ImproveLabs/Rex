@@ -1,5 +1,5 @@
 import UIKit
-import RexFixtureGreeter
+import RexcFixtureGreeter
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,7 +7,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
-    _ = Greeter().greet(name: "Rex")
+    _ = Greeter().greet(name: "Rexc")
     return true
   }
 }

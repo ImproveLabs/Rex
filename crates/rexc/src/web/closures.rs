@@ -68,7 +68,7 @@ pub(crate) fn call_rust_sync(id: u32, args: wasm_bindgen::JsValue) -> wasm_bindg
     };
     let Some(handler) = handler else {
         return super::js_error::error_to_js(crate::Error::new(
-            "ERR_REX_CLOSURE_DROPPED",
+            "ERR_REXC_CLOSURE_DROPPED",
             "the Rust closure was dropped",
         ));
     };
@@ -104,7 +104,7 @@ where
         }))
     };
     let source = format!(
-        "return RexWebHost.rex_web_call_rust_sync_closure({rust_id}, arguments[0]);"
+        "return RexcWebHost.rexc_web_call_rust_sync_closure({rust_id}, arguments[0]);"
     );
     let callback = js_sys::Function::new_with_args("...arguments", &source);
     let js_id = super::interop::retain_js_closure(&callback) as u64;

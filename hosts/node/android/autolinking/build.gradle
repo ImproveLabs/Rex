@@ -6,12 +6,12 @@ plugins {
 gradlePlugin {
   plugins {
     autolinking {
-      id = 'dev.improve.rex.autolinking'
-      implementationClass = 'dev.improve.rex.autolinking.RexAutolinkingSettingsPlugin'
+      id = 'dev.improve.rexc.autolinking'
+      implementationClass = 'dev.improve.rexc.autolinking.RexcAutolinkingSettingsPlugin'
     }
     app {
-      id = 'dev.improve.rex.autolinking.app'
-      implementationClass = 'dev.improve.rex.autolinking.RexAutolinkingAppPlugin'
+      id = 'dev.improve.rexc.autolinking.app'
+      implementationClass = 'dev.improve.rexc.autolinking.RexcAutolinkingAppPlugin'
     }
   }
 }

@@ -1,4 +1,4 @@
-//! The registry rex_js_register keeps in the C++ host, kept in Rust for a Node add-on.
+//! The registry rexc_js_register keeps in the C++ host, kept in Rust for a Node add-on.
 use crate::js::abi::VERSION;
 use crate::js::Module;
 use std::sync::Mutex;
@@ -10,7 +10,7 @@ struct Registry {
 
 static REGISTRY: Mutex<Registry> = Mutex::new(Registry { modules: Vec::new(), sealed: false });
 
-/// rex_js_register: returns the count on success, the index of a duplicate, or usize::MAX for a bad descriptor or a
+/// rexc_js_register: returns the count on success, the index of a duplicate, or usize::MAX for a bad descriptor or a
 /// registration after the add-on's exports were built.
 ///
 /// # Safety

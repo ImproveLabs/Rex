@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use rex_decl::{codes, ConstantLanguage as Language, Declarations};
+use rexc_decl::{codes, ConstantLanguage as Language, Declarations};
 use syn::{ext::IdentExt, spanned::Spanned};
 
 use crate::coded;
@@ -44,7 +44,7 @@ pub(crate) fn files(
                 ));
             }
             let failure = |reason| {
-                rex_decl::Diagnostic::new(
+                rexc_decl::Diagnostic::new(
                     codes::CONSTANT_REPRESENTATION,
                     constant.item.expr.span(),
                     format!("{language:?} cannot export {name} exactly: {reason}"),
@@ -56,7 +56,7 @@ pub(crate) fn files(
             let literal = render(&value, language).map_err(failure)?;
             let body = bodies.entry(language).or_default();
             let indent = if language == Language::TypeScript { "" } else { "  " };
-            if let Some(doc) = rex_decl::doc_text(&constant.item.attrs) {
+            if let Some(doc) = rexc_decl::doc_text(&constant.item.attrs) {
                 match language {
                     Language::Swift => {
                         for line in doc.lines() {
@@ -74,7 +74,7 @@ pub(crate) fn files(
             }
             match language {
                 Language::TypeScript => {
-                    if rex_decl::names::is_javascript_reserved(name) {
+                    if rexc_decl::names::is_javascript_reserved(name) {
                         return Err(failure("the name is reserved in TypeScript"));
                     }
                     let kind =
@@ -93,7 +93,7 @@ pub(crate) fn files(
                 }
                 Language::Kotlin => {
                     let modifier = if matches!(value, Value::List(..) | Value::Record(_)) { "" } else { "const " };
-                    let name = native_name(name, rex_decl::names::KOTLIN_KEYWORDS);
+                    let name = native_name(name, rexc_decl::names::KOTLIN_KEYWORDS);
                     let annotation = match &value {
                         Value::Number(ty, _) => format!(": {}", numeric_type(*ty, language)),
                         _ => String::new(),
@@ -101,13 +101,13 @@ pub(crate) fn files(
                     writeln!(body, "{indent}{modifier}val {name}{annotation} = {literal}").unwrap();
                 }
                 Language::Swift => {
-                    let name = native_name(name, rex_decl::names::SWIFT_KEYWORDS);
+                    let name = native_name(name, rexc_decl::names::SWIFT_KEYWORDS);
                     writeln!(body, "{indent}public static let {name} = {literal}").unwrap();
                 }
             }
         }
     }
-    let object = format!("{}Constants", rex_decl::names::upper_camel(krate));
+    let object = format!("{}Constants", rexc_decl::names::upper_camel(krate));
     let package = if kotlin_package.is_empty() { krate } else { kotlin_package };
     Ok(bodies
         .into_iter()
@@ -245,7 +245,7 @@ fn typescript_type(kind: &Kind, declarations: &Declarations) -> Result<(String, 
                 if !active.insert(name.clone()) {
                     return Err("recursive record types cannot describe a constant");
                 }
-                let record = declarations.record_fields.get(name).ok_or("a constant record must derive rex::Record")?;
+                let record = declarations.record_fields.get(name).ok_or("a constant record must derive rexc::Record")?;
                 let mut fields = Vec::new();
                 let mut nullable = false;
                 for field in record {
@@ -255,7 +255,7 @@ fn typescript_type(kind: &Kind, declarations: &Declarations) -> Result<(String, 
                     let (ty, optional) = describe(&field_kind, declarations, active)?;
                     fields.push(format!(
                         "readonly {}: {ty}",
-                        quoted(&rex_decl::names::lower_camel(&name), Language::TypeScript)
+                        quoted(&rexc_decl::names::lower_camel(&name), Language::TypeScript)
                     ));
                     nullable |= optional;
                 }
@@ -319,7 +319,7 @@ fn number(ty: Numeric, value: Number, language: Language) -> Result<String, &'st
         _ => unreachable!(),
     };
     if language == Language::TypeScript {
-        if magnitude > rex_decl::MAX_SAFE_INTEGER as u128 && matches!(ty, Numeric::Signed(64) | Numeric::Unsigned(64)) {
+        if magnitude > rexc_decl::MAX_SAFE_INTEGER as u128 && matches!(ty, Numeric::Signed(64) | Numeric::Unsigned(64)) {
             return Err("the integer exceeds Number.MAX_SAFE_INTEGER in magnitude");
         }
         let wide = magnitude > 1_u128 << 53;

@@ -1,8 +1,8 @@
 package __KOTLIN_PACKAGE__
 
-import dev.improve.rex.RexModule
+import dev.improve.rexc.RexcModule
 
-@RexModule
+@RexcModule
 class __MODULE__Module : __MODULE__Spec() {
   override fun hello(name: String): String = "Hello, $name"
 }

@@ -2,10 +2,10 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{ItemTrait, TraitItem, Type};
 
-pub fn listener(item: &ItemTrait, decl: &rex_decl::ListenerDecl) -> TokenStream {
+pub fn listener(item: &ItemTrait, decl: &rexc_decl::ListenerDecl) -> TokenStream {
     let name = &item.ident;
     let label = &decl.name;
-    let hash = rex_decl::rust_module::rust_listener_fingerprint(decl);
+    let hash = rexc_decl::rust_module::rust_listener_fingerprint(decl);
     let deps = super::dependencies::functions(&decl.functions);
     let names = decl.functions.iter().map(|f| &f.js_name);
     let methods = item.items.iter().zip(&decl.functions).enumerate().map(|(i, (method, f))| {
@@ -20,17 +20,17 @@ pub fn listener(item: &ItemTrait, decl: &rex_decl::ListenerDecl) -> TokenStream 
             let ty = &p.rust_ty;
             parameters.push(quote!(#arg:#ty));
             if matches!(ty, Type::Reference(_)) {
-                captures.push(quote!(let #arg=::rex::js::Snapshot::snapshot(#arg);));
+                captures.push(quote!(let #arg=::rexc::js::Snapshot::snapshot(#arg);));
             } else if let Type::Path(t) = ty {
-                if t.path.segments.last().unwrap().ident == "Option" && matches!(p.ty, rex_decl::TypeRef::Optional(_)) {
+                if t.path.segments.last().unwrap().ident == "Option" && matches!(p.ty, rexc_decl::TypeRef::Optional(_)) {
                     if let syn::PathArguments::AngleBracketed(args) = &t.path.segments.last().unwrap().arguments {
                         if matches!(args.args.first(), Some(syn::GenericArgument::Type(Type::Reference(_)))) {
-                            captures.push(quote!(let #arg=#arg.map(::rex::js::Snapshot::snapshot);));
+                            captures.push(quote!(let #arg=#arg.map(::rexc::js::Snapshot::snapshot);));
                         }
                     }
                 }
             }
-            values.push(quote!(::rex::js::ToJs::to_js(#arg,call)?));
+            values.push(quote!(::rexc::js::ToJs::to_js(#arg,call)?));
         }
         quote!(fn #id(&self,#(#parameters),*){
           #(#captures)*
@@ -38,14 +38,14 @@ pub fn listener(item: &ItemTrait, decl: &rex_decl::ListenerDecl) -> TokenStream 
         })
     });
     quote! {
-    impl ::rex::js::Visit for dyn #name{
-      fn visit(deps:&mut ::rex::js::Dependencies){deps.add(#label,#hash);#deps}
+    impl ::rexc::js::Visit for dyn #name{
+      fn visit(deps:&mut ::rexc::js::Dependencies){deps.add(#label,#hash);#deps}
     }
-    impl ::rex::js::FromJs for ::std::boxed::Box<dyn #name>{
-      fn from_js(value: ::rex::js::Value<'_>)->::rex::Result<Self>{
-        struct Adapter(::rex::js::Listener);
+    impl ::rexc::js::FromJs for ::std::boxed::Box<dyn #name>{
+      fn from_js(value: ::rexc::js::Value<'_>)->::rexc::Result<Self>{
+        struct Adapter(::rexc::js::Listener);
         impl #name for Adapter{#(#methods)*}
-        Ok(::std::boxed::Box::new(Adapter(::rex::js::Listener::hold(value,#label,&[#(#names),*])?)))
+        Ok(::std::boxed::Box::new(Adapter(::rexc::js::Listener::hold(value,#label,&[#(#names),*])?)))
       }
     }
     }

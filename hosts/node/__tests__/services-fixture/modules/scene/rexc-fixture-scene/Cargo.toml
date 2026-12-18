@@ -1,0 +1,11 @@
+[package]
+name = "rexc-fixture-scene"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rexc = { path = "../../../../../../../crates/rexc", features = ["js"] }
+
+[package.metadata.rexc]
+typescript-dir = "../src/generated"

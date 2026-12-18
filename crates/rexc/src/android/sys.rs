@@ -1,13 +1,13 @@
-//! The C ABI of librex-core (`packages/dev/improve/rex/android/api/cpp/rex/rex_android.h`), mirrored by hand.
+//! The C ABI of librexc-core (`packages/dev/improve/rexc/android/api/cpp/rexc/rexc_android.h`), mirrored by hand.
 #![allow(non_camel_case_types)]
 
 use std::ffi::{c_char, c_void};
 
-pub const REX_ANDROID_ABI_VERSION: u32 = 5;
+pub const REXC_ANDROID_ABI_VERSION: u32 = 5;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub union rex_jvalue {
+pub union rexc_jvalue {
     pub z: u8,
     pub b: i8,
     pub c: u16,
@@ -20,7 +20,7 @@ pub union rex_jvalue {
 }
 
 #[repr(C)]
-pub struct rex_error {
+pub struct rexc_error {
     pub code: *mut c_char,
     pub message: *mut c_char,
     pub fields: *mut u8,
@@ -28,17 +28,17 @@ pub struct rex_error {
 }
 
 #[repr(C)]
-pub struct rex_result {
-    pub value: rex_jvalue,
+pub struct rexc_result {
+    pub value: rexc_jvalue,
     pub data: *const u8,
     pub len: i64,
     pub is_null: i32,
 }
 
-pub enum rex_module {}
-pub enum rex_function {}
+pub enum rexc_module {}
+pub enum rexc_function {}
 
-pub type rex_complete_fn = unsafe extern "C" fn(
+pub type rexc_complete_fn = unsafe extern "C" fn(
     ctx: *mut c_void,
     ok: i32,
     data: *const u8,
@@ -46,108 +46,108 @@ pub type rex_complete_fn = unsafe extern "C" fn(
     code: *const c_char,
     message: *const c_char,
 );
-pub type rex_event_fn = unsafe extern "C" fn(ctx: *mut c_void, data: *const u8, len: usize);
-pub type rex_drop_fn = unsafe extern "C" fn(ctx: *mut c_void);
+pub type rexc_event_fn = unsafe extern "C" fn(ctx: *mut c_void, data: *const u8, len: usize);
+pub type rexc_drop_fn = unsafe extern "C" fn(ctx: *mut c_void);
 /// Calls a Rust closure: arguments are `len` bytes of this thread's buffer; returns the result's length
 /// written to the buffer, or -1 with `*error` set through `error_new`.
-pub type rex_closure_fn =
-    unsafe extern "C" fn(ctx: *mut c_void, args: *const u8, len: usize, error: *mut *mut rex_error) -> i64;
-/// A closure's primitive path: arguments and result in 64-bit slots (rex_android.h).
-pub type rex_closure_slots_fn =
-    unsafe extern "C" fn(ctx: *mut c_void, slots: *const i64, out: *mut i64, error: *mut *mut rex_error) -> i32;
-pub type rex_async_closure_fn =
-    unsafe extern "C" fn(ctx: *mut c_void, args: *const u8, len: usize, call: i64, error: *mut *mut rex_error) -> i64;
-pub type rex_cancel_fn = unsafe extern "C" fn(ctx: *mut c_void, call: i64);
-pub const REX_PENDING: i64 = -2;
+pub type rexc_closure_fn =
+    unsafe extern "C" fn(ctx: *mut c_void, args: *const u8, len: usize, error: *mut *mut rexc_error) -> i64;
+/// A closure's primitive path: arguments and result in 64-bit slots (rexc_android.h).
+pub type rexc_closure_slots_fn =
+    unsafe extern "C" fn(ctx: *mut c_void, slots: *const i64, out: *mut i64, error: *mut *mut rexc_error) -> i32;
+pub type rexc_async_closure_fn =
+    unsafe extern "C" fn(ctx: *mut c_void, args: *const u8, len: usize, call: i64, error: *mut *mut rexc_error) -> i64;
+pub type rexc_cancel_fn = unsafe extern "C" fn(ctx: *mut c_void, call: i64);
+pub const REXC_PENDING: i64 = -2;
 
 /// A byte-array argument (shape code `B`), passed by pointer in the slot.
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct rex_bytes {
+pub struct rexc_bytes {
     pub data: *const u8,
     pub len: i64,
 }
 
 #[repr(C)]
-pub struct rex_closure {
+pub struct rexc_closure {
     _private: [u8; 0],
 }
 
 type Bind =
-    unsafe extern "C" fn(*mut rex_module, *const c_char, *const c_char, *mut *mut rex_error) -> *const rex_function;
+    unsafe extern "C" fn(*mut rexc_module, *const c_char, *const c_char, *mut *mut rexc_error) -> *const rexc_function;
 
 #[repr(C)]
-pub struct rex_api {
+pub struct rexc_api {
     pub abi_version: u32,
     pub size: u32,
-    pub module_bind: unsafe extern "C" fn(*mut c_void, *const c_char, *mut *mut rex_error) -> *mut rex_module,
-    pub module_release: unsafe extern "C" fn(*mut rex_module),
+    pub module_bind: unsafe extern "C" fn(*mut c_void, *const c_char, *mut *mut rexc_error) -> *mut rexc_module,
+    pub module_release: unsafe extern "C" fn(*mut rexc_module),
     pub function_bind: Bind,
     pub getter_bind: Bind,
     pub setter_bind: Bind,
     pub buffer: unsafe extern "C" fn(*mut usize) -> *mut u8,
-    pub call: unsafe extern "C" fn(*const rex_function, *const rex_jvalue, *mut rex_result, *mut *mut rex_error) -> i32,
+    pub call: unsafe extern "C" fn(*const rexc_function, *const rexc_jvalue, *mut rexc_result, *mut *mut rexc_error) -> i32,
     pub call_async: unsafe extern "C" fn(
-        *const rex_function,
-        *const rex_jvalue,
-        rex_complete_fn,
-        rex_drop_fn,
+        *const rexc_function,
+        *const rexc_jvalue,
+        rexc_complete_fn,
+        rexc_drop_fn,
         *mut c_void,
-        *mut *mut rex_error,
+        *mut *mut rexc_error,
     ) -> i64,
     pub cancel: unsafe extern "C" fn(i64),
     pub subscribe: unsafe extern "C" fn(
-        *mut rex_module,
+        *mut rexc_module,
         *const c_char,
         *const c_char,
-        rex_event_fn,
-        rex_drop_fn,
+        rexc_event_fn,
+        rexc_drop_fn,
         *mut c_void,
-        *mut *mut rex_error,
+        *mut *mut rexc_error,
     ) -> i64,
-    pub unsubscribe: unsafe extern "C" fn(*mut rex_module, i64),
+    pub unsubscribe: unsafe extern "C" fn(*mut rexc_module, i64),
     pub string_free: unsafe extern "C" fn(*mut c_char),
-    pub error_free: unsafe extern "C" fn(*mut rex_error),
+    pub error_free: unsafe extern "C" fn(*mut rexc_error),
     pub is_library_loaded: unsafe extern "C" fn(*const c_char) -> i32,
-    pub closure_new: unsafe extern "C" fn(*mut c_void, rex_closure_fn, rex_drop_fn) -> *mut rex_closure,
-    pub closure_release: unsafe extern "C" fn(*mut rex_closure, i32),
-    pub error_new: unsafe extern "C" fn(*const c_char, *const c_char) -> *mut rex_error,
-    pub overflow_arguments: unsafe extern "C" fn(*const rex_function, *const u8, i64, *mut *mut rex_error) -> i32,
+    pub closure_new: unsafe extern "C" fn(*mut c_void, rexc_closure_fn, rexc_drop_fn) -> *mut rexc_closure,
+    pub closure_release: unsafe extern "C" fn(*mut rexc_closure, i32),
+    pub error_new: unsafe extern "C" fn(*const c_char, *const c_char) -> *mut rexc_error,
+    pub overflow_arguments: unsafe extern "C" fn(*const rexc_function, *const u8, i64, *mut *mut rexc_error) -> i32,
     pub current_env: unsafe extern "C" fn() -> *mut c_void,
     pub call_on: unsafe extern "C" fn(
         *mut c_void,
-        *const rex_function,
-        *const rex_jvalue,
-        *mut rex_result,
-        *mut *mut rex_error,
+        *const rexc_function,
+        *const rexc_jvalue,
+        *mut rexc_result,
+        *mut *mut rexc_error,
     ) -> i32,
     pub async_closure_new:
-        unsafe extern "C" fn(*mut c_void, rex_async_closure_fn, rex_cancel_fn, rex_drop_fn) -> *mut rex_closure,
+        unsafe extern "C" fn(*mut c_void, rexc_async_closure_fn, rexc_cancel_fn, rexc_drop_fn) -> *mut rexc_closure,
     pub closure_settle: unsafe extern "C" fn(i64, i32, *const u8, usize, *const c_char, *const c_char),
-    /// Rex buffers (rex_buffers.h).
-    pub buffers: unsafe extern "C" fn() -> *const rex_buffer_api,
-    /// The process's current host (the RexHost started last and not yet closed), or null.
+    /// Rexc buffers (rexc_buffers.h).
+    pub buffers: unsafe extern "C" fn() -> *const rexc_buffer_api,
+    /// The process's current host (the RexcHost started last and not yet closed), or null.
     pub current_host: unsafe extern "C" fn() -> *mut c_void,
-    /// Activity lifecycle (rex_android.h): created and destroyed, the live ones first.
+    /// Activity lifecycle (rexc_android.h): created and destroyed, the live ones first.
     pub activity_subscribe:
-        unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(*mut c_void, i32, i32), rex_drop_fn) -> i64,
+        unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(*mut c_void, i32, i32), rexc_drop_fn) -> i64,
     pub activity_unsubscribe: unsafe extern "C" fn(i64),
-    /// Platform objects (rex_android.h): a new global reference to a local or global one (deleting the local one when
+    /// Platform objects (rexc_android.h): a new global reference to a local or global one (deleting the local one when
     /// asked), and deleting a global reference.
     pub ref_new: unsafe extern "C" fn(*mut c_void, i32) -> *mut c_void,
     pub ref_delete: unsafe extern "C" fn(*mut c_void),
-    /// closure_new with the primitive path (rex_android.h, rex_closure_slots_fn).
+    /// closure_new with the primitive path (rexc_android.h, rexc_closure_slots_fn).
     pub closure_new_slots:
-        unsafe extern "C" fn(*mut c_void, rex_closure_fn, rex_closure_slots_fn, rex_drop_fn) -> *mut rex_closure,
+        unsafe extern "C" fn(*mut c_void, rexc_closure_fn, rexc_closure_slots_fn, rexc_drop_fn) -> *mut rexc_closure,
 }
 
-// The versioning rule in rex_android.h: every entry keeps its index; new ones are appended.
+// The versioning rule in rexc_android.h: every entry keeps its index; new ones are appended.
 const _: () = {
     macro_rules! pin {
         ($entry:ident, $index:expr) => {
             assert!(
-                std::mem::offset_of!(rex_api, $entry) == 8 + $index * std::mem::size_of::<usize>(),
-                concat!("rex_api.", stringify!($entry), " moved: entries are append-only")
+                std::mem::offset_of!(rexc_api, $entry) == 8 + $index * std::mem::size_of::<usize>(),
+                concat!("rexc_api.", stringify!($entry), " moved: entries are append-only")
             );
         };
     }
@@ -181,35 +181,35 @@ const _: () = {
     pin!(ref_delete, 27);
     pin!(closure_new_slots, 28);
     assert!(
-        std::mem::size_of::<rex_api>() == 8 + 29 * std::mem::size_of::<usize>(),
-        "rex_api grew: pin the new entries"
+        std::mem::size_of::<rexc_api>() == 8 + 29 * std::mem::size_of::<usize>(),
+        "rexc_api grew: pin the new entries"
     );
 };
 
-// --- Rex buffers (rex_buffers.h) -------------------------------------------------------------
+// --- Rexc buffers (rexc_buffers.h) -------------------------------------------------------------
 
-pub const REX_BUFFER_API_VERSION: u32 = 1;
+pub const REXC_BUFFER_API_VERSION: u32 = 1;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct rex_buffer_ref {
+pub struct rexc_buffer_ref {
     pub r#ref: *mut c_void,
     pub data: *mut u8,
     pub len: i64,
 }
 
 #[repr(C)]
-pub struct rex_buffer_api {
+pub struct rexc_buffer_api {
     pub version: u32,
     pub size: u32,
-    pub allocate: unsafe extern "C" fn(i64, *mut rex_buffer_ref, *mut *mut rex_error) -> i32,
-    pub adopt: unsafe extern "C" fn(*mut c_void, *mut rex_buffer_ref, *mut *mut rex_error) -> i32,
+    pub allocate: unsafe extern "C" fn(i64, *mut rexc_buffer_ref, *mut *mut rexc_error) -> i32,
+    pub adopt: unsafe extern "C" fn(*mut c_void, *mut rexc_buffer_ref, *mut *mut rexc_error) -> i32,
     pub retain: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
     pub release: unsafe extern "C" fn(*mut c_void),
     pub close: unsafe extern "C" fn(*mut c_void),
     pub is_closed: unsafe extern "C" fn(*mut c_void) -> i32,
     pub record_layout: unsafe extern "C" fn(*mut c_void, *const c_char, *mut *mut c_char) -> i32,
-    // Appended (the version stays): the remembered-layout fast check, rex_buffers.h.
+    // Appended (the version stays): the remembered-layout fast check, rexc_buffers.h.
     pub layout_known: unsafe extern "C" fn(*mut c_void, i64) -> i32,
     pub layout_remember: unsafe extern "C" fn(*mut c_void, i64),
 }

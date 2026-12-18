@@ -1,7 +1,7 @@
-//! RexCoreC's buffer blocks (`rex_buffers.c`) in Rust, for a mock build, which links no Swift and no JVM: the same
+//! RexcCoreC's buffer blocks (`rexc_buffers.c`) in Rust, for a mock build, which links no Swift and no JVM: the same
 //! header, 64-aligned data, count, close flag and recorded layout, so a mock build allocates, shares and frees buffers
-//! itself. The Apple backend calls these in place of RexCoreC's; the Android backend reaches them through a buffer
-//! table of librex-core's shape (`android::buffer`).
+//! itself. The Apple backend calls these in place of RexcCoreC's; the Android backend reaches them through a buffer
+//! table of librexc-core's shape (`android::buffer`).
 #![allow(clippy::missing_safety_doc)]
 
 use std::alloc::{alloc_zeroed, dealloc, Layout};
@@ -29,7 +29,7 @@ unsafe fn header<'a>(block: *const c_void) -> &'a Header {
     &*(block as *const Header)
 }
 
-pub unsafe fn rex_buffer_new(len: usize) -> *mut c_void {
+pub unsafe fn rexc_buffer_new(len: usize) -> *mut c_void {
     let Some(layout) = memory_layout(len) else { return std::ptr::null_mut() };
     let memory = alloc_zeroed(layout);
     if memory.is_null() {
@@ -46,11 +46,11 @@ pub unsafe fn rex_buffer_new(len: usize) -> *mut c_void {
     memory as *mut c_void
 }
 
-pub unsafe fn rex_buffer_retain(block: *mut c_void) {
+pub unsafe fn rexc_buffer_retain(block: *mut c_void) {
     header(block).count.fetch_add(1, Ordering::Relaxed);
 }
 
-pub unsafe fn rex_buffer_release(block: *mut c_void) {
+pub unsafe fn rexc_buffer_release(block: *mut c_void) {
     let header = header(block);
     if header.count.fetch_sub(1, Ordering::Release) != 1 {
         return;
@@ -65,36 +65,36 @@ pub unsafe fn rex_buffer_release(block: *mut c_void) {
     LIVE_BLOCKS.fetch_sub(1, Ordering::Relaxed);
 }
 
-pub unsafe fn rex_buffer_data(block: *const c_void) -> *mut u8 {
+pub unsafe fn rexc_buffer_data(block: *const c_void) -> *mut u8 {
     (block as *mut u8).add(HEADER)
 }
 
 /// The Android backend keeps the length in its buffer reference instead.
 #[cfg_attr(not(all(target_vendor = "apple", not(feature = "jvm"))), allow(dead_code))]
-pub unsafe fn rex_buffer_len(block: *const c_void) -> usize {
+pub unsafe fn rexc_buffer_len(block: *const c_void) -> usize {
     header(block).len
 }
 
-pub unsafe fn rex_buffer_holders(block: *const c_void) -> u32 {
+pub unsafe fn rexc_buffer_holders(block: *const c_void) -> u32 {
     header(block).count.load(Ordering::Relaxed)
 }
 
-pub unsafe fn rex_buffer_close(block: *mut c_void) {
+pub unsafe fn rexc_buffer_close(block: *mut c_void) {
     header(block).closed.store(true, Ordering::Release);
 }
 
-pub unsafe fn rex_buffer_is_closed(block: *const c_void) -> bool {
+pub unsafe fn rexc_buffer_is_closed(block: *const c_void) -> bool {
     header(block).closed.load(Ordering::Acquire)
 }
 
 /// 0 when the block holds `layout` now, 1 when it holds another (`*recorded`), 2 when it is closed.
-pub unsafe fn rex_buffer_record_layout(
+pub unsafe fn rexc_buffer_record_layout(
     block: *mut c_void,
     layout: *const c_char,
     len: usize,
     recorded: *mut *const c_char,
 ) -> i32 {
-    if rex_buffer_is_closed(block) {
+    if rexc_buffer_is_closed(block) {
         return 2;
     }
     let header = header(block);
@@ -119,6 +119,6 @@ pub unsafe fn rex_buffer_record_layout(
     1
 }
 
-pub unsafe fn rex_buffer_live_blocks() -> i64 {
+pub unsafe fn rexc_buffer_live_blocks() -> i64 {
     LIVE_BLOCKS.load(Ordering::Relaxed)
 }

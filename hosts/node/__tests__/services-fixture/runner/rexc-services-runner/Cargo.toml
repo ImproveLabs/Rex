@@ -1,0 +1,16 @@
+[package]
+name = "rexc-services-runner"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The link crate, written by `rexc autolinking link` (app-owned: an rlib named rexc_autolink).
+rexc-autolink = { path = "../.rexc/link" }
+rexc-fixture-scene = { path = "../../modules/scene/rexc-fixture-scene" }
+
+# The link crate takes `rexc` by name; this checkout supplies it.
+[patch.crates-io]
+rexc = { path = "../../../../../../crates/rexc" }
+
+[workspace]

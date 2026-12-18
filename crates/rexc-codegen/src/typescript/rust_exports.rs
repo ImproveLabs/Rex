@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-use rex_decl::names::{lower_camel, raw_value, upper_camel};
-use rex_decl::{tagged_case_fields, RustFunction, RustModuleDecl, RustType, Shape, TypeRef, UnionCase};
+use rexc_decl::names::{lower_camel, raw_value, upper_camel};
+use rexc_decl::{tagged_case_fields, RustFunction, RustModuleDecl, RustType, Shape, TypeRef, UnionCase};
 
 use super::module_files::{doc, i64_shape, parameter_name, shape, ts_type, I64_NOTE};
 use crate::project::RustExports;
@@ -10,7 +10,7 @@ use crate::spec::Crate;
 use crate::RustTypes;
 
 pub(crate) fn input_namespace(krate: &Crate<'_>, carried: &BTreeSet<String>) -> String {
-    let mut name = "RexInputs".to_string();
+    let mut name = "RexcInputs".to_string();
     while carried.contains(&name) || krate.find(&name).is_some() {
         name.push('_');
     }
@@ -68,7 +68,7 @@ pub(crate) fn module_file(
     let members = module.functions.iter().map(|f| literal(&f.js_name)).collect::<Vec<_>>().join(", ");
     let objects = &exports.lifetimes.dependencies[&*module.name].1;
     let expectation =
-        if objects.is_empty() { "" } else { " & { __rexExpect?: (members: Record<string, string[]>) => void }" };
+        if objects.is_empty() { "" } else { " & { __rexcExpect?: (members: Record<string, string[]>) => void }" };
     writeln!(body, "const native = (globalThis as {{ expo?: {{ modules?: Record<string, Record<string, unknown>{expectation}> }} }}).expo?.modules?.[{registry}];").unwrap();
     if !objects.is_empty() {
         let members: std::collections::BTreeMap<_, Vec<_>> = objects
@@ -77,18 +77,18 @@ pub(crate) fn module_file(
             .collect();
         writeln!(
             body,
-            "if (native?.__rexFingerprint !== \"{fingerprint}\") native?.__rexExpect?.({});",
+            "if (native?.__rexcFingerprint !== \"{fingerprint}\") native?.__rexcExpect?.({});",
             serde_json::to_string(&members).unwrap()
         )
         .unwrap();
     }
-    writeln!(body, "export const {name} = (native?.__rexFingerprint === \"{fingerprint}\"").unwrap();
+    writeln!(body, "export const {name} = (native?.__rexcFingerprint === \"{fingerprint}\"").unwrap();
     writeln!(body, "  ? native\n  : Object.fromEntries([{members}].map((member) => {{").unwrap();
     body.push_str("    const entry = native && Object.prototype.hasOwnProperty.call(native, member) ? native[member] : undefined;\n");
     body.push_str("    const missing = () => {\n");
     writeln!(
         body,
-        "      throw Object.assign(new Error({} + member + {}), {{ code: \"ERR_REX_DRIFT\" }});",
+        "      throw Object.assign(new Error({} + member + {}), {{ code: \"ERR_REXC_DRIFT\" }});",
         literal(&format!("Rust module {}.", module.js_name)),
         literal(" is missing from the installed app. Rebuild the app."),
     )
@@ -109,7 +109,7 @@ pub(crate) fn module_file(
 pub(super) fn error_union(
     out: &mut String,
     name: &str,
-    errors: &rex_decl::ErrorCodesDecl,
+    errors: &rexc_decl::ErrorCodesDecl,
     used: &mut BTreeSet<String>,
 ) {
     writeln!(out, "export type {name} =").unwrap();
@@ -288,7 +288,7 @@ pub(crate) fn tagged_union(
             if !input {
                 let notes = if i64_shape(ty) { vec![I64_NOTE.to_string()] } else { vec![] };
                 let field_owner = match case.values.as_slice() {
-                    [(_, Shape::Named(record))] if case.style == rex_decl::CaseStyle::Tuple => record.as_str(),
+                    [(_, Shape::Named(record))] if case.style == rexc_decl::CaseStyle::Tuple => record.as_str(),
                     _ => &owner,
                 };
                 out.push_str(&doc("      ", types.doc(&format!("{field_owner}.{field}")), &notes));

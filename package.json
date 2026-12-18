@@ -2,11 +2,11 @@
   "name": "-",
   "version": "0.0.0",
   "private": true,
-  "description": "Rex's development workspace: tooling that keeps the upstream Expo repositories patched for Rex.",
+  "description": "Rexc's development workspace: tooling that keeps the upstream Expo repositories patched for Rexc.",
   "workspaces": {
     "packages": [
       "packages/**",
-      "!packages/dev/improve/rex/android/rex-expo-app/**"
+      "!packages/dev/improve/rexc/android/rexc-expo-app/**"
     ],
     "catalog": {
       "@codemod.com/jssg-types": "1.6.3",
@@ -23,11 +23,11 @@
   },
   "type": "module",
   "scripts": {
-    "postinstall": "bun ./packages/dev/improve/rex/configs/patching/generator/_patch-repos.ts && bun --bun wac-fest generate --warn-only"
+    "postinstall": "bun ./packages/dev/improve/rexc/configs/patching/generator/_patch-repos.ts && bun --bun wac-fest generate --warn-only"
   },
   "devDependencies": {
-    "@-/dev.improve.rex.configs.github.workflows": "workspace:*",
-    "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
+    "@-/dev.improve.rexc.configs.github.workflows": "workspace:*",
+    "@-/dev.improve.rexc.configs.patching.generator": "workspace:*",
     "@types/bun": "catalog:",
     "codemod": "catalog:",
     "eslint-plugin-flatcap": "catalog:",

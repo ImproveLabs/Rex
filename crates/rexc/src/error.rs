@@ -1,8 +1,8 @@
 // MARK: - Errors
 
 /// A failure of a call: the code that JavaScript would see on the same error (a Swift `CodedError`'s or a Kotlin
-/// `CodedException`'s code, else the error's type name) and its message, or one of Rex's own codes
-/// (`ERR_REX_DRIFT`, `ERR_REX_DECODE`, ...), which [`Error::kind`] names.
+/// `CodedException`'s code, else the error's type name) and its message, or one of Rexc's own codes
+/// (`ERR_REXC_DRIFT`, `ERR_REXC_DECODE`, ...), which [`Error::kind`] names.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Error {
     pub kind: ErrorKind,
@@ -16,16 +16,16 @@ pub struct Error {
 pub enum ErrorKind {
     /// The module threw (or a Rust closure returned an error).
     Thrown,
-    /// `ERR_REX_CANCELLED` (Kotlin also `ERR_CANCELED`): the call was cancelled.
+    /// `ERR_REXC_CANCELLED` (Kotlin also `ERR_CANCELED`): the call was cancelled.
     Cancelled,
-    /// `ERR_REX_DECODE`: a value didn't decode, so the bindings and the module disagree about it.
+    /// `ERR_REXC_DECODE`: a value didn't decode, so the bindings and the module disagree about it.
     Decode,
-    /// `ERR_REX_DRIFT` (and `ERR_REX_NO_MEMBER`): the module is not the one the bindings were generated from;
+    /// `ERR_REXC_DRIFT` (and `ERR_REXC_NO_MEMBER`): the module is not the one the bindings were generated from;
     /// regenerate them.
     Drift,
-    /// `ERR_REX_CLOSURE_DROPPED`: the module called a closure whose Rust owner dropped it.
+    /// `ERR_REXC_CLOSURE_DROPPED`: the module called a closure whose Rust owner dropped it.
     ClosureDropped,
-    /// `ERR_REX_PANIC`: a Rust closure panicked.
+    /// `ERR_REXC_PANIC`: a Rust closure panicked.
     Panic,
     /// `ERR_ACTIVITY_GONE` (Android only): the [`ActivityId`](crate::ActivityId) named an activity that has been
     /// destroyed.
@@ -57,7 +57,7 @@ impl Error {
     /// What an [`AsyncClosure`](crate::AsyncClosure)'s future returns to give up: the module's call waiting on it is
     /// cancelled.
     pub fn cancelled(message: impl Into<String>) -> Error {
-        Error::with_kind(ErrorKind::Cancelled, "ERR_REX_CANCELLED", message)
+        Error::with_kind(ErrorKind::Cancelled, "ERR_REXC_CANCELLED", message)
     }
 
     pub fn kind(&self) -> ErrorKind {
@@ -65,22 +65,22 @@ impl Error {
     }
 
     pub(crate) fn decode(message: impl Into<String>) -> Error {
-        Error::with_kind(ErrorKind::Decode, "ERR_REX_DECODE", message)
+        Error::with_kind(ErrorKind::Decode, "ERR_REXC_DECODE", message)
     }
 
     #[allow(dead_code)]
     pub(crate) fn drift(message: impl Into<String>) -> Error {
-        Error::with_kind(ErrorKind::Drift, "ERR_REX_DRIFT", message)
+        Error::with_kind(ErrorKind::Drift, "ERR_REXC_DRIFT", message)
     }
 }
 
 fn kind_of(code: &str) -> ErrorKind {
     match code {
-        "ERR_REX_CANCELLED" | "ERR_CANCELED" | "ERR_CANCELLED" => ErrorKind::Cancelled,
-        "ERR_REX_DECODE" => ErrorKind::Decode,
-        "ERR_REX_DRIFT" | "ERR_REX_NO_MEMBER" => ErrorKind::Drift,
-        "ERR_REX_CLOSURE_DROPPED" => ErrorKind::ClosureDropped,
-        "ERR_REX_PANIC" => ErrorKind::Panic,
+        "ERR_REXC_CANCELLED" | "ERR_CANCELED" | "ERR_CANCELLED" => ErrorKind::Cancelled,
+        "ERR_REXC_DECODE" => ErrorKind::Decode,
+        "ERR_REXC_DRIFT" | "ERR_REXC_NO_MEMBER" => ErrorKind::Drift,
+        "ERR_REXC_CLOSURE_DROPPED" => ErrorKind::ClosureDropped,
+        "ERR_REXC_PANIC" => ErrorKind::Panic,
         "ERR_ACTIVITY_GONE" => ErrorKind::ActivityGone,
         _ => ErrorKind::Thrown,
     }
@@ -100,10 +100,10 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// A view that failed (`ERR_REX_BUFFER_CLOSED`, `ERR_REX_LAYOUT_DRIFT`, ...) as a member's error, so code that returns
-/// `rex::Result`, a mock's member among it, makes a view with `?`.
-impl From<rex_buffer::Error> for Error {
-    fn from(error: rex_buffer::Error) -> Error {
+/// A view that failed (`ERR_REXC_BUFFER_CLOSED`, `ERR_REXC_LAYOUT_DRIFT`, ...) as a member's error, so code that returns
+/// `rexc::Result`, a mock's member among it, makes a view with `?`.
+impl From<rexc_buffer::Error> for Error {
+    fn from(error: rexc_buffer::Error) -> Error {
         Error::new(error.code, error.message)
     }
 }
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn the_kind_follows_the_code() {
-        assert_eq!(Error::new("ERR_REX_DRIFT", "x").kind(), ErrorKind::Drift);
+        assert_eq!(Error::new("ERR_REXC_DRIFT", "x").kind(), ErrorKind::Drift);
         assert_eq!(Error::new("ERR_CANCELED", "x").kind(), ErrorKind::Cancelled);
         assert_eq!(Error::new("ERR_ACTIVITY_GONE", "x").kind(), ErrorKind::ActivityGone);
         assert_eq!(Error::new("ERR_CLIPBOARD_EMPTY", "x").kind(), ErrorKind::Thrown);

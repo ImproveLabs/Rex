@@ -3,37 +3,37 @@
 version = 4
 
 [[package]]
-name = "rex-autolink"
+name = "rexc-autolink"
 version = "0.0.0"
 
 [[package]]
-name = "rex-fixture-owned-ws"
+name = "rexc-fixture-owned-ws"
 version = "0.1.0"
 dependencies = [
- "rex-autolink",
- "rex-fixture-shared",
+ "rexc-autolink",
+ "rexc-fixture-shared",
 ]
 
 [[package]]
-name = "rex-fixture-shared"
+name = "rexc-fixture-shared"
 version = "0.1.0"
 
 [[patch.unused]]
 name = "rexc"
-version = "0.10.0"
+version = "0.11.0"
 
 [[patch.unused]]
 name = "rexc-buffer"
-version = "0.10.0"
+version = "0.11.0"
 
 [[patch.unused]]
 name = "rexc-codegen"
-version = "0.10.0"
+version = "0.11.0"
 
 [[patch.unused]]
 name = "rexc-decl"
-version = "0.10.0"
+version = "0.11.0"
 
 [[patch.unused]]
 name = "rexc-macros"
-version = "0.10.0"
+version = "0.11.0"

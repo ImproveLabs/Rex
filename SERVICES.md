@@ -1,37 +1,37 @@
-# Rex services: a plan
+# Rexc services: a plan
 
-**Status: approved by Leon on 2026-12-16 (decisions in section 10). Phases 1 and 3 (Rex's part) are built (section
-11 lists where the build differs from this plan); REX.md section 17 is the reference.** It covers a way for one Rust crate to use something
+**Status: approved by Leon on 2026-12-16 (decisions in section 10). Phases 1 and 3 (Rexc's part) are built (section
+11 lists where the build differs from this plan); REXC.md section 17 is the reference.** It covers a way for one Rust crate to use something
 another crate provides when Cargo will not let it depend on that crate, and what VRCode would do with it. VRCode paths
-are relative to `packages/dev/improve/vrcode/` in that repository, read at `371e2a4fbd`. Rex paths are relative to
+are relative to `packages/dev/improve/vrcode/` in that repository, read at `371e2a4fbd`. Rexc paths are relative to
 this one, read at `e4f36b34`.
 
 ## 1. Summary
 
-- A **service** is a Rust trait that one crate declares and another implements. `rex` finds both when it generates the
-  link crate, and `rex_autolink::start()` installs every provider before it registers a module or runs a start hook.
-- A missing or duplicate provider is an error from `rex generate --all`, `rex autolinking link` and
-  `rex autolinking verify`. A provider that does not implement the trait, or has no `Default`, is a compile error in
+- A **service** is a Rust trait that one crate declares and another implements. `rexc` finds both when it generates the
+  link crate, and `rexc_autolink::start()` installs every provider before it registers a module or runs a start hook.
+- A missing or duplicate provider is an error from `rexc generate --all`, `rexc autolinking link` and
+  `rexc autolinking verify`. A provider that does not implement the trait, or has no `Default`, is a compile error in
   its own crate.
-- Rex needs no new dependency. `linkme` and `inventory` find providers at link time, but neither reports a missing or
+- Rexc needs no new dependency. `linkme` and `inventory` find providers at link time, but neither reports a missing or
   duplicate one before the app runs, and `linkme` does not support wasm.
-- Services are Rust to Rust. Kotlin and Swift do not get a service registry: Rex modules can already look each other up.
+- Services are Rust to Rust. Kotlin and Swift do not get a service registry: Rexc modules can already look each other up.
 - The closures Kotlin holds (`lateinit`, `bindX`) are a separate, smaller change: let the generated Spec store them,
   as it already owns events. Letting Kotlin call a Rust service directly would change "calls go down", so that is a
   decision for Leon (section 6).
 - **About half of VRCode's slots need no service.** Of 46 write-once slots, 22 break a real crate cycle, 17 could be a
-  direct dependency today, and 7 are filled from inside their own crate. VRCode can start on those before Rex changes.
+  direct dependency today, and 7 are filled from inside their own crate. VRCode can start on those before Rexc changes.
 
 ## 2. What a service is
 
-| | Rex module | Rex service |
+| | Rexc module | Rexc service |
 | --- | --- | --- |
-| Declared as | `#[rex::module]` on a trait or an `impl`, in `src/rex.rs` (REX.md 5.1, 16) | `#[rex::service]` on a trait, anywhere in the crate |
+| Declared as | `#[rexc::module]` on a trait or an `impl`, in `src/rexc.rs` (REXC.md 5.1, 16) | `#[rexc::service]` on a trait, anywhere in the crate |
 | Implemented in | Kotlin, Swift, TypeScript on web, or Rust | Rust, in any linked crate |
 | Called by | Rust and JavaScript | Rust only |
-| Signatures | types with a wire form; a trait's calls return `rex::Result` | any object-safe Rust signature; no codec, no fingerprint |
+| Signatures | types with a wire form; a trait's calls return `rexc::Result` | any object-safe Rust signature; no codec, no fingerprint |
 | Generated | Specs, TypeScript, manifest | two manifest entries and one line in the link crate |
-| Constructed by | the platform host: `RexHost.create` (`packages/dev/improve/rex/android/api/kotlin/dev/improve/rex/RexHost.kt`), `RexRegistry.instance(of:)` (`rex-apple/Sources/RexCore/RexRuntime.swift`) | the generated link crate |
+| Constructed by | the platform host: `RexcHost.create` (`packages/dev/improve/rexc/android/api/kotlin/dev/improve/rexc/RexcHost.kt`), `RexcRegistry.instance(of:)` (`rexc-apple/Sources/RexcCore/RexcRuntime.swift`) | the generated link crate |
 | Lives for | the host on Android, the process on Apple (DESIGN.md, "One instance, three callers") | the process, on every target |
 
 A service is per process because what it connects is per process: Rust statics outlive a host. It has no JavaScript
@@ -52,7 +52,7 @@ The PR and the source are the only references: docs.expo.dev does not describe t
 - `register` is a plain map write, so a second provider silently replaces the first. `service<T>()` returns null when
   there is none, and `ConstantsModule` then exposes no constants without saying why.
 
-Rex takes the shape (an interface, a generated list, registration before modules) and not the silence, which is
+Rexc takes the shape (an interface, a generated list, registration before modules) and not the silence, which is
 VRCode's problem today.
 
 ## 3. The Rust API
@@ -64,7 +64,7 @@ The consumer, or a crate below it, declares the trait:
 ```rust
 // vrcode_modules_startup
 /// What the opening asks of the scene.
-#[rex::service]
+#[rexc::service]
 pub trait OpeningScene: Send + Sync {
     /// Whether the Spatial SDK's scene is up.
     fn ready(&self) -> bool;
@@ -79,7 +79,7 @@ A crate that may depend on both sides provides it:
 #[derive(Default)]
 pub struct FrameScene;
 
-#[rex::provide]
+#[rexc::provide]
 impl OpeningScene for FrameScene {
     fn ready(&self) -> bool { vrcode_modules_frame_lifecycle::room_ready() }
     fn viewer(&self) -> Option<Pose> { crate::scene_viewer() }
@@ -89,26 +89,26 @@ impl OpeningScene for FrameScene {
 The consumer calls it:
 
 ```rust
-let scene = rex::service::<dyn OpeningScene>();          // &'static dyn OpeningScene
+let scene = rexc::service::<dyn OpeningScene>();          // &'static dyn OpeningScene
 let room_ready = scene.ready();
 ```
 
-- `#[rex::service]` keeps the trait as written and adds `impl rex::Service for dyn OpeningScene`, which holds the slot.
-  The author writes `Send + Sync`, as for `#[rex::listener]` (REX.md 16).
-- `rex::service::<dyn T>()` panics with `ERR_REX_NO_SERVICE`, naming the trait, when nothing is installed.
-  `rex::try_service` returns a `rex::Result`. This is the split `Module::get()` and `try_get()` have. In a checked app
+- `#[rexc::service]` keeps the trait as written and adds `impl rexc::Service for dyn OpeningScene`, which holds the slot.
+  The author writes `Send + Sync`, as for `#[rexc::listener]` (REXC.md 16).
+- `rexc::service::<dyn T>()` panics with `ERR_REXC_NO_SERVICE`, naming the trait, when nothing is installed.
+  `rexc::try_service` returns a `rexc::Result`. This is the split `Module::get()` and `try_get()` have. In a checked app
   it can only fail before `start()`, or in a test that installed no fake.
-- A provider implements `Default`. Rex constructs it once and keeps it for the process.
-- `#[rex::service(optional)]` allows no provider, and makes `try_service` the only accessor.
-- `#[rex::service(android)]` and `#[rex::provide(android)]` limit either side to a platform, as `#[rex(android)]`
-  does for a member. Rex writes the `cfg`; a hand-written one stays `REX0105`.
+- A provider implements `Default`. Rexc constructs it once and keeps it for the process.
+- `#[rexc::service(optional)]` allows no provider, and makes `try_service` the only accessor.
+- `#[rexc::service(android)]` and `#[rexc::provide(android)]` limit either side to a platform, as `#[rexc(android)]`
+  does for a member. Rexc writes the `cfg`; a hand-written one stays `REXC0105`.
 
 I compiled a hand-expanded version of this as three crates (consumer, provider, link) with rustc 1.94. The call went
 through and a second install was reported.
 
-### 3.2 What Rex generates
+### 3.2 What Rexc generates
 
-`rex-codegen` already walks a crate's module tree and writes `generated/rex.json` (REX.md 6.7, 7). It gains two lists:
+`rexc-codegen` already walks a crate's module tree and writes `generated/rexc.json` (REXC.md 6.7, 7). It gains two lists:
 
 ```text
 "services":  [ { "name": "OpeningScene", "optional": false, "platforms": ["android", "apple"], "source": "…" } ],
@@ -122,9 +122,9 @@ modules now. `run()` in the generated `src/lib.rs` gets one line per provider, b
 fn run() -> bool {
     let mut ok = true;
     // vrcode_modules_startup::OpeningScene <- vrcode_modules_frame_frame::FrameScene
-    ok &= ::rex::services::install::<dyn vrcode_modules_startup::OpeningScene>(
+    ok &= ::rexc::services::install::<dyn vrcode_modules_startup::OpeningScene>(
         ::std::boxed::Box::leak(::std::boxed::Box::<vrcode_modules_frame_frame::FrameScene>::default()));
-    // then rex::js::register(...), rex::web::register_buffer(...) and the start hooks, as today
+    // then rexc::js::register(...), rexc::web::register_buffer(...) and the start hooks, as today
 ```
 
 This works because the link crate sits above every module crate and nothing but the app's own library depends on it, so
@@ -145,24 +145,24 @@ crate provides it on each platform the service covers.**
 
 | Code | Problem | Help it prints |
 | --- | --- | --- |
-| `REX0504` | no provider | an unlinked workspace crate that has one, to add to `link.crates`, or `optional` |
-| `REX0505` | two providers for one platform | both types and files |
-| `REX0506` | a provider names a service in no linked crate | the crate it expected |
-| `REX0115` | the trait is generic, not object-safe, or lacks `Send + Sync` | what to write |
-| `REX0116` | the provider is not a plain, non-generic impl for a named type (built: not in the plan) | what to write |
-| `REX0117` | a start hook is not a public, parameterless, unit function (built: not in the plan) | what to write |
+| `REXC0504` | no provider | an unlinked workspace crate that has one, to add to `link.crates`, or `optional` |
+| `REXC0505` | two providers for one platform | both types and files |
+| `REXC0506` | a provider names a service in no linked crate | the crate it expected |
+| `REXC0115` | the trait is generic, not object-safe, or lacks `Send + Sync` | what to write |
+| `REXC0116` | the provider is not a plain, non-generic impl for a named type (built: not in the plan) | what to write |
+| `REXC0117` | a start hook is not a public, parameterless, unit function (built: not in the plan) | what to write |
 | compiler | the type does not implement the trait, or has no `Default` | rustc's error at the impl, in the provider's crate |
 
-- `rex generate --all` already finds every workspace crate that depends on `rex` (`codegen-crates.ts`), which is how
-  `REX0504` can suggest a crate.
-- The link crate is committed, so a changed provider shows in review. `rex autolinking verify` must compare it with
+- `rexc generate --all` already finds every workspace crate that depends on `rexc` (`codegen-crates.ts`), which is how
+  `REXC0504` can suggest a crate.
+- The link crate is committed, so a changed provider shows in review. `rexc autolinking verify` must compare it with
   what would be generated, or a stale one could hide a missing provider.
-- A test library (`--module`) and the Node add-on build with other crates missing or mocked (REX.md 16, "Bun and
-  Node"). There a missing provider is a warning, and the call fails with `ERR_REX_NO_SERVICE`, like `ERR_REX_NOT_MOCKED`.
+- A test library (`--module`) and the Node add-on build with other crates missing or mocked (REXC.md 16, "Bun and
+  Node"). There a missing provider is a warning, and the call fails with `ERR_REXC_NO_SERVICE`, like `ERR_REXC_NOT_MOCKED`.
 
 ### 3.4 Compared with `linkme` and `inventory`
 
-VRCode already uses `linkme` 0.3.38 once, in `modules/voice/src/rex.rs:32`. I read both crates' sources and
+VRCode already uses `linkme` 0.3.38 once, in `modules/voice/src/rexc.rs:32`. I read both crates' sources and
 documentation; I did not build either for these targets.
 
 | | Generated link crate | `linkme` 0.3 | `inventory` 0.3 |
@@ -175,15 +175,15 @@ documentation; I did not build either for these targets.
 | Web (wasm) | yes | **no**: compile error, "not implemented for this platform" | yes, with a caveat about `__wasm_call_ctors` running more than once |
 | Node and Bun on macOS, Linux, Windows | yes | yes | yes |
 | Order | fixed, readable in the link crate | unspecified | unspecified |
-| A provider crate nothing else names | listed by Rex | its object can be left out of the link | the same |
+| A provider crate nothing else names | listed by Rexc | its object can be left out of the link | the same |
 | crates.io downloads, last 90 days | | 14.8 million | 58.2 million |
 
-The last-but-one row matters most for Apple, where Rex ships a static archive. It is a known hazard of both techniques
+The last-but-one row matters most for Apple, where Rexc ships a static archive. It is a known hazard of both techniques
 that I have not reproduced here.
 
-The repository rule is to use the most used maintained crate. If Rex had no link crate that would be `inventory`. Rex
+The repository rule is to use the most used maintained crate. If Rexc had no link crate that would be `inventory`. Rexc
 already has a generator that lists every crate and registers its modules, and neither library provides the check this
-plan is for. What Rex adds at run time is a `std::sync::OnceLock` per service.
+plan is for. What Rexc adds at run time is a `std::sync::OnceLock` per service.
 
 A link-time symbol (`extern "Rust"` with one `#[no_mangle]` definition) would also catch both errors. It is rejected:
 every unit test of a consumer would fail to link without a stub, and a shared library on Android may leave a symbol
@@ -191,15 +191,15 @@ undefined until it loads.
 
 ## 4. Start order
 
-`rex_autolink::start()` runs once (`OnceLock` in `link.ts`): install services, register JavaScript modules, run start
+`rexc_autolink::start()` runs once (`OnceLock` in `link.ts`): install services, register JavaScript modules, run start
 hooks. No Rust module or hook can run before every service is installed, so the order of hooks stops mattering for them.
 
-**Kotlin modules are constructed earlier.** `RexLink.start` creates the host, then loads the Rust library
-(`hosts/node/android/link/.../RexLink.java`). VRCode does the same in `XrApplication.startRex`, and must, because
+**Kotlin modules are constructed earlier.** `RexcLink.start` creates the host, then loads the Rust library
+(`hosts/node/android/link/.../RexcLink.java`). VRCode does the same in `XrApplication.startRexc`, and must, because
 `JNI_OnLoad` looks for that host. So "before any module boots" holds for Rust. A Kotlin module's constructor cannot
 use anything from Rust, with or without services.
 
-On Apple, `RexLinkBoot`'s `+load` calls `rex_link_start` (`hosts/node/apple/rex_modules.rb`) before `main`. A
+On Apple, `RexcLinkBoot`'s `+load` calls `rexc_link_start` (`hosts/node/apple/rexc_modules.rb`) before `main`. A
 provider's `Default` must therefore only build its own value: no module calls, no other services, no I/O.
 
 ## 5. Kotlin and Swift using a service another module provides
@@ -207,17 +207,17 @@ provider's `Default` must therefore only build its own value: no module calls, n
 This is Expo's case. **Recommendation: do not build it.**
 
 - Kotlin already has a lookup: `ExpoContext.module<T>()` (`repos/expo-modules-v2-android/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt`).
-  VRCode uses it widely. Every instance exists once `RexHost.start` returns; only a constructor can see too few.
-- Swift has `RexRegistry.shared.instance(of:)`, which creates on demand and stops with a message when a module reaches
+  VRCode uses it widely. Every instance exists once `RexcHost.start` returns; only a constructor can see too few.
+- Swift has `RexcRegistry.shared.instance(of:)`, which creates on demand and stops with a message when a module reaches
   itself while it initializes.
 - What Expo adds is lookup by interface, for Gradle projects that cannot depend on each other. I did not find a VRCode
   case that needs it. Shared logic belongs in Rust there anyway, where a Rust service covers it.
 
-Revisit this if a published Rex module needs to offer a platform interface to modules it does not know.
+Revisit this if a published Rexc module needs to offer a platform interface to modules it does not know.
 
 ## 6. Closures Rust binds into Kotlin
 
-VRCode has 71 `lateinit var x: RexCallback_…` fields and 110 `override fun bindX(...)` in 33 files; `FrameModule.kt`
+VRCode has 71 `lateinit var x: RexcCallback_…` fields and 110 `override fun bindX(...)` in 33 files; `FrameModule.kt`
 alone has 43 of the latter. Each is the same three steps by hand: Rust creates and detaches closures, Kotlin copies
 them into fields, and callers hope the fields are set.
 
@@ -226,32 +226,32 @@ installed, and never look up a Rust API.
 
 ### Option A: leave it
 
-No Rex work. The boilerplate and the `UninitializedPropertyAccessException` stay.
+No Rexc work. The boilerplate and the `UninitializedPropertyAccessException` stay.
 
-### Option B: the Spec stores the closures (built in Rex)
+### Option B: the Spec stores the closures (built in Rexc)
 
 ```rust
-#[rex(installed)]
-fn profiles(create: rex::Closure<(ProfileOptions,), bool>, release: rex::Closure<(i64,), ()>);
+#[rexc(installed)]
+fn profiles(create: rexc::Closure<(ProfileOptions,), bool>, release: rexc::Closure<(i64,), ()>);
 ```
 
-- The Kotlin Spec gets concrete `profiles` / `profilesOrNull` properties and a concrete `@RS @RexPin fun installProfiles(...)`;
+- The Kotlin Spec gets concrete `profiles` / `profilesOrNull` properties and a concrete `@RS @RexcPin fun installProfiles(...)`;
   the Swift Spec gets `var profiles { get throws }`, `var profilesOrNull`, and `func installProfiles(...)` synthesized
-  in the protocol extension by `@RexSpec` (backed by `_rexInstalled` from `@RexModule`). The implementing class writes
+  in the protocol extension by `@RexcSpec` (backed by `_rexcInstalled` from `@RexcModule`). The implementing class writes
   neither a field nor a `bindProfiles`.
-- Single-closure members expose the closure directly (`RexCallback_…` in Kotlin; `@Sendable (…) throws -> …` in Swift);
+- Single-closure members expose the closure directly (`RexcCallback_…` in Kotlin; `@Sendable (…) throws -> …` in Swift);
   groups of 2–8 closures generate a top-level holder `<Module><Name>` (`class FrameProfiles` / `struct FrameProfiles: Sendable`)
   in the Spec file.
-- Reading it before Rust installed it throws `ERR_REX_NOT_INSTALLED` with the module and member
-  (`RexNotInstalledException` / `RexNotInstalledError`). `<name>OrNull` covers callers that tolerate absence, as
+- Reading it before Rust installed it throws `ERR_REXC_NOT_INSTALLED` with the module and member
+  (`RexcNotInstalledException` / `RexcNotInstalledError`). `<name>OrNull` covers callers that tolerate absence, as
   several nullable fields in `FrameModule.kt` do.
 - Rust installs (and reinstalls) with one call `module.install_profiles(create, release)?` taking closures by value and
   calling `.detach()` on `Ok(())`, replacing manual `detach()` calls. Reinstalling replaces the stored closures.
 - Implicitly Rust-only (`rs`): omitted from JavaScript/TypeScript. The Node host still verifies its vtable entry from
-  `rex.json`; web does not support it (`ERR_REX_UNSUPPORTED_PLATFORM`, omitted from `web/<Module>Spec.ts`).
-- The Kotlin compiler plugin required no code changes: concrete `@RS @RexPin` methods on `@RexSpec` already bind to
+  `rexc.json`; web does not support it (`ERR_REXC_UNSUPPORTED_PLATFORM`, omitted from `web/<Module>Spec.ts`).
+- The Kotlin compiler plugin required no code changes: concrete `@RS @RexcPin` methods on `@RexcSpec` already bind to
   the vtable and primitive `fun interface` slot factories cleanly.
-- The precedent is events: "The Spec owns the event" (REX.md 5.3).
+- The precedent is events: "The Spec owns the event" (REXC.md 5.3).
 
 **Rule: unchanged.** Rust still decides what to install and when. It removes the storage, not the install step, so a
 closure Rust never installs is still a run-time error.
@@ -259,33 +259,33 @@ closure Rust never installs is still a run-time error.
 ### Option C: Kotlin calls a Rust service
 
 ```rust
-#[rex::service(kotlin = "dev.improve.vrcode.packs.PackValidator")]
+#[rexc::service(kotlin = "dev.improve.vrcode.packs.PackValidator")]
 pub trait PackValidator: Send + Sync { fn color(&self, value: &str) -> i32; }
 ```
 
-Rex generates a Kotlin interface, backs it with Rust and fills it in `start()`. `PackageValidator.kt`, whose job is to
+Rexc generates a Kotlin interface, backs it with Rust and fills it in `start()`. `PackageValidator.kt`, whose job is to
 be Rust's functions for Kotlin, would disappear. A missing provider becomes a generation error, as in section 3.3.
 
 **Rule: this bends it, and Leon should decide.** By the letter, the link crate installs the service and it is Rust. By
 the intent, Kotlin now holds a named Rust API and can call it whenever it likes. It also makes upward calls cheap to
-add, against the rule that Kotlin never calls Rust once per decision. It needs wire types, `REX02xx` checks and both
+add, against the rule that Kotlin never calls Rust once per decision. It needs wire types, `REXC02xx` checks and both
 platform generators, so it is several times the work of B.
 
 B does not block C. I recommend B, then looking at which bindings are left.
 
 ## 7. Lifecycle, threads and tests
 
-**Host restarts.** Services are untouched when a `RexHost` closes and another starts. A provider that calls a Kotlin
+**Host restarts.** Services are untouched when a `RexcHost` closes and another starts. A provider that calls a Kotlin
 module must call `Module::try_get()` each time and not store the `Bound`: `HostCache`
 (`crates/rexc/src/android/host.rs`) binds again for a new host, but a held `Arc` keeps calling the old one.
 
-Subscriptions and installed closures do belong to a host. Today `rex_api` only reports the current host when asked
+Subscriptions and installed closures do belong to a host. Today `rexc_api` only reports the current host when asked
 (`current_host`), and start hooks run once per process, so after a restart nothing subscribes again. Services neither
 cause nor fix this. VRCode starts one host per process. Fixing it means a "host started" notification, which is an
 open question below.
 
-**Per-activity state.** A service method takes a `rex::ActivityId`, and its provider keys state by it and drops it on
-`rex::on_activity`'s `Destroyed`. There are no per-activity services. Slots that are set and cleared with an activity,
+**Per-activity state.** A service method takes a `rexc::ActivityId`, and its provider keys state by it and drops it on
+`rexc::on_activity`'s `Destroyed`. There are no per-activity services. Slots that are set and cleared with an activity,
 such as `LINKS` in `lib/account/phones/src/phones.rs`, stay as they are.
 
 **Teardown.** None. Providers are never dropped, as Rust statics are not. Anything with an end belongs to an activity,
@@ -302,10 +302,10 @@ atomic load and a virtual call, so it suits per-frame code.
 **Tests.** Nothing is installed in a unit test, because the link crate is not there. A test installs a fake:
 
 ```rust
-let _scene = rex::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
+let _scene = rexc::mock::service::<dyn OpeningScene>(FakeScene { ready: true });
 ```
 
-It returns the existing `rex::mock::Mocked` guard (`crates/rexc/src/mock.rs`): one process-wide lock, the earlier value
+It returns the existing `rexc::mock::Mocked` guard (`crates/rexc/src/mock.rs`): one process-wide lock, the earlier value
 restored on drop, and mixing with module mocks in one test. It would be available where mocks are today, so a device
 build keeps the plain load. This also improves on `OnceLock` slots, which one test sets for every later test.
 
@@ -355,12 +355,12 @@ already depends on `frame/core`, so a small crate holding that state below both 
 Phase 2 (VRCode trunk, 2026-12-16) made all 22 services, and `SINK`, `HUB`, `CLOUD` and `GESTURES` from 8.3, as the
 last column says. Each trait is declared in the slot's crate, which the provider already depends on, so no crate was
 added for a trait. Two crates were added for providers: `modules/xr-app/menu-links` gathers `LINKS`'s five providers
-behind one trait (Rex allows one provider per service, and the link owner, `xr-app/core`, which assembled them, cannot
+behind one trait (Rexc allows one provider per service, and the link owner, `xr-app/core`, which assembled them, cannot
 provide), and `modules/settings-store/headset-links` provides `HUB`, `CLOUD` and `GESTURES`, so that the settings
-store's library, which VRCode Mobile also links, does not build those crates. Both are in `rex.link.crates`.
+store's library, which VRCode Mobile also links, does not build those crates. Both are in `rexc.link.crates`.
 `ROOM_READY` and `VIEWER` became one service, `OpeningScene`; the split was not done. The frame's standalone test
 library has no link crate, so its `JNI_OnLoad` installs `WindowGestures` by hand. Tests that set a slot install a
-`rex::mock::service` fake.
+`rexc::mock::service` fake.
 
 ### 8.3 Slots that could be a direct dependency (17)
 
@@ -412,20 +412,20 @@ I did not trace every `OnceLock` holding a plain struct, such as `PAINTER` in `m
 
 ### 8.6 What replaces `jni_boot.rs`
 
-By my count it makes 54 distinct calls into other crates and its own adapters, besides `rex_autolink::start()` (the
+By my count it makes 54 distinct calls into other crates and its own adapters, besides `rexc_autolink::start()` (the
 brief says about 78). VRCode has no `start` hook in any `expo-module.config.json` today.
 
 | Now | Becomes |
 | --- | --- |
-| `rex_autolink::start()` | the same call, which now also installs services and runs hooks |
+| `rexc_autolink::start()` | the same call, which now also installs services and runs hooks |
 | `register_*`, `set_*`, `on_*`, and the adapters in `workspace_routes.rs` and `menu_links.rs` | services or direct calls; the adapters move to the provider's crate |
 | the `boot()` calls that subscribe to events or install closures | start hooks |
 | the calls made only when `Boot::Started` | hooks that need a host |
 | `native_libraries::boot(&vm)`, the timing log, QuickJS's `RegisterNatives` | stay, since they need the `JavaVM` |
 
 Two gaps in `start` need filling first. It is one path per npm module, so a crate in `link.crates` cannot have one. And
-hooks run in module order, which is alphabetical for local modules. I propose `#[rex::start]` on a public function,
-recorded in `rex.json`, run so that a crate starts after the crates it depends on, and `#[rex::start(host)]`, skipped
+hooks run in module order, which is alphabetical for local modules. I propose `#[rexc::start]` on a public function,
+recorded in `rexc.json`, run so that a crate starts after the crates it depends on, and `#[rexc::start(host)]`, skipped
 when the process has no host. The config key would go.
 
 `ROOM_READY` shows why both halves matter: the service makes the missing provider an error, and the hook stops a new
@@ -438,26 +438,26 @@ Sizes are in files and lines because I have not prototyped the generator.
 | Phase | Work | Done when | Size |
 | --- | --- | --- | --- |
 | 0. Slots that need no service (VRCode) | Remove 8.4 and the "already reached" rows of 8.3, then the direct ones Leon agrees with. Trace the remaining `OnceLock` structs. | Those slots and their `jni_boot.rs` lines are gone, and each remaining slot is marked cycle or chosen. | 11 slots sure, up to 24; small edits |
-| 1. Rust services (Rex), **built** | `#[rex::service]`, `#[rex::provide]`, `rex::service`, `rex::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
-| 2. Convert the cycles (VRCode) | `startup` first, then `frame/core`, `xr-app`, `terminal`, `connection` and `desktop`, `lib/*`, and `menu` last, since its `LINKS` has several providers. | Section 8.2 is empty. Deleting any provider makes `rex generate --all` fail and name it. | 22 slots, about 20 crates |
-| 3. Start hooks (Rex, then VRCode); **built in both** | `#[rex::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rex: about 5 files. VRCode: about 35 functions |
-| 4. Installed closures (Rex, then VRCode); **Rex part built** | `#[rex(installed)]` in the generator, the Kotlin Spec/runtime and the Swift macro/runtime. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged (verified on JVM, ART, and Apple). | Rex: done (Kotlin compiler plugin needed no changes). VRCode: 33 Kotlin files |
+| 1. Rust services (Rexc), **built** | `#[rexc::service]`, `#[rexc::provide]`, `rexc::service`, `rexc::mock::service`, the manifest lists, the link crate lines, the checks, docs. | Fixture apps show each error in 3.3. Two crates that need each other work through a service on Android, Apple, web and Node. An app with no service gets the same link crate as before. | about 10 files, 800 to 1,200 lines with tests |
+| 2. Convert the cycles (VRCode) | `startup` first, then `frame/core`, `xr-app`, `terminal`, `connection` and `desktop`, `lib/*`, and `menu` last, since its `LINKS` has several providers. | Section 8.2 is empty. Deleting any provider makes `rexc generate --all` fail and name it. | 22 slots, about 20 crates |
+| 3. Start hooks (Rexc, then VRCode); **built in both** | `#[rexc::start]`, its order and the host condition. Convert `boot()`s. | `jni_boot.rs` has only the calls that need the `JavaVM`, and the Quest log shows the same modules started. | Rexc: about 5 files. VRCode: about 35 functions |
+| 4. Installed closures (Rexc, then VRCode); **Rexc part built** | `#[rexc(installed)]` in the generator, the Kotlin Spec/runtime and the Swift macro/runtime. Convert `FrameModule.kt` last. | No `lateinit` callback and no `override fun bindX` that only stores closures. Call cost is unchanged (verified on JVM, ART, and Apple). | Rexc: done (Kotlin compiler plugin needed no changes). VRCode: 33 Kotlin files |
 
 Phases 0 and 1 are independent. Phase 2 needs 1. Phase 3 is easier after 2, when order no longer matters. Phase 4 needs
 none of the others. In phase 2 a half-converted `jni_boot.rs` is fine, because `start()` already runs first there.
 
-A provider or service crate must depend on `rex`. Some do not yet, such as `modules/frame/lifecycle`.
+A provider or service crate must depend on `rexc`. Some do not yet, such as `modules/frame/lifecycle`.
 
 ## 10. Decisions (Leon, 2026-12-16)
 
-1. **Closures into Kotlin: option B.** The generated Spec stores the closures (`#[rex(installed)]`); "calls go down"
+1. **Closures into Kotlin: option B.** The generated Spec stores the closures (`#[rexc(installed)]`); "calls go down"
    stays as written.
 2. **`SINK`, `HUB`, `CLOUD` and `GESTURES` become services**, so low crates do not build the settings store or the
    desktop stream. The other rows of 8.3 become direct dependencies.
 3. **Voice's internal slots: split the crate** so the files that need each other no longer form an import cycle, and
    call directly. The other two 8.4 slots (`EVENTS` in `lib/cast/live`, `BODIES` in the terminal binding) are called
    directly within their crates.
-4. **Start hooks: yes.** `#[rex::start]` in Rust replaces the `start` config key outright (no backwards
+4. **Start hooks: yes.** `#[rexc::start]` in Rust replaces the `start` config key outright (no backwards
    compatibility).
 5. **Host restarts: keep it as it is.** Start hooks run once per process; document one host per process as the
    supported shape. No "host started" notification for now.
@@ -465,30 +465,30 @@ A provider or service crate must depend on `rex`. Some do not yet, such as `modu
 
 ## 11. As built (phases 1 and 3, 2026-12-16)
 
-Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, checks, the `start` key removed) and
+Rexc commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, checks, the `start` key removed) and
 `c94c3b01` (the fixture). Where the build differs from sections 3 to 8:
 
-- **Fakes.** `rex::mock::service` exists with `rex`'s `mock` feature and on desktop hosts (macOS, Linux, Windows),
+- **Fakes.** `rexc::mock::service` exists with `rexc`'s `mock` feature and on desktop hosts (macOS, Linux, Windows),
   where unit tests run, not only "where mocks are today": a consumer's own `cargo test` has no `mock` feature. A
   device build (Android, iOS, wasm) has no fakes and keeps the plain load.
-- **Two more codes.** `REX0116` (a provider's shape) and `REX0117` (a start hook's shape) join `REX0115`.
+- **Two more codes.** `REXC0116` (a provider's shape) and `REXC0117` (a start hook's shape) join `REXC0115`.
 - **How a provider names its service.** The manifest records the trait as the provider's file imports it:
   `use scene::Greeting;` or `impl scene::Greeting for …` gives `scene::Greeting`, and the provider's own crate is
-  `crate::Greeting`. A renamed or glob import is not followed; `REX0506` says so.
+  `crate::Greeting`. A renamed or glob import is not followed; `REXC0506` says so.
 - **Reach.** The link crate follows normal dependencies on every target. Build and dev dependencies are left out, and
-  an optional dependency counts only when a default feature enables it. `rex` itself is never listed. A crate reached
+  an optional dependency counts only when a default feature enables it. `rexc` itself is never listed. A crate reached
   only through `[target.'cfg(…)'.dependencies]` tables is a dependency of the link crate under the same cfg (joined
   along the path), its lines in `run()` carry it, and a platform the cfg rules out does not check its services.
 - **Where the checks run.** The app's library is checked for Android and Apple, its wasm library for the web; a
-  service or provider limited to a platform is gated in the link crate with `::rex::on_<platform>!`. `rex rust build`
-  and the Gradle and CocoaPods builds stop on the errors as `rex autolinking link` does. `rex autolinking verify`
-  compares a committed link crate only when one exists (`.rex/link/Cargo.toml`), and reports an owner crate (`link.owner`)
+  service or provider limited to a platform is gated in the link crate with `::rexc::on_<platform>!`. `rexc rust build`
+  and the Gradle and CocoaPods builds stop on the errors as `rexc autolinking link` does. `rexc autolinking verify`
+  compares a committed link crate only when one exists (`.rexc/link/Cargo.toml`), and reports an owner crate (`link.owner`)
   that declares, provides or starts anything.
 - **Start order.** Installs, then JavaScript registration, then hooks: a crate's after those of the crates it depends
   on, otherwise by crate name, and a crate's own in declaration order. A test library (`--module`) runs the hooks of
   its crate and of the crates it depends on (the `start` key ran only its own).
-- **The host condition** is `rex::has_host()`: on Android a `RexHost` is current (`RexLink.start` creates it before
-  the library loads, so an app has one, and a bare process has none); on Apple and the web, always; with `rex`'s
+- **The host condition** is `rexc::has_host()`: on Android a `RexcHost` is current (`RexcLink.start` creates it before
+  the library loads, so an app has one, and a bare process has none); on Apple and the web, always; with `rexc`'s
   `mock` feature (the Bun and Node add-on, tests), never.
 - **No service, no change.** An app with no service, provider or start hook gets a byte-identical link crate; the
   fixtures `node-fixture`, `web-fixture`, `autolinking/app-owned` and `app-owned-ws` were compared against `410479f4`
@@ -500,48 +500,48 @@ Rex commits `e2c1a2e4` (macros, runtime, manifest), `f72c6c2f` (link crate, chec
 
 ## 12. As built (phase 4, 2026-12-16)
 
-- **Declaration and diagnostics.** `#[rex(installed)]` on a `#[rex::module]` trait member takes 1 to 8 owned
-  `rex::Closure` or `rex::AsyncClosure` parameters, no receiver, no return type, and is implicitly Rust-only (`rs`).
-  Shape errors report `REX0118` (joining `REX0115`–`REX0117`).
-- **Single closure vs group.** A single-closure member exposes the generated `RexCallback_…` (Kotlin) or
+- **Declaration and diagnostics.** `#[rexc(installed)]` on a `#[rexc::module]` trait member takes 1 to 8 owned
+  `rexc::Closure` or `rexc::AsyncClosure` parameters, no receiver, no return type, and is implicitly Rust-only (`rs`).
+  Shape errors report `REXC0118` (joining `REXC0115`–`REXC0117`).
+- **Single closure vs group.** A single-closure member exposes the generated `RexcCallback_…` (Kotlin) or
   `@Sendable (…) throws -> …` (Swift) property directly; a group of 2–8 closures generates a top-level holder
   `<Module><Name>` (`class FrameProfiles` in Kotlin, `nonisolated public struct FrameProfiles: Sendable` in Swift) in
   the Spec file so it cannot shadow records or collide across modules in one package.
 - **Rust API and lifetime.** Rust installs and reinstalls via `module.install_<name>(c1, c2, …)?`, taking closures by
   value and calling `.detach()` internally on `Ok(())`. Reinstalling drops the replaced closures immediately on Apple
-  (outside the slot mutex) and once collected on Android. Mocks receive `&rex::Closure<…>` on `<Module>Mock::install_<name>`
+  (outside the slot mutex) and once collected on Android. Mocks receive `&rexc::Closure<…>` on `<Module>Mock::install_<name>`
   and hold them with `hold()`.
-- **Kotlin compiler plugin.** Required no code changes: concrete `@RS @RexPin` methods on `@RexSpec` already bind to
-  the vtable and primitive `fun interface` slot factories. `RexNotInstalledException` (`ERR_REX_NOT_INSTALLED`) was
-  added to Rex's `api` (`packages/dev/improve/rex/android/api`).
-- **Swift macro and zero-allocation slots.** `@RexModule` injects `_rexInstalled: RexInstalledClosures` (backed by a
-  `Mutex`-guarded array of class boxes so reads avoid existential/function reabstraction allocations), and `@RexSpec`
+- **Kotlin compiler plugin.** Required no code changes: concrete `@RS @RexcPin` methods on `@RexcSpec` already bind to
+  the vtable and primitive `fun interface` slot factories. `RexcNotInstalledException` (`ERR_REXC_NOT_INSTALLED`) was
+  added to Rexc's `api` (`packages/dev/improve/rexc/android/api`).
+- **Swift macro and zero-allocation slots.** `@RexcModule` injects `_rexcInstalled: RexcInstalledClosures` (backed by a
+  `Mutex`-guarded array of class boxes so reads avoid existential/function reabstraction allocations), and `@RexcSpec`
   synthesizes `<name>`, `<name>OrNull`, and `install<Name>` on the protocol extension (wrapping single closures in a
-  concrete struct inside `_rexSpec_<Spec>`).
+  concrete struct inside `_rexcSpec_<Spec>`).
 - **Backends.** Node omits installed closures from JavaScript while validating their vtable entries (`kind: "installed"`
-  maps to vtable function kind `"0"` in `hosts/node/src/manifest.ts`). Web does not support `#[rex(installed)]`
-  (`ERR_REX_UNSUPPORTED_PLATFORM`, omitted from `web/<Module>Spec.ts` and `.gen*.ts`).
+  maps to vtable function kind `"0"` in `hosts/node/src/manifest.ts`). Web does not support `#[rexc(installed)]`
+  (`ERR_REXC_UNSUPPORTED_PLATFORM`, omitted from `web/<Module>Spec.ts` and `.gen*.ts`).
 - **Measured call cost (unchanged vs stored closures).**
   - Desktop JVM: `installed cached` 8.3 ns / 0.00 B/call, `installed getter` 9.0 ns / 0.00 B/call (vs stored `onPrimitive` 8.3 ns, `onInt` 8.6 ns, 0.00 B/call).
   - Android ART emulator (`vrcode-shared`, API 36): `installed cached` 15.3 ns / 0.0 B/call, `installed getter` 15.8 ns / 0.0 B/call (vs stored `onInt`/`onPrimitive` 15.3 ns / 0.0 B/call).
-  - Apple release (`rex-apple-fixture`): `installed cached` 13.9 ns median / 0 allocs per 100k calls (vs `iterate` 14.3 ns); `installed per-call lookup` 59.1 ns / 0 allocs per 100k calls. Swift 5 language mode passes with zero warnings (`check-swift5.mjs`).
+  - Apple release (`rexc-apple-fixture`): `installed cached` 13.9 ns median / 0 allocs per 100k calls (vs `iterate` 14.3 ns); `installed per-call lookup` 59.1 ns / 0 allocs per 100k calls. Swift 5 language mode passes with zero warnings (`check-swift5.mjs`).
 - **Phase 4 in VRCode** (converting the 33 Kotlin files) is not started; VRCode is untouched.
 
 ## 13. As built (phase 3 in VRCode, 2026-12-16)
 
 VRCode trunk converted the boots that `jni_boot.rs` called by hand into 45 start hooks, each in its own crate and all
-`#[rex::start(host)]`. `.rex/link/src/lib.rs` lists them. What differs from section 8.6:
+`#[rexc::start(host)]`. `.rexc/link/src/lib.rs` lists them. What differs from section 8.6:
 
-- **`JNI_OnLoad` keeps** `rex_autolink::start()` (which now runs the hooks), `native_libraries::boot(&vm)` with its
+- **`JNI_OnLoad` keeps** `rexc_autolink::start()` (which now runs the hooks), `native_libraries::boot(&vm)` with its
   health log, the timing log and QuickJS's `RegisterNatives`. Nothing else needs the `JavaVM`. `xr_runtime::register`
   was in `register_all`; it is a hook now.
 - **One condition for every hook: `host`.** The calls guarded by `Boot::Started` are `host` as expected
-  (`has_host()` is `rex::android::host().is_ok()`, which `native_libraries::boot` also finds). The unguarded ones
-  (logging "no Rex" and going on) are `host` too, because the Bun and Node add-on calls `start()` when it loads and a
+  (`has_host()` is `rexc::android::host().is_ok()`, which `native_libraries::boot` also finds). The unguarded ones
+  (logging "no Rexc" and going on) are `host` too, because the Bun and Node add-on calls `start()` when it loads and a
   hook without `host` would run there, with mocks, in every Bun process. The core library loads only in the app's own
-  process, where Rex starts first, so nothing changes on the Quest.
-- **No `cfg` on a hook or its re-export** (`REX0105`). Where the old call sat behind a `cfg` (`capture`'s `shots`,
-  `packs`' `rex`, `terminal-grid`, `lib/cast/video`, the cast shell scene, `background-quest`), the hook is a function
+  process, where Rexc starts first, so nothing changes on the Quest.
+- **No `cfg` on a hook or its re-export** (`REXC0105`). Where the old call sat behind a `cfg` (`capture`'s `shots`,
+  `packs`' `rexc`, `terminal-grid`, `lib/cast/video`, the cast shell scene, `background-quest`), the hook is a function
   at the crate root with the `cfg` on its body; the module's own `boot` stays an ordinary function.
 - **Hooks that join crates which cannot depend on each other** are in `modules/xr-app/menu-links` (the primary ring
   from Settings, the terminal appearance sources, the Mac-paired watch), the crate that already gathers Mission
@@ -551,7 +551,7 @@ VRCode trunk converted the boots that `jni_boot.rs` called by hand into 45 start
   because they were reached only through what moved.
 - **Order.** Every hook still runs before `JNI_OnLoad` returns, so "before the activity can install one" holds. They
   now run in crate-dependency order, then crate name, where the code was a list; and before `native_libraries::boot`,
-  not after it (the host exists since `RexLink.start`, and the health check only subscribes to its own module).
+  not after it (the host exists since `RexcLink.start`, and the health check only subscribes to its own module).
   Differences, none forced: `menu` and `connection` start before `frame`, `desktop-session` registers before
   `desktop/kotlin`, and `xr_runtime`'s `register` follows its `boot`. The standalone test libraries
   (`frame/standalone`, `pie`, `packs`, `settings-store`, `desktop-stream/jni-entry`, the terminal preview, `cast`'s

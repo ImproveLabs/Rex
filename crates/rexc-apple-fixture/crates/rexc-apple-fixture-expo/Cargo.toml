@@ -1,0 +1,14 @@
+[package]
+name = "rexc-apple-fixture-expo"
+version = "0.1.0"
+description = "The modules that exist only in the Expo build of the Swift fixture: a subclass of Expo's Module"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rexc = { path = "../../../rexc" }
+
+# Its Spec lands beside the class, which only `rexc-apple/scripts/check-expo.mjs` builds (with expo-modules-core).
+[package.metadata.rexc]
+swift-dir = "../../../../rexc-apple/scripts/check-expo/fixture/Rexc"

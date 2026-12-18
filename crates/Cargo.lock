@@ -182,39 +182,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "rex-apple-fixture"
-version = "0.1.0"
-dependencies = [
- "futures-executor",
- "rex-apple-fixture-expo",
- "rex-counter",
- "rexc",
-]
-
-[[package]]
-name = "rex-apple-fixture-expo"
-version = "0.1.0"
-dependencies = [
- "rexc",
-]
-
-[[package]]
-name = "rex-counter"
-version = "0.1.0"
-dependencies = [
- "rexc",
-]
-
-[[package]]
-name = "rex-shared-types"
-version = "0.1.0"
-dependencies = [
- "rexc",
-]
-
-[[package]]
 name = "rexc"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "async-executor",
  "futures-lite",
@@ -229,15 +198,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "rexc-apple-fixture"
+version = "0.1.0"
+dependencies = [
+ "futures-executor",
+ "rexc",
+ "rexc-apple-fixture-expo",
+ "rexc-counter",
+]
+
+[[package]]
+name = "rexc-apple-fixture-expo"
+version = "0.1.0"
+dependencies = [
+ "rexc",
+]
+
+[[package]]
 name = "rexc-buffer"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "rexc-decl",
 ]
 
 [[package]]
 name = "rexc-codegen"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "proc-macro2",
  "rexc-decl",
@@ -246,8 +232,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rexc-counter"
+version = "0.1.0"
+dependencies = [
+ "rexc",
+]
+
+[[package]]
 name = "rexc-decl"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -256,12 +249,19 @@ dependencies = [
 
 [[package]]
 name = "rexc-macros"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "proc-macro2",
  "quote",
  "rexc-decl",
  "syn",
+]
+
+[[package]]
+name = "rexc-shared-types"
+version = "0.1.0"
+dependencies = [
+ "rexc",
 ]
 
 [[package]]

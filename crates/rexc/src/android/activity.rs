@@ -4,7 +4,7 @@ use super::{api, Subscription};
 use crate::activity::{ActivityChange, ActivityId};
 use crate::Result;
 
-/// [`crate::on_activity`] on Android: librex-core's lifecycle subscription (`rex_api.activity_subscribe`).
+/// [`crate::on_activity`] on Android: librexc-core's lifecycle subscription (`rexc_api.activity_subscribe`).
 #[cfg_attr(feature = "mock", allow(dead_code))]
 pub(crate) fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<Subscription> {
     type Listener = Box<dyn Fn(ActivityChange) + Send + Sync>;

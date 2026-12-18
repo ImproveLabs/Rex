@@ -1,0 +1,14 @@
+[package]
+name = "rexc-apple-rust-modules-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+rexc = { path = "../../../../../crates/rexc", features = ["js"] }
+rexc-counter = { path = "../../../../../crates/rexc-counter", features = ["js"] }
+
+[workspace]

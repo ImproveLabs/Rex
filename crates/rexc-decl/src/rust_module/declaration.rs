@@ -93,14 +93,14 @@ fn read_impl(item: &ItemImpl, args: &[Arg], object: bool) -> Result<RustModuleDe
         for arg in args {
             if object {
                 return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "a Rust object uses its Rust type name")
-                    .help("write #[rex::object] without arguments"));
+                    .help("write #[rexc::object] without arguments"));
             }
             let value = arg.value.as_deref().filter(|value| !value.is_empty() && !value.contains('\0'));
             match (arg.name.as_str(), value, &js_name) {
                 ("name", Some(value), None) => js_name = Some(value.to_string()),
                 _ => {
                     return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "expected one module name")
-                        .help("write `#[rex::module]` or `#[rex::module(name = \"Name\")]`"))
+                        .help("write `#[rexc::module]` or `#[rexc::module(name = \"Name\")]`"))
                 }
             }
         }
@@ -187,13 +187,13 @@ pub(super) fn read_function(
                 .help("remove the ABI and use a fixed list of parameters"));
         }
         let mut is_getter = false;
-        for attr in attrs.iter().filter(|attr| attr.path().is_ident("rex")) {
+        for attr in attrs.iter().filter(|attr| attr.path().is_ident("rexc")) {
             if owner != Receiver::Object || is_getter || !attr.parse_args::<syn::Ident>().is_ok_and(|arg| arg == "get")
             {
                 return Err(Diagnostic::new(
                     codes::ATTRIBUTE,
                     attr.span(),
-                    "expected a single #[rex(get)] on an object getter",
+                    "expected a single #[rexc(get)] on an object getter",
                 )
                 .help("remove the attribute or declare a synchronous object getter"));
             }
@@ -259,7 +259,7 @@ pub(super) fn read_function(
                 sig.span(),
                 "an object getter is synchronous and takes no arguments beyond &self",
             )
-            .help("return a value directly, or remove #[rex(get)] and use a method"));
+            .help("return a value directly, or remove #[rexc(get)] and use a method"));
         }
         if owner == Receiver::Listener && (returns != TypeRef::Unit || error.is_some()) {
             return Err(Diagnostic::new(codes::RUST_FUNCTION, sig.output.span(), "a listener method returns nothing")

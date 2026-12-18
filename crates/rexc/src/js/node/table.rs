@@ -1,4 +1,4 @@
-//! The rex_js.h table over Node-API. A JavaScript exception thrown by a getter, proxy or allocation stays pending in the
+//! The rexc_js.h table over Node-API. A JavaScript exception thrown by a getter, proxy or allocation stays pending in the
 //! environment and the operation reports an ordinary failure, so Rust returns and the host function rethrows it.
 use super::call::{handle, ok, pending, type_of, value, NodeCall};
 use super::{keys, listeners, objects, promises, queue};

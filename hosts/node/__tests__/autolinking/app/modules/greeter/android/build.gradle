@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace "dev.rexfixture.greeter"
+  namespace "dev.rexcfixture.greeter"
   compileSdk 36
   defaultConfig {
     minSdk 24
@@ -25,5 +25,5 @@ kotlin {
 }
 
 dependencies {
-  api rootProject.ext.rexRuntime
+  api rootProject.ext.rexcRuntime
 }

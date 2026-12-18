@@ -1,4 +1,4 @@
-//! JavaScript calls to Rust modules. See REX.md section 16.
+//! JavaScript calls to Rust modules. See REXC.md section 16.
 mod abi;
 mod call;
 mod conversion;

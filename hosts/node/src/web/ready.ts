@@ -1,11 +1,11 @@
-import { configureWebHost, RexWebHost, type PlatformHalf } from "./host.ts";
+import { configureWebHost, RexcWebHost, type PlatformHalf } from "./host.ts";
 
-export type RexWebReadyOptions = {
+export type RexcWebReadyOptions = {
   /** Platform halves keyed by module name, then member JavaScript name. */
   platform?: PlatformHalf;
 } & (
   | {
-      /** URL of the wasm-bindgen glue script (for example `.rex/web/rex_link.js`). */
+      /** URL of the wasm-bindgen glue script (for example `.rexc/web/rexc_link.js`). */
       glueUrl: string;
       /** URL of the wasm file. Defaults to the sibling `_bg.wasm` file. */
       wasmUrl?: string;
@@ -26,31 +26,31 @@ type WasmInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Modul
 
 type WasmGlue = {
   default: (input: { module_or_path: WasmInput }) => Promise<unknown>;
-  rex_web_invoke: (module: string, member: string, args: unknown) => unknown;
-  rex_web_invoke_async?: (module: string, member: string, args: unknown) => Promise<unknown>;
-  rex_web_call_rust_sync_closure?: (id: number, args: unknown) => unknown;
-  rex_web_retain_closure?: (callback: (...args: unknown[]) => unknown) => number;
-  rex_web_deliver_rust_event?: (module: string, event: string, payload: unknown) => void;
-  rex_web_dispose_object?: (typeName: string, handle: number) => void;
-  rex_web_start?: () => boolean;
-  rex_web_rust_sync_closure_count?: () => number;
+  rexc_web_invoke: (module: string, member: string, args: unknown) => unknown;
+  rexc_web_invoke_async?: (module: string, member: string, args: unknown) => Promise<unknown>;
+  rexc_web_call_rust_sync_closure?: (id: number, args: unknown) => unknown;
+  rexc_web_retain_closure?: (callback: (...args: unknown[]) => unknown) => number;
+  rexc_web_deliver_rust_event?: (module: string, event: string, payload: unknown) => void;
+  rexc_web_dispose_object?: (typeName: string, handle: number) => void;
+  rexc_web_start?: () => boolean;
+  rexc_web_rust_sync_closure_count?: () => number;
 };
 
 let readyPromise: Promise<void> | null = null;
 let wasmRustSyncClosureCount: (() => number) | null = null;
 
 /** Test hook: Rust-side sync closure handlers registered in wasm. */
-export function rexWebRustSyncClosureTableSize() {
+export function rexcWebRustSyncClosureTableSize() {
   return wasmRustSyncClosureCount?.() ?? 0;
 }
 
-export async function rexWebReady(options: RexWebReadyOptions): Promise<void> {
+export async function rexcWebReady(options: RexcWebReadyOptions): Promise<void> {
   const { glue, wasm, glueUrl, wasmUrl } = options;
   const fromUrl = typeof glueUrl === "string" && glue === undefined && wasm === undefined;
   const fromImport = glue != null && wasm != null && glueUrl === undefined && wasmUrl === undefined;
   if (!fromUrl && !fromImport) {
-    throw Object.assign(new TypeError("rexWebReady expects { glueUrl, wasmUrl? } or { glue, wasm }"), {
-      code: "ERR_REX_WEB_OPTIONS",
+    throw Object.assign(new TypeError("rexcWebReady expects { glueUrl, wasmUrl? } or { glue, wasm }"), {
+      code: "ERR_REXC_WEB_OPTIONS",
     });
   }
   if (!readyPromise) {
@@ -69,33 +69,33 @@ async function loadFromUrls(glueUrl: string, wasmUrl = glueUrl.replace(/\.js(\?.
   return { glue, wasm: response };
 }
 
-async function load(options: RexWebReadyOptions) {
-  // wasm-bindgen imports read `RexWebHost` from the global object during invoke.
-  (globalThis as { RexWebHost?: typeof RexWebHost }).RexWebHost = RexWebHost;
+async function load(options: RexcWebReadyOptions) {
+  // wasm-bindgen imports read `RexcWebHost` from the global object during invoke.
+  (globalThis as { RexcWebHost?: typeof RexcWebHost }).RexcWebHost = RexcWebHost;
   const { glue, wasm } = options.glue ? options : await loadFromUrls(options.glueUrl, options.wasmUrl);
   await glue.default({ module_or_path: wasm });
-  if (typeof glue.rex_web_start === "function" && !glue.rex_web_start()) {
-    throw new Error("rex_web_start returned false");
+  if (typeof glue.rexc_web_start === "function" && !glue.rexc_web_start()) {
+    throw new Error("rexc_web_start returned false");
   }
   configureWebHost({
-    invoke: (module, member, args) => glue.rex_web_invoke(module, member, args),
-    invokeAsync: glue.rex_web_invoke_async
-      ? (module, member, args) => glue.rex_web_invoke_async!(module, member, args)
+    invoke: (module, member, args) => glue.rexc_web_invoke(module, member, args),
+    invokeAsync: glue.rexc_web_invoke_async
+      ? (module, member, args) => glue.rexc_web_invoke_async!(module, member, args)
       : undefined,
-    disposeObject: glue.rex_web_dispose_object
-      ? (typeName, handle) => glue.rex_web_dispose_object!(typeName, handle)
+    disposeObject: glue.rexc_web_dispose_object
+      ? (typeName, handle) => glue.rexc_web_dispose_object!(typeName, handle)
       : undefined,
-    deliverRustEvent: glue.rex_web_deliver_rust_event
-      ? (module, event, payload) => glue.rex_web_deliver_rust_event!(module, event, payload)
+    deliverRustEvent: glue.rexc_web_deliver_rust_event
+      ? (module, event, payload) => glue.rexc_web_deliver_rust_event!(module, event, payload)
       : undefined,
-    callRustSyncClosure: glue.rex_web_call_rust_sync_closure
-      ? (id, args) => glue.rex_web_call_rust_sync_closure!(id, args)
+    callRustSyncClosure: glue.rexc_web_call_rust_sync_closure
+      ? (id, args) => glue.rexc_web_call_rust_sync_closure!(id, args)
       : undefined,
     platform: options.platform,
   });
-  wasmRustSyncClosureCount = glue.rex_web_rust_sync_closure_count
-    ? () => glue.rex_web_rust_sync_closure_count!()
+  wasmRustSyncClosureCount = glue.rexc_web_rust_sync_closure_count
+    ? () => glue.rexc_web_rust_sync_closure_count!()
     : null;
 }
 
-export { assertReady, rexWebInvoke } from "./host.ts";
+export { assertReady, rexcWebInvoke } from "./host.ts";

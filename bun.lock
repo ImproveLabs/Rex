@@ -5,8 +5,8 @@
     "": {
       "name": "-",
       "devDependencies": {
-        "@-/dev.improve.rex.configs.github.workflows": "workspace:*",
-        "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
+        "@-/dev.improve.rexc.configs.github.workflows": "workspace:*",
+        "@-/dev.improve.rexc.configs.patching.generator": "workspace:*",
         "@types/bun": "catalog:",
         "codemod": "catalog:",
         "eslint-plugin-flatcap": "catalog:",
@@ -30,47 +30,47 @@
         "@types/proper-lockfile": "catalog:",
       },
     },
-    "packages/dev/improve/rex/android": {
-      "name": "@-/dev.improve.rex.android",
+    "packages/dev/improve/rexc/android": {
+      "name": "@-/dev.improve.rexc.android",
       "version": "0.0.0",
     },
-    "packages/dev/improve/rex/configs/github/workflows": {
-      "name": "@-/dev.improve.rex.configs.github.workflows",
+    "packages/dev/improve/rexc/configs/github/workflows": {
+      "name": "@-/dev.improve.rexc.configs.github.workflows",
       "dependencies": {
         "wac-fest": "catalog:",
       },
     },
-    "packages/dev/improve/rex/configs/patching/anchored-edits": {
-      "name": "@-/dev.improve.rex.configs.patching.anchored-edits",
+    "packages/dev/improve/rexc/configs/patching/anchored-edits": {
+      "name": "@-/dev.improve.rexc.configs.patching.anchored-edits",
       "version": "0.0.0",
       "devDependencies": {
         "@codemod.com/jssg-types": "catalog:",
       },
     },
-    "packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros": {
-      "name": "@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros",
+    "packages/dev/improve/rexc/configs/patching/codemods/expo-modules-macros": {
+      "name": "@-/dev.improve.rexc.configs.patching.codemods.expo-modules-macros",
       "version": "0.0.0",
       "dependencies": {
-        "@-/dev.improve.rex.configs.patching.anchored-edits": "workspace:*",
+        "@-/dev.improve.rexc.configs.patching.anchored-edits": "workspace:*",
       },
       "devDependencies": {
-        "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
+        "@-/dev.improve.rexc.configs.patching.generator": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
-    "packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android": {
-      "name": "@-/dev.improve.rex.configs.patching.codemods.expo-modules-v2-android",
+    "packages/dev/improve/rexc/configs/patching/codemods/expo-modules-v2-android": {
+      "name": "@-/dev.improve.rexc.configs.patching.codemods.expo-modules-v2-android",
       "version": "0.0.0",
       "dependencies": {
-        "@-/dev.improve.rex.configs.patching.anchored-edits": "workspace:*",
+        "@-/dev.improve.rexc.configs.patching.anchored-edits": "workspace:*",
       },
       "devDependencies": {
-        "@-/dev.improve.rex.configs.patching.generator": "workspace:*",
+        "@-/dev.improve.rexc.configs.patching.generator": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
-    "packages/dev/improve/rex/configs/patching/generator": {
-      "name": "@-/dev.improve.rex.configs.patching.generator",
+    "packages/dev/improve/rexc/configs/patching/generator": {
+      "name": "@-/dev.improve.rexc.configs.patching.generator",
       "version": "0.0.0",
       "bin": {
         "_patch-repos": "./_patch-repos.ts",
@@ -102,17 +102,17 @@
 
     "@-/com.npmjs.proper-lockfile": ["@-/com.npmjs.proper-lockfile@workspace:packages/com/npmjs/proper-lockfile"],
 
-    "@-/dev.improve.rex.android": ["@-/dev.improve.rex.android@workspace:packages/dev/improve/rex/android"],
+    "@-/dev.improve.rexc.android": ["@-/dev.improve.rexc.android@workspace:packages/dev/improve/rexc/android"],
 
-    "@-/dev.improve.rex.configs.github.workflows": ["@-/dev.improve.rex.configs.github.workflows@workspace:packages/dev/improve/rex/configs/github/workflows"],
+    "@-/dev.improve.rexc.configs.github.workflows": ["@-/dev.improve.rexc.configs.github.workflows@workspace:packages/dev/improve/rexc/configs/github/workflows"],
 
-    "@-/dev.improve.rex.configs.patching.anchored-edits": ["@-/dev.improve.rex.configs.patching.anchored-edits@workspace:packages/dev/improve/rex/configs/patching/anchored-edits"],
+    "@-/dev.improve.rexc.configs.patching.anchored-edits": ["@-/dev.improve.rexc.configs.patching.anchored-edits@workspace:packages/dev/improve/rexc/configs/patching/anchored-edits"],
 
-    "@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros": ["@-/dev.improve.rex.configs.patching.codemods.expo-modules-macros@workspace:packages/dev/improve/rex/configs/patching/codemods/expo-modules-macros"],
+    "@-/dev.improve.rexc.configs.patching.codemods.expo-modules-macros": ["@-/dev.improve.rexc.configs.patching.codemods.expo-modules-macros@workspace:packages/dev/improve/rexc/configs/patching/codemods/expo-modules-macros"],
 
-    "@-/dev.improve.rex.configs.patching.codemods.expo-modules-v2-android": ["@-/dev.improve.rex.configs.patching.codemods.expo-modules-v2-android@workspace:packages/dev/improve/rex/configs/patching/codemods/expo-modules-v2-android"],
+    "@-/dev.improve.rexc.configs.patching.codemods.expo-modules-v2-android": ["@-/dev.improve.rexc.configs.patching.codemods.expo-modules-v2-android@workspace:packages/dev/improve/rexc/configs/patching/codemods/expo-modules-v2-android"],
 
-    "@-/dev.improve.rex.configs.patching.generator": ["@-/dev.improve.rex.configs.patching.generator@workspace:packages/dev/improve/rex/configs/patching/generator"],
+    "@-/dev.improve.rexc.configs.patching.generator": ["@-/dev.improve.rexc.configs.patching.generator@workspace:packages/dev/improve/rexc/configs/patching/generator"],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.20", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.20", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="],
 

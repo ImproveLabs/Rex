@@ -3,18 +3,18 @@ import { defineConfig } from "vite-plus";
 
 /**
  * The Flatcap workspace is `packages/`. The other top-level trees keep their own tooling (Cargo, Gradle,
- * SwiftPM, and `hosts/node`'s own Bun package), as do Rex's Android sources in `packages/` (Gradle), and `repos/`
+ * SwiftPM, and `hosts/node`'s own Bun package), as do Rexc's Android sources in `packages/` (Gradle), and `repos/`
  * and `repos.gen/` are upstream code.
  */
 const notWorkspace = [
   ".claude/**",
   ".github/**",
-  "packages/dev/improve/rex/android/**",
+  "packages/dev/improve/rexc/android/**",
   "crates/**",
   "hosts/**",
   "repos/**",
   "repos.gen/**",
-  "rex-apple/**",
+  "rexc-apple/**",
   "scripts/**",
   "**/__tests__/fixtures/**",
 ];

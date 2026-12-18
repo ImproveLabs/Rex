@@ -11,19 +11,19 @@ import { generate } from "../src/typegen.ts";
 import { add, asyncEcho, loadEverything, loadCounter, type Shape } from "./generated/fixture.gen.ts";
 
 const root = join(import.meta.dirname, "..");
-const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}/rex.json`), "utf8"));
+const manifest = (name: string) => JSON.parse(readFileSync(join(root, "__tests__/fixtures", `${name}/rexc.json`), "utf8"));
 
 export const cases: Record<string, () => unknown | Promise<unknown>> = {
   "the checked-in fixture types match the generator, and embed the fingerprints instead of a manifest": () => {
     const fresh = generate({
-      manifest: manifest("RexNodeFixture"),
-      library: { path: "../fixtures/RexNodeFixture/libRexNodeFixture.dylib", base: "module" },
+      manifest: manifest("RexcNodeFixture"),
+      library: { path: "../fixtures/RexcNodeFixture/libRexcNodeFixture.dylib", base: "module" },
       runtime: "../../src/index.ts",
-      source: "rex.json",
+      source: "rexc.json",
     });
     assert.equal(fresh, readFileSync(join(root, "__tests__/generated/fixture.gen.ts"), "utf8"));
     assert.match(fresh, /classes: \{/);
-    assert.doesNotMatch(fresh, /rex\.json"\)/);
+    assert.doesNotMatch(fresh, /rexc\.json"\)/);
   },
 
   "named exports are the initialized module's own functions": async () => {
@@ -37,10 +37,10 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
   },
 
   "ordinary imports initialize the native module during evaluation": async () => {
-    const directory = mkdtempSync(join(tmpdir(), "rex-import-"));
+    const directory = mkdtempSync(join(tmpdir(), "rexc-import-"));
     try {
       const source = generate({
-        manifest: manifest("RexNodeFixture"),
+        manifest: manifest("RexcNodeFixture"),
         library: { path: "./missing.dylib", base: "module" },
         runtime: pathToFileURL(join(root, "src/index.ts")).href,
       });
@@ -61,29 +61,29 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
   },
 
   "Clipboard's manifest generates, with package-relative paths for a host's resolver": () => {
-    const source = generate({ manifest: manifest("RexAppleFixture"), library: { path: "js/native/libRexAppleFixture.dylib", base: "package" } });
-    assert.match(source, /export interface ClipboardModule extends RexModule<ClipboardEvents>/);
+    const source = generate({ manifest: manifest("RexcAppleFixture"), library: { path: "js/native/libRexcAppleFixture.dylib", base: "package" } });
+    assert.match(source, /export interface ClipboardModule extends RexcModule<ClipboardEvents>/);
     assert.match(source, /changed: \(event: ClipboardChange\) => void;/);
     assert.match(source, /cleared: \(\) => void;/);
-    assert.match(source, /pick\(delayMs: number \| bigint, options\?: RexCallOptions\): Promise<string>;/);
+    assert.match(source, /pick\(delayMs: number \| bigint, options\?: RexcCallOptions\): Promise<string>;/);
     assert.match(source, /resolvePackageFile/);
-    // A @RexUnion has no Node form yet: its type admits no value, so a call that passes one doesn't compile.
+    // A @RexcUnion has no Node form yet: its type admits no value, so a call that passes one doesn't compile.
     assert.match(source, /export type Shape = never;/);
   },
 
   "with an import location, the loader opens the path the imported module exports": async () => {
-    const directory = mkdtempSync(join(tmpdir(), "rex-typegen-import-"));
+    const directory = mkdtempSync(join(tmpdir(), "rexc-typegen-import-"));
     try {
-      const library = join(root, "__tests__/fixtures/RexNodeFixture/libRexNodeFixture.dylib");
+      const library = join(root, "__tests__/fixtures/RexcNodeFixture/libRexcNodeFixture.dylib");
       // What a bundler's asset import resolves to: a module whose default export is the file's location.
       writeFileSync(join(directory, "library.gen.ts"), `export default ${JSON.stringify(pathToFileURL(library).href)};\n`);
       const source = generate({
-        manifest: manifest("RexNodeFixture"),
+        manifest: manifest("RexcNodeFixture"),
         library: { path: "./library.gen.ts", base: "import" },
         runtime: pathToFileURL(join(root, "src/index.ts")).href,
       });
       assert.match(source, /^import libraryFile from "\.\/library\.gen\.ts";$/m);
-      assert.match(source, /loadRexLibrary\(libraryFile, \{/);
+      assert.match(source, /loadRexcLibrary\(libraryFile, \{/);
       assert.doesNotMatch(source, /packageRoot|fileURLToPath/);
       writeFileSync(join(directory, "loader.gen.ts"), source);
       const loader = await import(pathToFileURL(join(directory, "loader.gen.ts")).href);
@@ -94,10 +94,10 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
   },
 
   "without named exports, importing the loader opens nothing until the first call": async () => {
-    const directory = mkdtempSync(join(tmpdir(), "rex-typegen-lazy-"));
+    const directory = mkdtempSync(join(tmpdir(), "rexc-typegen-lazy-"));
     try {
       const source = generate({
-        manifest: manifest("RexNodeFixture"),
+        manifest: manifest("RexcNodeFixture"),
         library: { path: join(directory, "missing.dylib"), base: "module" },
         runtime: pathToFileURL(join(root, "src/index.ts")).href,
         namedExports: false,
@@ -107,7 +107,7 @@ export const cases: Record<string, () => unknown | Promise<unknown>> = {
       writeFileSync(join(directory, "loader.gen.ts"), source);
       const loader = await import(pathToFileURL(join(directory, "loader.gen.ts")).href);
       assert.equal(loader.add, undefined);
-      assert.throws(() => loader.loadEverything(), (error: { code?: string }) => error.code === "ERR_REX_LIBRARY_NOT_FOUND");
+      assert.throws(() => loader.loadEverything(), (error: { code?: string }) => error.code === "ERR_REXC_LIBRARY_NOT_FOUND");
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

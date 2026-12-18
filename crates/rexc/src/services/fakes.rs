@@ -1,5 +1,5 @@
-//! The fakes a test installs for services (`rex::mock::service`). They exist in a build for macOS, Linux or Windows,
-//! where tests run, and wherever `rex`'s `mock` feature is on. An Android, iOS or web build without `mock` has none,
+//! The fakes a test installs for services (`rexc::mock::service`). They exist in a build for macOS, Linux or Windows,
+//! where tests run, and wherever `rexc`'s `mock` feature is on. An Android, iOS or web build without `mock` has none,
 //! and a service call there is the provider's plain load.
 
 #[cfg(any(
@@ -45,7 +45,7 @@ mod installed {
         }
     }
 
-    /// `rex::mock::service`.
+    /// `rexc::mock::service`.
     pub fn mock_service<T: ?Sized + Service>(fake: impl Fake<T>) -> Mocked {
         let fakes = &T::slot().fakes;
         let fake = fake.leak();
@@ -86,7 +86,7 @@ mod installed {
         }
     }
 
-    /// Not built: `rex::mock::service` does not exist here.
+    /// Not built: `rexc::mock::service` does not exist here.
     #[allow(dead_code)]
     pub fn mock_service() {}
 }

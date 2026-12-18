@@ -5,10 +5,10 @@ use std::borrow::Cow;
 /// A message template can refer only to fields of that variant.
 ///
 /// ```compile_fail
-/// #[derive(rex::ErrorCodes)]
+/// #[derive(rexc::ErrorCodes)]
 /// enum OpenError {
 ///     /// The file {file} does not exist.
-///     #[rex(code = "ERR_MISSING")]
+///     #[rexc(code = "ERR_MISSING")]
 ///     Missing { path: String },
 /// }
 /// ```
@@ -16,11 +16,11 @@ use std::borrow::Cow;
 /// A field must have a bridge representation when the error is used across a bridge.
 ///
 /// ```compile_fail,E0277
-/// use rex::ErrorCodes;
+/// use rexc::ErrorCodes;
 /// struct Handle;
-/// #[derive(rex::ErrorCodes)]
+/// #[derive(rexc::ErrorCodes)]
 /// enum OpenError {
-///     #[rex(code = "ERR_HANDLE")]
+///     #[rexc(code = "ERR_HANDLE")]
 ///     Closed { handle: Handle },
 /// }
 /// let error = OpenError::Closed { handle: Handle }.into_error();

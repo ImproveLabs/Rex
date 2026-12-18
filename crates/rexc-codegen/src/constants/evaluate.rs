@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use rex_decl::{codes, Constant, Diagnostic};
+use rexc_decl::{codes, Constant, Diagnostic};
 use syn::{spanned::Spanned, BinOp, Expr, Lit, Member, Type, UnOp};
 
 use super::number::{Number, Numeric};
@@ -36,7 +36,7 @@ pub(super) struct Evaluator<'a> {
 }
 
 impl<'a> Evaluator<'a> {
-    pub(super) fn new(declarations: &'a rex_decl::Declarations) -> Self {
+    pub(super) fn new(declarations: &'a rexc_decl::Declarations) -> Self {
         Self {
             constants: declarations.constants.iter().map(|item| (key(item), item)).collect(),
             imports: declarations.constants.iter().map(|item| (item.module.as_str(), &item.imports)).collect(),
@@ -126,7 +126,7 @@ impl<'a> Evaluator<'a> {
 
     fn eval(&mut self, expr: &Expr, ty: Option<&Type>, scope: &str) -> Result<Value, Diagnostic> {
         let kind = ty.map(kind).transpose()?;
-        let bad = || expression(expr.span(), "this expression is not supported for a Rex constant");
+        let bad = || expression(expr.span(), "this expression is not supported for a Rexc constant");
         match expr {
             Expr::Reference(r) if r.mutability.is_none() && matches!(kind, Some(Kind::List(_))) => {
                 self.eval(&r.expr, ty, scope)
@@ -160,7 +160,7 @@ impl<'a> Evaluator<'a> {
                 if path.qself.is_some() || !option_variant(&path.path, "Some") || call.args.len() != 1 {
                     return Err(bad());
                 }
-                let inner = rex_decl::option_inner(ungroup(ty.unwrap())).expect("option type");
+                let inner = rexc_decl::option_inner(ungroup(ty.unwrap())).expect("option type");
                 let value = self.eval(&call.args[0], Some(inner), scope)?;
                 Ok(Value::Optional(Some(Box::new(value))))
             }
@@ -204,21 +204,21 @@ impl<'a> Evaluator<'a> {
                     return Err(expression(record.span(), "write all fields of the declared record explicitly"));
                 }
                 let fields = self.records.get(&name).ok_or_else(|| {
-                    expression(record.span(), "the constant's struct must derive rex::Record in this crate")
+                    expression(record.span(), "the constant's struct must derive rexc::Record in this crate")
                 })?;
                 if fields.len() != record.fields.len() {
                     return Err(expression(record.span(), "write all fields of the declared record exactly once"));
                 }
                 let mut values = Vec::new();
                 for field in fields {
-                    let id = field.ident.as_ref().expect("Rex records have named fields");
+                    let id = field.ident.as_ref().expect("Rexc records have named fields");
                     let mut matches = record.fields.iter().filter(|value| value.member == Member::Named(id.clone()));
                     let value = matches
                         .next()
                         .filter(|_| matches.next().is_none())
                         .ok_or_else(|| expression(record.span(), format!("expected one value for field {id}")))?;
                     let name = syn::ext::IdentExt::unraw(id).to_string();
-                    values.push((rex_decl::names::lower_camel(&name), self.eval(&value.expr, Some(&field.ty), scope)?));
+                    values.push((rexc_decl::names::lower_camel(&name), self.eval(&value.expr, Some(&field.ty), scope)?));
                 }
                 Ok(Value::Record(values))
             }
@@ -335,7 +335,7 @@ fn contains_float(expr: &Expr) -> bool {
 
 pub(super) fn kind(ty: &Type) -> Result<Kind, Diagnostic> {
     let ty = ungroup(ty);
-    if let Some(inner) = rex_decl::option_inner(ty) {
+    if let Some(inner) = rexc_decl::option_inner(ty) {
         return Ok(Kind::Optional(Box::new(kind(inner)?)));
     }
     match ty {
@@ -362,7 +362,7 @@ pub(super) fn kind(ty: &Type) -> Result<Kind, Diagnostic> {
     if let Some(element) = list_element(ty) {
         return Ok(Kind::List(Box::new(kind(element)?)));
     }
-    Err(expression(ty.span(), "this type cannot be exported as a Rex constant"))
+    Err(expression(ty.span(), "this type cannot be exported as a Rexc constant"))
 }
 
 fn list_element(ty: &Type) -> Option<&Type> {
@@ -414,5 +414,5 @@ fn integer_limit(path: &syn::Path) -> Option<(Numeric, Number)> {
 
 fn expression(span: proc_macro2::Span, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(codes::CONSTANT_EXPRESSION, span, message)
-        .help("use literals, arrays, tuples, Some, None, named Rex record literals, + - * / %, shifts, parentheses, unary minus, crate constants or numeric casts")
+        .help("use literals, arrays, tuples, Some, None, named Rexc record literals, + - * / %, shifts, parentheses, unary minus, crate constants or numeric casts")
 }

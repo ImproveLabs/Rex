@@ -4,18 +4,18 @@ use syn::spanned::Spanned;
 use super::Platforms;
 use crate::{codes, conditional, conditional_attribute, doc_text, Arg, Diagnostic, Result};
 
-/// `#[rex::service]` on a trait: something one crate declares and another implements, which Rust calls through
-/// `rex::service::<dyn Trait>()` and the generated link crate installs (SERVICES.md 3).
+/// `#[rexc::service]` on a trait: something one crate declares and another implements, which Rust calls through
+/// `rexc::service::<dyn Trait>()` and the generated link crate installs (SERVICES.md 3).
 #[derive(Clone, Debug)]
 pub struct ServiceDecl {
     /// The trait's name, which is also its path from the crate root: a service is public there.
     pub name: String,
-    /// `#[rex::service(optional)]`: no provider is allowed, and `rex::try_service` is the only accessor.
+    /// `#[rexc::service(optional)]`: no provider is allowed, and `rexc::try_service` is the only accessor.
     pub optional: bool,
     pub platforms: Platforms,
     pub doc: Option<String>,
     pub span: Span,
-    /// The file it is in, relative to the crate: set by whoever reads the crate's files (rex-codegen).
+    /// The file it is in, relative to the crate: set by whoever reads the crate's files (rexc-codegen).
     pub file: String,
 }
 
@@ -100,7 +100,7 @@ pub fn read_service(item: &syn::ItemTrait, args: &[Arg]) -> Result<ServiceDecl> 
             return Err(method_shape(
                 method.sig.span(),
                 "a service method is not `async`: `dyn Trait` cannot call it",
-                "return a boxed future (`rex::BoxFuture`) instead",
+                "return a boxed future (`rexc::BoxFuture`) instead",
             ));
         }
         let mentions = |tokens: proc_macro2::TokenStream, word: &str| mentions(tokens, word);

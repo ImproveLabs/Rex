@@ -1,0 +1,16 @@
+[package]
+name = "rexc-node-fixture"
+version = "0.1.0"
+description = "The declarations of the Node host's test modules (fixture/Sources/RexcNodeFixture)"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Declarations only: `rexc-codegen generate` writes their Swift Specs and types into the Swift target.
+[workspace]
+
+[dependencies]
+rexc = { path = "../../../../../crates/rexc" }
+
+[package.metadata.rexc]
+swift-dir = "../../Sources/RexcNodeFixture/Rexc"

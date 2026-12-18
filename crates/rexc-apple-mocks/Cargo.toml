@@ -1,0 +1,17 @@
+[package]
+name = "rexc-apple-mocks"
+version = "0.1.0"
+description = "A crate that calls Swift Rexc modules, tested with mocks: cargo test with no Swift built"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# `mock`: the generated API calls `<Module>Mock` implementations instead of the Swift modules, and links no Swift.
+rexc = { path = "../rexc", features = ["mock"] }
+
+[dev-dependencies]
+rexc-decl = { path = "../rexc-decl" }
+
+# Its own workspace root: `rexc` with `mock` would otherwise switch the Swift fixture in rust/ to mocks too.
+[workspace]

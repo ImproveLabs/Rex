@@ -1,4 +1,4 @@
-//! `#[rex::object]` handles for wasm web (`Symbol.dispose` on the TypeScript side).
+//! `#[rexc::object]` handles for wasm web (`Symbol.dispose` on the TypeScript side).
 
 use crate::{Decode, Encode, Error, Reader, Result, Writer};
 use std::any::Any;
@@ -54,18 +54,18 @@ pub fn unwrap_arc<T: Object + Send + Sync + 'static>(handle: u32) -> Result<Arc<
     let mut store = store().lock().expect("object store");
     let Some(entry) = store.get_mut(&(type_name.to_string(), handle)) else {
         return Err(Error::new(
-            "ERR_REX_ARGUMENT",
+            "ERR_REXC_ARGUMENT",
             format!("no {type_name} handle {handle}"),
         ));
     };
     if entry.disposed {
         return Err(Error::new(
-            "ERR_REX_DISPOSED",
+            "ERR_REXC_DISPOSED",
             format!("{type_name} handle {handle} was disposed"),
         ));
     }
     let arc = Arc::clone(&entry.value);
-    Arc::downcast::<T>(arc).map_err(|_| Error::new("ERR_REX_ARGUMENT", format!("handle {handle} is not a {type_name}")))
+    Arc::downcast::<T>(arc).map_err(|_| Error::new("ERR_REXC_ARGUMENT", format!("handle {handle} is not a {type_name}")))
 }
 
 #[cfg(feature = "js")]
@@ -73,7 +73,7 @@ pub fn dispose(type_name: &str, handle: u32) -> Result<()> {
     let mut store = store().lock().expect("object store");
     let Some(entry) = store.get_mut(&(type_name.to_string(), handle)) else {
         return Err(Error::new(
-            "ERR_REX_ARGUMENT",
+            "ERR_REXC_ARGUMENT",
             format!("no {type_name} handle {handle}"),
         ));
     };
@@ -87,7 +87,7 @@ pub fn dispose(type_name: &str, handle: u32) -> Result<()> {
 
 #[cfg(all(feature = "js", target_arch = "wasm32"))]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn rex_web_dispose_object(type_name: &str, handle: u32) -> std::result::Result<(), wasm_bindgen::JsValue> {
+pub fn rexc_web_dispose_object(type_name: &str, handle: u32) -> std::result::Result<(), wasm_bindgen::JsValue> {
     dispose(type_name, handle).map_err(super::js_error::error_to_js)
 }
 

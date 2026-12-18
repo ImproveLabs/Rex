@@ -51,13 +51,13 @@ impl<'a> Call<'a> {
 
 #[cold]
 pub(super) fn host_error() -> Error {
-    Error::new("ERR_REX_JS", "JavaScript value operation failed")
+    Error::new("ERR_REXC_JS", "JavaScript value operation failed")
 }
 
 /// Run a generated trampoline. Exceptions raised by the host stay there until Rust returns.
 ///
 /// # Safety
-/// The pointers must be a live rex_js.h table and its matching call for this invocation.
+/// The pointers must be a live rexc_js.h table and its matching call for this invocation.
 #[inline]
 pub unsafe fn invoke(api: *const Api, raw: Raw, f: impl for<'a> FnOnce(Call<'a>) -> Result<Value<'a>>) -> Handle {
     if (*api).size < std::mem::size_of::<Api>() as u32 || (*api).version != VERSION {
@@ -73,7 +73,7 @@ pub unsafe fn invoke(api: *const Api, raw: Raw, f: impl for<'a> FnOnce(Call<'a>)
             if let Err(second) = catch_unwind(AssertUnwindSafe(|| drop(payload))) {
                 std::mem::forget(second);
             }
-            Error::new("ERR_REX_PANIC", message)
+            Error::new("ERR_REXC_PANIC", message)
         }
     };
     (api.raise)(raw, Span::new(&error.code), Span::new(&error.message), std::ptr::null());

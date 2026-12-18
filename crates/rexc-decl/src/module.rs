@@ -1,8 +1,8 @@
-//! Modules declared in Rust: a `#[rex::module]` trait whose methods are the module's members (REX.md, section 5).
+//! Modules declared in Rust: a `#[rexc::module]` trait whose methods are the module's members (REXC.md, section 5).
 //!
 //! [`read_module`] reads the trait and the attribute's arguments into [`ModuleDecl`] and runs every check that needs
-//! the declaration alone, so `#[rex::module]` reports them as the trait is typed. Checks that need the whole crate
-//! (a named type nothing declares, a union JavaScript cannot tell apart) are rex-codegen's.
+//! the declaration alone, so `#[rexc::module]` reports them as the trait is typed. Checks that need the whole crate
+//! (a named type nothing declares, a union JavaScript cannot tell apart) are rexc-codegen's.
 
 use crate::codes;
 use crate::diagnostic::{Diagnostic, Result};
@@ -28,7 +28,7 @@ pub struct ModuleDecl {
     pub swift: Option<String>,
     /// The TypeScript web platform implementation (a class or module object) for wasm.
     pub web: Option<String>,
-    /// Who may use the module (`rs` / `js` on `#[rex::module(...)]`, else both).
+    /// Who may use the module (`rs` / `js` on `#[rexc::module(...)]`, else both).
     pub audience: Audience,
     pub doc: Option<String>,
     pub members: Vec<Member>,
@@ -62,22 +62,22 @@ impl ModuleDecl {
 pub enum MemberKind {
     /// `fn name(&self, ...) -> T;` or `async fn`.
     Function,
-    /// `#[rex(get)]` or `#[rex(get, set)]`: `fn name(&self) -> T;`.
+    /// `#[rexc(get)]` or `#[rexc(get, set)]`: `fn name(&self) -> T;`.
     Property { settable: bool },
-    /// `#[rex(event)]`: `fn name(payload: T);`, with listener hooks when `observed`.
+    /// `#[rexc(event)]`: `fn name(payload: T);`, with listener hooks when `observed`.
     Event { observed: bool },
-    /// `#[rex(installed)]`: `fn name(a: rex::Closure<...>, ...);`, stored by the Spec and installed by Rust.
+    /// `#[rexc(installed)]`: `fn name(a: rexc::Closure<...>, ...);`, stored by the Spec and installed by Rust.
     Installed,
 }
 
-/// Which platform a member exists on (`#[rex(android)]`, `#[rex(apple)]`); both when neither is written.
+/// Which platform a member exists on (`#[rexc(android)]`, `#[rexc(apple)]`); both when neither is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Only {
     Android,
     Apple,
 }
 
-/// Who may call or hear a module or member: JavaScript and Rust (default), Rust only (`#[rex(rs)]`), or JavaScript only (`#[rex(js)]`).
+/// Who may call or hear a module or member: JavaScript and Rust (default), Rust only (`#[rexc(rs)]`), or JavaScript only (`#[rexc(js)]`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Audience {
     #[default]
@@ -101,14 +101,14 @@ impl Audience {
 pub struct Member {
     /// The Rust name, `snake_case`.
     pub name: String,
-    /// The name in Kotlin, Swift and JavaScript: `#[rex(name = "...")]`, else the Rust name in `camelCase`.
+    /// The name in Kotlin, Swift and JavaScript: `#[rexc(name = "...")]`, else the Rust name in `camelCase`.
     pub js_name: String,
     pub kind: MemberKind,
     pub doc: Option<String>,
     pub is_async: bool,
     /// The parameters; an event's payload is its one parameter.
     pub parameters: Vec<Parameter>,
-    /// The declared result, `rex::Result<T>` unwrapped to `T`; `Unit` when the method declares none.
+    /// The declared result, `rexc::Result<T>` unwrapped to `T`; `Unit` when the method declares none.
     pub returns: TypeRef,
     /// The result as written (unwrapped), for the macro; `None` for `()`.
     pub returns_syntax: Option<Type>,
@@ -118,7 +118,7 @@ pub struct Member {
     pub audience: Option<Audience>,
     pub only: Option<Only>,
     pub main_actor: bool,
-    /// The classes a `SharedRef` result carries (`#[rex(kotlin = "...", swift = "...")]` on the member).
+    /// The classes a `SharedRef` result carries (`#[rexc(kotlin = "...", swift = "...")]` on the member).
     pub classes: Classes,
     pub span: Span,
 }
@@ -181,12 +181,12 @@ pub struct Parameter {
     pub ty: TypeRef,
     /// The type as written, for the macro.
     pub syntax: Type,
-    /// The classes a `SharedRef` parameter carries (`#[rex(kotlin = "...", swift = "...")]`).
+    /// The classes a `SharedRef` parameter carries (`#[rexc(kotlin = "...", swift = "...")]`).
     pub classes: Classes,
     pub span: Span,
 }
 
-/// The class each platform sees behind a `rex::SharedRef` (REX.md 5.6).
+/// The class each platform sees behind a `rexc::SharedRef` (REXC.md 5.6).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Classes {
     pub kotlin: Option<String>,
@@ -205,7 +205,7 @@ pub enum TypeRef {
     Optional(Box<TypeRef>),
     List(Box<TypeRef>),
     Map(Box<TypeRef>),
-    /// A record, enum or union some Rex derive declares.
+    /// A record, enum or union some Rexc derive declares.
     Named(String),
     Buffer,
     SharedRef,
@@ -274,7 +274,7 @@ fn read_module_in(item: &ItemTrait, args: &[Arg]) -> Result<ModuleDecl> {
             ("js", None) => module_js = true,
             ("rust_only", None) => {
                 return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "use `rs` instead of `rust_only`")
-                    .help("write `rs` on `#[rex::module(...)]` or `#[rex(rs)]` on a member"));
+                    .help("write `rs` on `#[rexc::module(...)]` or `#[rexc(rs)]` on a member"));
             }
             _ => {
                 return Err(unknown_argument(
@@ -344,8 +344,8 @@ fn unknown_argument(arg: &Arg, takes: &str) -> Diagnostic {
     Diagnostic::new(codes::ATTRIBUTE, arg.span, format!("unknown argument `{}`", arg.name)).help(takes)
 }
 
-/// The `#[rex(...)]` arguments among `attrs`; doc comments pass, and any other attribute is an error.
-fn rex_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
+/// The `#[rexc(...)]` arguments among `attrs`; doc comments pass, and any other attribute is an error.
+fn rexc_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
     if let Some(attr) = crate::conditional_attribute(attrs) {
         return Err(crate::conditional(attr));
     }
@@ -354,11 +354,11 @@ fn rex_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
         if attr.path().is_ident("doc") || attr.path().is_ident("cfg_attr") {
             continue;
         }
-        if !attr.path().is_ident("rex") {
+        if !attr.path().is_ident("rexc") {
             return Err(Diagnostic::new(
                 codes::ATTRIBUTE,
                 attr.span(),
-                "a declaration takes doc comments and `#[rex(...)]` only: it is not compiled as Rust",
+                "a declaration takes doc comments and `#[rexc(...)]` only: it is not compiled as Rust",
             )
             .help("remove the attribute; document the declaration with `///`"));
         }
@@ -368,9 +368,9 @@ fn rex_args(attrs: &[syn::Attribute]) -> Result<Vec<Arg>> {
                 return Err(Diagnostic::new(
                     codes::ATTRIBUTE,
                     attr.span(),
-                    "`#[rex]` takes its arguments in parentheses",
+                    "`#[rexc]` takes its arguments in parentheses",
                 )
-                .help("write `#[rex(...)]`, such as `#[rex(name = \"...\")]`"))
+                .help("write `#[rexc(...)]`, such as `#[rexc(name = \"...\")]`"))
             }
         })?);
     }
@@ -399,7 +399,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
     let (mut get, mut set, mut event, mut observed, mut installed) = (false, false, false, false, false);
     let mut member_rs = false;
     let mut member_js = false;
-    for arg in rex_args(&method.attrs)? {
+    for arg in rexc_args(&method.attrs)? {
         match (arg.name.as_str(), &arg.value) {
             ("throws", Some(value)) if member.throws.is_none() => {
                 member.throws = Some(syn::parse_str(value)?);
@@ -413,7 +413,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             ("js", None) => member_js = true,
             ("rust_only", None) => {
                 return Err(Diagnostic::new(codes::ATTRIBUTE, arg.span, "use `rs` instead of `rust_only`")
-                    .help("write `#[rex(rs)]` for Rust-only members, or `#[rex(js)]` for JavaScript-only"));
+                    .help("write `#[rexc(rs)]` for Rust-only members, or `#[rexc(js)]` for JavaScript-only"));
             }
             ("android", None) => member.only = Some(Only::Android),
             ("apple", None) => member.only = Some(Only::Apple),
@@ -444,7 +444,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             signature.ident.span(),
             "a JavaScript-only module cannot declare installed closures",
         )
-        .help("remove `#[rex(installed)]` or declare the member in a module without `js`"));
+        .help("remove `#[rexc(installed)]` or declare the member in a module without `js`"));
     }
     if member_rs && member_js {
         return Err(Diagnostic::new(
@@ -452,7 +452,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             signature.ident.span(),
             "a member cannot be both `rs` and `js`",
         )
-        .help("pick `#[rex(rs)]` or `#[rex(js)]`, or leave both off for JavaScript and Rust"));
+        .help("pick `#[rexc(rs)]` or `#[rexc(js)]`, or leave both off for JavaScript and Rust"));
     }
     member.audience = match (member_rs, member_js) {
         (true, false) => Some(Audience::Rs),
@@ -466,7 +466,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             signature.ident.span(),
             "a JavaScript-only module cannot declare Rust-only members",
         )
-        .help("remove `#[rex(rs)]` or declare the member in a module without `js`"));
+        .help("remove `#[rexc(rs)]` or declare the member in a module without `js`"));
     }
     if module.audience == Audience::Rs && effective == Audience::Js {
         return Err(Diagnostic::new(
@@ -474,7 +474,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             signature.ident.span(),
             "a Rust-only module cannot declare JavaScript-only members",
         )
-        .help("remove `#[rex(js)]` or declare the member in a module without `rs`"));
+        .help("remove `#[rexc(js)]` or declare the member in a module without `rs`"));
     }
     let shape = |message: String| Diagnostic::new(codes::MEMBER_SHAPE, signature.ident.span(), message);
     if let Some(body) = &method.default {
@@ -517,7 +517,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 signature.inputs.first().unwrap().span(),
                 "an installed closure has no receiver: the Spec stores the closures",
             )
-            .help(format!("fn {name}(f: rex::Closure<(A,), R>);")));
+            .help(format!("fn {name}(f: rexc::Closure<(A,), R>);")));
         }
         if !matches!(signature.output, ReturnType::Default) {
             return Err(Diagnostic::new(
@@ -525,7 +525,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 signature.output.span(),
                 "an installed closure returns nothing",
             )
-            .help(format!("remove the result: `fn {name}(f: rex::Closure<(A,), R>);`")));
+            .help(format!("remove the result: `fn {name}(f: rexc::Closure<(A,), R>);`")));
         }
         member.kind = MemberKind::Installed;
         member.audience = Some(Audience::Rs);
@@ -554,7 +554,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
     } else {
         if observed {
             return Err(Diagnostic::new(codes::ATTRIBUTE, member.span, "`observed` is an event's")
-                .help("write `#[rex(event, observed)]`, or remove `observed`"));
+                .help("write `#[rexc(event, observed)]`, or remove `observed`"));
         }
         match inputs.next() {
             Some(FnArg::Receiver(receiver)) if matches!(receiver.kind, syn::ReceiverKind::Reference(_, _, None)) => {}
@@ -568,16 +568,16 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             }
             None => {
                 return Err(shape("a member takes `&self` first: it belongs to the module's one instance".into())
-                    .help(format!("write `fn {name}(&self, ...)`, or `#[rex(event)]` for an event")))
+                    .help(format!("write `fn {name}(&self, ...)`, or `#[rexc(event)]` for an event")))
             }
         }
         if set && !get {
             return Err(Diagnostic::new(
                 codes::PROPERTY_SHAPE,
                 member.span,
-                "a settable property is `#[rex(get, set)]`",
+                "a settable property is `#[rexc(get, set)]`",
             )
-            .help("write `#[rex(get, set)]`"));
+            .help("write `#[rexc(get, set)]`"));
         }
         if get {
             member.kind = MemberKind::Property { settable: set };
@@ -594,7 +594,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
             .help("write `name: T`"));
         };
         let mut classes = Classes::default();
-        for arg in rex_args(&typed.attrs)? {
+        for arg in rexc_args(&typed.attrs)? {
             match (arg.name.as_str(), &arg.value) {
                 ("kotlin", Some(value)) => classes.kotlin = Some(value.clone()),
                 ("swift", Some(value)) => classes.swift = Some(value.clone()),
@@ -646,7 +646,7 @@ fn read_member(method: &syn::TraitItemFn, module: &ModuleDecl) -> Result<Member>
                 member.span,
                 "an installed closure declaration takes at least one closure",
             )
-            .help(format!("write `fn {name}(f: rex::Closure<(A,), R>);`")))
+            .help(format!("write `fn {name}(f: rexc::Closure<(A,), R>);`")))
         }
         MemberKind::Installed => {
             let mut seen = Vec::new();
@@ -685,22 +685,22 @@ fn check_kotlin(member: &Member) -> Result<()> {
     for (ty, span, parameter) in types {
         if ty.any(&|t| matches!(t, TypeRef::Scalar("i8" | "i16" | "u64"))) {
             return Err(Diagnostic::new(codes::NO_KOTLIN_WIDTH, span, "an integer with no Kotlin slot Rust can fill")
-                .help("use `i32` or `i64`, or mark the member `#[rex(apple)]`"));
+                .help("use `i32` or `i64`, or mark the member `#[rexc(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Url | TypeRef::Date)) {
-            return Err(Diagnostic::new(codes::NO_KOTLIN_TYPE, span, "`rex::Url` and `rex::Date` have no Kotlin form")
-                .help("pass a string or milliseconds, or mark the member `#[rex(apple)]`"));
+            return Err(Diagnostic::new(codes::NO_KOTLIN_TYPE, span, "`rexc::Url` and `rexc::Date` have no Kotlin form")
+                .help("pass a string or milliseconds, or mark the member `#[rexc(apple)]`"));
         }
         if ty.any(&|t| matches!(t, TypeRef::Optional(inner) if **inner == TypeRef::Buffer)) {
             let help = if parameter {
-                "take `&rex::RexBuffer` and pass an empty buffer for absence, or declare a separate member without the buffer parameter"
+                "take `&rexc::RexcBuffer` and pass an empty buffer for absence, or declare a separate member without the buffer parameter"
             } else {
-                "return `rex::RexBuffer` and return an empty buffer for absence, or store a presence flag in the buffer if an empty payload has meaning"
+                "return `rexc::RexcBuffer` and return an empty buffer for absence, or store a presence flag in the buffer if an empty payload has meaning"
             };
             return Err(Diagnostic::new(
                 codes::NO_KOTLIN_SLOT,
                 span,
-                "a nullable `rex::RexBuffer` has no Kotlin slot that carries buffer ownership",
+                "a nullable `rexc::RexcBuffer` has no Kotlin slot that carries buffer ownership",
             )
             .help(help));
         }
@@ -732,7 +732,7 @@ fn check_shared_refs(member: &Member) -> Result<()> {
             return Err(Diagnostic::new(
                 codes::SHARED_REF_POSITION,
                 span,
-                "a `rex::SharedRef` is a member's parameter or result (or an optional one), never inside another type, and only a synchronous closure takes or returns one",
+                "a `rexc::SharedRef` is a member's parameter or result (or an optional one), never inside another type, and only a synchronous closure takes or returns one",
             )
             .help("pass the object itself, or declare a member for each object"));
         }
@@ -779,7 +779,7 @@ fn check_member_names(module: &ModuleDecl, member: &Member) -> Result<()> {
                 member.span,
                 format!("`{name}` is a name the generated API uses itself"),
             )
-            .help("rename the member; `#[rex(name = \"...\")]` keeps its name in Kotlin, Swift and JavaScript"));
+            .help("rename the member; `#[rexc(name = \"...\")]` keeps its name in Kotlin, Swift and JavaScript"));
         }
         if let Some(first) = earlier.clone().find(|m| rust_names(m).contains(&name)) {
             return Err(Diagnostic::new(
@@ -797,7 +797,7 @@ fn check_member_names(module: &ModuleDecl, member: &Member) -> Result<()> {
                 member.span,
                 format!("`{}` is `{name}` in Kotlin, Swift and JavaScript too", first.name),
             )
-            .help("give one of them another name with `#[rex(name = \"...\")]`"));
+            .help("give one of them another name with `#[rexc(name = \"...\")]`"));
         }
     }
     if let Some(language) = keyword_in(module, &member.js_name) {
@@ -806,7 +806,7 @@ fn check_member_names(module: &ModuleDecl, member: &Member) -> Result<()> {
             member.span,
             format!("`{}` is a {language} keyword", member.js_name),
         )
-        .help(format!("#[rex(name = \"{}Value\")]", member.js_name)));
+        .help(format!("#[rexc(name = \"{}Value\")]", member.js_name)));
     }
     for parameter in &member.parameters {
         if let Some(language) = keyword_in(module, &parameter.js_name) {
@@ -834,11 +834,11 @@ fn keyword_in(module: &ModuleDecl, name: &str) -> Option<&'static str> {
     None
 }
 
-/// `rex::Result<T>` as `T`; any other type as itself.
+/// `rexc::Result<T>` as `T`; any other type as itself.
 fn unwrap_result(ty: &Type) -> &Type {
     if let Type::Path(path) = ty {
         let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
-        if segments == ["rex", "Result"] || segments == ["Result"] {
+        if segments == ["rexc", "Result"] || segments == ["Result"] {
             if let PathArguments::AngleBracketed(arguments) = &path.path.segments.last().unwrap().arguments {
                 if let Some(GenericArgument::Type(inner)) = arguments.args.first() {
                     return inner;
@@ -855,19 +855,19 @@ pub(crate) enum Position {
     Parameter,
     /// A Rust module's parameter may use an owned or borrowed value.
     RustParameter,
-    /// Behind `&` as a member's parameter: `&Record`, `&rex::Closure<..>`.
+    /// Behind `&` as a member's parameter: `&Record`, `&rexc::Closure<..>`.
     Borrowed,
     /// Inside `Option` as a member's parameter: `Option<&str>`, `Option<&Record>`.
     OptionalParameter,
     Result,
     /// Inside another type, a closure's parameter or result, an event's payload, a field.
     Nested,
-    /// A parameter of `#[rex(installed)]`: an owned `rex::Closure` or `rex::AsyncClosure`.
+    /// A parameter of `#[rexc(installed)]`: an owned `rexc::Closure` or `rexc::AsyncClosure`.
     Installed,
 }
 
 /// A member type: owned (`String`, `Vec<T>`, `Record`) where it is a result or inside another type, borrowed where it
-/// is a parameter (`&str`, `&[T]`, `&Record`, `Option<&T>`, `&rex::Closure<(A,), R>`).
+/// is a parameter (`&str`, `&[T]`, `&Record`, `Option<&T>`, `&rexc::Closure<(A,), R>`).
 pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
     let at = |code: &'static str, message: String| Diagnostic::new(code, ty.span(), message);
     let written = quote_type(ty);
@@ -878,7 +878,7 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                     codes::BORROWING,
                     format!("`{written}`: an installed closure is taken by value so installing hands ownership over"),
                 )
-                .help("remove `&`: write `rex::Closure<(A,), R>` or `rex::AsyncClosure<(A,), R>`"));
+                .help("remove `&`: write `rexc::Closure<(A,), R>` or `rexc::AsyncClosure<(A,), R>`"));
             }
             if !matches!(position, Position::Parameter | Position::OptionalParameter | Position::RustParameter) {
                 return Err(at(codes::BORROWING, format!("`{written}`: only a member's parameter is borrowed"))
@@ -903,9 +903,9 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             if position == Position::Installed {
                 return Err(at(
                     codes::INSTALLED_SHAPE,
-                    format!("`{written}`: every parameter of `#[rex(installed)]` must be a closure"),
+                    format!("`{written}`: every parameter of `#[rexc(installed)]` must be a closure"),
                 )
-                .help("write `rex::Closure<(A,), R>` or `rex::AsyncClosure<(A,), R>`"));
+                .help("write `rexc::Closure<(A,), R>` or `rexc::AsyncClosure<(A,), R>`"));
             }
             return Ok(TypeRef::Unit);
         }
@@ -913,14 +913,14 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
         _ => {
             return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form"))
                 .help(
-                "use a scalar, a string, bytes, a list, a map, an `Option`, a `rex::` type or a type with a Rex derive",
+                "use a scalar, a string, bytes, a list, a map, an `Option`, a `rexc::` type or a type with a Rexc derive",
             ))
         }
     }
     let Type::Path(path) = ty else { unreachable!() };
     if path.qself.is_some() {
         return Err(at(codes::NO_FORM, format!("the type `{written}` has no Kotlin, Swift or JavaScript form")).help(
-            "use a scalar, a string, bytes, a list, a map, an `Option`, a `rex::` type or a type with a Rex derive",
+            "use a scalar, a string, bytes, a list, a map, an `Option`, a `rexc::` type or a type with a Rexc derive",
         ));
     }
     let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
@@ -946,14 +946,14 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
         })
     };
     let name = last.ident.to_string();
-    let rex = segments.len() == 2 && segments[0] == "rex";
+    let rexc = segments.len() == 2 && segments[0] == "rexc";
     let bare = segments.len() == 1;
-    if position == Position::Installed && !(rex && matches!(name.as_str(), "Closure" | "AsyncClosure")) {
+    if position == Position::Installed && !(rexc && matches!(name.as_str(), "Closure" | "AsyncClosure")) {
         return Err(at(
             codes::INSTALLED_SHAPE,
-            format!("`{written}`: every parameter of `#[rex(installed)]` must be a closure"),
+            format!("`{written}`: every parameter of `#[rexc(installed)]` must be a closure"),
         )
-        .help("write `rex::Closure<(A,), R>` or `rex::AsyncClosure<(A,), R>`"));
+        .help("write `rexc::Closure<(A,), R>` or `rexc::AsyncClosure<(A,), R>`"));
     }
     // A type a parameter must borrow, written owned.
     let owned_parameter = |borrowed: &str| -> Result<()> {
@@ -975,17 +975,17 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             owned_parameter("&str")?;
             TypeRef::String
         }
-        "Url" if rex => TypeRef::Url,
-        "Date" if rex => TypeRef::Date,
-        "RexBuffer" if rex => {
-            owned_parameter("&rex::RexBuffer")?;
+        "Url" if rexc => TypeRef::Url,
+        "Date" if rexc => TypeRef::Date,
+        "RexcBuffer" if rexc => {
+            owned_parameter("&rexc::RexcBuffer")?;
             TypeRef::Buffer
         }
-        "SharedRef" if rex => {
-            owned_parameter("&rex::SharedRef")?;
+        "SharedRef" if rexc => {
+            owned_parameter("&rexc::SharedRef")?;
             TypeRef::SharedRef
         }
-        "ActivityId" if rex => TypeRef::Activity,
+        "ActivityId" if rexc => TypeRef::Activity,
         "Option" if bare => {
             let inner = argument(0)?;
             let inner_position = match position {
@@ -1017,13 +1017,13 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
             }
             TypeRef::Map(Box::new(type_ref(argument(1)?, Position::Nested)?))
         }
-        "Closure" | "AsyncClosure" if rex => {
+        "Closure" | "AsyncClosure" if rexc => {
             if !matches!(position, Position::Borrowed | Position::Installed) {
                 return Err(at(
                     codes::CLOSURE_POSITION,
                     format!("`{written}`: a closure is a member's parameter only, borrowed"),
                 )
-                .help(format!("take it as a parameter: `f: &rex::{name}<(A,), R>`")));
+                .help(format!("take it as a parameter: `f: &rexc::{name}<(A,), R>`")));
             }
             let parameters = match argument(0)? {
                 Type::Tuple(tuple) => {
@@ -1035,7 +1035,7 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                         other.span(),
                         "a closure's parameters are a tuple",
                     )
-                    .help("write `rex::Closure<(i32,), bool>`, or `rex::Closure<(), ()>` for none"))
+                    .help("write `rexc::Closure<(i32,), bool>`, or `rexc::Closure<(), ()>` for none"))
                 }
             };
             if parameters.len() > MAX_ARGUMENTS {
@@ -1058,7 +1058,7 @@ pub(crate) fn type_ref(ty: &Type, position: Position) -> Result<TypeRef> {
                 codes::UNKNOWN_TYPE,
                 format!("`{written}`: a generic type other than `Option`, `Vec` and `HashMap` has no form"),
             )
-            .help("declare a record, enum or union with a Rex derive, and name it"))
+            .help("declare a record, enum or union with a Rexc derive, and name it"))
         }
     })
 }

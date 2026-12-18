@@ -1,0 +1,24 @@
+{
+  "name": "@-/dev.improve.rexc.configs.patching.codemods.expo-modules-v2-android",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#api-edits": "./api-edits.ts",
+    "#build-edits": "./build-edits.ts",
+    "#codemod": "./codemod.ts",
+    "#compiler-plugin-edits": "./compiler-plugin-edits.ts",
+    "#gradle-plugin-edits": "./gradle-plugin-edits.ts",
+    "#react-edits": "./react-edits.ts"
+  },
+  "exports": {
+    ".": "./+.ts"
+  },
+  "dependencies": {
+    "@-/dev.improve.rexc.configs.patching.anchored-edits": "workspace:*"
+  },
+  "devDependencies": {
+    "@-/dev.improve.rexc.configs.patching.generator": "workspace:*",
+    "@types/bun": "catalog:"
+  }
+}

@@ -1,9 +1,9 @@
-//! Rex from Rust: typed calls into the Kotlin and Swift modules of Expo Modules 2.0, with no JavaScript in the process.
+//! Rexc from Rust: typed calls into the Kotlin and Swift modules of Expo Modules 2.0, with no JavaScript in the process.
 //!
-//! With the `js` feature, `#[rex::module]` on an inherent impl also exposes associated functions to
-//! JavaScript through a static descriptor. Register the descriptors with `rex::js::register`.
+//! With the `js` feature, `#[rexc::module]` on an inherent impl also exposes associated functions to
+//! JavaScript through a static descriptor. Register the descriptors with `rexc::js::register`.
 //!
-//! A Rust caller depends on this crate on every platform and declares each module as a trait (`#[rex::module]`), which
+//! A Rust caller depends on this crate on every platform and declares each module as a trait (`#[rexc::module]`), which
 //! expands to one struct per module and one method per member. The same call site compiles for Android and for Apple
 //! platforms; only the target differs:
 //!
@@ -13,15 +13,15 @@
 //!
 //! Two backends, chosen by the target, never by a feature you could forget:
 //!
-//! - [`apple`] on Apple targets: each Swift module exports a C vtable (`rex_apple_<Class>_vtable`) that this crate
+//! - [`apple`] on Apple targets: each Swift module exports a C vtable (`rexc_apple_<Class>_vtable`) that this crate
 //!   binds once, finding each member by name and checking its fingerprint against the declaration ([`wire`]).
-//! - [`android`] everywhere else: the Kotlin modules that Rex's host created, called through librex-core's C table
-//!   (`rex_api`), which Kotlin hands to Rust as two numbers. The `jvm` feature selects it on an Apple host too, for
+//! - [`android`] everywhere else: the Kotlin modules that Rexc's host created, called through librexc-core's C table
+//!   (`rexc_api`), which Kotlin hands to Rust as two numbers. The `jvm` feature selects it on an Apple host too, for
 //!   tests that run the Kotlin modules on a desktop JVM.
 //!
 //! What is the same on both: the values and their byte layout (Expo's binary format, [`codec`]), [`Error`], the
 //! closures Rust passes ([`Closure`], [`AsyncClosure`]), async calls ([`AsyncCall`]), event [`Subscription`]s and
-//! shared memory ([`RexBuffer`], with views from [`rex_buffer`]). What differs stays visible: activity scoping exists
+//! shared memory ([`RexcBuffer`], with views from [`rexc_buffer`]). What differs stays visible: activity scoping exists
 //! only on Android ([`ActivityId`] names an activity on every backend); a member isolated to Swift's `@MainActor` says so in its docs; and a
 //! buffer view is read directly on Apple, while on Android a view of more than a few fields should be read through a
 //! snapshot (see DESIGN.md, "Buffers").
@@ -51,13 +51,13 @@ pub use error::{Error, ErrorKind, Result};
 pub use error_codes::ErrorCodes;
 pub use executor::{block_on, poll_once};
 pub use host::has_host;
-/// Layouts and views over shared memory (`rex_buffer::layout!`).
-pub use rex_buffer;
+/// Layouts and views over shared memory (`rexc_buffer::layout!`).
+pub use rexc_buffer;
 /// Declare a platform module on a trait or a Rust module on an inherent impl.
-pub use rex_macros::{listener, module, object, record, Enum, ErrorCodes, Record, Union};
-/// Declare a service on a trait (`#[rex::service]`), provide one on an impl (`#[rex::provide]`), or mark a function the
-/// link crate calls once at start (`#[rex::start]`): SERVICES.md, REX.md section 17.
-pub use rex_macros::{provide, service, start};
+pub use rexc_macros::{listener, module, object, record, Enum, ErrorCodes, Record, Union};
+/// Declare a service on a trait (`#[rexc::service]`), provide one on an impl (`#[rexc::provide]`), or mark a function the
+/// link crate calls once at start (`#[rexc::start]`): SERVICES.md, REXC.md section 17.
+pub use rexc_macros::{provide, service, start};
 pub use services::{service, try_service, Service};
 
 /// Export a public Rust constant in generated bindings.
@@ -65,16 +65,16 @@ pub use services::{service, try_service, Service};
 /// TypeScript integers must fit the safe-number range, including inside containers.
 ///
 /// ```compile_fail,E0080
-/// #[rex::constant(typescript)]
+/// #[rexc::constant(typescript)]
 /// pub const PACKS: &[(&str, Option<i64>)] = &[("wide", Some(i64::MAX))];
 /// ```
-pub use rex_macros::constant;
+pub use rexc_macros::constant;
 pub use wire::Wire;
 
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
 pub mod apple;
 #[cfg(all(target_vendor = "apple", not(feature = "jvm")))]
-pub use apple::{AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription};
+pub use apple::{AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexcBuffer, SharedRef, Subscription};
 
 /// Mocks of modules, for tests with no Swift or Kotlin built: of every module with the `mock` feature, and of a module
 /// wherever its platform can't run (a Kotlin module on the Apple backend, a Swift one on Android).
@@ -87,14 +87,14 @@ mod mock_blocks;
 pub mod android;
 #[cfg(all(not(target_arch = "wasm32"), not(all(target_vendor = "apple", not(feature = "jvm")))))]
 pub use android::{
-    AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
+    AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexcBuffer, SharedRef, Subscription,
 };
 
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 #[cfg(target_arch = "wasm32")]
 pub use web::{
-    AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexBuffer, SharedRef, Subscription,
+    AsyncCall, AsyncClosure, Closure, HeldAsyncClosure, HeldClosure, RexcBuffer, SharedRef, Subscription,
 };
 
 #[cfg(feature = "js")]

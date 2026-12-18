@@ -1,4 +1,4 @@
-//! Which value rides which slot on Android (REX.md 10.2, Appendix A), decided by the declared types alone: the
+//! Which value rides which slot on Android (REXC.md 10.2, Appendix A), decided by the declared types alone: the
 //! `shape` a Kotlin Spec pins on each member, which the macro binds with and the plugin checks.
 
 use crate::module::{Member, MemberKind, TypeRef};

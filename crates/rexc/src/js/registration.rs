@@ -7,9 +7,9 @@ type Register = unsafe extern "C" fn(*const &'static Module, usize) -> usize;
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android"), not(feature = "node")))]
 fn bridge() -> Result<Register> {
     extern "C" {
-        fn rex_js_register(modules: *const &'static Module, count: usize) -> usize;
+        fn rexc_js_register(modules: *const &'static Module, count: usize) -> usize;
     }
-    Ok(rex_js_register)
+    Ok(rexc_js_register)
 }
 
 /// A Node add-on has no C++ host: Rust keeps the registry, and the add-on's exports read it.
@@ -28,9 +28,9 @@ fn bridge() -> Result<Register> {
     }
     unsafe {
         let handle = dlopen(c"libexpo-modules-v2.so".as_ptr(), 2 | 4);
-        let symbol = dlsym(handle, c"rex_js_register".as_ptr());
+        let symbol = dlsym(handle, c"rexc_js_register".as_ptr());
         if symbol.is_null() {
-            return Err(Error::new("ERR_REX_NO_HOST", "load expo-modules-v2 before registering Rust modules"));
+            return Err(Error::new("ERR_REXC_NO_HOST", "load expo-modules-v2 before registering Rust modules"));
         }
         Ok(std::mem::transmute::<*mut c_void, Register>(symbol))
     }
@@ -58,8 +58,8 @@ fn finish_register(modules: &[&'static Module], index: usize) -> Result<()> {
     if index == modules.len() {
         Ok(())
     } else if let Some(module) = modules.get(index) {
-        Err(Error::new("ERR_REX_DUPLICATE", format!("duplicate Rust module '{}'", module.name())))
+        Err(Error::new("ERR_REXC_DUPLICATE", format!("duplicate Rust module '{}'", module.name())))
     } else {
-        Err(Error::new("ERR_REX_ABI", "incompatible Rex JS descriptor or registration after lookup"))
+        Err(Error::new("ERR_REXC_ABI", "incompatible Rexc JS descriptor or registration after lookup"))
     }
 }

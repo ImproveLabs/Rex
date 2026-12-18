@@ -5,9 +5,9 @@
 use crate::codec::{Decode, Encode, Reader, Writer};
 use crate::{Result, Subscription};
 
-/// The id Rex gives an Android activity until it is destroyed (Kotlin `dev.improve.rex.ActivityId`), as a typed
+/// The id Rexc gives an Android activity until it is destroyed (Kotlin `dev.improve.rexc.ActivityId`), as a typed
 /// handle: a module's per-activity calls take it, and fail with [`crate::ErrorKind::ActivityGone`] once the activity
-/// is gone. It is also `rex::android::ActivityId`.
+/// is gone. It is also `rexc::android::ActivityId`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ActivityId(pub i32);
 
@@ -23,7 +23,7 @@ impl Decode for ActivityId {
     }
 }
 
-/// An activity created or destroyed ([`on_activity`]). It is also `rex::android::ActivityChange`.
+/// An activity created or destroyed ([`on_activity`]). It is also `rexc::android::ActivityChange`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ActivityChange {
     Created(ActivityId),
@@ -36,9 +36,9 @@ pub enum ActivityChange {
 /// before its `Destroyed`.
 ///
 /// - On Android, the activities Android runs, reported on the thread it runs lifecycle callbacks on (the main thread).
-///   A panic in `listener` is caught and dropped. Fails when librex-core is not loaded.
+///   A panic in `listener` is caught and dropped. Fails when librexc-core is not loaded.
 /// - Under mocks (the `mock` feature) and on the Apple backend, which has no activities: those a test reports with
-///   `rex::mock::activity`, on the thread that reports them.
+///   `rexc::mock::activity`, on the thread that reports them.
 pub fn on_activity(listener: impl Fn(ActivityChange) + Send + Sync + 'static) -> Result<Subscription> {
     #[cfg(any(
         feature = "mock",

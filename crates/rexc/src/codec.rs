@@ -1,5 +1,5 @@
-//! Expo Modules 2.0's binary format, the one its Kotlin `Trampoline` reads and writes, and Rex's Swift codec
-//! (`RexCore/RexCodec.swift`) too: little-endian scalars, `bool` as one byte, strings with an `i32` prefix (>= 0:
+//! Expo Modules 2.0's binary format, the one its Kotlin `Trampoline` reads and writes, and Rexc's Swift codec
+//! (`RexcCore/RexcCodec.swift`) too: little-endian scalars, `bool` as one byte, strings with an `i32` prefix (>= 0:
 //! that many ASCII bytes; < 0: that many UTF-16LE units), a presence byte before a nullable value (any nonzero byte
 //! is present), an `i32` count before a list, a map or a byte string, record fields in declaration order, an `i32`
 //! variant index before a union payload.
@@ -146,7 +146,7 @@ impl Writer {
     /// A length or count prefix: an `i32`, as Expo writes it.
     #[inline]
     pub fn put_count(&mut self, count: usize) {
-        assert!(count <= i32::MAX as usize, "Rex: a length of {count} doesn't fit Expo's i32 prefix");
+        assert!(count <= i32::MAX as usize, "Rexc: a length of {count} doesn't fit Expo's i32 prefix");
         self.put_i32(count as i32);
     }
 
@@ -158,7 +158,7 @@ impl Writer {
             let units: Vec<u16> = value.encode_utf16().collect();
             assert!(
                 units.len() <= i32::MAX as usize,
-                "Rex: a string of {} UTF-16 units doesn't fit Expo's i32 prefix",
+                "Rexc: a string of {} UTF-16 units doesn't fit Expo's i32 prefix",
                 units.len()
             );
             self.put_i32(-(units.len() as i32));
@@ -340,8 +340,8 @@ fixed!(i8, i16, u64);
 fixed!(u16, u32);
 
 /// Unsigned integers on Android, where Kotlin has none that cross: a `u16` crosses as Kotlin's `Int` and a `u32` as
-/// its `Long` (as do `u8`, below), each holding every value of the type; rex-codegen gives a Rust-declared type's
-/// Kotlin those. A value outside the range, from Kotlin or JavaScript, fails to decode with `ERR_REX_DECODE`.
+/// its `Long` (as do `u8`, below), each holding every value of the type; rexc-codegen gives a Rust-declared type's
+/// Kotlin those. A value outside the range, from Kotlin or JavaScript, fails to decode with `ERR_REXC_DECODE`.
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 macro_rules! widened {
     ($($t:ty => $wide:ty),*) => {$(
@@ -363,7 +363,7 @@ macro_rules! widened {
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 widened!(u16 => i32, u32 => i64);
 
-/// `wide` as the unsigned `T`, or `ERR_REX_DECODE` naming the value and the type.
+/// `wide` as the unsigned `T`, or `ERR_REXC_DECODE` naming the value and the type.
 #[cfg(not(all(target_vendor = "apple", not(feature = "jvm"))))]
 fn unsigned<T: TryFrom<W>, W: std::fmt::Display + Copy>(wide: W) -> Result<T> {
     T::try_from(wide)
@@ -570,7 +570,7 @@ mod tests {
         let refused = decode_all::<u8>(&wire(256i32)).unwrap_err();
         assert_eq!(
             (refused.code.as_str(), refused.message.as_str()),
-            ("ERR_REX_DECODE", "256 is out of range for a Rust u8")
+            ("ERR_REXC_DECODE", "256 is out of range for a Rust u8")
         );
         assert_eq!(decode_all::<u16>(&wire(-1i32)).unwrap_err().message, "-1 is out of range for a Rust u16");
         assert_eq!(
@@ -635,7 +635,7 @@ mod tests {
 
     #[test]
     fn strings_use_ascii_or_utf16() {
-        assert_eq!(round_trip("Rex".to_owned()), vec![3, 0, 0, 0, b'R', b'e', b'x']);
+        assert_eq!(round_trip("Rexc".to_owned()), vec![4, 0, 0, 0, b'R', b'e', b'x', b'c']);
         assert_eq!(round_trip("é".to_owned()), vec![0xff, 0xff, 0xff, 0xff, 0xe9, 0x00]);
         assert_eq!(round_trip(Url("https://x".into()))[0], 9);
     }
@@ -654,7 +654,7 @@ mod tests {
         assert_eq!(decode_all::<Option<bool>>(&[2, 1]).unwrap(), Some(true));
     }
 
-    /// The bytes Swift's codec writes for the same values (`rex-apple/Tests/RexCoreTests/CodecTests.swift`).
+    /// The bytes Swift's codec writes for the same values (`rexc-apple/Tests/RexcCoreTests/CodecTests.swift`).
     #[test]
     fn the_golden_bytes_of_both_platforms() {
         let golden = "0700000005000000706c61696e01000000000000f83f00000000000000c0f9ffffff6800e9006c006c006f0020001327\
@@ -683,7 +683,7 @@ mod tests {
     #[test]
     fn a_short_value_or_a_huge_count_is_an_error_not_a_crash() {
         let error = Vec::<i64>::decode(&mut Reader::new(&[5, 0, 0, 0, 1])).unwrap_err();
-        assert_eq!(error.code, "ERR_REX_DECODE");
+        assert_eq!(error.code, "ERR_REXC_DECODE");
         assert!(Vec::<u8>::decode(&mut Reader::new(&[0xff, 0xff, 0xff, 0x7f, 1])).is_err());
         assert!(decode_all::<i32>(&[1, 0, 0, 0, 9]).is_err());
     }

@@ -1,0 +1,13 @@
+[package]
+name = "rexc-fixture-owned-ws"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "rexc_fixture_owned_ws"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+rexc-autolink = { path = "../../.rexc/link" }
+rexc-fixture-shared = { workspace = true }

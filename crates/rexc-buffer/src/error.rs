@@ -21,8 +21,8 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-pub const ERR_CLOSED: &str = "ERR_REX_BUFFER_CLOSED";
-pub const ERR_LAYOUT_DRIFT: &str = "ERR_REX_LAYOUT_DRIFT";
-pub const ERR_TOO_SMALL: &str = "ERR_REX_BUFFER_TOO_SMALL";
-pub const ERR_MISALIGNED: &str = "ERR_REX_BUFFER_MISALIGNED";
-pub const ERR_RANGE: &str = "ERR_REX_BUFFER_RANGE";
+pub const ERR_CLOSED: &str = "ERR_REXC_BUFFER_CLOSED";
+pub const ERR_LAYOUT_DRIFT: &str = "ERR_REXC_LAYOUT_DRIFT";
+pub const ERR_TOO_SMALL: &str = "ERR_REXC_BUFFER_TOO_SMALL";
+pub const ERR_MISALIGNED: &str = "ERR_REXC_BUFFER_MISALIGNED";
+pub const ERR_RANGE: &str = "ERR_REXC_BUFFER_RANGE";

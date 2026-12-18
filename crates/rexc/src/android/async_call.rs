@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use super::sys::rex_api;
+use super::sys::rexc_api;
 use crate::codec::{Decode, Reader};
 use crate::{Error, Result};
 
@@ -22,7 +22,7 @@ pub(super) struct Shared<T> {
 }
 
 /// Kotlin completed the call. The result is decoded here, inside `nativeComplete`, while what it lends (a platform
-/// object's or a `RexBuffer`'s handle) is still valid: each decoded value holds a reference of its own, so a result
+/// object's or a `RexcBuffer`'s handle) is still valid: each decoded value holds a reference of its own, so a result
 /// nobody awaits is dropped like any value and leaks nothing.
 pub(super) unsafe extern "C" fn complete<T: Decode>(
     ctx: *mut c_void,
@@ -59,7 +59,7 @@ pub(super) unsafe extern "C" fn release<T>(ctx: *mut c_void) {
 
 /// A started async call. Await it for the result; drop it to cancel the Kotlin coroutine.
 pub struct Pending<T> {
-    pub(super) api: &'static rex_api,
+    pub(super) api: &'static rexc_api,
     pub(super) id: i64,
     pub(super) shared: Arc<Shared<T>>,
     pub(super) done: bool,
@@ -125,7 +125,7 @@ impl<T: Decode> Future for AsyncCall<T> {
         }
         match self.state.as_mut() {
             None => Poll::Ready(Err(Error::new(
-                "ERR_REX_POLLED_AFTER_COMPLETION",
+                "ERR_REXC_POLLED_AFTER_COMPLETION",
                 "an AsyncCall was polled after it completed",
             ))),
             Some(Err(_)) => match self.state.take() {

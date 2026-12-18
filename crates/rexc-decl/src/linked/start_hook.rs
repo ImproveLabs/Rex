@@ -4,17 +4,17 @@ use syn::spanned::Spanned;
 use super::Platforms;
 use crate::{codes, conditional, conditional_attribute, Arg, Diagnostic, Result};
 
-/// `#[rex::start]` on a function: what the generated link crate's `start()` calls once per process, after it installs
+/// `#[rexc::start]` on a function: what the generated link crate's `start()` calls once per process, after it installs
 /// the services and registers the modules, and after the start hooks of the crates this one depends on (SERVICES.md 4).
 #[derive(Clone, Debug)]
 pub struct StartDecl {
     /// The function's name, which is also its path from the crate root: a start hook is public there.
     pub name: String,
-    /// `#[rex::start(host)]`: skipped when the process has no host (`rex::has_host()`).
+    /// `#[rexc::start(host)]`: skipped when the process has no host (`rexc::has_host()`).
     pub host: bool,
     pub platforms: Platforms,
     pub span: Span,
-    /// The file it is in, relative to the crate: set by whoever reads the crate's files (rex-codegen).
+    /// The file it is in, relative to the crate: set by whoever reads the crate's files (rexc-codegen).
     pub file: String,
 }
 
@@ -24,7 +24,7 @@ pub fn read_start(item: &syn::ItemFn, args: &[Arg]) -> Result<StartDecl> {
     let shape = |span: Span, message: &str| {
         Diagnostic::new(codes::START_SHAPE, span, message.to_string())
             .within(&name)
-            .help("write `#[rex::start] pub fn name()`, re-exported at the crate root: the link crate calls `<crate>::name()`")
+            .help("write `#[rexc::start] pub fn name()`, re-exported at the crate root: the link crate calls `<crate>::name()`")
     };
     let (platforms, rest) = Platforms::read(args).map_err(|error| error.within(&name))?;
     let mut host = false;

@@ -1,5 +1,5 @@
 // The `cfg(…)` keys of Cargo's `[target.'cfg(…)'.dependencies]` tables: parsed, combined along a dependency path,
-// judged for each Rex platform, and written back into the link crate. No npm package parses Cargo's cfg grammar (the
+// judged for each Rexc platform, and written back into the link crate. No npm package parses Cargo's cfg grammar (the
 // `cfg-expr` crate is Rust's), and the grammar is small: `name`, `name = "value"`, `all(…)`, `any(…)`, `not(…)`.
 import type { LinkedPlatform } from "./crate.ts";
 
@@ -9,7 +9,7 @@ export type Cfg =
   | { kind: "not"; of: Cfg };
 
 /**
- * The predicate of a `[target.<key>]` table, or undefined when the key is not a `cfg(…)` Rex can read, such as a
+ * The predicate of a `[target.<key>]` table, or undefined when the key is not a `cfg(…)` Rexc can read, such as a
  * target triple: such a table's dependencies are then linked on every target, as Cargo builds them on some.
  */
 export function targetCfg(key: string): Cfg | undefined {
@@ -87,8 +87,8 @@ function joined(kind: "all" | "any", a: Cfg, b: Cfg): Cfg {
 }
 
 /**
- * What every target of a Rex platform has, as the link crate's cfgs see it: Android devices and the Linux build
- * machine (Rex's Android backend is every target that is not Apple or wasm), Apple's operating systems, and
+ * What every target of a Rexc platform has, as the link crate's cfgs see it: Android devices and the Linux build
+ * machine (Rexc's Android backend is every target that is not Apple or wasm), Apple's operating systems, and
  * `wasm32-unknown-unknown`. A value listed with others is true on some targets and false on the rest.
  */
 const PLATFORM_CFGS: Record<LinkedPlatform, Record<string, readonly string[] | boolean>> = {
@@ -119,12 +119,12 @@ const PLATFORM_CFGS: Record<LinkedPlatform, Record<string, readonly string[] | b
 };
 
 /** Whether some target of `platform` may build what `cfg` guards (undefined: always). Only a cfg false on every
- * one of its targets rules a platform out; a predicate Rex does not know, such as `feature = "…"`, never does. */
+ * one of its targets rules a platform out; a predicate Rexc does not know, such as `feature = "…"`, never does. */
 export function cfgMayHold(cfg: Cfg | undefined, platform: LinkedPlatform): boolean {
   return cfg === undefined || evaluate(cfg, PLATFORM_CFGS[platform]) !== false;
 }
 
-/** true, false, or undefined when it holds on some targets and not others or Rex cannot tell. */
+/** true, false, or undefined when it holds on some targets and not others or Rexc cannot tell. */
 function evaluate(cfg: Cfg, known: Record<string, readonly string[] | boolean>): boolean | undefined {
   switch (cfg.kind) {
     case "option": {

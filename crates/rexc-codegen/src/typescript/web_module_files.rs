@@ -1,9 +1,9 @@
-//! `<Module>.gen.web.ts`: the web implementation of a module's TypeScript API (calls wasm through `rexWebInvoke`).
+//! `<Module>.gen.web.ts`: the web implementation of a module's TypeScript API (calls wasm through `rexcWebInvoke`).
 
 use super::module_files::{doc, parameter_name, ts_type, visible, I64_NOTE};
 use super::web_codec;
 use crate::spec::Crate;
-use rex_decl::{Member, MemberKind, ModuleDecl, TypeRef};
+use rexc_decl::{Member, MemberKind, ModuleDecl, TypeRef};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -14,7 +14,7 @@ pub fn files(
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
     let mut out = std::collections::BTreeMap::new();
     for module in modules {
-        if module.audience == rex_decl::Audience::Rs {
+        if module.audience == rexc_decl::Audience::Rs {
             continue;
         }
         if !visible(module).any(|m| m.on_web()) {
@@ -36,7 +36,7 @@ fn web_ts_type(ty: &TypeRef, used: &mut BTreeSet<String>) -> String {
 }
 
 fn closure_temp(index: usize) -> String {
-    format!("__rex_c{index}")
+    format!("__rexc_c{index}")
 }
 
 fn wrap_closure_release(setup: &[String], body: &str, temps: &[String]) -> String {
@@ -46,7 +46,7 @@ fn wrap_closure_release(setup: &[String], body: &str, temps: &[String]) -> Strin
     let setup = setup.join("\n    ");
     let finally = temps
         .iter()
-        .map(|temp| format!("rexWebReleaseClosure({temp});"))
+        .map(|temp| format!("rexcWebReleaseClosure({temp});"))
         .collect::<Vec<_>>()
         .join("\n    ");
     format!("{setup}\n    try {{\n      {body}\n    }} finally {{\n      {finally}\n    }}")
@@ -84,19 +84,19 @@ pub(crate) fn invoke_args(encode_parts: &[String], params: &[String]) -> String 
   }
 }
 
-pub(crate) fn rex_web_invoke_call(registry: &str, member: &str, invoke_args: &str) -> String {
+pub(crate) fn rexc_web_invoke_call(registry: &str, member: &str, invoke_args: &str) -> String {
     if invoke_args.is_empty() {
-        format!("rexWebInvoke({registry}, {member})")
+        format!("rexcWebInvoke({registry}, {member})")
     } else {
-        format!("rexWebInvoke({registry}, {member}, {invoke_args})")
+        format!("rexcWebInvoke({registry}, {member}, {invoke_args})")
     }
 }
 
-pub(crate) fn rex_web_invoke_async_call(registry: &str, member: &str, invoke_args: &str) -> String {
+pub(crate) fn rexc_web_invoke_async_call(registry: &str, member: &str, invoke_args: &str) -> String {
     if invoke_args.is_empty() {
-        format!("rexWebInvokeAsync({registry}, {member})")
+        format!("rexcWebInvokeAsync({registry}, {member})")
     } else {
-        format!("rexWebInvokeAsync({registry}, {member}, {invoke_args})")
+        format!("rexcWebInvokeAsync({registry}, {member}, {invoke_args})")
     }
 }
 
@@ -109,7 +109,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
 
     writeln!(
         body,
-        "import {{ rexWebInvoke, rexWebInvokeAsync, rexWebAddModuleListener, rexWebRetainClosure, rexWebReleaseClosure }} from \"@improvelabs/rexc/web\";"
+        "import {{ rexcWebInvoke, rexcWebInvokeAsync, rexcWebAddModuleListener, rexcWebRetainClosure, rexcWebReleaseClosure }} from \"@improvelabs/rexc/web\";"
     )
     .unwrap();
     writeln!(
@@ -175,7 +175,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 let decode = web_codec::decode_output(krate, &member.returns, &mut used)?;
                 if member.returns == TypeRef::Unit {
                     let invoke =
-                        rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
+                        rexc_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
                     let inner = format!("{invoke};");
                     let body_block = wrap_closure_release(&setup, &inner, &closure_temps);
                     writeln!(
@@ -186,7 +186,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                     )
                     .unwrap();
                 } else {
-                    let invoke = rex_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
+                    let invoke = rexc_web_invoke_call(&registry, &encode_string(&member.js_name), &invoke_args);
                     let inner = function_decode_body(&invoke, &decode, &buffer_params);
                     let body_block = wrap_closure_release(&setup, &inner, &closure_temps);
                     writeln!(
@@ -211,7 +211,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 writeln!(body, "  get {0}() {{", member.js_name).unwrap();
                 writeln!(
                     body,
-                    "    const __out = rexWebInvoke({0}, {1}, undefined); return {2};",
+                    "    const __out = rexcWebInvoke({0}, {1}, undefined); return {2};",
                     registry,
                     encode_string(&member.js_name),
                     web_codec::decode_output(krate, &member.returns, &mut used)?,
@@ -221,7 +221,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 if settable {
                     writeln!(
                         body,
-                        "  set {0}(value) {{ rexWebInvoke({1}, {2}, {3}); }},",
+                        "  set {0}(value) {{ rexcWebInvoke({1}, {2}, {3}); }},",
                         member.js_name,
                         registry,
                         encode_string(&member.js_name),
@@ -244,7 +244,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
         .unwrap();
         writeln!(
             body,
-            "    return rexWebAddModuleListener({registry}, event as string, (payload) => {{"
+            "    return rexcWebAddModuleListener({registry}, event as string, (payload) => {{"
         )
         .unwrap();
         writeln!(body, "      switch (event) {{").unwrap();
@@ -301,7 +301,7 @@ fn module_file(krate: &Crate<'_>, header: &str, module: &ModuleDecl) -> Result<S
                 let invoke_args = invoke_args(&encodes, &param_names);
                 let decode = web_codec::decode_output(krate, &member.returns, &mut used)?;
                 let invoke_call =
-                    rex_web_invoke_async_call(&registry, &encode_string(&member.js_name), &invoke_args);
+                    rexc_web_invoke_async_call(&registry, &encode_string(&member.js_name), &invoke_args);
                 let inner = format!("const __out = await {invoke_call}; return {decode};");
                 let body_block = wrap_closure_release(&setup, &inner, &closure_temps);
                 writeln!(

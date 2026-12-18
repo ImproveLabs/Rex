@@ -26,11 +26,11 @@ pub enum Ty {
     Record(String),
     Enum(String),
     Union(String),
-    /// A Rex buffer: memory both sides share.
+    /// A Rexc buffer: memory both sides share.
     Buffer,
     /// A platform object: Kotlin's `SharedRef<T>`, Swift's `SharedRef<PointerType>`, by the carried class's name.
     SharedRef(String),
-    /// Android's `dev.improve.rex.ActivityId`.
+    /// Android's `dev.improve.rexc.ActivityId`.
     Activity,
     /// A closure parameter.
     Function {

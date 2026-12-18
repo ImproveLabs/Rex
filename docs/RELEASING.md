@@ -1,6 +1,6 @@
 # Releasing
 
-Rex publishes `@improvelabs/rexc` and its five platform packages (`@improvelabs/rexc-<os>-<cpu>`) to npm when the
+Rexc publishes `@improvelabs/rexc` and its five platform packages (`@improvelabs/rexc-<os>-<cpu>`) to npm when the
 `production` branch is updated. The version is always the one in `hosts/node/package.json` on that commit.
 
 ## Ship a release
@@ -18,7 +18,7 @@ the same commit (if the tag does not exist yet). A push that does not change the
 succeeds.
 
 The workflow is generated: edit its TypeScript source,
-[`release.wac.ts`](../packages/dev/improve/rex/configs/github/workflows/release.wac.ts) and its job modules, and
+[`release.wac.ts`](../packages/dev/improve/rexc/configs/github/workflows/release.wac.ts) and its job modules, and
 `vp install` (or `vpx wac-fest generate`) writes `.github/workflows/release.yml`. Commit both. The steps it shares
 with other ImproveLabs repositories come from [wac-fest](https://github.com/ImproveLabs/wac-fest).
 

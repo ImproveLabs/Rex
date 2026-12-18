@@ -1,4 +1,4 @@
-//! Walk compiled Rust types once per descriptor to match rex-decl's extend_rust_fingerprint.
+//! Walk compiled Rust types once per descriptor to match rexc-decl's extend_rust_fingerprint.
 use std::any::TypeId;
 use std::collections::{BTreeSet, HashSet};
 

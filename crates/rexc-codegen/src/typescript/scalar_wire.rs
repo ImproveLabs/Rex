@@ -1,4 +1,4 @@
-//! Maps Rex scalar type names to legacy Expo codec method names (binary wire only; web uses plain JS values).
+//! Maps Rexc scalar type names to legacy Expo codec method names (binary wire only; web uses plain JS values).
 
 pub fn encode_expr(var: &str, scalar: &str) -> Option<String> {
     Some(format!("w.{}({var});", encode_method(scalar)?))

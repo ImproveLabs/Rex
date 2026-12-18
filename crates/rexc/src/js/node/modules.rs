@@ -1,4 +1,4 @@
-//! A module object, as the JSI host's Modules::get builds it: `__rexFingerprint`, `__rexExpect` and one function per
+//! A module object, as the JSI host's Modules::get builds it: `__rexcFingerprint`, `__rexcExpect` and one function per
 //! member.
 use super::call::{ok, string, undefined};
 use super::functions::{function, member_function};
@@ -16,10 +16,10 @@ impl Scope {
             return None;
         }
         let fingerprint = format!("{:016x}", (descriptor.fingerprint)());
-        let expect = member_function(env, "__rexExpect", 1, Some(expect), std::ptr::null_mut())?;
+        let expect = member_function(env, "__rexcExpect", 1, Some(expect), std::ptr::null_mut())?;
         let mut defined = unsafe {
-            define(env, module, string(env, "__rexFingerprint"), string(env, &fingerprint))
-                && define(env, module, string(env, "__rexExpect"), expect)
+            define(env, module, string(env, "__rexcFingerprint"), string(env, &fingerprint))
+                && define(env, module, string(env, "__rexcExpect"), expect)
         };
         for member in descriptor.members() {
             defined &= unsafe { define(env, module, string(env, member.name()), function(env, member)?) };

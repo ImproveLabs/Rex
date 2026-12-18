@@ -1,6 +1,6 @@
 //! Layouts: fixed-size, little-endian records at explicit offsets, declared once in Rust with
 //! [`layout!`](crate::layout), checked at compile time, and described at run time by a
-//! [`LayoutDesc`] from which Rex generates the Kotlin and Swift views ([`crate::codegen`]).
+//! [`LayoutDesc`] from which Rexc generates the Kotlin and Swift views ([`crate::codegen`]).
 
 use std::fmt::Write as _;
 use std::marker::PhantomData;
@@ -168,20 +168,20 @@ pub const fn validate(desc: &LayoutDesc) {
         let field = &fields[i];
         let size = field.kind.size();
         if field.offset % field.kind.align() != 0 {
-            panic!("rex_buffer::layout!: a field is not aligned to its own width");
+            panic!("rexc_buffer::layout!: a field is not aligned to its own width");
         }
         if field.offset + size > desc.size {
-            panic!("rex_buffer::layout!: a field ends past the layout's size");
+            panic!("rexc_buffer::layout!: a field ends past the layout's size");
         }
         if field.sync && !field.kind.is_sync_word() {
-            panic!("rex_buffer::layout!: only a u32, i32, u64 or i64 field can be sync");
+            panic!("rexc_buffer::layout!: only a u32, i32, u64 or i64 field can be sync");
         }
         let mut j = i + 1;
         while j < fields.len() {
             let other = &fields[j];
             let other_end = other.offset + other.kind.size();
             if field.offset < other_end && other.offset < field.offset + size {
-                panic!("rex_buffer::layout!: two fields overlap");
+                panic!("rexc_buffer::layout!: two fields overlap");
             }
             j += 1;
         }
@@ -354,7 +354,7 @@ unsafe impl<T: Field, const N: usize> Field for [T; N] {
 /// and compile-time checks (alignment, bounds, overlap).
 ///
 /// ```
-/// rex_buffer::layout! {
+/// rexc_buffer::layout! {
 ///     /// A pose: position, then rotation.
 ///     pub struct Pose(PoseView) = 28 {
 ///         tx: f32 = 0, ty: f32 = 4, tz: f32 = 8,

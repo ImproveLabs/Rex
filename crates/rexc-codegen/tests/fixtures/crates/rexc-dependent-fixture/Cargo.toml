@@ -1,0 +1,11 @@
+[package]
+name = "rexc-dependent-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rexc = { path = "../../../../../rexc" }
+rexc-dependency-fixture = { path = "../rexc-dependency-fixture" }
+
+[workspace]

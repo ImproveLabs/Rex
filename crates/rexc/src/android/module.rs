@@ -2,13 +2,13 @@ use std::ffi::c_void;
 use std::sync::Arc;
 
 use super::host::cstring;
-use super::sys::{rex_api, rex_function, rex_module};
+use super::sys::{rexc_api, rexc_function, rexc_module};
 use crate::codec::{Decode, Reader};
 use crate::{Error, Result};
 
 pub(super) struct ModuleInner {
-    pub(super) api: &'static rex_api,
-    pub(super) raw: *mut rex_module,
+    pub(super) api: &'static rexc_api,
+    pub(super) raw: *mut rexc_module,
 }
 
 unsafe impl Send for ModuleInner {}
@@ -20,7 +20,7 @@ impl Drop for ModuleInner {
     }
 }
 
-/// One module instance, as Rex created it. Cheap to clone.
+/// One module instance, as Rexc created it. Cheap to clone.
 #[derive(Clone)]
 pub struct Module {
     pub(super) inner: Arc<ModuleInner>,
@@ -36,11 +36,11 @@ pub enum Kind {
 
 impl Module {
     /// Binds a member once: `signature` is `shape#fingerprint` from the manifest. Any drift between
-    /// it and the Kotlin module fails here, with ERR_REX_DRIFT naming the member.
+    /// it and the Kotlin module fails here, with ERR_REXC_DRIFT naming the member.
     pub fn bind(&self, kind: Kind, name: &str, signature: &str) -> Result<Function> {
         let api = self.inner.api;
         let name = cstring(name);
-        // A RexBuffer result (`...)X#...`) carries a global reference that an unread Outcome must release.
+        // A RexcBuffer result (`...)X#...`) carries a global reference that an unread Outcome must release.
         let shape = signature.split('#').next().unwrap_or_default();
         let buffer_result = shape.ends_with(")X");
         // A platform-object result (`...)P#...`) is a global reference that an unread Outcome must delete.
@@ -128,8 +128,8 @@ impl Drop for Subscription {
 /// A bound member: a JNI method id resolved once, called with no lookup by name.
 #[derive(Clone)]
 pub struct Function {
-    pub(super) api: &'static rex_api,
-    pub(super) raw: *const rex_function,
+    pub(super) api: &'static rexc_api,
+    pub(super) raw: *const rexc_function,
     pub(super) buffer_result: bool,
     pub(super) ref_result: bool,
     _module: Arc<ModuleInner>,

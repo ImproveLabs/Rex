@@ -1,8 +1,8 @@
 use crate::{codes, Arg, Diagnostic, Result};
 
 /// The platforms a service, provider or start hook is on: every one unless its attribute names some
-/// (`#[rex::service(android)]`). They are Rex's backends: `android` (the JNI backend, which also serves Linux and
-/// Windows), `apple` and `web` (wasm). Rex writes the `cfg` for them, as for a member's `#[rex(android)]`.
+/// (`#[rexc::service(android)]`). They are Rexc's backends: `android` (the JNI backend, which also serves Linux and
+/// Windows), `apple` and `web` (wasm). Rexc writes the `cfg` for them, as for a member's `#[rexc(android)]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platforms {
     pub android: bool,

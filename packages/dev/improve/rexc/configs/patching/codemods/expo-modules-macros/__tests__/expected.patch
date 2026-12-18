@@ -1,0 +1,104 @@
+diff --git a/Package.swift b/Package.swift
+index cc98bdc..abcb474 100644
+--- a/Package.swift
++++ b/Package.swift
+@@ -15,6 +15,8 @@ let package = Package(
+     // depend on it get the plugin too. CocoaPods builds keep loading the prebuilt binary. The name
+     // differs from the macro target's, because SwiftPM already has a product of that name for it.
+     .library(name: "ExpoModulesMacrosPlugin", targets: ["ExpoModulesMacrosPlugin"]),
++    // Rexc: the macro implementations, for the Rexc macros that delegate to them (`rexc-apple/`).
++    .library(name: "ExpoModulesMacrosCore", targets: ["ExpoModulesMacrosCore"]),
+     .executable(name: "ExpoModulesMacrosTool", targets: ["ExpoModulesMacrosTool"]),
+   ],
+   dependencies: [
+diff --git a/apple/Sources/ExpoModulesCLI/Commands/ScanPackages/ScanPackages.swift b/apple/Sources/ExpoModulesCLI/Commands/ScanPackages/ScanPackages.swift
+index bd9be1c..9438f5b 100644
+--- a/apple/Sources/ExpoModulesCLI/Commands/ScanPackages/ScanPackages.swift
++++ b/apple/Sources/ExpoModulesCLI/Commands/ScanPackages/ScanPackages.swift
+@@ -129,7 +129,7 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
+   var warnings: [ScanWarning] = []
+   var seenWarnings = Set<ScanWarning>()
+ 
+-  let macros: Set<DetectedMacro> = [.expoModule, .sharedObject, .jsClass, .expoView]
++  let macros: Set<DetectedMacro> = [.expoModule, .sharedObject, .jsClass, .expoView, .rexcModule]  // Rexc
+   let stats = scanFiles(paths: paths, macros: macros) { source, file in
+     let tree = Parser.parse(source: source)
+ 
+@@ -186,6 +186,18 @@ func scanPackages(paths: [String], defines: Set<String> = []) -> ScanPackagesRes
+         classes.append(scanned)
+       case .expoView:
+         views.append(scanned)
++      case .rexcModule:
++        // Rexc: Expo registers the adapter (`RexcExpoModule<Class>`), which binds the instance that Rexc owns,
++        // so the generated provider lists `Class._RexcExpoModule.self`, not the class.
++        modules.append(
++          ScannedClass(
++            name: "\(detection.name)._RexcExpoModule",
++            jsName: scanned.jsName,
++            accessLevel: scanned.accessLevel,
++            platforms: scanned.platforms,
++            file: scanned.file
++          )
++        )
+       default:
+         modules.append(scanned)
+       }
+diff --git a/apple/Sources/ExpoModulesCLI/Core/Detection.swift b/apple/Sources/ExpoModulesCLI/Core/Detection.swift
+index 23943aa..1838001 100644
+--- a/apple/Sources/ExpoModulesCLI/Core/Detection.swift
++++ b/apple/Sources/ExpoModulesCLI/Core/Detection.swift
+@@ -11,6 +11,8 @@ enum DetectedMacro: String, Codable, CaseIterable {
+   case expoView = "ExpoView"
+   case viewProps = "ViewProps"
+   case viewState = "ViewState"
++  // Rexc: a `@RexcModule` class, which autolinking registers through the adapter its expansion names.
++  case rexcModule = "RexcModule"
+ }
+ 
+ /// A single argument passed to a macro, e.g. `"Foo"` or `classes: [Bar.self]`. The label is `nil`
+diff --git a/apple/Sources/ExpoModulesMacrosCore/Macros/JSMacro.swift b/apple/Sources/ExpoModulesMacrosCore/Macros/JSMacro.swift
+index 7684e24..e78181c 100644
+--- a/apple/Sources/ExpoModulesMacrosCore/Macros/JSMacro.swift
++++ b/apple/Sources/ExpoModulesMacrosCore/Macros/JSMacro.swift
+@@ -443,7 +443,7 @@ private func diagnosePlacement(
+   }
+   if let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers, isTypeLevel(modifiers),
+     let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
+-    classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
++    isModuleClass(classDecl)  // Rexc
+   {
+     context.diagnose(
+       Diagnostic(
+@@ -459,7 +459,7 @@ private func diagnosePlacement(
+   }
+   if let initDecl = declaration.as(InitializerDeclSyntax.self),
+     let classDecl = context.lexicalContext.first?.as(ClassDeclSyntax.self),
+-    classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
++    isModuleClass(classDecl)  // Rexc
+   {
+     let jsAttribute = initDecl.attributes.firstAttribute(named: "JS") ?? node
+     let fixIts =
+diff --git a/apple/Sources/ExpoModulesMacrosCore/Support/MacroHelpers.swift b/apple/Sources/ExpoModulesMacrosCore/Support/MacroHelpers.swift
+index 044be9c..510a90b 100644
+--- a/apple/Sources/ExpoModulesMacrosCore/Support/MacroHelpers.swift
++++ b/apple/Sources/ExpoModulesMacrosCore/Support/MacroHelpers.swift
+@@ -548,11 +548,18 @@ internal func isBindingClass(_ node: Syntax?) -> Bool {
+   guard let classDecl = node?.as(ClassDeclSyntax.self) else {
+     return false
+   }
+-  return classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
++  return isModuleClass(classDecl)  // Rexc
+     || classDecl.attributes.firstAttribute(named: "SharedObject") != nil
+     || classDecl.attributes.firstAttribute(named: "JSClass") != nil
+ }
+ 
++/// Rexc: true when the class is a module: `@ExpoModule`, or Rexc's `@RexcModule`, which expands `@ExpoModule` and
++/// binds the plain `@JS` members of its class the same way.
++internal func isModuleClass(_ classDecl: ClassDeclSyntax) -> Bool {
++  return classDecl.attributes.firstAttribute(named: "ExpoModule") != nil
++    || classDecl.attributes.firstAttribute(named: "RexcModule") != nil
++}
++
+ /// True when `node` is an `@ExpoView` class, a UIKit view, whose macro binds its `@JS` members as view
+ /// members (see `viewMembers(of:macroName:viewAttribute:overridesBase:in:)`).
+ internal func isUIKitViewClass(_ node: Syntax?) -> Bool {

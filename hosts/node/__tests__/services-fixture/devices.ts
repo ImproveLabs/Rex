@@ -49,19 +49,19 @@ const android = buildAndroid(resolution, {
   ndk: ndk(),
   minSdk: 24,
   profile: "debug",
-  out: join(app, ".rex", "android", "jniLibs"),
+  out: join(app, ".rexc", "android", "jniLibs"),
 });
-check("Android: the app's library builds", android.map((file) => file.split("/").pop()).join(), "librex_services.so");
-const apple = buildApple(resolution, { sdk: "iphonesimulator", archs: ["arm64"], profile: "debug", out: join(app, ".rex", "apple", "lib") });
-check("iOS simulator: the app's library builds", apple.split("/").pop() ?? "", "librex_services.a");
+check("Android: the app's library builds", android.map((file) => file.split("/").pop()).join(), "librexc_services.so");
+const apple = buildApple(resolution, { sdk: "iphonesimulator", archs: ["arm64"], profile: "debug", out: join(app, ".rexc", "apple", "lib") });
+check("iOS simulator: the app's library builds", apple.split("/").pop() ?? "", "librexc_services.a");
 
 // The program that owns its link crate, cross-compiled for the device and run there.
 writeLinkCrate(linkCrate(resolveModules(runner)), runner);
 const triple = "aarch64-linux-android";
-run("cargo", ["build", "-q", "--target", triple], { cwd: join(runner, "rex-services-runner"), env: androidEnv(ndk(), "arm64-v8a", 24) });
-const binary = join(runner, "rex-services-runner", "target", triple, "debug", "rex-services-runner");
+run("cargo", ["build", "-q", "--target", triple], { cwd: join(runner, "rexc-services-runner"), env: androidEnv(ndk(), "arm64-v8a", 24) });
+const binary = join(runner, "rexc-services-runner", "target", triple, "debug", "rexc-services-runner");
 const adb = (...args: string[]) => run("adb", [...(serial ? ["-s", serial] : []), ...args]);
-const remote = "/data/local/tmp/rex-services-runner";
+const remote = "/data/local/tmp/rexc-services-runner";
 adb("push", binary, remote);
 let output: string;
 try {
@@ -71,9 +71,9 @@ try {
 }
 const lines = output.trim().split(/\r?\n/);
 // No JavaScript runs in the program, so there is no libexpo-modules-v2.so to register the scene's module with, and
-// start() reports false; the services are installed and the hooks run regardless. No RexHost either: the host hook
+// start() reports false; the services are installed and the hooks run regardless. No RexcHost either: the host hook
 // is skipped.
 check("Android: start() without a JavaScript host", lines[0] ?? "", "start: false");
-check("Android: the scene greets through frame's provider", lines[1] ?? "", "hello: Hello from frame, Rex!");
+check("Android: the scene greets through frame's provider", lines[1] ?? "", "hello: Hello from frame, Rexc!");
 check("Android: hooks after the crates they depend on, the host hook skipped", lines[2] ?? "", "started: scene, frame");
 process.exit(failures ? 1 : 0);

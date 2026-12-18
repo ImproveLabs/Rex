@@ -1,7 +1,7 @@
 //! Adapt handles inside records and tagged unions. Named helpers also terminate
 //! code generation for recursive types such as trees with lists of children.
 use crate::spec::Crate;
-use rex_decl::{
+use rexc_decl::{
     names::{lower_camel, raw_value},
     tagged_case_fields, RustModuleDecl, RustType, Shape,
 };
@@ -43,7 +43,7 @@ fn convert(krate: &Crate<'_>, op: &str, ty: &Shape, var: &str) -> Option<String>
         Shape::Array(t) => {
             let value = convert(krate, op, t, "item")?;
             if op == "encode" {
-                Some(format!("rexWebEncode.list({var}, (item) => {value})"))
+                Some(format!("rexcWebEncode.list({var}, (item) => {value})"))
             } else {
                 Some(format!("{var}.map((item) => {value})"))
             }
@@ -51,7 +51,7 @@ fn convert(krate: &Crate<'_>, op: &str, ty: &Shape, var: &str) -> Option<String>
         Shape::Dictionary(t) => {
             let value = convert(krate, op, t, "item")?;
             if op == "encode" {
-                Some(format!("rexWebEncode.map({var}, (item) => {value})"))
+                Some(format!("rexcWebEncode.map({var}, (item) => {value})"))
             } else {
                 Some(format!("Object.fromEntries(Object.entries({var}).map(([key, item]) => [key, {value}]))"))
             }
@@ -84,15 +84,15 @@ pub(super) fn helpers(
 ) -> Result<(), String> {
     let needs_encoder = module.functions.iter().flat_map(|f| &f.parameters).any(|p| {
         p.ty.any(&|t| match t {
-            rex_decl::TypeRef::Named(name) => !krate.is_object(name) && has_handles(krate, name),
-            rex_decl::TypeRef::Map(inner) | rex_decl::TypeRef::List(inner) => {
+            rexc_decl::TypeRef::Named(name) => !krate.is_object(name) && has_handles(krate, name),
+            rexc_decl::TypeRef::Map(inner) | rexc_decl::TypeRef::List(inner) => {
                 super::web_codec::contains_object(krate, inner)
             }
             _ => false,
         })
     });
     if needs_encoder {
-        writeln!(out, r#"import {{ rexWebEncode }} from "@improvelabs/rexc/web";"#).unwrap();
+        writeln!(out, r#"import {{ rexcWebEncode }} from "@improvelabs/rexc/web";"#).unwrap();
     }
     for op in ["encode", "decode"] {
         for name in dependencies(krate, module, op == "encode") {
@@ -102,7 +102,7 @@ pub(super) fn helpers(
             if op == "encode" {
                 used.insert(inputs.into());
                 writeln!(out, "function encode{name}(input: {inputs}.{name}): unknown {{").unwrap();
-                writeln!(out, r#"  return rexWebEncode.record("{name}", input, (value) => {{"#).unwrap();
+                writeln!(out, r#"  return rexcWebEncode.record("{name}", input, (value) => {{"#).unwrap();
             } else {
                 used.insert(name.clone());
                 writeln!(out, "function decode{name}(raw: unknown): {name} {{").unwrap();

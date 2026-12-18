@@ -1,11 +1,11 @@
-//! The names of the TypeScript files Rex writes, from `typescript-file` in `[package.metadata.rex]` or
-//! `[workspace.metadata.rex]`: a template with one `{name}` that ends in `.ts`, `{name}.gen.ts` unless set
+//! The names of the TypeScript files Rexc writes, from `typescript-file` in `[package.metadata.rexc]` or
+//! `[workspace.metadata.rexc]`: a template with one `{name}` that ends in `.ts`, `{name}.gen.ts` unless set
 //! (`-{name}.ts` writes `-Counter.ts`). `{name}` is a module's or object's name, `types` or `constants`. A web
 //! file puts `.web` before the final `.ts`, the platform extension Metro resolves: `Counter.gen.web.ts`,
 //! `-Counter.web.ts`.
 
 use crate::coded;
-use rex_decl::codes::PACKAGE;
+use rexc_decl::codes::PACKAGE;
 
 /// The template when none is set.
 pub const DEFAULT: &str = "{name}.gen.ts";
@@ -18,7 +18,7 @@ pub(crate) fn check(template: &str, place: &str) -> Result<(), String> {
     } else if !template.ends_with(".ts") || template.ends_with(".d.ts") {
         Some("must end in `.ts`")
     } else if template.ends_with(".web.ts") {
-        Some("must not end in `.web.ts`, which Rex adds to web files")
+        Some("must not end in `.web.ts`, which Rexc adds to web files")
     } else if template.contains(['/', '\\']) {
         Some("names a file, not a path: put the directory in `typescript-dir`")
     } else {

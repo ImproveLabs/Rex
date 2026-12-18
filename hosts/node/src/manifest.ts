@@ -1,4 +1,4 @@
-/** The manifest written by rex-codegen at generated/rex.json. */
+/** The manifest written by rexc-codegen at generated/rexc.json. */
 export interface Manifest {
   generated: string;
   package: string;
@@ -43,7 +43,7 @@ type ManifestType = { name: string } & (
   | { kind: "union" }
 );
 
-// The kind numbers are REX_MEMBER_* in rex_apple.h.
+// The kind numbers are REXC_MEMBER_* in rexc_apple.h.
 export type MemberFingerprint = readonly [name: string, kind: string, fingerprint: string];
 
 export interface ModuleContract {
@@ -55,7 +55,7 @@ export function readManifest(document: unknown): Manifest {
   const manifest = document as Partial<Manifest> | null;
   if (!manifest || typeof manifest.generated !== "string" || typeof manifest.package !== "string"
       || !Array.isArray(manifest.modules) || !Array.isArray(manifest.types)) {
-    throw new Error("Expected a Rex manifest from rex-codegen (generated/rex.json)");
+    throw new Error("Expected a Rexc manifest from rexc-codegen (generated/rexc.json)");
   }
   return manifest as Manifest;
 }

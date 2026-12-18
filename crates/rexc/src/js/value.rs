@@ -46,7 +46,7 @@ impl<'a> Value<'a> {
             .get(self.kind() as usize)
             .copied()
             .unwrap_or("unknown");
-        Error::new("ERR_REX_ARGUMENT", format!("expected {expected}, got {actual}"))
+        Error::new("ERR_REXC_ARGUMENT", format!("expected {expected}, got {actual}"))
     }
 
     #[inline]

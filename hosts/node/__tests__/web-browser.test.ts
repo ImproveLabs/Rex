@@ -5,9 +5,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 
 const fixtureRoot = join(import.meta.dir, "web-fixture");
 
-describe("rex web browser", () => {
+describe("rexc web browser", () => {
   test("round-trips in headless Camoufox", async () => {
-    const session = `-s=rex-web-${process.pid}`;
+    const session = `-s=rexc-web-${process.pid}`;
     const www = join(fixtureRoot, ".www");
     mkdirSync(www, { recursive: true });
     await Bun.build({
@@ -30,7 +30,7 @@ describe("rex web browser", () => {
         if (path === "/" || path === "/index.html") {
           return new Response(Bun.file(join(www, "index.html")), { headers: { "content-type": "text/html" } });
         }
-        if (path.startsWith("/.rex/web/")) {
+        if (path.startsWith("/.rexc/web/")) {
           const file = join(fixtureRoot, path.slice(1));
           return new Response(Bun.file(file));
         }

@@ -47,7 +47,7 @@ impl<'a> Call<'a> {
                     Err(panic) => {
                         let message = crate::panic_message(&*panic);
                         super::target::contained(|| drop(panic));
-                        target.send(0, move |_| Err(Error::new("ERR_REX_PANIC", message)));
+                        target.send(0, move |_| Err(Error::new("ERR_REXC_PANIC", message)));
                     }
                 }
             }));

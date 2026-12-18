@@ -3,18 +3,18 @@
     "apple",
     "android"
   ],
-  "rex": {
-    "crate": "crates/rex-fixture-greeter",
+  "rexc": {
+    "crate": "crates/rexc-fixture-greeter",
     "android": {
       "project": "android",
       "libraries": [
         {
-          "crate": "crates/rex-fixture-greeter-layer"
+          "crate": "crates/rexc-fixture-greeter-layer"
         }
       ]
     },
     "apple": {
-      "podspec": "ios/RexFixtureGreeter.podspec"
+      "podspec": "ios/RexcFixtureGreeter.podspec"
     }
   }
 }

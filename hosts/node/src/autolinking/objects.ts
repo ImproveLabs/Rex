@@ -1,4 +1,4 @@
-// Where a Rex object is defined. The crate whose rex.json lists an object is the one whose module declaration returns
+// Where a Rexc object is defined. The crate whose rexc.json lists an object is the one whose module declaration returns
 // it, which may import the type from another crate (a Watch type next to the listener it wraps). The link names the
 // object at the crate that defines it, so no crate has to re-export another's type.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";

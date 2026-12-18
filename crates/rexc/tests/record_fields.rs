@@ -1,6 +1,6 @@
-use rex::Encode;
+use rexc::Encode;
 
-#[derive(Debug, PartialEq, rex::Record)]
+#[derive(Debug, PartialEq, rexc::Record)]
 pub struct Tree {
     pub children: Vec<Tree>,
     pub number: u32,
@@ -9,10 +9,10 @@ pub struct Tree {
 #[test]
 fn recursive_fields_retain_their_binary_codec() {
     let value = Tree { children: vec![Tree { children: vec![], number: 7 }], number: 42 };
-    let mut writer = rex::Writer::new();
+    let mut writer = rexc::Writer::new();
     value.encode(&mut writer);
-    assert_eq!(rex::decode_all::<Tree>(&writer.into_bytes()).unwrap(), value);
-    assert_eq!(rex::wire::Text::of::<Tree>(), "Tree{children:[Tree],number:u32}");
+    assert_eq!(rexc::decode_all::<Tree>(&writer.into_bytes()).unwrap(), value);
+    assert_eq!(rexc::wire::Text::of::<Tree>(), "Tree{children:[Tree],number:u32}");
 }
 
 #[path = "fixtures/platform_fields.rs"]
@@ -21,19 +21,19 @@ mod platform_fields;
 #[test]
 fn platform_fields_keep_their_binary_codec() {
     use platform_fields::{Batch, Change, Event, Handles};
-    let activity = rex::ActivityId(42);
+    let activity = rexc::ActivityId(42);
     let value = Change::Event(Event { activity });
-    let mut writer = rex::Writer::new();
+    let mut writer = rexc::Writer::new();
     value.encode(&mut writer);
-    assert_eq!(rex::decode_all::<Change>(&writer.into_bytes()).unwrap(), value);
-    assert_eq!(rex::wire::Text::of::<Batch>(), "Batch{events:[Event{activity:activity}?]}");
-    assert_eq!(rex::wire::Text::of::<Handles>(), "Handles{buffer:buffer,reference:ref}");
+    assert_eq!(rexc::decode_all::<Change>(&writer.into_bytes()).unwrap(), value);
+    assert_eq!(rexc::wire::Text::of::<Batch>(), "Batch{events:[Event{activity:activity}?]}");
+    assert_eq!(rexc::wire::Text::of::<Handles>(), "Handles{buffer:buffer,reference:ref}");
 }
 
 #[cfg(feature = "js")]
 #[test]
 fn recursive_fields_keep_their_js_conversion() {
-    fn check<T: rex::js::ToJs + rex::js::FromJs + rex::js::Visit + rex::js::Snapshot>() {}
+    fn check<T: rexc::js::ToJs + rexc::js::FromJs + rexc::js::Visit + rexc::js::Snapshot>() {}
     check::<Tree>();
 }
 
@@ -60,7 +60,7 @@ edition = "2021"
 [lib]
 path = {fixture:?}
 [dependencies]
-rex = {{ path = {root:?}, features = ["js"] }}
+rexc = {{ path = {root:?}, features = ["js"] }}
 "#
         ),
     )

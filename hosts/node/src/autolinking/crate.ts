@@ -1,21 +1,21 @@
 // A module's or app's Rust crate, as autolinking needs it: read from Cargo.toml with smol-toml and from the
-// generated rex.json manifest.
+// generated rexc.json manifest.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse } from "smol-toml";
 import { type Cfg, eitherCfg, targetCfg } from "./cfg.ts";
 import { ConfigError, readJson, type LinkPlatform } from "./config.ts";
 
-/** Rex's crates, by their crates.io names, which are also their folders under `crates/` (docs/AUTOLINKING.md, "How a
- * module crate depends on Rex"). A module crate takes them by name (`rex = { package = "rexc", version = "*" }`), and
- * the app's workspace root patches each name to the crate of the Rex it installed. */
-export const REX_CRATES = ["rexc", "rexc-macros", "rexc-buffer", "rexc-decl", "rexc-codegen"] as const;
-export type RexCrate = (typeof REX_CRATES)[number];
-/** The runtime crate's package name; code names it `rex`. */
-export const REX_PACKAGE = "rexc";
-export const isRexCrate = (name: string): name is RexCrate => (REX_CRATES as readonly string[]).includes(name);
+/** Rexc's crates, by their crates.io names, which are also their folders under `crates/` (docs/AUTOLINKING.md, "How a
+ * module crate depends on Rexc"). A module crate takes them by name (`rexc = { version = "*" }`), and
+ * the app's workspace root patches each name to the crate of the Rexc it installed. */
+export const REXC_CRATES = ["rexc", "rexc-macros", "rexc-buffer", "rexc-decl", "rexc-codegen"] as const;
+export type RexcCrate = (typeof REXC_CRATES)[number];
+/** The runtime crate's package name, which is also its name in Rust paths. */
+export const REXC_PACKAGE = "rexc";
+export const isRexcCrate = (name: string): name is RexcCrate => (REXC_CRATES as readonly string[]).includes(name);
 
-export interface RexDependency {
+export interface RexcDependency {
   /** Taken by name from crates.io (no `path`, `git` or `registry`), which the app's workspace root patches. */
   named: boolean;
   path?: string;
@@ -31,36 +31,36 @@ export interface ResolvedCrate {
   /** The library name (`[lib] name`, else the package name with `-` as `_`), the name in Rust paths. */
   lib: string;
   /** How the crate depends on `rexc`, when it does. */
-  rex?: RexDependency;
+  rexc?: RexcDependency;
   /** The other crates it takes by name from crates.io: module crates it depends on, which the app patches to their
    * directories, among ordinary crates.io dependencies. */
   namedDependencies: string[];
   /** The directories of the crates it takes by path, its workspace's `{ workspace = true }` ones included: the crates
    * they take by name need patching too. */
   pathDependencies: string[];
-  /** Pure Rust `#[rex::module] impl` types (registered as `REX_JS` and `REX_WEB`). */
+  /** Pure Rust `#[rexc::module] impl` types (registered as `REXC_JS` and `REXC_WEB`). */
   rustModules: string[];
-  /** Every wasm buffer module, including `#[rex::object]` types (`REX_WEB` only). */
+  /** Every wasm buffer module, including `#[rexc::object]` types (`REXC_WEB` only). */
   rustWebModules: string[];
   /** For a `link.crates` entry that names its platforms, the link crates it joins; otherwise every one. */
   linkPlatforms?: LinkPlatform[];
-  /** The Kotlin classes implementing its modules on Android (`kotlin` in rex.json). */
+  /** The Kotlin classes implementing its modules on Android (`kotlin` in rexc.json). */
   kotlinModules: string[];
-  /** The Swift classes implementing its modules on Apple (`swift` in rex.json). */
+  /** The Swift classes implementing its modules on Apple (`swift` in rexc.json). */
   swiftModules: string[];
   /** The crates linked into a library with it: its `[dependencies]` for any target, with an optional one only when a
    * default feature turns it on. Build and dev dependencies are not linked. `cfg` holds, by path or package name,
    * those only `[target.'cfg(…)'.dependencies]` tables name: the condition Cargo builds them under. */
   linked: { paths: string[]; named: string[]; cfg: Map<string, Cfg> };
-  /** Its `#[rex::service]` traits (`services` in rex.json, SERVICES.md 3.2). */
+  /** Its `#[rexc::service]` traits (`services` in rexc.json, SERVICES.md 3.2). */
   services: ManifestService[];
-  /** Its `#[rex::provide]` impls (`providers` in rex.json). */
+  /** Its `#[rexc::provide]` impls (`providers` in rexc.json). */
   providers: ManifestProvider[];
-  /** Its `#[rex::start]` functions, in source order (`starts` in rex.json). */
+  /** Its `#[rexc::start]` functions, in source order (`starts` in rexc.json). */
   starts: ManifestStart[];
 }
 
-/** A platform as rex.json names it: Rex's backends. */
+/** A platform as rexc.json names it: Rexc's backends. */
 export type LinkedPlatform = "android" | "apple" | "web";
 
 export interface ManifestService {
@@ -81,7 +81,7 @@ export interface ManifestProvider {
 
 export interface ManifestStart {
   name: string;
-  /** Skipped when the process has no host (`#[rex::start(host)]`). */
+  /** Skipped when the process has no host (`#[rexc::start(host)]`). */
   host: boolean;
   platforms: LinkedPlatform[];
   source: string;
@@ -154,7 +154,7 @@ export function readCrate(dir: string): ResolvedCrate {
     const known = conditions.get(id);
     conditions.set(id, known === null ? null : (known === undefined ? cfg : eitherCfg(known, cfg)) ?? null);
   };
-  let rex: RexDependency | undefined;
+  let rexc: RexcDependency | undefined;
   const namedDependencies: string[] = [];
   const pathDependencies: string[] = [];
   const workspace = enclosingWorkspaceDependencies(dir);
@@ -169,12 +169,12 @@ export function readCrate(dir: string): ResolvedCrate {
     }
     const name = typeof spec.package === "string" ? spec.package : key;
     const byName = typeof spec.path !== "string" && spec.git === undefined && spec.registry === undefined;
-    if (isNormal && name !== REX_PACKAGE && (spec.optional !== true || enabled.has(key))) {
+    if (isNormal && name !== REXC_PACKAGE && (spec.optional !== true || enabled.has(key))) {
       if (byName) link(linked.named, name, cfg);
       if (typeof spec.path === "string") link(linked.paths, resolve(base, spec.path), cfg);
     }
-    if (name === REX_PACKAGE) {
-      rex = {
+    if (name === REXC_PACKAGE) {
+      rexc = {
         named: byName,
         path: typeof spec.path === "string" ? resolve(dir, spec.path) : undefined,
         features: Array.isArray(spec.features) ? spec.features.filter((f): f is string => typeof f === "string") : [],
@@ -191,7 +191,7 @@ export function readCrate(dir: string): ResolvedCrate {
     crateTypes,
     package: pkg.name,
     lib: typeof libName === "string" ? libName : pkg.name.replaceAll("-", "_"),
-    rex,
+    rexc,
     namedDependencies,
     pathDependencies,
     linked,
@@ -240,7 +240,7 @@ function manifestModules(
   ResolvedCrate,
   "rustModules" | "rustWebModules" | "kotlinModules" | "swiftModules" | "services" | "providers" | "starts"
 > {
-  const path = join(dir, "generated", "rex.json");
+  const path = join(dir, "generated", "rexc.json");
   const manifest = existsSync(path)
     ? (readJson(path) as {
         modules?: ManifestModule[];

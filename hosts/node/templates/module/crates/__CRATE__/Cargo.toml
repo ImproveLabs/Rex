@@ -5,15 +5,15 @@ edition = "2021"
 publish = false
 
 [dependencies]
-# Rex's crates come from the app's installed rexc: the app's workspace root patches `rexc` ([patch.crates-io]).
-rex = { package = "rexc", version = "*" }
+# Rexc's crates come from the app's installed rexc: the app's workspace root patches `rexc` ([patch.crates-io]).
+rexc = { version = "*" }
 
-[package.metadata.rex]
+[package.metadata.rexc]
 kotlin-dir = "../../android/generated"
 swift-dir = "../../ios/generated"
 typescript-dir = "../../src/generated"
 
-# This package's own builds take Rex from its node_modules. In an app, the app's link crate patches `rexc`
+# This package's own builds take Rexc from its node_modules. In an app, the app's link crate patches `rexc`
 # instead: Cargo ignores [patch] in a dependency.
 [patch.crates-io]
 rexc = { path = "../../node_modules/@improvelabs/rexc/crates/rexc" }

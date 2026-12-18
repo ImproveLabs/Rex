@@ -1,0 +1,3162 @@
+diff --git a/api/build.gradle.kts b/api/build.gradle.kts
+index 6a44280..653d10d 100644
+--- a/api/build.gradle.kts
++++ b/api/build.gradle.kts
+@@ -17,6 +17,10 @@ publishing {
+ }
+ 
+ val cppDir = layout.projectDirectory.dir("src/main/cpp")
++// Rexc: its own sources for this module are in the Rexc checkout around this copy (`packages/dev/improve/rexc/android/api`).
++val rexcJsiDir = layout.settingsDirectory.dir("rexc-apple/Sources/rexc-jsi")
++val rexcCppDir = layout.settingsDirectory.dir("packages/dev/improve/rexc/android/api/cpp")
++val rexcKotlinDir = layout.settingsDirectory.dir("packages/dev/improve/rexc/android/api/kotlin")
+ val nativeBuildDir = layout.buildDirectory.dir("native")
+ val nativeLibsDir = layout.buildDirectory.dir("native-libs")
+ val nativeBuildType = providers.gradleProperty("nativeBuildType").orElse("Release")
+@@ -62,14 +66,21 @@ val kolibriCpp: Configuration by configurations.creating
+ 
+ val kolibriCppDir = layout.buildDirectory.dir("kolibri-cpp")
+ 
++// Rexc: one file of it is replaced (kolibri-patches in Rexc's api/cpp; see the file and UPSTREAM.md): kolibri cached each
++// thread's JNIEnv forever, which breaks when JNA or jni-rs detaches a thread kolibri saw attached.
++val kolibriPatches = rexcCppDir.dir("kolibri-patches")
++
+ val unpackKolibriCpp by tasks.registering(Sync::class) {
+-  from(provider { zipTree(kolibriCpp.singleFile) })
++  from(provider { zipTree(kolibriCpp.singleFile) }) {
++    exclude("kolibri/env.cpp")
++  }
++  from(kolibriPatches)
+   into(kolibriCppDir)
+ }
+ 
+ sourceSets {
+   main {
+-    java.setSrcDirs(listOf("src/main/kotlin", "src/desktop/kotlin"))
++    java.setSrcDirs(listOf("src/main/kotlin", "src/desktop/kotlin", rexcKotlinDir))
+     resources.setSrcDirs(listOf("src/main/resources"))
+   }
+   test {
+@@ -110,6 +121,8 @@ val configureNative by tasks.registering(Exec::class) {
+   onlyIf { desktopNativeEnabled }
+   dependsOn(unpackKolibriCpp, unpackHermesEnvJsi, unpackHermesEnvLibs)
+   inputs.dir(cppDir)
++  inputs.dir(rexcJsiDir)
++  inputs.dir(rexcCppDir)
+   inputs.dir(kolibriCppDir)
+   inputs.dir(hermesEnvJsiDir)
+   inputs.dir(hermesEnvLibsDir)
+@@ -126,6 +139,8 @@ val configureNative by tasks.registering(Exec::class) {
+     "-DJSI_DIR=${hermesEnvJsiDir.get().asFile.path}",
+     "-DHERMES_ENV_LIBS_DIR=${hermesEnvLibsDir.get().asFile.path}",
+     "-DKOLIBRI_DIR=${kolibriCppDir.get().asFile.path}",
++    "-DREXC_JSI_DIR=${rexcJsiDir.asFile.path}",
++    "-DREXC_CPP_DIR=${rexcCppDir.asFile.path}",
+     "-DJAVA_HOME=${System.getProperty("java.home")}",
+   )
+ }
+@@ -134,6 +149,8 @@ val buildNative by tasks.registering(Exec::class) {
+   onlyIf { desktopNativeEnabled }
+   dependsOn(configureNative, unpackKolibriCpp, unpackHermesEnvJsi, unpackHermesEnvLibs)
+   inputs.dir(cppDir)
++  inputs.dir(rexcJsiDir)
++  inputs.dir(rexcCppDir)
+   inputs.dir(kolibriCppDir)
+   inputs.dir(hermesEnvJsiDir)
+   inputs.dir(hermesEnvLibsDir)
+@@ -149,6 +166,8 @@ val copyNativeLibs by tasks.registering(Copy::class) {
+   onlyIf { desktopNativeEnabled }
+   dependsOn(buildNative)
+   from(nativeBuildDir.map { it.file("libexpo-modules-v2$sharedLibrarySuffix") })
++  // Rexc: the JSI-free core the bridge links for kolibri.
++  from(nativeBuildDir.map { it.file("librexc-core$sharedLibrarySuffix") })
+   into(nativeLibsDir)
+ }
+ 
+diff --git a/api/src/main/cpp/CMakeLists.txt b/api/src/main/cpp/CMakeLists.txt
+index 8ee1971..07d2b75 100644
+--- a/api/src/main/cpp/CMakeLists.txt
++++ b/api/src/main/cpp/CMakeLists.txt
+@@ -59,6 +59,30 @@ if (NOT DEFINED KOLIBRI_DIR)
+ endif ()
+ add_subdirectory(${KOLIBRI_DIR} kolibri-build)
+ 
++# --- Rexc: librexc-core, the JSI-free core ------------------------------------------------------
++# kolibri (the one copy in the process) plus the Rexc C ABI. It links nothing with JavaScript in it,
++# so a process that only serves Rust loads this library alone. The JSI bridge below links it for
++# kolibri instead of carrying its own copy: one per-thread binary buffer, one cached JavaVM.
++# Rexc's C++ (rexc/ and kolibri-patches/): Gradle passes its directory in the Rexc checkout.
++if (NOT DEFINED REXC_CPP_DIR)
++  set(REXC_CPP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../packages/dev/improve/rexc/android/api/cpp")
++endif ()
++file(GLOB_RECURSE REXC_CORE_SOURCES CONFIGURE_DEPENDS "${REXC_CPP_DIR}/rexc/*.cpp")
++add_library(rexc-core SHARED ${REXC_CORE_SOURCES})
++add_dependencies(rexc-core kolibri)
++target_include_directories(rexc-core PUBLIC
++        $<TARGET_PROPERTY:kolibri,INTERFACE_INCLUDE_DIRECTORIES>)
++target_compile_definitions(rexc-core PUBLIC
++        $<TARGET_PROPERTY:kolibri,INTERFACE_COMPILE_DEFINITIONS>)
++if (APPLE)
++  target_link_options(rexc-core PRIVATE "LINKER:-force_load,$<TARGET_FILE:kolibri>")
++else ()
++  target_link_options(rexc-core PRIVATE "LINKER:--whole-archive" "$<TARGET_FILE:kolibri>" "LINKER:--no-whole-archive")
++endif ()
++find_package(Threads REQUIRED)
++target_link_libraries(rexc-core PRIVATE Threads::Threads)
++target_compile_options(rexc-core PRIVATE -Wall -Wextra -Werror)
++
+ # --- expo::jsi (engine-agnostic JSI-only helpers) ----------------------------------------
+ # Static library under expo-jsi/; depends only on the jsi target above.
+ add_subdirectory(expo-jsi)
+@@ -68,23 +92,34 @@ add_subdirectory(expo-jsi)
+ # #include <expo-modules-v2/...>, mirroring the kolibri/expo-jsi include-root convention.
+ # CONFIGURE_DEPENDS makes the build re-glob when the set of files changes, so new sources are
+ # picked up without editing this list.
++if (NOT DEFINED REXC_JSI_DIR)
++  set(REXC_JSI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../rexc-apple/Sources/rexc-jsi")
++endif ()
++get_filename_component(REXC_JSI_INCLUDE_DIR "${REXC_JSI_DIR}" DIRECTORY)
++
+ file(GLOB_RECURSE EXPO_MODULES_V2_SOURCES CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_SOURCE_DIR}/expo-modules-v2/*.cpp"
++        "${REXC_JSI_DIR}/*.cpp"
+ )
+ add_library(expo-modules-v2 SHARED ${EXPO_MODULES_V2_SOURCES})
+ 
+-target_include_directories(expo-modules-v2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
++target_include_directories(expo-modules-v2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} "${REXC_JSI_INCLUDE_DIR}")
+ 
+ # Compile our own sources with the full warning set, and treat every warning as a hard error so
+ # regressions can't slip in.
+ target_compile_options(expo-modules-v2 PRIVATE -Wall -Wextra -Wpedantic -Werror)
+ 
+ # jsi is not listed directly: expo-jsi already links it PUBLIC.
++# Rexc: kolibri comes from librexc-core (re-exported on Apple, where test-support and benchmark link
++# this library for it). Linux and Android resolve it through the flat namespace.
+ target_link_libraries(expo-modules-v2 PRIVATE
+-        kolibri
++        rexc-core
+         expo-jsi
+ )
++if (APPLE)
++  target_link_options(expo-modules-v2 PRIVATE "LINKER:-reexport_library,$<TARGET_FILE:rexc-core>")
++endif ()
+ 
+ # Resolve @rpath/libhermes-test-env.dylib at runtime against the directory the engine artifact is
+ # unpacked into.
+-set_target_properties(expo-modules-v2 PROPERTIES BUILD_RPATH ${HERMES_ENV_LIBS_DIR})
++set_target_properties(expo-modules-v2 PROPERTIES BUILD_RPATH "${HERMES_ENV_LIBS_DIR};@loader_path")
+diff --git a/api/src/main/cpp/expo-modules-v2/decoders/ModuleDescriptorDecoder.cpp b/api/src/main/cpp/expo-modules-v2/decoders/ModuleDescriptorDecoder.cpp
+index ab746fc..da7ddbe 100644
+--- a/api/src/main/cpp/expo-modules-v2/decoders/ModuleDescriptorDecoder.cpp
++++ b/api/src/main/cpp/expo-modules-v2/decoders/ModuleDescriptorDecoder.cpp
+@@ -24,7 +24,9 @@ namespace expo::modules::v2::decoders {
+       .properties = std::move(properties),
+       .sharedClasses = std::move(sharedClasses),
+       .events = std::move(events),
+-      .views = std::move(views)
++      .views = std::move(views),
++      // Rexc: a module's trailer, read by JModuleRegistry after the shared payload.
++      .rsEvents = {}
+     };
+   }
+ }
+diff --git a/api/src/main/cpp/expo-modules-v2/descriptor/ExpectedType.cpp b/api/src/main/cpp/expo-modules-v2/descriptor/ExpectedType.cpp
+index 17af57a..b97e785 100644
+--- a/api/src/main/cpp/expo-modules-v2/descriptor/ExpectedType.cpp
++++ b/api/src/main/cpp/expo-modules-v2/descriptor/ExpectedType.cpp
+@@ -274,7 +274,8 @@ namespace expo::modules::v2 {
+         },
+         [](const Tuple&) { return desc<kolibri::JList>(); },
+         [](const Union&) { return desc<JUnionValue>(); },
+-        [](const Function&) { return desc<jsi::JavaScriptFunction>(); },
++        // An Object: the trampoline takes a JavaScript function, or a ForeignFunction (Rexc: a Rust closure).
++        [](const Function&) { return desc<jobject>(); },
+       },
+       shape_
+     );
+diff --git a/api/src/main/cpp/expo-modules-v2/descriptor/ModuleDescriptorPayload.h b/api/src/main/cpp/expo-modules-v2/descriptor/ModuleDescriptorPayload.h
+index 5973e0e..e353b2d 100644
+--- a/api/src/main/cpp/expo-modules-v2/descriptor/ModuleDescriptorPayload.h
++++ b/api/src/main/cpp/expo-modules-v2/descriptor/ModuleDescriptorPayload.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <string>
+ #include <vector>
+ 
+ #include <expo-modules-v2/descriptor/EventSpec.h>
+@@ -15,5 +16,7 @@ namespace expo::modules::v2::descriptor {
+     std::vector<SharedClassSpec> sharedClasses;
+     std::vector<EventSpec> events;
+     std::vector<ViewSpec> views;
++    /** Rexc: the names of the module's `@RS` events, which JavaScript cannot listen to (modules only). */
++    std::vector<std::string> rsEvents;
+   };
+ } // namespace expo::modules::v2::descriptor
+diff --git a/api/src/main/cpp/expo-modules-v2/events/EventEmitter.cpp b/api/src/main/cpp/expo-modules-v2/events/EventEmitter.cpp
+index ca37002..cfe0718 100644
+--- a/api/src/main/cpp/expo-modules-v2/events/EventEmitter.cpp
++++ b/api/src/main/cpp/expo-modules-v2/events/EventEmitter.cpp
+@@ -109,6 +109,14 @@ namespace expo::modules::v2::events {
+       const std::string name = args[0].getString(rt).utf8(rt);
+       const int index = emitter.node->eventIndexOf(name);
+       if (index < 0) {
++        if (emitter.node->isRsEvent(name)) {
++          throwJSError(rt, {
++            "'",
++            name,
++            "' is @RS: only Rust hears it, so JavaScript cannot listen to it - drop @RS to emit it to "
++            "JavaScript too, if its payload can cross",
++          });
++        }
+         throwJSError(rt, {
+           "'",
+           name,
+diff --git a/api/src/main/cpp/expo-modules-v2/jni/JModuleRegistry.cpp b/api/src/main/cpp/expo-modules-v2/jni/JModuleRegistry.cpp
+index 28ea4ac..05781ed 100644
+--- a/api/src/main/cpp/expo-modules-v2/jni/JModuleRegistry.cpp
++++ b/api/src/main/cpp/expo-modules-v2/jni/JModuleRegistry.cpp
+@@ -27,6 +27,12 @@ namespace expo::modules::v2 {
+ 
+     descriptor::ModuleDescriptorPayload descriptor =
+       decoders::decodeModuleDescriptorPayload(reader, declaringClass);
++    // Rexc: the module's `@RS` event names (ModuleDescriptorEncoder.encodeModule).
++    const size_t rsEventCount = reader.readCount();
++    descriptor.rsEvents.reserve(rsEventCount);
++    for (size_t i = 0; i < rsEventCount; i++) {
++      descriptor.rsEvents.push_back(reader.readString());
++    }
+     if (!reader.isOnEnd()) {
+       throwInvalidArgument({"Trailing bytes in the module metadata payload"});
+     }
+diff --git a/api/src/main/cpp/expo-modules-v2/jsi/JavaScriptRuntime.cpp b/api/src/main/cpp/expo-modules-v2/jsi/JavaScriptRuntime.cpp
+index 9633a1a..439dc59 100644
+--- a/api/src/main/cpp/expo-modules-v2/jsi/JavaScriptRuntime.cpp
++++ b/api/src/main/cpp/expo-modules-v2/jsi/JavaScriptRuntime.cpp
+@@ -41,6 +41,9 @@ namespace expo::modules::v2::jsi {
+   }
+ 
+   JavaScriptRuntime::~JavaScriptRuntime() {
++    if (modules_) {
++      modules_->rustModules().close(*runtime_);
++    }
+     // Before the async state goes: every event listener this runtime holds dies with it, and Kotlin
+     // hears about each one through the context the async state still owns, so an event whose last
+     // observer was this runtime fires its stop hook.
+diff --git a/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.cpp b/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.cpp
+index 5f6921f..81a6aef 100644
+--- a/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.cpp
++++ b/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.cpp
+@@ -1,4 +1,5 @@
+ #include <expo-modules-v2/jsi/ModulesHostObject.h>
++#include <rexc-jsi/Registry.h>
+ 
+ #include <string>
+ #include <unordered_set>
+@@ -239,6 +240,9 @@ namespace expo::modules::v2::jsi {
+     }
+ 
+     try {
++      if (auto module = rustModules_.get(rt, moduleName)) {
++        return facebook::jsi::Value(rt, materialized_.emplace(moduleName, std::move(*module)).first->second);
++      }
+       JNIEnv* env = kolibri::getEnv();
+ 
+       // One ModuleState per instance, shared by every module object standing for it; one
+@@ -271,7 +275,8 @@ namespace expo::modules::v2::jsi {
+         std::move(desc->functions),
+         std::move(desc->properties),
+         std::move(desc->sharedClasses),
+-        std::move(desc->events)
++        std::move(desc->events),
++        std::move(desc->rsEvents)
+       );
+ 
+       objects::RuntimeObjects* table = objects::RuntimeObjects::find(rt);
+@@ -363,6 +368,9 @@ namespace expo::modules::v2::jsi {
+       }
+     }
+ 
++    for (std::string& name: ::rexc::js::names()) {
++      list(std::move(name));
++    }
+     for (std::string& name: names) {
+       list(std::move(name));
+     }
+diff --git a/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.h b/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.h
+index d9431f7..6c60b79 100644
+--- a/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.h
++++ b/api/src/main/cpp/expo-modules-v2/jsi/ModulesHostObject.h
+@@ -2,6 +2,7 @@
+ 
+ #include <jni.h>
+ #include <jsi/jsi.h>
++#include <rexc-jsi/Modules.h>
+ 
+ #include <optional>
+ #include <string>
+@@ -22,6 +23,7 @@ namespace expo::modules::v2::jsi {
+     );
+ 
+     ~ModulesHostObject() override;
++    ::rexc::js::Modules& rustModules() { return rustModules_; }
+ 
+     facebook::jsi::Value get(
+       facebook::jsi::Runtime& rt,
+@@ -41,6 +43,7 @@ namespace expo::modules::v2::jsi {
+   private:
+     kolibri::GlobalRef<JModuleRegistry> registry_;
+     std::optional<facebook::jsi::Object> hostModules_;
++    ::rexc::js::Modules rustModules_;
+     std::unordered_map<std::string, facebook::jsi::Object> materialized_;
+   };
+ } // namespace expo::modules::v2::jsi
+diff --git a/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.cpp b/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.cpp
+index 68e189c..156c79e 100644
+--- a/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.cpp
++++ b/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.cpp
+@@ -8,12 +8,23 @@ namespace expo::modules::v2 {
+     std::vector<descriptor::HostFunctionSpec> functions,
+     std::vector<descriptor::HostPropertySpec> properties,
+     std::vector<descriptor::SharedClassSpec> sharedClasses,
+-    std::vector<descriptor::EventSpec> events
++    std::vector<descriptor::EventSpec> events,
++    std::vector<std::string> rsEvents
+   ) : ObjectNativeState(std::move(state)),
+       functions_(std::move(functions)),
+       properties_(std::move(properties)),
+       sharedClasses_(std::move(sharedClasses)),
+-      events_(std::move(events)) {
++      events_(std::move(events)),
++      rsEvents_(std::move(rsEvents)) {
++  }
++
++  bool ModuleNativeState::isRsEvent(const std::string_view name) const {
++    for (const std::string& event : rsEvents_) {
++      if (event == name) {
++        return true;
++      }
++    }
++    return false;
+   }
+ 
+   const ModuleState& ModuleNativeState::moduleState() const {
+diff --git a/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.h b/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.h
+index c6a4d45..8b0fbbd 100644
+--- a/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.h
++++ b/api/src/main/cpp/expo-modules-v2/modules/ModuleNativeState.h
+@@ -2,6 +2,8 @@
+ 
+ #include <memory>
+ #include <span>
++#include <string>
++#include <string_view>
+ #include <vector>
+ 
+ #include <expo-modules-v2/descriptor/EventSpec.h>
+@@ -22,13 +24,16 @@ namespace expo::modules::v2 {
+       std::vector<descriptor::HostFunctionSpec> functions,
+       std::vector<descriptor::HostPropertySpec> properties,
+       std::vector<descriptor::SharedClassSpec> sharedClasses,
+-      std::vector<descriptor::EventSpec> events
++      std::vector<descriptor::EventSpec> events,
++      std::vector<std::string> rsEvents = {}
+     );
+ 
+     [[nodiscard]] const ModuleState& moduleState() const;
+ 
+     [[nodiscard]] std::span<const descriptor::EventSpec> events() const override;
+ 
++    [[nodiscard]] bool isRsEvent(std::string_view name) const override;
++
+     [[nodiscard]] std::span<const descriptor::HostFunctionSpec> functions() const;
+ 
+     [[nodiscard]] std::span<const descriptor::HostPropertySpec> properties() const;
+@@ -40,5 +45,6 @@ namespace expo::modules::v2 {
+     std::vector<descriptor::HostPropertySpec> properties_;
+     std::vector<descriptor::SharedClassSpec> sharedClasses_;
+     std::vector<descriptor::EventSpec> events_;
++    std::vector<std::string> rsEvents_;
+   };
+ } // namespace expo::modules::v2
+diff --git a/api/src/main/cpp/expo-modules-v2/objects/ObjectNativeState.h b/api/src/main/cpp/expo-modules-v2/objects/ObjectNativeState.h
+index 7f796b7..0002d80 100644
+--- a/api/src/main/cpp/expo-modules-v2/objects/ObjectNativeState.h
++++ b/api/src/main/cpp/expo-modules-v2/objects/ObjectNativeState.h
+@@ -57,6 +57,12 @@ namespace expo::modules::v2::objects {
+       return -1;
+     }
+ 
++    /**
++     * Rexc: whether [name] is a `@RS` event of this object - declared for Rust, which alone hears it, and left
++     * out of [events]. The emitter names it when JavaScript tries to listen.
++     */
++    [[nodiscard]] virtual bool isRsEvent(std::string_view /* name */) const { return false; }
++
+     /** The declared event at [index], or null when the index is out of range. */
+     [[nodiscard]] const descriptor::EventSpec* eventAt(const int index) const {
+       const std::span<const descriptor::EventSpec> declared = events();
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt b/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt
+index 4d19b4a..9855850 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/ExpoContext.kt
+@@ -6,6 +6,13 @@ import io.github.expo.modules.v2.modules.ModuleRegistry
+ open class ExpoContext : AutoCloseable {
+   val moduleRegistry: ModuleRegistry = ModuleRegistry(this)
+ 
++  /**
++   * Whether this context owns modules other contexts also serve (Rexc's process-wide context). Such a
++   * module stays bound here when another registry registers it, and only this context destroys it.
++   */
++  open val sharesModules: Boolean
++    get() = false
++
+   /** Set by [close]. An object bound to a closed context is free to be bound to another one. */
+   @Volatile
+   var isClosed: Boolean = false
+@@ -30,6 +37,8 @@ open class ExpoContext : AutoCloseable {
+     }
+ 
+     for (module in moduleRegistry.modules()) {
++      // A module this context only borrowed from a sharing context outlives it.
++      if (module.contextOrNull?.let { it !== this && it.sharesModules } == true) continue
+       try {
+         module.onDestroy()
+       } catch (throwable: Throwable) {
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/Module.kt b/api/src/main/kotlin/io/github/expo/modules/v2/Module.kt
+index 5d59108..6e42f1c 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/Module.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/Module.kt
+@@ -8,6 +8,9 @@ abstract class Module : ExpoObject() {
+ 
+   open fun `name$ExpoModulesV2`(): String? = null
+ 
++  /** Rexc: the module's `@Rexc` member table, stamped by the compiler plugin on a `@RexcModule`. */
++  open fun `rexc$ExpoModulesV2`(): String? = null
++
+   open fun `views$ExpoModulesV2`(): List<ViewType> = emptyList()
+ 
+   open fun onDestroy() = Unit
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/async/AsyncContext.kt b/api/src/main/kotlin/io/github/expo/modules/v2/async/AsyncContext.kt
+index d5611df..3682f35 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/async/AsyncContext.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/async/AsyncContext.kt
+@@ -15,7 +15,8 @@ import kotlinx.coroutines.cancel
+ import kotlinx.coroutines.plus
+ 
+ @CalledFromNative(by = "expo-modules-v2/jni/JAsyncContext.h")
+-class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
++// Rexc: open, so a host with no JavaScript runtime (Rust) can receive settles and event deliveries.
++open class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
+   val dispatcher: JSDispatcher = JSDispatcher(scheduler)
+ 
+   val scope: CoroutineScope =
+@@ -142,7 +143,7 @@ class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
+   }
+ 
+   /** Runs on the JS thread. [buffered] mirrors the transport the export's return type declared. */
+-  internal fun resolveOnJSThread(
++  internal open fun resolveOnJSThread(
+     id: Long,
+     value: Any?,
+     type: TypeDescriptor,
+@@ -172,8 +173,12 @@ class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
+     }
+   }
+ 
++  internal open fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?, throwable: Throwable?) {
++    rejectOnJSThread(id, code, message, stack)
++  }
++
+   /** Runs on the JS thread. */
+-  internal fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
++  internal open fun rejectOnJSThread(id: Long, code: String, message: String, stack: String?) {
+     val pointer = runtimePointer
+     if (pointer == 0L) {
+       return
+@@ -181,6 +186,15 @@ class AsyncContext(val scheduler: JSScheduler = DefaultJSScheduler()) {
+     nativeReject(pointer, id, code, message, stack)
+   }
+ 
++  /** Rexc: hands one emit to this context's host. A JavaScript runtime converts it for its listeners. */
++  internal open fun deliverEvent(
++    event: io.github.expo.modules.v2.events.Event<*>,
++    name: String,
++    descriptor: TypeDescriptor,
++    useBuffer: Boolean,
++    payload: Any?,
++  ) = io.github.expo.modules.v2.events.EventSupport.deliver(this, event, name, descriptor, useBuffer, payload)
++
+   private companion object {
+     init {
+       ExpoModulesV2.load()
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/async/PromiseHandle.kt b/api/src/main/kotlin/io/github/expo/modules/v2/async/PromiseHandle.kt
+index 84b13a8..0ab1ec3 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/async/PromiseHandle.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/async/PromiseHandle.kt
+@@ -33,6 +33,11 @@ class PromiseHandle internal constructor(
+   private var type: TypeDescriptor? = null
+   private var buffered: Boolean = false
+   private var rejected: Boolean = false
++  private var errorFields: Throwable? = null
++
++  /** Rexc: the coroutine [launch] started, so a host that drops the call can cancel it. */
++  @Volatile
++  internal var job: Job? = null
+ 
+   // TODO(@lukmccall): we can probably assume that promise is not going to be used from only one thread at time
+   @Suppress("NOTHING_TO_INLINE")
+@@ -67,7 +72,7 @@ class PromiseHandle internal constructor(
+         } catch (throwable: Throwable) {
+           reject(throwable)
+         }
+-      }
++      }.also { job = it }
+     }
+   }
+ 
+@@ -112,13 +117,9 @@ class PromiseHandle internal constructor(
+       return
+     }
+ 
+-    // Described here, on the settling thread, so the JS thread only crosses the result over.
+-    val code = if (throwable is CancellationException) {
+-      CANCELLED_CODE
+-    } else {
+-      ThrowableHelper.codeOf(throwable)
+-    }
++    val code = if (throwable is CancellationException) CANCELLED_CODE else ThrowableHelper.codeOf(throwable)
+     value = arrayOf(code, ThrowableHelper.messageOf(throwable), throwable.stackTraceToString())
++    errorFields = throwable.takeIf { it is dev.improve.rexc.RexcErrorFields }
+     rejected = true
+     context.postSettle(this)
+   }
+@@ -132,7 +133,9 @@ class PromiseHandle internal constructor(
+     if (rejected) {
+       @Suppress("UNCHECKED_CAST")
+       val description = outcome as Array<String>
+-      context.rejectOnJSThread(id, description[0], description[1], description[2])
++      val fields = errorFields
++      errorFields = null
++      context.rejectOnJSThread(id, description[0], description[1], description[2], fields)
+     } else {
+       context.resolveOnJSThread(id, outcome, checkNotNull(type), buffered)
+     }
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/binary/ModuleDescriptorEncoder.kt b/api/src/main/kotlin/io/github/expo/modules/v2/binary/ModuleDescriptorEncoder.kt
+index fcd4bbc..2231de7 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/binary/ModuleDescriptorEncoder.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/binary/ModuleDescriptorEncoder.kt
+@@ -53,6 +53,7 @@ import io.github.expo.kolibri.binary.BinaryBuffer
+  *   propNames: stringList             // i32 count + count x string
+  * }
+  * [reportsMemoryPressure: bool]       // shared classes only, see [encodeSharedClass]
++ * [rsEventCount: i32, names]  // modules only (Rexc), see [encodeModule]
+  * ```
+  */
+ internal object ModuleDescriptorEncoder {
+@@ -73,6 +74,25 @@ internal object ModuleDescriptorEncoder {
+     )
+   }
+ 
++  /**
++   * A module's exports, followed by the names of its `@RS` events (Rexc): JavaScript cannot listen to them, and
++   * the emitter says why when it tries (`rsEventCount: i32`, then each name as a string).
++   */
++  fun encodeModule(
++    buf: BinaryBuffer,
++    functions: List<ModuleFunctionDefinition>,
++    properties: List<ModulePropertyDefinition>,
++    sharedClasses: List<ModuleSharedClassDefinition>,
++    events: List<ModuleEventDefinition>,
++    views: List<ModuleView>,
++    rsEvents: List<String>,
++  ): Int {
++    return buf.writeDescriptor(functions, properties, sharedClasses, events, views) {
++      putInt(rsEvents.size)
++      rsEvents.forEach { putString(it) }
++    }
++  }
++
+   /**
+    * A shared class's exports, followed by whether its instances are asked for their memory
+    * pressure. A shared class constructs no other classes, so it has none to describe.
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/converters/FunctionConverter.kt b/api/src/main/kotlin/io/github/expo/modules/v2/converters/FunctionConverter.kt
+index 1104817..2a696a8 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/converters/FunctionConverter.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/converters/FunctionConverter.kt
+@@ -39,6 +39,8 @@ internal class FunctionConverter(
+ 
+   private val returnsUnit = returns.kind == CppType.UNIT
+ 
++  private val signature = FunctionSignature(params, returns, returnsUnit, returnsPromise, isSuspend)
++
+   override val kind: CppType
+     get() = CppType.FUNCTION
+ 
+@@ -52,7 +54,23 @@ internal class FunctionConverter(
+   override val isPassthrough: Boolean
+     get() = false
+ 
++  private val primitive = descriptor.primitive
++
++  private val wrap = descriptor.wrap
++
+   override fun fromJni(value: Any?): Any? = handleNullable(value) { handle ->
++    if (primitive != null) {
++      // A primitive `fun interface`: a Rust closure calls with nothing boxed; a JavaScript function boxes, as always.
++      return@handleNullable primitive.factory(handle as? SlotFunction ?: BoxedSlotFunction(lambdaOf(handle), primitive))
++    }
++    val lambda = lambdaOf(handle)
++    wrap?.invoke(lambda) ?: lambda
++  }
++
++  private fun lambdaOf(handle: Any): Function<Any?> {
++    if (handle is ForeignFunction) {
++      return handle.toLambda(signature)
++    }
+     handle as JavaScriptFunction
+ 
+     val asyncContext = handle.asyncContext
+@@ -66,7 +84,7 @@ internal class FunctionConverter(
+       asyncContext
+     )
+ 
+-    if (isSuspend) {
++    return if (isSuspend) {
+       jsSuspendFunction(caller, params.size)
+     } else {
+       jsFunction(caller, params.size)
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedObjectConverter.kt b/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedObjectConverter.kt
+index 9f1cc58..2243a98 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedObjectConverter.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedObjectConverter.kt
+@@ -1,5 +1,7 @@
+ package io.github.expo.modules.v2.converters
+ 
++import dev.improve.rexc.RexcBuffer
++import dev.improve.rexc.RexcRefs
+ import io.github.expo.modules.v2.sharedobjects.SharedClassId
+ import io.github.expo.modules.v2.SharedObject
+ import io.github.expo.modules.v2.types.CppType
+@@ -24,7 +26,13 @@ internal class SharedObjectConverter(
+ 
+   override fun toJni(value: SharedObject?): Any? = value
+ 
++  // Rexc: a RexcBuffer crosses the binary buffer to Rust only as an async member's result: its handle, lent until Rust
++  // has read the result (RexcCalls.resolve), of which Rust takes a reference of its own (DESIGN.md, "Buffers").
+   override fun writeToBuffer(buf: BinaryBuffer, value: SharedObject?) {
++    if (sharedClass == RexcBuffer::class.java) {
++      buf.writePresent(value) { putLong(RexcRefs.lend(it)) }
++      return
++    }
+     error("No typed encoding for a shared object (${sharedClass.name})")
+   }
+ 
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedRefConverter.kt b/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedRefConverter.kt
+index a5f1084..e6d4083 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedRefConverter.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/converters/SharedRefConverter.kt
+@@ -1,5 +1,7 @@
+ package io.github.expo.modules.v2.converters
+ 
++import dev.improve.rexc.RexcRefs
++import dev.improve.rexc.RexcSharedRef
+ import io.github.expo.modules.v2.sharedobjects.SharedClassId
+ import io.github.expo.modules.v2.SharedRef
+ import io.github.expo.modules.v2.types.CppType
+@@ -22,22 +24,32 @@ internal class SharedRefConverter(
+   override fun fromJni(value: Any?): SharedRef<*>? =
+     handleNullable(value) { bridgeValue ->
+       val ref = bridgeValue as SharedRef<*>
+-      if (!refClass.isInstance(ref.ref)) {
+-        throw IllegalArgumentException(
+-          "Expected a SharedRef<${refClass.simpleName}>, got ${ref.javaClass.simpleName} " +
+-            "carrying a ${ref.ref.javaClass.simpleName}",
+-        )
+-      }
++      checkCarries(ref.ref, ref)
+       ref
+     }
+ 
+   override fun toJni(value: SharedRef<*>?): Any? = value
+ 
++  // Rexc: JavaScript never takes a shared object through the buffer, but Rust does, for a closure's argument or result
++  // and an event's payload: the carried object's handle (DESIGN.md, "Platform objects"). Written handles are lent for
++  // the call; read ones were given by Rust and are adopted.
+   override fun writeToBuffer(buf: BinaryBuffer, value: SharedRef<*>?) {
+-    error("No typed encoding for a shared ref (SharedRef<${refClass.name}>)")
++    buf.writePresent(value) { putLong(RexcRefs.lend(it.ref)) }
+   }
+ 
+-  override fun readFromBuffer(buf: BinaryBuffer): SharedRef<*>? {
+-    error("No typed decoding for a shared ref (SharedRef<${refClass.name}>)")
++  override fun readFromBuffer(buf: BinaryBuffer): SharedRef<*>? =
++    buf.readPresent {
++      val ref = RexcRefs.take(getLong())
++      checkCarries(ref, null)
++      RexcSharedRef(ref)
++    }
++
++  private fun checkCarries(ref: Any, wrapper: SharedRef<*>?) {
++    if (!refClass.isInstance(ref)) {
++      throw IllegalArgumentException(
++        "Expected a SharedRef<${refClass.simpleName}>, got ${wrapper?.javaClass?.simpleName ?: "one"} " +
++          "carrying a ${ref.javaClass.simpleName}",
++      )
++    }
+   }
+ }
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/events/Event.kt b/api/src/main/kotlin/io/github/expo/modules/v2/events/Event.kt
+index b7b2acb..7b0be48 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/events/Event.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/events/Event.kt
+@@ -60,7 +60,7 @@ class Event<T> internal constructor(
+ 
+     for (context in targets) {
+       context.scheduler.postOrExecuteIfOnJsThread {
+-        EventSupport.deliver(context, this, name, descriptor, useBuffer, payload)
++        context.deliverEvent(this, name, descriptor, useBuffer, payload)
+       }
+     }
+   }
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleBuilder.kt b/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleBuilder.kt
+index e753508..ab4406d 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleBuilder.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleBuilder.kt
+@@ -11,6 +11,12 @@ class ModuleBuilder {
+   internal val sharedClasses = mutableListOf<ModuleSharedClassDefinition>()
+   internal val events = mutableListOf<ModuleEventDefinition>()
+ 
++  /**
++   * Rexc: the exports only Rust calls or hears (`@RS`). They are declared like the rest, so Rust binds them, but
++   * JavaScript's registry leaves them out.
++   */
++  internal val rs = HashSet<String>()
++
+   fun function(
+     jsName: String,
+     vararg argTypes: AnyType,
+@@ -92,6 +98,11 @@ class ModuleBuilder {
+     events.add(ModuleEventDefinition(jsName = jsName, payloadType = resolved(type)))
+   }
+ 
++  /** Rexc: keeps the export already declared as [jsName] from JavaScript; Rust still binds it. */
++  fun rs(jsName: String) {
++    rs.add(jsName)
++  }
++
+   /**
+    * [type], its converter looked up now: a type with no bridge type fails the registration, not the
+    * first time JavaScript reads the module. The lookup is cached on the type's descriptor; its codes
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleRegistry.kt b/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleRegistry.kt
+index 712fac2..aa37a7c 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleRegistry.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/modules/ModuleRegistry.kt
+@@ -24,6 +24,9 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
+     lateinit var sharedClasses: List<ModuleSharedClassDefinition>
+       private set
+     lateinit var events: List<ModuleEventDefinition>
++
++    /** Rexc: the names of the `@RS` events, which JavaScript is told it cannot listen to. */
++    var rsEvents: List<String> = emptyList()
+       private set
+ 
+     init {
+@@ -49,11 +52,14 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
+       }
+     }
+ 
++    // Rexc: what only Rust calls or hears (`@RS`) is not JavaScript's.
+     private fun adopt(definition: ModuleBuilder) {
+-      properties = definition.properties
++      val rs = definition.rs
++      properties = definition.properties.filter { it.jsName !in rs }
+       sharedClasses = definition.sharedClasses
+-      events = definition.events
+-      functions = definition.functions
++      events = definition.events.filter { it.jsName !in rs }
++      rsEvents = definition.events.map { it.jsName }.filter { it in rs }
++      functions = definition.functions.filter { it.jsName !in rs }
+     }
+   }
+ 
+@@ -108,7 +114,11 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
+     synchronized(modules) {
+       require(name !in modules) { "Module '$name' is already registered" }
+ 
+-      module.bindContext(context)
++      // A module owned by a sharing context (Rexc) keeps that context: this registry only serves it.
++      val owner = module.contextOrNull
++      if (owner == null || owner === context || !owner.sharesModules) {
++        module.bindContext(context)
++      }
+       modules[name] = Entry(module, definition)
+     }
+   }
+@@ -119,13 +129,14 @@ class ModuleRegistry internal constructor(private val context: ExpoContext) {
+     val entry = synchronized(modules) { modules[name] } ?: return null
+     entry.define(name)
+     try {
+-      ModuleDescriptorEncoder.encode(
++      ModuleDescriptorEncoder.encodeModule(
+         BinaryBuffer.newSharedView(),
+         entry.functions,
+         entry.properties,
+         entry.sharedClasses,
+         entry.events,
+         moduleViews(name, entry.views),
++        entry.rsEvents,
+       )
+     } catch (overflow: BufferOverflowException) {
+       throw IllegalArgumentException(
+diff --git a/api/src/main/kotlin/io/github/expo/modules/v2/types/TypeDescriptor.kt b/api/src/main/kotlin/io/github/expo/modules/v2/types/TypeDescriptor.kt
+index 3bdaefa..8cf9c0d 100644
+--- a/api/src/main/kotlin/io/github/expo/modules/v2/types/TypeDescriptor.kt
++++ b/api/src/main/kotlin/io/github/expo/modules/v2/types/TypeDescriptor.kt
+@@ -5,6 +5,7 @@ import io.github.expo.modules.v2.converters.BooleanConverter
+ import io.github.expo.modules.v2.converters.ByteArrayConverter
+ import io.github.expo.modules.v2.converters.DoubleArrayConverter
+ import io.github.expo.modules.v2.converters.DoubleConverter
++import io.github.expo.modules.v2.converters.PrimitiveLambda
+ import io.github.expo.modules.v2.converters.FloatArrayConverter
+ import io.github.expo.modules.v2.converters.FloatConverter
+ import io.github.expo.modules.v2.converters.FunctionConverter
+@@ -207,6 +208,16 @@ sealed interface TypeDescriptor {
+     val returns: ObjectLike,
+     val isSuspend: Boolean,
+     val isNullable: Boolean,
++    /**
++     * For a primitive `fun interface` parameter (the compiler plugin's): its shape and the factory of its object,
++     * which calls with nothing boxed. Null for a lambda type.
++     */
++    val primitive: PrimitiveLambda? = null,
++    /**
++     * For any other `fun interface` parameter (a generated Spec's closure type): makes the interface's object over the
++     * lambda its method's types describe. Null for a lambda type.
++     */
++    val wrap: ((Any) -> Any)? = null,
+   ) : ObjectLike {
+     @Volatile
+     private var resolved: TypeConverter<*>? = null
+diff --git a/build.gradle.kts b/build.gradle.kts
+index c37c597..85b843a 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -9,6 +9,7 @@ plugins {
+   // classloader with the Kotlin Gradle plugin (its built-in Kotlin drives KGP's compile task) and
+   // with the publish plugin, which detects the AGP version.
+   alias(libs.plugins.android.library) apply false
++  alias(libs.plugins.android.application) apply false
+   alias(libs.plugins.vanniktech.mavenPublish) apply false
+   base
+ }
+@@ -16,7 +17,10 @@ plugins {
+ val expoModulesV2Version: String = libs.versions.expo.modules.v2.get()
+ 
+ allprojects {
+-  group = "io.github.expo"
++  // Rexc publishes its fork of expo-modules-v2 under its own group, with upstream's artifact ids and a
++  // `<upstream>-rexc.<n>` version (UPSTREAM.md). Upstream's Kotlin packages keep their names; Rexc's own code is
++  // in `dev.improve.rexc`.
++  group = "dev.improve.rexc"
+   version = expoModulesV2Version
+ }
+ 
+@@ -54,6 +58,12 @@ fun Project.configureJavaCompatibility() {
+ 
+ fun Project.configureCentralPublishing() {
+   plugins.withId("com.vanniktech.maven.publish") {
++    // Rexc: a file repository a consuming app resolves the fork from (`-PrexcMavenRepo=<dir>`).
++    providers.gradleProperty("rexcMavenRepo").orNull?.let { dir ->
++      extensions.configure<org.gradle.api.publish.PublishingExtension> {
++        repositories { maven { name = "rexcLocal"; url = uri(dir) } }
++      }
++    }
+     extensions.configure<MavenPublishBaseExtension> {
+       publishToMavenCentral(automaticRelease = true)
+ 
+diff --git a/compiler-plugin/box-support/io/github/expo/modules/v2/boxsupport/Exports.kt b/compiler-plugin/box-support/io/github/expo/modules/v2/boxsupport/Exports.kt
+index 33b7636..a4a8949 100644
+--- a/compiler-plugin/box-support/io/github/expo/modules/v2/boxsupport/Exports.kt
++++ b/compiler-plugin/box-support/io/github/expo/modules/v2/boxsupport/Exports.kt
+@@ -35,6 +35,12 @@ fun assertExports(module: Module, expected: ExportsSpec.() -> Unit) {
+   check(module.javaClass.simpleName, builder, ExportsSpec().apply(expected))
+ }
+ 
++/** The descriptors of the arguments [module]'s generated definition declares for its function [jsName]. */
++fun argumentDescriptors(module: Module, jsName: String): List<TypeDescriptor> {
++  val builder = ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }
++  return builder.functions.single { it.jsName == jsName }.argTypes.map { it.descriptor }
++}
++
+ /** The same for a shared-object class, whose `define$ExpoModulesV2` is static. */
+ fun assertExports(sharedObject: KClass<out SharedObject>, expected: ExportsSpec.() -> Unit) {
+   val builder = ModuleBuilder()
+@@ -301,3 +307,7 @@ private const val GENERATED_SUFFIX = "\$ExpoModulesV2"
+ private const val DEFINE = "define$GENERATED_SUFFIX"
+ private const val TRAMPOLINE = "__trampoline$GENERATED_SUFFIX"
+ private const val CONSTRUCTOR = "__construct$GENERATED_SUFFIX"
++
++/** Rexc: the exports of [module] that only Rust calls or hears (`@RS`), which JavaScript's registry leaves out. */
++fun rsExports(module: Module): Set<String> =
++  ModuleBuilder().also { module.`define$ExpoModulesV2`(it) }.rs.toSet()
+diff --git a/compiler-plugin/build.gradle.kts b/compiler-plugin/build.gradle.kts
+index 76187a5..62fef4c 100644
+--- a/compiler-plugin/build.gradle.kts
++++ b/compiler-plugin/build.gradle.kts
+@@ -55,21 +55,26 @@ val testFixturesCompatSourceDirs: List<File> =
+   compatSourceDirsFor(layout.projectDirectory.dir("test-fixtures-compat").asFile, kotlinVersion)
+ 
+ val testDataDir: Directory = layout.projectDirectory.dir("testData")
++// Rexc: its sources, test fixtures and test data for this module are in the Rexc checkout around this copy (`packages/dev/improve/rexc/android/compiler-plugin`).
++val rexcDir: Directory = layout.settingsDirectory.dir("packages/dev/improve/rexc/android/compiler-plugin")
++val rexcTestDataDir: Directory = rexcDir.dir("testData")
++// Typegen's tests read the same on every Kotlin release, so they keep one directory, outside the tiers.
++val typegenTestDataDir: Directory = rexcDir.dir("typegenTestData")
+ val testGenDirectory = layout.buildDirectory.dir("test-gen")
+ 
+ sourceSets {
+   main {
+-    java.setSrcDirs(listOf("src"))
++    java.setSrcDirs(listOf("src", rexcDir.dir("src")))
+     kotlin.srcDirs(compatSourceDirs)
+     resources.setSrcDirs(listOf("resources"))
+   }
+   testFixtures {
+-    java.setSrcDirs(listOf("test-fixtures"))
++    java.setSrcDirs(listOf("test-fixtures", rexcDir.dir("test-fixtures")))
+     kotlin.srcDirs(testFixturesCompatSourceDirs)
+   }
+   test {
+     java.setSrcDirs(listOf("test", testGenDirectory))
+-    resources.setSrcDirs(listOf(testDataDir))
++    resources.setSrcDirs(listOf(testDataDir, rexcTestDataDir))
+   }
+   // Helpers the box tests call, such as `expectExports`: compiled here against :api and put on the
+   // box tests' classpath beside it (see `recordsRuntime.classpath` below), so no test carries a copy.
+@@ -189,6 +194,12 @@ val generateTests by tasks.registering(JavaExec::class) {
+   inputs.dir(testDataDir)
+     .withPropertyName("testData")
+     .withPathSensitivity(PathSensitivity.RELATIVE)
++  inputs.dir(typegenTestDataDir)
++    .withPropertyName("typegenTestData")
++    .withPathSensitivity(PathSensitivity.RELATIVE)
++  inputs.dir(rexcTestDataDir)
++    .withPropertyName("rexcTestData")
++    .withPathSensitivity(PathSensitivity.RELATIVE)
+   outputs.dir(testGenDirectory)
+     .withPropertyName("generatedTests")
+ 
+@@ -199,6 +210,8 @@ val generateTests by tasks.registering(JavaExec::class) {
+     listOf(
+       testGenDirectory.get().asFile.absolutePath,
+       testDataDir.asFile.absolutePath,
++      typegenTestDataDir.asFile.absolutePath,
++      rexcTestDataDir.asFile.absolutePath,
+     ),
+   )
+ }
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2CommandLineProcessor.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2CommandLineProcessor.kt
+index 9f00e92..9dd7a1d 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2CommandLineProcessor.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2CommandLineProcessor.kt
+@@ -9,6 +9,11 @@ import org.jetbrains.kotlin.config.CompilerConfigurationKey
+ 
+ object ExpoModulesV2ConfigurationKeys {
+   val PACKAGE_NAME = CompilerConfigurationKey<String>("Expo Modules v2 package name")
++  /**
++   * Where to write the compilation's JavaScript surface for typegen, or absent to write none. See
++   * `typegen/ExportedSurface.kt` for what the file holds.
++   */
++  val TYPEGEN_OUTPUT: CompilerConfigurationKey<String> = CompilerConfigurationKey.create("typegen output")
+ }
+ 
+ @Suppress("unused")
+@@ -17,7 +22,7 @@ class ExpoModulesV2CommandLineProcessor : CommandLineProcessor {
+     get() = BuildConfig.KOTLIN_PLUGIN_ID
+ 
+   override val pluginOptions: Collection<CliOption>
+-    get() = listOf(PACKAGE_NAME_OPTION)
++    get() = listOf(PACKAGE_NAME_OPTION, TYPEGEN_OUTPUT_OPTION)
+ 
+   override fun processOption(
+     option: AbstractCliOption,
+@@ -29,6 +34,7 @@ class ExpoModulesV2CommandLineProcessor : CommandLineProcessor {
+         configuration.put(ExpoModulesV2ConfigurationKeys.PACKAGE_NAME, parsePackageName(value))
+       }
+ 
++      TYPEGEN_OUTPUT_OPTION.optionName -> configuration.put(ExpoModulesV2ConfigurationKeys.TYPEGEN_OUTPUT, value)
+       else -> error("Unexpected config option: '${option.optionName}'")
+     }
+   }
+@@ -53,5 +59,13 @@ class ExpoModulesV2CommandLineProcessor : CommandLineProcessor {
+       required = false,
+       allowMultipleOccurrences = false,
+     )
++
++    val TYPEGEN_OUTPUT_OPTION = CliOption(
++      optionName = "typegenOutput",
++      valueDescription = "<path>",
++      description = "Write the JavaScript surface of the compilation to this file, for typegen",
++      required = false,
++      allowMultipleOccurrences = false,
++    )
+   }
+ }
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2ComponentRegistrar.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2ComponentRegistrar.kt
+index 9b2fe54..828ddf1 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2ComponentRegistrar.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ExpoModulesV2ComponentRegistrar.kt
+@@ -8,7 +8,9 @@ import org.jetbrains.kotlin.cli.common.messages.MessageCollector
+ import org.jetbrains.kotlin.cli.jvm.config.jvmClasspathRoots
+ import org.jetbrains.kotlin.config.CommonConfigurationKeys
+ import org.jetbrains.kotlin.config.CompilerConfiguration
++import org.jetbrains.kotlin.config.messageCollector
+ import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
++import java.io.File
+ 
+ class ExpoModulesV2ComponentRegistrar : ExpoCompilerPluginRegistrar() {
+   override val supportsK2: Boolean
+@@ -20,6 +22,7 @@ class ExpoModulesV2ComponentRegistrar : ExpoCompilerPluginRegistrar() {
+ 
+     val hints = ModuleHintScanner { configuration.jvmClasspathRoots }
+     val messages = configuration.get(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
+-    IrGenerationExtension.registerExtension(ExpoModulesV2IrGenerationExtension(hints, packageName, messages))
++    val typegenOutput = configuration.get(ExpoModulesV2ConfigurationKeys.TYPEGEN_OUTPUT)?.let(::File)
++    IrGenerationExtension.registerExtension(ExpoModulesV2IrGenerationExtension(hints, packageName, messages, typegenOutput))
+   }
+ }
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/Identifiers.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/Identifiers.kt
+index e0e7202..12de70f 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/Identifiers.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/Identifiers.kt
+@@ -11,6 +11,8 @@ object Identifiers {
+   private object Packages {
+     /** The public surface: the annotations, and the two base classes a user extends. */
+     val API = FqName("io.github.expo.modules.v2")
++    /** Rexc: `@RexcModule` and `@Rexc`, read as `@ExpoModule` and `@JS` plus a Rust surface. */
++    val REXC = FqName("dev.improve.rexc")
+     val RECORDS = FqName("io.github.expo.modules.v2.records")
+     val UNIONS = FqName("io.github.expo.modules.v2.unions")
+     val READERS = FqName("io.github.expo.modules.v2.records.readers")
+@@ -125,6 +127,12 @@ object Identifiers {
+     val RecordAnnotation = classId(Packages.API, "Record")
+     val JSAnnotation = classId(Packages.API, "JS")
+     val ExpoModuleAnnotation = classId(Packages.API, "ExpoModule")
++    val RexcModuleAnnotation = classId(Packages.REXC, "RexcModule")
++    val RexcAnnotation = classId(Packages.REXC, "Rexc")
++    val RexcSpecAnnotation = classId(Packages.REXC, "RexcSpec")
++    val RexcPinAnnotation = classId(Packages.REXC, "RexcPin")
++    val RexcUnionAnnotation = classId(Packages.REXC, "RexcUnion")
++    val RSAnnotation = classId(Packages.REXC, "RS")
+     val BufferModeAnnotation = classId(Packages.API, "BufferMode")
+     val ExpoSharedObjectAnnotation = classId(Packages.API, "ExpoSharedObject")
+     val EventAnnotation = classId(Packages.API, "Event")
+@@ -134,6 +142,9 @@ object Identifiers {
+     val ViewPropsAnnotation = classId(Packages.API, "ViewProps")
+     val ExpoViewAnnotation = classId(Packages.API, "ExpoView")
+ 
++    /** The marker of an enum that crosses to JavaScript. */
++    val EnumerableInterface = classId(Packages.API, "Enumerable")
++
+     /** Kolibri's marker for what native code looks up by name; the consumer R8 rules keep it. */
+     val CalledFromNativeAnnotation = classId(Packages.KOLIBRI, "CalledFromNative")
+ 
+@@ -221,6 +232,12 @@ object Identifiers {
+     val RECORD_ANNOTATION: FqName = Classes.RecordAnnotation.asSingleFqName()
+     val JS_ANNOTATION: FqName = Classes.JSAnnotation.asSingleFqName()
+     val EXPO_MODULE_ANNOTATION: FqName = Classes.ExpoModuleAnnotation.asSingleFqName()
++    val REXC_MODULE_ANNOTATION: FqName = Classes.RexcModuleAnnotation.asSingleFqName()
++    val REXC_ANNOTATION: FqName = Classes.RexcAnnotation.asSingleFqName()
++    val REXC_SPEC_ANNOTATION: FqName = Classes.RexcSpecAnnotation.asSingleFqName()
++    val REXC_PIN_ANNOTATION: FqName = Classes.RexcPinAnnotation.asSingleFqName()
++    val REXC_UNION_ANNOTATION: FqName = Classes.RexcUnionAnnotation.asSingleFqName()
++    val RS_ANNOTATION: FqName = Classes.RSAnnotation.asSingleFqName()
+     val BUFFER_MODE_ANNOTATION: FqName = Classes.BufferModeAnnotation.asSingleFqName()
+     val SHARED_OBJECT_ANNOTATION: FqName = Classes.ExpoSharedObjectAnnotation.asSingleFqName()
+     val EVENT_ANNOTATION: FqName = Classes.EventAnnotation.asSingleFqName()
+@@ -229,6 +246,7 @@ object Identifiers {
+     val VIEW_PROPS_ANNOTATION: FqName = Classes.ViewPropsAnnotation.asSingleFqName()
+     val EXPO_VIEW_ANNOTATION: FqName = Classes.ExpoViewAnnotation.asSingleFqName()
+     val TAG_ANNOTATION: FqName = Classes.TagAnnotation.asSingleFqName()
++    val ENUMERABLE: FqName = Classes.EnumerableInterface.asSingleFqName()
+     val PROMISE: FqName = Classes.Promise.asSingleFqName()
+   }
+ 
+@@ -275,6 +293,7 @@ object Identifiers {
+     // Module members.
+     val DEFINE_FUNCTION = Name.identifier(Literals.DEFINE_FUNCTION)
+     val NAME_FUNCTION = Name.identifier(Literals.NAME_FUNCTION)
++    val REXC_FUNCTION = Name.identifier(Literals.REXC_FUNCTION)
+     val REGISTER_SHARED_CLASS = Name.identifier("register")
+     val RESERVE_SHARED_CLASS = Name.identifier("reserve")
+     val GET_ADDITIONAL_MEMORY_PRESSURE = Name.identifier("getAdditionalMemoryPressure")
+@@ -301,6 +320,10 @@ object Identifiers {
+     val ARG_RETURNS = Name.identifier("returns")
+     val ARG_CLASSES = Name.identifier("classes")
+     val ARG_VIEWS = Name.identifier("views")
++    val ARG_RS = Name.identifier("rs")
++    val ARG_JS = Name.identifier("js")
++    val ARG_FINGERPRINT = Name.identifier("fingerprint")
++    val ARG_SHAPE = Name.identifier("shape")
+   }
+ 
+   object Literals {
+@@ -311,6 +334,7 @@ object Identifiers {
+     const val VIEWS_FUNCTION = "views\$ExpoModulesV2"
+     const val DEFINE_FUNCTION = "define\$ExpoModulesV2"
+     const val NAME_FUNCTION = "name\$ExpoModulesV2"
++    const val REXC_FUNCTION = "rexc\$ExpoModulesV2"
+     const val DESCRIPTOR_FIELD_PREFIX = "type\$"
+     const val TRAMPOLINE_SUFFIX = "__trampoline\$ExpoModulesV2"
+ 
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulePredicates.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulePredicates.kt
+index 6104a8a..d6e0fab 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulePredicates.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulePredicates.kt
+@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
+  */
+ class ExpoModulePredicates(session: FirSession) : FirExtensionSessionComponent(session) {
+   val predicate: LookupPredicate = LookupPredicate.create {
+-    annotated(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
++    annotated(Identifiers.FqNames.EXPO_MODULE_ANNOTATION, Identifiers.FqNames.REXC_MODULE_ANNOTATION)
+   }
+ 
+   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulesV2FirRegistrar.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulesV2FirRegistrar.kt
+index 0365556..2b62175 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulesV2FirRegistrar.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/ExpoModulesV2FirRegistrar.kt
+@@ -29,6 +29,8 @@ class ExpoModulesV2FirRegistrar(
+     +::JSCheckers
+     +::ExpoModuleCheckers
+     +::BufferModeCheckers
++    +::RexcCheckers
++    +::RexcUnionCheckers
+     +::SharedObjectCheckers
+     +::EventCheckers
+     +::ConstantCheckers
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/FunctionTypeShapes.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/FunctionTypeShapes.kt
+index 3e643f4..89b1a4e 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/FunctionTypeShapes.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/FunctionTypeShapes.kt
+@@ -1,14 +1,18 @@
+ package io.github.expo.modules.v2.compiler.fir
+ 
+ import io.github.expo.modules.v2.compiler.Identifiers
++import org.jetbrains.kotlin.descriptors.ClassKind
++import org.jetbrains.kotlin.descriptors.Modality
+ import org.jetbrains.kotlin.fir.FirSession
++import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
++import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+ import org.jetbrains.kotlin.fir.declarations.FirFunction
+ import org.jetbrains.kotlin.fir.types.ConeKotlinType
+ import org.jetbrains.kotlin.fir.types.ConeStarProjection
+ import org.jetbrains.kotlin.fir.types.classId
+ import org.jetbrains.kotlin.fir.types.coneType
+-import org.jetbrains.kotlin.fir.types.isMarkedNullable
+ import org.jetbrains.kotlin.fir.types.isExtensionFunctionType
++import org.jetbrains.kotlin.fir.types.isMarkedNullable
+ import org.jetbrains.kotlin.fir.types.type
+ 
+ private val FUNCTION_TYPE_NAME = Regex("kotlin/(coroutines/Suspend)?Function\\d+")
+@@ -30,6 +34,7 @@ internal fun ConeKotlinType.containsLambdaType(): Boolean =
+ internal fun functionTypeShape(declaration: FirFunction, session: FirSession): String? {
+   for (parameter in declaration.valueParameters) {
+     val type = parameter.returnTypeRef.coneType
++    funInterfaceShape(type, session)?.let { return it }
+     if (!type.isLambdaType()) {
+       if (type.containsLambdaType()) {
+         return "take a function type nested inside another type - a JavaScript function only " +
+@@ -43,7 +48,8 @@ internal fun functionTypeShape(declaration: FirFunction, session: FirSession): S
+         "take a function type with a receiver - JavaScript passes its arguments by position"
+ 
+       type.typeArguments.size - 1 > Identifiers.MAX_ARGUMENTS ->
+-        "take a function type with more than ${Identifiers.MAX_ARGUMENTS} parameters"
++        "take a function type with more than ${Identifiers.MAX_ARGUMENTS} parameters - pass a @Record that " +
++          "holds them instead"
+ 
+       type.typeArguments.any { it.type?.containsLambdaType() == true } ->
+         "take a function type that takes or returns another function type"
+@@ -58,6 +64,32 @@ internal fun functionTypeShape(declaration: FirFunction, session: FirSession): S
+   return null
+ }
+ 
++/**
++ * What is wrong with a `fun interface` parameter, if anything. One crosses as the lambda type of its method (REXC.md
++ * 5.5: a generated Spec's closure types are these), `suspend` or not; one whose method takes and returns only non-null
++ * `Int`, `Long`, `Float`, `Double` and `Boolean` (or returns `Unit`) calls with nothing boxed (the IR's
++ * `primitiveSam`).
++ */
++private fun funInterfaceShape(type: ConeKotlinType, session: FirSession): String? {
++  val symbol = type.toRegularClassSymbol(session) ?: return null
++  if (symbol.classKind != ClassKind.INTERFACE || !symbol.resolvedStatus.isFun) return null
++  val method = symbol.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull { it.resolvedStatus.modality == Modality.ABSTRACT }
++    ?: return null
++  val types = method.valueParameterSymbols.map { it.resolvedReturnType } + method.resolvedReturnType
++  return when {
++    symbol.typeParameterSymbols.isNotEmpty() || method.typeParameterSymbols.isNotEmpty() ->
++      "take a generic fun interface - a closure names its types"
++    method.receiverParameterSymbol != null -> "take a fun interface whose method has a receiver - a closure passes its arguments by position"
++    method.valueParameterSymbols.size > Identifiers.MAX_ARGUMENTS ->
++      "take a fun interface whose method has more than ${Identifiers.MAX_ARGUMENTS} parameters - pass a @Record " +
++        "that holds them instead"
++    types.any { it.containsLambdaType() } -> "take a fun interface that takes or returns a function type"
++    method.valueParameterSymbols.any { it.resolvedReturnType.classId == Identifiers.Classes.Promise } ->
++      "take a fun interface with a `Promise` parameter - JavaScript cannot receive one"
++    else -> null
++  }
++}
++
+ /**
+  * What is wrong with the `Promise` a lambda type mentions, if anything. A lambda may return one,
+  * to get the JavaScript promise without waiting for it, but never take one: JavaScript cannot
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSCheckers.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSCheckers.kt
+index 6ed2ea1..9d17d99 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSCheckers.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSCheckers.kt
+@@ -94,7 +94,7 @@ class JSCheckers(session: FirSession) : FirAdditionalCheckersExtension(session)
+ 
+         parameters.size > Identifiers.MAX_ARGUMENTS ->
+           "declare more than ${Identifiers.MAX_ARGUMENTS} arguments (this one declares " +
+-            "${parameters.size})"
++            "${parameters.size}) - pass a @Record that holds them instead"
+ 
+         else -> promiseShape(declaration) ?: functionTypeShape(declaration, session)
+       }
+@@ -205,6 +205,7 @@ internal fun FirAnnotation.classListArgument(name: Name): List<FirRegularClassSy
+ 
+ internal fun FirDeclaration.jsAnnotation(session: FirSession): FirAnnotation? =
+   getAnnotationByClassId(Identifiers.Classes.JSAnnotation, session)
++    ?: getAnnotationByClassId(Identifiers.Classes.RexcAnnotation, session)
+ 
+ internal fun FirDeclaration.eventAnnotation(session: FirSession): FirAnnotation? =
+   getAnnotationByClassId(Identifiers.Classes.EventAnnotation, session)
+@@ -214,6 +215,11 @@ internal fun FirBasedSymbol<*>.sharedObjectAnnotation(session: FirSession): FirA
+ 
+ internal fun FirBasedSymbol<*>.expoModuleAnnotation(session: FirSession): FirAnnotation? =
+   getAnnotationByClassId(Identifiers.Classes.ExpoModuleAnnotation, session)
++    ?: getAnnotationByClassId(Identifiers.Classes.RexcModuleAnnotation, session)
++
++/** Rexc: `@RexcSpec`, which marks a generated Spec, the one place Rust-callable members are declared. */
++internal fun FirBasedSymbol<*>.rexcSpecAnnotation(session: FirSession): FirAnnotation? =
++  getAnnotationByClassId(Identifiers.Classes.RexcSpecAnnotation, session)
+ 
+ /** The `name` argument, or null when it is absent or empty. */
+ internal fun FirAnnotation.exportName(session: FirSession): Name? =
+@@ -255,7 +261,8 @@ internal fun checkExportedClassShape(
+ internal fun FirDeclaration.exportContainer(session: FirSession): FirRegularClassSymbol? {
+   val container = symbolOrNull()?.containingClass() as? FirRegularClassSymbol ?: return null
+   return container.takeIf {
+-    it.expoModuleAnnotation(session) != null || it.sharedObjectAnnotation(session) != null
++    it.expoModuleAnnotation(session) != null || it.sharedObjectAnnotation(session) != null ||
++      it.rexcSpecAnnotation(session) != null
+   }
+ }
+ 
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSPredicates.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSPredicates.kt
+index 9ee98cb..709f56c 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSPredicates.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/JSPredicates.kt
+@@ -10,7 +10,7 @@ import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
+ 
+ class JSPredicates(session: FirSession): FirExtensionSessionComponent(session) {
+   val predicate: DeclarationPredicate = DeclarationPredicate.create {
+-    annotated(Identifiers.FqNames.JS_ANNOTATION)
++    annotated(Identifiers.FqNames.JS_ANNOTATION, Identifiers.FqNames.REXC_ANNOTATION)
+   }
+ 
+   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionCheckers.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionCheckers.kt
+index b72d33a..fe515f3 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionCheckers.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionCheckers.kt
+@@ -80,6 +80,11 @@ class UnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(sessio
+         return
+       }
+ 
++      // Rexc: Rust names the case of a `@RexcUnion` by index, so no case hides behind another.
++      if (declaration.symbol.isRexcUnion(session)) {
++        return
++      }
++
+       // A variant of an unsupported shape is reported on itself, by UnionVariantChecker.
+       val shapes = variants.mapNotNull { variantShapeOf(it, session).takeIf { shape -> shape.isValid } }
+       val unreachable = firstUnreachable(shapes, session) ?: return
+@@ -150,16 +155,27 @@ class UnionCheckers(session: FirSession) : FirAdditionalCheckersExtension(sessio
+       reporter: DiagnosticReporter,
+     ) {
+       val session = context.session
+-      declaration.symbol.unionSupertype(session) ?: return
++      val union = declaration.symbol.unionSupertype(session) ?: return
+ 
+       val shape = variantShapeOf(declaration.symbol, session)
+       shape.unsupported?.let { reason ->
+         reporter.reportOn(declaration.source, UnionDiagnostics.UNION_UNSUPPORTED_VARIANT, reason, context)
+         return
+       }
+-      if (shape.nullableValue) {
++      // Rexc: a `@RexcUnion` case may carry a nullable value: Rust names the case, so null picks no other.
++      if (shape.nullableValue && !union.isRexcUnion(session)) {
+         reporter.reportOn(declaration.source, UnionDiagnostics.UNION_VARIANT_WITH_NULLABLE_VALUE, context)
+       }
++      // Rexc: a `@RexcUnion` case may hold another union (an `@Union` or a `@RexcUnion`): Rust names both cases.
++      if (shape.nestedUnion && !union.isRexcUnion(session)) {
++        reporter.reportOn(
++          declaration.source,
++          UnionDiagnostics.UNION_UNSUPPORTED_VARIANT,
++          "a class holding another @Union - make its variants variants of this union, or make this union a " +
++            "@RexcUnion, which Kotlin and Rust pass and JavaScript doesn't",
++          context,
++        )
++      }
+     }
+   }
+ }
+@@ -192,9 +208,11 @@ private class VariantShape(
+   /** What a value variant crosses as, type arguments included; null for an object or a record. */
+   val valueType: ConeKotlinType? = null,
+   val nullableValue: Boolean = false,
++  /** Holds another union, which JavaScript can't pick inside this one: only a `@RexcUnion` may. */
++  val nestedUnion: Boolean = false,
+   val unsupported: String? = null,
+ ) {
+-  val isValid: Boolean get() = unsupported == null && !nullableValue && kind != null
++  val isValid: Boolean get() = unsupported == null && !nullableValue && !nestedUnion && kind != null
+ 
+   val name: String get() = symbol.name.asString()
+ 
+@@ -281,10 +299,7 @@ private fun variantShapeOf(symbol: FirRegularClassSymbol, session: FirSession):
+     session.symbolProvider.getClassLikeSymbolByClassId(it) as? FirRegularClassSymbol
+   }
+   if (valueClass != null && valueClass.isUnion(session)) {
+-    return VariantShape(
+-      symbol,
+-      unsupported = "a class holding another @Union - make its variants variants of this union",
+-    )
++    return VariantShape(symbol, nestedUnion = true)
+   }
+ 
+   val kind = jsKindOf(valueType, valueClass, session)
+@@ -294,6 +309,13 @@ private fun variantShapeOf(symbol: FirRegularClassSymbol, session: FirSession):
+     tag,
+     valueType = valueType,
+     valueClassId = valueType.classId,
++    // A case wrapping a record takes the objects that record takes, as the record itself does: native
++    // code checks the same required fields before it offers an object to the case.
++    requiredFields = if (kind == JsKind.OBJECT && valueClass != null && valueClass.isRecord(session)) {
++      requiredFieldsOf(valueClass)
++    } else {
++      emptySet()
++    },
+   )
+ }
+ 
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionPredicates.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionPredicates.kt
+index 198db82..f07bed4 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionPredicates.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/fir/UnionPredicates.kt
+@@ -6,11 +6,13 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
+ import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
+ import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
+ import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
++import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
+ import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+ 
+ class UnionPredicates(session: FirSession) : FirExtensionSessionComponent(session) {
+   val predicate: DeclarationPredicate = DeclarationPredicate.create {
+-    annotated(Identifiers.FqNames.UNION_ANNOTATION)
++    // Rexc: a `@RexcUnion` is a union too, with the same codec and without JavaScript's rules.
++    annotated(Identifiers.FqNames.UNION_ANNOTATION, Identifiers.FqNames.REXC_UNION_ANNOTATION)
+   }
+ 
+   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+@@ -22,3 +24,7 @@ val FirSession.unionPredicates: UnionPredicates by FirSession.sessionComponentAc
+ 
+ fun FirClassSymbol<*>.isUnion(session: FirSession): Boolean =
+   session.predicateBasedProvider.matches(session.unionPredicates.predicate, this)
++
++/** Rexc: whether [this] is a `@RexcUnion`, a union Rust passes by index and JavaScript never decodes. */
++fun FirClassSymbol<*>.isRexcUnion(session: FirSession): Boolean =
++  getAnnotationByClassId(Identifiers.Classes.RexcUnionAnnotation, session) != null
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/DescriptorFields.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/DescriptorFields.kt
+index 7d1a0d0..2e44130 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/DescriptorFields.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/DescriptorFields.kt
+@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
+ import org.jetbrains.kotlin.ir.types.IrType
+ import org.jetbrains.kotlin.ir.util.defaultType
+ import org.jetbrains.kotlin.ir.util.render
++import org.jetbrains.kotlin.ir.util.patchDeclarationParents
+ import org.jetbrains.kotlin.name.Name
+ 
+ internal class DescriptorFields(
+@@ -61,6 +62,8 @@ internal class DescriptorFields(
+       }.apply {
+         parent = owner
+         initializer = context.irFactory.createSyntheticExpressionBody(descriptor)
++        // A primitive `fun interface`'s descriptor holds lambdas (TypeDescriptorPoet.primitiveLambda): this field owns them.
++        initializer?.patchDeclarationParents(this)
+       }
+     owner.declarations.add(perClass.size, field)
+     perClass[key] = field
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModuleIrTransformer.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModuleIrTransformer.kt
+index f035683..f8879de 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModuleIrTransformer.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModuleIrTransformer.kt
+@@ -31,6 +31,7 @@ internal class ExpoModuleIrTransformer(
+   private val symbols: SymbolFinder,
+   context: IrPluginContext,
+   poet: TypeDescriptorPoet,
++  private val rexc: RexcSurface,
+ ) : IrVisitorVoid() {
+   private val irFactory = context.irFactory
+   private val irBuiltIns = context.irBuiltIns
+@@ -49,13 +50,21 @@ internal class ExpoModuleIrTransformer(
+   override fun visitClass(declaration: IrClass) {
+     declaration.acceptChildrenVoid(this)
+ 
++    // Rexc: a generated Spec owns its events. They are bound here, in the Spec's own initializers, so the
++    // implementing class only emits them; everything else of the Spec is bound on the implementing class.
++    if (declaration.hasAnnotation(Identifiers.FqNames.REXC_SPEC_ANNOTATION)) {
++      events.bind(declaration, members.specEvents(declaration))
++      return
++    }
++
+     val annotation = declaration.getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)
++      ?: declaration.getAnnotation(Identifiers.FqNames.REXC_MODULE_ANNOTATION)
+       ?: return
+ 
+     val exported = members.of(declaration)
+     trampolines.generate(declaration, exported)
+-    events.bind(declaration, exported.filterIsInstance<ExportedEvent>())
+-    val jsName = jsNameOf(declaration, annotation)
++    events.bind(declaration, exported.filterIsInstance<ExportedEvent>().filter { it.property.parent == declaration })
++    val jsName = declaration.moduleJsName()
+     definition.fill(
+       define = inheritedOverride(declaration, Identifiers.Names.DEFINE_FUNCTION, symbols.functions.define),
+       owner = declaration,
+@@ -73,6 +82,18 @@ internal class ExpoModuleIrTransformer(
+       }
+     }
+ 
++    // Rexc: the member table of what the Spec declares, read by the runtime in place of annotations and reflection.
++    if (declaration.hasAnnotation(Identifiers.FqNames.REXC_MODULE_ANNOTATION)) {
++      val entries = rexc.describe(declaration, jsName, exported)
++      symbols.functions.rexcMembers?.let { rexcMembers ->
++        definition.fillName(
++          function = inheritedOverride(declaration, Identifiers.Names.REXC_FUNCTION, rexcMembers),
++          owner = declaration,
++          jsName = entries.joinToString("\n") { it.line() },
++        )
++      }
++    }
++
+     // Lets the registry register the module by name and define it only when JavaScript reads it.
+     symbols
+       .functions
+@@ -90,11 +111,6 @@ internal class ExpoModuleIrTransformer(
+     }
+   }
+ 
+-  private fun jsNameOf(moduleClass: IrClass, annotation: IrConstructorCall): String =
+-    annotation.stringArgument(Identifiers.Names.ARG_NAME)
+-      ?.takeIf { it.isNotEmpty() }
+-      ?: moduleClass.name.asString()
+-
+   private fun sharedClassesOf(
+     moduleClass: IrClass,
+     annotation: IrConstructorCall,
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModulesV2IrGenerationExtension.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModulesV2IrGenerationExtension.kt
+index 616a888..ba8dce1 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModulesV2IrGenerationExtension.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExpoModulesV2IrGenerationExtension.kt
+@@ -1,27 +1,37 @@
+ package io.github.expo.modules.v2.compiler.ir
+ 
++import io.github.expo.modules.v2.compiler.typegen.Typegen
+ import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
+ import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
++import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
+ import org.jetbrains.kotlin.cli.common.messages.MessageCollector
+ import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+ import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
+ import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
++import java.io.File
+ 
+ class ExpoModulesV2IrGenerationExtension(
+   private val hints: ModuleHintScanner,
+   private val packageName: String? = null,
+   private val messages: MessageCollector = MessageCollector.NONE,
++  /** Where to write the surface for typegen, or null to write none. */
++  private val typegenOutput: File? = null,
+ ) : IrGenerationExtension {
+   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
+     val symbols = SymbolFinder(pluginContext)
++
++    // First, while the IR is still what the user wrote: the transformers below add to it.
++    typegenOutput?.let { Typegen.write(moduleFragment, pluginContext, symbols, it, messages) }
++
+     val poet = TypeDescriptorPoet(pluginContext, symbols, moduleFragment)
++    val rexc = RexcSurface { message -> messages.report(CompilerMessageSeverity.ERROR, message) }
+ 
+     val visitors = listOf(
+       RecordCodecIrTransformer(pluginContext, symbols, poet),
+       UnionCodecIrTransformer(pluginContext, symbols, poet),
+       ViewPropsIrTransformer(pluginContext, symbols, poet),
+       ExpoViewIrTransformer(pluginContext, symbols, poet),
+-      ExpoModuleIrTransformer(symbols, pluginContext, poet),
++      ExpoModuleIrTransformer(symbols, pluginContext, poet, rexc),
+       ExpoSharedObjectIrTransformer(pluginContext, symbols, poet)
+     )
+     visitors.forEach(moduleFragment::acceptChildrenVoid)
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExportedMembers.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExportedMembers.kt
+index e5cee2f..13e4126 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExportedMembers.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ExportedMembers.kt
+@@ -7,9 +7,11 @@ import org.jetbrains.kotlin.descriptors.Modality
+ import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
+ import org.jetbrains.kotlin.ir.declarations.IrClass
+ import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
++import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
+ import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+ import org.jetbrains.kotlin.ir.declarations.IrProperty
+ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
++import org.jetbrains.kotlin.ir.expressions.IrConst
+ import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+ import org.jetbrains.kotlin.ir.types.IrSimpleType
+ import org.jetbrains.kotlin.ir.types.IrType
+@@ -24,19 +26,32 @@ import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
+ internal sealed interface Exported {
+   val jsName: String
+   val needsTrampoline: Boolean
++
++  /** Rexc: `@RS` (or an `rs` Spec) - declared for Rust, left out of JavaScript's registry and types. */
++  val isRs: Boolean
++
++  /** Rexc: declared by the module's generated Spec, so Rust binds it too. */
++  val rexc: Boolean
+ }
+ 
+ internal class ExportedFunction(
+   override val jsName: String,
++  /** What the bridge calls: the member itself, or for a Spec member the implementing class's override. */
+   val function: IrSimpleFunction,
+   val arguments: List<ValuePlan>,
+   /** What JavaScript receives - for a [returnsPromise] export, what the promise resolves with. */
+   val result: ValuePlan,
+   /** Whether the function returns a `Promise<T>` instead of suspending to produce its `T`. */
+   val returnsPromise: Boolean,
++  /** Rexc: the Spec member [function] implements, which carries the declaration's annotations; null for `@JS`. */
++  val spec: IrSimpleFunction? = null,
++  override val isRs: Boolean = false,
+ ) : Exported {
+   var trampolineName: String? = null
+ 
++  override val rexc: Boolean
++    get() = spec != null
++
+   val isAsync: Boolean
+     get() = function.isSuspend || returnsPromise
+ 
+@@ -46,13 +61,20 @@ internal class ExportedFunction(
+ 
+ internal class ExportedProperty(
+   override val jsName: String,
++  /** What the bridge calls: the property itself, or for a Spec member the implementing class's override. */
+   val property: IrProperty,
+   val getterPlan: ValuePlan,
+   val setterPlan: ValuePlan?,
+   val isConstant: Boolean = false,
++  /** Rexc: the Spec property [property] implements; null for `@JS`. */
++  val spec: IrProperty? = null,
++  override val isRs: Boolean = false,
+ ) : Exported {
+   var trampolineBase: String? = null
+ 
++  override val rexc: Boolean
++    get() = spec != null
++
+   override val needsTrampoline: Boolean
+     get() = listOfNotNull(getterPlan, setterPlan)
+       .any { it.buffered || !it.passthrough }
+@@ -65,9 +87,13 @@ internal class ExportedProperty(
+  */
+ internal class ExportedEvent(
+   override val jsName: String,
++  /** The `@Event` property: for a Rexc module, the Spec's, which binds it. */
+   val property: IrProperty,
+   val payload: ValuePlan,
++  override val rexc: Boolean = false,
++  override val isRs: Boolean = false,
+ ) : Exported {
++
+   override val needsTrampoline: Boolean
+     get() = false
+ }
+@@ -83,10 +109,32 @@ internal fun IrAnnotationContainer.ownBufferChoice(): BufferChoice =
+  * A module and a shared object declare members the same way, so both ask this the same question.
+  */
+ internal class ExportedMembers(private val policy: TransportPolicy) {
++  /**
++   * Everything [exportedClass] exports: for a Rexc module, first what its generated Spec declares (in the Spec's
++   * order, which is the order its events are bound in), each bound to the override that implements it; then the
++   * class's own `@JS` members and events.
++   */
+   fun of(exportedClass: IrClass): List<Exported> {
++    val fromSpec = exportedClass.rexcSpec()?.let { spec -> specMembers(spec, exportedClass) }.orEmpty()
++    return fromSpec + own(exportedClass)
++  }
++
++  /** The events a generated Spec declares, which the Spec binds itself, as their owner. */
++  fun specEvents(spec: IrClass): List<ExportedEvent> {
++    val rsModule = spec.isRsSpec()
++    return spec.declarations.filterIsInstance<IrProperty>().mapNotNull { declaration ->
++      declaration.getAnnotation(Identifiers.FqNames.EVENT_ANNOTATION)?.let { annotation ->
++        event(declaration, annotation, BufferChoice.AUTO, rexc = true, rsModule)
++      }
++    }
++  }
++
++  private fun own(exportedClass: IrClass): List<Exported> {
+     val classChoice = exportedClass.ownBufferChoice()
+     return exportedClass
+       .declarations
++      // What a class inherits (a Spec's events, among them) is described where it is declared.
++      .filterNot { it is IrOverridableDeclaration<*> && it.isFakeOverride }
+       .mapNotNull { declaration ->
+         when (declaration) {
+           is IrSimpleFunction ->
+@@ -111,11 +159,114 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+       }
+   }
+ 
++  /**
++   * Rexc: the members [spec] declares, each resolved to the override in [implementation] that implements it. Kotlin
++   * does not copy annotations onto overrides, so the Spec member carries the binding and the override is what is
++   * called. A Spec carries no `@BufferMode`: transport is the declaration's (REXC.md 10.2).
++   */
++  private fun specMembers(spec: IrClass, implementation: IrClass): List<Exported> {
++    val rsModule = spec.isRsSpec()
++    return spec.declarations.mapNotNull { declaration ->
++      when (declaration) {
++        is IrSimpleFunction -> {
++          if (declaration.correspondingPropertySymbol != null) {
++            return@mapNotNull null
++          }
++          val isRs = declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)
++          val isRexc = declaration.hasAnnotation(Identifiers.FqNames.REXC_ANNOTATION)
++          val isJs = declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
++          if (!isRs && !isRexc && !isJs) {
++            return@mapNotNull null
++          }
++          val override = implementation.overrideOf(declaration)
++          if (isJs) {
++            return@mapNotNull function(
++              override, declaration, BufferChoice.AUTO,
++              jsName = declaration.name.asString(),
++              spec = null,
++              isRs = false,
++            )
++          }
++          function(
++            override, declaration, BufferChoice.AUTO,
++            jsName = declaration.name.asString(),
++            spec = declaration,
++            isRs = rsModule || isRs,
++          )
++        }
++
++        is IrProperty -> declaration.getAnnotation(Identifiers.FqNames.EVENT_ANNOTATION)?.let { annotation ->
++          val isRs = declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)
++          val isJs = declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
++          event(
++            declaration, annotation, BufferChoice.AUTO,
++            rexc = !isJs,
++            rsModule = rsModule || isRs,
++          )
++        } ?: if (
++          declaration.hasAnnotation(Identifiers.FqNames.REXC_ANNOTATION) ||
++          declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION) ||
++          declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
++        ) {
++          val isRs = declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)
++          val isJs = declaration.hasAnnotation(Identifiers.FqNames.JS_ANNOTATION)
++          if (isJs) {
++            return@mapNotNull property(
++              implementation.declarations.filterIsInstance<IrProperty>()
++                .firstOrNull { !it.isFakeOverride && declaration.symbol in it.overriddenSymbols }
++                ?: declaration.takeIf { it.modality != Modality.ABSTRACT }
++                ?: error("Rexc: ${implementation.kotlinFqName} does not override ${declaration.name} of its Spec"),
++              declaration.name.asString(), BufferChoice.AUTO,
++              isConstant = false,
++              spec = null,
++              isRs = false,
++            )
++          }
++          val override = implementation.declarations.filterIsInstance<IrProperty>()
++            .firstOrNull { !it.isFakeOverride && declaration.symbol in it.overriddenSymbols }
++            ?: declaration.takeIf { it.modality != Modality.ABSTRACT }
++            ?: error("Rexc: ${implementation.kotlinFqName} does not override ${declaration.name} of its Spec")
++          property(
++            override, declaration.name.asString(), BufferChoice.AUTO,
++            isConstant = false,
++            spec = declaration,
++            isRs = rsModule || declaration.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
++          )
++        } else {
++          null
++        }
++
++        else -> null
++      }
++    }
++  }
++
++  /** The override of [member] in this class; [member] itself when the Spec gives it a body this class keeps. */
++  private fun IrClass.overrideOf(member: IrSimpleFunction): IrSimpleFunction =
++    declarations.filterIsInstance<IrSimpleFunction>().firstOrNull { !it.isFakeOverride && member.symbol in it.overriddenSymbols }
++      ?: member.takeIf { it.modality != Modality.ABSTRACT }
++      ?: error("Rexc: ${kotlinFqName} does not override ${member.name} of its Spec")
++
+   private fun function(
+     function: IrSimpleFunction,
+     annotation: IrConstructorCall,
+     classChoice: BufferChoice,
++  ): ExportedFunction =
++    function(
++      function, function, classChoice,
++      jsName = annotation.stringArgument(Identifiers.Names.ARG_NAME)?.takeIf { it.isNotEmpty() } ?: function.name.asString(),
++    )
++
++  /** [target] is what the bridge calls; [declared] carries the annotations and the types (the same declaration, or the Spec member [target] overrides). */
++  private fun function(
++    target: IrSimpleFunction,
++    declared: IrSimpleFunction,
++    classChoice: BufferChoice,
++    jsName: String,
++    spec: IrSimpleFunction? = null,
++    isRs: Boolean = false,
+   ): ExportedFunction {
++    val function = declared
+     val bufferMode = function.getAnnotation(Identifiers.FqNames.BUFFER_MODE_ANNOTATION)
+     val memberChoice = bufferMode
+       .bufferChoice(Identifiers.Names.ARG_VALUE)
+@@ -137,14 +288,13 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+ 
+     val promised = function.returnType.promisedType()
+     return ExportedFunction(
+-      jsName = annotation
+-        .stringArgument(Identifiers.Names.ARG_NAME)
+-        ?.takeIf { it.isNotEmpty() }
+-        ?: function.name.asString(),
+-      function = function,
++      jsName = jsName,
++      function = target,
+       arguments = arguments,
+       result = policy.plan(promised ?: function.returnType, returnChoice, Crossing.RESULT),
+       returnsPromise = promised != null,
++      spec = spec,
++      isRs = isRs || (spec == null && function.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
+     )
+   }
+ 
+@@ -161,6 +311,8 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+     property: IrProperty,
+     annotation: IrConstructorCall,
+     classChoice: BufferChoice,
++    rexc: Boolean = false,
++    rsModule: Boolean = false,
+   ): ExportedEvent {
+     val eventType = property.getter?.returnType as? IrSimpleType
+       ?: error("@Event: ${property.name} has no getter")
+@@ -179,6 +331,8 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+         ?: eventJsName(property.name.asString()),
+       property = property,
+       payload = policy.plan(payloadType, choice, Crossing.RESULT),
++      rexc = rexc,
++      isRs = rsModule || property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION),
+     )
+   }
+ 
+@@ -186,6 +340,21 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+     property: IrProperty,
+     annotation: IrConstructorCall,
+     classChoice: BufferChoice,
++  ): ExportedProperty =
++    property(
++      property,
++      annotation.stringArgument(Identifiers.Names.ARG_NAME)?.takeIf { it.isNotEmpty() } ?: property.name.asString(),
++      classChoice,
++      isConstant = property.hasAnnotation(Identifiers.FqNames.CONSTANT_ANNOTATION) || holdsFixedValue(property),
++    )
++
++  private fun property(
++    property: IrProperty,
++    jsName: String,
++    classChoice: BufferChoice,
++    isConstant: Boolean,
++    spec: IrProperty? = null,
++    isRs: Boolean = false,
+   ): ExportedProperty {
+     val getter = property.getter
+       ?: error("@JS: ${"${property.name} has no getter"}")
+@@ -202,15 +371,13 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+     val type = getter.returnType
+ 
+     return ExportedProperty(
+-      jsName = annotation
+-        .stringArgument(Identifiers.Names.ARG_NAME)
+-        ?.takeIf { it.isNotEmpty() }
+-        ?: property.name.asString(),
++      jsName = jsName,
+       property = property,
+       getterPlan = policy.plan(type, returnChoice, Crossing.RESULT),
+       setterPlan = property.isVar.ifTrue { policy.plan(type, choice, Crossing.INBOUND) },
+-      isConstant = property.hasAnnotation(Identifiers.FqNames.CONSTANT_ANNOTATION) ||
+-        holdsFixedValue(property),
++      isConstant = isConstant,
++      spec = spec,
++      isRs = isRs || (spec == null && property.hasAnnotation(Identifiers.FqNames.RS_ANNOTATION)),
+     )
+   }
+ 
+@@ -239,3 +406,23 @@ internal class ExportedMembers(private val policy: TransportPolicy) {
+     )
+   }
+ }
++
++/** Rexc: the generated Spec (`@RexcSpec`) this class extends, or null. */
++internal fun IrClass.rexcSpec(): IrClass? =
++  superTypes.firstNotNullOfOrNull { type ->
++    type.classOrNull?.owner?.takeIf { it.hasAnnotation(Identifiers.FqNames.REXC_SPEC_ANNOTATION) }
++  }
++
++/** Rexc: whether this Spec is `@RexcSpec(rs = true)`: JavaScript sees none of the module's members. */
++internal fun IrClass.isRsSpec(): Boolean =
++  (getAnnotation(Identifiers.FqNames.REXC_SPEC_ANNOTATION)?.argumentByName(Identifiers.Names.ARG_RS) as? IrConst)
++    ?.value == true
++
++/**
++ * The name a module is registered and reached by: its Spec's for a Rexc module, else `@ExpoModule(name)`, else the
++ * class's own name.
++ */
++internal fun IrClass.moduleJsName(): String =
++  rexcSpec()?.getAnnotation(Identifiers.FqNames.REXC_SPEC_ANNOTATION).stringArgument(Identifiers.Names.ARG_NAME)
++    ?: getAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION).stringArgument(Identifiers.Names.ARG_NAME)?.takeIf { it.isNotEmpty() }
++    ?: name.asString()
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/FunctionTypes.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/FunctionTypes.kt
+index a983541..51041de 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/FunctionTypes.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/FunctionTypes.kt
+@@ -1,7 +1,15 @@
+ package io.github.expo.modules.v2.compiler.ir
+ 
++import org.jetbrains.kotlin.descriptors.ClassKind
++import org.jetbrains.kotlin.descriptors.Modality
++import org.jetbrains.kotlin.ir.declarations.IrParameterKind
++import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
++import org.jetbrains.kotlin.ir.types.IrSimpleType
+ import org.jetbrains.kotlin.ir.types.IrType
++import org.jetbrains.kotlin.ir.types.IrTypeProjection
+ import org.jetbrains.kotlin.ir.types.classOrNull
++import org.jetbrains.kotlin.ir.types.isMarkedNullable
++import org.jetbrains.kotlin.ir.util.functions
+ import org.jetbrains.kotlin.ir.util.kotlinFqName
+ 
+ /**
+@@ -18,4 +26,87 @@ internal object FunctionTypes {
+ 
+   fun isSuspendFunction(type: IrType): Boolean =
+     type.classOrNull?.owner?.kotlinFqName?.asString()?.let(::isSuspendFunction) == true
++
++  /** The JVM primitives a primitive `fun interface` takes and returns, by their shape letter. */
++  private val PRIMITIVES = mapOf(
++    "kotlin.Int" to 'I',
++    "kotlin.Long" to 'J',
++    "kotlin.Float" to 'F',
++    "kotlin.Double" to 'D',
++    "kotlin.Boolean" to 'Z',
++  )
++
++  /** The most parameters a primitive `fun interface`'s method takes: a closure's limit. */
++  private const val MAX_PRIMITIVE_PARAMETERS = 8
++
++  /**
++   * A primitive `fun interface`: a non-generic Kotlin `fun interface` whose one method is not `suspend` and takes
++   * at most 8 parameters, each a non-null `Int`, `Long`, `Float`, `Double` or `Boolean`, and returns one of those or
++   * `Unit`. It crosses as a function (shape code `f`), with no boxing: its lambda calls a
++   * `io.github.expo.modules.v2.converters.SlotFunction`.
++   */
++  class PrimitiveSam(
++    val method: IrSimpleFunction,
++    val parameters: List<IrType>,
++    val returns: IrType,
++    /** One letter per parameter, `>`, and the result's letter (`V` for `Unit`): `PrimitiveLambda.shape`. */
++    val shape: String,
++  )
++
++  /**
++   * A closure `fun interface` (REXC.md 5.5, what a generated Spec's `Callbacks.kt` declares): a non-generic Kotlin
++   * `fun interface` whose one method, `suspend` or not, takes at most 8 parameters and no receiver. It crosses as the
++   * lambda type of its method does (shape code `f`): Rust's closure or JavaScript's function is the lambda, and
++   * the interface's object calls it ([TypeDescriptorPoet]). A primitive one ([primitiveSam]) calls without boxing.
++   */
++  class Sam(val method: IrSimpleFunction, val parameters: List<IrType>, val returns: IrType, val isSuspend: Boolean)
++
++  fun sam(type: IrType): Sam? {
++    // Nullable or not: the caller reads that from the type itself.
++    if ((type as? IrSimpleType)?.arguments?.isNotEmpty() == true) return null
++    val owner = type.classOrNull?.owner ?: return null
++    if (owner.kind != ClassKind.INTERFACE || !owner.isFun || owner.typeParameters.isNotEmpty()) return null
++    val method = owner.functions.singleOrNull { it.modality == Modality.ABSTRACT } ?: return null
++    if (method.typeParameters.isNotEmpty()) return null
++    if (method.parameters.any { it.kind == IrParameterKind.ExtensionReceiver || it.kind == IrParameterKind.Context }) {
++      return null
++    }
++    val parameters = method.parameters.filter { it.kind == IrParameterKind.Regular }.map { it.type }
++    if (parameters.size > MAX_PRIMITIVE_PARAMETERS) return null
++    return Sam(method, parameters, method.returnType, method.isSuspend)
++  }
++
++  fun primitiveSam(type: IrType): PrimitiveSam? {
++    val sam = sam(type) ?: return null
++    if (sam.isSuspend) return null
++    val method = sam.method
++    val parameters = sam.parameters
++    val letters = parameters.map { letterOf(it) ?: return null }
++    val returns = method.returnType
++    val result = if (returns.classOrNull?.owner?.kotlinFqName?.asString() == "kotlin.Unit" && !returns.isMarkedNullable()) {
++      'V'
++    } else {
++      letterOf(returns) ?: return null
++    }
++    return PrimitiveSam(method, parameters, returns, letters.joinToString("") + ">" + result)
++  }
++
++  private fun letterOf(type: IrType): Char? =
++    if (type.isMarkedNullable()) null else PRIMITIVES[type.classOrNull?.owner?.kotlinFqName?.asString()]
++
++  /** Whether [type] crosses as a function: a lambda type or a closure `fun interface`. */
++  fun isFunctionLike(type: IrType): Boolean =
++    type.classOrNull?.owner?.kotlinFqName?.asString()?.let(::isFunction) == true || sam(type) != null
++
++  /** Whether [type] is a suspend lambda type or a `fun interface` whose method is `suspend`. */
++  fun isSuspendLike(type: IrType): Boolean = isSuspendFunction(type) || sam(type)?.isSuspend == true
++
++  /** A lambda type's parameters and result, or a closure `fun interface`'s, or null for any other type. */
++  fun parametersAndResult(type: IrType): Pair<List<IrType>, IrType>? {
++    sam(type)?.let { return it.parameters to it.returns }
++    val fqName = type.classOrNull?.owner?.kotlinFqName?.asString() ?: return null
++    if (!isFunction(fqName)) return null
++    val arguments = (type as IrSimpleType).arguments.map { (it as IrTypeProjection).type }
++    return arguments.dropLast(1) to arguments.last()
++  }
+ }
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/IrBuilder.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/IrBuilder.kt
+index 36c3acb..8d5988b 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/IrBuilder.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/IrBuilder.kt
+@@ -323,6 +323,12 @@ internal fun callOn(
+   typeArguments: List<IrType> = emptyList(),
+ ): IrExpression = buildCall(function, receiver, arguments, returnType, typeArguments)
+ 
++/** A call of a top-level function. */
++internal fun callTopLevel(
++  function: IrSimpleFunctionSymbol,
++  arguments: List<IrExpression> = emptyList(),
++): IrExpression = buildCall(function, null, arguments, function.owner.returnType, emptyList())
++
+ /** A call on an `object`, such as `Trampoline.arguments(...)` or `Bridge.fromJni(...)`. */
+ internal fun callStatic(
+   function: IrSimpleFunctionSymbol,
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDefinitionPoet.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDefinitionPoet.kt
+index 7c03bfd..34e1a2b 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDefinitionPoet.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDefinitionPoet.kt
+@@ -46,6 +46,18 @@ internal class ModuleDefinitionPoet(
+         is ExportedProperty -> declareProperty(export, builder.get(), owner)
+         is ExportedEvent -> declareEvent(export, builder.get(), owner)
+       }
++      // Rexc: declared for Rust to bind, kept from JavaScript's registry.
++      if (export.isRs) {
++        val markRs = checkNotNull(symbols.functions.builderRs) {
++          "@RS needs a runtime whose ModuleBuilder has rs(jsName)"
++        }
++        body.statements += callOn(
++          function = markRs,
++          receiver = builder.get(),
++          arguments = listOf(poet.string(export.jsName)),
++          returnType = irBuiltIns.unitType,
++        )
++      }
+     }
+     for (sharedClass in sharedClasses) {
+       body.statements += declareSharedClass(sharedClass, builder.get(), owner)
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDiscoveryIrTransformer.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDiscoveryIrTransformer.kt
+index d3c2ece..aedb245 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDiscoveryIrTransformer.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/ModuleDiscoveryIrTransformer.kt
+@@ -222,7 +222,7 @@ internal class ModuleDiscoveryIrTransformer(
+       }
+ 
+       override fun visitClass(declaration: IrClass) {
+-        if (declaration.hasAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION)) {
++        if (declaration.hasAnnotation(Identifiers.FqNames.EXPO_MODULE_ANNOTATION) || declaration.hasAnnotation(Identifiers.FqNames.REXC_MODULE_ANNOTATION)) {
+           found += declaration.symbol
+         }
+         declaration.acceptChildrenVoid(this)
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/SymbolFinder.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/SymbolFinder.kt
+index d3aa77c..3b4e31a 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/SymbolFinder.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/SymbolFinder.kt
+@@ -365,6 +365,11 @@ class SymbolFinder(private val context: IrPluginContext) {
+       classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.NAME_FUNCTION }
+     }
+ 
++    /** Rexc: `Module.rexc$ExpoModulesV2(): String?`, the `@Rexc` member table of a `@RexcModule`. */
++    val rexcMembers: IrSimpleFunctionSymbol? by lazy {
++      classes.module.functions.singleOrNull { it.owner.name == Identifiers.Names.REXC_FUNCTION }
++    }
++
+     /** `ModuleBuilder.function(jsName, vararg argTypes, returns, methodName, isAsync)` */
+     val builderFunction: IrSimpleFunctionSymbol by lazy {
+       classes.moduleBuilder.functions.single { it.owner.name == Identifiers.Names.FUNCTION }
+@@ -380,6 +385,11 @@ class SymbolFinder(private val context: IrPluginContext) {
+       classes.moduleBuilder.functions.single { it.owner.name == Identifiers.Names.SHARED_CLASS }
+     }
+ 
++    /** Rexc: `ModuleBuilder.rs(jsName)`, or `null` on a runtime without it. */
++    val builderRs: IrSimpleFunctionSymbol? by lazy {
++      classes.moduleBuilder.functions.singleOrNull { it.owner.name.asString() == "rs" }
++    }
++
+     /** `ModuleBuilder.event(jsName, type)` */
+     val builderEvent: IrSimpleFunctionSymbol by lazy {
+       classes.moduleBuilder.functions.single { it.owner.name == Identifiers.Names.EVENT }
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TransportPolicy.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TransportPolicy.kt
+index f071811..9669b0e 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TransportPolicy.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TransportPolicy.kt
+@@ -187,12 +187,13 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
+       "kotlin.Array" -> ValueKind.ARRAY
+       "kotlin.Pair", "kotlin.Triple" -> ValueKind.TUPLE
+       else -> {
+-        if (FunctionTypes.isFunction(fqName)) {
++        // A lambda type, or a closure `fun interface` (FunctionTypes.sam), which crosses as one.
++        if (FunctionTypes.isFunction(fqName) || FunctionTypes.sam(type) != null) {
+           return ValueKind.FUNCTION
+         }
+         val owner = type.classOrNull?.owner
+         when {
+-          owner?.hasAnnotation(Identifiers.Classes.UnionAnnotation) == true -> ValueKind.UNION
++          owner?.isUnionDeclaration() == true -> ValueKind.UNION
+           owner?.hasAnnotation(Identifiers.Classes.RecordAnnotation) == true -> ValueKind.RECORD
+           owner?.isSubclassOf(symbols.classes.typedArray.owner) == true -> ValueKind.TYPED_ARRAY
+           owner?.isSubclassOf(symbols.classes.sharedObject.owner) == true -> ValueKind.SHARED_OBJECT
+@@ -411,7 +412,8 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
+       ValueKind.INT_ENUM ->
+         if (type.isMarkedNullable()) irBuiltIns.intType.makeNullable() else irBuiltIns.intType
+       ValueKind.TYPED_ARRAY -> symbols.classes.javaScriptObject.owner.defaultType.makeNullable()
+-      ValueKind.FUNCTION -> symbols.classes.javaScriptFunction.owner.defaultType.makeNullable()
++      // An Object: a JavaScript function, or a ForeignFunction (Rexc: a Rust closure).
++      ValueKind.FUNCTION -> irBuiltIns.anyType.makeNullable()
+       ValueKind.LIST, ValueKind.SET, ValueKind.COLLECTION, ValueKind.ARRAY, ValueKind.TUPLE ->
+         irBuiltIns.listClass.typeWith(irBuiltIns.anyType.makeNullable()).makeNullable()
+ 
+@@ -465,6 +467,7 @@ internal class TransportPolicy(context: IrPluginContext, private val symbols: Sy
+   /** Whether [type] is a lambda type, or holds one anywhere among its type arguments. */
+   fun containsFunction(type: IrType): Boolean =
+     type.classOrNull?.owner?.kotlinFqName?.asString()?.let(FunctionTypes::isFunction) == true ||
++      FunctionTypes.sam(type) != null ||
+       elementTypes(type).any(::containsFunction)
+ 
+   private fun unsupported(type: IrType): Nothing =
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TypeDescriptorPoet.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TypeDescriptorPoet.kt
+index 7231f44..3c2b88f 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TypeDescriptorPoet.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/TypeDescriptorPoet.kt
+@@ -31,11 +31,25 @@ import org.jetbrains.kotlin.ir.util.defaultType
+ import org.jetbrains.kotlin.ir.util.hasAnnotation
+ import org.jetbrains.kotlin.ir.util.isSubclassOf
+ import org.jetbrains.kotlin.ir.util.kotlinFqName
++import org.jetbrains.kotlin.descriptors.Modality
++import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
++import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
++import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
++import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
++import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
++import org.jetbrains.kotlin.ir.types.makeNotNull
++import org.jetbrains.kotlin.ir.types.makeNullable
++import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
++import org.jetbrains.kotlin.ir.util.constructors
++import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
++import org.jetbrains.kotlin.name.CallableId
++import org.jetbrains.kotlin.name.ClassId
++import org.jetbrains.kotlin.name.SpecialNames
+ import org.jetbrains.kotlin.name.FqName
+ import org.jetbrains.kotlin.name.Name
+ 
+ class TypeDescriptorPoet(
+-  context: IrPluginContext,
++  private val context: IrPluginContext,
+   private val symbols: SymbolFinder,
+   moduleFragment: IrModuleFragment,
+ ) {
+@@ -169,6 +183,10 @@ class TypeDescriptorPoet(
+ 
+     functionDescriptor(type, isNullable, fqName)?.let { return it }
+ 
++    primitiveFunctionDescriptor(type, isNullable)?.let { return it }
++
++    samFunctionDescriptor(type, isNullable)?.let { return it }
++
+     containerDescriptor(type, isNullable, fqName)?.let { return it }
+ 
+     return simpleDescriptor(type, isNullable)
+@@ -204,10 +222,194 @@ class TypeDescriptorPoet(
+         boxedDescriptorFor(arguments.last()),
+         boolean(FunctionTypes.isSuspendFunction(fqName)),
+         boolean(isNullable),
++        IrSyntheticConstImpl.constNull(primitiveLambdaClass.owner.defaultType.makeNullable()),
++        IrSyntheticConstImpl.constNull(irBuiltIns.functionN(1).typeWith(irBuiltIns.anyType, irBuiltIns.anyType).makeNullable()),
+       ),
+     )
+   }
+ 
++  // --- Primitive `fun interface`s ------------------------------------------------------------------
++
++  private val convertersPackage = FqName("io.github.expo.modules.v2.converters")
++
++  private val primitiveLambdaClass: IrClassSymbol by lazy {
++    requireNotNull(context.referenceClass(ClassId(convertersPackage, Name.identifier("PrimitiveLambda")))) {
++      "the runtime on the classpath has no PrimitiveLambda: it predates primitive fun interfaces"
++    }
++  }
++
++  private val slotFunctionClass: IrClassSymbol by lazy {
++    requireNotNull(context.referenceClass(ClassId(convertersPackage, Name.identifier("SlotFunction"))))
++  }
++
++  private val callSlots: IrSimpleFunctionSymbol by lazy {
++    slotFunctionClass.owner.declarations.filterIsInstance<IrSimpleFunction>().single { it.name.asString() == "callSlots" }.symbol
++  }
++
++  private fun slotFunction(name: String): IrSimpleFunctionSymbol =
++    context.referenceFunctions(CallableId(convertersPackage, Name.identifier(name))).single()
++
++  private val letterNames = mapOf('I' to "Int", 'J' to "Long", 'F' to "Float", 'D' to "Double", 'Z' to "Boolean")
++
++  /**
++   * `TypeDescriptor.Function(params, returns, false, isNullable, PrimitiveLambda(shape, factory))` for a primitive
++   * `fun interface` (FunctionTypes.primitiveSam): its method's parameters and result, as for a lambda type, and the
++   * factory that makes the interface's object from a `SlotFunction`.
++   */
++  private fun primitiveFunctionDescriptor(type: IrSimpleType, isNullable: Boolean): IrExpression? {
++    val sam = FunctionTypes.primitiveSam(type) ?: return null
++    val constructor = symbols.constructors.functionDescriptor
++    return constructorCall(
++      constructor = constructor,
++      type = constructor.owner.returnType,
++      arguments = listOf(
++        arrayOf(symbols.classes.typeDescriptorObjectLike.owner.defaultType, sam.parameters.map(::boxedDescriptorFor)),
++        boxedDescriptorFor(sam.returns),
++        boolean(false),
++        boolean(isNullable),
++        constructorCall(
++          primitiveLambdaClass.constructors.single(),
++          primitiveLambdaClass.owner.defaultType,
++          listOf(string(sam.shape), primitiveFactory(type.makeNotNull(), sam)),
++        ),
++        IrSyntheticConstImpl.constNull(irBuiltIns.functionN(1).typeWith(irBuiltIns.anyType, irBuiltIns.anyType).makeNullable()),
++      ),
++    )
++  }
++
++  /**
++   * `TypeDescriptor.Function(params, returns, isSuspend, isNullable, null, wrap)` for any other closure `fun interface`
++   * (FunctionTypes.sam), such as a generated Spec's: it crosses as the lambda type of its method, and [wrap] makes the
++   * interface's object over that lambda (samFactory).
++   */
++  private fun samFunctionDescriptor(type: IrSimpleType, isNullable: Boolean): IrExpression? {
++    val sam = FunctionTypes.sam(type) ?: return null
++    val constructor = symbols.constructors.functionDescriptor
++    return constructorCall(
++      constructor = constructor,
++      type = constructor.owner.returnType,
++      arguments = listOf(
++        arrayOf(symbols.classes.typeDescriptorObjectLike.owner.defaultType, sam.parameters.map(::boxedDescriptorFor)),
++        boxedDescriptorFor(sam.returns),
++        boolean(sam.isSuspend),
++        boolean(isNullable),
++        IrSyntheticConstImpl.constNull(primitiveLambdaClass.owner.defaultType.makeNullable()),
++        samFactory(type.makeNotNull(), sam),
++      ),
++    )
++  }
++
++  /**
++   * `{ f: Any -> Sam { p0, p1 -> (f as FunctionN<..>).invoke(p0, p1) } }`, or with a suspend lambda over a
++   * `SuspendFunctionN` for a `suspend` method: the interface's object over the lambda that Rust's closure or
++   * JavaScript's function is. Its parent is set when the descriptor lands in its field (DescriptorFields).
++   */
++  private fun samFactory(samType: IrType, sam: FunctionTypes.Sam): IrExpression {
++    val factory = context.irFactory
++    val outer = factory.buildSyntheticFun {
++      name = SpecialNames.ANONYMOUS
++      returnType = irBuiltIns.anyType
++      visibility = DescriptorVisibilities.LOCAL
++      modality = Modality.FINAL
++      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
++    }
++    val function = outer.addValueParameter(Name.identifier("f"), irBuiltIns.anyType, IrDeclarationOrigin.DEFINED)
++    val inner = factory.buildSyntheticFun {
++      name = SpecialNames.ANONYMOUS
++      returnType = sam.returns
++      visibility = DescriptorVisibilities.LOCAL
++      modality = Modality.FINAL
++      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
++      isSuspend = sam.isSuspend
++    }.apply { parent = outer }
++    val parameters = sam.parameters.map { inner.addValueParameter(Name.identifier("p"), it, IrDeclarationOrigin.DEFINED) }
++    val arity = parameters.size
++    val functionClass = if (sam.isSuspend) irBuiltIns.suspendFunctionN(arity) else irBuiltIns.functionN(arity)
++    val functionType = functionClass.typeWith(sam.parameters + sam.returns)
++    val invoke = functionClass.declarations.filterIsInstance<IrSimpleFunction>().single { it.name.asString() == "invoke" }
++    val lambda = IrSyntheticTypeOperatorCallImpl(functionType, IrTypeOperator.CAST, functionType, function.get())
++    val call = callOn(invoke.symbol, lambda, parameters.map { it.get() }, sam.returns)
++    inner.body = factory.createSyntheticBlockBody().apply {
++      statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, inner.symbol, call)
++    }
++    val expression = IrSyntheticFunctionExpressionImpl(functionType, inner, IrStatementOrigin.LAMBDA)
++    val converted = IrSyntheticTypeOperatorCallImpl(samType, IrTypeOperator.SAM_CONVERSION, samType, expression)
++    outer.body = factory.createSyntheticBlockBody().apply {
++      statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, outer.symbol, converted)
++    }
++    return IrSyntheticFunctionExpressionImpl(
++      irBuiltIns.functionN(1).typeWith(irBuiltIns.anyType, irBuiltIns.anyType),
++      outer,
++      IrStatementOrigin.LAMBDA,
++    )
++  }
++
++  /**
++   * `{ slots: SlotFunction -> Sam { p0, p1 -> ofSlot(slots.callSlots(slotOf(p0), slotOf(p1), 0, ...)) } }`: the
++   * interface's object over a `SlotFunction`, through a SAM-converted lambda of the method's own primitive types,
++   * so a call boxes nothing. Its parent is set when the descriptor lands in its field (DescriptorFields).
++   */
++  private fun primitiveFactory(samType: IrType, sam: FunctionTypes.PrimitiveSam): IrExpression {
++    val factory = context.irFactory
++    val slotType = slotFunctionClass.owner.defaultType
++    val outer = factory.buildSyntheticFun {
++      name = SpecialNames.ANONYMOUS
++      returnType = irBuiltIns.anyType
++      visibility = DescriptorVisibilities.LOCAL
++      modality = Modality.FINAL
++      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
++    }
++    val slots = outer.addValueParameter(Name.identifier("slots"), slotType, IrDeclarationOrigin.DEFINED)
++    val inner = factory.buildSyntheticFun {
++      name = SpecialNames.ANONYMOUS
++      returnType = sam.returns
++      visibility = DescriptorVisibilities.LOCAL
++      modality = Modality.FINAL
++      origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
++    }.apply { parent = outer }
++    val letters = sam.shape.substringBefore('>')
++    val result = sam.shape.substringAfter('>').single()
++    val parameters = sam.parameters.mapIndexed { index, parameterType ->
++      inner.addValueParameter(Name.identifier("p"), parameterType, IrDeclarationOrigin.DEFINED)
++    }
++    val zero = IrConstImpl.long(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, irBuiltIns.longType, 0L)
++    val slotArguments = (0 until 8).map { index ->
++      if (index < parameters.size) {
++        callTopLevel(slotFunction("slotOf" + letterNames.getValue(letters[index])), listOf(parameters[index].get()))
++      } else {
++        zero.deepCopyWithSymbols()
++      }
++    }
++    val call = callOn(callSlots, slots.get(), slotArguments)
++    inner.body = factory.createSyntheticBlockBody().apply {
++      if (result == 'V') {
++        statements += IrSyntheticTypeOperatorCallImpl(
++          irBuiltIns.unitType, IrTypeOperator.IMPLICIT_COERCION_TO_UNIT, irBuiltIns.unitType, call,
++        )
++        statements += IrSyntheticReturnImpl(
++          irBuiltIns.nothingType, inner.symbol, IrSyntheticGetObjectValueImpl(irBuiltIns.unitType, irBuiltIns.unitClass),
++        )
++      } else {
++        val value = callTopLevel(slotFunction(letterNames.getValue(result).replaceFirstChar(Char::lowercase) + "OfSlot"), listOf(call))
++        statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, inner.symbol, value)
++      }
++    }
++    val lambda = IrSyntheticFunctionExpressionImpl(
++      irBuiltIns.functionN(parameters.size).typeWith(sam.parameters + sam.returns),
++      inner,
++      IrStatementOrigin.LAMBDA,
++    )
++    val converted = IrSyntheticTypeOperatorCallImpl(samType, IrTypeOperator.SAM_CONVERSION, samType, lambda)
++    outer.body = factory.createSyntheticBlockBody().apply {
++      statements += IrSyntheticReturnImpl(irBuiltIns.nothingType, outer.symbol, converted)
++    }
++    return IrSyntheticFunctionExpressionImpl(
++      irBuiltIns.functionN(1).typeWith(slotType, irBuiltIns.anyType),
++      outer,
++      IrStatementOrigin.LAMBDA,
++    )
++  }
++
+   private fun containerDescriptor(
+     type: IrSimpleType,
+     isNullable: Boolean,
+@@ -352,7 +554,7 @@ class TypeDescriptorPoet(
+       owner.kind == ClassKind.ENUM_CLASS -> "EnumConverterFactory"
+       // The annotation, not the `Union` supertype: a union's variants inherit that, and a variant
+       // that is a record converts as the record.
+-      owner.hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) -> "UnionConverterFactory"
++      owner.isUnionDeclaration() -> "UnionConverterFactory"
+       owner.isSubclassOf(symbols.classes.recordInterface.owner) -> "RecordConverterFactory"
+       // The registry has nothing for it either. Saying so here keeps the registry - and with it
+       // every converter - out of reach of generated code.
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionCodecIrTransformer.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionCodecIrTransformer.kt
+index 484081f..0b484fd 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionCodecIrTransformer.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionCodecIrTransformer.kt
+@@ -51,7 +51,7 @@ class UnionCodecIrTransformer(
+   override fun visitClass(declaration: IrClass) {
+     declaration.acceptChildrenVoid(this)
+ 
+-    if (!declaration.hasAnnotation(Identifiers.Classes.UnionAnnotation) ||
++    if (!declaration.isUnionDeclaration() ||
+       declaration.modality != Modality.SEALED
+     ) {
+       return
+diff --git a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionVariants.kt b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionVariants.kt
+index 78a44f1..413b4da 100644
+--- a/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionVariants.kt
++++ b/compiler-plugin/src/io/github/expo/modules/v2/compiler/ir/UnionVariants.kt
+@@ -15,6 +15,10 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
+ import org.jetbrains.kotlin.ir.util.properties
+ 
+ /** One variant of an `@Union` type, and what it crosses as. */
++/** An `@Union`, or a Rexc `@RexcUnion`: the same codec, without JavaScript's rules. */
++internal fun IrClass.isUnionDeclaration(): Boolean =
++  hasAnnotation(Identifiers.FqNames.UNION_ANNOTATION) || hasAnnotation(Identifiers.FqNames.REXC_UNION_ANNOTATION)
++
+ internal class UnionVariant(
+   val variantClass: IrClass,
+   val form: Form,
+@@ -51,8 +55,7 @@ internal class UnionVariant(
+ internal fun unionVariants(unionClass: IrClass): List<UnionVariant> =
+   unionClass.sealedSubclasses
+     .map { it.owner }
+-    // By file name, not path: the frontend checks the same order, and only knows the name.
+-    .sortedWith(compareBy({ it.fileOrNull?.name.orEmpty() }, { it.startOffset }))
++    .sortedWith(declarationOrder(unionClass))
+     .mapNotNull { variant ->
+       val tag = variant
+         .getAnnotation(Identifiers.FqNames.TAG_ANNOTATION)
+@@ -75,3 +78,18 @@ internal fun unionVariants(unionClass: IrClass): List<UnionVariant> =
+         }
+       }
+     }
++
++/**
++ * The order a union's codec lists its variants in: the order they are declared. In the compilation that declares the
++ * union, that is the source order (by file name, not path: the frontend checks the same order, and only knows the
++ * name). A union another compilation declared has no source here, and its sealed subclasses come back by name; its
++ * nested classes keep their declared order, so a variant declared inside the union is placed by that. (The unions
++ * rexc-codegen generates declare their variants inside.)
++ */
++private fun declarationOrder(unionClass: IrClass): Comparator<IrClass> {
++  if (unionClass.fileOrNull != null && unionClass.startOffset >= 0) {
++    return compareBy({ it.fileOrNull?.name.orEmpty() }, { it.startOffset })
++  }
++  val nested = unionClass.declarations.filterIsInstance<IrClass>().map { it.name }
++  return compareBy { variant -> nested.indexOf(variant.name).takeIf { it >= 0 } ?: Int.MAX_VALUE }
++}
+diff --git a/compiler-plugin/test-fixtures-compat/generate-tests/2.2.10/io/github/expo/modules/v2/compiler/GenerateTests.kt b/compiler-plugin/test-fixtures-compat/generate-tests/2.2.10/io/github/expo/modules/v2/compiler/GenerateTests.kt
+index 2c2b16a..58265ec 100644
+--- a/compiler-plugin/test-fixtures-compat/generate-tests/2.2.10/io/github/expo/modules/v2/compiler/GenerateTests.kt
++++ b/compiler-plugin/test-fixtures-compat/generate-tests/2.2.10/io/github/expo/modules/v2/compiler/GenerateTests.kt
+@@ -2,6 +2,7 @@ package io.github.expo.modules.v2.compiler
+ 
+ import io.github.expo.modules.v2.compiler.runners.AbstractJvmBoxTest
+ import io.github.expo.modules.v2.compiler.runners.AbstractJvmDiagnosticTest
++import io.github.expo.modules.v2.compiler.runners.AbstractJvmTypegenTest
+ import org.jetbrains.kotlin.generators.generateTestGroupSuiteWithJUnit5
+ 
+ fun main(args: Array<String>) {
+@@ -15,5 +16,24 @@ fun main(args: Array<String>) {
+         model("box")
+       }
+     }
++
++    // Typegen reports resolved types, which read the same on every Kotlin release, so its test
++    // data is one directory for all of them rather than a copy per release.
++    testGroup(testsRoot = args[0], testDataRoot = args[2]) {
++      testClass<AbstractJvmTypegenTest> {
++        model("typegen")
++      }
++    }
++
++    // Rexc's diagnostics and box tests, from its own test data directory.
++    testGroup(testsRoot = args[0], testDataRoot = args[3]) {
++      testClass<AbstractJvmDiagnosticTest>(suiteTestClassName = "RexcJvmDiagnosticTestGenerated") {
++        model("diagnostics")
++      }
++
++      testClass<AbstractJvmBoxTest>(suiteTestClassName = "RexcJvmBoxTestGenerated") {
++        model("box")
++      }
++    }
+   }
+ }
+diff --git a/compiler-plugin/test-fixtures-compat/generate-tests/2.3.0/io/github/expo/modules/v2/compiler/GenerateTests.kt b/compiler-plugin/test-fixtures-compat/generate-tests/2.3.0/io/github/expo/modules/v2/compiler/GenerateTests.kt
+index 8b91905..f66eac1 100644
+--- a/compiler-plugin/test-fixtures-compat/generate-tests/2.3.0/io/github/expo/modules/v2/compiler/GenerateTests.kt
++++ b/compiler-plugin/test-fixtures-compat/generate-tests/2.3.0/io/github/expo/modules/v2/compiler/GenerateTests.kt
+@@ -2,6 +2,7 @@ package io.github.expo.modules.v2.compiler
+ 
+ import io.github.expo.modules.v2.compiler.runners.AbstractJvmBoxTest
+ import io.github.expo.modules.v2.compiler.runners.AbstractJvmDiagnosticTest
++import io.github.expo.modules.v2.compiler.runners.AbstractJvmTypegenTest
+ import org.jetbrains.kotlin.generators.dsl.junit5.generateTestGroupSuiteWithJUnit5
+ 
+ fun main(args: Array<String>) {
+@@ -15,5 +16,24 @@ fun main(args: Array<String>) {
+         model("box")
+       }
+     }
++
++    // Typegen reports resolved types, which read the same on every Kotlin release, so its test
++    // data is one directory for all of them rather than a copy per release.
++    testGroup(testsRoot = args[0], testDataRoot = args[2]) {
++      testClass<AbstractJvmTypegenTest> {
++        model("typegen")
++      }
++    }
++
++    // Rexc's diagnostics and box tests, from its own test data directory.
++    testGroup(testsRoot = args[0], testDataRoot = args[3]) {
++      testClass<AbstractJvmDiagnosticTest>(suiteTestClassName = "RexcJvmDiagnosticTestGenerated") {
++        model("diagnostics")
++      }
++
++      testClass<AbstractJvmBoxTest>(suiteTestClassName = "RexcJvmBoxTestGenerated") {
++        model("box")
++      }
++    }
+   }
+ }
+diff --git a/compiler-plugin/testData/box/moduleFunctions.kt b/compiler-plugin/testData/box/moduleFunctions.kt
+index e474bad..afb0561 100644
+--- a/compiler-plugin/testData/box/moduleFunctions.kt
++++ b/compiler-plugin/testData/box/moduleFunctions.kt
+@@ -68,10 +68,10 @@ private const val CONSTRUCTOR = "__construct\$ExpoModulesV2"
+ 
+ fun box(): String {
+     val clazz = Lambdas::class.java
+-    // Not initialized: JavaScriptFunction is a native object, and the native library is not loaded here.
+     val loader = clazz.classLoader
+     val handle = Class.forName("io.github.expo.modules.v2.async.PromiseHandle", false, loader)
+-    val function = Class.forName("io.github.expo.modules.v2.jsi.JavaScriptFunction", false, loader)
++    // An Object slot: a JavaScript function, or a ForeignFunction (Rexc: a Rust closure).
++    val function = Any::class.java
+     val int = Int::class.javaPrimitiveType
+ 
+     fun trampoline(name: String) = clazz.declaredMethods.single { it.name == "$name$TRAMPOLINE" }
+diff --git a/compiler-plugin/testData/diagnostics/unionShapeErrors.kt b/compiler-plugin/testData/diagnostics/unionShapeErrors.kt
+index e8fce5c..d93a250 100644
+--- a/compiler-plugin/testData/diagnostics/unionShapeErrors.kt
++++ b/compiler-plugin/testData/diagnostics/unionShapeErrors.kt
+@@ -353,3 +353,29 @@ sealed interface CatchAllsLast {
+ 
+     class Anything(val value: Any) : CatchAllsLast
+ }
++
++@Record
++data class Sized(val width: Double)
++
++@Record
++data class Sized2D(val width: Double, val height: Double)
++
++@Record
++data class Labeled(val label: String)
++
++// A case wrapping a record takes the objects that record takes: it needs the record's fields, not every
++// object, so a case wrapping a record with other fields is still picked.
++@Union
++sealed interface WrappedRecords {
++    class Fit(val sized: Sized) : WrappedRecords
++
++    class Named(val labeled: Labeled) : WrappedRecords
++}
++
++// A case wrapping a record needing less takes every object of one needing more, as the record itself would.
++<!UNION_UNREACHABLE_VARIANT!>@Union
++sealed interface WrappedRecordsShadowed<!> {
++    class Fit(val sized: Sized) : WrappedRecordsShadowed
++
++    class Fit2D(val sized: Sized2D) : WrappedRecordsShadowed
++}
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index f27cef0..50a2205 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -1,12 +1,12 @@
+ [versions]
+-expo-modules-v2 = "0.3.2"
++expo-modules-v2 = "0.3.2-rexc.1"
+ 
+ # expo-modules-v2-compiler-plugin keeps the version of the release that last changed it, so a
+ # release that does not change it publishes none of its per-Kotlin builds (every file counts against
+ # Maven Central's per-organization limit). Set it to the new release's version whenever the plugin's
+ # output changes: the publish workflow fails a release whose plugin differs from what Central holds
+ # under this version.
+-compiler-plugin = "0.3.2"
++compiler-plugin = "0.3.2-rexc.1"
+ 
+ # https://github.com/expo/kolibri
+ kolibri = "0.3.2"
+@@ -29,6 +29,9 @@ kotlinx-coroutines = "1.10.2"
+ 
+ # https://github.com/junit-team/junit4
+ junit = "4.13.2"
++# https://developer.android.com/jetpack/androidx/releases/test
++androidx-test-runner = "1.6.2"
++androidx-test-junit = "1.2.1"
+ 
+ # https://github.com/robolectric/robolectric
+ robolectric = "4.18.1"
+@@ -76,6 +79,9 @@ kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-p
+ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+ 
+ junit = { module = "junit:junit", version.ref = "junit" }
++androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
++androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
++kotlin-test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit", version.ref = "kotlin" }
+ robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+ mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockito-kotlin" }
+ 
+@@ -89,6 +95,7 @@ kolibri = { id = "io.github.expo.kolibri", version.ref = "kolibri" }
+ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ android-library = { id = "com.android.library", version.ref = "agp" }
++android-application = { id = "com.android.application", version.ref = "agp" }
+ buildconfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildconfig" }
+ vanniktech-mavenPublish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-mavenPublish" }
+ kotlin-allopen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }
+diff --git a/gradle-plugin/build.gradle.kts b/gradle-plugin/build.gradle.kts
+index a152c46..d51beae 100644
+--- a/gradle-plugin/build.gradle.kts
++++ b/gradle-plugin/build.gradle.kts
+@@ -28,7 +28,8 @@ mavenPublishing {
+ 
+ sourceSets {
+   main {
+-    java.setSrcDirs(listOf("src"))
++    // Rexc: typegen's task (`packages/dev/improve/rexc/android/gradle-plugin/src`).
++    java.setSrcDirs(listOf("src", layout.settingsDirectory.dir("packages/dev/improve/rexc/android/gradle-plugin/src")))
+     resources.setSrcDirs(listOf("resources"))
+   }
+   test {
+diff --git a/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradleExtension.kt b/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradleExtension.kt
+index 690bc08..5c44970 100644
+--- a/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradleExtension.kt
++++ b/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradleExtension.kt
+@@ -1,5 +1,6 @@
+ package io.github.expo.modules.v2.gradle
+ 
++import org.gradle.api.Action
+ import org.gradle.api.model.ObjectFactory
+ import org.gradle.api.provider.Property
+ import javax.inject.Inject
+@@ -14,4 +15,44 @@ open class ExpoModulesV2GradleExtension @Inject constructor(objectFactory: Objec
+    * Nothing sets it by default. Unset, the modules are only in `discoveredExpoModules()`.
+    */
+   val packageName: Property<String> = objectFactory.property(String::class.java)
++
++  /** TypeScript type generation for the module's JavaScript surface. */
++  val typegen: ExpoModulesV2TypegenOptions =
++    objectFactory.newInstance(ExpoModulesV2TypegenOptions::class.java).apply {
++      enabled.convention(false)
++    }
++
++  fun typegen(action: Action<ExpoModulesV2TypegenOptions>) = action.execute(typegen)
++}
++
++/**
++ * ```kotlin
++ * expoModulesV2 {
++ *   typegen {
++ *     enabled = true
++ *   }
++ * }
++ * ```
++ *
++ * With typegen on, each of the project's non-test Kotlin compilations writes what it exports to
++ * JavaScript to `build/generated/expo-modules-v2/typegen/<compile task>/exports.json`, in the format
++ * of `ExpoModulesMacros scan-exports`. The `expoModulesTypegen` task builds one of them and writes a
++ * scanner next to them, which `expo-modules generate-types` from `expo-modules-cli` takes in place of
++ * the Swift one:
++ *
++ * ```sh
++ * ./gradlew :my-module:expoModulesTypegen
++ * npx expo-modules generate-types --scanner <android build dir>/generated/expo-modules-v2/typegen/scanner
++ * ```
++ */
++abstract class ExpoModulesV2TypegenOptions {
++  /** Whether the compiler plugin writes the surface. Off by default. */
++  abstract val enabled: Property<Boolean>
++
++  /**
++   * The compilation the `expoModulesTypegen` task builds and its scanner prints, by compilation or
++   * compile task name. By default the one a developer builds anyway: `debug` (or a flavor's
++   * `freeDebug`), then `main`, then `release`.
++   */
++  abstract val compilation: Property<String>
+ }
+diff --git a/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradlePlugin.kt b/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradlePlugin.kt
+index 74ecee2..8f9139b 100644
+--- a/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradlePlugin.kt
++++ b/gradle-plugin/src/io/github/expo/modules/v2/gradle/ExpoModulesV2GradlePlugin.kt
+@@ -12,10 +12,12 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+ @Suppress("unused") // Used via reflection.
+ class ExpoModulesV2GradlePlugin : KotlinCompilerPluginSupportPlugin {
+   private lateinit var project: Project
++  private lateinit var typegen: Typegen
+ 
+   override fun apply(target: Project) {
+     project = target
+-    target.extensions.create("expoModulesV2", ExpoModulesV2GradleExtension::class.java)
++    val extension = target.extensions.create("expoModulesV2", ExpoModulesV2GradleExtension::class.java)
++    typegen = Typegen(target, extension.typegen).apply { registerTask() }
+   }
+ 
+   override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean = true
+@@ -51,10 +53,11 @@ class ExpoModulesV2GradlePlugin : KotlinCompilerPluginSupportPlugin {
+       .extensions
+       .getByType(ExpoModulesV2GradleExtension::class.java)
+ 
+-    return extension
++    val packageOptions = extension
+       .packageName
+       .map { packageName -> listOf(SubpluginOption(key = PACKAGE_NAME_OPTION, value = packageName)) }
+       .orElse(emptyList())
++    return packageOptions.zip(typegen.optionsFor(kotlinCompilation)) { a, b -> a + b }
+   }
+ 
+   private companion object {
+diff --git a/react/build.gradle.kts b/react/build.gradle.kts
+index 4931ec0..e472d03 100644
+--- a/react/build.gradle.kts
++++ b/react/build.gradle.kts
+@@ -45,6 +45,10 @@ mavenPublishing {
+ // posting to the host's JS thread - live under this module's own src/main.
+ val apiKotlinDir = rootProject.layout.projectDirectory.dir("api/src/main/kotlin")
+ val apiCppDir = rootProject.layout.projectDirectory.dir("api/src/main/cpp")
++// Rexc: its own sources for :api and this module are in the Rexc checkout around this copy (`packages/dev/improve/rexc/android`).
++val rexcJsiDir = layout.settingsDirectory.dir("rexc-apple/Sources/rexc-jsi")
++val rexcApiCppDir = layout.settingsDirectory.dir("packages/dev/improve/rexc/android/api/cpp")
++val rexcKotlinDirs = listOf(layout.settingsDirectory.dir("packages/dev/improve/rexc/android/api/kotlin"), layout.settingsDirectory.dir("packages/dev/improve/rexc/android/react/kotlin"))
+ 
+ android {
+   namespace = "io.github.expo.modules.v2.react"
+@@ -58,7 +62,7 @@ android {
+     minSdk = 24
+ 
+     // Published in the AAR as `proguard.txt`, which AGP merges into a consuming app's R8 run.
+-    consumerProguardFiles("consumer-rules.pro")
++    consumerProguardFiles("consumer-rules.pro", layout.settingsDirectory.file("packages/dev/improve/rexc/android/react/consumer-rules.pro"))  // Rexc
+ 
+     ndk {
+       abiFilters += listOf("arm64-v8a")
+@@ -70,9 +74,11 @@ android {
+           // The STL kolibri-android's prefab metadata demands, and the one React Native uses.
+           "-DANDROID_STL=c++_shared",
+           "-DEXPO_API_CPP_DIR=${apiCppDir.asFile.path}",
++          "-DREXC_JSI_DIR=${rexcJsiDir.asFile.path}",
++          "-DREXC_CPP_DIR=${rexcApiCppDir.asFile.path}",
+           "-DEXPO_MODULES_V2_WERROR=ON",
+         )
+-        targets += "expo-modules-v2"
++        targets += listOf("expo-modules-v2", "rexc-core")
+       }
+     }
+   }
+@@ -93,6 +99,7 @@ android {
+     named("main") {
+       // Added next to this module's own src/main/kotlin, which stays the default.
+       kotlin.directories += apiKotlinDir.asFile.path
++      kotlin.directories += rexcKotlinDirs.map { it.asFile.path }  // Rexc
+     }
+   }
+ 
+@@ -111,6 +118,11 @@ android {
+         "**/libreactnative.so",
+         "**/libfbjni.so",
+       )
++      // Rexc: a published AAR leaves librexc-core out like libexpo-modules-v2: the consumer's
++      // expo-modules-core builds both from the cpp zip, and two copies would collide in the APK.
++      if (providers.gradleProperty("rexcMavenRepo").isPresent) {
++        excludes += "**/librexc-core.so"
++      }
+     }
+   }
+ }
+@@ -148,6 +160,13 @@ val cppSourcesZip by tasks.registering(Zip::class) {
+   from(apiCppDir) {
+     include("expo-modules-v2/**", "expo-jsi/**")
+   }
++  // Rexc: beside upstream's, where the zip's CMakeLists.txt looks for them.
++  from(rexcApiCppDir) {
++    include("rexc/**", "kolibri-patches/**")
++  }
++  from(rexcJsiDir) {
++    into("rexc-jsi")
++  }
+   from(layout.projectDirectory.dir("src/main/cpp")) {
+     include("expo-modules-v2-react/**", "CMakeLists.txt")
+   }
+diff --git a/react/src/main/cpp/CMakeLists.txt b/react/src/main/cpp/CMakeLists.txt
+index 50e38f9..b76b757 100644
+--- a/react/src/main/cpp/CMakeLists.txt
++++ b/react/src/main/cpp/CMakeLists.txt
+@@ -24,6 +24,26 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+ 
+ add_compile_options($<$<NOT:$<CONFIG:Debug>>:-flto>)
+ 
++# JVM unit tests on the host build librexc-core through Rexc's api/cpp/host/CMakeLists.txt (or
++# -DREXC_HOST_CORE_ONLY=ON here); this React Native prefab path is for apps with RN only.
++option(REXC_HOST_CORE_ONLY "Build only librexc-core from kolibri sources (see REXC.md)" OFF)
++if (REXC_HOST_CORE_ONLY)
++  if (NOT DEFINED REXC_CPP_DIR)
++    if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/rexc/rexc_android.h")
++      set(REXC_CPP_DIR "${CMAKE_CURRENT_LIST_DIR}")
++    else ()
++      set(REXC_CPP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../packages/dev/improve/rexc/android/api/cpp")
++    endif ()
++  endif ()
++  if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/host/rexc_host_core.cmake")
++    set(_REXC_HOST_CORE_CMAKE "${CMAKE_CURRENT_LIST_DIR}/host/rexc_host_core.cmake")
++  else ()
++    set(_REXC_HOST_CORE_CMAKE "${REXC_CPP_DIR}/host/rexc_host_core.cmake")
++  endif ()
++  include("${_REXC_HOST_CORE_CMAKE}")
++  return()
++endif ()
++
+ find_package(ReactAndroid REQUIRED CONFIG)
+ add_library(jsi ALIAS ReactAndroid::jsi)
+ 
+@@ -42,10 +62,20 @@ set(EXPO_MODULES_V2_REACT_NATIVE_FLAGS
+         -DFOLLY_HAVE_XSI_STRERROR_R=1
+ )
+ 
++if (NOT DEFINED REXC_JSI_DIR)
++  if (EXISTS "${EXPO_API_CPP_DIR}/rexc-jsi")
++    set(REXC_JSI_DIR "${EXPO_API_CPP_DIR}/rexc-jsi")
++  else ()
++    set(REXC_JSI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../rexc-apple/Sources/rexc-jsi")
++  endif ()
++endif ()
++get_filename_component(REXC_JSI_INCLUDE_DIR "${REXC_JSI_DIR}" DIRECTORY)
++
+ add_subdirectory(${EXPO_API_CPP_DIR}/expo-jsi expo-jsi-build)
+ 
+ file(GLOB_RECURSE EXPO_MODULES_V2_SOURCES CONFIGURE_DEPENDS
+         "${EXPO_API_CPP_DIR}/expo-modules-v2/*.cpp"
++        "${REXC_JSI_DIR}/*.cpp"
+ )
+ list(REMOVE_ITEM EXPO_MODULES_V2_SOURCES "${EXPO_API_CPP_DIR}/expo-modules-v2/OnLoad.cpp")
+ 
+@@ -53,13 +83,58 @@ file(GLOB_RECURSE EXPO_MODULES_V2_REACT_SOURCES CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_SOURCE_DIR}/expo-modules-v2-react/*.cpp"
+ )
+ 
++# --- Rexc: librexc-core, the JSI-free core (kolibri, the one copy in the process, plus the Rexc C ABI) ---
++# kolibri-android is a static archive: every .so that linked it would carry its own copy, with its own
++# per-thread binary buffer and cached JavaVM. librexc-core takes all of it (whole-archive, symbols kept
++# exported) and libexpo-modules-v2 links librexc-core instead, so the two share one copy.
++#
++# All of it but env.cpp.o, which Rexc replaces (kolibri-patches/kolibri/env.cpp; UPSTREAM.md): kolibri kept each
++# thread's JNIEnv forever, and a thread JNA or jni-rs detached and Rexc then called on crashed. The archive is copied
++# without that member and the replacement compiled in.
++set(REXC_KOLIBRI_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/libkolibri-rexc.a")
++add_custom_command(
++        OUTPUT "${REXC_KOLIBRI_ARCHIVE}"
++        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:kolibri-android::kolibri>" "${REXC_KOLIBRI_ARCHIVE}"
++        COMMAND "${CMAKE_AR}" d "${REXC_KOLIBRI_ARCHIVE}" env.cpp.o
++        DEPENDS "$<TARGET_FILE:kolibri-android::kolibri>"
++        VERBATIM
++)
++add_custom_target(rexc-kolibri-archive DEPENDS "${REXC_KOLIBRI_ARCHIVE}")
++# Rexc's C++ is beside upstream's in the published cpp zip, and in its own directory in the Rexc checkout.
++if (NOT DEFINED REXC_CPP_DIR)
++  if (EXISTS "${EXPO_API_CPP_DIR}/rexc")
++    set(REXC_CPP_DIR "${EXPO_API_CPP_DIR}")
++  else ()
++    set(REXC_CPP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../packages/dev/improve/rexc/android/api/cpp")
++  endif ()
++endif ()
++file(GLOB REXC_CORE_SOURCES CONFIGURE_DEPENDS "${REXC_CPP_DIR}/rexc/*.cpp")
++add_library(rexc-core SHARED ${REXC_CORE_SOURCES} "${REXC_CPP_DIR}/kolibri-patches/kolibri/env.cpp")
++add_dependencies(rexc-core rexc-kolibri-archive)
++# Exported like the rest of kolibri (the archive is built with default visibility): the JSI bridge calls it here.
++set_source_files_properties("${REXC_CPP_DIR}/kolibri-patches/kolibri/env.cpp" PROPERTIES COMPILE_OPTIONS "-fvisibility=default")
++target_include_directories(rexc-core PRIVATE ${REXC_CPP_DIR})
++target_compile_options(rexc-core PRIVATE ${EXPO_MODULES_V2_WARNINGS})
++target_link_libraries(rexc-core PRIVATE log)
++target_include_directories(rexc-core PRIVATE $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_INCLUDE_DIRECTORIES>)
++target_compile_definitions(rexc-core PRIVATE $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_COMPILE_DEFINITIONS>)
++target_link_options(rexc-core PRIVATE
++        "LINKER:--whole-archive" "${REXC_KOLIBRI_ARCHIVE}" "LINKER:--no-whole-archive"
++        -Wl,--pack-dyn-relocs=android
++        # Release compiles with -flto above; the link must run the LTO linker too. Without it,
++        # x86_64 RelWithDebInfo leaves thread_local in RexcCore.cpp as undefined __tls_get_addr.
++        $<$<NOT:$<CONFIG:Debug>>:-flto>
++)
++
+ add_library(expo-modules-v2 SHARED
+         ${EXPO_MODULES_V2_SOURCES}
+         ${EXPO_MODULES_V2_REACT_SOURCES}
+ )
+ 
+ target_include_directories(expo-modules-v2 PRIVATE
++        $<TARGET_PROPERTY:kolibri-android::kolibri,INTERFACE_INCLUDE_DIRECTORIES>
+         ${EXPO_API_CPP_DIR}
++        "${REXC_JSI_INCLUDE_DIR}"
+         ${CMAKE_CURRENT_SOURCE_DIR}
+ )
+ 
+@@ -87,7 +162,7 @@ target_link_options(expo-modules-v2 PRIVATE
+ # `log` is for __android_log_print, the only place ExpoModulesCore.nativeLog can write on Android.
+ # jsi is not listed: expo-jsi links it PUBLIC.
+ target_link_libraries(expo-modules-v2 PRIVATE
+-        kolibri-android::kolibri
++        rexc-core
+         expo-jsi
+         ReactAndroid::reactnative
+         fbjni::fbjni
+diff --git a/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.cpp b/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.cpp
+index 35b914c..d4cb908 100644
+--- a/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.cpp
++++ b/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.cpp
+@@ -1,6 +1,8 @@
+ #include "ReactRuntime.h"
+ 
+ #include <kolibri/string_utils.h>
++#include <ReactCommon/CallInvokerHolder.h>
++#include <expo-modules-v2/jsi/ModulesHostObject.h>
+ 
+ namespace expo::modules::v2::react {
+   ReactRuntime::ReactRuntime(
+@@ -8,7 +10,8 @@ namespace expo::modules::v2::react {
+     jlong runtimePointer,
+     jobject registry,
+     jobject asyncContext,
+-    jstring globalName
++    jstring globalName,
++    jobject invoker
+   ) : ::expo::modules::v2::jsi::JavaScriptRuntime(
+         env,
+         registry,
+@@ -16,7 +19,25 @@ namespace expo::modules::v2::react {
+         *reinterpret_cast<facebook::jsi::Runtime*>(runtimePointer),
+         "react-native",
+         kolibri::toStdString(env, globalName)
+-      ) {}
++      ) {
++    using namespace facebook;
++    using Holder = facebook::react::CallInvokerHolder;
++    auto holder = jni::alias_ref<Holder::javaobject>(static_cast<Holder::javaobject>(invoker));
++    std::weak_ptr<facebook::react::CallInvoker> weak = holder->cthis()->getCallInvoker();
++    modules()->rustModules().attach(runtime(), {
++      .post = [weak](std::function<void()> task) {
++        if (auto js = weak.lock()) js->invokeAsync(std::move(task));
++      },
++      .report = [](facebook::jsi::Runtime& rt, const facebook::jsi::JSError& error) {
++        try {
++          auto utils = rt.global().getPropertyAsObject(rt, "ErrorUtils");
++          utils.getPropertyAsFunction(rt, "reportError").callWithThis(rt, utils, error.value());
++        } catch (const facebook::jsi::JSError&) {
++          // An exception in the app's error handler must not strand the rest of the batch.
++        }
++      }
++    });
++  }
+ 
+   // Mirrors HermesRuntime::nativeCreate: a static native that mints the pointer, cast through the
+   // base so it round-trips unchanged when the base's instance methods recover their receiver.
+@@ -25,11 +46,12 @@ namespace expo::modules::v2::react {
+     jlong runtimePointer,
+     jobject registry,
+     jobject asyncContext,
+-    jstring globalName
++    jstring globalName,
++    jobject invoker
+   ) {
+     return reinterpret_cast<jlong>(
+       static_cast<::expo::modules::v2::jsi::JavaScriptRuntime*>(
+-        new ReactRuntime(env, runtimePointer, registry, asyncContext, globalName)
++        new ReactRuntime(env, runtimePointer, registry, asyncContext, globalName, invoker)
+       )
+     );
+   }
+@@ -41,7 +63,7 @@ namespace expo::modules::v2::react {
+       .method<&ReactRuntime::nativeCreate>(
+         "nativeCreate",
+         "(JLio/github/expo/modules/v2/modules/ModuleRegistry;Lio/github/expo/modules/v2/async/AsyncContext;"
+-        "Ljava/lang/String;)J"
++        "Ljava/lang/String;Lcom/facebook/react/turbomodule/core/interfaces/CallInvokerHolder;)J"
+       )
+       .commit();
+   }
+diff --git a/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.h b/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.h
+index 6ffa5be..2c10ee7 100644
+--- a/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.h
++++ b/react/src/main/cpp/expo-modules-v2-react/ReactRuntime.h
+@@ -31,7 +31,8 @@ namespace expo::modules::v2::react {
+       jlong runtimePointer,
+       jobject registry,
+       jobject asyncContext,
+-      jstring globalName
++      jstring globalName,
++      jobject invoker
+     );
+ 
+     /**
+@@ -43,7 +44,8 @@ namespace expo::modules::v2::react {
+       jlong runtimePointer,
+       jobject registry,
+       jobject asyncContext,
+-      jstring globalName
++      jstring globalName,
++      jobject invoker
+     );
+   };
+ } // namespace expo::modules::v2::react
+diff --git a/react/src/main/kotlin/io/github/expo/modules/v2/react/ExpoModulesV2React.kt b/react/src/main/kotlin/io/github/expo/modules/v2/react/ExpoModulesV2React.kt
+index 155eebf..b652900 100644
+--- a/react/src/main/kotlin/io/github/expo/modules/v2/react/ExpoModulesV2React.kt
++++ b/react/src/main/kotlin/io/github/expo/modules/v2/react/ExpoModulesV2React.kt
+@@ -12,5 +12,11 @@ import io.github.expo.modules.v2.core.ExpoModulesV2
+  * asks for.
+  */
+ object ExpoModulesV2React {
+-  fun ensureLoaded() = ExpoModulesV2.load()
++  fun ensureLoaded() {
++    ExpoModulesV2.load()
++    // Rexc: when Rexc started first (Application.onCreate), kolibri already lives in librexc-core and
++    // the call above was a no-op, so the JSI bridge would never load. A React host needs it: load it
++    // here, the first time one attaches. A no-op when the line above loaded it.
++    System.loadLibrary("expo-modules-v2")
++  }
+ }
+diff --git a/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactContextExtensions.kt b/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactContextExtensions.kt
+index c97b103..89771bf 100644
+--- a/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactContextExtensions.kt
++++ b/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactContextExtensions.kt
+@@ -4,6 +4,7 @@ import android.app.Activity
+ import android.content.Context
+ import com.facebook.react.bridge.ReactApplicationContext
+ import io.github.expo.modules.v2.ExpoObject
++import io.github.expo.modules.v2.JavaScriptThrowable
+ 
+ /**
+  * The [ReactApplicationContext] of the app this module or shared object belongs to. Throws when
+@@ -15,26 +16,42 @@ import io.github.expo.modules.v2.ExpoObject
+ val ExpoObject.reactContext: ReactApplicationContext
+   get() {
+     val context = context
+-    return (context as? ReactExpoContext)?.reactContext ?: error(
+-      "${javaClass.name} belongs to a ${context.javaClass.name}, which has no " +
+-        "ReactApplicationContext",
+-    )
++    return (context as? ReactExpoContext)?.reactContext ?: throw NoReactContextException(javaClass.name, context.javaClass.name)
+   }
+ 
++/**
++ * A member needs React Native's context, and its module or object belongs to another: a Rexc host's modules always do
++ * (`RexcAndroidContext`, in any process, with or without JavaScript), and a process that starts no React host - a
++ * service's own process - has no React context at all. Rust and JavaScript see the code `ERR_NO_REACT_CONTEXT`.
++ */
++class NoReactContextException(owner: String, context: String) : JavaScriptThrowable(
++  "$owner needs React Native's context, and belongs to a $context, which is not one (a Rexc host's modules never " +
++    "are, and a process that starts no React host has none). Use androidContext for the app's Context, " +
++    "reactContextOrNull to work without one, or a plain @ExpoModule for what only a React host may do",
++) {
++  override val code: String get() = "ERR_NO_REACT_CONTEXT"
++}
++
+ /** Like [reactContext], but null instead of throwing. */
+ val ExpoObject.reactContextOrNull: ReactApplicationContext?
+   get() = (contextOrNull as? ReactExpoContext)?.reactContext
+ 
+ /**
+- * The Android [Context] of the app this module or shared object belongs to: its
+- * [reactContext], typed as a plain [Context].
++ * The Android [Context] of the app this module or shared object belongs to, from its
++ * [AndroidExpoContext]: the React context, or the Application when a host such as Rexc owns the
++ * module with or without React Native.
+  */
+ val ExpoObject.androidContext: Context
+-  get() = reactContext
++  get() {
++    val context = context
++    return (context as? AndroidExpoContext)?.androidContext ?: error(
++      "${javaClass.name} belongs to a ${context.javaClass.name}, which has no Android Context",
++    )
++  }
+ 
+ val ExpoObject.androidContextOrNull: Context?
+-  get() = reactContextOrNull
++  get() = (contextOrNull as? AndroidExpoContext)?.androidContext
+ 
+-/** The activity React Native currently runs in, or null when there is none. */
++/** The activity in front, or null when there is none. */
+ val ExpoObject.currentActivity: Activity?
+-  get() = reactContextOrNull?.currentActivity
++  get() = (contextOrNull as? AndroidExpoContext)?.currentActivity
+diff --git a/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactExpoContext.kt b/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactExpoContext.kt
+index 3d33285..1500711 100644
+--- a/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactExpoContext.kt
++++ b/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactExpoContext.kt
+@@ -10,4 +10,10 @@ import io.github.expo.modules.v2.ExpoContext
+  * A host can subclass it to give its modules more of the app, then pass the instance to
+  * [ReactRuntime.attach].
+  */
+-open class ReactExpoContext(val reactContext: ReactApplicationContext) : ExpoContext()
++open class ReactExpoContext(val reactContext: ReactApplicationContext) : ExpoContext(), AndroidExpoContext {
++  override val androidContext: android.content.Context
++    get() = reactContext
++
++  override val currentActivity: android.app.Activity?
++    get() = reactContext.currentActivity
++}
+diff --git a/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactRuntime.kt b/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactRuntime.kt
+index 6697106..3108814 100644
+--- a/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactRuntime.kt
++++ b/react/src/main/kotlin/io/github/expo/modules/v2/react/ReactRuntime.kt
+@@ -1,7 +1,9 @@
+ package io.github.expo.modules.v2.react
+ 
+ import com.facebook.react.bridge.ReactApplicationContext
++import com.facebook.react.turbomodule.core.interfaces.CallInvokerHolder
+ import io.github.expo.kolibri.CalledFromNative
++import io.github.expo.modules.v2.ExpoContext
+ import io.github.expo.kolibri.NativePointer
+ import io.github.expo.modules.v2.async.AsyncContext
+ import io.github.expo.modules.v2.jsi.AttachedRuntime
+@@ -30,19 +32,21 @@ import io.github.expo.modules.v2.modules.ModuleRegistry
+  */
+ @CalledFromNative(by = "expo-modules-v2-react/ReactRuntime.h")
+ class ReactRuntime private constructor(
+-  context: ReactExpoContext,
++  // Any context: a ReactExpoContext of this app, or one a host shares across React hosts (Rexc).
++  context: ExpoContext,
++  /** The React Native app this runtime belongs to. */
++  val reactContext: ReactApplicationContext,
+   ownsContext: Boolean,
+   jsRuntimePointer: Long,
+   asyncContext: AsyncContext,
+   globalName: String,
+ ) : JavaScriptRuntime(
+   asyncContext,
+-  NativePointer(nativeCreate(jsRuntimePointer, context.moduleRegistry, asyncContext, globalName)),
++  NativePointer(nativeCreate(jsRuntimePointer, context.moduleRegistry, asyncContext, globalName,
++    requireNotNull(reactContext.getJSCallInvokerHolder()))),
+   context,
+   ownsContext,
+ ) {
+-  val reactContext: ReactApplicationContext = context.reactContext
+-
+   companion object {
+     const val DEFAULT_GLOBAL_NAME = AttachedRuntime.DEFAULT_GLOBAL_NAME
+ 
+@@ -69,7 +73,7 @@ class ReactRuntime private constructor(
+     fun attach(
+       reactContext: ReactApplicationContext,
+       globalName: String = DEFAULT_GLOBAL_NAME,
+-      context: ReactExpoContext? = null,
++      context: ExpoContext? = null,
+     ): ReactRuntime {
+       val holder = requireNotNull(reactContext.javaScriptContextHolder) {
+         "ReactContext.javaScriptContextHolder is null - there is no jsi::Runtime to attach to"
+@@ -88,9 +92,9 @@ class ReactRuntime private constructor(
+       reactContext: ReactApplicationContext,
+       runtimePointer: Long,
+       globalName: String = DEFAULT_GLOBAL_NAME,
+-      context: ReactExpoContext? = null,
++      context: ExpoContext? = null,
+     ): ReactRuntime {
+-      require(context == null || context.reactContext === reactContext) {
++      require(context !is ReactExpoContext || context.reactContext === reactContext) {
+         "The ReactExpoContext wraps a different ReactApplicationContext than the one to attach to"
+       }
+       require(runtimePointer != 0L) { "A null jsi::Runtime cannot be attached to" }
+@@ -98,6 +102,7 @@ class ReactRuntime private constructor(
+       val scheduler = ReactJSScheduler(reactContext)
+       val runtime = ReactRuntime(
+         context = context ?: ReactExpoContext(reactContext),
++        reactContext = reactContext,
+         ownsContext = context == null,
+         jsRuntimePointer = runtimePointer,
+         asyncContext = AsyncContext(scheduler),
+@@ -119,6 +124,7 @@ class ReactRuntime private constructor(
+       registry: ModuleRegistry,
+       asyncContext: AsyncContext,
+       globalName: String,
++      invoker: CallInvokerHolder,
+     ): Long
+   }
+ }
+diff --git a/test-support/build.gradle.kts b/test-support/build.gradle.kts
+index bad2566..0b561f4 100644
+--- a/test-support/build.gradle.kts
++++ b/test-support/build.gradle.kts
+@@ -44,6 +44,7 @@ val hermesEnvLibsDir = project(":api").layout.buildDirectory.dir("hermes-env-lib
+ val kolibriCppDir = project(":api").layout.buildDirectory.dir("kolibri-cpp")
+ val apiCppDir = project(":api").layout.projectDirectory.dir("src/main/cpp")
+ val apiNativeLibsDir = project(":api").layout.buildDirectory.dir("native-libs")
++val rexcJsiDir = layout.settingsDirectory.dir("rexc-apple/Sources/rexc-jsi")  // Rexc
+ 
+ val configureNative by tasks.registering(Exec::class) {
+   onlyIf { desktopNativeEnabled }
+@@ -70,6 +71,7 @@ val configureNative by tasks.registering(Exec::class) {
+     "-DKOLIBRI_DIR=${kolibriCppDir.get().asFile.path}",
+     "-DEXPO_API_CPP_DIR=${apiCppDir.asFile.path}",
+     "-DEXPO_API_LIBS_DIR=${apiNativeLibsDir.get().asFile.path}",
++    "-DREXC_JSI_DIR=${rexcJsiDir.asFile.path}",
+     "-DJAVA_HOME=${System.getProperty("java.home")}",
+   )
+ }
+diff --git a/test-support/src/main/cpp/CMakeLists.txt b/test-support/src/main/cpp/CMakeLists.txt
+index e2bded4..a3190a9 100644
+--- a/test-support/src/main/cpp/CMakeLists.txt
++++ b/test-support/src/main/cpp/CMakeLists.txt
+@@ -22,6 +22,14 @@ endif ()
+ if (NOT DEFINED EXPO_API_LIBS_DIR)
+   set(EXPO_API_LIBS_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../api/build/native-libs")
+ endif ()
++if (NOT DEFINED REXC_JSI_DIR)
++  if (EXISTS "${EXPO_API_CPP_DIR}/rexc-jsi")
++    set(REXC_JSI_DIR "${EXPO_API_CPP_DIR}/rexc-jsi")
++  else ()
++    set(REXC_JSI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../rexc-apple/Sources/rexc-jsi")
++  endif ()
++endif ()
++get_filename_component(REXC_JSI_INCLUDE_DIR "${REXC_JSI_DIR}" DIRECTORY)
+ 
+ # Gradle injects -DJAVA_HOME (the JNI headers come from it). IDE CMake syncs configure this file
+ # directly without any -D vars, so derive it from the environment or the macOS java_home helper.
+@@ -69,6 +77,7 @@ set_target_properties(expo-api-bridge PROPERTIES
+ target_include_directories(expo-api-bridge INTERFACE
+         ${EXPO_API_CPP_DIR}
+         ${EXPO_API_CPP_DIR}/expo-jsi
++        "${REXC_JSI_INCLUDE_DIR}"
+         ${KOLIBRI_DIR}
+         ${JAVA_HOME}/include
+         ${JAVA_HOME}/include/${JNI_MD_SUBDIR}

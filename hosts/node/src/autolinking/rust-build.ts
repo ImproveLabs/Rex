@@ -1,4 +1,4 @@
-// `rex rust build`: the link crate built for Android (per ABI, with the NDK's toolchain, as cargo-ndk sets it up)
+// `rexc rust build`: the link crate built for Android (per ABI, with the NDK's toolchain, as cargo-ndk sets it up)
 // or for Apple (per architecture, merged with lipo), at the paths Cargo reports.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -188,7 +188,7 @@ export function buildAndroidAll(resolution: Resolution, build: AndroidBuild, onl
   const link = linkCrate(resolution, { only });
   for (const warning of link.warnings) console.warn(warning);
   writeLinkCrate(link, resolution.projectRoot);
-  const targetDir = join(resolution.projectRoot, ".rex", "target");
+  const targetDir = join(resolution.projectRoot, ".rexc", "target");
   const out = resolve(build.out);
   if (!build.abis.length) throw new Error("at least one Android ABI is required");
 
@@ -266,10 +266,10 @@ export function appOwnedBuildRoot(resolution: Resolution, link: LinkCrate): AppO
   return { dir: ensureAppOwnedWorkspace(resolution, link), workspacePackage: owner.package };
 }
 
-/** Cargo applies `[patch]` only at the workspace root; standalone owners use a short-lived workspace under `.rex/native`. */
+/** Cargo applies `[patch]` only at the workspace root; standalone owners use a short-lived workspace under `.rexc/native`. */
 function ensureAppOwnedWorkspace(resolution: Resolution, link: LinkCrate): string {
   const owner = resolution.ownerCrate!;
-  const root = join(resolution.projectRoot, ".rex");
+  const root = join(resolution.projectRoot, ".rexc");
   mkdirSync(root, { recursive: true });
   const linkManifest = parseToml(link.files["Cargo.toml"]!) as { patch?: { "crates-io"?: Record<string, { path?: string }> } };
   const patch: Record<string, { path: string }> = {};
@@ -342,7 +342,7 @@ export function buildApple(resolution: Resolution, build: AppleBuild, only?: str
   const macosSdk = spawnSync("xcrun", ["--sdk", "macosx", "--show-sdk-path"], { encoding: "utf8" }).stdout?.trim();
   if (macosSdk) process.env.SDKROOT = macosSdk;
   try {
-    const targetDir = join(resolution.projectRoot, ".rex", "target");
+    const targetDir = join(resolution.projectRoot, ".rexc", "target");
     const libs = triples.map((triple) =>
       cargoBuildCrate(
         shippedDir,
@@ -403,7 +403,7 @@ export function buildWeb(resolution: Resolution, build: WebBuild, only?: string)
     ownerPackage = root.workspacePackage;
   }
   const triple = "wasm32-unknown-unknown";
-  const targetDir = join(resolution.projectRoot, ".rex", "target");
+  const targetDir = join(resolution.projectRoot, ".rexc", "target");
   const wasm = cargoBuildCrate(
     shippedDir,
     shippedName,
@@ -442,12 +442,12 @@ export function appleBuildFromXcode(env: NodeJS.ProcessEnv, out: string): AppleB
 
 export interface NodeBuild {
   profile: Profile;
-  /** Where the add-on goes; default `.rex/node`. */
+  /** Where the add-on goes; default `.rexc/node`. */
   out: string;
 }
 
 /**
- * Build the link crate as a Node add-on for the build machine (`<library>.node`), for `loadRexRustLibrary` on Bun and
+ * Build the link crate as a Node add-on for the build machine (`<library>.node`), for `loadRexcRustLibrary` on Bun and
  * Node. A link crate the enclosing workspace lists as a member builds there, sharing its lockfile and target directory.
  */
 export function buildNode(resolution: Resolution, build: NodeBuild, only?: string): string {
@@ -460,7 +460,7 @@ export function buildNode(resolution: Resolution, build: NodeBuild, only?: strin
     ? ["build", "-p", packageName, "--lib", "--message-format=json-render-diagnostics"]
     : ["build", "--lib", "--message-format=json-render-diagnostics"];
   if (build.profile === "release") args.push("--release");
-  const targetDir = root ? undefined : join(resolution.projectRoot, ".rex", "target");
+  const targetDir = root ? undefined : join(resolution.projectRoot, ".rexc", "target");
   const artifact = runCargo(args, root ?? link.dir, {}, targetDir, link.library, "cdylib");
   const out = resolve(build.out);
   mkdirSync(out, { recursive: true });

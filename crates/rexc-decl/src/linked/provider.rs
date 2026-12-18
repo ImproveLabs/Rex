@@ -13,7 +13,7 @@ pub struct ServicePath {
     pub name: String,
 }
 
-/// `#[rex::provide]` on `impl Service for Type`: the type the link crate constructs (`Default`) and installs as the
+/// `#[rexc::provide]` on `impl Service for Type`: the type the link crate constructs (`Default`) and installs as the
 /// process's provider of the service.
 #[derive(Clone, Debug)]
 pub struct ProviderDecl {
@@ -22,7 +22,7 @@ pub struct ProviderDecl {
     pub service: ServicePath,
     pub platforms: Platforms,
     pub span: Span,
-    /// The file it is in, relative to the crate: set by whoever reads the crate's files (rex-codegen).
+    /// The file it is in, relative to the crate: set by whoever reads the crate's files (rexc-codegen).
     pub file: String,
 }
 
@@ -31,7 +31,7 @@ pub fn read_provider(item: &syn::ItemImpl, args: &[Arg], imports: &TypeImports) 
     let place = quote_type(&item.self_ty);
     let shape = |span: Span, message: &str| {
         Diagnostic::new(codes::PROVIDER_SHAPE, span, message.to_string()).within(&place).help(
-            "write `#[rex::provide] impl Service for Provider` on a public, non-generic type that implements `Default`",
+            "write `#[rexc::provide] impl Service for Provider` on a public, non-generic type that implements `Default`",
         )
     };
     let (platforms, rest) = Platforms::read(args).map_err(|error| error.within(&place))?;

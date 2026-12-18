@@ -1,0 +1,21 @@
+[package]
+name = "rexc-counter"
+version = "0.1.0"
+description = "One Rust call site against a module that Swift and Kotlin both declare: only the target differs"
+# Edition 2024, as most consumers are: building this crate checks that the generated Apple and Android bindings compile there.
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+rexc = { path = "../rexc" }
+
+[package.metadata.rexc]
+# The Swift Spec lands in the Swift target that implements it (the end-to-end fixture).
+swift-dir = "../../rexc-apple/Sources/RexcAppleFixture/rexc-counter"
+
+[features]
+# The Android backend on an Apple host, for packages/dev/improve/rexc/android/rexc-test's desktop JVM.
+jvm = ["rexc/jvm"]
+# Expose RustCounter::REXC_JS for registration with the bridge.
+js = ["rexc/js"]

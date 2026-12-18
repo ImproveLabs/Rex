@@ -13,7 +13,7 @@ pub(super) fn fake<T: ?Sized + 'static>(slot: &Slot<T>) -> Option<&'static T> {
     *slot.mock.read().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// `rex::mock::service`.
+/// `rexc::mock::service`.
 pub(crate) fn mock_service<T: ?Sized + Service>(fake: impl Fake<T>) -> Mocked {
     let slot = T::slot();
     let fake = fake.leak();

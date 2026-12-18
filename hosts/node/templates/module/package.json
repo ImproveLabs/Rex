@@ -1,7 +1,7 @@
 {
   "name": "__NPM_NAME__",
   "version": "0.1.0",
-  "description": "A Rex module",
+  "description": "A Rexc module",
   "license": "MIT",
   "type": "module",
   "main": "src/index.ts",
@@ -18,14 +18,14 @@
     "expo-module.config.json"
   ],
   "scripts": {
-    "generate": "rex generate",
-    "prepack": "rex generate",
-    "check": "rex check"
+    "generate": "rexc generate",
+    "prepack": "rexc generate",
+    "check": "rexc check"
   },
   "peerDependencies": {
-    "@improvelabs/rexc": "^__REX_VERSION__"
+    "@improvelabs/rexc": "^__REXC_VERSION__"
   },
   "devDependencies": {
-    "@improvelabs/rexc": "__REX_VERSION__"
+    "@improvelabs/rexc": "__REXC_VERSION__"
   }
 }

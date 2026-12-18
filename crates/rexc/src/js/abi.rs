@@ -1,4 +1,4 @@
-//! Mirrors rex_js.h. All handles belong to one invocation.
+//! Mirrors rexc_js.h. All handles belong to one invocation.
 use std::ffi::c_void;
 
 pub(super) const VERSION: u32 = 3;

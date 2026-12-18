@@ -126,7 +126,7 @@ impl Scope {
         call.method = event.method;
         let result = unsafe { (job.run)(job.payload.data, &API, call.raw()) };
         let failure = take_exception(env)
-            .or_else(|| result.is_null().then(|| error(env, "ERR_REX_JS", "invalid Rex result")));
+            .or_else(|| result.is_null().then(|| error(env, "ERR_REXC_JS", "invalid Rexc result")));
         match failure {
             Some(failure) if event.listener => self.report(failure),
             Some(failure) => self.settle(event.id, failure, true),

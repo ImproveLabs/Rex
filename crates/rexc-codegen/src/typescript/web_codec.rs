@@ -2,7 +2,7 @@
 
 use super::module_files::ts_type;
 use crate::spec::Crate;
-use rex_decl::TypeRef;
+use rexc_decl::TypeRef;
 use std::collections::BTreeSet;
 
 /// Unsupported signatures must fail before retaining closures or building an argument list.
@@ -12,7 +12,7 @@ pub fn unsupported(krate: &Crate<'_>, ty: &TypeRef, name: &str) -> Option<String
         TypeRef::Activity | TypeRef::SharedRef | TypeRef::Closure { is_async: true, .. } => true,
         _ => false,
     }).then(|| format!(
-        r#"throw Object.assign(new Error("{name} is not supported on web"), {{ code: "ERR_REX_UNSUPPORTED_PLATFORM" }});"#
+        r#"throw Object.assign(new Error("{name} is not supported on web"), {{ code: "ERR_REXC_UNSUPPORTED_PLATFORM" }});"#
     ))
 }
 
@@ -21,7 +21,7 @@ pub fn closure_bind(krate: &Crate<'_>, ty: &TypeRef, var: &str, temp: &str) -> R
     Ok(format!("const {temp} = {retain};"))
 }
 
-/// Use the public output types, since RexInputs permits omitted optional fields.
+/// Use the public output types, since RexcInputs permits omitted optional fields.
 pub fn decode_output(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String>) -> Result<String, String> {
     Ok(match ty {
         TypeRef::Named(name) if super::web_handles::has_handles(krate, name) => format!("decode{name}(__out)"),
@@ -38,7 +38,7 @@ pub fn decode_output(krate: &Crate<'_>, ty: &TypeRef, used: &mut BTreeSet<String
         TypeRef::Unit => "undefined".to_string(),
         TypeRef::Buffer => "(__out as Uint8Array)".to_string(),
         TypeRef::Activity | TypeRef::SharedRef => {
-            r#"(() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REX_UNSUPPORTED_PLATFORM" }); })()"#.to_string()
+            r#"(() => { throw Object.assign(new Error("unsupported on web"), { code: "ERR_REXC_UNSUPPORTED_PLATFORM" }); })()"#.to_string()
         }
         _ => format!("(__out as {})", ts_type(ty, used, None)),
     })
@@ -60,18 +60,18 @@ pub fn encode_type(krate: &Crate<'_>, ty: &TypeRef, var: &str) -> Result<String,
                 1 => format!("(__arg) => {var}(__arg as Parameters<typeof {var}>[0])"),
                 _ => format!("(__args) => {var}(...(__args as Parameters<typeof {var}>))"),
             };
-            Ok(format!("rexWebRetainClosure({callback})"))
+            Ok(format!("rexcWebRetainClosure({callback})"))
         }
         TypeRef::Named(name) if super::web_handles::has_handles(krate, name) => Ok(format!("encode{name}({var})")),
         TypeRef::Optional(inner) if contains_object(krate, inner) => {
             Ok(format!("({var} == null ? null : {})", encode_type(krate, inner, var)?))
         }
         TypeRef::List(inner) if contains_object(krate, inner) => {
-            Ok(format!("rexWebEncode.list({var}, (item) => {})", encode_type(krate, inner, "item")?))
+            Ok(format!("rexcWebEncode.list({var}, (item) => {})", encode_type(krate, inner, "item")?))
         }
         TypeRef::Map(inner) if contains_object(krate, inner) => {
             let value = encode_type(krate, inner, "item")?;
-            Ok(format!("rexWebEncode.map({var}, (item) => {value})"))
+            Ok(format!("rexcWebEncode.map({var}, (item) => {value})"))
         }
         TypeRef::Unit => Ok(String::new()),
         _ => Ok(var.to_string()),

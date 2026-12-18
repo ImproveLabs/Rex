@@ -2,8 +2,8 @@
 
 use super::Project;
 use crate::coded;
-use rex_decl::codes::{DUPLICATE_TYPE, UNKNOWN_TYPE};
-use rex_decl::{Declarations, RustType, TypeRef};
+use rexc_decl::codes::{DUPLICATE_TYPE, UNKNOWN_TYPE};
+use rexc_decl::{Declarations, RustType, TypeRef};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -33,7 +33,7 @@ pub(super) fn projects_in_scope(project: &Project) -> Result<BTreeMap<&Path, &Pr
                     DUPLICATE_TYPE,
                     &format!("{}::{name}", project.name),
                     format!("declarations in `{previous}` and `{file}` share this crate's type name"),
-                    "give each Rex type in this crate a distinct name",
+                    "give each Rexc type in this crate a distinct name",
                 ));
             }
         }
@@ -127,7 +127,7 @@ impl<'a> TypeSelection<'a> {
         scope: &'a Project,
         site: &str,
         name: &str,
-        imports: Option<&rex_decl::TypeImports>,
+        imports: Option<&rexc_decl::TypeImports>,
     ) -> Result<&'a Project, String> {
         let has_name = |project: &Project| {
             project.declarations.find(name).is_some()
@@ -139,8 +139,8 @@ impl<'a> TypeSelection<'a> {
             coded(
                 UNKNOWN_TYPE,
                 site,
-                format!("no Rex type is named `{name}` in `{}` or its path dependencies", scope.name),
-                "declare it with a Rex derive in the crate or a Rex crate it depends on by path",
+                format!("no Rexc type is named `{name}` in `{}` or its path dependencies", scope.name),
+                "declare it with a Rexc derive in the crate or a Rexc crate it depends on by path",
             )
         };
         if let Some(path) =
@@ -173,7 +173,7 @@ impl<'a> TypeSelection<'a> {
         scope: &'a Project,
         site: &str,
         name: &str,
-        imports: Option<&rex_decl::TypeImports>,
+        imports: Option<&rexc_decl::TypeImports>,
     ) -> Result<Option<String>, String> {
         let owner = Self::owner(scope, site, name, imports)?;
         if let Some(first) = self.owners.get(name) {
@@ -187,7 +187,7 @@ impl<'a> TypeSelection<'a> {
                     "`{}::{name}` and `{}::{name}` both reach the generated types of `{}`",
                     first.name, owner.name, self.root.name
                 ),
-                "give one of the referenced types a distinct Rex name",
+                "give one of the referenced types a distinct Rexc name",
             ));
         }
         if let Some(functions) = object(owner, name)
@@ -221,7 +221,7 @@ impl<'a> TypeSelection<'a> {
         module: &str,
         site: &str,
         ty: &syn::TypePath,
-        imports: Option<&rex_decl::TypeImports>,
+        imports: Option<&rexc_decl::TypeImports>,
     ) -> Result<Option<String>, String> {
         let (owner, error) = super::rust_exports::error_codes(project, module, ty, site, imports)?;
         let imports = owner.declarations.type_imports.get(&error.name);
@@ -244,7 +244,7 @@ impl<'a> TypeSelection<'a> {
         &mut self,
         project: &'a Project,
         owner: &str,
-        functions: &[rex_decl::RustFunction],
+        functions: &[rexc_decl::RustFunction],
     ) -> Result<Option<String>, String> {
         for function in functions {
             let site = format!("{owner}::{}", function.name);
@@ -264,15 +264,15 @@ impl<'a> TypeSelection<'a> {
     }
 }
 
-pub(super) fn object<'a>(project: &'a Project, name: &str) -> Option<&'a rex_decl::RustModuleDecl> {
+pub(super) fn object<'a>(project: &'a Project, name: &str) -> Option<&'a rexc_decl::RustModuleDecl> {
     project.declarations.rust_objects.iter().find(|value| value.name == name)
 }
 
-pub(super) fn listener<'a>(project: &'a Project, name: &str) -> Option<&'a rex_decl::ListenerDecl> {
+pub(super) fn listener<'a>(project: &'a Project, name: &str) -> Option<&'a rexc_decl::ListenerDecl> {
     project.declarations.rust_listeners.iter().find(|value| value.name == name)
 }
 
-pub(super) fn function_names(function: &rex_decl::RustFunction) -> Vec<String> {
+pub(super) fn function_names(function: &rexc_decl::RustFunction) -> Vec<String> {
     let mut out = Vec::new();
     for parameter in &function.parameters {
         names(&parameter.ty, &mut out);
@@ -281,7 +281,7 @@ pub(super) fn function_names(function: &rex_decl::RustFunction) -> Vec<String> {
     out
 }
 
-fn type_fields(ty: &RustType) -> Vec<(String, &rex_decl::Shape)> {
+fn type_fields(ty: &RustType) -> Vec<(String, &rexc_decl::Shape)> {
     let name = ty.name();
     match ty {
         RustType::Record { fields, .. } => {
@@ -390,7 +390,7 @@ pub(super) fn declaring_project<'a>(
     scope: &'a Project,
     site: &str,
     name: &str,
-    imports: Option<&rex_decl::TypeImports>,
+    imports: Option<&rexc_decl::TypeImports>,
 ) -> Result<&'a Project, String> {
     TypeSelection::owner(scope, site, name, imports)
 }

@@ -20,7 +20,7 @@ import {
   resolutionJson,
   resolutionText,
   resolveModules,
-  rexPaths,
+  rexcPaths,
   verify,
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
@@ -31,10 +31,10 @@ import { findEnclosingWorkspace } from "../src/autolinking/workspace.ts";
 const FIXTURE_APP = resolve(import.meta.dirname, "autolinking/app");
 const FIXTURE_APP_OWNED = resolve(import.meta.dirname, "autolinking/app-owned");
 const FIXTURE_APP_OWNED_WS = resolve(import.meta.dirname, "autolinking/app-owned-ws");
-const REX_CLI = resolve(import.meta.dirname, "../bin/rex.ts");
+const REXC_CLI = resolve(import.meta.dirname, "../bin/rexc.ts");
 
 const temps: string[] = [];
-function makeTemp(prefix = "rex-autolink-test-"): string {
+function makeTemp(prefix = "rexc-autolink-test-"): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   temps.push(dir);
   return dir;
@@ -49,9 +49,9 @@ function writeJson(path: string, value: unknown) {
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 }
 
-/** A module's config: the "rex" key of its expo-module.config.json, beside Expo's own keys. */
-function writeModuleConfig(dir: string, rex: unknown, expo: Record<string, unknown> = {}) {
-  writeJson(join(dir, "expo-module.config.json"), { ...expo, rex });
+/** A module's config: the "rexc" key of its expo-module.config.json, beside Expo's own keys. */
+function writeModuleConfig(dir: string, rexc: unknown, expo: Record<string, unknown> = {}) {
+  writeJson(join(dir, "expo-module.config.json"), { ...expo, rexc });
 }
 
 function writeFile(path: string, content: string) {
@@ -61,7 +61,7 @@ function writeFile(path: string, content: string) {
 
 const ALL = ["android", "apple", "web"];
 
-/** rex.json's entry for a `#[rex::start]` function. */
+/** rexc.json's entry for a `#[rexc::start]` function. */
 function start(name: string, options: { host?: boolean; platforms?: string[] } = {}) {
   return { host: options.host ?? false, name, platforms: options.platforms ?? ALL, source: "src/lib.rs" };
 }
@@ -76,26 +76,26 @@ describe("config", () => {
     writeModuleConfig(dir, { crate: "rust", android: { project: "android" } }, { platforms: ["android"], android: { modules: [] } });
     expect(readModuleConfig(dir)).toEqual({ crate: "rust", android: { project: "android" } });
 
-    // Start hooks are `#[rex::start]` in Rust: the config key is gone.
+    // Start hooks are `#[rexc::start]` in Rust: the config key is gone.
     writeModuleConfig(dir, { crate: "rust", start: "boot::init" });
     expect(() => readModuleConfig(dir)).toThrow(ConfigError);
 
     writeModuleConfig(dir, { crate: "rust", typo: true });
     expect(() => readModuleConfig(dir)).toThrow(ConfigError);
 
-    writeJson(join(dir, "package.json"), { name: "app", rex: { link: { library: "my_app", autoStart: false } } });
+    writeJson(join(dir, "package.json"), { name: "app", rexc: { link: { library: "my_app", autoStart: false } } });
     expect(readAppConfig(dir)).toEqual({
       autolinking: { exclude: [], localModules: "modules" },
-      link: { library: "my_app", crates: [], dir: ".rex/link", autoStart: false },
+      link: { library: "my_app", crates: [], dir: ".rexc/link", autoStart: false },
     });
 
-    writeJson(join(dir, "package.json"), { name: "app", rex: { link: { library: "BadName" } } });
+    writeJson(join(dir, "package.json"), { name: "app", rexc: { link: { library: "BadName" } } });
     expect(() => readAppConfig(dir)).toThrow(ConfigError);
   });
 });
 
 describe("crate", () => {
-  test("reads the rexc dependency, crates taken by name, and generated rex.json", () => {
+  test("reads the rexc dependency, crates taken by name, and generated rexc.json", () => {
     const dir = makeTemp();
     writeFile(
       join(dir, "Cargo.toml"),
@@ -108,11 +108,11 @@ edition = "2021"
 name = "my_mod_lib"
 
 [dependencies]
-rex = { package = "rexc", version = "*", features = ["js"] }
+rexc = { version = "*", features = ["js"] }
 other-mod = { version = "*" }
 `,
     );
-    writeJson(join(dir, "generated/rex.json"), {
+    writeJson(join(dir, "generated/rexc.json"), {
       modules: [
         { name: "RustJs", implementation: "rust", platforms: ["android", "apple"] },
         { name: "NativeMod", kotlin: "dev.ex.NativeMod", swift: "NativeMod", platforms: ["android", "apple"] },
@@ -121,7 +121,7 @@ other-mod = { version = "*" }
     const crate = readCrate(dir);
     expect(crate.package).toBe("my-mod");
     expect(crate.lib).toBe("my_mod_lib");
-    expect(crate.rex).toEqual({ named: true, path: undefined, features: ["js"] });
+    expect(crate.rexc).toEqual({ named: true, path: undefined, features: ["js"] });
     expect(crate.namedDependencies).toEqual(["other-mod"]);
     expect(crate.rustModules).toEqual(["RustJs"]);
     expect(crate.kotlinModules).toEqual(["dev.ex.NativeMod"]);
@@ -137,7 +137,7 @@ describe("cfg", () => {
     };
     expect(format('cfg(target_os = "android")')).toBe('target_os = "android"');
     expect(format("cfg( all( unix , not(target_vendor=\"apple\") ) )")).toBe('all(unix, not(target_vendor = "apple"))');
-    // A target triple or a malformed key is not a cfg Rex reads: its dependencies count on every target.
+    // A target triple or a malformed key is not a cfg Rexc reads: its dependencies count on every target.
     expect(targetCfg("aarch64-linux-android")).toBeUndefined();
     expect(targetCfg("cfg(any(unix")).toBeUndefined();
     expect(targetCfg('cfg(unix, windows)')).toBeUndefined();
@@ -151,7 +151,7 @@ describe("cfg", () => {
     expect(on("cfg(unix)")).toEqual(["android", "apple"]);
     expect(on('cfg(any(target_os = "android", target_os = "ios"))')).toEqual(["android", "apple"]);
     expect(on('cfg(all(target_os = "android", target_arch = "wasm32"))')).toEqual([]);
-    // What Rex does not know about a platform never rules it out.
+    // What Rexc does not know about a platform never rules it out.
     expect(on('cfg(target_env = "gnu")')).toEqual(ALL);
     expect(on('cfg(not(target_os = "android"))')).toEqual(ALL);
   });
@@ -176,31 +176,31 @@ describe("resolve", () => {
 
   test("resolves the fixture app's local modules", () => {
     const res = resolveModules(FIXTURE_APP);
-    expect(res.modules.map((m) => m.name)).toEqual(["rex-fixture-clock", "rex-fixture-greeter"]);
+    expect(res.modules.map((m) => m.name)).toEqual(["rexc-fixture-clock", "rexc-fixture-greeter"]);
     expect(res.duplicates).toEqual([]);
 
     const androidOnly = resolveModules(FIXTURE_APP, { platform: "android" });
-    expect(androidOnly.modules[1]!.android?.gradlePath).toBe(":rex-fixture-greeter");
+    expect(androidOnly.modules[1]!.android?.gradlePath).toBe(":rexc-fixture-greeter");
     expect(androidOnly.modules[1]!.apple).toBeUndefined();
 
     const appleOnly = resolveModules(FIXTURE_APP, { platform: "apple" });
-    expect(appleOnly.modules[1]!.apple?.pod).toBe("RexFixtureGreeter");
+    expect(appleOnly.modules[1]!.apple?.pod).toBe("RexcFixtureGreeter");
     expect(appleOnly.modules[1]!.android).toBeUndefined();
 
     const json = resolutionJson(res);
-    expect(json.link.library).toBe("rex_fixture");
-    expect(json.link.shippedLibrary).toBe("rex_fixture");
-    expect(json.link.ownership).toBe("rex");
+    expect(json.link.library).toBe("rexc_fixture");
+    expect(json.link.shippedLibrary).toBe("rexc_fixture");
+    expect(json.link.ownership).toBe("rexc");
     expect(json.link.registersJavaScript).toBe(true);
     expect(json.androidExtraLibraries.length).toBe(1);
-    expect(json.androidExtraLibraries[0]!.lib).toBe("rex_fixture_greeter_layer");
+    expect(json.androidExtraLibraries[0]!.lib).toBe("rexc_fixture_greeter_layer");
     expect(json.crates.length).toBeGreaterThanOrEqual(3);
-    expect(resolutionText(res)).toContain("rex-fixture-clock@0.1.0");
+    expect(resolutionText(res)).toContain("rexc-fixture-clock@0.1.0");
   });
 
   test("shallowest dependency wins, local overrides npm, exclude drops, symlinks resolve", () => {
     const app = makeTemp();
-    const realStore = makeTemp("rex-store-");
+    const realStore = makeTemp("rexc-store-");
 
     // Store copy for @scope/shallow-mod (with android) and nested duplicate.
     writeJson(join(realStore, "shallow/package.json"), { name: "@scope/mod-a", version: "1.2.0" });
@@ -238,7 +238,7 @@ describe("resolve", () => {
         "excluded-mod": "*",
         overridden: "*",
       },
-      rex: {
+      rexc: {
         autolinking: { exclude: ["excluded-mod"] },
       },
     });
@@ -265,7 +265,7 @@ describe("link", () => {
       writeModuleConfig(root, { crate: `crates/${name}` });
       const dep = name === "first" ? "second" : "rexc-buffer";
       writeFile(join(root, `crates/${name}/Cargo.toml`), `[package]\nname="${name}"\n[dependencies]\n${dep}={version="*"}\n`);
-      writeJson(join(root, `crates/${name}/generated/rex.json`), { starts: [start("boot")] });
+      writeJson(join(root, `crates/${name}/generated/rexc.json`), { starts: [start("boot")] });
     }
     const link = linkCrate(resolveModules(app), { only: "first" });
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
@@ -279,7 +279,7 @@ describe("link", () => {
     expect(existsSync(join(link.dir, "Cargo.toml"))).toBe(false);
   });
 
-  test("a crate taken by path, directly or from the workspace, has the Rex crates it takes by name patched", () => {
+  test("a crate taken by path, directly or from the workspace, has the Rexc crates it takes by name patched", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), { name: "app" });
     writeFile(
@@ -290,29 +290,29 @@ describe("link", () => {
     writeModuleConfig(root, { crate: "crate" });
     writeFile(join(root, "crate/Cargo.toml"), `[package]\nname="door"\n[dependencies]\nshared={workspace=true}\n`);
     writeFile(join(app, "shared/Cargo.toml"), `[package]\nname="shared"\n[dependencies]\nbuffers={path="../buffers"}\n`);
-    writeFile(join(app, "buffers/Cargo.toml"), `[package]\nname="buffers"\n[dependencies]\nrex-buffer={package="rexc-buffer",version="*"}\nserde={version="1"}\n`);
+    writeFile(join(app, "buffers/Cargo.toml"), `[package]\nname="buffers"\n[dependencies]\nrexc-buffer={package="rexc-buffer",version="*"}\nserde={version="1"}\n`);
     const link = linkCrate(resolveModules(app), { only: "door" });
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
     expect(Object.keys(manifest.patch["crates-io"])).toEqual(["rexc-buffer"]);
   });
 
-  test("generates link crate, patches rex, and handles --only test library", () => {
+  test("generates link crate, patches rexc, and handles --only test library", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), {
       name: "app",
-      rex: { link: { library: "app_link", crates: ["crates/app-core"] } },
+      rexc: { link: { library: "app_link", crates: ["crates/app-core"] } },
     });
     writeFile(
       join(app, "crates/app-core/Cargo.toml"),
-      `[package]\nname = "app-core"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { package = "rexc", version = "*" }\n`,
+      `[package]\nname = "app-core"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrexc = { version = "*" }\n`,
     );
     writeJson(join(app, "modules/m1/package.json"), { name: "mod-one", version: "0.1.0" });
     writeModuleConfig(join(app, "modules/m1"), { crate: "crates/mod-one" });
     writeFile(
       join(app, "modules/m1/crates/mod-one/Cargo.toml"),
-      `[package]\nname = "mod-one"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { package = "rexc", version = "*" }\n`,
+      `[package]\nname = "mod-one"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrexc = { version = "*" }\n`,
     );
-    writeJson(join(app, "modules/m1/crates/mod-one/generated/rex.json"), {
+    writeJson(join(app, "modules/m1/crates/mod-one/generated/rexc.json"), {
       modules: [{ name: "Clock", implementation: "rust", platforms: ["android", "apple"] }],
       starts: [start("boot")],
     });
@@ -322,25 +322,25 @@ describe("link", () => {
     expect(link.library).toBe("app_link");
     expect(link.javascriptModules).toEqual(["mod_one::Clock"]);
     const cargoToml = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
-    expect(cargoToml.dependencies.rex.features).toEqual(["js"]);
+    expect(cargoToml.dependencies.rexc.features).toEqual(["js"]);
     expect(cargoToml.patch["crates-io"].rexc.path).toBeTruthy();
     expect(link.files[".cargo/config.toml"]).toBeUndefined();
     const libRs = link.files["src/lib.rs"]!;
     expect(libRs).toContain("pub use mod_one;");
     expect(libRs).toContain("pub use app_core;");
-    expect(libRs).toContain("::rex::js::register(&[&mod_one::Clock::REX_JS])");
-    expect(libRs).toContain("::rex::web::register_buffer(&[&mod_one::Clock::REX_WEB])");
-    // rex::web exists only on wasm32: a native build of the link crate must not see the call.
-    expect(libRs).toContain(`#[cfg(target_arch = "wasm32")]\n    if let Err(error) = ::rex::web::register_buffer`);
+    expect(libRs).toContain("::rexc::js::register(&[&mod_one::Clock::REXC_JS])");
+    expect(libRs).toContain("::rexc::web::register_buffer(&[&mod_one::Clock::REXC_WEB])");
+    // rexc::web exists only on wasm32: a native build of the link crate must not see the call.
+    expect(libRs).toContain(`#[cfg(target_arch = "wasm32")]\n    if let Err(error) = ::rexc::web::register_buffer`);
     expect(libRs).toContain("mod_one::boot();");
-    expect(libRs).toContain("Java_dev_improve_rex_link_RexLink_nativeStart");
+    expect(libRs).toContain("Java_dev_improve_rexc_link_RexcLink_nativeStart");
 
     const written1 = writeLinkCrate(link, res.projectRoot);
-    // Cargo.toml, src/lib.rs and .rex/.gitignore: no .cargo/config.toml.
+    // Cargo.toml, src/lib.rs and .rexc/.gitignore: no .cargo/config.toml.
     expect(written1.length).toBe(3);
-    expect(existsSync(join(res.projectRoot, ".rex/.gitignore"))).toBe(true);
+    expect(existsSync(join(res.projectRoot, ".rexc/.gitignore"))).toBe(true);
     // The link crate is generated source and stays in git; only build output is ignored.
-    const ignore = readFileSync(join(res.projectRoot, ".rex/.gitignore"), "utf8");
+    const ignore = readFileSync(join(res.projectRoot, ".rexc/.gitignore"), "utf8");
     expect(ignore.split("\n")).toContain("target/");
     expect(ignore).not.toMatch(/^(\*|\/?link\/?.*)$/m);
     const written2 = writeLinkCrate(link, res.projectRoot);
@@ -355,20 +355,20 @@ describe("link", () => {
     const app = makeTemp();
     writeJson(join(app, "package.json"), {
       name: "app",
-      rex: { link: { owner: "crates/native", dir: ".rex/link" } },
+      rexc: { link: { owner: "crates/native", dir: ".rexc/link" } },
     });
     writeFile(
       join(app, "crates/native/Cargo.toml"),
-      `[package]\nname = "native"\n[lib]\nname = "native"\ncrate-type = ["cdylib"]\n[dependencies]\nrex-autolink = { path = "../../.rex/link" }\n`,
+      `[package]\nname = "native"\n[lib]\nname = "native"\ncrate-type = ["cdylib"]\n[dependencies]\nrexc-autolink = { path = "../../.rexc/link" }\n`,
     );
-    writeFile(join(app, "crates/native/src/lib.rs"), "pub fn go() { let _ = rex_autolink::start(); }");
+    writeFile(join(app, "crates/native/src/lib.rs"), "pub fn go() { let _ = rexc_autolink::start(); }");
     const link = linkCrate(resolveModules(app));
     expect(link.library).toBe(APP_LINK_RLIB);
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
     expect(manifest.lib["crate-type"]).toEqual(["rlib"]);
-    expect(link.files["src/lib.rs"]).not.toContain("Java_dev_improve_rex_link_RexLink_nativeStart");
+    expect(link.files["src/lib.rs"]).not.toContain("Java_dev_improve_rexc_link_RexcLink_nativeStart");
     expect(link.files["src/lib.rs"]).toContain("Later calls return the first result");
-    expect(link.files["src/lib.rs"]).not.toContain("REX0501");
+    expect(link.files["src/lib.rs"]).not.toContain("REXC0501");
   });
 
   test("start() in the generated link crate is idempotent", () => {
@@ -381,17 +381,17 @@ describe("link", () => {
 });
 
 describe("services", () => {
-  /** rex.json's entry for a `#[rex::service]` trait. */
+  /** rexc.json's entry for a `#[rexc::service]` trait. */
   const service = (name: string, options: { optional?: boolean; platforms?: string[] } = {}) => ({
     name, optional: options.optional ?? false, platforms: options.platforms ?? ALL, source: "src/lib.rs",
   });
-  /** rex.json's entry for a `#[rex::provide]` impl. */
+  /** rexc.json's entry for a `#[rexc::provide]` impl. */
   const provider = (type: string, service: string, platforms = ALL) => ({ platforms, service, source: "src/lib.rs", type });
 
-  /** A crate at `dir` with these dependencies (TOML lines) and this rex.json. */
+  /** A crate at `dir` with these dependencies (TOML lines) and this rexc.json. */
   function crate(dir: string, name: string, dependencies: string[], manifest: Record<string, unknown>) {
     writeFile(join(dir, "Cargo.toml"), `[package]\nname = "${name}"\nversion = "0.1.0"\n[dependencies]\n${dependencies.join("\n")}\n`);
-    writeJson(join(dir, "generated/rex.json"), manifest);
+    writeJson(join(dir, "generated/rexc.json"), manifest);
   }
 
   /**
@@ -423,15 +423,15 @@ describe("services", () => {
     const link = linkCrate(resolveModules(app));
     const libRs = link.files["src/lib.rs"]!;
     expect(libRs).toContain(`    // scene::Scene <- frame::FrameScene
-    ok &= ::rex::services::install::<dyn scene::Scene>(::std::boxed::Box::leak(
+    ok &= ::rexc::services::install::<dyn scene::Scene>(::std::boxed::Box::leak(
         ::std::boxed::Box::<frame::FrameScene>::default(),
     ));`);
     // Installs, then the hooks, the hooks of a crate after those of the crates it depends on.
-    const order = ["::rex::services::install", "scene::boot();", "frame::boot();"].map((text) => libRs.indexOf(text));
+    const order = ["::rexc::services::install", "scene::boot();", "frame::boot();"].map((text) => libRs.indexOf(text));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
-    expect(manifest.dependencies.rex).toEqual({ package: "rexc", version: "*" });
+    expect(manifest.dependencies.rexc).toEqual({ package: "rexc", version: "*" });
     expect(Object.keys(manifest.patch["crates-io"])).toContain("rexc");
     expect(link.warnings).toEqual([]);
   });
@@ -452,8 +452,8 @@ describe("services", () => {
     crate(join(app, "unused"), "unused", [], { starts: [start("boot")] });
     const link = linkCrate(resolveModules(app));
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
-    expect(Object.keys(manifest.dependencies).sort()).toEqual(["deep-scene", "rex", "tool", "top"]);
-    expect(link.files["src/lib.rs"]).toContain("::rex::services::install::<dyn deep_scene::Scene>");
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(["deep-scene", "rexc", "tool", "top"]);
+    expect(link.files["src/lib.rs"]).toContain("::rexc::services::install::<dyn deep_scene::Scene>");
     expect(link.files["src/lib.rs"]).toContain("Box::<deep_scene::Local>::default()");
     expect(link.files["src/lib.rs"]).toContain("tool::boot();");
     expect(link.files["src/lib.rs"]).not.toContain("unused::boot");
@@ -471,7 +471,7 @@ describe("services", () => {
         'ice = { path = "../../../ice" }\nshared = { path = "../../../shared" }\n' +
         "[target.'cfg(target_vendor = \"apple\")'.dependencies]\nbroadcast = { path = \"../../../broadcast\" }\n",
     );
-    // ice's service has a provider on Android alone: on Apple, where ice is not built, that is no REX0504.
+    // ice's service has a provider on Android alone: on Apple, where ice is not built, that is no REXC0504.
     crate(join(app, "ice"), "ice", [], {
       services: [service("Endpoint")],
       providers: [provider("AndroidEndpoint", "crate::Endpoint", ["android"])],
@@ -484,63 +484,63 @@ describe("services", () => {
     const link = linkCrate(resolveModules(app));
     const manifest = parseToml(link.files["Cargo.toml"]!) as Record<string, any>;
     // Taken unconditionally by one table and under a cfg by another: unconditional.
-    expect(Object.keys(manifest.dependencies).sort()).toEqual(["phone", "rex", "shared"]);
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(["phone", "rexc", "shared"]);
     expect(manifest.target).toEqual({
       'cfg(target_os = "android")': { dependencies: { ice: { path: "../../ice" } } },
       'cfg(all(target_os = "android", unix))': { dependencies: { socket: { path: "../../socket" } } },
       'cfg(target_vendor = "apple")': { dependencies: { broadcast: { path: "../../broadcast" } } },
     });
     const libRs = link.files["src/lib.rs"]!;
-    expect(libRs).toContain('    ::rex::on_android! { #[cfg(target_os = "android")] { ok &= ::rex::services::install::<dyn ice::Endpoint>(');
-    expect(libRs).toContain('    ::rex::on_android! { #[cfg(target_os = "android")] { ice::boot(); } }');
-    expect(libRs).toContain('    ::rex::on_android! { #[cfg(all(target_os = "android", unix))] { socket::open(); } }');
-    expect(libRs).toContain('    ::rex::on_apple! { #[cfg(target_vendor = "apple")] { broadcast::boot(); } }');
+    expect(libRs).toContain('    ::rexc::on_android! { #[cfg(target_os = "android")] { ok &= ::rexc::services::install::<dyn ice::Endpoint>(');
+    expect(libRs).toContain('    ::rexc::on_android! { #[cfg(target_os = "android")] { ice::boot(); } }');
+    expect(libRs).toContain('    ::rexc::on_android! { #[cfg(all(target_os = "android", unix))] { socket::open(); } }');
+    expect(libRs).toContain('    ::rexc::on_apple! { #[cfg(target_vendor = "apple")] { broadcast::boot(); } }');
     expect(libRs).toContain("    shared::boot();");
     expect(link.warnings).toEqual([]);
     // The wasm library, checked for the web, builds none of them: no provider is missing there either.
     expect(linkCrate(resolveModules(app), { web: true }).warnings).toEqual([]);
   });
 
-  test("REX0504: a service with no provider names the service, the platform and the linked crates", () => {
+  test("REXC0504: a service with no provider names the service, the platform and the linked crates", () => {
     const app = sceneApp({});
     const error = thrown(() => linkCrate(resolveModules(app)));
-    expect(error.code).toBe("REX0504");
+    expect(error.code).toBe("REXC0504");
     expect(error.message).toContain("scene::Scene (modules/scene/crate/src/lib.rs) has no provider on android");
     expect(error.message).toContain("(frame, scene)");
-    expect(error.message).toContain("#[rex::service(optional)]");
-    expect(verify(resolveModules(app)).map((p) => p.message).join("\n")).toContain("REX0504");
-    // A test library and the Node add-on link with mocks: a warning, and the call fails with ERR_REX_NO_SERVICE.
-    expect(linkCrate(resolveModules(app), { only: "scene" }).warnings.join("\n")).toContain("warning[REX0504]");
-    expect(linkCrate(resolveModules(app), { node: true }).warnings.join("\n")).toContain("warning[REX0504]");
+    expect(error.message).toContain("#[rexc::service(optional)]");
+    expect(verify(resolveModules(app)).map((p) => p.message).join("\n")).toContain("REXC0504");
+    // A test library and the Node add-on link with mocks: a warning, and the call fails with ERR_REXC_NO_SERVICE.
+    expect(linkCrate(resolveModules(app), { only: "scene" }).warnings.join("\n")).toContain("warning[REXC0504]");
+    expect(linkCrate(resolveModules(app), { node: true }).warnings.join("\n")).toContain("warning[REXC0504]");
   });
 
-  test("REX0504 suggests an unlinked workspace crate that provides the service", () => {
+  test("REXC0504 suggests an unlinked workspace crate that provides the service", () => {
     const app = sceneApp({}, (app) => {
-      const rex = join(import.meta.dirname, "../../../crates/rexc");
+      const rexc = join(import.meta.dirname, "../../../crates/rexc");
       writeFile(join(app, "Cargo.toml"), `[workspace]\nmembers = ["crates/room"]\n`);
       writeFile(join(app, "crates/room/src/lib.rs"), "");
-      crate(join(app, "crates/room"), "room", [`rex = { package = "rexc", path = "${rex}" }`], { providers: [provider("Room", "scene::Scene")] });
+      crate(join(app, "crates/room"), "room", [`rexc = { path = "${rexc}" }`], { providers: [provider("Room", "scene::Scene")] });
     });
     const error = thrown(() => linkCrate(resolveModules(app)));
-    expect(error.code).toBe("REX0504");
+    expect(error.code).toBe("REXC0504");
     expect(error.message).toContain('room (crates/room) provides it with room::Room, but the app does not link it: add "crates/room" to link.crates');
   });
 
-  test("REX0505: two providers on one platform name both", () => {
+  test("REXC0505: two providers on one platform name both", () => {
     const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene"), provider("Other", "scene::Scene", ["apple"])] });
     const error = thrown(() => linkCrate(resolveModules(app)));
-    expect(error.code).toBe("REX0505");
+    expect(error.code).toBe("REXC0505");
     expect(error.message).toContain("service scene::Scene has 2 providers on apple: frame::FrameScene (modules/frame/crate/src/lib.rs) and frame::Other");
   });
 
-  test("REX0506: a provider of a service no linked crate declares names the crate it expected", () => {
+  test("REXC0506: a provider of a service no linked crate declares names the crate it expected", () => {
     const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene"), provider("Lost", "elsewhere::Missing")] });
     const error = thrown(() => linkCrate(resolveModules(app)));
-    expect(error.code).toBe("REX0506");
+    expect(error.code).toBe("REXC0506");
     expect(error.message).toContain("frame::Lost (modules/frame/crate/src/lib.rs) provides elsewhere::Missing");
     expect(error.message).toContain("a crate named elsewhere");
     const wrong = sceneApp({ providers: [provider("FrameScene", "scene::Scene"), provider("Lost", "scene::Sceen")] });
-    expect(thrown(() => linkCrate(resolveModules(wrong))).message).toContain("crate scene declares no #[rex::service] Sceen");
+    expect(thrown(() => linkCrate(resolveModules(wrong))).message).toContain("crate scene declares no #[rexc::service] Sceen");
   });
 
   test("optional services and providers for one platform each are not errors, and each line is gated", () => {
@@ -555,14 +555,14 @@ describe("services", () => {
     });
     const link = linkCrate(resolveModules(app));
     const libRs = link.files["src/lib.rs"]!;
-    expect(libRs).toContain("    ::rex::on_android! { ok &= ::rex::services::install::<dyn scene::Scene>(");
-    expect(libRs).toContain("    ::rex::on_apple! { ok &= ::rex::services::install::<dyn scene::Scene>(");
+    expect(libRs).toContain("    ::rexc::on_android! { ok &= ::rexc::services::install::<dyn scene::Scene>(");
+    expect(libRs).toContain("    ::rexc::on_apple! { ok &= ::rexc::services::install::<dyn scene::Scene>(");
     // A provider on every platform of a service that is on Android only is installed there only.
-    expect(libRs).toContain("    ::rex::on_android! { ok &= ::rex::services::install::<dyn frame::Haptics>(");
-    expect(libRs).not.toContain("on_web! { ok &= ::rex::services::install::<dyn frame::Haptics>");
-    expect(libRs).toContain("    let host = ::rex::has_host();");
+    expect(libRs).toContain("    ::rexc::on_android! { ok &= ::rexc::services::install::<dyn frame::Haptics>(");
+    expect(libRs).not.toContain("on_web! { ok &= ::rexc::services::install::<dyn frame::Haptics>");
+    expect(libRs).toContain("    let host = ::rexc::has_host();");
     expect(libRs).toContain("    if host { frame::subscribe(); }");
-    expect(libRs).toContain("    ::rex::on_android! { frame::vibrate(); }");
+    expect(libRs).toContain("    ::rexc::on_android! { frame::vibrate(); }");
     // The wasm library is checked for the web, where nothing provides Scene.
     expect(thrown(() => linkCrate(resolveModules(app), { web: true })).message).toContain("has no provider on web");
   });
@@ -582,15 +582,15 @@ describe("services", () => {
 }`);
   });
 
-  test("verify reports a committed link crate that differs from what rex writes", () => {
+  test("verify reports a committed link crate that differs from what rexc writes", () => {
     const app = sceneApp({ providers: [provider("FrameScene", "scene::Scene")] });
     const resolution = resolveModules(app);
     expect(verify(resolution)).toEqual([]);
     writeLinkCrate(linkCrate(resolution), app);
     expect(verify(resolution)).toEqual([]);
-    writeFile(join(app, ".rex/link/src/lib.rs"), linkCrate(resolution).files["src/lib.rs"]!.replace(/ +ok &= ::rex::services[^;]*;\n/, ""));
+    writeFile(join(app, ".rexc/link/src/lib.rs"), linkCrate(resolution).files["src/lib.rs"]!.replace(/ +ok &= ::rexc::services[^;]*;\n/, ""));
     expect(verify(resolution).map((p) => p.message)).toEqual([
-      "differs from what rex writes (.rex/link/src/lib.rs): run rex autolinking link and commit the result",
+      "differs from what rexc writes (.rexc/link/src/lib.rs): run rexc autolinking link and commit the result",
     ]);
   });
 });
@@ -620,7 +620,7 @@ describe("verify", () => {
     });
     writeFile(
       join(app, "node_modules/bad-mod/crates/bad-mod/Cargo.toml"),
-      `[package]\nname = "bad-mod"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrex = { package = "rexc", git = "https://example.invalid/rex" }\n`,
+      `[package]\nname = "bad-mod"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nrexc = { git = "https://example.invalid/rexc" }\n`,
     );
 
     const problems = verify(resolveModules(app));
@@ -633,17 +633,17 @@ describe("verify", () => {
 });
 
 describe("new", () => {
-  test("scaffolds a Rex module package", () => {
-    const dir = join(makeTemp(), "rex-hello");
-    const files = newModule(rexPaths(), { dir, name: "@acme/hello", kotlinPackage: "com.acme.hello" });
+  test("scaffolds a Rexc module package", () => {
+    const dir = join(makeTemp(), "rexc-hello");
+    const files = newModule(rexcPaths(), { dir, name: "@acme/hello", kotlinPackage: "com.acme.hello" });
     expect(files.length).toBeGreaterThan(5);
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(`"name": "@acme/hello"`);
-    expect(readFileSync(join(dir, "crates/hello/Cargo.toml"), "utf8")).toContain(`rex = { package = "rexc", version = "*" }`);
-    expect(JSON.parse(readFileSync(join(dir, "expo-module.config.json"), "utf8")).rex.crate).toBe("crates/hello");
+    expect(readFileSync(join(dir, "crates/hello/Cargo.toml"), "utf8")).toContain(`rexc = { version = "*" }`);
+    expect(JSON.parse(readFileSync(join(dir, "expo-module.config.json"), "utf8")).rexc.crate).toBe("crates/hello");
     expect(readFileSync(join(dir, "android/build.gradle"), "utf8")).toContain(`namespace "com.acme.hello"`);
     expect(readFileSync(join(dir, "ios/Hello.swift"), "utf8")).toContain(`public final class Hello: HelloSpec`);
     expect(existsSync(join(dir, ".cargo/config.toml"))).toBe(false);
-    expect(() => newModule(rexPaths(), { dir })).toThrow(/not empty/);
+    expect(() => newModule(rexcPaths(), { dir })).toThrow(/not empty/);
   });
 });
 
@@ -656,7 +656,7 @@ describe("workspace owner", () => {
     expect(enclosing?.rootDir).toBe(FIXTURE_APP_OWNED_WS);
     const root = appOwnedBuildRoot(resolution, linkCrate(resolution));
     expect(root.dir).toBe(FIXTURE_APP_OWNED_WS);
-    expect(root.workspacePackage).toBe("rex-fixture-owned-ws");
+    expect(root.workspacePackage).toBe("rexc-fixture-owned-ws");
   });
 
   test("detects the enclosing workspace when cargo metadata prints more than 1 MiB", () => {
@@ -689,7 +689,7 @@ describe("workspace owner", () => {
     const resolution = resolveModules(FIXTURE_APP_OWNED);
     expect(findEnclosingWorkspace(resolution.ownerCrate!)).toBeUndefined();
     const root = appOwnedBuildRoot(resolution, linkCrate(resolution));
-    expect(root.dir).toBe(join(FIXTURE_APP_OWNED, ".rex"));
+    expect(root.dir).toBe(join(FIXTURE_APP_OWNED, ".rexc"));
   });
 });
 
@@ -739,8 +739,8 @@ describe("rust-build helpers", () => {
 describe("CLI", () => {
   test("Node generates the scaffold, checks it and rejects stale TypeScript", () => {
     const dir = join(makeTemp(), "native-example");
-    newModule(rexPaths(), { dir });
-    const run = (command: string) => spawnSync("node", [REX_CLI, command], { cwd: dir, encoding: "utf8" });
+    newModule(rexcPaths(), { dir });
+    const run = (command: string) => spawnSync("node", [REXC_CLI, command], { cwd: dir, encoding: "utf8" });
     const generated = run("generate");
     expect(generated.status, generated.stderr).toBe(0);
     expect(run("check").status).toBe(0);
@@ -750,61 +750,61 @@ describe("CLI", () => {
     expect(run("check").status).toBe(1);
   }, 120_000);
 
-  test("rex explain includes autolinking codes", () => {
-    expect(explainAutolinking("REX0501")).toContain("before rex_autolink::start()");
-    expect(explainAutolinking("REX0502")).toContain("Cargo workspace");
-    const out = spawnSync("bun", [REX_CLI, "explain", "REX0503"], { encoding: "utf8" });
+  test("rexc explain includes autolinking codes", () => {
+    expect(explainAutolinking("REXC0501")).toContain("before rexc_autolink::start()");
+    expect(explainAutolinking("REXC0502")).toContain("Cargo workspace");
+    const out = spawnSync("bun", [REXC_CLI, "explain", "REXC0503"], { encoding: "utf8" });
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("Android-only");
   });
 
-  test("rex autolinking resolve and verify work under bun", () => {
-    const res = spawnSync("bun", [REX_CLI, "autolinking", "resolve", "--project", FIXTURE_APP, "--json"], {
+  test("rexc autolinking resolve and verify work under bun", () => {
+    const res = spawnSync("bun", [REXC_CLI, "autolinking", "resolve", "--project", FIXTURE_APP, "--json"], {
       encoding: "utf8",
     });
     expect(res.status, res.stderr).toBe(0);
     const parsed = JSON.parse(res.stdout) as { modules: { name: string }[] };
-    expect(parsed.modules.map((m) => m.name)).toEqual(["rex-fixture-clock", "rex-fixture-greeter"]);
+    expect(parsed.modules.map((m) => m.name)).toEqual(["rexc-fixture-clock", "rexc-fixture-greeter"]);
 
-    const ver = spawnSync("bun", [REX_CLI, "autolinking", "verify", "--project", FIXTURE_APP, "--skip-codegen"], {
+    const ver = spawnSync("bun", [REXC_CLI, "autolinking", "verify", "--project", FIXTURE_APP, "--skip-codegen"], {
       encoding: "utf8",
     });
     expect(ver.status, ver.stderr).toBe(0);
 
-    const owned = spawnSync("bun", [REX_CLI, "autolinking", "resolve", "--project", FIXTURE_APP_OWNED, "--json"], {
+    const owned = spawnSync("bun", [REXC_CLI, "autolinking", "resolve", "--project", FIXTURE_APP_OWNED, "--json"], {
       encoding: "utf8",
     });
     expect(owned.status, owned.stderr).toBe(0);
     const ownedJson = JSON.parse(owned.stdout) as { link: { ownership: string; shippedLibrary: string } };
     expect(ownedJson.link.ownership).toBe("app");
-    expect(ownedJson.link.shippedLibrary).toBe("rex_fixture_owned");
+    expect(ownedJson.link.shippedLibrary).toBe("rexc_fixture_owned");
 
     const outDir = join(makeTemp(), "cli-mod");
-    const created = spawnSync("bun", [REX_CLI, "new", outDir, "--name", "cli-mod"], { encoding: "utf8" });
+    const created = spawnSync("bun", [REXC_CLI, "new", outDir, "--name", "cli-mod"], { encoding: "utf8" });
     expect(created.status, created.stderr).toBe(0);
-    expect(JSON.parse(readFileSync(join(outDir, "expo-module.config.json"), "utf8")).rex.crate).toBe("crates/cli-mod");
+    expect(JSON.parse(readFileSync(join(outDir, "expo-module.config.json"), "utf8")).rexc.crate).toBe("crates/cli-mod");
   });
 });
 
 describe("codegen --all", () => {
   const crate = (name: string) =>
-    `[package]\nname = "${name}"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nrex = { package = "rexc", version = "*" }\n`;
+    `[package]\nname = "${name}"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nrexc = { version = "*" }\n`;
   const record = (name: string, fields: string) =>
-    `/// A record.\n#[derive(Debug, Clone, PartialEq, rex::Record)]\npub struct ${name} {\n${fields}}\n`;
+    `/// A record.\n#[derive(Debug, Clone, PartialEq, rexc::Record)]\npub struct ${name} {\n${fields}}\n`;
 
   /**
    * An app whose Cargo workspace holds: the crate of a local module (also listed in link.crates), an app crate from
    * link.crates, a type-only crate nested inside the module's crate that neither names, a constants-only crate, a
-   * crate with only plain non-exported constants, a crate that depends on rex and declares nothing, and a binary-only
-   * crate that depends on rex.
+   * crate with only plain non-exported constants, a crate that depends on rexc and declares nothing, and a binary-only
+   * crate that depends on rexc.
    */
   function workspaceApp(): string {
-    const app = makeTemp("rex-all-crates-");
+    const app = makeTemp("rexc-all-crates-");
     const alpha = "modules/alpha/crates/alpha";
     writeJson(join(app, "package.json"), {
-      name: "rex-all-crates-fixture",
+      name: "rexc-all-crates-fixture",
       private: true,
-      rex: { link: { crates: ["crates/app-types", alpha] } },
+      rexc: { link: { crates: ["crates/app-types", alpha] } },
     });
     writeFile(
       join(app, "Cargo.toml"),
@@ -821,7 +821,7 @@ describe("codegen --all", () => {
     writeFile(join(app, "crates/const-only/Cargo.toml"), crate("const-only"));
     writeFile(
       join(app, "crates/const-only/src/lib.rs"),
-      "#[rex::constant(typescript)]\npub const MAX_ITEMS: u32 = 10;\n",
+      "#[rexc::constant(typescript)]\npub const MAX_ITEMS: u32 = 10;\n",
     );
     writeFile(join(app, "crates/plain-const/Cargo.toml"), crate("plain-const"));
     writeFile(join(app, "crates/plain-const/src/lib.rs"), "pub const PLAIN_ITEMS: u32 = 1;\n");
@@ -832,31 +832,31 @@ describe("codegen --all", () => {
     return app;
   }
 
-  test("covers every workspace crate that declares Rex items, once each", () => {
+  test("covers every workspace crate that declares Rexc items, once each", () => {
     const app = workspaceApp();
     const shapes = join(app, "modules/alpha/crates/alpha/nested/shapes");
-    // Log every rex-codegen and cargo metadata run, to see which crates --all reaches and at what cost.
+    // Log every rexc-codegen and cargo metadata run, to see which crates --all reaches and at what cost.
     const logs = makeTemp();
     const log = join(logs, "codegen.log");
     const cargoLog = join(logs, "cargo.log");
-    const wrapper = join(logs, "rex-codegen");
-    writeFileSync(wrapper, `#!/bin/sh\necho "$PWD $*" >> "${log}"\nexec "${findCodegen(rexPaths())}" "$@"\n`);
+    const wrapper = join(logs, "rexc-codegen");
+    writeFileSync(wrapper, `#!/bin/sh\necho "$PWD $*" >> "${log}"\nexec "${findCodegen(rexcPaths())}" "$@"\n`);
     chmodSync(wrapper, 0o755);
     const cargo = join(logs, "cargo");
     const realCargo = spawnSync("sh", ["-c", "command -v cargo"], { encoding: "utf8" }).stdout.trim();
     writeFileSync(cargo, `#!/bin/sh\n[ "$1" = metadata ] && echo "$PWD" >> "${cargoLog}"\nexec "${realCargo}" "$@"\n`);
     chmodSync(cargo, 0o755);
-    const rex = (...args: string[]) => {
+    const rexc = (...args: string[]) => {
       const started = performance.now();
-      const result = spawnSync("node", [REX_CLI, ...args], {
+      const result = spawnSync("node", [REXC_CLI, ...args], {
         cwd: app,
         encoding: "utf8",
-        env: { ...process.env, REX_CODEGEN: wrapper, CARGO: cargo },
+        env: { ...process.env, REXC_CODEGEN: wrapper, CARGO: cargo },
       });
-      console.log(`rex ${args.join(" ")}: ${Math.round(performance.now() - started)} ms`);
+      console.log(`rexc ${args.join(" ")}: ${Math.round(performance.now() - started)} ms`);
       return result;
     };
-    /** Each rex-codegen run since the last call, as the crate directories it was given. */
+    /** Each rexc-codegen run since the last call, as the crate directories it was given. */
     const runs = () => {
       const lines = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
       rmSync(log, { force: true });
@@ -873,15 +873,15 @@ describe("codegen --all", () => {
 
     // Fresh outputs for the four crates that declare something, each generated on its own.
     for (const dir of ["modules/alpha/crates/alpha", "crates/app-types", shapes, "crates/const-only"]) {
-      const generated = rex("generate", dir);
+      const generated = rexc("generate", dir);
       expect(generated.status, generated.stderr).toBe(0);
     }
     runs();
     metadataRuns();
-    const clean = rex("check", "--all", "--project", ".");
+    const clean = rexc("check", "--all", "--project", ".");
     expect(clean.status, clean.stderr).toBe(0);
-    // One rex-codegen for the named crates and one for those found in the workspace; cargo metadata runs once to
-    // find them and once in each rex-codegen, as every crate is in one workspace.
+    // One rexc-codegen for the named crates and one for those found in the workspace; cargo metadata runs once to
+    // find them and once in each rexc-codegen, as every crate is in one workspace.
     const processes = runs();
     expect(processes).toHaveLength(2);
     expect(metadataRuns()).toBe(3);
@@ -893,20 +893,20 @@ describe("codegen --all", () => {
     // The nested type-only, constants-only, and app crates change and go stale: all three are named.
     writeFile(join(shapes, "src/lib.rs"), record("Point", "    pub x: f64,\n    pub y: f64,\n"));
     writeFile(join(app, "crates/app-types/src/lib.rs"), record("Theme", "    pub name: String,\n    pub dark: bool,\n"));
-    writeFile(join(app, "crates/const-only/src/lib.rs"), "#[rex::constant(typescript)]\npub const MAX_ITEMS: u32 = 12;\n");
-    const stale = rex("check", "--all", "--project", ".");
+    writeFile(join(app, "crates/const-only/src/lib.rs"), "#[rexc::constant(typescript)]\npub const MAX_ITEMS: u32 = 12;\n");
+    const stale = rexc("check", "--all", "--project", ".");
     expect(stale.status).not.toBe(0);
-    expect(stale.stderr).toContain("error[REX0402]: `shapes`");
-    expect(stale.stderr).toContain("error[REX0402]: `app_types`");
-    expect(stale.stderr).toContain("error[REX0402]: `const_only`");
+    expect(stale.stderr).toContain("error[REXC0402]: `shapes`");
+    expect(stale.stderr).toContain("error[REXC0402]: `app_types`");
+    expect(stale.stderr).toContain("error[REXC0402]: `const_only`");
     expect(checked).toContain(realpathSync(shapes));
     expect(checked).toContain(realpathSync(join(app, "crates/const-only")));
 
-    const staleVerify = rex("autolinking", "verify", "--project", ".");
+    const staleVerify = rexc("autolinking", "verify", "--project", ".");
     expect(staleVerify.status).not.toBe(0);
-    expect(staleVerify.stderr).toContain("error[REX0402]: `const_only`");
+    expect(staleVerify.stderr).toContain("error[REXC0402]: `const_only`");
 
-    const fixed = rex("generate", "--all", "--project", ".");
+    const fixed = rexc("generate", "--all", "--project", ".");
     expect(fixed.status, fixed.stderr).toBe(0);
     expect(fixed.stdout).toContain("wrote modules/alpha/crates/alpha/nested/shapes/generated/typescript/types.gen.ts");
     expect(fixed.stdout).toContain("wrote crates/const-only/generated/typescript/constants.gen.ts");
@@ -915,9 +915,9 @@ describe("codegen --all", () => {
       "export const MAX_ITEMS = 12;",
     );
     runs();
-    const after = rex("check", "--all", "--project", ".");
+    const after = rexc("check", "--all", "--project", ".");
     expect(after.status, after.stderr).toBe(0);
-    const afterVerify = rex("autolinking", "verify", "--project", ".");
+    const afterVerify = rexc("autolinking", "verify", "--project", ".");
     expect(afterVerify.status, afterVerify.stderr).toBe(0);
 
     // Crates with nothing declared (or only plain non-exported consts) are passed over quietly and get no generated folder.

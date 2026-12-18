@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use rex_decl::linked::Platforms;
+use rexc_decl::linked::Platforms;
 
-/// `tokens` on the platforms named, inside `rex`'s platform macros, so Rex writes the `cfg` (as for `#[rex(android)]`
+/// `tokens` on the platforms named, inside `rexc`'s platform macros, so Rexc writes the `cfg` (as for `#[rexc(android)]`
 /// on a member); unchanged on every platform.
 pub(super) fn on(platforms: Platforms, tokens: TokenStream) -> TokenStream {
     if platforms.is_all() {
@@ -10,13 +10,13 @@ pub(super) fn on(platforms: Platforms, tokens: TokenStream) -> TokenStream {
     }
     let mut out = TokenStream::new();
     if platforms.android {
-        out.extend(quote! { ::rex::on_android! { #tokens } });
+        out.extend(quote! { ::rexc::on_android! { #tokens } });
     }
     if platforms.apple {
-        out.extend(quote! { ::rex::on_apple! { #tokens } });
+        out.extend(quote! { ::rexc::on_apple! { #tokens } });
     }
     if platforms.web {
-        out.extend(quote! { ::rex::on_web! { #tokens } });
+        out.extend(quote! { ::rexc::on_web! { #tokens } });
     }
     out
 }

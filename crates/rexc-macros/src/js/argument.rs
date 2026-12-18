@@ -31,7 +31,7 @@ fn borrowed(ty: &Type, reference: TokenStream) -> Option<(TokenStream, TokenStre
             }
             t => {
                 return Some((
-                    quote! {<#t as ::rex::js::Borrowed>::Owned},
+                    quote! {<#t as ::rexc::js::Borrowed>::Owned},
                     quote!(::std::borrow::Borrow::<#t>::borrow(#reference)),
                 ))
             }

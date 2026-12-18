@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["rexc", "rexc-buffer", "rexc-codegen", "rexc-decl", "rexc-macros", "rex-apple-fixture", "rex-apple-fixture/crates/rex-apple-fixture-expo", "rex-counter", "rex-shared-types"]
-# Its own workspace root: it builds `rex` with the `jvm` feature (the Android backend on a desktop JVM), which would
-# otherwise switch the Apple fixture in this workspace to that backend too. `rex-apple-mocks` builds `rex` with `mock`,
+members = ["rexc", "rexc-buffer", "rexc-codegen", "rexc-decl", "rexc-macros", "rexc-apple-fixture", "rexc-apple-fixture/crates/rexc-apple-fixture-expo", "rexc-counter", "rexc-shared-types"]
+# Its own workspace root: it builds `rexc` with the `jvm` feature (the Android backend on a desktop JVM), which would
+# otherwise switch the Apple fixture in this workspace to that backend too. `rexc-apple-mocks` builds `rexc` with `mock`,
 # which would switch the fixture to mocks.
-exclude = ["rex-android-testkit", "rex-apple-mocks"]
+exclude = ["rexc-android-testkit", "rexc-apple-mocks"]
 
 [workspace.package]
 edition = "2021"

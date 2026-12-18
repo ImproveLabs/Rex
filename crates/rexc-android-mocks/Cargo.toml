@@ -1,0 +1,27 @@
+[package]
+name = "rexc-android-mocks"
+version = "0.1.0"
+description = "A crate that calls Kotlin Rexc modules, tested with mocks: cargo test with no JVM"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# No feature needed on a Mac (the Apple backend): there, a Kotlin module's generated API is its mock.
+rexc = { path = "../rexc" }
+rexc-shared-types = { path = "../rexc-shared-types" }
+
+# The Kotlin package `generated/android/kotlin` writes the types in.
+[dev-dependencies]
+rexc-decl = { path = "../rexc-decl" }
+
+[package.metadata.rexc]
+kotlin-package = "rexc.test"
+
+[features]
+# `cargo test --features jvm,mock`: the same tests on the Android backend, every module a mock, with no JVM loaded.
+jvm = ["rexc/jvm"]
+mock = ["rexc/mock"]
+
+# Its own workspace root: `rexc` with `mock` or `jvm` would otherwise switch the other crates in rust/ too.
+[workspace]

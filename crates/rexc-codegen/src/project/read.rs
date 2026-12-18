@@ -315,7 +315,12 @@ fn read_uncached(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_projec
         kotlin_file,
         swift_file,
     };
+    // A Rex crate depends on `rexc` (as `rex`), whose macros are the declarations: a dependency that does not is not
+    // read, as Nitrogen reads only `.nitro.ts` files. A crate generated for is read either way.
+    let declares = root_project
+        || package["dependencies"].as_array().into_iter().flatten().any(|d| d["name"] == "rexc" && d["kind"].is_null());
     match lib {
+        Some(_) if !declares => return Ok(project),
         Some(lib) => walk(Path::new(lib), true, &root, &mut project, None, "")?,
         None if root_project => {
             return Err(coded(

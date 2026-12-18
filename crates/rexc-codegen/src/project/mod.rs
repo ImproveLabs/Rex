@@ -1,6 +1,6 @@
 //! A crate's declarations, read the way REX.md section 7 describes: `cargo metadata` names the library's root file,
 //! the module tree is followed from it (`mod` items inline, in files, and with `#[path]`), and the path dependencies
-//! that declare anything are read the same way for the types they own. Nothing is compiled. [`generate()`] writes
+//! that are Rex crates (they depend on `rexc`) are read the same way for the types they own. Nothing is compiled. [`generate()`] writes
 //! the crate's `generated/` folder from them, and with `check` compares instead.
 
 mod files;

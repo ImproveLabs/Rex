@@ -871,7 +871,8 @@ cargo run -p rexc-codegen --bin rex-codegen -- explain <code>                   
   use it must be `#[rex(rs)]` (section 4), or the cases changed so that JavaScript tells them apart.
 - **Doc comments** (`///`) on the declarations, their members, fields and cases become KDoc, Swift `///` comments and
   TSDoc.
-- **Types another crate owns.** A crate uses another Rex crate's types through a path dependency in its `Cargo.toml`;
+- **Types another crate owns.** A crate uses another Rex crate's types through a path dependency in its `Cargo.toml`
+  (the owner depends on `rexc`, which makes it a Rex crate: the generator reads no other path dependency);
   the generator reads the owner's declarations, and the user writes no Kotlin or Swift for them: the owner's
   `generated/` holds one class per type, however many crates use it. In Gradle, the using module's project depends on
   the project that compiles the owner's `generated/android/kotlin`.

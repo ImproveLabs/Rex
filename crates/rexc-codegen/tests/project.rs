@@ -4,6 +4,9 @@ use rex_codegen::project;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// What makes a crate a Rex crate: codegen reads a path dependency only when it depends on `rexc`.
+const REX_DEPENDENCY: &str = "rex = { package = \"rexc\", version = \"*\" }\n";
+
 fn write(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
@@ -49,7 +52,7 @@ fn a_crate_found_in_a_workspace_is_generated_only_when_it_declares_something() {
     write(&dir.join("plain/src/lib.rs"), "pub fn plain() -> i32 {\n    1\n}\n");
     write(&dir.join("tool/Cargo.toml"), &package("tool"));
     write(&dir.join("tool/src/main.rs"), "fn main() {}\n");
-    write(&dir.join("shapes/Cargo.toml"), &package("shapes"));
+    write(&dir.join("shapes/Cargo.toml"), &format!("{}[dependencies]\n{REX_DEPENDENCY}", package("shapes")));
     write(&dir.join("shapes/src/lib.rs"), "#[derive(rex::Record)]\npub struct Point {\n    pub x: f64,\n}\n");
     project::share_metadata();
     for crate_dir in ["plain", "tool"] {
@@ -74,7 +77,10 @@ fn a_constants_only_crate_is_generated_only_when_it_exports_constants() {
     write(&dir.join("Cargo.toml"), "[workspace]\nmembers = [\"plain_const\", \"exported_const\"]\n");
     write(&dir.join("plain_const/Cargo.toml"), &package("plain_const"));
     write(&dir.join("plain_const/src/lib.rs"), "pub const PLAIN: u32 = 1;\n");
-    write(&dir.join("exported_const/Cargo.toml"), &package("exported_const"));
+    write(
+        &dir.join("exported_const/Cargo.toml"),
+        &format!("{}[dependencies]\n{REX_DEPENDENCY}", package("exported_const")),
+    );
     write(&dir.join("exported_const/src/lib.rs"), "#[rex::constant(typescript)]\npub const MAX_ITEMS: u32 = 10;\n");
     project::share_metadata();
 
@@ -91,6 +97,38 @@ fn a_constants_only_crate_is_generated_only_when_it_exports_constants() {
 }
 
 #[test]
+fn a_path_dependency_that_does_not_depend_on_rexc_is_not_read() {
+    let dir = scratch("not-rex");
+    // Declarations without `rexc` would not compile; the generator does not open the crate to find them.
+    write(
+        &dir.join("hinge/Cargo.toml"),
+        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    write(&dir.join("hinge/src/lib.rs"), "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n");
+    write(
+        &dir.join("door/Cargo.toml"),
+        &format!(
+            "[package]\nname = \"door\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n{REX_DEPENDENCY}\
+             hinge = {{ path = \"../hinge\" }}\n\n[workspace]\n"
+        ),
+    );
+    write(
+        &dir.join("door/src/lib.rs"),
+        "#[rex::module(kotlin = \"a.DoorModule\")]\npub trait Door {\n    fn swing(&self) -> bool;\n}\n",
+    );
+    assert!(project::read(&dir.join("door/Cargo.toml")).unwrap().dependencies.is_empty());
+    // Once it depends on `rexc`, it is.
+    write(
+        &dir.join("hinge/Cargo.toml"),
+        &format!("[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n{REX_DEPENDENCY}\n[workspace]\n"),
+    );
+    let names: Vec<String> =
+        project::read(&dir.join("door/Cargo.toml")).unwrap().dependencies.iter().map(|d| d.name.clone()).collect();
+    assert_eq!(names, ["hinge"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
     let dir = scratch("dependency-kinds");
     let types = "#[derive(rex::Record)]\npub struct Hinge {\n    pub angle: f64,\n}\n";
@@ -99,7 +137,7 @@ fn a_path_dependency_is_read_once_and_only_as_a_normal_dependency() {
     {
         write(
             &dir.join(format!("{name}/Cargo.toml")),
-            &format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n"),
+            &format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n{REX_DEPENDENCY}\n[workspace]\n"),
         );
         write(&dir.join(format!("{name}/src/lib.rs")), source);
     }
@@ -217,7 +255,7 @@ fn typescript_leaves_out_what_javascript_cannot_call_or_carry() {
     let dir = scratch("typescript");
     write(
         &dir.join("hinge/Cargo.toml"),
-        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrex = { package = \"rexc\", version = \"*\" }\n\n[workspace]\n",
     );
     write(
         &dir.join("hinge/src/lib.rs"),
@@ -556,7 +594,7 @@ fn types_from_distinct_crates_collide_only_in_a_shared_output_namespace() {
     let dependency = |crate_name: &str, package: &str, swift_dir: &str, field: &str| {
         let manifest = dir.join(crate_name).join("Cargo.toml");
         write(&manifest, &format!(
-            "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\nswift-dir = \"{swift_dir}\"\n\n[workspace]\n"
+            "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\nswift-dir = \"{swift_dir}\"\n\n[dependencies]\n{REX_DEPENDENCY}\n[workspace]\n"
         ));
         write(
             &dir.join(crate_name).join("src/lib.rs"),
@@ -1039,7 +1077,7 @@ fn a_type_is_written_once_by_its_declaring_crate_however_many_crates_reach_it() 
     let dir = scratch("dependent-reach");
     write(
         &dir.join("hinge/Cargo.toml"),
-        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\nkotlin-package = \"h\"\n\n[workspace]\n",
+        "[package]\nname = \"hinge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[package.metadata.rex]\nkotlin-package = \"h\"\n\n[dependencies]\nrex = { package = \"rexc\", version = \"*\" }\n\n[workspace]\n",
     );
     write(
         &dir.join("hinge/src/lib.rs"),

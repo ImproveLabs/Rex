@@ -33,6 +33,10 @@ pub struct Project {
     /// Output directories by language (`kotlin`, `swift`, `typescript`), from `[package.metadata.rexc]` or
     /// `[workspace.metadata.rexc]`.
     pub output_dirs: BTreeMap<String, String>,
+    /// Where the manifest (`rexc.json` by default) goes (`manifest-dir`), relative to the crate; `generated/` when unset.
+    pub manifest_dir: Option<String>,
+    /// The manifest file's name (`manifest-file`), `rexc.json` unless set.
+    pub manifest_file: String,
     /// The template of the TypeScript files' names (`typescript-file`, [`crate::typescript::file_names`]).
     pub typescript_file: String,
     /// The template of the Kotlin files' names (`kotlin-file`, [`crate::native_files`]).
@@ -98,6 +102,23 @@ impl Project {
         }
     }
 
+    /// Where the manifest (`rexc.json` by default) goes: `generated/` unless `manifest-dir` is set.
+    pub(super) fn manifest_root(&self) -> PathBuf {
+        match &self.manifest_dir {
+            Some(directory) => self.root.join(directory),
+            None => self.root.join("generated"),
+        }
+    }
+
+    /// Whether Rexc owns the manifest directory (its own `generated/` folder), so that it may overwrite a file there
+    /// that lacks Rexc's header.
+    pub(super) fn owns_manifest(&self) -> bool {
+        match &self.manifest_dir {
+            None => true,
+            Some(directory) => Path::new(directory).components().any(|part| part.as_os_str() == "generated"),
+        }
+    }
+
     fn has_declarations(&self) -> bool {
         !self.declarations.types.is_empty()
             || !self.declarations.modules.is_empty()
@@ -123,12 +144,46 @@ const METADATA_KEYS: &[&str] = &[
     "typescript-dir",
     "typescript-file",
     "module-file",
+    "manifest-dir",
+    "manifest-file",
 ];
 
 /// The keys `[workspace.metadata.rexc]` may hold: defaults for every crate of the workspace, which a crate's own
 /// `[package.metadata.rexc]` overrides. Directories stay relative to each crate.
-const WORKSPACE_KEYS: &[&str] =
-    &["kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file", "module-file"];
+const WORKSPACE_KEYS: &[&str] = &[
+    "kotlin-dir",
+    "kotlin-file",
+    "swift-dir",
+    "swift-file",
+    "typescript-dir",
+    "typescript-file",
+    "module-file",
+    "manifest-dir",
+    "manifest-file",
+];
+
+const MANIFEST_DEFAULT: &str = "rexc.json";
+
+fn check_manifest_file(file: &str, place: &str) -> Result<(), String> {
+    let problem = if !file.ends_with(".json") || file.len() <= ".json".len() {
+        Some("must end in `.json` with a file name before it")
+    } else if file.contains(['/', '\\']) {
+        Some("names a file, not a path: put the directory in `manifest-dir`")
+    } else if file.contains(['{', '}']) {
+        Some("names a file such as `rexc.json` or `-rexc.json`, not a template")
+    } else {
+        None
+    };
+    match problem {
+        Some(problem) => Err(coded(
+            PACKAGE,
+            place,
+            format!("`manifest-file = {file:?}` {problem}"),
+            "write a file name such as `manifest-file = \"rexc.json\"` or `\"-rexc.json\"`",
+        )),
+        None => Ok(()),
+    }
+}
 
 fn check_settings(settings: &serde_json::Value, keys: &[&str], place: &str) -> Result<(), String> {
     for (key, value) in settings.as_object().into_iter().flatten() {
@@ -298,6 +353,10 @@ fn read_uncached(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_projec
     };
     let kotlin_file = native_file(Native::Kotlin)?;
     let swift_file = native_file(Native::Swift)?;
+    let manifest_dir = setting("manifest-dir").map(str::to_string);
+    let manifest_file = setting("manifest-file").unwrap_or(MANIFEST_DEFAULT);
+    let manifest_file_place = if own["manifest-file"].is_string() { &place } else { &workspace_place };
+    check_manifest_file(manifest_file, manifest_file_place)?;
     let root = manifest_path.parent().unwrap().to_path_buf();
     let lib = package["targets"]
         .as_array()
@@ -341,6 +400,8 @@ fn read_uncached(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_projec
             .into_iter()
             .filter_map(|l| setting(&format!("{l}-dir")).map(|d| (l.to_string(), d.to_string())))
             .collect(),
+        manifest_dir,
+        manifest_file: manifest_file.to_string(),
         typescript_file: typescript_file.to_string(),
         kotlin_file,
         swift_file,

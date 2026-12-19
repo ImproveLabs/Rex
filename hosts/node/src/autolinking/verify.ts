@@ -16,7 +16,7 @@ import semver from "semver";
 import { codegenTargetDir, findCodegen } from "./codegen.ts";
 import { codegenCrates } from "./codegen-crates.ts";
 import { readJson } from "./config.ts";
-import { readCrate, type ResolvedCrate } from "./crate.ts";
+import { crateManifestPath, readCrate, type ResolvedCrate } from "./crate.ts";
 import { PACKAGE_NAME, realpath } from "./paths.ts";
 import type { Resolution } from "./resolve.ts";
 
@@ -150,7 +150,7 @@ function crateTypesInclude(crate: ResolvedCrate, kind: string): boolean {
 
 /** `rexc check` warnings: Kotlin/Swift platform halves with no `web=` attribute. */
 export function verifyWebWarnings(manifestPath: string): string[] {
-  const rexcJsonPath = join(dirname(manifestPath), "generated/rexc.json");
+  const rexcJsonPath = crateManifestPath(dirname(manifestPath));
   if (!existsSync(rexcJsonPath)) return [];
   const manifest = readJson(rexcJsonPath) as {
     modules?: { name: string; kotlin?: string; swift?: string; web?: string }[];

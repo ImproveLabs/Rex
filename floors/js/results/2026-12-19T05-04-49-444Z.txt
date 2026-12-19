@@ -1,0 +1,667 @@
+Floors run 2026-12-19T05:04:49.444Z; Apple M2 Max; bun 1.4.5, node v26.15.1
+
+== bun native sync  (load 9.25 16.23 22.79 -> 9.25 16.23 22.79)
+      sync      noop()                     napi                                                                     min     21.72  med     27.15 ns/op
+      sync      add(i32,i32)               napi                                                                     min     36.43  med     38.88 ns/op
+      sync      add(f64,f64)               napi                                                                     min     36.56  med     41.50 ns/op
+      sync      noop()                     bun:ffi                                                                  min      1.52  med      1.55 ns/op
+      sync      add(i32,i32)               bun:ffi                                                                  min      1.54  med      1.56 ns/op
+      sync      add(f64,f64)               bun:ffi                                                                  min      1.53  med      1.56 ns/op
+      sync      add(i32,i32)               plain JS (reference)                                                     min      0.30  med      0.31 ns/op
+
+== bun native strings  (load 9.25 16.23 22.79 -> 10.06 16.17 22.69)
+      str-out   a16                        napi utf8                                                                min     41.58  med     46.48 ns/op
+      str-out   u16                        napi utf8                                                                min     64.05  med     69.48 ns/op
+      str-out   a1k                        napi utf8                                                                min     102.3  med     117.8 ns/op
+      str-out   a16                        napi latin1                                                              min     43.02  med     47.45 ns/op
+      str-out   a1k                        napi latin1                                                              min     86.73  med     108.7 ns/op
+      str-out   a16                        napi utf16                                                               min     42.00  med     47.46 ns/op
+      str-out   u16                        napi utf16                                                               min     38.12  med     41.97 ns/op
+      str-out   a1k                        napi utf16                                                               min     119.3  med     163.1 ns/op
+      str-out   a16                        napi external latin1                                                     min     45.41  med     52.17 ns/op
+      str-out   a1k                        napi external latin1                                                     min     55.43  med     80.74 ns/op
+      str-out   u16                        napi external utf16                                                      min     43.99  med     53.42 ns/op
+      str-out   a1k                        napi external utf16                                                      min     72.77  med     99.69 ns/op
+      str-out   a16                        napi property key utf8 (internalized)                                    min     40.34  med     47.10 ns/op
+      str-out   a16                        napi property key latin1                                                 min     43.35  med     48.09 ns/op
+      str-out   u16                        napi property key utf16                                                  min     43.18  med     45.92 ns/op
+      str-out   a16                        napi cached napi_ref (constant)                                          min     30.62  med     36.91 ns/op
+      str-out   u16                        napi cached napi_ref (constant)                                          min     33.93  med     37.73 ns/op
+      str-out   a1k                        napi cached napi_ref (constant)                                          min     33.10  med     35.84 ns/op
+      str-out   a16                        napi scratch + TextDecoder                                               min     74.48  med     81.21 ns/op
+      str-out   a16                        napi scratch + Buffer utf8Slice                                          min     52.73  med     59.54 ns/op
+      str-out   a16                        napi scratch + Buffer latin1Slice                                        min     45.37  med     49.33 ns/op
+      str-out   a16                        napi scratch + fromCharCode.apply                                        min     112.4  med     122.5 ns/op
+      str-out   u16                        napi scratch + TextDecoder                                               min     107.3  med     122.1 ns/op
+      str-out   u16                        napi scratch + Buffer utf8Slice                                          min     93.22  med     103.6 ns/op
+      str-out   a1k                        napi scratch + TextDecoder                                               min     150.3  med     170.9 ns/op
+      str-out   a1k                        napi scratch + Buffer utf8Slice                                          min     135.4  med     148.6 ns/op
+      str-out   a1k                        napi scratch + Buffer latin1Slice                                        min     119.8  med     128.8 ns/op
+      str-out   a1k                        napi scratch + fromCharCode.apply                                        min      1486  med      1541 ns/op
+      str-out   a16                        bun:ffi new CString(ptr)                                                 min     23.16  med     24.50 ns/op
+      str-out   u16                        bun:ffi new CString(ptr)                                                 min     48.38  med     49.68 ns/op
+      str-out   a1k                        bun:ffi new CString(ptr)                                                 min     100.6  med     113.9 ns/op
+      str-out   a16                        bun:ffi scratch + latin1Slice                                            min     21.81  med     22.23 ns/op
+      str-out   u16                        bun:ffi scratch + utf8Slice                                              min     69.97  med     72.65 ns/op
+      str-out   a1k                        bun:ffi scratch + latin1Slice                                            min     69.87  med     93.33 ns/op
+      str-in    a16                        napi get_value_string_utf8 (stack buffer)                                min     39.55  med     44.11 ns/op
+      str-in    a16                        napi utf8 length, malloc, copy                                           min     56.67  med     61.34 ns/op
+      str-in    a16                        napi get_value_string_utf16                                              min     38.21  med     45.67 ns/op
+      str-in    a16                        napi get_value_string_latin1                                             min     42.20  med     45.18 ns/op
+      str-in    a16                        napi encodeInto scratch + call(len)                                      min     41.03  med     49.82 ns/op
+      str-in    a16                        napi Buffer utf8Write scratch + call(len)                                min     42.21  med     47.30 ns/op
+      str-in    a16                        napi Buffer latin1Write scratch + call(len)                              min     43.31  med     48.66 ns/op
+      str-in    a16                        bun:ffi encodeInto scratch + in_ptr(u8,len)                              min     13.32  med     14.56 ns/op
+      str-in    u16                        napi get_value_string_utf8 (stack buffer)                                min     61.68  med     68.82 ns/op
+      str-in    u16                        napi utf8 length, malloc, copy                                           min     88.00  med     96.41 ns/op
+      str-in    u16                        napi get_value_string_utf16                                              min     44.80  med     50.74 ns/op
+      str-in    u16                        napi encodeInto scratch + call(len)                                      min     61.21  med     65.55 ns/op
+      str-in    u16                        napi Buffer utf8Write scratch + call(len)                                min     54.17  med     63.95 ns/op
+      str-in    u16                        bun:ffi encodeInto scratch + in_ptr(u8,len)                              min     30.32  med     32.70 ns/op
+      str-in    a1k                        napi get_value_string_utf8 (stack buffer)                                min     62.09  med     69.02 ns/op
+      str-in    a1k                        napi utf8 length, malloc, copy                                           min     109.8  med     141.1 ns/op
+      str-in    a1k                        napi get_value_string_utf16                                              min     61.73  med     73.43 ns/op
+      str-in    a1k                        napi get_value_string_latin1                                             min     53.21  med     88.76 ns/op
+      str-in    a1k                        napi encodeInto scratch + call(len)                                      min     66.87  med     94.26 ns/op
+      str-in    a1k                        napi Buffer utf8Write scratch + call(len)                                min     64.42  med     90.45 ns/op
+      str-in    a1k                        napi Buffer latin1Write scratch + call(len)                              min     52.28  med     108.4 ns/op
+      str-in    a1k                        bun:ffi encodeInto scratch + in_ptr(u8,len)                              min     36.85  med     48.77 ns/op
+      echo      a16                        napi utf8 in + utf8 out                                                  min     58.60  med     137.6 ns/op
+      echo      a16                        napi utf16 in + utf16 out                                                min     57.25  med     145.7 ns/op
+      echo      a16                        napi latin1 in + latin1 out                                              min     60.63  med     65.96 ns/op
+      echo      a16                        napi utf8Write + call + utf8Slice                                        min     77.18  med     79.17 ns/op
+      echo      u16                        napi utf8 in + utf8 out                                                  min     105.4  med     164.8 ns/op
+      echo      u16                        napi utf16 in + utf16 out                                                min     67.22  med     84.94 ns/op
+      echo      u16                        napi utf8Write + call + utf8Slice                                        min     129.2  med     132.5 ns/op
+      echo      a1k                        napi utf8 in + utf8 out                                                  min     126.9  med     321.3 ns/op
+      echo      a1k                        napi utf16 in + utf16 out                                                min     145.6  med     201.6 ns/op
+      echo      a1k                        napi latin1 in + latin1 out                                              min     125.3  med     139.1 ns/op
+      echo      a1k                        napi utf8Write + call + utf8Slice                                        min     154.2  med     176.9 ns/op
+
+== bun native bytes  (load 10.06 16.17 22.69 -> 10.05 16.07 22.62)
+      bytes-out 1 KiB                      napi create_buffer_copy                                                  min     83.15  med     107.3 ns/op
+      bytes-out 1 KiB                      napi create_arraybuffer + memcpy + typedarray                            min     237.5  med     509.9 ns/op
+      bytes-out 1 KiB                      napi external arraybuffer + typedarray (0 copy)                          min     141.1  med     172.6 ns/op
+      bytes-out 1 KiB                      napi external buffer (0 copy)                                            min     143.6  med     185.2 ns/op
+      bytes-out 1 KiB                      napi memcpy to scratch, JS reads in place                                min     43.12  med     46.14 ns/op
+      bytes-out 1 KiB                      napi memcpy to scratch + JS slice (owned)                                min     155.7  med     169.1 ns/op
+      bytes-out 1 KiB                      bun:ffi toArrayBuffer(ptr) (0 copy)                                      min     107.5  med     132.8 ns/op
+      bytes-in  1 KiB                      napi get_typedarray_info (borrow)                                        min     40.15  med     44.62 ns/op
+      bytes-in  1 KiB                      napi get_typedarray_info + memcpy                                        min     53.50  med     57.95 ns/op
+      bytes-in  1 KiB                      napi get_buffer_info (borrow)                                            min     40.29  med     43.96 ns/op
+      bytes-in  1 KiB                      napi JS set() into scratch + call(len)                                   min     51.32  med     57.88 ns/op
+      bytes-in  1 KiB                      bun:ffi ptr argument (borrow)                                            min      2.22  med      2.23 ns/op
+      bytes-out 64 KiB                     napi create_buffer_copy                                                  min      1976  med      2606 ns/op
+      bytes-out 64 KiB                     napi create_arraybuffer + memcpy + typedarray                            min      2604  med      3554 ns/op
+      bytes-out 64 KiB                     napi external arraybuffer + typedarray (0 copy)                          min      1107  med      1805 ns/op
+      bytes-out 64 KiB                     napi external buffer (0 copy)                                            min      1501  med      1970 ns/op
+      bytes-out 64 KiB                     napi memcpy to scratch, JS reads in place                                min      1145  med      1192 ns/op
+      bytes-out 64 KiB                     napi memcpy to scratch + JS slice (owned)                                min      6276  med      7108 ns/op
+      bytes-out 64 KiB                     bun:ffi toArrayBuffer(ptr) (0 copy)                                      min      1782  med      2116 ns/op
+      bytes-in  64 KiB                     napi get_typedarray_info (borrow)                                        min     42.97  med     46.25 ns/op
+      bytes-in  64 KiB                     napi get_typedarray_info + memcpy                                        min      1136  med      1201 ns/op
+      bytes-in  64 KiB                     napi get_buffer_info (borrow)                                            min     42.65  med     44.56 ns/op
+      bytes-in  64 KiB                     napi JS set() into scratch + call(len)                                   min      1111  med      1248 ns/op
+      bytes-in  64 KiB                     bun:ffi ptr argument (borrow)                                            min      2.82  med      2.91 ns/op
+
+== bun native records  (load 10.05 16.07 22.62 -> 10.53 16.07 22.58)
+      rec4-out  {name,tags,active,score}   napi set_named_property x4                                               min     256.8  med     282.6 ns/op
+      rec4-out  {name,tags,active,score}   napi cached keys + set_property x4                                       min     214.8  med     234.2 ns/op
+      rec4-out  {name,tags,active,score}   napi define_properties (utf8name)                                        min     315.0  med     342.8 ns/op
+      rec4-out  {name,tags,active,score}   napi define_properties (cached keys)                                     min     247.9  med     271.2 ns/op
+      rec4-out  {name,tags,active,score}   napi create_object_with_properties                                       min     207.8  med     234.1 ns/op
+      rec4-out  {name,tags,active,score}   napi call cached JS factory(4 args)                                      min     169.2  med     203.6 ns/op
+      rec4-out  {name,tags,active,score}   napi array of values, JS builds                                          min     172.9  med     201.9 ns/op
+      rec4-out  {name,tags,active,score}   napi encode to scratch, JS decodes                                       min     92.56  med     99.08 ns/op
+      rec10-out 10 scalars                 napi set_named_property x10                                              min     261.9  med     286.4 ns/op
+      rec10-out 10 scalars                 napi cached keys + set_property x10                                      min     300.9  med     326.0 ns/op
+      rec10-out 10 scalars                 napi define_properties (utf8name)                                        min     515.4  med     559.1 ns/op
+      rec10-out 10 scalars                 napi define_properties (cached keys)                                     min     384.6  med     417.5 ns/op
+      rec10-out 10 scalars                 napi create_object_with_properties                                       min     271.3  med     297.5 ns/op
+      rec10-out 10 scalars                 napi call cached JS factory(10 args)                                     min     113.4  med     126.7 ns/op
+      rec10-out 10 scalars                 napi array of values, JS builds                                          min     156.8  med     173.3 ns/op
+      rec10-out 10 scalars                 napi f64 scratch, JS builds object                                       min     22.65  med     25.31 ns/op
+      rec10-out 10 scalars                 napi f64 scratch, JS reads 2 fields (no object)                          min     22.36  med     25.48 ns/op
+      rec10-out 10 scalars                 bun:ffi f64 scratch, JS builds object                                    min      2.04  med      2.14 ns/op
+      rec10-out 10 scalars                 plain JS literal (reference)                                             min      0.31  med      0.38 ns/op
+      rec4-in   {name,tags,active,score}   napi get_named_property x4                                               min     194.5  med     208.5 ns/op
+      rec4-in   {name,tags,active,score}   napi cached keys + get_property x4                                       min     159.7  med     174.6 ns/op
+      rec4-in   {name,tags,active,score}   napi JS spreads fields as arguments                                      min     89.50  med     101.4 ns/op
+      rec10-in  10 scalars                 napi get_named_property x10                                              min     174.3  med     194.5 ns/op
+      rec10-in  10 scalars                 napi cached keys + get_property x10                                      min     216.0  med     229.5 ns/op
+      rec10-in  10 scalars                 napi JS spreads fields as arguments                                      min     64.00  med     67.41 ns/op
+      rec10-in  10 scalars                 napi JS writes f64 scratch + call()                                      min     28.33  med     31.20 ns/op
+      rec10-in  10 scalars                 bun:ffi fields as 10 arguments                                           min      1.99  med      2.05 ns/op
+      rec10-in  10 scalars                 bun:ffi JS writes f64 scratch + call()                                   min      6.60  med     11.92 ns/op
+
+== bun native closures  (load 10.53 16.07 22.58 -> 10.53 16.07 22.58)
+      closure   native calls JS fn(i)      napi call_function (handle scope each)                                   min     47.24  med     54.45 ns/op
+      closure   native calls JS fn(i)      napi held napi_ref + call_function                                       min     53.60  med     58.13 ns/op
+      closure   native calls JS fn(i)      bun:ffi JSCallback                                                       min     35.36  med     36.64 ns/op
+      closure   JS calls native closure    napi create_function with data                                           min     30.36  med     33.79 ns/op
+      closure   JS calls native closure    napi JS arrow over add                                                   min     35.10  med     42.23 ns/op
+      closure   create native closure      napi create_function + add_finalizer                                     min     179.4  med     197.6 ns/op
+      closure   create native closure      napi create_function, static data                                        min     126.1  med     140.1 ns/op
+      closure   create native closure      napi JS arrow capturing a number                                         min     40.00  med     43.91 ns/op
+
+== bun native objects  (load 10.53 16.07 22.58 -> 10.53 16.07 22.58)
+      object    create + 1 call            napi napi_wrap + finalizer                                               min     285.7  med     320.8 ns/op
+      object    create + 1 call            napi napi_wrap, no finalizer                                             min     207.5  med     230.0 ns/op
+      object    create + 1 call            napi create_external + finalizer                                         min     154.2  med     174.2 ns/op
+      object    create + 1 call            napi number handle, explicit free                                        min     88.77  med     98.87 ns/op
+      object    create + 1 call            napi number handle + FinalizationRegistry                                min     103.4  med     138.8 ns/op
+      object    method call                napi napi_unwrap(this)                                                   min     36.92  med     39.90 ns/op
+      object    method call                napi get_value_external(arg)                                             min     40.13  med     44.03 ns/op
+      object    method call                napi number handle (int32 arg)                                           min     32.74  med     36.02 ns/op
+
+== bun async  (load 10.53 16.07 22.58 -> 10.25 15.92 22.49)
+      async     one at a time              napi_create_promise + TSFN call per completion                           min      1295  med      1794 ns/op
+      async     256 in flight              napi_create_promise + TSFN call per completion                           min     589.0  med     643.6 ns/op
+      async     one at a time              napi_create_promise + one TSFN draining a queue                          min      1193  med      1395 ns/op
+      async     256 in flight              napi_create_promise + one TSFN draining a queue                          min     236.8  med     252.7 ns/op
+      async     one at a time              napi_create_promise + raw uv_async + callback scope                      min      1322  med      1711 ns/op
+      async     256 in flight              napi_create_promise + raw uv_async + callback scope                      min     233.6  med     259.3 ns/op
+      async     one at a time              napi_async_work (libuv pool)                                             min     14173  med     15770 ns/op
+      async     256 in flight              napi_async_work (libuv pool)                                             min     882.1  med      1052 ns/op
+      async     one at a time              bun:ffi JSCallback threadsafe + JS promise                               min      9188  med     11729 ns/op
+      async     256 in flight              bun:ffi JSCallback threadsafe + JS promise                               min     558.5  med     739.2 ns/op
+      ready     await, one at a time       napi_create_promise + resolve at once                                    min     73.83  med     77.07 ns/op
+      ready     await, one at a time       await native sync result (no promise)                                    min     53.27  med     56.38 ns/op
+      ready     await, one at a time       Promise.resolve(native sync result)                                      min     60.84  med     66.84 ns/op
+      ready     await, one at a time       async function wrapping native sync call                                 min     60.25  med     64.82 ns/op
+
+== bun events  (load 10.25 15.92 22.49 -> 10.25 15.92 22.49)
+      events    100k events                Tick {index,label} records: one TSFN signal per batch, 16 B slots, JS builds each min      2.67  med      2.86 ms/100k
+      events    100k events                TSFN call per event                                                      min     17.44  med     18.43 ms/100k
+      events    100k events                one TSFN signal per batch, call_function per event                       min      5.65  med      6.00 ms/100k
+      events    100k events                one TSFN signal per batch, payloads in shared Int32Array, 1 JS call per batch min      0.86  med      0.90 ms/100k
+      events    100k events                raw uv_async per batch, shared Int32Array                                min      0.80  med      0.90 ms/100k
+      events    100k events                bun:ffi JSCallback threadsafe per event                                  min     72.00  med     83.15 ms/100k
+
+== bun wasm  (load 10.25 15.92 22.49 -> 11.63 16.03 22.45)
+      sync      noop()                     wasm export                                                              min      1.70  med      1.77 ns/op
+      sync      add(i32,i32)               wasm export                                                              min      1.95  med      2.02 ns/op
+      sync      add(f64,f64)               wasm export                                                              min      1.96  med      2.04 ns/op
+      sync      wasm calls JS import       import (i32)->i32, 1000 per export call                                  min      2.97  med      3.06 ns/op
+      sync      wasm calls JS import       import (i32)->void, 1000 per export call                                 min      2.57  med      2.68 ns/op
+      sync      add(i32,i32)               plain JS (reference)                                                     min      0.31  med      0.33 ns/op
+      str-in    a16                        wasm encodeInto memory + call(len)                                       min     13.84  med     13.97 ns/op
+      str-in    a16                        wasm charCodeAt loop into memory + call(len)                             min     12.91  med     13.17 ns/op
+      str-in    a16                        wasm Buffer utf8Write memory + call(len)                                 min     14.28  med     14.57 ns/op
+      str-in    a16                        wasm Buffer latin1Write memory + call(len)                               min     13.51  med     13.89 ns/op
+      str-in    u16                        wasm encodeInto memory + call(len)                                       min     29.60  med     30.89 ns/op
+      str-in    u16                        wasm Buffer utf8Write memory + call(len)                                 min     27.72  med     28.60 ns/op
+      str-in    a1k                        wasm encodeInto memory + call(len)                                       min     36.12  med     37.23 ns/op
+      str-in    a1k                        wasm charCodeAt loop into memory + call(len)                             min     618.0  med     643.0 ns/op
+      str-in    a1k                        wasm Buffer utf8Write memory + call(len)                                 min     36.36  med     37.26 ns/op
+      str-in    a1k                        wasm Buffer latin1Write memory + call(len)                               min     24.11  med     25.02 ns/op
+      str-out   a16                        wasm writes memory + TextDecoder.decode(subarray)                        min     46.27  med     48.36 ns/op
+      str-out   a16                        wasm writes memory + fromCharCode.apply                                  min     87.17  med     90.37 ns/op
+      str-out   a16                        wasm writes memory + Buffer utf8Slice                                    min     32.49  med     34.43 ns/op
+      str-out   a16                        wasm writes memory + Buffer latin1Slice                                  min     22.82  med     24.21 ns/op
+      str-out   u16                        wasm writes memory + TextDecoder.decode(subarray)                        min     85.19  med     90.00 ns/op
+      str-out   u16                        wasm writes memory + Buffer utf8Slice                                    min     70.84  med     74.36 ns/op
+      str-out   a1k                        wasm writes memory + TextDecoder.decode(subarray)                        min     122.3  med     150.2 ns/op
+      str-out   a1k                        wasm writes memory + fromCharCode.apply                                  min      1448  med      1502 ns/op
+      str-out   a1k                        wasm writes memory + Buffer utf8Slice                                    min     113.2  med     122.0 ns/op
+      str-out   a1k                        wasm writes memory + Buffer latin1Slice                                  min     97.89  med     105.3 ns/op
+      echo      a16                        wasm encodeInto + call + TextDecoder                                     min     58.83  med     61.06 ns/op
+      echo      a16                        wasm utf8Write + call + utf8Slice                                        min     45.08  med     50.51 ns/op
+      echo      a16                        wasm latin1Write + call + latin1Slice                                    min     34.22  med     37.36 ns/op
+      echo      u16                        wasm encodeInto + call + TextDecoder                                     min     112.2  med     119.6 ns/op
+      echo      u16                        wasm utf8Write + call + utf8Slice                                        min     94.80  med     98.98 ns/op
+      echo      a1k                        wasm encodeInto + call + TextDecoder                                     min     137.6  med     149.6 ns/op
+      echo      a1k                        wasm utf8Write + call + utf8Slice                                        min     121.2  med     136.1 ns/op
+      echo      a1k                        wasm latin1Write + call + latin1Slice                                    min     100.9  med     108.2 ns/op
+      str-in    a16                        wasm js-string builtins charCodeAt loop [native]                         min     58.22  med     60.54 ns/op
+      str-in    a1k                        wasm js-string builtins charCodeAt loop [native]                         min      3024  med      3168 ns/op
+      bytes-out 1 KiB                      wasm writes memory, JS reads in place                                    min     15.72  med     16.01 ns/op
+      bytes-out 1 KiB                      wasm writes memory + new Uint8Array view                                 min     34.24  med     34.78 ns/op
+      bytes-out 1 KiB                      wasm writes memory + slice (owned copy)                                  min     99.87  med     107.2 ns/op
+      bytes-in  1 KiB                      JS set() into memory + call(len)                                         min     23.97  med     24.11 ns/op
+      bytes-out 64 KiB                     wasm writes memory, JS reads in place                                    min      1076  med      1146 ns/op
+      bytes-out 64 KiB                     wasm writes memory + new Uint8Array view                                 min      1114  med      1154 ns/op
+      bytes-out 64 KiB                     wasm writes memory + slice (owned copy)                                  min      4508  med      4903 ns/op
+      bytes-in  64 KiB                     JS set() into memory + call(len)                                         min      1095  med      1179 ns/op
+      rec10-out 10 scalars                 wasm f64 memory, JS builds object                                        min      4.45  med      4.46 ns/op
+      rec10-out 10 scalars                 wasm f64 memory, JS reads 2 fields (no object)                           min      4.18  med      4.23 ns/op
+      rec10-out 10 scalars                 wasm calls JS import make10(10 scalars) -> externref                     min     14.01  med     14.56 ns/op
+      rec4-out  {name,tags,active,score}   wasm encodes memory, JS decodes (TextDecoder)                            min     141.5  med     152.2 ns/op
+      rec4-out  {name,tags,active,score}   wasm encodes memory, JS decodes (fromCharCode)                           min     219.4  med     223.1 ns/op
+      rec10-in  10 scalars                 wasm export with 10 scalar params                                        min      6.13  med      6.14 ns/op
+      rec10-in  10 scalars                 JS writes f64 memory + call()                                            min      8.58  med      8.59 ns/op
+      closure   native calls JS fn(i)      wasm calls static JS import                                              min      3.07  med      3.12 ns/op
+      closure   native calls JS fn(i)      wasm externref fn + invoke(f, x) trampoline                              min      3.39  med      3.39 ns/op
+      closure   JS calls native closure    JS arrow over wasm export                                                min      2.45  med      2.46 ns/op
+      object    create + 1 call            number handle, explicit free                                             min      7.44  med      7.49 ns/op
+      object    create + 1 call            number handle + FinalizationRegistry                                     min     13.72  med     14.06 ns/op
+      object    method call                number handle (i32 arg)                                                  min      2.25  med      2.26 ns/op
+      load      instantiate floor.wasm (repeat) WebAssembly.Module + Instance (sync)                                     min    118333  med    539979 ns/op
+      load      instantiate tiny.wasm (repeat) WebAssembly.Module + Instance (sync)                                     min     31841  med     58326 ns/op
+      ready     await, one at a time       await wasm sync result (no promise)                                      min     19.68  med     19.72 ns/op
+      ready     await, one at a time       Promise.resolve(wasm sync result)                                        min     22.41  med     22.72 ns/op
+      async     one at a time              Worker postMessage round trip                                            min     13677  med     28394 ns/op
+      async     256 in flight              Worker postMessage round trip                                            min     841.1  med      1357 ns/op
+      async     one at a time              SharedArrayBuffer + Atomics.notify / waitAsync                           min     14373  med     17925 ns/op
+      events    100k events                Worker postMessage per event                                             min     23.11  med     24.04 ms/100k
+      events    100k events                Worker postMessage per 1024 events (transferred Int32Array)              min      0.48  med      0.53 ms/100k
+
+== node native sync  (load 11.63 16.03 22.45 -> 11.63 16.03 22.45)
+      sync      noop()                     napi                                                                     min      9.51  med      9.74 ns/op
+      sync      add(i32,i32)               napi                                                                     min     22.32  med     22.41 ns/op
+      sync      add(f64,f64)               napi                                                                     min     31.71  med     32.09 ns/op
+      sync      noop()                     node:ffi                                                                 min      7.05  med      7.05 ns/op
+      sync      add(i32,i32)               node:ffi                                                                 min     35.56  med     35.64 ns/op
+      sync      noop()                     v8 FunctionCallback                                                      min      3.56  med      3.56 ns/op
+      sync      noop()                     v8 Fast API                                                              min      2.05  med      2.09 ns/op
+      sync      add(i32,i32)               v8 FunctionCallback                                                      min      8.89  med      9.04 ns/op
+      sync      add(i32,i32)               v8 Fast API                                                              min      2.91  med      2.92 ns/op
+      sync      add(i32,i32)               plain JS (reference)                                                     min      2.25  med      2.30 ns/op
+
+== node native strings  (load 11.63 16.03 22.45 -> 11.62 15.88 22.33)
+      str-out   a16                        napi utf8                                                                min     20.84  med     21.01 ns/op
+      str-out   u16                        napi utf8                                                                min     79.65  med     83.57 ns/op
+      str-out   a1k                        napi utf8                                                                min     120.5  med     123.3 ns/op
+      str-out   a16                        napi latin1                                                              min     20.24  med     20.53 ns/op
+      str-out   a1k                        napi latin1                                                              min     70.64  med     72.31 ns/op
+      str-out   a16                        napi utf16                                                               min     69.57  med     70.78 ns/op
+      str-out   u16                        napi utf16                                                               min     22.22  med     23.38 ns/op
+      str-out   a1k                        napi utf16                                                               min     165.1  med     167.5 ns/op
+      str-out   a16                        napi external latin1                                                     min     33.21  med     34.84 ns/op
+      str-out   a1k                        napi external latin1                                                     min     33.23  med     33.89 ns/op
+      str-out   u16                        napi external utf16                                                      min     33.02  med     38.21 ns/op
+      str-out   a1k                        napi external utf16                                                      min     33.03  med     34.25 ns/op
+      str-out   a16                        napi property key utf8 (internalized)                                    min     25.37  med     25.49 ns/op
+      str-out   a16                        napi property key latin1                                                 min     23.09  med     23.31 ns/op
+      str-out   u16                        napi property key utf16                                                  min     26.25  med     26.41 ns/op
+      str-out   a16                        napi cached napi_ref (constant)                                          min     12.32  med     12.43 ns/op
+      str-out   u16                        napi cached napi_ref (constant)                                          min     12.23  med     12.32 ns/op
+      str-out   a1k                        napi cached napi_ref (constant)                                          min     12.27  med     12.42 ns/op
+      str-out   a16                        napi scratch + TextDecoder                                               min     111.5  med     122.1 ns/op
+      str-out   a16                        napi scratch + Buffer utf8Slice                                          min     63.95  med     64.36 ns/op
+      str-out   a16                        napi scratch + Buffer latin1Slice                                        min     57.55  med     61.76 ns/op
+      str-out   a16                        napi scratch + fromCharCode.apply                                        min     96.12  med     97.76 ns/op
+      str-out   u16                        napi scratch + TextDecoder                                               min     181.4  med     186.4 ns/op
+      str-out   u16                        napi scratch + Buffer utf8Slice                                          min     130.5  med     131.7 ns/op
+      str-out   a1k                        napi scratch + TextDecoder                                               min     186.5  med     192.4 ns/op
+      str-out   a1k                        napi scratch + Buffer utf8Slice                                          min     136.8  med     149.4 ns/op
+      str-out   a1k                        napi scratch + Buffer latin1Slice                                        min     122.6  med     127.0 ns/op
+      str-out   a1k                        napi scratch + fromCharCode.apply                                        min      2606  med      2665 ns/op
+      str-out   a16                        node:ffi toString(ptr)                                                   min     28.82  med     29.00 ns/op
+      str-out   a16                        v8 String::NewFromOneByte                                                min     12.40  med     12.70 ns/op
+      str-out   a1k                        v8 String::NewFromOneByte                                                min     62.30  med     65.12 ns/op
+      str-out   a16                        v8 String::NewFromUtf8                                                   min     16.39  med     17.04 ns/op
+      str-in    a16                        napi get_value_string_utf8 (stack buffer)                                min     32.58  med     34.51 ns/op
+      str-in    a16                        napi utf8 length, malloc, copy                                           min     50.56  med     51.13 ns/op
+      str-in    a16                        napi get_value_string_utf16                                              min     68.85  med     99.76 ns/op
+      str-in    a16                        napi get_value_string_latin1                                             min     23.18  med     23.49 ns/op
+      str-in    a16                        napi encodeInto scratch + call(len)                                      min     52.07  med     54.10 ns/op
+      str-in    a16                        napi Buffer utf8Write scratch + call(len)                                min     32.03  med     32.13 ns/op
+      str-in    a16                        napi Buffer latin1Write scratch + call(len)                              min     35.09  med     35.25 ns/op
+      str-in    a16                        node:ffi 'string' argument                                               min     87.66  med     87.83 ns/op
+      str-in    a16                        v8 String::ValueView (no copy)                                           min     10.02  med     10.07 ns/op
+      str-in    a16                        v8 Fast API + ValueView (no copy)                                        min      8.87  med      8.94 ns/op
+      str-in    a16                        v8 WriteUtf8V2 (copy)                                                    min     18.75  med     18.97 ns/op
+      str-in    a16                        v8 Fast API + WriteUtf8V2 (copy)                                         min     16.86  med     16.90 ns/op
+      str-in    u16                        napi get_value_string_utf8 (stack buffer)                                min     48.81  med     48.91 ns/op
+      str-in    u16                        napi utf8 length, malloc, copy                                           min     75.82  med     76.26 ns/op
+      str-in    u16                        napi get_value_string_utf16                                              min     23.88  med     24.04 ns/op
+      str-in    u16                        napi encodeInto scratch + call(len)                                      min     69.47  med     70.04 ns/op
+      str-in    u16                        napi Buffer utf8Write scratch + call(len)                                min     99.84  med     100.1 ns/op
+      str-in    u16                        node:ffi 'string' argument                                               min     170.2  med     171.6 ns/op
+      str-in    u16                        v8 String::ValueView (no copy)                                           min     10.47  med     10.55 ns/op
+      str-in    u16                        v8 Fast API + ValueView (no copy)                                        min      9.20  med      9.25 ns/op
+      str-in    u16                        v8 WriteUtf8V2 (copy)                                                    min     33.76  med     34.08 ns/op
+      str-in    u16                        v8 Fast API + WriteUtf8V2 (copy)                                         min     32.23  med     32.55 ns/op
+      str-in    a1k                        napi get_value_string_utf8 (stack buffer)                                min     42.45  med     42.73 ns/op
+      str-in    a1k                        napi utf8 length, malloc, copy                                           min     104.0  med     108.3 ns/op
+      str-in    a1k                        napi get_value_string_utf16                                              min     44.08  med     44.86 ns/op
+      str-in    a1k                        napi get_value_string_latin1                                             min     44.12  med     44.43 ns/op
+      str-in    a1k                        napi encodeInto scratch + call(len)                                      min     77.57  med     78.58 ns/op
+      str-in    a1k                        napi Buffer utf8Write scratch + call(len)                                min     64.87  med     65.10 ns/op
+      str-in    a1k                        napi Buffer latin1Write scratch + call(len)                              min     44.77  med     45.52 ns/op
+      str-in    a1k                        node:ffi 'string' argument                                               min     166.9  med     170.8 ns/op
+      str-in    a1k                        v8 String::ValueView (no copy)                                           min     10.73  med     10.83 ns/op
+      str-in    a1k                        v8 Fast API + ValueView (no copy)                                        min      9.50  med      9.55 ns/op
+      str-in    a1k                        v8 WriteUtf8V2 (copy)                                                    min     28.82  med     28.93 ns/op
+      str-in    a1k                        v8 Fast API + WriteUtf8V2 (copy)                                         min     27.30  med     27.63 ns/op
+      echo      a16                        napi utf8 in + utf8 out                                                  min     48.99  med     49.59 ns/op
+      echo      a16                        napi utf16 in + utf16 out                                                min     133.9  med     136.0 ns/op
+      echo      a16                        napi latin1 in + latin1 out                                              min     35.97  med     37.08 ns/op
+      echo      a16                        napi utf8Write + call + utf8Slice                                        min     89.45  med     91.39 ns/op
+      echo      a16                        v8 ValueView in + NewFrom*Byte out                                       min     19.83  med     20.09 ns/op
+      echo      u16                        napi utf8 in + utf8 out                                                  min     123.6  med     125.0 ns/op
+      echo      u16                        napi utf16 in + utf16 out                                                min     38.73  med     39.94 ns/op
+      echo      u16                        napi utf8Write + call + utf8Slice                                        min     226.6  med     229.6 ns/op
+      echo      u16                        v8 ValueView in + NewFrom*Byte out                                       min     24.61  med     25.15 ns/op
+      echo      a1k                        napi utf8 in + utf8 out                                                  min     153.2  med     156.2 ns/op
+      echo      a1k                        napi utf16 in + utf16 out                                                min     202.6  med     213.6 ns/op
+      echo      a1k                        napi latin1 in + latin1 out                                              min     107.5  med     108.8 ns/op
+      echo      a1k                        napi utf8Write + call + utf8Slice                                        min     182.1  med     184.6 ns/op
+      echo      a1k                        v8 ValueView in + NewFrom*Byte out                                       min     89.66  med     90.68 ns/op
+
+== node native bytes  (load 11.62 15.88 22.33 -> 14.37 16.38 22.46)
+      bytes-out 1 KiB                      napi create_buffer_copy                                                  min     300.1  med     402.9 ns/op
+      bytes-out 1 KiB                      napi create_arraybuffer + memcpy + typedarray                            min     242.6  med     302.9 ns/op
+      bytes-out 1 KiB                      napi external arraybuffer + typedarray (0 copy)                          min     413.9  med     469.0 ns/op
+      bytes-out 1 KiB                      napi external buffer (0 copy)                                            min     344.0  med     402.0 ns/op
+      bytes-out 1 KiB                      napi memcpy to scratch, JS reads in place                                min     30.92  med     31.02 ns/op
+      bytes-out 1 KiB                      napi memcpy to scratch + JS slice (owned)                                min     223.9  med     331.6 ns/op
+      bytes-in  1 KiB                      napi get_typedarray_info (borrow)                                        min     26.81  med     26.89 ns/op
+      bytes-in  1 KiB                      napi get_typedarray_info + memcpy                                        min     41.99  med     42.39 ns/op
+      bytes-in  1 KiB                      napi get_buffer_info (borrow)                                            min     27.80  med     27.86 ns/op
+      bytes-in  1 KiB                      napi JS set() into scratch + call(len)                                   min     37.79  med     38.08 ns/op
+      bytes-in  1 KiB                      node:ffi 'buffer' argument (borrow)                                      min     89.88  med     92.80 ns/op
+      bytes-out 64 KiB                     napi create_buffer_copy                                                  min      1511  med      2152 ns/op
+      bytes-out 64 KiB                     napi create_arraybuffer + memcpy + typedarray                            min      2666  med      2785 ns/op
+      bytes-out 64 KiB                     napi external arraybuffer + typedarray (0 copy)                          min     857.5  med      1129 ns/op
+      bytes-out 64 KiB                     napi external buffer (0 copy)                                            min     828.2  med     957.7 ns/op
+      bytes-out 64 KiB                     napi memcpy to scratch, JS reads in place                                min      1051  med      1118 ns/op
+      bytes-out 64 KiB                     napi memcpy to scratch + JS slice (owned)                                min      8551  med      9459 ns/op
+      bytes-in  64 KiB                     napi get_typedarray_info (borrow)                                        min     26.60  med     27.58 ns/op
+      bytes-in  64 KiB                     napi get_typedarray_info + memcpy                                        min      1044  med      1081 ns/op
+      bytes-in  64 KiB                     napi get_buffer_info (borrow)                                            min     27.68  med     27.97 ns/op
+      bytes-in  64 KiB                     napi JS set() into scratch + call(len)                                   min      1034  med      1062 ns/op
+      bytes-in  64 KiB                     node:ffi 'buffer' argument (borrow)                                      min     103.8  med     108.8 ns/op
+
+== node native records  (load 14.37 16.38 22.46 -> 13.86 16.24 22.38)
+      rec4-out  {name,tags,active,score}   napi set_named_property x4                                               min     591.4  med     608.5 ns/op
+      rec4-out  {name,tags,active,score}   napi cached keys + set_property x4                                       min     528.2  med     541.3 ns/op
+      rec4-out  {name,tags,active,score}   napi define_properties (utf8name)                                        min     426.1  med     435.5 ns/op
+      rec4-out  {name,tags,active,score}   napi define_properties (cached keys)                                     min     389.9  med     397.2 ns/op
+      rec4-out  {name,tags,active,score}   napi create_object_with_properties                                       min     327.9  med     336.2 ns/op
+      rec4-out  {name,tags,active,score}   napi call cached JS factory(4 args)                                      min     249.1  med     256.9 ns/op
+      rec4-out  {name,tags,active,score}   napi array of values, JS builds                                          min     438.8  med     445.0 ns/op
+      rec4-out  {name,tags,active,score}   napi encode to scratch, JS decodes                                       min     159.5  med     161.5 ns/op
+      rec10-out 10 scalars                 napi set_named_property x10                                              min      1099  med      1140 ns/op
+      rec10-out 10 scalars                 napi cached keys + set_property x10                                      min      1045  med      1067 ns/op
+      rec10-out 10 scalars                 napi define_properties (utf8name)                                        min     606.1  med     623.5 ns/op
+      rec10-out 10 scalars                 napi define_properties (cached keys)                                     min     433.7  med     451.0 ns/op
+      rec10-out 10 scalars                 napi create_object_with_properties                                       min     248.7  med     256.4 ns/op
+      rec10-out 10 scalars                 napi call cached JS factory(10 args)                                     min     98.47  med     101.3 ns/op
+      rec10-out 10 scalars                 napi array of values, JS builds                                          min     631.5  med     655.0 ns/op
+      rec10-out 10 scalars                 napi f64 scratch, JS builds object                                       min     11.80  med     12.15 ns/op
+      rec10-out 10 scalars                 napi f64 scratch, JS reads 2 fields (no object)                          min     11.43  med     11.76 ns/op
+      rec10-out 10 scalars                 v8 Object::New(proto, names, values)                                     min     157.3  med     162.1 ns/op
+      rec10-out 10 scalars                 v8 Object::New + CreateDataProperty x10                                  min     362.9  med     372.1 ns/op
+      rec10-out 10 scalars                 plain JS literal (reference)                                             min      2.21  med      2.29 ns/op
+      rec4-in   {name,tags,active,score}   napi get_named_property x4                                               min     368.6  med     377.0 ns/op
+      rec4-in   {name,tags,active,score}   napi cached keys + get_property x4                                       min     308.1  med     313.8 ns/op
+      rec4-in   {name,tags,active,score}   napi JS spreads fields as arguments                                      min     145.2  med     148.4 ns/op
+      rec10-in  10 scalars                 napi get_named_property x10                                              min     583.0  med     595.3 ns/op
+      rec10-in  10 scalars                 napi cached keys + get_property x10                                      min     447.3  med     454.8 ns/op
+      rec10-in  10 scalars                 napi JS spreads fields as arguments                                      min     53.64  med     54.28 ns/op
+      rec10-in  10 scalars                 napi JS writes f64 scratch + call()                                      min     14.20  med     14.61 ns/op
+      rec10-in  10 scalars                 node:ffi fields as 10 arguments                                          min     210.1  med     219.2 ns/op
+
+== node native closures  (load 13.86 16.24 22.38 -> 13.86 16.24 22.38)
+      closure   native calls JS fn(i)      napi call_function (handle scope each)                                   min     58.73  med     61.48 ns/op
+      closure   native calls JS fn(i)      napi held napi_ref + call_function                                       min     59.53  med     62.74 ns/op
+      closure   native calls JS fn(i)      node:ffi registerCallback                                                min     74.54  med     79.89 ns/op
+      closure   JS calls native closure    napi create_function with data                                           min     12.86  med     13.41 ns/op
+      closure   JS calls native closure    napi JS arrow over add                                                   min     21.56  med     21.96 ns/op
+      closure   create native closure      napi create_function + add_finalizer                                     min     436.0  med     465.4 ns/op
+      closure   create native closure      napi create_function, static data                                        min     354.3  med     365.9 ns/op
+      closure   create native closure      napi JS arrow capturing a number                                         min     34.48  med     35.45 ns/op
+
+== node native objects  (load 13.86 16.24 22.38 -> 13.86 16.24 22.38)
+      object    create + 1 call            napi napi_wrap + finalizer                                               min     320.1  med     335.3 ns/op
+      object    create + 1 call            napi napi_wrap, no finalizer                                             min     253.1  med     269.2 ns/op
+      object    create + 1 call            napi create_external + finalizer                                         min     103.5  med     267.9 ns/op
+      object    create + 1 call            napi number handle, explicit free                                        min     56.02  med     59.96 ns/op
+      object    create + 1 call            napi number handle + FinalizationRegistry                                min     47.66  med     61.83 ns/op
+      object    method call                napi napi_unwrap(this)                                                   min     54.85  med     55.23 ns/op
+      object    method call                napi get_value_external(arg)                                             min     19.07  med     19.32 ns/op
+      object    method call                napi number handle (int32 arg)                                           min     17.82  med     18.64 ns/op
+
+== node native objects --exp  (load 13.86 16.24 22.38 -> 13.23 16.07 22.28)
+      object    create + 1 call            napi-exp napi_wrap + finalizer                                           min     269.1  med     281.4 ns/op
+      object    create + 1 call            napi-exp napi_wrap, no finalizer                                         min     239.8  med     252.1 ns/op
+      object    create + 1 call            napi-exp create_external + finalizer                                     min     98.16  med     271.7 ns/op
+      object    create + 1 call            napi-exp number handle, explicit free                                    min     54.89  med     113.5 ns/op
+      object    create + 1 call            napi-exp number handle + FinalizationRegistry                            min     47.45  med     65.71 ns/op
+      object    method call                napi-exp napi_unwrap(this)                                               min     51.12  med     52.76 ns/op
+      object    method call                napi-exp get_value_external(arg)                                         min     18.10  med     18.67 ns/op
+      object    method call                napi-exp number handle (int32 arg)                                       min     17.87  med     18.31 ns/op
+
+== node async  (load 13.23 16.07 22.28 -> 13.23 16.07 22.28)
+      async     one at a time              napi_create_promise + TSFN call per completion                           min      2872  med      3673 ns/op
+      async     256 in flight              napi_create_promise + TSFN call per completion                           min     389.8  med     440.0 ns/op
+      async     one at a time              napi_create_promise + one TSFN draining a queue                          min      3124  med      3973 ns/op
+      async     256 in flight              napi_create_promise + one TSFN draining a queue                          min     252.2  med     270.6 ns/op
+      async     one at a time              napi_create_promise + raw uv_async + callback scope                      min      2349  med      3050 ns/op
+      async     256 in flight              napi_create_promise + raw uv_async + callback scope                      min     250.4  med     263.8 ns/op
+      async     one at a time              napi_async_work (libuv pool)                                             min      5376  med      6394 ns/op
+      async     256 in flight              napi_async_work (libuv pool)                                             min      2638  med      3262 ns/op
+      ready     await, one at a time       napi_create_promise + resolve at once                                    min     128.3  med     131.5 ns/op
+      ready     await, one at a time       await native sync result (no promise)                                    min     43.95  med     44.70 ns/op
+      ready     await, one at a time       Promise.resolve(native sync result)                                      min     51.48  med     52.70 ns/op
+      ready     await, one at a time       async function wrapping native sync call                                 min     51.29  med     55.99 ns/op
+
+== node events  (load 13.23 16.07 22.28 -> 13.23 16.07 22.28)
+      events    100k events                Tick {index,label} records: one TSFN signal per batch, 16 B slots, JS builds each min      5.56  med      5.82 ms/100k
+      events    100k events                TSFN call per event                                                      min     15.16  med     15.78 ms/100k
+      events    100k events                one TSFN signal per batch, call_function per event                       min      6.71  med      6.86 ms/100k
+      events    100k events                one TSFN signal per batch, payloads in shared Int32Array, 1 JS call per batch min      0.91  med      1.04 ms/100k
+      events    100k events                raw uv_async per batch, shared Int32Array                                min      0.94  med      1.08 ms/100k
+
+== node wasm  (load 13.23 16.07 22.28 -> 15.44 16.45 22.34)
+      sync      noop()                     wasm export                                                              min      0.44  med      0.46 ns/op
+      sync      add(i32,i32)               wasm export                                                              min      2.91  med      2.97 ns/op
+      sync      add(f64,f64)               wasm export                                                              min      3.64  med      3.70 ns/op
+      sync      wasm calls JS import       import (i32)->i32, 1000 per export call                                  min      3.57  med      3.65 ns/op
+      sync      wasm calls JS import       import (i32)->void, 1000 per export call                                 min      3.65  med      3.73 ns/op
+      sync      add(i32,i32)               plain JS (reference)                                                     min      0.59  med      0.62 ns/op
+      str-in    a16                        wasm encodeInto memory + call(len)                                       min     31.43  med     32.69 ns/op
+      str-in    a16                        wasm charCodeAt loop into memory + call(len)                             min     11.61  med     12.01 ns/op
+      str-in    a16                        wasm Buffer utf8Write memory + call(len)                                 min     14.34  med     14.97 ns/op
+      str-in    a16                        wasm Buffer latin1Write memory + call(len)                               min     15.10  med     15.16 ns/op
+      str-in    u16                        wasm encodeInto memory + call(len)                                       min     49.65  med     50.02 ns/op
+      str-in    u16                        wasm Buffer utf8Write memory + call(len)                                 min     70.63  med     73.58 ns/op
+      str-in    a1k                        wasm encodeInto memory + call(len)                                       min     54.17  med     55.50 ns/op
+      str-in    a1k                        wasm charCodeAt loop into memory + call(len)                             min      1210  med      1248 ns/op
+      str-in    a1k                        wasm Buffer utf8Write memory + call(len)                                 min     46.97  med     48.65 ns/op
+      str-in    a1k                        wasm Buffer latin1Write memory + call(len)                               min     28.16  med     28.32 ns/op
+      str-out   a16                        wasm writes memory + TextDecoder.decode(subarray)                        min     101.7  med     103.2 ns/op
+      str-out   a16                        wasm writes memory + fromCharCode.apply                                  min     89.74  med     91.71 ns/op
+      str-out   a16                        wasm writes memory + Buffer utf8Slice                                    min     54.24  med     55.59 ns/op
+      str-out   a16                        wasm writes memory + Buffer latin1Slice                                  min     46.98  med     48.02 ns/op
+      str-out   u16                        wasm writes memory + TextDecoder.decode(subarray)                        min     165.3  med     171.9 ns/op
+      str-out   u16                        wasm writes memory + Buffer utf8Slice                                    min     115.4  med     119.5 ns/op
+      str-out   a1k                        wasm writes memory + TextDecoder.decode(subarray)                        min     178.4  med     185.1 ns/op
+      str-out   a1k                        wasm writes memory + fromCharCode.apply                                  min      2533  med      2607 ns/op
+      str-out   a1k                        wasm writes memory + Buffer utf8Slice                                    min     127.3  med     133.1 ns/op
+      str-out   a1k                        wasm writes memory + Buffer latin1Slice                                  min     114.2  med     118.5 ns/op
+      echo      a16                        wasm encodeInto + call + TextDecoder                                     min     126.9  med     132.3 ns/op
+      echo      a16                        wasm utf8Write + call + utf8Slice                                        min     61.24  med     64.03 ns/op
+      echo      a16                        wasm latin1Write + call + latin1Slice                                    min     57.01  med     60.11 ns/op
+      echo      u16                        wasm encodeInto + call + TextDecoder                                     min     208.2  med     218.6 ns/op
+      echo      u16                        wasm utf8Write + call + utf8Slice                                        min     194.7  med     203.3 ns/op
+      echo      a1k                        wasm encodeInto + call + TextDecoder                                     min     210.7  med     218.8 ns/op
+      echo      a1k                        wasm utf8Write + call + utf8Slice                                        min     150.6  med     158.4 ns/op
+      echo      a1k                        wasm latin1Write + call + latin1Slice                                    min     119.2  med     124.4 ns/op
+      str-in    a16                        wasm js-string builtins charCodeAt loop [native]                         min     14.39  med     14.86 ns/op
+      str-in    a1k                        wasm js-string builtins charCodeAt loop [native]                         min     778.5  med     799.0 ns/op
+      bytes-out 1 KiB                      wasm writes memory, JS reads in place                                    min     16.09  med     16.63 ns/op
+      bytes-out 1 KiB                      wasm writes memory + new Uint8Array view                                 min     34.55  med     36.10 ns/op
+      bytes-out 1 KiB                      wasm writes memory + slice (owned copy)                                  min     192.8  med     248.1 ns/op
+      bytes-in  1 KiB                      JS set() into memory + call(len)                                         min     20.55  med     21.28 ns/op
+      bytes-out 64 KiB                     wasm writes memory, JS reads in place                                    min      1008  med      1056 ns/op
+      bytes-out 64 KiB                     wasm writes memory + new Uint8Array view                                 min      1015  med      1096 ns/op
+      bytes-out 64 KiB                     wasm writes memory + slice (owned copy)                                  min      8376  med      9521 ns/op
+      bytes-in  64 KiB                     JS set() into memory + call(len)                                         min      1007  med      1044 ns/op
+      rec10-out 10 scalars                 wasm f64 memory, JS builds object                                        min      8.52  med      8.81 ns/op
+      rec10-out 10 scalars                 wasm f64 memory, JS reads 2 fields (no object)                           min      8.56  med      8.87 ns/op
+      rec10-out 10 scalars                 wasm calls JS import make10(10 scalars) -> externref                     min     31.46  med     31.93 ns/op
+      rec4-out  {name,tags,active,score}   wasm encodes memory, JS decodes (TextDecoder)                            min     298.1  med     305.9 ns/op
+      rec4-out  {name,tags,active,score}   wasm encodes memory, JS decodes (fromCharCode)                           min     166.9  med     171.2 ns/op
+      rec10-in  10 scalars                 wasm export with 10 scalar params                                        min      2.31  med      2.35 ns/op
+      rec10-in  10 scalars                 JS writes f64 memory + call()                                            min      4.29  med      4.38 ns/op
+      closure   native calls JS fn(i)      wasm calls static JS import                                              min      3.53  med      3.61 ns/op
+      closure   native calls JS fn(i)      wasm externref fn + invoke(f, x) trampoline                              min      3.92  med      3.97 ns/op
+      closure   JS calls native closure    JS arrow over wasm export                                                min      2.95  med      2.97 ns/op
+      object    create + 1 call            number handle, explicit free                                             min      5.52  med      5.73 ns/op
+      object    create + 1 call            number handle + FinalizationRegistry                                     min     12.42  med     15.00 ns/op
+      object    method call                number handle (i32 arg)                                                  min      2.02  med      2.11 ns/op
+      load      instantiate floor.wasm (repeat) WebAssembly.Module + Instance (sync)                                     min     35917  med    150292 ns/op
+      load      instantiate tiny.wasm (repeat) WebAssembly.Module + Instance (sync)                                     min      1979  med      2383 ns/op
+      ready     await, one at a time       await wasm sync result (no promise)                                      min     25.10  med     26.04 ns/op
+      ready     await, one at a time       Promise.resolve(wasm sync result)                                        min     30.60  med     31.54 ns/op
+      async     one at a time              Worker postMessage round trip                                            min      8518  med     11710 ns/op
+      async     256 in flight              Worker postMessage round trip                                            min      1385  med      1482 ns/op
+      async     one at a time              SharedArrayBuffer + Atomics.notify / waitAsync                           min      7788  med      9706 ns/op
+      events    100k events                Worker postMessage per event                                             min     63.76  med     64.56 ms/100k
+      events    100k events                Worker postMessage per 1024 events (transferred Int32Array)              min      0.34  med      0.41 ms/100k
+
+== hermes  (load 15.44 16.45 22.34 -> 13.70 16.02 22.09)
+      sync      noop()                     jsi HostFunction                                                         min     19.32  med     19.46 ns/op
+      sync      noop()                     jsi HostFunction (local)                                                 min     13.41  med     13.59 ns/op
+      sync      add(i32,i32)               jsi HostFunction                                                         min     30.59  med     31.14 ns/op
+      sync      add(i32,i32)               jsi HostFunction (local)                                                 min     24.64  med     24.89 ns/op
+      sync      add(f64,f64)               jsi HostFunction                                                         min     30.29  med     31.03 ns/op
+      sync      add(i32,i32)               plain JS (reference)                                                     min      5.19  med      5.35 ns/op
+      sync      HostObject property get    jsi HostObject::get (PropNameID::compare)                                min     19.67  med     19.85 ns/op
+      str-out   a16                        jsi createFromAscii                                                      min     29.41  med     30.01 ns/op
+      str-out   a1k                        jsi createFromAscii                                                      min     53.62  med     54.82 ns/op
+      str-out   a16                        jsi createFromUtf8                                                       min     33.16  med     33.85 ns/op
+      str-out   u16                        jsi createFromUtf8                                                       min     92.20  med     94.99 ns/op
+      str-out   a1k                        jsi createFromUtf8                                                       min     98.56  med     99.87 ns/op
+      str-out   u16                        jsi createFromUtf16                                                      min     34.74  med     35.22 ns/op
+      str-out   a16                        jsi cached jsi::String (constant)                                        min     22.41  med     23.21 ns/op
+      str-out   u16                        jsi cached jsi::String (constant)                                        min     22.52  med     23.13 ns/op
+      str-out   a1k                        jsi cached jsi::String (constant)                                        min     22.63  med     23.02 ns/op
+      str-out   a16                        jsi scratch + fromCharCode.apply                                         min     280.5  med     314.0 ns/op
+      str-in    a16                        jsi String::utf8 (std::string)                                           min     37.91  med     38.90 ns/op
+      str-in    a16                        jsi String::utf16 (std::u16string)                                       min     50.78  med     52.08 ns/op
+      str-in    a16                        jsi getStringData (no copy)                                              min     34.19  med     34.88 ns/op
+      str-in    a16                        JS charCodeAt loop into scratch + call(len)                              min     804.6  med     830.4 ns/op
+      echo      a16                        jsi utf8() in + createFromUtf8 out                                       min     54.19  med     56.29 ns/op
+      echo      a16                        jsi getStringData in + createFromAscii/Utf16 out                         min     50.94  med     52.40 ns/op
+      str-in    u16                        jsi String::utf8 (std::string)                                           min     129.7  med     133.8 ns/op
+      str-in    u16                        jsi String::utf16 (std::u16string)                                       min     49.06  med     50.27 ns/op
+      str-in    u16                        jsi getStringData (no copy)                                              min     34.52  med     35.31 ns/op
+      echo      u16                        jsi utf8() in + createFromUtf8 out                                       min     211.3  med     218.0 ns/op
+      echo      u16                        jsi getStringData in + createFromAscii/Utf16 out                         min     58.92  med     60.50 ns/op
+      str-in    a1k                        jsi String::utf8 (std::string)                                           min     65.63  med     67.57 ns/op
+      str-in    a1k                        jsi String::utf16 (std::u16string)                                       min     71.38  med     72.32 ns/op
+      str-in    a1k                        jsi getStringData (no copy)                                              min     34.61  med     34.77 ns/op
+      str-in    a1k                        JS charCodeAt loop into scratch + call(len)                              min     48867  med     49028 ns/op
+      echo      a1k                        jsi utf8() in + createFromUtf8 out                                       min     158.6  med     160.1 ns/op
+      echo      a1k                        jsi getStringData in + createFromAscii/Utf16 out                         min     87.52  med     88.80 ns/op
+      bytes-out 1 KiB                      jsi new ArrayBuffer(n) + memcpy                                          min     150.6  med     159.7 ns/op
+      bytes-out 1 KiB                      jsi ArrayBuffer(MutableBuffer) owned copy                                min     134.8  med     190.9 ns/op
+      bytes-out 1 KiB                      jsi ArrayBuffer(MutableBuffer) external (0 copy)                         min     93.57  med     139.2 ns/op
+      bytes-out 1 KiB                      jsi memcpy to scratch, JS reads in place                                 min     45.40  med     45.86 ns/op
+      bytes-in  1 KiB                      jsi getArrayBuffer data() (borrow)                                       min     49.78  med     50.23 ns/op
+      bytes-in  1 KiB                      jsi getArrayBuffer data() + memcpy                                       min     64.63  med     75.10 ns/op
+      bytes-out 64 KiB                     jsi new ArrayBuffer(n) + memcpy                                          min      2187  med      2337 ns/op
+      bytes-out 64 KiB                     jsi ArrayBuffer(MutableBuffer) owned copy                                min      2567  med      5389 ns/op
+      bytes-out 64 KiB                     jsi ArrayBuffer(MutableBuffer) external (0 copy)                         min     109.4  med     112.9 ns/op
+      bytes-out 64 KiB                     jsi memcpy to scratch, JS reads in place                                 min      1044  med      1100 ns/op
+      bytes-in  64 KiB                     jsi getArrayBuffer data() (borrow)                                       min     49.51  med     50.12 ns/op
+      bytes-in  64 KiB                     jsi getArrayBuffer data() + memcpy                                       min      1065  med      1119 ns/op
+      rec4-out  {name,tags,active,score}   jsi setProperty(const char*) x4                                          min     430.4  med     444.6 ns/op
+      rec4-out  {name,tags,active,score}   jsi cached PropNameID setProperty x4                                     min     234.9  med     237.3 ns/op
+      rec4-out  {name,tags,active,score}   jsi call cached JS factory(4 args)                                       min     177.0  med     179.3 ns/op
+      rec4-out  {name,tags,active,score}   jsi encode to scratch, JS decodes                                        min     707.8  med     721.9 ns/op
+      rec10-out 10 scalars                 jsi setProperty(const char*) x10                                         min     720.8  med     744.5 ns/op
+      rec10-out 10 scalars                 jsi cached PropNameID setProperty x10                                    min     320.2  med     327.3 ns/op
+      rec10-out 10 scalars                 jsi call cached JS factory(10 args)                                      min     138.1  med     142.9 ns/op
+      rec10-out 10 scalars                 jsi f64 scratch, JS builds object                                        min     38.08  med     39.06 ns/op
+      rec10-out 10 scalars                 plain JS literal (reference)                                             min      4.43  med      4.52 ns/op
+      rec4-in   {name,tags,active,score}   jsi getProperty(const char*) x4                                          min     233.8  med     242.1 ns/op
+      rec4-in   {name,tags,active,score}   jsi cached PropNameID getProperty x4                                     min     127.8  med     130.7 ns/op
+      rec4-in   {name,tags,active,score}   jsi JS spreads fields as arguments                                       min     104.2  med     106.6 ns/op
+      rec10-in  10 scalars                 jsi getProperty(const char*) x10                                         min     338.4  med     346.0 ns/op
+      rec10-in  10 scalars                 jsi cached PropNameID getProperty x10                                    min     137.2  med     139.6 ns/op
+      rec10-in  10 scalars                 jsi JS spreads fields as arguments                                       min     115.2  med     118.6 ns/op
+      rec10-in  10 scalars                 jsi JS writes f64 scratch + call()                                       min     159.2  med     164.1 ns/op
+      closure   native calls JS fn(i)      jsi Function::call                                                       min     21.05  med     21.33 ns/op
+      closure   JS calls native closure    jsi HostFunction with captured state                                     min     18.85  med     19.12 ns/op
+      closure   create native closure      jsi createFromHostFunction                                               min     123.2  med     169.7 ns/op
+      closure   create native closure      JS arrow capturing a number                                              min     24.54  med     24.89 ns/op
+      object    create + 1 call            jsi HostObject (make_shared) + property get                              min     95.67  med     172.2 ns/op
+      object    create + 1 call            jsi NativeState on plain object + get(obj)                               min     104.6  med     115.6 ns/op
+      object    create + 1 call            number handle, explicit free                                             min     77.83  med     78.54 ns/op
+      object    create + 1 call            number handle + FinalizationRegistry                                     min     86.28  med     140.6 ns/op
+      object    method call                jsi HostObject get('get') + call                                         min     41.03  med     41.98 ns/op
+      object    method call                jsi HostObject property get (value)                                      min     19.65  med     19.86 ns/op
+      object    method call                jsi getNativeState(arg)                                                  min     36.72  med     37.12 ns/op
+      object    method call                number handle (number arg)                                               min     25.27  med     25.60 ns/op
+      async     one at a time              worker -> loop task per completion                                       min     953.1  med      1577 ns/op
+      async     256 in flight              worker -> loop task per completion                                       min     931.4  med      1041 ns/op
+      async     one at a time              worker -> one loop task draining a queue                                 min     939.9  med      1550 ns/op
+      async     256 in flight              worker -> one loop task draining a queue                                 min     704.4  med     793.9 ns/op
+      ready     await, one at a time       native calls cached Promise.resolve                                      min     677.6  med     696.2 ns/op
+      ready     await, one at a time       await native sync result (no promise)                                    min     634.0  med     649.5 ns/op
+      ready     await, one at a time       Promise.resolve(native sync result)                                      min     691.8  med     710.4 ns/op
+      events    100k events                jsi loop task per event                                                  min     11.45  med     12.32 ms/100k
+      events    100k events                jsi one loop task per batch, Function::call per event                    min      3.19  med      3.21 ms/100k
+      events    100k events                jsi one loop task per batch, shared Int32Array, 1 JS call per batch      min      1.55  med      1.87 ms/100k
+
+== load  (load 13.70 16.02 22.09 -> 13.45 15.88 21.97)
+bun   load      load + first call          napi tiny.node (1 function), process.dlopen                              min      0.28  med      0.33 ms
+bun   load      load + first call          napi floor.node (90 functions, refs), process.dlopen                     min      0.53  med      0.61 ms
+bun   load      load + first call          napi tiny.node, require()                                                min      1.16  med      1.40 ms
+bun   load      load + first call          wasm tiny.wasm, readFileSync + Module + Instance                         min      1.60  med      1.73 ms
+bun   load      load + first call          wasm floor.wasm (16 MiB memory), readFileSync + Module + Instance        min      1.79  med      2.07 ms
+bun   load      load + first call          bun:ffi dlopen, 1 symbol                                                 min      0.75  med      0.89 ms
+node  load      load + first call          napi tiny.node (1 function), process.dlopen                              min      0.28  med      0.37 ms
+node  load      load + first call          napi floor.node (90 functions, refs), process.dlopen                     min      0.57  med      0.66 ms
+node  load      load + first call          napi tiny.node, require()                                                min      0.63  med      0.73 ms
+node  load      load + first call          wasm tiny.wasm, readFileSync + Module + Instance                         min      0.21  med      0.28 ms
+node  load      load + first call          wasm floor.wasm (16 MiB memory), readFileSync + Module + Instance        min      0.33  med      0.41 ms
+node  load      load + first call          node:ffi dlopen, 1 symbol                                                min      1.03  med      1.17 ms
+
+== browser wasm (camoufox)  (load 13.45 15.88 21.97 -> 17.48 16.73 21.53)
+      sync      noop()                     wasm export                                                              min      3.29  med      3.88 ns/op
+      sync      add(i32,i32)               wasm export                                                              min      3.76  med      4.05 ns/op
+      sync      add(f64,f64)               wasm export                                                              min      3.72  med      3.88 ns/op
+      sync      wasm calls JS import       import (i32)->i32, 1000 per export call                                  min      4.07  med      4.30 ns/op
+      sync      wasm calls JS import       import (i32)->void, 1000 per export call                                 min      4.37  med      4.55 ns/op
+      sync      add(i32,i32)               plain JS (reference)                                                     min      0.92  med      0.94 ns/op
+      str-in    a16                        wasm encodeInto memory + call(len)                                       min     109.0  med     113.1 ns/op
+      str-in    a16                        wasm charCodeAt loop into memory + call(len)                             min     24.90  med     25.23 ns/op
+      str-in    u16                        wasm encodeInto memory + call(len)                                       min     123.0  med     198.5 ns/op
+      str-in    a1k                        wasm encodeInto memory + call(len)                                       min     338.1  med     728.2 ns/op
+      str-in    a1k                        wasm charCodeAt loop into memory + call(len)                             min     955.1  med      2371 ns/op
+      str-out   a16                        wasm writes memory + TextDecoder.decode(subarray)                        min     153.1  med     254.3 ns/op
+      str-out   a16                        wasm writes memory + fromCharCode.apply                                  min     159.6  med     436.9 ns/op
+      str-out   u16                        wasm writes memory + TextDecoder.decode(subarray)                        min     244.1  med     491.1 ns/op
+      str-out   a1k                        wasm writes memory + TextDecoder.decode(subarray)                        min     638.4  med      1492 ns/op
+      str-out   a1k                        wasm writes memory + fromCharCode.apply                                  min      1549  med      3041 ns/op
+      echo      a16                        wasm encodeInto + call + TextDecoder                                     min     265.9  med     654.1 ns/op
+      echo      u16                        wasm encodeInto + call + TextDecoder                                     min     289.3  med     526.8 ns/op
+      echo      a1k                        wasm encodeInto + call + TextDecoder                                     min     698.6  med     718.6 ns/op
+      str-in    a16                        wasm js-string builtins charCodeAt loop [native]                         min     75.14  med     117.8 ns/op
+      str-in    a1k                        wasm js-string builtins charCodeAt loop [native]                         min      4099  med      9606 ns/op
+      bytes-out 1 KiB                      wasm writes memory, JS reads in place                                    min     19.37  med     55.84 ns/op
+      bytes-out 1 KiB                      wasm writes memory + new Uint8Array view                                 min     58.23  med     132.4 ns/op
+      bytes-out 1 KiB                      wasm writes memory + slice (owned copy)                                  min     263.5  med     748.5 ns/op
+      bytes-in  1 KiB                      JS set() into memory + call(len)                                         min     23.65  med     24.04 ns/op
+      bytes-out 64 KiB                     wasm writes memory, JS reads in place                                    min      1054  med      1983 ns/op
+      bytes-out 64 KiB                     wasm writes memory + new Uint8Array view                                 min      1047  med      1218 ns/op
+      bytes-out 64 KiB                     wasm writes memory + slice (owned copy)                                  min      9640  med     11201 ns/op
+      bytes-in  64 KiB                     JS set() into memory + call(len)                                         min      1079  med      1218 ns/op
+      rec10-out 10 scalars                 wasm f64 memory, JS builds object                                        min      6.77  med      7.08 ns/op
+      rec10-out 10 scalars                 wasm f64 memory, JS reads 2 fields (no object)                           min      5.83  med      5.95 ns/op
+      rec10-out 10 scalars                 wasm calls JS import make10(10 scalars) -> externref                     min     14.21  med     14.67 ns/op
+      rec4-out  {name,tags,active,score}   wasm encodes memory, JS decodes (TextDecoder)                            min     419.5  med     444.7 ns/op
+      rec4-out  {name,tags,active,score}   wasm encodes memory, JS decodes (fromCharCode)                           min     354.1  med     375.2 ns/op
+      rec10-in  10 scalars                 wasm export with 10 scalar params                                        min      9.95  med     10.11 ns/op
+      rec10-in  10 scalars                 JS writes f64 memory + call()                                            min     10.03  med     10.17 ns/op
+      closure   native calls JS fn(i)      wasm calls static JS import                                              min      4.11  med      4.21 ns/op
+      closure   native calls JS fn(i)      wasm externref fn + invoke(f, x) trampoline                              min      4.90  med      5.02 ns/op
+      closure   JS calls native closure    JS arrow over wasm export                                                min      3.71  med      3.78 ns/op
+      object    create + 1 call            number handle, explicit free                                             min      9.53  med      9.64 ns/op
+      object    create + 1 call            number handle + FinalizationRegistry                                     min     230.5  med     878.5 ns/op
+      object    method call                number handle (i32 arg)                                                  min      3.68  med      8.55 ns/op
+      load      instantiate floor.wasm (repeat) WebAssembly.Module + Instance (sync)                                     min    140000  med    160000 ns/op
+      load      instantiate tiny.wasm (repeat) WebAssembly.Module + Instance (sync)                                     min     25777  med     53681 ns/op
+      ready     await, one at a time       await wasm sync result (no promise)                                      min     10.00  med     11.00 ns/op
+      ready     await, one at a time       Promise.resolve(wasm sync result)                                        min     56.00  med     65.00 ns/op
+      async     one at a time              Worker postMessage round trip                                            min     17610  med     25860 ns/op
+      async     256 in flight              Worker postMessage round trip                                            min      5954  med      6647 ns/op
+      async     one at a time              SharedArrayBuffer + Atomics.notify / waitAsync                           min     13950  med     19250 ns/op
+      events    100k events                Worker postMessage per event                                             min     258.2  med     263.0 ms/100k
+      events    100k events                Worker postMessage per 1024 events (transferred Int32Array)              min      0.78  med      0.94 ms/100k

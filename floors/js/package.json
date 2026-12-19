@@ -1,0 +1,16 @@
+{
+  "name": "rexc-js-floors",
+  "private": true,
+  "description": "The cheapest mechanism each JavaScript host offers for each operation Rexc exposes. Self-contained; not part of the repository's workspaces.",
+  "type": "module",
+  "scripts": {
+    "build": "./build.sh",
+    "bench": "node run.mjs --browser",
+    "bench:quick": "node run.mjs --quick --browser"
+  },
+  "dependencies": {
+    "mitata": "^1.0.34",
+    "playwright": "^1.59.0"
+  },
+  "packageManager": "bun@1.4.5"
+}

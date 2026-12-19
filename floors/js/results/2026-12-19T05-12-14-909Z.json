@@ -1,0 +1,6556 @@
+{
+ "started": "2026-12-19T05:12:14.909Z",
+ "versions": {
+  "bun": "1.4.5",
+  "node": "v26.15.1"
+ },
+ "machine": "Apple M2 Max",
+ "runs": [
+  {
+   "id": "bun native sync",
+   "seconds": 1.863,
+   "loadBefore": "31.83 23.36 23.20",
+   "loadAfter": "36.17 24.40 23.57",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "sync",
+   "exp": false,
+   "blackhole": -2137128408,
+   "results": [
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "napi",
+     "min": 20.164704096845867,
+     "median": 32.87489844928704,
+     "n": 112013,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "napi",
+     "min": 32.25506029052024,
+     "median": 33.78667763514025,
+     "n": 46193,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "napi",
+     "min": 33.508269846336624,
+     "median": 48.45179158434243,
+     "n": 115903,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "bun:ffi",
+     "min": 1.5322619295184052,
+     "median": 1.534384171189658,
+     "n": 1452238,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "bun:ffi",
+     "min": 1.5338307012157992,
+     "median": 1.5386883893946697,
+     "n": 574759,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "bun:ffi",
+     "min": 1.5320417681498846,
+     "median": 1.5349391657775193,
+     "n": 718921,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "plain JS (reference)",
+     "min": 0.8741258739064506,
+     "median": 2.695804195755554,
+     "n": 572,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun native strings",
+   "seconds": 17.886,
+   "loadBefore": "36.17 24.40 23.57",
+   "loadAfter": "47.83 27.59 24.72",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "strings",
+   "exp": false,
+   "blackhole": 89327312,
+   "results": [
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi utf8",
+     "min": 39.071779127355946,
+     "median": 41.89543508952787,
+     "n": 44623,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi utf8",
+     "min": 62.54102695014839,
+     "median": 85.7470734108894,
+     "n": 54842,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi utf8",
+     "min": 85.39929172203608,
+     "median": 112.47631695447015,
+     "n": 2259,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi latin1",
+     "min": 41.998311604229215,
+     "median": 73.56846889162675,
+     "n": 78773,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi latin1",
+     "min": 76.95498898331002,
+     "median": 117.08278249920997,
+     "n": 9531,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi utf16",
+     "min": 40.16878060432223,
+     "median": 64.46912695568713,
+     "n": 41865,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi utf16",
+     "min": 34.845788848894436,
+     "median": 40.578884934259015,
+     "n": 843,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi utf16",
+     "min": 128.49702714346532,
+     "median": 234.4498922877842,
+     "n": 11605,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi external latin1",
+     "min": 43.70096670771084,
+     "median": 59.12703733954742,
+     "n": 82031,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi external latin1",
+     "min": 37.696969696286956,
+     "median": 47.528138527734164,
+     "n": 462,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi external utf16",
+     "min": 35.591346154170914,
+     "median": 49.21153846118077,
+     "n": 624,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi external utf16",
+     "min": 51.60185864520423,
+     "median": 57.11469797014993,
+     "n": 4089,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi property key utf8 (internalized)",
+     "min": 40.49230426606067,
+     "median": 55.24863901811349,
+     "n": 40412,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi property key latin1",
+     "min": 41.42081192479329,
+     "median": 45.0214555925625,
+     "n": 35422,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi property key utf16",
+     "min": 40.47630309337136,
+     "median": 50.6505534008161,
+     "n": 84568,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi cached napi_ref (constant)",
+     "min": 29.633417006594218,
+     "median": 34.70480075305581,
+     "n": 31870,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi cached napi_ref (constant)",
+     "min": 29.913062440931693,
+     "median": 37.93319764483388,
+     "n": 41271,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi cached napi_ref (constant)",
+     "min": 31.40251182795187,
+     "median": 38.851974193550966,
+     "n": 116250,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + TextDecoder",
+     "min": 72.32239874053973,
+     "median": 80.36353227422043,
+     "n": 34935,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + Buffer utf8Slice",
+     "min": 52.83032185205968,
+     "median": 57.931394692270004,
+     "n": 67298,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + Buffer latin1Slice",
+     "min": 44.9542168674511,
+     "median": 67.3657948868615,
+     "n": 34030,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + fromCharCode.apply",
+     "min": 110.58293161936018,
+     "median": 121.06466702375242,
+     "n": 28005,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi scratch + TextDecoder",
+     "min": 107.91860142449346,
+     "median": 210.86162242161907,
+     "n": 21622,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi scratch + Buffer utf8Slice",
+     "min": 97.80954083034764,
+     "median": 179.8024745669403,
+     "n": 36370,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + TextDecoder",
+     "min": 150.32139571964862,
+     "median": 375.59790274112464,
+     "n": 16307,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + Buffer utf8Slice",
+     "min": 117.42808819335158,
+     "median": 183.5187675754861,
+     "n": 24537,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + Buffer latin1Slice",
+     "min": 100.45656211307595,
+     "median": 129.85651396341046,
+     "n": 29076,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + fromCharCode.apply",
+     "min": 1481.6696798493597,
+     "median": 1545.8568738227534,
+     "n": 2655,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "bun:ffi new CString(ptr)",
+     "min": 21.80224288830382,
+     "median": 22.2921225383569,
+     "n": 3656,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "bun:ffi new CString(ptr)",
+     "min": 48.32471696877362,
+     "median": 51.17193900923211,
+     "n": 76405,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "bun:ffi new CString(ptr)",
+     "min": 106.3432835833927,
+     "median": 134.02238806493324,
+     "n": 134,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "bun:ffi scratch + latin1Slice",
+     "min": 22.26964945247115,
+     "median": 22.593970712099225,
+     "n": 123464,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "bun:ffi scratch + utf8Slice",
+     "min": 70.59775818685223,
+     "median": 83.18522233368046,
+     "n": 56829,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "bun:ffi scratch + latin1Slice",
+     "min": 67.59254071095347,
+     "median": 89.47644895814521,
+     "n": 22844,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi get_value_string_utf8 (stack buffer)",
+     "min": 38.549123613662736,
+     "median": 58.79909838178822,
+     "n": 89173,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi utf8 length, malloc, copy",
+     "min": 56.92257053278723,
+     "median": 59.77021943540407,
+     "n": 3190,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi get_value_string_utf16",
+     "min": 37.90675326044693,
+     "median": 44.59934526634934,
+     "n": 18939,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi get_value_string_latin1",
+     "min": 43.06093694975317,
+     "median": 46.26030292397937,
+     "n": 2839,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi encodeInto scratch + call(len)",
+     "min": 44.003414028548406,
+     "median": 62.23517663885745,
+     "n": 74106,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi Buffer utf8Write scratch + call(len)",
+     "min": 39.129244249728565,
+     "median": 42.126451259608466,
+     "n": 36520,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi Buffer latin1Write scratch + call(len)",
+     "min": 40.47368243243761,
+     "median": 45.95228040538795,
+     "n": 59200,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "bun:ffi encodeInto scratch + in_ptr(u8,len)",
+     "min": 13.45252427717397,
+     "median": 14.596867341757445,
+     "n": 163631,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi get_value_string_utf8 (stack buffer)",
+     "min": 61.378919045353435,
+     "median": 63.72344408063462,
+     "n": 8548,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi utf8 length, malloc, copy",
+     "min": 88.04245803885398,
+     "median": 96.86715989396153,
+     "n": 18112,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi get_value_string_utf16",
+     "min": 45.01693967602313,
+     "median": 55.703109888773994,
+     "n": 66176,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi encodeInto scratch + call(len)",
+     "min": 61.068716093007446,
+     "median": 62.990054249325404,
+     "n": 1106,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi Buffer utf8Write scratch + call(len)",
+     "min": 56.347058449943226,
+     "median": 80.2795901517795,
+     "n": 47237,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "bun:ffi encodeInto scratch + in_ptr(u8,len)",
+     "min": 30.241916683965353,
+     "median": 58.876478947444795,
+     "n": 125258,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi get_value_string_utf8 (stack buffer)",
+     "min": 61.82459610942593,
+     "median": 64.20573689418804,
+     "n": 9099,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi utf8 length, malloc, copy",
+     "min": 110.16331589842511,
+     "median": 182.07202789585386,
+     "n": 36708,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi get_value_string_utf16",
+     "min": 61.47076205536215,
+     "median": 72.3082083473101,
+     "n": 62607,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi get_value_string_latin1",
+     "min": 52.30851347742532,
+     "median": 75.10461702699408,
+     "n": 3747,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi encodeInto scratch + call(len)",
+     "min": 65.88217410841067,
+     "median": 98.02080524494123,
+     "n": 37827,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi Buffer utf8Write scratch + call(len)",
+     "min": 64.18094820300777,
+     "median": 97.11119776435906,
+     "n": 61548,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi Buffer latin1Write scratch + call(len)",
+     "min": 52.498804927244784,
+     "median": 54.12300055147834,
+     "n": 5439,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "bun:ffi encodeInto scratch + in_ptr(u8,len)",
+     "min": 36.786574751735074,
+     "median": 38.4444455433789,
+     "n": 101108,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi utf8 in + utf8 out",
+     "min": 58.387008413154696,
+     "median": 61.574838583490674,
+     "n": 5111,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi utf16 in + utf16 out",
+     "min": 57.13497496998543,
+     "median": 73.8015220747562,
+     "n": 64123,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi latin1 in + latin1 out",
+     "min": 60.51332341400489,
+     "median": 104.28332206144287,
+     "n": 36965,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi utf8Write + call + utf8Slice",
+     "min": 76.9451457425034,
+     "median": 91.1445030984475,
+     "n": 21785,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "bun:ffi utf8Write + call + utf8Slice",
+     "min": 43.96176736477942,
+     "median": 60.08299432475535,
+     "n": 79644,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "bun:ffi latin1Write + call + latin1Slice",
+     "min": 33.17489382160776,
+     "median": 33.71830675534692,
+     "n": 49916,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "napi utf8 in + utf8 out",
+     "min": 103.97903119241442,
+     "median": 156.77633271895886,
+     "n": 28757,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "napi utf16 in + utf16 out",
+     "min": 64.052928734742,
+     "median": 83.63468426978463,
+     "n": 58626,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "napi utf8Write + call + utf8Slice",
+     "min": 131.2066004914991,
+     "median": 167.16006511116717,
+     "n": 31331,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "bun:ffi utf8Write + call + utf8Slice",
+     "min": 97.17165149549405,
+     "median": 101.6036410930991,
+     "n": 3845,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi utf8 in + utf8 out",
+     "min": 133.36776463083103,
+     "median": 181.31084106164687,
+     "n": 3127,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi utf16 in + utf16 out",
+     "min": 158.1357281898091,
+     "median": 206.71863387007824,
+     "n": 5651,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi latin1 in + latin1 out",
+     "min": 109.06730081531991,
+     "median": 117.67955228148493,
+     "n": 27964,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi utf8Write + call + utf8Slice",
+     "min": 149.89919354775338,
+     "median": 164.81854838510176,
+     "n": 1240,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "bun:ffi utf8Write + call + utf8Slice",
+     "min": 108.42386117180276,
+     "median": 122.39696312431344,
+     "n": 2305,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "bun:ffi latin1Write + call + latin1Slice",
+     "min": 86.3134961136674,
+     "median": 135.6432048363574,
+     "n": 25474,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun native bytes",
+   "seconds": 4.844,
+   "loadBefore": "47.83 27.59 24.72",
+   "loadAfter": "47.84 27.93 24.86",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "bytes",
+   "exp": false,
+   "blackhole": 1364101824,
+   "results": [
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi create_buffer_copy",
+     "min": 85.34065643197312,
+     "median": 169.34674430915825,
+     "n": 3778,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi create_arraybuffer + memcpy + typedarray",
+     "min": 175.62135922330117,
+     "median": 325.1078748651575,
+     "n": 8343,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi external arraybuffer + typedarray (0 copy)",
+     "min": 129.7238815067646,
+     "median": 258.238815067659,
+     "n": 8203,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi external buffer (0 copy)",
+     "min": 140.7955614223268,
+     "median": 320.62123587162455,
+     "n": 12121,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi memcpy to scratch, JS reads in place",
+     "min": 39.6845519460909,
+     "median": 46.729910489790385,
+     "n": 39772,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi memcpy to scratch + JS slice (owned)",
+     "min": 145.51354279523488,
+     "median": 242.73203322498884,
+     "n": 11076,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "bun:ffi toArrayBuffer(ptr) (0 copy)",
+     "min": 105.34226729445867,
+     "median": 139.6957624049247,
+     "n": 13805,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi get_typedarray_info (borrow)",
+     "min": 39.87162336465525,
+     "median": 45.88708310300265,
+     "n": 54270,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi get_typedarray_info + memcpy",
+     "min": 52.205094770177375,
+     "median": 74.45202502367077,
+     "n": 64419,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi get_buffer_info (borrow)",
+     "min": 38.81767931754993,
+     "median": 41.563326949857114,
+     "n": 22976,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi JS set() into scratch + call(len)",
+     "min": 53.57142857144666,
+     "median": 55.04068716084658,
+     "n": 1106,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "bun:ffi ptr argument (borrow)",
+     "min": 2.221539975219937,
+     "median": 2.231980176372026,
+     "n": 219536,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi create_buffer_copy",
+     "min": 4541.499999959342,
+     "median": 4896.000000030654,
+     "n": 2,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi create_arraybuffer + memcpy + typedarray",
+     "min": 2478.135989010977,
+     "median": 4125.572802197664,
+     "n": 728,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi external arraybuffer + typedarray (0 copy)",
+     "min": 328.44827586155463,
+     "median": 562.068965517279,
+     "n": 145,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi external buffer (0 copy)",
+     "min": 852.8398268397027,
+     "median": 2311.636672851089,
+     "n": 3234,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi memcpy to scratch, JS reads in place",
+     "min": 1226.4030612243846,
+     "median": 1389.5408163265604,
+     "n": 2940,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi memcpy to scratch + JS slice (owned)",
+     "min": 4997.905027933279,
+     "median": 8085.195530726345,
+     "n": 537,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "bun:ffi toArrayBuffer(ptr) (0 copy)",
+     "min": 258.8832487306136,
+     "median": 1174.9187817240177,
+     "n": 197,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi get_typedarray_info (borrow)",
+     "min": 39.854892541878264,
+     "median": 47.55684831092718,
+     "n": 32059,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi get_typedarray_info + memcpy",
+     "min": 1204.822215129243,
+     "median": 1322.4146185764616,
+     "n": 3133,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi get_buffer_info (borrow)",
+     "min": 37.788384295695494,
+     "median": 40.79649880429803,
+     "n": 86142,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi JS set() into scratch + call(len)",
+     "min": 1241.164184397129,
+     "median": 1312.056737588588,
+     "n": 2820,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "bun:ffi ptr argument (borrow)",
+     "min": 2.861832601838625,
+     "median": 2.871479228587461,
+     "n": 505358,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun native records",
+   "seconds": 8.873,
+   "loadBefore": "47.84 27.93 24.86",
+   "loadAfter": "45.82 28.15 24.97",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "records",
+   "exp": false,
+   "blackhole": 2013805400,
+   "results": [
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi set_named_property x4",
+     "min": 281.92228905869,
+     "median": 297.6988294586254,
+     "n": 12302,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi cached keys + set_property x4",
+     "min": 241.87859941538937,
+     "median": 445.78070775546126,
+     "n": 16079,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi define_properties (utf8name)",
+     "min": 336.42198177677415,
+     "median": 416.36209187548695,
+     "n": 10536,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi define_properties (cached keys)",
+     "min": 268.55442474893306,
+     "median": 441.15218709982804,
+     "n": 14837,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi create_object_with_properties",
+     "min": 232.2848226424481,
+     "median": 297.04301075268603,
+     "n": 16182,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi call cached JS factory(4 args)",
+     "min": 186.68281443184827,
+     "median": 274.3433741710814,
+     "n": 17794,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi array of values, JS builds",
+     "min": 190.4225979119238,
+     "median": 291.556256293382,
+     "n": 18869,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi encode to scratch, JS decodes",
+     "min": 84.40026954179059,
+     "median": 98.84865728261241,
+     "n": 20034,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi set_named_property x10",
+     "min": 275.1387940841083,
+     "median": 283.3553280243564,
+     "n": 2637,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi cached keys + set_property x10",
+     "min": 312.00750678805554,
+     "median": 484.314326784838,
+     "n": 12522,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi define_properties (utf8name)",
+     "min": 551.9877675840826,
+     "median": 1053.7878440366105,
+     "n": 2616,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi define_properties (cached keys)",
+     "min": 402.96865139948903,
+     "median": 777.4131297710089,
+     "n": 9825,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi create_object_with_properties",
+     "min": 281.62446862167786,
+     "median": 298.1212623387412,
+     "n": 13879,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi call cached JS factory(10 args)",
+     "min": 297.6990692864379,
+     "median": 307.479834540264,
+     "n": 967,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi array of values, JS builds",
+     "min": 168.4237373736856,
+     "median": 179.10883838376688,
+     "n": 7920,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi f64 scratch, JS builds object",
+     "min": 21.048350541447913,
+     "median": 22.506925207760812,
+     "n": 7942,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi f64 scratch, JS reads 2 fields (no object)",
+     "min": 21.235651319127633,
+     "median": 41.847674086753194,
+     "n": 126144,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "bun:ffi f64 scratch, JS builds object",
+     "min": 2.178997384091694,
+     "median": 2.192852814680991,
+     "n": 135326,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "plain JS literal (reference)",
+     "min": 0.37960329052579633,
+     "median": 0.38602291077090645,
+     "n": 26014,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "napi call cached JS factory(8 args)",
+     "min": 226.73725622052396,
+     "median": 428.8920645595212,
+     "n": 14870,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "napi create_object_with_properties",
+     "min": 350.0210725551455,
+     "median": 471.9820820189548,
+     "n": 7925,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "napi encode to scratch, JS decodes (utf8Slice)",
+     "min": 223.25134633238062,
+     "median": 400.91309192195854,
+     "n": 10770,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "bun:ffi encode to scratch, JS decodes (utf8Slice)",
+     "min": 200.7035672327428,
+     "median": 324.35741749437733,
+     "n": 18726,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi get_named_property x4",
+     "min": 219.35072849149267,
+     "median": 412.54406958063095,
+     "n": 18051,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi cached keys + get_property x4",
+     "min": 181.25452488695942,
+     "median": 183.21040723997805,
+     "n": 1768,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi JS spreads fields as arguments",
+     "min": 110.51822333153899,
+     "median": 134.37283376351039,
+     "n": 35257,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi get_named_property x10",
+     "min": 185.8318096970254,
+     "median": 219.6409323697064,
+     "n": 20893,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi cached keys + get_property x10",
+     "min": 225.3241472960912,
+     "median": 242.13195942167906,
+     "n": 12519,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi JS spreads fields as arguments",
+     "min": 64.31190267895623,
+     "median": 130.4353861644387,
+     "n": 60583,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi JS writes f64 scratch + call()",
+     "min": 27.149602521983763,
+     "median": 39.32229989027491,
+     "n": 14592,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "bun:ffi fields as 10 arguments",
+     "min": 2.0687017034194923,
+     "median": 2.0779892484270124,
+     "n": 780723,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "bun:ffi JS writes f64 scratch + call()",
+     "min": 3.623759159653262,
+     "median": 12.39888580057045,
+     "n": 83109,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun native closures",
+   "seconds": 2.292,
+   "loadBefore": "45.82 28.15 24.97",
+   "loadAfter": "45.82 28.15 24.97",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "closures",
+   "exp": false,
+   "blackhole": 1886928408,
+   "results": [
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "napi call_function (handle scope each)",
+     "min": 49.96920954807969,
+     "median": 93.24611320225378,
+     "n": 42773,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "napi held napi_ref + call_function",
+     "min": 56.01092896175291,
+     "median": 58.54037644201879,
+     "n": 1647,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "bun:ffi JSCallback",
+     "min": 36.350723131239434,
+     "median": 49.65814799548361,
+     "n": 55799,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "napi create_function with data",
+     "min": 29.921945073249457,
+     "median": 51.31851962584953,
+     "n": 46826,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "napi JS arrow over add",
+     "min": 33.5390983908623,
+     "median": 49.556762068541516,
+     "n": 40705,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "napi create_function + add_finalizer",
+     "min": 189.39220511646656,
+     "median": 508.53219252561075,
+     "n": 17473,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "napi create_function, static data",
+     "min": 116.35948193391305,
+     "median": 178.07292663182912,
+     "n": 13589,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "napi JS arrow capturing a number",
+     "min": 36.37184413185139,
+     "median": 80.42138157352342,
+     "n": 60641,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun native objects",
+   "seconds": 2.953,
+   "loadBefore": "45.82 28.15 24.97",
+   "loadAfter": "44.39 28.14 24.99",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "objects",
+   "exp": false,
+   "blackhole": 262128,
+   "results": [
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi napi_wrap + finalizer",
+     "min": 304.6770500000008,
+     "median": 511.8791499999986,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi napi_wrap, no finalizer",
+     "min": 205.9520999999961,
+     "median": 354.2332999999985,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi create_external + finalizer",
+     "min": 148.6874999999941,
+     "median": 370.9271000000058,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi number handle, explicit free",
+     "min": 89.66039999999111,
+     "median": 155.60830000000578,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi number handle + FinalizationRegistry",
+     "min": 89.84164999999393,
+     "median": 173.4958499999948,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi napi_unwrap(this)",
+     "min": 33.32441467152846,
+     "median": 50.390994133501415,
+     "n": 75684,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi get_value_external(arg)",
+     "min": 36.411259695107624,
+     "median": 89.04118748327828,
+     "n": 37390,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi number handle (int32 arg)",
+     "min": 29.21981582887406,
+     "median": 54.839875715251864,
+     "n": 97518,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun async",
+   "seconds": 9.981,
+   "loadBefore": "44.39 28.14 24.99",
+   "loadAfter": "41.72 28.11 25.01",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "async",
+   "blackhole": 0,
+   "results": [
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_create_promise + TSFN call per completion",
+     "min": 8056.895499999996,
+     "median": 27050.60400000002,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_create_promise + TSFN call per completion",
+     "min": 1009.6104500000024,
+     "median": 1518.531250000001,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_create_promise + one TSFN draining a queue",
+     "min": 23726.08349999996,
+     "median": 42471.583500000175,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_create_promise + one TSFN draining a queue",
+     "min": 568.772899999999,
+     "median": 1325.5854499999941,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_create_promise + raw uv_async + callback scope",
+     "min": 4991.312499999822,
+     "median": 21625.666499999625,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_create_promise + raw uv_async + callback scope",
+     "min": 226.18955000002646,
+     "median": 777.0979500000067,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_async_work (libuv pool)",
+     "min": 14200.895500000115,
+     "median": 21688.374999999724,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_async_work (libuv pool)",
+     "min": 826.2291500000174,
+     "median": 1612.4124999999822,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "bun:ffi JSCallback threadsafe + JS promise",
+     "min": 9049.270499999693,
+     "median": 24934.396000000103,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "bun:ffi JSCallback threadsafe + JS promise",
+     "min": 1690.3999999999542,
+     "median": 2530.5749999999534,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "napi_create_promise + resolve at once",
+     "min": 76.88545000000886,
+     "median": 118.13124999998763,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "await native sync result (no promise)",
+     "min": 57.25830000001225,
+     "median": 139.23329999997804,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "Promise.resolve(native sync result)",
+     "min": 65.625,
+     "median": 182.17290000002322,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "async function wrapping native sync call",
+     "min": 63.58749999999418,
+     "median": 174.71040000000357,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "bun events",
+   "seconds": 1.52,
+   "loadBefore": "41.72 28.11 25.01",
+   "loadAfter": "41.72 28.11 25.01",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "events",
+   "blackhole": 0,
+   "results": [
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Tick {index,label} records: one TSFN signal per batch, 16 B slots, JS builds each",
+     "min": 3.2777910000000006,
+     "median": 6.6553340000000105,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "TSFN call per event",
+     "min": 12.818999999999988,
+     "median": 18.27362499999998,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "one TSFN signal per batch, call_function per event",
+     "min": 6.143708000000061,
+     "median": 10.54429099999993,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "one TSFN signal per batch, payloads in shared Int32Array, 1 JS call per batch",
+     "min": 1.227125000000001,
+     "median": 1.5537080000000287,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "raw uv_async per batch, shared Int32Array",
+     "min": 1.304124999999999,
+     "median": 1.9037499999999454,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "bun:ffi JSCallback threadsafe per event",
+     "min": 39.80779099999995,
+     "median": 48.29016700000011,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    }
+   ]
+  },
+  {
+   "id": "bun wasm",
+   "seconds": 17.063,
+   "loadBefore": "41.72 28.11 25.01",
+   "loadAfter": "41.46 28.91 25.37",
+   "host": "bun",
+   "version": "1.4.5",
+   "group": "wasm",
+   "firstInstantiateMs": 4.3557500000000005,
+   "builtins": "native",
+   "blackhole": 360556392,
+   "results": [
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "wasm export",
+     "min": 1.7364082115270507,
+     "median": 1.7388206965341224,
+     "n": 881249,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "wasm export",
+     "min": 1.9920093939741201,
+     "median": 1.9928790135285706,
+     "n": 384076,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "wasm export",
+     "min": 2.067584761619673,
+     "median": 2.0800838260613084,
+     "n": 13361,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "wasm calls JS import",
+     "mechanism": "import (i32)->i32, 1000 per export call",
+     "min": 3.0774285714280887,
+     "median": 3.098214285714107,
+     "n": 14000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "wasm calls JS import",
+     "mechanism": "import (i32)->void, 1000 per export call",
+     "min": 2.6529553571428504,
+     "median": 2.659386479591834,
+     "n": 784000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "plain JS (reference)",
+     "min": 0.9193759780940868,
+     "median": 0.9204666496900719,
+     "n": 2941307,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 18.64035087716772,
+     "median": 20.437134502933013,
+     "n": 1368,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm charCodeAt loop into memory + call(len)",
+     "min": 40.11194029904366,
+     "median": 40.42537313492162,
+     "n": 134,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm Buffer utf8Write memory + call(len)",
+     "min": 14.251336292806593,
+     "median": 14.330417648124737,
+     "n": 220760,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm Buffer latin1Write memory + call(len)",
+     "min": 13.488245721441931,
+     "median": 13.52275828401537,
+     "n": 249909,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 30.166342084080366,
+     "median": 31.856698951814096,
+     "n": 115533,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "wasm Buffer utf8Write memory + call(len)",
+     "min": 28.243686357550175,
+     "median": 28.60050446859565,
+     "n": 128452,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 37.05993230734493,
+     "median": 37.86791517848989,
+     "n": 106954,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm charCodeAt loop into memory + call(len)",
+     "min": 641.8859470465638,
+     "median": 642.142566191908,
+     "n": 491,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm Buffer utf8Write memory + call(len)",
+     "min": 37.075102561455324,
+     "median": 37.09664908470488,
+     "n": 58014,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm Buffer latin1Write memory + call(len)",
+     "min": 27.04439746298175,
+     "median": 27.219873149882662,
+     "n": 473,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 49.933422103942256,
+     "median": 53.16999556165824,
+     "n": 2253,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + fromCharCode.apply",
+     "min": 89.00767691922829,
+     "median": 91.40722680669721,
+     "n": 39990,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + Buffer utf8Slice",
+     "min": 33.06723779855376,
+     "median": 33.95422291453414,
+     "n": 11556,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + Buffer latin1Slice",
+     "min": 23.512833127266834,
+     "median": 24.138578354895746,
+     "n": 154483,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 79.36190475967513,
+     "median": 83.73333333847334,
+     "n": 105,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "wasm writes memory + Buffer utf8Slice",
+     "min": 72.64890580403193,
+     "median": 74.86917221682894,
+     "n": 4204,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 175.68945868929652,
+     "median": 201.2108262103598,
+     "n": 702,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + fromCharCode.apply",
+     "min": 1521.782178218081,
+     "median": 1537.3762376244972,
+     "n": 505,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + Buffer utf8Slice",
+     "min": 105.99375079712117,
+     "median": 138.3858351400825,
+     "n": 23523,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + Buffer latin1Slice",
+     "min": 100.18382352892358,
+     "median": 237.89797794105493,
+     "n": 1088,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 62.81910031269703,
+     "median": 63.647662577164475,
+     "n": 12471,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm utf8Write + call + utf8Slice",
+     "min": 45.134789097478944,
+     "median": 45.63773466342156,
+     "n": 38193,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm latin1Write + call + latin1Slice",
+     "min": 36.569148935672615,
+     "median": 38.18389057768452,
+     "n": 1316,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 115.851353413294,
+     "median": 215.37251670785065,
+     "n": 32769,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "wasm utf8Write + call + utf8Slice",
+     "min": 97.71010746148936,
+     "median": 99.16532339820562,
+     "n": 39456,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 222.4516128990217,
+     "median": 509.40322580572683,
+     "n": 62,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm utf8Write + call + utf8Slice",
+     "min": 126.0763976130244,
+     "median": 156.11911118092328,
+     "n": 12736,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm latin1Write + call + latin1Slice",
+     "min": 99.5729513658936,
+     "median": 104.95802798189922,
+     "n": 1501,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm js-string builtins charCodeAt loop [native]",
+     "min": 59.11593304390306,
+     "median": 59.464662120229534,
+     "n": 6452,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm js-string builtins charCodeAt loop [native]",
+     "min": 3150.2384737684006,
+     "median": 3190.6796502389134,
+     "n": 1258,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory, JS reads in place",
+     "min": 15.706566772046477,
+     "median": 18.05056804238589,
+     "n": 69273,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory + new Uint8Array view",
+     "min": 42.24187306502707,
+     "median": 43.12319401446351,
+     "n": 7752,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory + slice (owned copy)",
+     "min": 103.11856001817254,
+     "median": 195.98334405872723,
+     "n": 26417,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "JS set() into memory + call(len)",
+     "min": 23.969876227770456,
+     "median": 24.198609529627678,
+     "n": 108021,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory, JS reads in place",
+     "min": 1066.7492917836719,
+     "median": 1200.2478753532214,
+     "n": 706,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory + new Uint8Array view",
+     "min": 1027.3330367734545,
+     "median": 1077.5133451961008,
+     "n": 3372,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory + slice (owned copy)",
+     "min": 4537.747311832224,
+     "median": 5625.559139785295,
+     "n": 372,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "JS set() into memory + call(len)",
+     "min": 1051.3532619670912,
+     "median": 1177.7083417492067,
+     "n": 4951,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm f64 memory, JS builds object",
+     "min": 4.390670297843153,
+     "median": 4.394360010543371,
+     "n": 22766,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm f64 memory, JS reads 2 fields (no object)",
+     "min": 4.098180166634769,
+     "median": 4.107314571196735,
+     "n": 255408,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm calls JS import make10(10 scalars) -> externref",
+     "min": 16.44811214093595,
+     "median": 20.291657246439993,
+     "n": 4423,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "wasm encodes memory, JS decodes (TextDecoder)",
+     "min": 151.83734769063472,
+     "median": 167.02068574687178,
+     "n": 3529,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "wasm encodes memory, JS decodes (fromCharCode)",
+     "min": 213.97768839636794,
+     "median": 225.94293086437827,
+     "n": 13177,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "wasm export with 10 scalar params",
+     "min": 13.500000000931323,
+     "median": 13.750000001891749,
+     "n": 500,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "JS writes f64 memory + call()",
+     "min": 40.717158177314325,
+     "median": 42.56032171595424,
+     "n": 746,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "wasm calls static JS import",
+     "min": 3.073776758408807,
+     "median": 3.0844159021396025,
+     "n": 654000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "wasm externref fn + invoke(f, x) trampoline",
+     "min": 3.3815063145813276,
+     "median": 4.170445464982827,
+     "n": 871000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "JS arrow over wasm export",
+     "min": 2.451206963698606,
+     "median": 2.4549955370617953,
+     "n": 659879,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle, explicit free",
+     "min": 12.80403022598786,
+     "median": 41.37279597018383,
+     "n": 1985,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle + FinalizationRegistry",
+     "min": 15.02892057010795,
+     "median": 44.64521384900535,
+     "n": 4910,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "number handle (i32 arg)",
+     "min": 2.2471326735431174,
+     "median": 2.2519344682826983,
+     "n": 876339,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "load",
+     "name": "instantiate floor.wasm (repeat)",
+     "mechanism": "WebAssembly.Module + Instance (sync)",
+     "min": 145540.99999986647,
+     "median": 1920291.0000003614,
+     "n": 1,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "load",
+     "name": "instantiate tiny.wasm (repeat)",
+     "mechanism": "WebAssembly.Module + Instance (sync)",
+     "min": 43988.97058822245,
+     "median": 133410.5294117227,
+     "n": 34,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "await wasm sync result (no promise)",
+     "min": 35.045850000005885,
+     "median": 52.49375000003056,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "Promise.resolve(wasm sync result)",
+     "min": 37.40625000000364,
+     "median": 44.21460000003208,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "Worker postMessage round trip",
+     "min": 19765.771000000314,
+     "median": 29635.707999999795,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "Worker postMessage round trip",
+     "min": 1685.1812500000053,
+     "median": 3132.9687499999636,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "SharedArrayBuffer + Atomics.notify / waitAsync",
+     "min": 16352.4795000003,
+     "median": 30421.791499999927,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Worker postMessage per event",
+     "min": 46.482499999998254,
+     "median": 63.80591600000116,
+     "n": 1,
+     "rounds": 7,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Worker postMessage per 1024 events (transferred Int32Array)",
+     "min": 0.6963749999995343,
+     "median": 1.5427920000001905,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    }
+   ]
+  },
+  {
+   "id": "node native sync",
+   "seconds": 1.363,
+   "loadBefore": "41.46 28.91 25.37",
+   "loadAfter": "41.46 28.91 25.37",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "sync",
+   "exp": false,
+   "blackhole": 135531176,
+   "results": [
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "napi",
+     "min": 9.523284993345145,
+     "median": 9.543797138420594,
+     "n": 144256,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "napi",
+     "min": 22.325919594333165,
+     "median": 22.405331885623152,
+     "n": 173147,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "napi",
+     "min": 31.749892887742355,
+     "median": 49.65541988003731,
+     "n": 9336,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "node:ffi",
+     "min": 6.746408242668694,
+     "median": 6.760818502774367,
+     "n": 69395,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "node:ffi",
+     "min": 128.4374079528321,
+     "median": 145.18851251843768,
+     "n": 679,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "v8 FunctionCallback",
+     "min": 3.5415379178483026,
+     "median": 3.5698505758588457,
+     "n": 220714,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "v8 Fast API",
+     "min": 2.0454668952273427,
+     "median": 2.0874631059326836,
+     "n": 1939675,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "v8 FunctionCallback",
+     "min": 8.894290724859275,
+     "median": 8.999902572091509,
+     "n": 10264,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "v8 Fast API",
+     "min": 2.9119988316701897,
+     "median": 2.920567956492145,
+     "n": 486164,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "plain JS (reference)",
+     "min": 2.2539741621310507,
+     "median": 2.850416414647241,
+     "n": 64479,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node native strings",
+   "seconds": 23.434,
+   "loadBefore": "41.46 28.91 25.37",
+   "loadAfter": "42.19 30.00 25.86",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "strings",
+   "exp": false,
+   "blackhole": 93279904,
+   "results": [
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi utf8",
+     "min": 20.5907155478912,
+     "median": 20.94289029401117,
+     "n": 93942,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi utf8",
+     "min": 81.68000000068787,
+     "median": 85.00000000026375,
+     "n": 25,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi utf8",
+     "min": 117.61566666666884,
+     "median": 121.84722222222413,
+     "n": 9000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi latin1",
+     "min": 20.147520656957205,
+     "median": 20.295310642017192,
+     "n": 196786,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi latin1",
+     "min": 71.49323410016203,
+     "median": 91.08592692826208,
+     "n": 2956,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi utf16",
+     "min": 69.54240276328595,
+     "median": 70.73799158061426,
+     "n": 55586,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi utf16",
+     "min": 21.908822792911444,
+     "median": 22.0859686708775,
+     "n": 179705,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi utf16",
+     "min": 164.92807963500508,
+     "median": 166.72198257984348,
+     "n": 24110,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi external latin1",
+     "min": 34.02754213324414,
+     "median": 46.06757154167888,
+     "n": 88410,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi external latin1",
+     "min": 33.933269552690724,
+     "median": 36.4247787610592,
+     "n": 4181,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi external utf16",
+     "min": 34.03033162715807,
+     "median": 36.840484567490876,
+     "n": 97489,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi external utf16",
+     "min": 33.62072464017356,
+     "median": 63.51706704727211,
+     "n": 116306,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi property key utf8 (internalized)",
+     "min": 27.20279886631661,
+     "median": 37.394960953166134,
+     "n": 147131,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi property key latin1",
+     "min": 23.883062296049182,
+     "median": 23.94629836034371,
+     "n": 74467,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi property key utf16",
+     "min": 26.34925773481861,
+     "median": 28.111329867005843,
+     "n": 151361,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi cached napi_ref (constant)",
+     "min": 12.39455735596575,
+     "median": 26.609728460883733,
+     "n": 320359,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi cached napi_ref (constant)",
+     "min": 12.416585399182837,
+     "median": 12.559320086214102,
+     "n": 321982,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi cached napi_ref (constant)",
+     "min": 12.326324042833527,
+     "median": 16.141586227544487,
+     "n": 323951,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + TextDecoder",
+     "min": 120.26647966365944,
+     "median": 309.900420757673,
+     "n": 713,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + Buffer utf8Slice",
+     "min": 63.267624020864695,
+     "median": 63.60908035973847,
+     "n": 13788,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + Buffer latin1Slice",
+     "min": 57.15130215082275,
+     "median": 58.24925498834262,
+     "n": 61744,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "napi scratch + fromCharCode.apply",
+     "min": 96.58383748955553,
+     "median": 191.8867738920806,
+     "n": 40662,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi scratch + TextDecoder",
+     "min": 186.77709611397412,
+     "median": 191.206543967176,
+     "n": 489,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "napi scratch + Buffer utf8Slice",
+     "min": 129.85037330485926,
+     "median": 133.008913606553,
+     "n": 13126,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + TextDecoder",
+     "min": 184.8799872326655,
+     "median": 321.7296520906408,
+     "n": 6266,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + Buffer utf8Slice",
+     "min": 135.86225954642492,
+     "median": 137.89893769743475,
+     "n": 13932,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + Buffer latin1Slice",
+     "min": 99.80067567527372,
+     "median": 290.6790540525951,
+     "n": 296,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "napi scratch + fromCharCode.apply",
+     "min": 2628.6583969459844,
+     "median": 2713.1049618313273,
+     "n": 524,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "node:ffi toString(ptr)",
+     "min": 28.75440033652727,
+     "median": 29.067741197479567,
+     "n": 135501,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "v8 String::NewFromOneByte",
+     "min": 12.482933459752477,
+     "median": 12.590491922284935,
+     "n": 270002,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "v8 String::NewFromOneByte",
+     "min": 36.83035714223998,
+     "median": 77.8779761904367,
+     "n": 672,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "v8 String::NewFromUtf8",
+     "min": 16.50357374545909,
+     "median": 16.971938204340795,
+     "n": 174187,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi get_value_string_utf8 (stack buffer)",
+     "min": 32.66885613323667,
+     "median": 33.34573667506485,
+     "n": 122252,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi utf8 length, malloc, copy",
+     "min": 50.330303030298545,
+     "median": 50.8566679452867,
+     "n": 78210,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi get_value_string_utf16",
+     "min": 69.01766255226191,
+     "median": 69.48534145880204,
+     "n": 58089,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi get_value_string_latin1",
+     "min": 23.184406701058283,
+     "median": 23.31144861168092,
+     "n": 172510,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi encodeInto scratch + call(len)",
+     "min": 51.75171972491154,
+     "median": 51.91169412903947,
+     "n": 6251,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi Buffer utf8Write scratch + call(len)",
+     "min": 32.0102700873551,
+     "median": 33.031964651796926,
+     "n": 50243,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "napi Buffer latin1Write scratch + call(len)",
+     "min": 35.0319446428832,
+     "median": 35.324508583218936,
+     "n": 48991,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "node:ffi 'string' argument",
+     "min": 93.31849973100366,
+     "median": 94.25993390204574,
+     "n": 13011,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "v8 String::ValueView (no copy)",
+     "min": 10.02238326807506,
+     "median": 10.14814902530562,
+     "n": 380016,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "v8 Fast API + ValueView (no copy)",
+     "min": 8.888472130394556,
+     "median": 8.928820194592925,
+     "n": 384182,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "v8 WriteUtf8V2 (copy)",
+     "min": 18.733947452667493,
+     "median": 18.794067760163077,
+     "n": 209297,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "v8 Fast API + WriteUtf8V2 (copy)",
+     "min": 16.856036810754624,
+     "median": 22.869859996555498,
+     "n": 208852,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi get_value_string_utf8 (stack buffer)",
+     "min": 48.81345680872489,
+     "median": 48.99174321135864,
+     "n": 79692,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi utf8 length, malloc, copy",
+     "min": 77.16306156389041,
+     "median": 77.50915141629281,
+     "n": 601,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi get_value_string_utf16",
+     "min": 23.913374142088905,
+     "median": 23.96735299578738,
+     "n": 10782,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi encodeInto scratch + call(len)",
+     "min": 69.5692348532924,
+     "median": 69.95807722939048,
+     "n": 48971,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "napi Buffer utf8Write scratch + call(len)",
+     "min": 98.21115279768446,
+     "median": 98.80606764014587,
+     "n": 37049,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "node:ffi 'string' argument",
+     "min": 166.01114087680335,
+     "median": 167.24782072547728,
+     "n": 23517,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "v8 String::ValueView (no copy)",
+     "min": 10.485520355398583,
+     "median": 10.514529167577015,
+     "n": 343275,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "v8 Fast API + ValueView (no copy)",
+     "min": 9.20200268964963,
+     "median": 9.22822527734686,
+     "n": 336847,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "v8 WriteUtf8V2 (copy)",
+     "min": 33.75215168745369,
+     "median": 33.952836749948794,
+     "n": 115026,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "v8 Fast API + WriteUtf8V2 (copy)",
+     "min": 32.30811113150593,
+     "median": 32.41371926971363,
+     "n": 114423,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi get_value_string_utf8 (stack buffer)",
+     "min": 42.63255813871077,
+     "median": 43.02325581848827,
+     "n": 215,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi utf8 length, malloc, copy",
+     "min": 107.15533980791167,
+     "median": 108.77346278362538,
+     "n": 927,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi get_value_string_utf16",
+     "min": 43.44326583443483,
+     "median": 43.52462648910141,
+     "n": 91162,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi get_value_string_latin1",
+     "min": 44.23008888891976,
+     "median": 44.52684444444862,
+     "n": 90000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi encodeInto scratch + call(len)",
+     "min": 77.8251440793906,
+     "median": 79.23211138178061,
+     "n": 50493,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi Buffer utf8Write scratch + call(len)",
+     "min": 64.83756552410765,
+     "median": 65.1070104675494,
+     "n": 61237,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "napi Buffer latin1Write scratch + call(len)",
+     "min": 45.48174029578658,
+     "median": 48.251304264604144,
+     "n": 83572,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "node:ffi 'string' argument",
+     "min": 172.01607176238235,
+     "median": 172.29639319734528,
+     "n": 5351,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "v8 String::ValueView (no copy)",
+     "min": 10.730064081945438,
+     "median": 10.762797832582594,
+     "n": 161668,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "v8 Fast API + ValueView (no copy)",
+     "min": 9.507305216038441,
+     "median": 9.539315928297844,
+     "n": 420453,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "v8 WriteUtf8V2 (copy)",
+     "min": 28.829265592875597,
+     "median": 28.89390669102757,
+     "n": 18069,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "v8 Fast API + WriteUtf8V2 (copy)",
+     "min": 27.280663833541553,
+     "median": 27.397176631502717,
+     "n": 81888,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi utf8 in + utf8 out",
+     "min": 47.79883536303469,
+     "median": 49.5741132870216,
+     "n": 3778,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi utf16 in + utf16 out",
+     "min": 134.0742145738542,
+     "median": 201.51653619341235,
+     "n": 28997,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi latin1 in + latin1 out",
+     "min": 35.83165874063129,
+     "median": 37.2745914828214,
+     "n": 55934,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "napi utf8Write + call + utf8Slice",
+     "min": 89.68981777682649,
+     "median": 91.91921992369397,
+     "n": 42201,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "v8 ValueView in + NewFrom*Byte out",
+     "min": 19.034523315353287,
+     "median": 21.26290300269767,
+     "n": 14454,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "napi utf8 in + utf8 out",
+     "min": 122.88584475053374,
+     "median": 124.40791476421877,
+     "n": 1971,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "napi utf16 in + utf16 out",
+     "min": 38.63263071401119,
+     "median": 38.92937311738839,
+     "n": 3653,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "napi utf8Write + call + utf8Slice",
+     "min": 224.42365674501826,
+     "median": 227.99884035492065,
+     "n": 2587,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "v8 ValueView in + NewFrom*Byte out",
+     "min": 24.055921165968407,
+     "median": 59.69977603969556,
+     "n": 145115,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi utf8 in + utf8 out",
+     "min": 128.05882352040499,
+     "median": 272.0588235045879,
+     "n": 136,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi utf16 in + utf16 out",
+     "min": 203.12613134457408,
+     "median": 205.9288248497542,
+     "n": 13811,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi latin1 in + latin1 out",
+     "min": 80.81318682653236,
+     "median": 92.95054945511396,
+     "n": 182,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "napi utf8Write + call + utf8Slice",
+     "min": 179.19608416107178,
+     "median": 179.92665108168205,
+     "n": 3422,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "v8 ValueView in + NewFrom*Byte out",
+     "min": 90.4905944826497,
+     "median": 91.62503937716836,
+     "n": 44442,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node native bytes",
+   "seconds": 5.751,
+   "loadBefore": "42.19 30.00 25.86",
+   "loadAfter": "41.62 30.08 25.92",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "bytes",
+   "exp": false,
+   "blackhole": 273764352,
+   "results": [
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi create_buffer_copy",
+     "min": 342.5549364194948,
+     "median": 873.3747678239838,
+     "n": 6999,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi create_arraybuffer + memcpy + typedarray",
+     "min": 196.6929911155048,
+     "median": 437.2739387956315,
+     "n": 2026,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi external arraybuffer + typedarray (0 copy)",
+     "min": 417.7913340934905,
+     "median": 1107.1835803876893,
+     "n": 2631,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi external buffer (0 copy)",
+     "min": 332.9108952703039,
+     "median": 433.13640202702646,
+     "n": 2368,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi memcpy to scratch, JS reads in place",
+     "min": 30.829505135386853,
+     "median": 30.901486150016304,
+     "n": 128520,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "napi memcpy to scratch + JS slice (owned)",
+     "min": 285.8248919285303,
+     "median": 584.3226659784509,
+     "n": 15499,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi get_typedarray_info (borrow)",
+     "min": 26.66451829849106,
+     "median": 26.78688561340518,
+     "n": 89215,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi get_typedarray_info + memcpy",
+     "min": 40.72360352324652,
+     "median": 40.79751467174568,
+     "n": 98659,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi get_buffer_info (borrow)",
+     "min": 27.455063568621423,
+     "median": 27.820254274477158,
+     "n": 2281,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "napi JS set() into scratch + call(len)",
+     "min": 37.81414495626174,
+     "median": 37.89435116540592,
+     "n": 104942,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "node:ffi 'buffer' argument (borrow)",
+     "min": 90.62405845134076,
+     "median": 92.88061163001497,
+     "n": 13276,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi create_buffer_copy",
+     "min": 1660.732558139782,
+     "median": 4697.49273255806,
+     "n": 688,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi create_arraybuffer + memcpy + typedarray",
+     "min": 2497.7222222130677,
+     "median": 4208.333333331717,
+     "n": 18,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi external arraybuffer + typedarray (0 copy)",
+     "min": 397.75630252084477,
+     "median": 1115.5462184891987,
+     "n": 119,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi external buffer (0 copy)",
+     "min": 371.9280138767914,
+     "median": 3161.895923677664,
+     "n": 1153,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi memcpy to scratch, JS reads in place",
+     "min": 1084.5589847130161,
+     "median": 1348.37986732046,
+     "n": 3467,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "napi memcpy to scratch + JS slice (owned)",
+     "min": 9162.191044775518,
+     "median": 13399.501492538331,
+     "n": 335,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi get_typedarray_info (borrow)",
+     "min": 27.783067836043603,
+     "median": 27.84830857347801,
+     "n": 44696,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi get_typedarray_info + memcpy",
+     "min": 1049.3489973061457,
+     "median": 1103.66147859945,
+     "n": 3341,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi get_buffer_info (borrow)",
+     "min": 28.334567378883253,
+     "median": 28.46157470623199,
+     "n": 103994,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "napi JS set() into scratch + call(len)",
+     "min": 1043.1515837105335,
+     "median": 1122.7845022624613,
+     "n": 3536,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "node:ffi 'buffer' argument (borrow)",
+     "min": 98.79823269416856,
+     "median": 120.51988217995272,
+     "n": 679,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node native records",
+   "seconds": 6.528,
+   "loadBefore": "41.62 30.08 25.92",
+   "loadAfter": "41.33 30.21 25.99",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "records",
+   "exp": false,
+   "blackhole": 127765304,
+   "results": [
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi set_named_property x4",
+     "min": 594.7236919459154,
+     "median": 604.3136390358613,
+     "n": 3402,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi cached keys + set_property x4",
+     "min": 545.774266792807,
+     "median": 898.1788079470177,
+     "n": 5285,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi define_properties (utf8name)",
+     "min": 431.317581097316,
+     "median": 449.53944733682783,
+     "n": 2497,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi define_properties (cached keys)",
+     "min": 393.426093970563,
+     "median": 400.8872756604153,
+     "n": 9918,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi create_object_with_properties",
+     "min": 329.6635864856992,
+     "median": 334.1314852247739,
+     "n": 10389,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi call cached JS factory(4 args)",
+     "min": 253.1447147932152,
+     "median": 256.4878343052495,
+     "n": 14919,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi array of values, JS builds",
+     "min": 440.86707566469386,
+     "median": 1406.1860940695817,
+     "n": 489,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi encode to scratch, JS decodes",
+     "min": 194.91525423845968,
+     "median": 197.73728813638397,
+     "n": 118,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi set_named_property x10",
+     "min": 1134.902091807061,
+     "median": 1182.3794305636586,
+     "n": 3442,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi cached keys + set_property x10",
+     "min": 1017.857142804652,
+     "median": 1035.7142857303968,
+     "n": 7,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi define_properties (utf8name)",
+     "min": 589.9306930668089,
+     "median": 605.1980197992067,
+     "n": 101,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi define_properties (cached keys)",
+     "min": 437.60263610311296,
+     "median": 451.1461318051284,
+     "n": 8725,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi create_object_with_properties",
+     "min": 263.22501734907064,
+     "median": 268.42973629424284,
+     "n": 11528,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi call cached JS factory(10 args)",
+     "min": 96.43161634088995,
+     "median": 98.65186500838536,
+     "n": 563,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi array of values, JS builds",
+     "min": 635.9176942047465,
+     "median": 654.5675092479177,
+     "n": 3244,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi f64 scratch, JS builds object",
+     "min": 22.65861027239791,
+     "median": 24.800604229845796,
+     "n": 331,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "napi f64 scratch, JS reads 2 fields (no object)",
+     "min": 10.752025291433808,
+     "median": 10.809918988342732,
+     "n": 5061,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "v8 Object::New(proto, names, values)",
+     "min": 166.86683738793312,
+     "median": 174.97599231752528,
+     "n": 3124,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "v8 Object::New + CreateDataProperty x10",
+     "min": 368.1538850667722,
+     "median": 376.1677458519247,
+     "n": 9884,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "plain JS literal (reference)",
+     "min": 2.2820750347689085,
+     "median": 2.2869383973982025,
+     "n": 17272,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "napi call cached JS factory(8 args)",
+     "min": 158.17418617929616,
+     "median": 159.7975759883292,
+     "n": 15759,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "napi create_object_with_properties",
+     "min": 289.6825396838101,
+     "median": 298.9365079378735,
+     "n": 63,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "state-out",
+     "name": "BenchState (8 fields)",
+     "mechanism": "napi encode to scratch, JS decodes (utf8Slice)",
+     "min": 327.7714285667614,
+     "median": 330.95238095051,
+     "n": 105,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi get_named_property x4",
+     "min": 394.85714287799226,
+     "median": 404.76190475774706,
+     "n": 21,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi cached keys + get_property x4",
+     "min": 314.39885465399533,
+     "median": 322.6494595902875,
+     "n": 12398,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "napi JS spreads fields as arguments",
+     "min": 143.10620792801691,
+     "median": 149.62004487620396,
+     "n": 1337,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi get_named_property x10",
+     "min": 580.5472327521371,
+     "median": 596.9294920394007,
+     "n": 6595,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi cached keys + get_property x10",
+     "min": 446.79722891575136,
+     "median": 449.4077108433502,
+     "n": 8300,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi JS spreads fields as arguments",
+     "min": 53.10784313580513,
+     "median": 53.72058823619833,
+     "n": 204,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "napi JS writes f64 scratch + call()",
+     "min": 14.868337010779438,
+     "median": 14.88526303565795,
+     "n": 34444,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "node:ffi fields as 10 arguments",
+     "min": 221.19614147919737,
+     "median": 223.47266880902603,
+     "n": 311,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node native closures",
+   "seconds": 2.473,
+   "loadBefore": "41.33 30.21 25.99",
+   "loadAfter": "42.34 30.61 26.15",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "closures",
+   "exp": false,
+   "blackhole": 117806616,
+   "results": [
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "napi call_function (handle scope each)",
+     "min": 65.41267169284195,
+     "median": 65.69246610913123,
+     "n": 55841,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "napi held napi_ref + call_function",
+     "min": 68.61008662835545,
+     "median": 70.71218800926306,
+     "n": 58295,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "node:ffi registerCallback",
+     "min": 78.0197683622899,
+     "median": 78.15602216389503,
+     "n": 48006,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "napi create_function with data",
+     "min": 13.181179344980581,
+     "median": 13.260196622132694,
+     "n": 257855,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "napi JS arrow over add",
+     "min": 21.884983192467118,
+     "median": 22.952105618193272,
+     "n": 176409,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "napi create_function + add_finalizer",
+     "min": 443.1887620721506,
+     "median": 488.1106233537478,
+     "n": 1139,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "napi create_function, static data",
+     "min": 389.6980568008894,
+     "median": 420.46636771318583,
+     "n": 669,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "napi JS arrow capturing a number",
+     "min": 24.41548572111592,
+     "median": 25.97880272433727,
+     "n": 41845,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node native objects",
+   "seconds": 3.498,
+   "loadBefore": "42.34 30.61 26.15",
+   "loadAfter": "42.34 30.61 26.15",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "objects",
+   "exp": false,
+   "blackhole": 65520,
+   "results": [
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi napi_wrap + finalizer",
+     "min": 308.8916499999982,
+     "median": 338.86249999999905,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi napi_wrap, no finalizer",
+     "min": 240.7437499999901,
+     "median": 309.5895999999925,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi create_external + finalizer",
+     "min": 97.84375000000409,
+     "median": 328.8167000000044,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi number handle, explicit free",
+     "min": 64.63125000000218,
+     "median": 131.0021000000006,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi number handle + FinalizationRegistry",
+     "min": 49.40000000001419,
+     "median": 182.8854000000092,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi napi_unwrap(this)",
+     "min": 52.62006885264501,
+     "median": 52.724307240807235,
+     "n": 53157,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi get_value_external(arg)",
+     "min": 18.08865075499482,
+     "median": 18.145328051909644,
+     "n": 108809,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi number handle (int32 arg)",
+     "min": 18.696044436030437,
+     "median": 18.719324409803644,
+     "n": 216581,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node native objects --exp",
+   "seconds": 2.28,
+   "loadBefore": "42.34 30.61 26.15",
+   "loadAfter": "42.07 30.75 26.23",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "objects",
+   "exp": true,
+   "blackhole": 200688,
+   "results": [
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi-exp napi_wrap + finalizer",
+     "min": 286.67085000000156,
+     "median": 343.2416500000002,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi-exp napi_wrap, no finalizer",
+     "min": 251.70835000000125,
+     "median": 425.28125000000045,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi-exp create_external + finalizer",
+     "min": 175.52914999999985,
+     "median": 373.37499999999864,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi-exp number handle, explicit free",
+     "min": 59.46249999999509,
+     "median": 122.91460000000141,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "napi-exp number handle + FinalizationRegistry",
+     "min": 60.40835000000015,
+     "median": 266.437499999995,
+     "n": 20000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi-exp napi_unwrap(this)",
+     "min": 54.86384808314062,
+     "median": 55.072733787191495,
+     "n": 2791,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi-exp get_value_external(arg)",
+     "min": 18.393631672140913,
+     "median": 18.428310909999105,
+     "n": 132154,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "napi-exp number handle (int32 arg)",
+     "min": 18.346200241424373,
+     "median": 45.386007238105265,
+     "n": 829,
+     "rounds": 31,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node async",
+   "seconds": 7.208,
+   "loadBefore": "42.07 30.75 26.23",
+   "loadAfter": "40.79 30.67 26.22",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "async",
+   "blackhole": 0,
+   "results": [
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_create_promise + TSFN call per completion",
+     "min": 15899.812499999996,
+     "median": 25039.770999999975,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_create_promise + TSFN call per completion",
+     "min": 478.6937500000021,
+     "median": 933.3687499999996,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_create_promise + one TSFN draining a queue",
+     "min": 21664.375000000062,
+     "median": 29271.416499999985,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_create_promise + one TSFN draining a queue",
+     "min": 354.3374999999969,
+     "median": 468.0478999999877,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_create_promise + raw uv_async + callback scope",
+     "min": 8918.812500000058,
+     "median": 23943.458499999906,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_create_promise + raw uv_async + callback scope",
+     "min": 233.43959999997426,
+     "median": 360.50829999999223,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "napi_async_work (libuv pool)",
+     "min": 9068.87500000039,
+     "median": 19545.416999999816,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "napi_async_work (libuv pool)",
+     "min": 1064.4146000000092,
+     "median": 3244.8917000000165,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "napi_create_promise + resolve at once",
+     "min": 135.95829999999296,
+     "median": 189.9458500000037,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "await native sync result (no promise)",
+     "min": 44.352100000014616,
+     "median": 44.67085000001134,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "Promise.resolve(native sync result)",
+     "min": 51.71669999999722,
+     "median": 53.76874999997199,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "async function wrapping native sync call",
+     "min": 51.408349999974234,
+     "median": 53.8354000000254,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    }
+   ]
+  },
+  {
+   "id": "node events",
+   "seconds": 1.179,
+   "loadBefore": "40.79 30.67 26.22",
+   "loadAfter": "40.79 30.67 26.22",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "events",
+   "blackhole": 100000,
+   "results": [
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Tick {index,label} records: one TSFN signal per batch, 16 B slots, JS builds each",
+     "min": 5.944125000000007,
+     "median": 8.508750000000006,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "TSFN call per event",
+     "min": 15.274042000000009,
+     "median": 36.37462500000004,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "one TSFN signal per batch, call_function per event",
+     "min": 7.196874999999977,
+     "median": 13.456625000000031,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "one TSFN signal per batch, payloads in shared Int32Array, 1 JS call per batch",
+     "min": 1.565375000000131,
+     "median": 2.3666670000000067,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "raw uv_async per batch, shared Int32Array",
+     "min": 0.9996249999999236,
+     "median": 1.4084169999998721,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    }
+   ]
+  },
+  {
+   "id": "node wasm",
+   "seconds": 18.709,
+   "loadBefore": "40.79 30.67 26.22",
+   "loadAfter": "40.35 31.22 26.53",
+   "host": "node",
+   "version": "v26.15.1",
+   "group": "wasm",
+   "firstInstantiateMs": 0.3028340000000007,
+   "builtins": "native",
+   "blackhole": -1868441112,
+   "results": [
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "wasm export",
+     "min": 0.45467445757898023,
+     "median": 0.5670151980270005,
+     "n": 556717,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "wasm export",
+     "min": 2.948514646695325,
+     "median": 3.02018908413985,
+     "n": 580165,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "wasm export",
+     "min": 3.679609499690308,
+     "median": 3.692614428775006,
+     "n": 198617,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "wasm calls JS import",
+     "mechanism": "import (i32)->i32, 1000 per export call",
+     "min": 3.6263262599470663,
+     "median": 3.64301591511941,
+     "n": 377000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "wasm calls JS import",
+     "mechanism": "import (i32)->void, 1000 per export call",
+     "min": 3.678418803418705,
+     "median": 3.6971737891737892,
+     "n": 351000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "plain JS (reference)",
+     "min": 2.4971509971506647,
+     "median": 2.514041514039024,
+     "n": 9828,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 32.22757773367434,
+     "median": 32.381154900292806,
+     "n": 31743,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm charCodeAt loop into memory + call(len)",
+     "min": 11.954279626439533,
+     "median": 11.966083733792704,
+     "n": 176464,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm Buffer utf8Write memory + call(len)",
+     "min": 14.506961651086959,
+     "median": 14.58673555580621,
+     "n": 142064,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm Buffer latin1Write memory + call(len)",
+     "min": 14.997021558975453,
+     "median": 15.13140634886526,
+     "n": 64799,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 49.803814713921916,
+     "median": 49.99273387846049,
+     "n": 1101,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "wasm Buffer utf8Write memory + call(len)",
+     "min": 73.30722816362372,
+     "median": 73.49536015979342,
+     "n": 48062,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 56.290938864616415,
+     "median": 56.404748908338505,
+     "n": 3664,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm charCodeAt loop into memory + call(len)",
+     "min": 1263.238317757777,
+     "median": 1265.5747663553213,
+     "n": 214,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm Buffer utf8Write memory + call(len)",
+     "min": 48.446434413813286,
+     "median": 48.673129354743764,
+     "n": 82525,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm Buffer latin1Write memory + call(len)",
+     "min": 28.725359720008218,
+     "median": 29.139480620492357,
+     "n": 23143,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 110.6801552105671,
+     "median": 112.25055432365447,
+     "n": 1804,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + fromCharCode.apply",
+     "min": 81.71641791046676,
+     "median": 87.49999999983982,
+     "n": 1340,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + Buffer utf8Slice",
+     "min": 54.17805799009887,
+     "median": 55.09245851664301,
+     "n": 57734,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + Buffer latin1Slice",
+     "min": 48.542137836185745,
+     "median": 49.009588936431385,
+     "n": 78528,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 166.9228767447204,
+     "median": 176.4054885260944,
+     "n": 4227,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "wasm writes memory + Buffer utf8Slice",
+     "min": 118.30104133793674,
+     "median": 120.98650994004647,
+     "n": 12676,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 188.06306306310626,
+     "median": 190.25115359258155,
+     "n": 4551,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + fromCharCode.apply",
+     "min": 2618.87755102124,
+     "median": 2672.4489795924455,
+     "n": 245,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + Buffer utf8Slice",
+     "min": 132.28394443330868,
+     "median": 134.6061911440608,
+     "n": 29946,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + Buffer latin1Slice",
+     "min": 106.73456790193737,
+     "median": 115.22839505782883,
+     "n": 162,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 233.20000000239816,
+     "median": 241.6000001176144,
+     "n": 5,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm utf8Write + call + utf8Slice",
+     "min": 66.69461077854339,
+     "median": 159.54041916137487,
+     "n": 2672,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm latin1Write + call + latin1Slice",
+     "min": 58.66643889104107,
+     "median": 60.20192307694125,
+     "n": 20488,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 216.81271833739186,
+     "median": 219.06270353483137,
+     "n": 16889,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "wasm utf8Write + call + utf8Slice",
+     "min": 201.6015041604504,
+     "median": 203.72839769578175,
+     "n": 18748,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 219.67811514853506,
+     "median": 267.8248990652847,
+     "n": 18081,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm utf8Write + call + utf8Slice",
+     "min": 157.92246654294675,
+     "median": 160.02131775295035,
+     "n": 25331,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm latin1Write + call + latin1Slice",
+     "min": 123.12030075131896,
+     "median": 123.70770676690361,
+     "n": 1064,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm js-string builtins charCodeAt loop [native]",
+     "min": 14.898964432558387,
+     "median": 14.919416594999502,
+     "n": 254643,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm js-string builtins charCodeAt loop [native]",
+     "min": 792.9258449305132,
+     "median": 800.223658051713,
+     "n": 5030,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory, JS reads in place",
+     "min": 16.37081829708364,
+     "median": 17.06533209792253,
+     "n": 205060,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory + new Uint8Array view",
+     "min": 35.9201257861476,
+     "median": 36.95714285714405,
+     "n": 11130,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory + slice (owned copy)",
+     "min": 240.26757222939136,
+     "median": 600.498275118551,
+     "n": 13914,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "JS set() into memory + call(len)",
+     "min": 20.971132109325513,
+     "median": 21.05461395849653,
+     "n": 167210,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory, JS reads in place",
+     "min": 1068.0790649706557,
+     "median": 1425.1746304573714,
+     "n": 2909,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory + new Uint8Array view",
+     "min": 1047.7429653679178,
+     "median": 2403.093344155698,
+     "n": 3696,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory + slice (owned copy)",
+     "min": 8852.484472051136,
+     "median": 12059.006211179538,
+     "n": 322,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "JS set() into memory + call(len)",
+     "min": 1065.2847320525545,
+     "median": 1161.400404449115,
+     "n": 4945,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm f64 memory, JS builds object",
+     "min": 8.913496871685776,
+     "median": 10.05154434406405,
+     "n": 10069,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm f64 memory, JS reads 2 fields (no object)",
+     "min": 4.632604135508461,
+     "median": 4.6949355707721265,
+     "n": 3337,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm calls JS import make10(10 scalars) -> externref",
+     "min": 33.65116279070038,
+     "median": 42.891534883935044,
+     "n": 5375,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "wasm encodes memory, JS decodes (TextDecoder)",
+     "min": 336.2933333361677,
+     "median": 340.36888888901257,
+     "n": 225,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "wasm encodes memory, JS decodes (fromCharCode)",
+     "min": 176.7773485997811,
+     "median": 185.7036832665688,
+     "n": 7249,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "wasm export with 10 scalar params",
+     "min": 7.85977718064171,
+     "median": 7.971571263803249,
+     "n": 2603,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "JS writes f64 memory + call()",
+     "min": 4.409931174321344,
+     "median": 4.432915931289326,
+     "n": 536573,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "wasm calls static JS import",
+     "min": 3.6255700737603798,
+     "median": 4.536046364593956,
+     "n": 949000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "wasm externref fn + invoke(f, x) trampoline",
+     "min": 3.9260808926087996,
+     "median": 3.980591352859849,
+     "n": 717000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "JS arrow over wasm export",
+     "min": 2.9506013766279104,
+     "median": 2.966767415015583,
+     "n": 208771,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle, explicit free",
+     "min": 5.691447255703795,
+     "median": 5.721818746747336,
+     "n": 344369,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle + FinalizationRegistry",
+     "min": 13.016360963748223,
+     "median": 21.37259538569888,
+     "n": 15647,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "number handle (i32 arg)",
+     "min": 2.1127909083854046,
+     "median": 2.131127391338007,
+     "n": 965725,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "load",
+     "name": "instantiate floor.wasm (repeat)",
+     "mechanism": "WebAssembly.Module + Instance (sync)",
+     "min": 401975.2962963307,
+     "median": 1877256.1481481614,
+     "n": 27,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "load",
+     "name": "instantiate tiny.wasm (repeat)",
+     "mechanism": "WebAssembly.Module + Instance (sync)",
+     "min": 2458.3333330762493,
+     "median": 2750.0000002570837,
+     "n": 3,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "await wasm sync result (no promise)",
+     "min": 22.97085000000152,
+     "median": 26.63750000001528,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "Promise.resolve(wasm sync result)",
+     "min": 32.44795000000522,
+     "median": 41.924999999991996,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "Worker postMessage round trip",
+     "min": 12744.979000000058,
+     "median": 19888.687499999833,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "Worker postMessage round trip",
+     "min": 2496.239599999899,
+     "median": 3208.36249999993,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "SharedArrayBuffer + Atomics.notify / waitAsync",
+     "min": 10662.854000000152,
+     "median": 20898.14600000136,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Worker postMessage per event",
+     "min": 69.66604200000074,
+     "median": 81.31095900000219,
+     "n": 1,
+     "rounds": 7,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Worker postMessage per 1024 events (transferred Int32Array)",
+     "min": 0.38662500000282307,
+     "median": 4.455915999998979,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    }
+   ]
+  },
+  {
+   "id": "hermes",
+   "seconds": 18.846,
+   "loadBefore": "40.35 31.22 26.53",
+   "loadAfter": "36.67 30.97 26.54",
+   "host": "hermes",
+   "sink": 787806448,
+   "results": [
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "jsi HostFunction",
+     "min": 19.370763123959886,
+     "median": 19.405277679722737,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "jsi HostFunction (local)",
+     "min": 13.497499695497407,
+     "median": 13.582506665223093,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "jsi HostFunction",
+     "min": 30.95323920007454,
+     "median": 31.30669766429201,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "jsi HostFunction (local)",
+     "min": 24.58794421398662,
+     "median": 24.69386009182772,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "jsi HostFunction",
+     "min": 30.758283847750693,
+     "median": 31.07230943868443,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "plain JS (reference)",
+     "min": 5.327615686724086,
+     "median": 5.333446167008436,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "HostObject property get",
+     "mechanism": "jsi HostObject::get (PropNameID::compare)",
+     "min": 19.428468228165173,
+     "median": 19.599802728458663,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "jsi createFromAscii",
+     "min": 29.845265822778828,
+     "median": 30.33897046413359,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "jsi createFromAscii",
+     "min": 53.15376760184736,
+     "median": 53.6391620982475,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "jsi createFromUtf8",
+     "min": 33.57767716103197,
+     "median": 34.10739054409116,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "jsi createFromUtf8",
+     "min": 88.47949203747365,
+     "median": 93.07952276103028,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "jsi createFromUtf8",
+     "min": 98.76829902653282,
+     "median": 99.3514156201278,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "jsi createFromUtf16",
+     "min": 34.76740617327359,
+     "median": 59.32129077516549,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "jsi cached jsi::String (constant)",
+     "min": 22.976974912532636,
+     "median": 23.155781261668505,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "jsi cached jsi::String (constant)",
+     "min": 22.929375764975912,
+     "median": 22.959975520184106,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "jsi cached jsi::String (constant)",
+     "min": 22.900370184182982,
+     "median": 22.92893377815367,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "jsi scratch + fromCharCode.apply",
+     "min": 282.6876614060559,
+     "median": 316.14060258244217,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "jsi String::utf8 (std::string)",
+     "min": 38.43885097514649,
+     "median": 38.5114074412362,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "jsi String::utf16 (std::u16string)",
+     "min": 51.58783343745279,
+     "median": 62.19901912571814,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "jsi getStringData (no copy)",
+     "min": 34.68169107622892,
+     "median": 34.96969485127078,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "JS charCodeAt loop into scratch + call(len)",
+     "min": 827.6416856964976,
+     "median": 1038.9246418932962,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "jsi utf8() in + createFromUtf8 out",
+     "min": 54.46164094084598,
+     "median": 55.93743109151318,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "jsi getStringData in + createFromAscii/Utf16 out",
+     "min": 50.70507154882086,
+     "median": 52.10470591329851,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "jsi String::utf8 (std::string)",
+     "min": 130.47752808986584,
+     "median": 132.89951310861318,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "jsi String::utf16 (std::u16string)",
+     "min": 49.36130452591617,
+     "median": 50.058877739095564,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "jsi getStringData (no copy)",
+     "min": 34.50723065261754,
+     "median": 34.65523237667327,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "jsi utf8() in + createFromUtf8 out",
+     "min": 215.4249300924919,
+     "median": 217.44595611960892,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "jsi getStringData in + createFromAscii/Utf16 out",
+     "min": 59.8353487350833,
+     "median": 60.87703696733288,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "jsi String::utf8 (std::string)",
+     "min": 68.86859806974697,
+     "median": 70.357441464383,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "jsi String::utf16 (std::u16string)",
+     "min": 71.91902229684601,
+     "median": 74.69603507789897,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "jsi getStringData (no copy)",
+     "min": 34.82507281371551,
+     "median": 34.881108262193194,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "JS charCodeAt loop into scratch + call(len)",
+     "min": 48960.39506172796,
+     "median": 49048.358024692,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "jsi utf8() in + createFromUtf8 out",
+     "min": 158.88334606261427,
+     "median": 160.60851388834368,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "jsi getStringData in + createFromAscii/Utf16 out",
+     "min": 88.08865788253546,
+     "median": 90.45205146879591,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "jsi new ArrayBuffer(n) + memcpy",
+     "min": 152.64198820805052,
+     "median": 164.21001567283557,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "jsi ArrayBuffer(MutableBuffer) owned copy",
+     "min": 134.45626477545193,
+     "median": 188.92828999214655,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "jsi ArrayBuffer(MutableBuffer) external (0 copy)",
+     "min": 110.54950344033456,
+     "median": 111.74711046334271,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "jsi memcpy to scratch, JS reads in place",
+     "min": 45.14414709670863,
+     "median": 45.351807065513306,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "jsi getArrayBuffer data() (borrow)",
+     "min": 50.15957826564158,
+     "median": 50.66952242534371,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "jsi getArrayBuffer data() + memcpy",
+     "min": 64.98768894615233,
+     "median": 65.70652404324174,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "jsi new ArrayBuffer(n) + memcpy",
+     "min": 2150.534608891398,
+     "median": 2288.1491277434106,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "jsi ArrayBuffer(MutableBuffer) owned copy",
+     "min": 2198.670212765911,
+     "median": 5965.026595743226,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "jsi ArrayBuffer(MutableBuffer) external (0 copy)",
+     "min": 112.0517434063782,
+     "median": 114.34741469233693,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "jsi memcpy to scratch, JS reads in place",
+     "min": 1044.972189695576,
+     "median": 1122.4628220142556,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "jsi getArrayBuffer data() (borrow)",
+     "min": 50.210870116706246,
+     "median": 50.70078640284563,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "jsi getArrayBuffer data() + memcpy",
+     "min": 1095.9775216137032,
+     "median": 1148.1268011528466,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi setProperty(const char*) x4",
+     "min": 443.27342962717074,
+     "median": 452.6508789609275,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi cached PropNameID setProperty x4",
+     "min": 236.72391818897484,
+     "median": 243.21781877767245,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi call cached JS factory(4 args)",
+     "min": 177.75953033674426,
+     "median": 181.15615786475018,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi encode to scratch, JS decodes",
+     "min": 647.4732990505955,
+     "median": 732.0510284810271,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "jsi setProperty(const char*) x10",
+     "min": 737.5575628766613,
+     "median": 744.7013815095283,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "jsi cached PropNameID setProperty x10",
+     "min": 323.79475223985247,
+     "median": 329.61921740729605,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "jsi call cached JS factory(10 args)",
+     "min": 140.10326659656928,
+     "median": 141.59641728096543,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "jsi f64 scratch, JS builds object",
+     "min": 38.98045226922912,
+     "median": 67.00166594376864,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "plain JS literal (reference)",
+     "min": 4.336702472598044,
+     "median": 4.399162078228782,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi getProperty(const char*) x4",
+     "min": 241.64926930902928,
+     "median": 601.5135699393442,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi cached PropNameID getProperty x4",
+     "min": 132.0932506110293,
+     "median": 132.61421319788474,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-in",
+     "name": "{name,tags,active,score}",
+     "mechanism": "jsi JS spreads fields as arguments",
+     "min": 106.82687456391173,
+     "median": 107.35580484141019,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "jsi getProperty(const char*) x10",
+     "min": 343.7152899824305,
+     "median": 346.75024409279695,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "jsi cached PropNameID getProperty x10",
+     "min": 137.50419904520493,
+     "median": 138.2505139910156,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "jsi JS spreads fields as arguments",
+     "min": 116.91628425748,
+     "median": 117.31198215422678,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "jsi JS writes f64 scratch + call()",
+     "min": 162.35594657648798,
+     "median": 163.12444350236763,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "jsi Function::call",
+     "min": 21.16452900929784,
+     "median": 21.319864856278322,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "jsi HostFunction with captured state",
+     "min": 18.7206881684133,
+     "median": 18.765800598002738,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "jsi createFromHostFunction",
+     "min": 122.39774100018896,
+     "median": 151.37261415800214,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "create native closure",
+     "mechanism": "JS arrow capturing a number",
+     "min": 24.585682423644002,
+     "median": 24.954823121247635,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "jsi HostObject (make_shared) + property get",
+     "min": 106.03453517224315,
+     "median": 179.8800098352435,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "jsi NativeState on plain object + get(obj)",
+     "min": 102.52568493168127,
+     "median": 106.30684931515732,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle, explicit free",
+     "min": 78.13952036216294,
+     "median": 78.25985911372635,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle + FinalizationRegistry",
+     "min": 89.13287401573301,
+     "median": 161.6497293307481,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "jsi HostObject get('get') + call",
+     "min": 41.31738212527381,
+     "median": 41.40707662376348,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "jsi HostObject property get (value)",
+     "min": 19.24976080254182,
+     "median": 19.30532709648015,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "jsi getNativeState(arg)",
+     "min": 36.59766235904909,
+     "median": 36.766098718671714,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "number handle (number arg)",
+     "min": 25.980865436797767,
+     "median": 26.183596330035257,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "worker -> loop task per completion",
+     "min": 992.0835000002627,
+     "median": 4973.978999999417,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "worker -> loop task per completion",
+     "min": 1171.4937499999905,
+     "median": 1934.3812500000238,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "worker -> one loop task draining a queue",
+     "min": 1306.9374999995487,
+     "median": 3880.667000000358,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "worker -> one loop task draining a queue",
+     "min": 1011.3249999998516,
+     "median": 1970.9229000000053,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "native calls cached Promise.resolve",
+     "min": 672.5145500000508,
+     "median": 700.6916500000443,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "await native sync result (no promise)",
+     "min": 634.0729499999725,
+     "median": 653.735450000022,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": ".then chain on cached Promise.resolve (no async fn)",
+     "min": 431.30000000001013,
+     "median": 450.99169999994047,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "Promise.resolve(native sync result)",
+     "min": 690.9187499999462,
+     "median": 778.5395999999309,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "jsi loop task per event",
+     "min": 10.554666999996698,
+     "median": 13.266750000002503,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "jsi one loop task per batch, Function::call per event",
+     "min": 3.977082999997947,
+     "median": 8.718916999998328,
+     "rounds": 11,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "jsi one loop task per batch, shared Int32Array, 1 JS call per batch",
+     "min": 2.0665419999968435,
+     "median": 3.423624999999447,
+     "rounds": 11,
+     "unit": "ms/100k"
+    }
+   ]
+  },
+  {
+   "id": "load",
+   "seconds": 16.728,
+   "loadBefore": "36.67 30.97 26.54",
+   "loadAfter": "36.78 31.21 26.70",
+   "host": "both",
+   "group": "load",
+   "results": [
+    {
+     "group": "load",
+     "host": "bun",
+     "name": "load + first call",
+     "mechanism": "napi tiny.node (1 function), process.dlopen",
+     "min": 0.31141700000000005,
+     "median": 0.3809999999999998,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "bun",
+     "name": "load + first call",
+     "mechanism": "napi floor.node (90 functions, refs), process.dlopen",
+     "min": 0.5685410000000002,
+     "median": 0.6946669999999999,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "bun",
+     "name": "load + first call",
+     "mechanism": "napi tiny.node, require()",
+     "min": 1.3196660000000002,
+     "median": 2.0319580000000004,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "bun",
+     "name": "load + first call",
+     "mechanism": "wasm tiny.wasm, readFileSync + Module + Instance",
+     "min": 1.624666,
+     "median": 2.009209,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "bun",
+     "name": "load + first call",
+     "mechanism": "wasm floor.wasm (16 MiB memory), readFileSync + Module + Instance",
+     "min": 1.8818330000000003,
+     "median": 2.3904579999999997,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "bun",
+     "name": "load + first call",
+     "mechanism": "bun:ffi dlopen, 1 symbol",
+     "min": 0.8257079999999997,
+     "median": 0.9674580000000002,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "node",
+     "name": "load + first call",
+     "mechanism": "napi tiny.node (1 function), process.dlopen",
+     "min": 0.31495800000000074,
+     "median": 0.4133330000000015,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "node",
+     "name": "load + first call",
+     "mechanism": "napi floor.node (90 functions, refs), process.dlopen",
+     "min": 0.6307919999999996,
+     "median": 0.6828749999999992,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "node",
+     "name": "load + first call",
+     "mechanism": "napi tiny.node, require()",
+     "min": 0.6869579999999971,
+     "median": 0.7689580000000014,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "node",
+     "name": "load + first call",
+     "mechanism": "wasm tiny.wasm, readFileSync + Module + Instance",
+     "min": 0.24995799999999946,
+     "median": 0.28983300000000156,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "node",
+     "name": "load + first call",
+     "mechanism": "wasm floor.wasm (16 MiB memory), readFileSync + Module + Instance",
+     "min": 0.3127500000000012,
+     "median": 0.3987080000000027,
+     "rounds": 25,
+     "unit": "ms"
+    },
+    {
+     "group": "load",
+     "host": "node",
+     "name": "load + first call",
+     "mechanism": "node:ffi dlopen, 1 symbol",
+     "min": 1.083291000000001,
+     "median": 1.183833,
+     "rounds": 25,
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "id": "browser wasm (camoufox)",
+   "loadBefore": "36.78 31.21 26.70",
+   "loadAfter": "24.66 29.19 26.52",
+   "host": "browser",
+   "version": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:158.0) Gecko/20100101 Firefox/158.0",
+   "group": "wasm",
+   "crossOriginIsolated": true,
+   "timerStepMs": 0.020000000000038654,
+   "tinyStreamingMs": 18.399999999999977,
+   "firstInstantiateMs": 0.4800000000000182,
+   "builtins": "native",
+   "blackhole": 1726538136,
+   "results": [
+    {
+     "group": "sync",
+     "name": "noop()",
+     "mechanism": "wasm export",
+     "min": 4.040359595711911,
+     "median": 8.947128514334176,
+     "n": 16181728,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "wasm export",
+     "min": 3.2470544577284053,
+     "median": 3.2470544577494995,
+     "n": 43116,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(f64,f64)",
+     "mechanism": "wasm export",
+     "min": 3.690601604402366,
+     "median": 5.49148597591576,
+     "n": 4953122,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "wasm calls JS import",
+     "mechanism": "import (i32)->i32, 1000 per export call",
+     "min": 3.571428571425323,
+     "median": 3.928571428575976,
+     "n": 56000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "wasm calls JS import",
+     "mechanism": "import (i32)->void, 1000 per export call",
+     "min": 4.284221525601216,
+     "median": 9.676071055381628,
+     "n": 957000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "sync",
+     "name": "add(i32,i32)",
+     "mechanism": "plain JS (reference)",
+     "min": 0.921203616795337,
+     "median": 1.5192718563815386,
+     "n": 11202735,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 160.3302038722668,
+     "median": 292.18907193784577,
+     "n": 251481,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm charCodeAt loop into memory + call(len)",
+     "min": 24.9232508668459,
+     "median": 92.85374303173145,
+     "n": 649193,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "u16",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 124.07606645334151,
+     "median": 397.65820397100623,
+     "n": 71569,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm encodeInto memory + call(len)",
+     "min": 258.28001505456257,
+     "median": 879.7515995483114,
+     "n": 42512,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm charCodeAt loop into memory + call(len)",
+     "min": 1190.4459407954264,
+     "median": 3201.62622284321,
+     "n": 15742,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 173.2496616217463,
+     "median": 424.5929207169386,
+     "n": 121905,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a16",
+     "mechanism": "wasm writes memory + fromCharCode.apply",
+     "min": 176.0786637146849,
+     "median": 375.2325714344959,
+     "n": 96207,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "u16",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 174.43527575111875,
+     "median": 352.5344888011122,
+     "n": 125548,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + TextDecoder.decode(subarray)",
+     "min": 730.7692307711897,
+     "median": 884.6153846137056,
+     "n": 520,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-out",
+     "name": "a1k",
+     "mechanism": "wasm writes memory + fromCharCode.apply",
+     "min": 1560.4038692367694,
+     "median": 2493.8219303819606,
+     "n": 28326,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a16",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 273.84944573806405,
+     "median": 463.7279846083462,
+     "n": 111229,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "u16",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 293.95726117037594,
+     "median": 386.14907467366237,
+     "n": 117364,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "echo",
+     "name": "a1k",
+     "mechanism": "wasm encodeInto + call + TextDecoder",
+     "min": 740.3420148234449,
+     "median": 1313.8172332408415,
+     "n": 48302,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a16",
+     "mechanism": "wasm js-string builtins charCodeAt loop [native]",
+     "min": 76.48675870319764,
+     "median": 176.44965126578492,
+     "n": 132049,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "str-in",
+     "name": "a1k",
+     "mechanism": "wasm js-string builtins charCodeAt loop [native]",
+     "min": 4987.731867700433,
+     "median": 9321.817646481813,
+     "n": 10189,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory, JS reads in place",
+     "min": 20.308025318151824,
+     "median": 39.10151635835095,
+     "n": 1809137,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory + new Uint8Array view",
+     "min": 61.32766844189706,
+     "median": 129.4575254609674,
+     "n": 370469,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "1 KiB",
+     "mechanism": "wasm writes memory + slice (owned copy)",
+     "min": 341.1465869264841,
+     "median": 785.8268222886302,
+     "n": 62202,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "1 KiB",
+     "mechanism": "JS set() into memory + call(len)",
+     "min": 24.040591010914987,
+     "median": 32.409770699159886,
+     "n": 2043211,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory, JS reads in place",
+     "min": 1028.7707061882002,
+     "median": 1232.1999418767691,
+     "n": 3441,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory + new Uint8Array view",
+     "min": 1294.3439784532288,
+     "median": 2216.2370142364684,
+     "n": 25990,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-out",
+     "name": "64 KiB",
+     "mechanism": "wasm writes memory + slice (owned copy)",
+     "min": 10182.857142856978,
+     "median": 13474.285714286712,
+     "n": 1750,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "bytes-in",
+     "name": "64 KiB",
+     "mechanism": "JS set() into memory + call(len)",
+     "min": 1293.5946776455319,
+     "median": 2344.938691488366,
+     "n": 33519,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm f64 memory, JS builds object",
+     "min": 6.858661607132819,
+     "median": 8.58792680893182,
+     "n": 6164468,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm f64 memory, JS reads 2 fields (no object)",
+     "min": 5.923828703499237,
+     "median": 8.28515705909703,
+     "n": 3413333,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-out",
+     "name": "10 scalars",
+     "mechanism": "wasm calls JS import make10(10 scalars) -> externref",
+     "min": 14.027266519633713,
+     "median": 15.327017714604057,
+     "n": 3185225,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "wasm encodes memory, JS decodes (TextDecoder)",
+     "min": 415.93801286015565,
+     "median": 556.3776265167287,
+     "n": 37169,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec4-out",
+     "name": "{name,tags,active,score}",
+     "mechanism": "wasm encodes memory, JS decodes (fromCharCode)",
+     "min": 355.3279180503934,
+     "median": 441.7590332520057,
+     "n": 24991,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "wasm export with 10 scalar params",
+     "min": 9.915144305193296,
+     "median": 10.799103151900827,
+     "n": 4592974,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "rec10-in",
+     "name": "10 scalars",
+     "mechanism": "JS writes f64 memory + call()",
+     "min": 9.892029140661306,
+     "median": 10.247497902597875,
+     "n": 3600879,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "wasm calls static JS import",
+     "min": 4.017173162724233,
+     "median": 4.534051687852561,
+     "n": 11879000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "native calls JS fn(i)",
+     "mechanism": "wasm externref fn + invoke(f, x) trampoline",
+     "min": 4.940077188706015,
+     "median": 5.283363802559829,
+     "n": 9846000,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "closure",
+     "name": "JS calls native closure",
+     "mechanism": "JS arrow over wasm export",
+     "min": 3.8796327899937992,
+     "median": 4.812513153171898,
+     "n": 9047248,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle, explicit free",
+     "min": 9.923560255803055,
+     "median": 12.110175060859532,
+     "n": 5012314,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "create + 1 call",
+     "mechanism": "number handle + FinalizationRegistry",
+     "min": 170.8665949300539,
+     "median": 443.63254172818205,
+     "n": 199805,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "object",
+     "name": "method call",
+     "mechanism": "number handle (i32 arg)",
+     "min": 3.7725161808141943,
+     "median": 4.389552988855775,
+     "n": 12803126,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "load",
+     "name": "instantiate floor.wasm (repeat)",
+     "mechanism": "WebAssembly.Module + Instance (sync)",
+     "min": 139999.99999941792,
+     "median": 170000.00000552973,
+     "n": 2,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "load",
+     "name": "instantiate tiny.wasm (repeat)",
+     "mechanism": "WebAssembly.Module + Instance (sync)",
+     "min": 28278.688524581215,
+     "median": 48770.49180328465,
+     "n": 976,
+     "rounds": 31,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "await wasm sync result (no promise)",
+     "min": 9.99999999985448,
+     "median": 11.000000000058208,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "ready",
+     "name": "await, one at a time",
+     "mechanism": "Promise.resolve(wasm sync result)",
+     "min": 51.00000000020373,
+     "median": 52.999999999883585,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "Worker postMessage round trip",
+     "min": 23930.00000000029,
+     "median": 39489.99999999796,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "256 in flight",
+     "mechanism": "Worker postMessage round trip",
+     "min": 6517.9999999993015,
+     "median": 14880.999999999767,
+     "n": 20000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "async",
+     "name": "one at a time",
+     "mechanism": "SharedArrayBuffer + Atomics.notify / waitAsync",
+     "min": 10689.999999995052,
+     "median": 15720.000000001164,
+     "n": 2000,
+     "rounds": 15,
+     "unit": "ns/op"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Worker postMessage per event",
+     "min": 245.08000000000175,
+     "median": 262.41999999999825,
+     "n": 1,
+     "rounds": 7,
+     "unit": "ms/100k"
+    },
+    {
+     "group": "events",
+     "name": "100k events",
+     "mechanism": "Worker postMessage per 1024 events (transferred Int32Array)",
+     "min": 0.8400000000110595,
+     "median": 1,
+     "n": 1,
+     "rounds": 11,
+     "unit": "ms/100k"
+    }
+   ]
+  }
+ ]
+}

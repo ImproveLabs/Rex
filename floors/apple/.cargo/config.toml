@@ -1,0 +1,3 @@
+[env]
+# Task.immediate and the OS Swift runtime need macOS 26.
+MACOSX_DEPLOYMENT_TARGET = "26.0"

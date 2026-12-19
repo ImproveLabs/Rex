@@ -1,0 +1,8 @@
+out/
+jmh/.gradle/
+jmh/build/
+jmh/results/
+benchmark/.gradle/
+benchmark/build/
+benchmark/results/
+local.properties

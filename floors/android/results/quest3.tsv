@@ -1,0 +1,196 @@
+# device quest-3:5555: Quest 3 API 34 user; mac uptime before: 23:58  up  3:52, 15 users, load averages: 19.47 28.10 28.81
+#   mWakefulness=Awake
+# cpufreq kHz: 1920000 1920000 1651200 1651200 1651200 1651200
+# vm=Dalvik 2.1.0 java=0 os=Linux 5.10.252-g3da587732ff5 arch=aarch64 cpus=6
+# checkJni=false
+# criticalNative args arrive without env/class: true (on HotSpot the annotation is ignored and the C side is built for that)
+# pinned arrays=true VarHandle=true Unsafe=true round=10 ms warmup>=400 ms and 15 rounds, measured rounds=15
+#	group	op	mechanism	min_ns	median_ns	alloc_B_per_op	first_round_ns	n
+R	1	R->K add(Int,Int)	CallStaticIntMethodA, env passed in	72.23	73.04	0.0	934.3	182020
+R	1	R->K add(Int,Int)	CallStaticIntMethod (varargs)	84.52	85.58	0.0	283.2	118935
+R	1	R->K add(Int,Int)	CallIntMethodA virtual (final class)	109.08	110.91	0.0	684.4	74272
+R	1	R->K add(Int,Int)	CallNonvirtualIntMethodA	91.64	94.32	0.0	330.4	113403
+R	1	R->K add(Int,Int)	CallIntMethodA via interface method id	121.28	124.86	0.0	365.4	87547
+R	1	R->K add(Int,Int)	static + GetEnv per call	184.03	191.33	0.0	467.1	55186
+R	1	R->K add(Int,Int)	static + AttachCurrentThreadAsDaemon per call	76.73	78.30	0.0	323.1	141421
+R	1	R->K add(Int,Int)	static + AttachCurrentThread per call	76.66	78.73	0.0	293.8	137332
+R	1	R->K add(Int,Int)	static + env from C __thread	69.76	71.70	0.0	239.3	156285
+R	1	R->K add(Int,Int)	GetEnv alone	69.90	70.73	0.0	268.6	156581
+R	1	R->K add(Int,Int)	AttachCurrentThreadAsDaemon alone (attached thread)	6.72	6.81	0.0	143.2	1622925
+R	1	R->K add(Int,Int)	AttachCurrentThread alone (attached thread)	6.77	6.89	0.0	148.1	1626633
+R	1	R->K add(Int,Int)	__thread env read alone	1.85	1.86	0.0	157.1	5966657
+R	2	K->R add(Int,Int)	external fun	31.73	33.20	0.0	443.5	307576
+R	2	K->R add(Int,Int)	@FastNative	9.95	10.23	0.0	363.0	1925214
+R	2	K->R add(Int,Int)	@CriticalNative	2.45	2.48	0.0	349.1	6911918
+R	3a	R->K string ascii 16 B	NewStringUTF + call	241.06	257.07	32.0	966.8	34343
+R	3a	R->K string ascii 16 B	NewString (UTF-16, transcoded in native) + call	260.87	269.37	32.0	559.1	39552
+R	3a	R->K string ascii 16 B	memcpy to direct buffer + Kotlin String(bytes,UTF_8)	351.08	377.36	32.0	1704.1	19250
+R	3a	R->K string ascii 16 B	memcpy to direct buffer + Kotlin String(bytes,ISO_8859_1)	263.33	284.22	32.0	1055.5	64702
+R	3a	R->K string ascii 16 B	NewByteArray+SetByteArrayRegion + Kotlin String(bytes,UTF_8)	461.37	486.26	64.0	1349.3	20410
+R	3a	R->K string ascii 16 B	NewStringUTF alone (no call)	150.84	158.07	32.0	442.7	70103
+R	3a	R->K string ascii 16 B	NewString alone (no call)	167.23	179.46	32.0	469.6	62859
+R	3a	R->K string non-ASCII 16 chars (32 B)	NewStringUTF + call	296.60	311.08	48.0	500.5	43956
+R	3a	R->K string non-ASCII 16 chars (32 B)	NewString (UTF-16, transcoded in native) + call	248.58	262.37	48.0	604.7	42026
+R	3a	R->K string non-ASCII 16 chars (32 B)	memcpy to direct buffer + Kotlin String(bytes,UTF_8)	412.64	426.70	48.0	907.4	25828
+R	3a	R->K string non-ASCII 16 chars (32 B)	NewByteArray+SetByteArrayRegion + Kotlin String(bytes,UTF_8)	543.43	590.04	96.0	874.8	25146
+R	3a	R->K string non-ASCII 16 chars (32 B)	NewStringUTF alone (no call)	207.36	217.24	48.0	566.4	80300
+R	3a	R->K string non-ASCII 16 chars (32 B)	NewString alone (no call)	168.46	174.98	48.0	1005.0	63972
+R	3a	R->K string ASCII 1 KiB	NewStringUTF + call	2748.83	2960.87	1040.0	3074.5	3577
+R	3a	R->K string ASCII 1 KiB	NewString (UTF-16, transcoded in native) + call	4617.15	4824.55	1040.0	5416.7	4060
+R	3a	R->K string ASCII 1 KiB	memcpy to direct buffer + Kotlin String(bytes,UTF_8)	4994.34	5209.97	1040.0	5764.2	3816
+R	3a	R->K string ASCII 1 KiB	memcpy to direct buffer + Kotlin String(bytes,ISO_8859_1)	1848.68	2026.25	1040.0	2367.4	9292
+R	3a	R->K string ASCII 1 KiB	NewByteArray+SetByteArrayRegion + Kotlin String(bytes,UTF_8)	5752.62	6140.11	2080.0	9196.0	2392
+R	3a	R->K string ASCII 1 KiB	NewStringUTF alone (no call)	2623.02	2805.26	1040.0	2634.3	4175
+R	3a	R->K string ASCII 1 KiB	NewString alone (no call)	4354.29	4520.02	1040.0	4500.3	2444
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	NewStringUTF + call	3281.98	3376.10	1040.0	4786.8	4594
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	NewString (UTF-16, transcoded in native) + call	1977.16	2061.41	1040.0	2794.6	7872
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	memcpy to direct buffer + Kotlin String(bytes,UTF_8)	4112.88	4299.17	1040.0	4380.7	2511
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	NewByteArray+SetByteArrayRegion + Kotlin String(bytes,UTF_8)	5056.06	5283.72	2080.0	6433.9	3418
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	NewStringUTF alone (no call)	3179.26	3318.29	1040.0	3517.3	6254
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	NewString alone (no call)	1834.35	1946.26	1040.0	2390.1	9204
+R	3a	R->K string ascii 16 B	memcpy into pinned byte[] + Kotlin String(bytes,UTF_8) [ART hidden API]	283.26	296.01	32.0	1113.3	30553
+R	3a	R->K string ascii 16 B	memcpy into pinned byte[] + Kotlin String(bytes,ISO_8859_1) [ART hidden API]	172.23	192.60	32.0	809.7	52087
+R	3a	R->K string non-ASCII 16 chars (32 B)	memcpy into pinned byte[] + Kotlin String(bytes,UTF_8) [ART hidden API]	344.46	358.58	48.0	555.8	39580
+R	3a	R->K string ASCII 1 KiB	memcpy into pinned byte[] + Kotlin String(bytes,UTF_8) [ART hidden API]	4747.22	5097.82	1040.0	7956.5	2764
+R	3a	R->K string ASCII 1 KiB	memcpy into pinned byte[] + Kotlin String(bytes,ISO_8859_1) [ART hidden API]	1824.27	1909.55	1040.0	2770.2	7940
+R	3a	R->K string non-ASCII 1 KiB (512 chars)	memcpy into pinned byte[] + Kotlin String(bytes,UTF_8) [ART hidden API]	3864.19	4184.06	1040.0	4373.4	2515
+R	3b	K->R string ascii 16 B	GetStringUTFChars+Release (FastNative)	64.98	65.75	0.0	470.4	46770
+R	3b	K->R string ascii 16 B	GetStringCritical + native UTF-16->8 (FastNative)	93.41	96.82	0.0	457.4	48102
+R	3b	K->R string ascii 16 B	GetStringChars + native UTF-16->8 (FastNative)	107.96	110.51	0.0	541.2	40650
+R	3b	K->R string ascii 16 B	GetStringRegion + native UTF-16->8 (FastNative)	48.90	49.38	0.0	665.7	234164
+R	3b	K->R string ascii 16 B	GetStringUTFLength+GetStringUTFRegion (FastNative)	44.01	44.88	0.0	412.6	257076
+R	3b	K->R string ascii 16 B	encodeToByteArray + GetByteArrayRegion (FastNative)	136.36	152.76	32.0	1097.8	24709
+R	3b	K->R string ascii 16 B	encodeToByteArray + GetPrimitiveArrayCritical (FastNative)	282.31	306.37	32.0	765.8	28728
+R	3b	K->R string ascii 16 B	encodeToByteArray + put into direct buffer + CriticalNative	201.99	215.67	32.0	1136.9	28528
+R	3b	K->R string ascii 16 B	Kotlin UTF-8 loop, absolute puts into direct buffer + CriticalNative	188.79	196.74	0.0	8440.8	59284
+R	3b	K->R string ascii 16 B	Kotlin UTF-8 loop into ByteArray + bulk put + CriticalNative	137.90	141.66	0.0	1320.8	56877
+R	3b	K->R string ascii 16 B	reused CharsetEncoder into direct buffer + CriticalNative	1253.09	1364.31	176.0	3446.5	6952
+R	3b	K->R string non-ASCII 16 chars (32 B)	GetStringUTFChars+Release (FastNative)	116.16	118.12	0.0	258.0	170560
+R	3b	K->R string non-ASCII 16 chars (32 B)	GetStringCritical + native UTF-16->8 (FastNative)	202.30	206.09	0.0	413.4	53216
+R	3b	K->R string non-ASCII 16 chars (32 B)	GetStringChars + native UTF-16->8 (FastNative)	123.14	126.25	0.0	267.8	88179
+R	3b	K->R string non-ASCII 16 chars (32 B)	GetStringRegion + native UTF-16->8 (FastNative)	67.49	68.46	0.0	701.5	166638
+R	3b	K->R string non-ASCII 16 chars (32 B)	GetStringUTFLength+GetStringUTFRegion (FastNative)	89.01	90.42	0.0	276.7	121455
+R	3b	K->R string non-ASCII 16 chars (32 B)	encodeToByteArray + GetByteArrayRegion (FastNative)	208.65	232.56	48.0	393.9	55854
+R	3b	K->R string non-ASCII 16 chars (32 B)	encodeToByteArray + GetPrimitiveArrayCritical (FastNative)	343.90	360.97	48.0	718.6	30616
+R	3b	K->R string non-ASCII 16 chars (32 B)	encodeToByteArray + put into direct buffer + CriticalNative	271.65	294.28	48.0	498.9	44100
+R	3b	K->R string non-ASCII 16 chars (32 B)	Kotlin UTF-8 loop, absolute puts into direct buffer + CriticalNative	329.42	338.29	0.0	536.3	41022
+R	3b	K->R string non-ASCII 16 chars (32 B)	Kotlin UTF-8 loop into ByteArray + bulk put + CriticalNative	151.94	160.19	0.0	1096.2	66350
+R	3b	K->R string non-ASCII 16 chars (32 B)	reused CharsetEncoder into direct buffer + CriticalNative	1282.73	1389.97	176.0	1951.5	11272
+R	3b	K->R string ASCII 1 KiB	GetStringUTFChars+Release (FastNative)	139.08	141.57	0.0	323.9	75830
+R	3b	K->R string ASCII 1 KiB	GetStringCritical + native UTF-16->8 (FastNative)	1283.02	1302.08	0.0	1586.9	13862
+R	3b	K->R string ASCII 1 KiB	GetStringChars + native UTF-16->8 (FastNative)	1296.72	1325.07	0.0	2161.5	10178
+R	3b	K->R string ASCII 1 KiB	GetStringRegion + native UTF-16->8 (FastNative)	1221.29	1239.39	0.0	1408.7	7808
+R	3b	K->R string ASCII 1 KiB	GetStringUTFLength+GetStringUTFRegion (FastNative)	78.84	80.31	0.0	208.3	127376
+R	3b	K->R string ASCII 1 KiB	encodeToByteArray + GetByteArrayRegion (FastNative)	891.08	987.50	1040.0	1406.3	15644
+R	3b	K->R string ASCII 1 KiB	encodeToByteArray + GetPrimitiveArrayCritical (FastNative)	1026.18	1107.75	1040.0	1723.6	12762
+R	3b	K->R string ASCII 1 KiB	encodeToByteArray + put into direct buffer + CriticalNative	968.55	1061.69	1040.0	1920.6	11454
+R	3b	K->R string ASCII 1 KiB	Kotlin UTF-8 loop, absolute puts into direct buffer + CriticalNative	10735.67	10851.44	0.0	11240.2	978
+R	3b	K->R string ASCII 1 KiB	Kotlin UTF-8 loop into ByteArray + bulk put + CriticalNative	2639.11	2703.61	0.0	5964.4	4132
+R	3b	K->R string ASCII 1 KiB	reused CharsetEncoder into direct buffer + CriticalNative	16004.03	18104.86	5216.1	17932.1	613
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	GetStringUTFChars+Release (FastNative)	1890.52	1951.26	0.0	2416.2	9104
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	GetStringCritical + native UTF-16->8 (FastNative)	1210.44	1229.87	0.0	1399.7	7858
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	GetStringChars + native UTF-16->8 (FastNative)	1166.96	1177.57	0.0	1741.5	12632
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	GetStringRegion + native UTF-16->8 (FastNative)	1087.75	1101.45	0.0	1254.1	17542
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	GetStringUTFLength+GetStringUTFRegion (FastNative)	1820.09	1863.31	0.0	2062.2	10668
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	encodeToByteArray + GetByteArrayRegion (FastNative)	2565.09	2682.30	1040.0	2630.2	4182
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	encodeToByteArray + GetPrimitiveArrayCritical (FastNative)	2639.80	2768.55	1040.0	3883.5	5664
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	encodeToByteArray + put into direct buffer + CriticalNative	2611.90	2754.47	1040.0	2853.2	3855
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	Kotlin UTF-8 loop, absolute puts into direct buffer + CriticalNative	9807.72	10088.11	0.0	10206.7	1077
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	Kotlin UTF-8 loop into ByteArray + bulk put + CriticalNative	1862.57	1924.57	0.0	2004.4	5487
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	reused CharsetEncoder into direct buffer + CriticalNative	9065.32	10148.71	2656.0	12786.5	1720
+R	3b	K->R string ascii 16 B	Kotlin UTF-8 loop into pinned byte[] + CriticalNative [ART hidden API]	44.90	45.40	0.0	444.3	252824
+R	3b	K->R string non-ASCII 16 chars (32 B)	Kotlin UTF-8 loop into pinned byte[] + CriticalNative [ART hidden API]	58.71	59.43	0.0	221.4	178164
+R	3b	K->R string ASCII 1 KiB	Kotlin UTF-8 loop into pinned byte[] + CriticalNative [ART hidden API]	2536.74	2563.96	0.0	2701.8	4071
+R	3b	K->R string non-ASCII 1 KiB (512 chars)	Kotlin UTF-8 loop into pinned byte[] + CriticalNative [ART hidden API]	1716.65	1738.24	0.0	1790.4	6144
+R	4	R->K bytes 1 KiB	NewByteArray+SetByteArrayRegion + call	941.94	1061.84	1040.0	1530.0	14378
+R	4	R->K bytes 1 KiB	NewDirectByteBuffer (zero-copy) + call	349.49	373.84	96.0	809.7	27168
+R	4	R->K bytes 1 KiB	memcpy into existing direct buffer + call	112.74	114.43	0.0	364.6	123482
+R	4	K->R bytes 1 KiB	GetByteArrayRegion copy (FastNative)	73.79	74.59	0.0	364.6	120322
+R	4	K->R bytes 1 KiB	Get/ReleasePrimitiveArrayCritical (FastNative)	172.63	176.18	0.0	388.2	56672
+R	4	K->R bytes 1 KiB	Get/ReleaseByteArrayElements (FastNative)	201.27	206.51	0.0	1364.7	27351
+R	4	K->R bytes 1 KiB	direct ByteBuffer, GetDirectBufferAddress+Capacity per call (FastNative)	80.72	81.63	0.0	1307.0	38824
+R	4	K->R bytes 1 KiB	bytes already in shared direct buffer, CriticalNative(len)	2.57	2.60	0.0	158.7	7208220
+R	4	K->R bytes 1 KiB	ByteArray bulk put into shared direct buffer + CriticalNative	119.99	121.73	0.0	342.6	70597
+R	4	R->K bytes 64 KiB	NewByteArray+SetByteArrayRegion + call	38257.36	51657.35	69632.1	50392.3	218
+R	4	R->K bytes 64 KiB	NewDirectByteBuffer (zero-copy) + call	350.91	365.83	96.0	721.8	30476
+R	4	R->K bytes 64 KiB	memcpy into existing direct buffer + call	2538.81	2588.46	0.0	4173.2	5270
+R	4	K->R bytes 64 KiB	GetByteArrayRegion copy (FastNative)	2467.22	2495.67	0.0	2614.8	4206
+R	4	K->R bytes 64 KiB	Get/ReleasePrimitiveArrayCritical (FastNative)	136.90	139.87	0.0	329.6	78730
+R	4	K->R bytes 64 KiB	Get/ReleaseByteArrayElements (FastNative)	146.45	148.60	0.0	285.6	77018
+R	4	K->R bytes 64 KiB	direct ByteBuffer, GetDirectBufferAddress+Capacity per call (FastNative)	80.55	81.51	0.0	232.8	128032
+R	4	K->R bytes 64 KiB	bytes already in shared direct buffer, CriticalNative(len)	2.57	2.62	0.0	135.1	4296504
+R	4	K->R bytes 64 KiB	ByteArray bulk put into shared direct buffer + CriticalNative	2525.19	2567.91	0.0	2730.3	4028
+R	5	R->K scalar record	NewObjectA (cached ctor) + call, Kotlin reads fields	382.80	403.01	40.0	1810.7	12148
+R	5	R->K scalar record	flattened JNI args, no object	149.22	153.56	0.0	414.2	53112
+R	5	R->K scalar record	flattened JNI args + Kotlin constructs S	200.52	212.46	40.0	789.4	77560
+R	5	R->K scalar record	direct buffer, Kotlin reads fields (no object)	155.33	156.83	0.0	544.4	40408
+R	5	R->K scalar record	direct buffer + Kotlin constructs S	188.75	200.36	40.0	922.0	23858
+R	5	K->R scalar record	object, 10x Get<T>Field cached ids (FastNative)	112.93	115.03	0.0	533.9	44497
+R	5	K->R scalar record	flattened args, external fun	37.40	39.64	0.0	653.5	33664
+R	5	K->R scalar record	flattened args, @FastNative	17.30	17.85	0.0	669.8	32846
+R	5	K->R scalar record	flattened args, @CriticalNative	6.92	7.09	0.0	1667.5	27553
+R	5	K->R scalar record	Kotlin writes direct buffer + @CriticalNative	91.67	92.88	0.0	1264.7	92025
+R	5	K->R scalar record	Kotlin writes pinned int[] + @CriticalNative [ART hidden API]	10.24	10.83	0.0	559.1	39348
+R	5	R->K mixed record	objects: NewStringUTF x4, ArrayList, Double.valueOf, NewObjectA	1786.55	1837.28	224.0	3820.0	5758
+R	5	R->K mixed record	flattened: jstring + String[] + prims, Kotlin builds M	1144.55	1206.68	200.0	3299.2	13336
+R	5	R->K mixed record	direct buffer (len-prefixed UTF-8), Kotlin decodes M	984.68	1020.26	224.0	4081.2	10780
+R	5	R->K mixed record	pinned byte[] (len-prefixed UTF-8), Kotlin decodes M [ART hidden API]	845.72	897.59	224.0	3094.9	7108
+R	5	K->R mixed record	object: GetObjectField, List.size/get, UTF region (FastNative)	847.42	870.20	0.0	1369.6	16062
+R	5	K->R mixed record	flattened: tags.toTypedArray() + jstrings (FastNative)	404.20	419.96	40.0	2265.6	11393
+R	5	K->R mixed record	Kotlin encodes into direct buffer + @CriticalNative	664.99	679.07	16.0	2399.1	9170
+R	5	R->K list of 100 scalar records	NewObjectArray + 100x NewObjectA/SetObjectArrayElement, Kotlin asList	37319.64	38485.38	4432.1	47849.9	458
+R	5	R->K list of 100 scalar records	ArrayList + 100x NewObjectA/add	47513.89	49876.00	4472.2	52248.5	210
+R	5	R->K list of 100 scalar records	direct buffer, Kotlin builds List<S> (100 objects)	14215.66	15027.86	4472.0	25568.8	860
+R	5	R->K list of 100 scalar records	direct buffer, Kotlin reads fields (no objects)	8910.38	9096.64	0.0	16920.6	1300
+R	5	K->R list of 100 scalar records	List: size/get + 10x Get<T>Field each (FastNative)	23774.15	24207.03	0.1	24992.7	440
+R	5	K->R list of 100 scalar records	Array<S>: GetObjectArrayElement + fields (FastNative)	13934.41	14131.77	0.0	13946.9	788
+R	5	K->R list of 100 scalar records	Kotlin writes 100x32 B into direct buffer + @CriticalNative	9373.48	9495.60	0.0	13937.2	789
+R	6	K->R closure (Int)->Int	static external fun(handle, x)	32.29	32.91	0.0	380.0	333552
+R	6	K->R closure (Int)->Int	static @FastNative(handle, x)	10.58	10.75	0.0	844.7	961297
+R	6	K->R closure (Int)->Int	static @CriticalNative(handle, x)	2.48	2.52	0.0	394.7	5316076
+R	6	K->R closure (Int)->Int	fun interface -> @CriticalNative(handle, x)	2.45	2.49	0.0	241.7	4402774
+R	6	K->R closure (Int)->Int	fun interface -> external fun(handle, x)	32.13	32.83	0.0	247.4	517156
+R	6	K->R closure (Int)->Int	pass object: instance external, GetLongField(handle)	76.56	78.65	0.0	413.4	53216
+R	6	K->R closure (Int)->Int	pass object: instance @FastNative, GetLongField(handle)	24.84	25.42	0.0	377.6	416299
+R	6	K->R closure (Int)->Int	boxed Function1<Int,Int> -> @CriticalNative (ref)	27.41	31.63	32.0	564.8	464536
+R	6	K->R closure (S)->Boolean	fun interface -> @CriticalNative(handle, 10 prims)	16.97	17.43	0.0	770.7	28546
+R	6	K->R closure (S)->Boolean	fun interface -> @FastNative(handle, S), 10x Get<T>Field	118.24	120.47	0.0	630.7	34882
+R	6	K->R closure (S)->Boolean	fun interface -> write direct buffer + @CriticalNative(handle)	91.50	93.25	0.0	607.1	36238
+R	7	async start + await	plain callback, no coroutine (sync floor)	95.96	97.25	0.0	475.3	46288
+R	7	async start + await	stdlib startCoroutine, completes without suspending	219.29	246.85	96.0	50006.5	15688
+R	7	async start + await	kotlinx launch(Dispatchers.Unconfined), no suspension	1122.22	1212.56	176.3	236285.8	64
+R	7	async start + await	stdlib coroutine suspends, resumed by parked Kotlin thread; Rust futex-waits	16170.64	18205.53	96.0	32663.6	672
+R	7	async start + await	kotlinx launch(Dispatchers.Default); Rust futex-waits	25847.43	28446.24	176.1	74915.4	292
+R	7	async start + await	no coroutine: unpark Kotlin worker, it calls back; Rust futex-waits	14878.57	16001.41	0.1	19494.6	564
+R	7	async start + await	no coroutine: unpark Kotlin worker; Rust spins	885.21	944.51	0.0	2848.3	8461
+R	7	async start + await	native-only ping-pong round trip, futex (2 wakes)	13752.26	15142.32	0.0	20276.7	1084
+R	7	async start + await	native-only ping-pong round trip, spinning	232.30	246.30	0.0	2814.1	46298
+R	8	event K->R (Int, Double)	external fun(handle, a, b)	32.56	33.62	0.0	924.5	54179
+R	8	event K->R (Int, Double)	@FastNative(handle, a, b)	10.78	11.01	0.0	446.8	1481206
+R	8	event K->R (Int, Double)	@CriticalNative(handle, a, b)	3.07	3.12	0.0	481.0	3176237
+R	8	event K->R (Int, Double)	putInt/putDouble into direct buffer + @CriticalNative(handle, len)	19.97	20.21	0.0	470.4	46770
+R	8	event K->R 16 B ASCII string	@FastNative(handle, String), GetStringUTFRegion	36.47	37.39	0.0	451.7	50768
+R	8	event K->R 16 B ASCII string	Kotlin UTF-8 loop into direct buffer + @CriticalNative	195.10	199.86	0.0	436.2	50434
+R	9	ref pair, 1 thread	NewGlobalRef + DeleteGlobalRef	157.45	159.75	0.0	678.7	69888
+R	9	ref pair, 1 thread	NewLocalRef + DeleteLocalRef	91.17	92.09	0.0	384.9	120142
+R	9	ref pair, 1 thread	NewWeakGlobalRef + DeleteWeakGlobalRef	150.56	152.72	0.0	380.9	67051
+R	9	ref pair, 1 thread	NewLocalRef(weak) + DeleteLocalRef (upgrade)	91.24	92.75	0.0	251.5	112297
+R	9	ref pair, 4 threads at once (per-thread ns/op)	NewGlobalRef + DeleteGlobalRef	2282.32	2834.16	0.0	1122.2	9801
+R	9	ref pair, 4 threads at once (per-thread ns/op)	NewLocalRef + DeleteLocalRef	97.80	104.95	0.0	179.8	122328
+R	9	ref pair, 4 threads at once (per-thread ns/op)	NewWeakGlobalRef + DeleteWeakGlobalRef	1862.30	2539.20	0.0	3165.7	3474
+R	9	ref pair, 4 threads at once (per-thread ns/op)	NewLocalRef(weak) + DeleteLocalRef (upgrade)	109.91	120.42	0.0	238.5	93204
+R	10	Kotlin int field	ByteBuffer putInt+getInt absolute (native order)	17.88	18.01	0.0	183.9	491610
+R	10	Kotlin int field	ByteBuffer getInt absolute	9.40	9.46	0.0	162.8	1499708
+R	10	Kotlin int field	ByteBuffer putInt absolute	9.26	9.42	0.0	172.5	1694916
+R	10	Kotlin int field	Unsafe putInt(addr)+getInt(addr)	21.85	22.01	0.0	869.1	638450
+R	10	Kotlin int field	pinned int[] set+get [ART hidden API]	2.45	2.48	0.0	865.9	6858678
+R	10	Rust int field	volatile read of pinned int[]	0.62	0.63	0.0	178.2	17639153
+R	10	Rust int field	volatile pointer read	0.61	0.62	0.0	363.8	16851360
+R	10	Rust int field	atomic acquire load	1.24	1.24	0.0	718.6	8597681
+R	10	Rust buffer address	GetDirectBufferAddress (env in hand)	40.86	41.56	0.0	229.5	259103
+R	10	Rust buffer address	GetDirectBufferCapacity (env in hand)	66.91	68.15	0.0	318.2	162039
+# done blackhole=1
+#   mWakefulness=Awake
+# cpufreq kHz: 1920000 1920000 1651200 1651200 1651200 1651200
+# mac uptime after:  0:00  up  3:54, 14 users, load averages: 19.19 24.64 27.31
+# leftover files in /data/local/tmp/rexc-floors: /data/local/tmp/rexc-floors: floors.zip libfloors.so 

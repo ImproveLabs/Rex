@@ -1,0 +1,25 @@
+[package]
+name = "rexc-today"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Rexc's own cost, in the same Divan harness as `floors`, for operations crates/rexc-apple-fixture/benches/calls.rs does not time"
+
+[dependencies]
+rexc = { path = "../../../crates/rexc" }
+rexc-apple-fixture = { path = "../../../crates/rexc-apple-fixture" }
+
+[dev-dependencies]
+divan = "0.1.21"
+
+[[bin]]
+name = "rexc-today-allocs"
+path = "src/bin/alloc_audit.rs"
+
+[[bench]]
+name = "rexc_today"
+harness = false
+
+[[bench]]
+name = "rexc_today_main_actor"
+harness = false

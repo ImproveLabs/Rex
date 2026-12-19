@@ -1,0 +1,37 @@
+ 0:31  up  4:25, 12 users, load averages: 29.52 25.75 25.78
+    Finished `bench` profile [optimized] target(s) in 1.98s
+     Running benches/buffers.rs (target/release/deps/buffers-559a9c8a18ad2e2a)
+rust view field set+get (wrist.limit)                median       0.52 ns   min       0.52 ns
+floor: rust bare pointer set+get (volatile)          median       0.52 ns   min       0.51 ns
+rust compute only (Rust's half of a frame)           median       6.28 ns   min       6.17 ns
+swift frame_196_reads_snapshot_ns                    median      29.72 ns   min      29.36 ns
+swift frame_196_reads_views_ns                       median      21.87 ns   min      21.49 ns
+swift record_28_reads_snapshot_ns                    median      12.26 ns   min      11.91 ns
+swift record_28_reads_views_ns                       median       3.15 ns   min       3.09 ns
+swift swift_array_set_get_ns                         median       0.93 ns   min       0.92 ns
+swift swift_bare_pointer_set_get_ns                  median       0.93 ns   min       0.92 ns
+swift swift_view_field_set_get_ns                    median       0.93 ns   min       0.92 ns
+handover swift->rust: frame() -> RexcBuffer          median      72.29 ns   min      70.82 ns
+handover rust->swift: take(RexcBuffer)               median      63.71 ns   min      60.97 ns
+floor: nop(Int32) [direct]                           median       0.93 ns   min       0.92 ns
+rust-driven frame: exchange(tick) + compute          median      71.99 ns   min      71.59 ns
+copying frame: exchangeBytes(Data) -> Data           median     530.59 ns   min     516.70 ns
+swift-driven frame: views + C call                   median      17.09 ns   min      16.87 ns
+swift-driven frame: snapshot (unchecked) + C call    median      48.47 ns   min      47.83 ns
+call-scoped 1 MB: echo(RexcBuffer)                   median      87.89 ns   min      82.96 ns
+call-scoped 1 MB: echoBytes(Data) (copying)          median  134293.75 ns   min  123441.65 ns
+call-scoped 16 MB: echo(RexcBuffer)                  median      92.41 ns   min      83.82 ns
+call-scoped 16 MB: echoBytes(Data) (copying)         median 1936064.60 ns   min 1887931.25 ns
+     Running benches/calls.rs (target/release/deps/calls-81ad27a5db4750fb)
+baseline: Rust function, no call into Swift  median     2.3 ns/call   min     1.9 ns/call
+primitive: add(a: Int, b: Int) -> Int [direct] median     1.2 ns/call   min     1.2 ns/call
+no arguments: noop() [buffer]                median     0.9 ns/call   min     0.9 ns/call
+string: echo(String) -> String [buffer]      median   128.4 ns/call   min   118.3 ns/call
+record: roundTrip(ClipItem) -> ClipItem [buffer] median   459.0 ns/call   min   427.1 ns/call
+property: ready -> Bool [direct]             median     0.9 ns/call   min     0.9 ns/call
+async: clear() [async]                       median 13689.4 ns/call   min  7949.8 ns/call
+closure: Swift calls (Int) throws -> Int     median    23.9 ns/call   min    13.6 ns/call
+installed: cached (Int) throws -> Int        median    25.8 ns/call   min    13.8 ns/call
+installed: per-call lookup (Int) -> Int      median   380.1 ns/call   min    59.7 ns/call
+closure: map([String]) with (String) -> String median  1012.3 ns/item   min   492.2 ns/item
+ 0:32  up  4:26, 12 users, load averages: 24.79 24.72 25.37

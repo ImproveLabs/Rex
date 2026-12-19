@@ -1,0 +1,10 @@
+# The Apple floors: a workspace of its own, not part of crates/.
+[workspace]
+resolver = "2"
+members = ["floors", "rexc-today"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"

@@ -1,0 +1,334 @@
+ 0:06  up 4 hrs, 12 users, load averages: 12.66 15.59 21.76
+Apple floors, 21 rounds per case; machine load at start 12.66 15.59 21.76
+
+### 1. Sync call Rust -> Swift  (load 12.66 15.59 21.76)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| empty loop (harness) | 0.31 | 0.31 | 0.00 |
+| Rust #[inline(never)] add (no Swift) | 0.92 | 0.92 | 0.00 |
+| direct bl fl_noop() | 0.92 | 0.97 | 0.00 |
+| direct bl fl_add(i, 40) | 0.92 | 0.92 | 0.00 |
+| direct bl fl_add(black_box(2), black_box(40)) | 0.92 | 0.94 | 0.00 |
+| fn pointer blr noop() | 0.91 | 0.93 | 0.00 |
+| fn pointer blr add(i, 40) | 0.92 | 0.93 | 0.00 |
+| vtable entry (loaded each call) add(i, 40) | 0.92 | 0.92 | 0.00 |
+| Rexc shape: blr add(instance, i, 40, &mut err) + err check | 0.92 | 0.92 | 0.00 |
+
+### 2. Property get (Bool)  (load 12.66 15.59 21.76)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| instance var (swift_beginAccess), _withUnsafeGuaranteedRef | 4.29 | 4.32 | 0.00 |
+| instance @exclusivity(unchecked) var, _withUnsafeGuaranteedRef | 0.92 | 0.92 | 0.00 |
+| instance let (folded to a constant), _withUnsafeGuaranteedRef | 0.92 | 0.92 | 0.00 |
+| instance var, takeUnretainedValue | 7.06 | 7.10 | 0.00 |
+| static let shared (swift_once check) var | 4.29 | 4.95 | 0.00 |
+| fn pointer, instance var | 4.30 | 5.58 | 0.00 |
+
+### 3. Strings: ascii 16 B (16 bytes UTF-8, 16 UTF-16 units)  (load 12.66 15.59 21.76)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S String(decoding:as:UTF8) | 32.51 | 32.73 | 1.00 |
+| R->S String(unsafeUninitializedCapacity:) memcpy | 37.06 | 37.85 | 1.00 |
+| R->S String(validating:as:UTF8) | 81.28 | 84.90 | 1.00 |
+| R->S String._uncheckedFromUTF8 (stdlib SPI, no validation) | 31.89 | 32.08 | 1.00 |
+| R->S String._uncheckedFromUTF8(isASCII: Rust's is_ascii()) | 31.57 | 31.78 | 1.00 |
+| R->S String(cString:) (Rust's CString premade) | 34.37 | 34.77 | 1.00 |
+| R->S NSString(bytesNoCopy:) as String (lazy) | 284.94 | 289.25 | 2.00 |
+| R->S NSString(bytesNoCopy:) as String, then withUTF8 | 299.79 | 416.33 | 2.00 |
+| R->S ref: malloc+memcpy+free, no String | 17.78 | 18.66 | 1.00 |
+| R->S Expo layout: Rust encodes (ASCII or UTF-16) + Swift decodes | 34.33 | 51.71 | 1.00 |
+| R->S UTF-16 premade, String(decoding:as:UTF16) | 215.73 | 495.59 | 2.00 |
+| R->S UTF-16 premade, String(utf16CodeUnits:count:) | 168.10 | 473.53 | 1.00 |
+| S->R withUTF8 lent, Rust borrows (&str, no copy) | 1.53 | 1.54 | 0.00 |
+| S->R withUTF8 lent, Rust copies (unchecked) | 13.23 | 13.27 | 1.00 |
+| S->R withUTF8 lent, Rust copies (from_utf8 validates) | 15.95 | 16.02 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts (Vec::from_raw_parts) | 12.59 | 12.63 | 1.00 |
+| S->R utf8CString then Rust copies | 96.67 | 140.89 | 3.00 |
+| S->R NSString-backed source: withUTF8 on a copy + Rust copies | 41.12 | 51.51 | 1.00 |
+| S->R Expo layout: Swift encodes (ASCII or UTF-16) + Rust decodes | 21.48 | 45.18 | 1.00 |
+| echo R->S->R: String(decoding:) + withUTF8 + Rust copy | 57.08 | 156.35 | 2.00 |
+| echo R->S->R in Expo layout (both transcodes) | 60.48 | 94.04 | 2.00 |
+
+### 3. Strings: non-ASCII 16 ch (26 B) (26 bytes UTF-8, 16 UTF-16 units)  (load 13.61 15.69 21.72)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S String(decoding:as:UTF8) | 51.27 | 52.78 | 1.00 |
+| R->S String(unsafeUninitializedCapacity:) memcpy | 53.97 | 95.54 | 1.00 |
+| R->S String(validating:as:UTF8) | 99.68 | 267.89 | 1.00 |
+| R->S String._uncheckedFromUTF8 (stdlib SPI, no validation) | 32.50 | 63.11 | 1.00 |
+| R->S String._uncheckedFromUTF8(isASCII: Rust's is_ascii()) | 30.95 | 67.94 | 1.00 |
+| R->S String(cString:) (Rust's CString premade) | 53.03 | 129.97 | 1.00 |
+| R->S NSString(bytesNoCopy:) as String (lazy) | 388.82 | 692.07 | 1.00 |
+| R->S NSString(bytesNoCopy:) as String, then withUTF8 | 1154.11 | 2550.90 | 3.00 |
+| R->S ref: malloc+memcpy+free, no String | 18.08 | 18.10 | 1.00 |
+| R->S Expo layout: Rust encodes (ASCII or UTF-16) + Swift decodes | 339.35 | 594.36 | 3.00 |
+| R->S UTF-16 premade, String(decoding:as:UTF16) | 227.40 | 570.52 | 3.00 |
+| R->S UTF-16 premade, String(utf16CodeUnits:count:) | 151.06 | 321.00 | 1.00 |
+| S->R withUTF8 lent, Rust borrows (&str, no copy) | 1.53 | 1.53 | 0.00 |
+| S->R withUTF8 lent, Rust copies (unchecked) | 14.71 | 14.74 | 1.00 |
+| S->R withUTF8 lent, Rust copies (from_utf8 validates) | 34.40 | 34.50 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts (Vec::from_raw_parts) | 14.10 | 14.12 | 1.00 |
+| S->R utf8CString then Rust copies | 56.96 | 103.29 | 2.00 |
+| S->R NSString-backed source: withUTF8 on a copy + Rust copies | 799.91 | 1584.12 | 3.00 |
+| S->R Expo layout: Swift encodes (ASCII or UTF-16) + Rust decodes | 130.44 | 209.85 | 2.00 |
+| echo R->S->R: String(decoding:) + withUTF8 + Rust copy | 76.69 | 105.07 | 2.00 |
+| echo R->S->R in Expo layout (both transcodes) | 390.96 | 626.15 | 5.00 |
+
+### 3. Strings: ascii 1 KiB (1024 bytes UTF-8, 1024 UTF-16 units)  (load 18.21 16.60 21.80)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S String(decoding:as:UTF8) | 70.23 | 78.85 | 1.00 |
+| R->S String(unsafeUninitializedCapacity:) memcpy | 77.53 | 93.16 | 1.00 |
+| R->S String(validating:as:UTF8) | 118.01 | 150.68 | 1.00 |
+| R->S String._uncheckedFromUTF8 (stdlib SPI, no validation) | 69.97 | 74.21 | 1.00 |
+| R->S String._uncheckedFromUTF8(isASCII: Rust's is_ascii()) | 110.96 | 115.61 | 1.00 |
+| R->S String(cString:) (Rust's CString premade) | 91.51 | 107.41 | 1.00 |
+| R->S NSString(bytesNoCopy:) as String (lazy) | 311.74 | 340.51 | 2.00 |
+| R->S NSString(bytesNoCopy:) as String, then withUTF8 | 341.49 | 356.68 | 2.00 |
+| R->S ref: malloc+memcpy+free, no String | 33.40 | 34.00 | 1.00 |
+| R->S Expo layout: Rust encodes (ASCII or UTF-16) + Swift decodes | 122.13 | 124.82 | 1.00 |
+| R->S UTF-16 premade, String(decoding:as:UTF16) | 1673.91 | 2448.21 | 2.00 |
+| R->S UTF-16 premade, String(utf16CodeUnits:count:) | 880.78 | 1708.24 | 2.00 |
+| S->R withUTF8 lent, Rust borrows (&str, no copy) | 1.53 | 1.53 | 0.00 |
+| S->R withUTF8 lent, Rust copies (unchecked) | 38.60 | 38.91 | 1.00 |
+| S->R withUTF8 lent, Rust copies (from_utf8 validates) | 60.60 | 111.61 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts (Vec::from_raw_parts) | 38.32 | 38.63 | 1.00 |
+| S->R utf8CString then Rust copies | 102.68 | 216.60 | 2.00 |
+| S->R NSString-backed source: withUTF8 on a copy + Rust copies | 62.79 | 102.43 | 1.00 |
+| S->R Expo layout: Swift encodes (ASCII or UTF-16) + Rust decodes | 813.57 | 1004.62 | 1.00 |
+| echo R->S->R: String(decoding:) + withUTF8 + Rust copy | 120.62 | 263.59 | 2.00 |
+| echo R->S->R in Expo layout (both transcodes) | 894.77 | 1214.30 | 2.00 |
+
+### 3. Strings: non-ASCII 1 KiB (1023 bytes UTF-8, 644 UTF-16 units)  (load 18.78 16.86 21.72)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S String(decoding:as:UTF8) | 921.89 | 1645.22 | 1.00 |
+| R->S String(unsafeUninitializedCapacity:) memcpy | 882.04 | 943.26 | 1.00 |
+| R->S String(validating:as:UTF8) | 921.01 | 958.37 | 1.00 |
+| R->S String._uncheckedFromUTF8 (stdlib SPI, no validation) | 55.83 | 55.88 | 1.00 |
+| R->S String._uncheckedFromUTF8(isASCII: Rust's is_ascii()) | 54.59 | 54.76 | 1.00 |
+| R->S String(cString:) (Rust's CString premade) | 888.17 | 897.62 | 1.00 |
+| R->S NSString(bytesNoCopy:) as String (lazy) | 2361.93 | 2447.79 | 3.00 |
+| R->S NSString(bytesNoCopy:) as String, then withUTF8 | 26806.54 | 28382.65 | 5.00 |
+| R->S ref: malloc+memcpy+free, no String | 31.16 | 47.50 | 1.00 |
+| R->S Expo layout: Rust encodes (ASCII or UTF-16) + Swift decodes | 3806.83 | 4706.23 | 3.00 |
+| R->S UTF-16 premade, String(decoding:as:UTF16) | 1796.88 | 2684.75 | 3.00 |
+| R->S UTF-16 premade, String(utf16CodeUnits:count:) | 193.14 | 286.26 | 1.00 |
+| S->R withUTF8 lent, Rust borrows (&str, no copy) | 1.53 | 1.53 | 0.00 |
+| S->R withUTF8 lent, Rust copies (unchecked) | 38.59 | 38.87 | 1.00 |
+| S->R withUTF8 lent, Rust copies (from_utf8 validates) | 776.55 | 937.16 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts (Vec::from_raw_parts) | 38.10 | 55.58 | 1.00 |
+| S->R utf8CString then Rust copies | 102.41 | 133.72 | 2.00 |
+| S->R NSString-backed source: withUTF8 on a copy + Rust copies | 35116.18 | 53707.04 | 3.00 |
+| S->R Expo layout: Swift encodes (ASCII or UTF-16) + Rust decodes | 7007.94 | 9874.31 | 2.00 |
+| echo R->S->R: String(decoding:) + withUTF8 + Rust copy | 1732.32 | 2680.56 | 2.00 |
+| echo R->S->R in Expo layout (both transcodes) | 5366.03 | 11044.10 | 5.00 |
+
+### 4. Bytes: 16 B  (load 37.42 31.02 26.53)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S Data(bytes:count:) copy | 43.81 | 44.04 | 2.00 |
+| R->S Data(bytesNoCopy:count:deallocator:.none) | 94.57 | 96.89 | 1.00 |
+| R->S [UInt8](UnsafeRawBufferPointer) copy | 32.51 | 32.55 | 1.00 |
+| R->S ref: malloc+memcpy+free | 17.79 | 17.82 | 1.00 |
+| S->R withUnsafeBytes lent, Rust borrows | 11.19 | 11.52 | 0.00 |
+| S->R withUnsafeBytes lent, Rust copies to Vec | 39.28 | 40.38 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts | 39.39 | 39.59 | 1.00 |
+| echo R->S->R: Data copy + withUnsafeBytes + Rust copy | 98.82 | 99.21 | 3.00 |
+
+### 4. Bytes: 1024 B  (load 37.42 31.02 26.53)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S Data(bytes:count:) copy | 67.75 | 68.71 | 2.00 |
+| R->S Data(bytesNoCopy:count:deallocator:.none) | 94.62 | 96.68 | 1.00 |
+| R->S [UInt8](UnsafeRawBufferPointer) copy | 49.02 | 52.58 | 1.00 |
+| R->S ref: malloc+memcpy+free | 31.21 | 31.30 | 1.00 |
+| S->R withUnsafeBytes lent, Rust borrows | 11.22 | 11.26 | 0.00 |
+| S->R withUnsafeBytes lent, Rust copies to Vec | 53.43 | 57.77 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts | 52.61 | 52.95 | 1.00 |
+| echo R->S->R: Data copy + withUnsafeBytes + Rust copy | 148.59 | 155.35 | 3.00 |
+
+### 4. Bytes: 65536 B  (load 36.67 30.97 26.54)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| R->S Data(bytes:count:) copy | 14117.41 | 20512.83 | 2.00 |
+| R->S Data(bytesNoCopy:count:deallocator:.none) | 119.87 | 237.70 | 1.00 |
+| R->S [UInt8](UnsafeRawBufferPointer) copy | 1853.53 | 2759.81 | 1.00 |
+| R->S ref: malloc+memcpy+free | 1604.64 | 2293.62 | 1.00 |
+| S->R withUnsafeBytes lent, Rust borrows | 11.19 | 11.30 | 0.00 |
+| S->R withUnsafeBytes lent, Rust copies to Vec | 1514.18 | 2383.80 | 1.00 |
+| S->R Swift mallocs copy, Rust adopts | 1322.79 | 1637.48 | 1.00 |
+| echo R->S->R: Data copy + withUnsafeBytes + Rust copy | 12155.42 | 16423.76 | 3.00 |
+
+### 5. Records  (load 25.73 29.28 26.59)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| ClipItem R->S only: repr(C) views, Swift builds its struct | 113.65 | 222.48 | 1.00 |
+| ClipItem round trip: repr(C) views both ways | 239.37 | 477.08 | 5.00 |
+| ClipItem round trip: flat buffer encode/decode both ways | 239.27 | 350.80 | 5.00 |
+| scalar record (24 B) round trip: by pointer in, pointer out | 2.03 | 2.41 | 0.00 |
+| scalar record (24 B) round trip: by value (C ABI: memory) | 1.53 | 1.54 | 0.00 |
+| scalar {f64,f64} HFA round trip by value (registers) | 0.92 | 0.93 | 0.00 |
+| scalar record (24 B) round trip: flat buffer field by field | 3.57 | 8.44 | 0.00 |
+| 100 records round trip: Swift [fl_sample] (memcpy) + Rust Vec | 125.20 | 353.80 | 2.00 |
+| 100 records round trip: Swift reads in place, writes Rust's Vec | 73.44 | 133.19 | 1.00 |
+| 100 records round trip: flat buffer field by field + Swift array | 634.54 | 947.06 | 2.00 |
+
+### 6a. One cross-thread wake (ping-pong between two Rust threads, RTT/2)  (load 24.78 28.96 26.50)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| spin on an atomic (both threads busy) | 53.12 | 149.17 | 0.00 |
+| __ulock_wait/__ulock_wake (futex-like, private) | 3721.82 | 5535.88 | 0.00 |
+| os_sync_wait_on_address/wake_by_address_any (public, 14.4+) | 2738.67 | 7652.08 | 0.00 |
+| std thread::park/unpark | 3981.10 | 5208.69 | 0.00 |
+| std Mutex + Condvar | 3909.16 | 6521.65 | 0.00 |
+| dispatch_semaphore | 1984.99 | 4160.74 | 0.00 |
+
+### 6b. Swift concurrency parts (Swift-side loops)  (load 24.40 28.31 26.41)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| Task {} spawn+run, 10k in flight, amortized | 432.76 | 692.28 | 4.00 |
+| Task.detached {} spawn+run, 10k in flight, amortized | 480.89 | 880.26 | 4.00 |
+| Task.immediate {} that never suspends (caller's thread) | 263.76 | 334.06 | 4.00 |
+| Task.immediate {} capturing nothing | 237.24 | 406.13 | 4.00 |
+| await withUnsafeContinuation, resumed inside its closure | 34.09 | 73.25 | 0.00 |
+| await withCheckedContinuation, resumed inside its closure | 81.27 | 160.74 | 1.00 |
+| await of a non-suspending async func inside a task | 24.84 | 40.27 | 0.00 |
+| continuation resumed by a foreign spinning thread (task rescheduled) | 15966.15 | 27231.96 | 0.00 |
+
+### 6c. Async call end to end: Rust starts Swift work and blocks until its callback  (load 22.71 27.26 26.13)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| Task.immediate { cb } (never suspends), Rust waits by spin | 310.83 | 326.06 | 4.00 |
+| Task.immediate { cb } (never suspends), Rust waits by ulock | 314.73 | 340.21 | 4.00 |
+| Task.immediate { cb } (never suspends), Rust waits by park | 311.97 | 406.83 | 4.00 |
+| Task { cb } (one hop to the global executor), Rust waits by spin | 8513.85 | 15055.41 | 4.00 |
+| Task { cb } (one hop to the global executor), Rust waits by ulock | 11636.35 | 15972.20 | 4.00 |
+| Task { cb } (one hop to the global executor), Rust waits by park | 6407.74 | 15941.47 | 4.00 |
+| Task.detached { cb }, Rust waits by spin | 16081.37 | 21928.33 | 4.00 |
+| Task.detached { cb }, Rust waits by ulock | 9054.07 | 12078.53 | 4.00 |
+| Task.detached { cb }, Rust waits by park | 6775.70 | 9627.96 | 4.00 |
+| Task.immediate { await Task.yield(); cb } (suspends once), Rust waits by spin | 8996.71 | 12528.85 | 5.00 |
+| Task.immediate { await Task.yield(); cb } (suspends once), Rust waits by ulock | 14063.66 | 19220.53 | 5.00 |
+| Task.immediate { await Task.yield(); cb } (suspends once), Rust waits by park | 12310.02 | 15634.61 | 5.00 |
+| DispatchQueue.global().async { cb } (Swift block), Rust waits by spin | 22069.13 | 24482.58 | 3.00 |
+| DispatchQueue.global().async { cb } (Swift block), Rust waits by ulock | 9301.66 | 12648.77 | 3.00 |
+| DispatchQueue.global().async { cb } (Swift block), Rust waits by park | 5719.82 | 10808.42 | 3.00 |
+| dispatch_async_f(global) from Rust (no Swift, no block), Rust waits by spin | 13818.78 | 30848.05 | 1.00 |
+| dispatch_async_f(global) from Rust (no Swift, no block), Rust waits by ulock | 8830.73 | 11315.19 | 1.00 |
+| dispatch_async_f(global) from Rust (no Swift, no block), Rust waits by park | 7795.89 | 9504.12 | 1.00 |
+
+### 7. Swift -> Rust closure (Int) -> Int  (load 29.09 26.71 26.04)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| Swift calls C fn pointer + context | 0.92 | 1.15 | 0.00 |
+| Swift calls a (Int) -> Int closure wrapping it | 3.16 | 6.84 | 0.00 |
+| Swift calls a (Int) throws -> Int closure wrapping it | 3.59 | 9.46 | 0.00 |
+| reference: Rust calls the same fn pointer | 0.92 | 0.92 | 0.00 |
+
+### 8. Event Swift -> one Rust subscriber, {kind: Int32, x, y: Double} (+ name: String)  (load 29.09 26.71 26.04)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| C struct by pointer, subscriber in a plain stored property | 1.04 | 1.07 | 0.00 |
+| C struct by pointer, subscriber behind an atomic pointer | 1.03 | 1.10 | 0.00 |
+| C struct by pointer, subscriber list behind a Mutex | 8.45 | 22.35 | 0.00 |
+| + String field as a view, Rust borrows &str | 4.24 | 10.64 | 0.00 |
+| + String field as a view, Rust owns a String | 16.89 | 47.71 | 1.00 |
+| + String field, flat buffer encode/decode, Rust owns a String | 15.11 | 19.36 | 1.00 |
+
+### 9. SharedRef: a Swift object held by Rust  (load 29.25 26.78 26.07)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| Swift passRetained to Rust, Rust drops (Swift release thunk) | 8.84 | 22.88 | 0.00 |
+| Rust clone+drop via Swift retain/release thunks | 4.22 | 12.46 | 0.00 |
+| Rust clone+drop via swift_retain/swift_release directly | 4.22 | 15.65 | 0.00 |
+| Rust clone+drop via objc_retain/objc_release (Rexc's SharedRef today) | 5.48 | 17.35 | 0.00 |
+| Rust lends it to Swift: _withUnsafeGuaranteedRef (no retain) | 0.92 | 1.73 | 0.00 |
+| Rust lends it to Swift: takeUnretainedValue (strong ref) | 1.23 | 1.23 | 0.00 |
+| Swift passRetained, Rust gives it back (takeRetainedValue) | 16.30 | 30.63 | 0.00 |
+| new Swift object to Rust and dropped (alloc + dealloc) | 24.32 | 24.48 | 1.00 |
+| contended swift_retain+swift_release, 1 threads on one object (mean of threads) | 4.24 | 4.66 | 0.00 |
+| contended swift_retain+swift_release, 2 threads on one object (mean of threads) | 14.67 | 18.69 | 0.00 |
+| contended swift_retain+swift_release, 4 threads on one object (mean of threads) | 52.65 | 132.71 | 0.00 |
+| contended swift_retain+swift_release, 8 threads on one object (mean of threads) | 200.29 | 490.24 | 0.00 |
+
+### 10. RexcBuffer-like shared memory  (load 35.32 28.11 26.55)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| Rust field write + other field read (volatile) | 0.33 | 0.33 | 0.00 |
+| Swift field write + other field read (raw pointer, Swift loop) | 0.79 | 0.79 | 0.00 |
+| 1 MB malloc + free | 105.31 | 154.76 | 1.00 |
+| 1 MB malloc + write one word + free | 105.45 | 105.99 | 1.00 |
+| 1 MB calloc + free | 1329.32 | 1927.19 | 1.00 |
+| 1 MB posix_memalign(16 KiB) + free | 105.38 | 230.38 | 1.00 |
+| 1 MB mmap + munmap | 522.06 | 1161.78 | 0.00 |
+| 1 MB mmap + write one word + munmap (one page fault) | 3038.60 | 4933.57 | 0.00 |
+| 1 MB vm_allocate + vm_deallocate | 447.26 | 923.16 | 0.00 |
+| 1 MB Swift UnsafeMutableRawPointer.allocate + deallocate | 102.33 | 103.25 | 1.00 |
+| 1 MB Swift allocate + write one word + deallocate | 103.12 | 103.51 | 1.00 |
+| 1 MB Swift Data(count:) (zeroed) | 1578.31 | 3267.40 | 2.00 |
+
+### 12. Rust-only paths and errors across the boundary  (load 36.21 28.76 26.81)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| direct #[inline(never)] method (reference) | 0.92 | 0.92 | 0.00 |
+| OnceLock<&'static dyn Service>.get() + dyn call | 0.92 | 0.92 | 0.00 |
+| AtomicPtr acquire load + null check + fl_add through it | 0.92 | 0.92 | 0.00 |
+| AtomicPtr relaxed load + null check + fl_add through it | 0.92 | 0.92 | 0.00 |
+| Result<i32, u32>: Ok | 0.92 | 0.92 | 0.00 |
+| Result<i32, u32>: Err(code) | 0.92 | 0.92 | 0.00 |
+| Result<i32, String>: Err(message) (allocates) | 10.80 | 21.35 | 1.00 |
+| Swift returns an error code: succeeds | 1.53 | 1.91 | 0.00 |
+| Swift returns an error code: fails | 1.23 | 2.05 | 0.00 |
+| Swift typed throws(FlError), caught in the thunk: succeeds | 2.15 | 2.75 | 0.00 |
+| Swift typed throws(FlError), caught in the thunk: fails | 7.37 | 23.23 | 0.00 |
+| Swift untyped throws (any Error), caught in the thunk: succeeds | 2.15 | 2.15 | 0.00 |
+| Swift untyped throws (any Error), caught in the thunk: fails | 62.98 | 112.13 | 1.00 |
+
+### 11. Main actor: from a background thread, run on main and get the result  (load 34.68 28.68 26.81)
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| DispatchQueue.main.async { cb } (Swift block), Rust waits by spin | 8913.47 | 17244.67 | 3.00 |
+| DispatchQueue.main.async { cb } (Swift block), Rust waits by ulock | 5485.64 | 11113.29 | 3.00 |
+| dispatch_async_f(main) from Rust (no Swift, no block), Rust waits by spin | 1197.06 | 1601.17 | 1.00 |
+| dispatch_async_f(main) from Rust (no Swift, no block), Rust waits by ulock | 5246.70 | 5906.81 | 1.00 |
+| Task { @MainActor in cb }, Rust waits by spin | 2477.59 | 3642.67 | 4.00 |
+| Task { @MainActor in cb }, Rust waits by ulock | 10578.91 | 16443.31 | 4.00 |
+| Task.immediate { @MainActor in cb }, Rust waits by spin | 2807.20 | 8258.43 | 4.00 |
+| Task.immediate { @MainActor in cb }, Rust waits by ulock | 8165.30 | 27424.09 | 4.00 |
+| Task { await MainActor.run { }; cb } (global executor, then main), Rust waits by spin | 14099.09 | 16617.90 | 4.00 |
+| Task { await MainActor.run { }; cb } (global executor, then main), Rust waits by ulock | 12031.54 | 15811.78 | 4.00 |
+| CFRunLoopPerformBlock(main) + CFRunLoopWakeUp, Rust waits by spin | 6490.38 | 7692.26 | 3.00 |
+| CFRunLoopPerformBlock(main) + CFRunLoopWakeUp, Rust waits by ulock | 5064.36 | 6655.38 | 3.00 |
+| DispatchQueue.main.sync { } (Swift) | 6775.55 | 8966.86 | 4.00 |
+| dispatch_sync_f(main) from Rust | 8932.81 | 16333.60 | 0.00 |
+
+Already on the main thread:
+
+| on main: direct call fl_add (reference) | 0.92 | 0.97 | 0.00 |
+| on main: pthread_main_np() check from Rust | 1.23 | 1.29 | 0.00 |
+| on main: Swift Thread.isMainThread check + work | 4.23 | 4.39 | 0.00 |
+| on main: MainActor.assumeIsolated { @MainActor var += x } | 70.52 | 74.87 | 1.00 |
+| on main: Task.immediate { @MainActor in cb } (runs inline) | 376.63 | 402.90 | 4.00 |
+
+load at end 29.52 25.75 25.78
+ 0:31  up  4:25, 12 users, load averages: 29.52 25.75 25.78

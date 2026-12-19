@@ -1,0 +1,19 @@
+[package]
+name = "rust-callgrind-floors"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Deterministic Rust-side instruction counts (iai-callgrind / Valgrind Callgrind on Linux)"
+
+[dev-dependencies]
+iai-callgrind = "0.16.2"
+
+[[bench]]
+name = "rust_floors"
+harness = false
+
+[profile.bench]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = true

@@ -1,0 +1,626 @@
+async | 256 in flight | bun | FLOOR napi_create_promise + raw uv_async + callback scope | 226.2 / 777.1 ns/op
+    napi_create_promise + one TSFN draining a queue | 568.8 / 1326
+    napi_create_promise + TSFN call per completion | 1010 / 1519
+    napi_async_work (libuv pool) | 826.2 / 1612
+    bun:ffi JSCallback threadsafe + JS promise | 1690 / 2531
+async | 256 in flight | bun-wasm | FLOOR Worker postMessage round trip | 1685 / 3133 ns/op
+async | 256 in flight | firefox-wasm | FLOOR Worker postMessage round trip | 6518 / 14881 ns/op
+async | 256 in flight | hermes | FLOOR worker -> loop task per completion | 1171 / 1934 ns/op
+    worker -> one loop task draining a queue | 1011 / 1971
+async | 256 in flight | node | FLOOR napi_create_promise + raw uv_async + callback scope | 233.4 / 360.5 ns/op
+    napi_create_promise + one TSFN draining a queue | 354.3 / 468.0
+    napi_create_promise + TSFN call per completion | 478.7 / 933.4
+    napi_async_work (libuv pool) | 1064 / 3245
+async | 256 in flight | node-wasm | FLOOR Worker postMessage round trip | 2496 / 3208 ns/op
+async | one at a time | bun | FLOOR napi_create_promise + raw uv_async + callback scope | 4991 / 21626 ns/op
+    napi_async_work (libuv pool) | 14201 / 21688
+    bun:ffi JSCallback threadsafe + JS promise | 9049 / 24934
+    napi_create_promise + TSFN call per completion | 8057 / 27051
+    napi_create_promise + one TSFN draining a queue | 23726 / 42472
+async | one at a time | bun-wasm | FLOOR Worker postMessage round trip | 19766 / 29636 ns/op
+    SharedArrayBuffer + Atomics.notify / waitAsync | 16352 / 30422
+async | one at a time | firefox-wasm | FLOOR SharedArrayBuffer + Atomics.notify / waitAsync | 10690 / 15720 ns/op
+    Worker postMessage round trip | 23930 / 39490
+async | one at a time | hermes | FLOOR worker -> one loop task draining a queue | 1307 / 3881 ns/op
+    worker -> loop task per completion | 992.1 / 4974
+async | one at a time | node | FLOOR napi_async_work (libuv pool) | 9069 / 19545 ns/op
+    napi_create_promise + raw uv_async + callback scope | 8919 / 23943
+    napi_create_promise + TSFN call per completion | 15900 / 25040
+    napi_create_promise + one TSFN draining a queue | 21664 / 29271
+async | one at a time | node-wasm | FLOOR Worker postMessage round trip | 12745 / 19889 ns/op
+    SharedArrayBuffer + Atomics.notify / waitAsync | 10663 / 20898
+bytes-in | 1 KiB | bun | FLOOR bun:ffi ptr argument (borrow) | 2.22 / 2.23 ns/op
+    napi get_buffer_info (borrow) | 38.82 / 41.56
+    napi get_typedarray_info (borrow) | 39.87 / 45.89
+    napi JS set() into scratch + call(len) | 53.57 / 55.04
+    napi get_typedarray_info + memcpy | 52.21 / 74.45
+bytes-in | 1 KiB | bun-wasm | FLOOR JS set() into memory + call(len) | 23.97 / 24.20 ns/op
+bytes-in | 1 KiB | firefox-wasm | FLOOR JS set() into memory + call(len) | 24.04 / 32.41 ns/op
+bytes-in | 1 KiB | hermes | FLOOR jsi getArrayBuffer data() (borrow) | 50.16 / 50.67 ns/op
+    jsi getArrayBuffer data() + memcpy | 64.99 / 65.71
+bytes-in | 1 KiB | node | FLOOR napi get_typedarray_info (borrow) | 26.66 / 26.79 ns/op
+    napi get_buffer_info (borrow) | 27.46 / 27.82
+    napi JS set() into scratch + call(len) | 37.81 / 37.89
+    napi get_typedarray_info + memcpy | 40.72 / 40.80
+    node:ffi 'buffer' argument (borrow) | 90.62 / 92.88
+bytes-in | 1 KiB | node-wasm | FLOOR JS set() into memory + call(len) | 20.97 / 21.05 ns/op
+bytes-in | 64 KiB | bun | FLOOR bun:ffi ptr argument (borrow) | 2.86 / 2.87 ns/op
+    napi get_buffer_info (borrow) | 37.79 / 40.80
+    napi get_typedarray_info (borrow) | 39.85 / 47.56
+    napi JS set() into scratch + call(len) | 1241 / 1312
+    napi get_typedarray_info + memcpy | 1205 / 1322
+bytes-in | 64 KiB | bun-wasm | FLOOR JS set() into memory + call(len) | 1051 / 1178 ns/op
+bytes-in | 64 KiB | firefox-wasm | FLOOR JS set() into memory + call(len) | 1294 / 2345 ns/op
+bytes-in | 64 KiB | hermes | FLOOR jsi getArrayBuffer data() (borrow) | 50.21 / 50.70 ns/op
+    jsi getArrayBuffer data() + memcpy | 1096 / 1148
+bytes-in | 64 KiB | node | FLOOR napi get_typedarray_info (borrow) | 27.78 / 27.85 ns/op
+    napi get_buffer_info (borrow) | 28.33 / 28.46
+    node:ffi 'buffer' argument (borrow) | 98.80 / 120.5
+    napi get_typedarray_info + memcpy | 1049 / 1104
+    napi JS set() into scratch + call(len) | 1043 / 1123
+bytes-in | 64 KiB | node-wasm | FLOOR JS set() into memory + call(len) | 1065 / 1161 ns/op
+bytes-out | 1 KiB | bun | FLOOR napi memcpy to scratch, JS reads in place | 39.68 / 46.73 ns/op
+    bun:ffi toArrayBuffer(ptr) (0 copy) | 105.3 / 139.7
+    napi create_buffer_copy | 85.34 / 169.3
+    napi memcpy to scratch + JS slice (owned) | 145.5 / 242.7
+    napi external arraybuffer + typedarray (0 copy) | 129.7 / 258.2
+    napi external buffer (0 copy) | 140.8 / 320.6
+    napi create_arraybuffer + memcpy + typedarray | 175.6 / 325.1
+bytes-out | 1 KiB | bun-wasm | FLOOR wasm writes memory, JS reads in place | 15.71 / 18.05 ns/op
+    wasm writes memory + new Uint8Array view | 42.24 / 43.12
+    wasm writes memory + slice (owned copy) | 103.1 / 196.0
+bytes-out | 1 KiB | firefox-wasm | FLOOR wasm writes memory, JS reads in place | 20.31 / 39.10 ns/op
+    wasm writes memory + new Uint8Array view | 61.33 / 129.5
+    wasm writes memory + slice (owned copy) | 341.1 / 785.8
+bytes-out | 1 KiB | hermes | FLOOR jsi memcpy to scratch, JS reads in place | 45.14 / 45.35 ns/op
+    jsi ArrayBuffer(MutableBuffer) external (0 copy) | 110.5 / 111.7
+    jsi new ArrayBuffer(n) + memcpy | 152.6 / 164.2
+    jsi ArrayBuffer(MutableBuffer) owned copy | 134.5 / 188.9
+bytes-out | 1 KiB | node | FLOOR napi memcpy to scratch, JS reads in place | 30.83 / 30.90 ns/op
+    napi external buffer (0 copy) | 332.9 / 433.1
+    napi create_arraybuffer + memcpy + typedarray | 196.7 / 437.3
+    napi memcpy to scratch + JS slice (owned) | 285.8 / 584.3
+    napi create_buffer_copy | 342.6 / 873.4
+    napi external arraybuffer + typedarray (0 copy) | 417.8 / 1107
+bytes-out | 1 KiB | node-wasm | FLOOR wasm writes memory, JS reads in place | 16.37 / 17.07 ns/op
+    wasm writes memory + new Uint8Array view | 35.92 / 36.96
+    wasm writes memory + slice (owned copy) | 240.3 / 600.5
+bytes-out | 64 KiB | bun | FLOOR napi external arraybuffer + typedarray (0 copy) | 328.4 / 562.1 ns/op
+    bun:ffi toArrayBuffer(ptr) (0 copy) | 258.9 / 1175
+    napi memcpy to scratch, JS reads in place | 1226 / 1390
+    napi external buffer (0 copy) | 852.8 / 2312
+    napi create_arraybuffer + memcpy + typedarray | 2478 / 4126
+    napi create_buffer_copy | 4541 / 4896
+    napi memcpy to scratch + JS slice (owned) | 4998 / 8085
+bytes-out | 64 KiB | bun-wasm | FLOOR wasm writes memory + new Uint8Array view | 1027 / 1078 ns/op
+    wasm writes memory, JS reads in place | 1067 / 1200
+    wasm writes memory + slice (owned copy) | 4538 / 5626
+bytes-out | 64 KiB | firefox-wasm | FLOOR wasm writes memory, JS reads in place | 1029 / 1232 ns/op
+    wasm writes memory + new Uint8Array view | 1294 / 2216
+    wasm writes memory + slice (owned copy) | 10183 / 13474
+bytes-out | 64 KiB | hermes | FLOOR jsi ArrayBuffer(MutableBuffer) external (0 copy) | 112.1 / 114.3 ns/op
+    jsi memcpy to scratch, JS reads in place | 1045 / 1122
+    jsi new ArrayBuffer(n) + memcpy | 2151 / 2288
+    jsi ArrayBuffer(MutableBuffer) owned copy | 2199 / 5965
+bytes-out | 64 KiB | node | FLOOR napi external arraybuffer + typedarray (0 copy) | 397.8 / 1116 ns/op
+    napi memcpy to scratch, JS reads in place | 1085 / 1348
+    napi external buffer (0 copy) | 371.9 / 3162
+    napi create_arraybuffer + memcpy + typedarray | 2498 / 4208
+    napi create_buffer_copy | 1661 / 4697
+    napi memcpy to scratch + JS slice (owned) | 9162 / 13400
+bytes-out | 64 KiB | node-wasm | FLOOR wasm writes memory, JS reads in place | 1068 / 1425 ns/op
+    wasm writes memory + new Uint8Array view | 1048 / 2403
+    wasm writes memory + slice (owned copy) | 8852 / 12059
+closure | create native closure | bun | FLOOR napi JS arrow capturing a number | 36.37 / 80.42 ns/op
+    napi create_function, static data | 116.4 / 178.1
+    napi create_function + add_finalizer | 189.4 / 508.5
+closure | create native closure | hermes | FLOOR JS arrow capturing a number | 24.59 / 24.95 ns/op
+    jsi createFromHostFunction | 122.4 / 151.4
+closure | create native closure | node | FLOOR napi JS arrow capturing a number | 24.42 / 25.98 ns/op
+    napi create_function, static data | 389.7 / 420.5
+    napi create_function + add_finalizer | 443.2 / 488.1
+closure | JS calls native closure | bun | FLOOR napi JS arrow over add | 33.54 / 49.56 ns/op
+    napi create_function with data | 29.92 / 51.32
+closure | JS calls native closure | bun-wasm | FLOOR JS arrow over wasm export | 2.45 / 2.45 ns/op
+closure | JS calls native closure | firefox-wasm | FLOOR JS arrow over wasm export | 3.88 / 4.81 ns/op
+closure | JS calls native closure | hermes | FLOOR jsi HostFunction with captured state | 18.72 / 18.77 ns/op
+closure | JS calls native closure | node | FLOOR napi create_function with data | 13.18 / 13.26 ns/op
+    napi JS arrow over add | 21.88 / 22.95
+closure | JS calls native closure | node-wasm | FLOOR JS arrow over wasm export | 2.95 / 2.97 ns/op
+closure | native calls JS fn(i) | bun | FLOOR bun:ffi JSCallback | 36.35 / 49.66 ns/op
+    napi held napi_ref + call_function | 56.01 / 58.54
+    napi call_function (handle scope each) | 49.97 / 93.25
+closure | native calls JS fn(i) | bun-wasm | FLOOR wasm calls static JS import | 3.07 / 3.08 ns/op
+    wasm externref fn + invoke(f, x) trampoline | 3.38 / 4.17
+closure | native calls JS fn(i) | firefox-wasm | FLOOR wasm calls static JS import | 4.02 / 4.53 ns/op
+    wasm externref fn + invoke(f, x) trampoline | 4.94 / 5.28
+closure | native calls JS fn(i) | hermes | FLOOR jsi Function::call | 21.16 / 21.32 ns/op
+closure | native calls JS fn(i) | node | FLOOR napi call_function (handle scope each) | 65.41 / 65.69 ns/op
+    napi held napi_ref + call_function | 68.61 / 70.71
+    node:ffi registerCallback | 78.02 / 78.16
+closure | native calls JS fn(i) | node-wasm | FLOOR wasm externref fn + invoke(f, x) trampoline | 3.93 / 3.98 ns/op
+    wasm calls static JS import | 3.63 / 4.54
+echo | a16 | bun | FLOOR bun:ffi latin1Write + call + latin1Slice | 33.17 / 33.72 ns/op
+    bun:ffi utf8Write + call + utf8Slice | 43.96 / 60.08
+    napi utf8 in + utf8 out | 58.39 / 61.57
+    napi utf16 in + utf16 out | 57.13 / 73.80
+    napi utf8Write + call + utf8Slice | 76.95 / 91.14
+    napi latin1 in + latin1 out | 60.51 / 104.3
+echo | a16 | bun-wasm | FLOOR wasm latin1Write + call + latin1Slice | 36.57 / 38.18 ns/op
+    wasm utf8Write + call + utf8Slice | 45.13 / 45.64
+    wasm encodeInto + call + TextDecoder | 62.82 / 63.65
+echo | a16 | firefox-wasm | FLOOR wasm encodeInto + call + TextDecoder | 273.8 / 463.7 ns/op
+echo | a16 | hermes | FLOOR jsi getStringData in + createFromAscii/Utf16 out | 50.71 / 52.10 ns/op
+    jsi utf8() in + createFromUtf8 out | 54.46 / 55.94
+echo | a16 | node | FLOOR v8 ValueView in + NewFrom*Byte out | 19.03 / 21.26 ns/op
+    napi latin1 in + latin1 out | 35.83 / 37.27
+    napi utf8 in + utf8 out | 47.80 / 49.57
+    napi utf8Write + call + utf8Slice | 89.69 / 91.92
+    napi utf16 in + utf16 out | 134.1 / 201.5
+echo | a16 | node-wasm | FLOOR wasm latin1Write + call + latin1Slice | 58.67 / 60.20 ns/op
+    wasm utf8Write + call + utf8Slice | 66.69 / 159.5
+    wasm encodeInto + call + TextDecoder | 233.2 / 241.6
+echo | a1k | bun | FLOOR napi latin1 in + latin1 out | 109.1 / 117.7 ns/op
+    bun:ffi utf8Write + call + utf8Slice | 108.4 / 122.4
+    bun:ffi latin1Write + call + latin1Slice | 86.31 / 135.6
+    napi utf8Write + call + utf8Slice | 149.9 / 164.8
+    napi utf8 in + utf8 out | 133.4 / 181.3
+    napi utf16 in + utf16 out | 158.1 / 206.7
+echo | a1k | bun-wasm | FLOOR wasm latin1Write + call + latin1Slice | 99.57 / 105.0 ns/op
+    wasm utf8Write + call + utf8Slice | 126.1 / 156.1
+    wasm encodeInto + call + TextDecoder | 222.5 / 509.4
+echo | a1k | firefox-wasm | FLOOR wasm encodeInto + call + TextDecoder | 740.3 / 1314 ns/op
+echo | a1k | hermes | FLOOR jsi getStringData in + createFromAscii/Utf16 out | 88.09 / 90.45 ns/op
+    jsi utf8() in + createFromUtf8 out | 158.9 / 160.6
+echo | a1k | node | FLOOR v8 ValueView in + NewFrom*Byte out | 90.49 / 91.63 ns/op
+    napi latin1 in + latin1 out | 80.81 / 92.95
+    napi utf8Write + call + utf8Slice | 179.2 / 179.9
+    napi utf16 in + utf16 out | 203.1 / 205.9
+    napi utf8 in + utf8 out | 128.1 / 272.1
+echo | a1k | node-wasm | FLOOR wasm latin1Write + call + latin1Slice | 123.1 / 123.7 ns/op
+    wasm utf8Write + call + utf8Slice | 157.9 / 160.0
+    wasm encodeInto + call + TextDecoder | 219.7 / 267.8
+echo | u16 | bun | FLOOR napi utf16 in + utf16 out | 64.05 / 83.63 ns/op
+    bun:ffi utf8Write + call + utf8Slice | 97.17 / 101.6
+    napi utf8 in + utf8 out | 104.0 / 156.8
+    napi utf8Write + call + utf8Slice | 131.2 / 167.2
+echo | u16 | bun-wasm | FLOOR wasm utf8Write + call + utf8Slice | 97.71 / 99.17 ns/op
+    wasm encodeInto + call + TextDecoder | 115.9 / 215.4
+echo | u16 | firefox-wasm | FLOOR wasm encodeInto + call + TextDecoder | 294.0 / 386.1 ns/op
+echo | u16 | hermes | FLOOR jsi getStringData in + createFromAscii/Utf16 out | 59.84 / 60.88 ns/op
+    jsi utf8() in + createFromUtf8 out | 215.4 / 217.4
+echo | u16 | node | FLOOR napi utf16 in + utf16 out | 38.63 / 38.93 ns/op
+    v8 ValueView in + NewFrom*Byte out | 24.06 / 59.70
+    napi utf8 in + utf8 out | 122.9 / 124.4
+    napi utf8Write + call + utf8Slice | 224.4 / 228.0
+echo | u16 | node-wasm | FLOOR wasm utf8Write + call + utf8Slice | 201.6 / 203.7 ns/op
+    wasm encodeInto + call + TextDecoder | 216.8 / 219.1
+events | 100k events | bun | FLOOR one TSFN signal per batch, payloads in shared Int32Array, 1 JS call per batch | 1.23 / 1.55 ms/100k
+    raw uv_async per batch, shared Int32Array | 1.30 / 1.90
+    Tick {index,label} records: one TSFN signal per batch, 16 B slots, JS builds each | 3.28 / 6.66
+    one TSFN signal per batch, call_function per event | 6.14 / 10.54
+    TSFN call per event | 12.82 / 18.27
+    bun:ffi JSCallback threadsafe per event | 39.81 / 48.29
+events | 100k events | bun-wasm | FLOOR Worker postMessage per 1024 events (transferred Int32Array) | 0.70 / 1.54 ms/100k
+    Worker postMessage per event | 46.48 / 63.81
+events | 100k events | firefox-wasm | FLOOR Worker postMessage per 1024 events (transferred Int32Array) | 0.84 / 1.00 ms/100k
+    Worker postMessage per event | 245.1 / 262.4
+events | 100k events | hermes | FLOOR jsi one loop task per batch, shared Int32Array, 1 JS call per batch | 2.07 / 3.42 ms/100k
+    jsi one loop task per batch, Function::call per event | 3.98 / 8.72
+    jsi loop task per event | 10.55 / 13.27
+events | 100k events | node | FLOOR raw uv_async per batch, shared Int32Array | 1.00 / 1.41 ms/100k
+    one TSFN signal per batch, payloads in shared Int32Array, 1 JS call per batch | 1.57 / 2.37
+    Tick {index,label} records: one TSFN signal per batch, 16 B slots, JS builds each | 5.94 / 8.51
+    one TSFN signal per batch, call_function per event | 7.20 / 13.46
+    TSFN call per event | 15.27 / 36.37
+events | 100k events | node-wasm | FLOOR Worker postMessage per 1024 events (transferred Int32Array) | 0.39 / 4.46 ms/100k
+    Worker postMessage per event | 69.67 / 81.31
+load | instantiate floor.wasm (repeat) | bun-wasm | FLOOR WebAssembly.Module + Instance (sync) | 145541 / 1920291 ns/op
+load | instantiate floor.wasm (repeat) | firefox-wasm | FLOOR WebAssembly.Module + Instance (sync) | 140000 / 170000 ns/op
+load | instantiate floor.wasm (repeat) | node-wasm | FLOOR WebAssembly.Module + Instance (sync) | 401975 / 1877256 ns/op
+load | instantiate tiny.wasm (repeat) | bun-wasm | FLOOR WebAssembly.Module + Instance (sync) | 43989 / 133411 ns/op
+load | instantiate tiny.wasm (repeat) | firefox-wasm | FLOOR WebAssembly.Module + Instance (sync) | 28279 / 48770 ns/op
+load | instantiate tiny.wasm (repeat) | node-wasm | FLOOR WebAssembly.Module + Instance (sync) | 2458 / 2750 ns/op
+load | load + first call | bun | FLOOR napi tiny.node (1 function), process.dlopen | 0.31 / 0.38 ms
+    napi floor.node (90 functions, refs), process.dlopen | 0.57 / 0.69
+    bun:ffi dlopen, 1 symbol | 0.83 / 0.97
+    wasm tiny.wasm, readFileSync + Module + Instance | 1.62 / 2.01
+    napi tiny.node, require() | 1.32 / 2.03
+    wasm floor.wasm (16 MiB memory), readFileSync + Module + Instance | 1.88 / 2.39
+load | load + first call | node | FLOOR wasm tiny.wasm, readFileSync + Module + Instance | 0.25 / 0.29 ms
+    wasm floor.wasm (16 MiB memory), readFileSync + Module + Instance | 0.31 / 0.40
+    napi tiny.node (1 function), process.dlopen | 0.31 / 0.41
+    napi floor.node (90 functions, refs), process.dlopen | 0.63 / 0.68
+    napi tiny.node, require() | 0.69 / 0.77
+    node:ffi dlopen, 1 symbol | 1.08 / 1.18
+object | create + 1 call | bun | FLOOR napi number handle, explicit free | 89.66 / 155.6 ns/op
+    napi number handle + FinalizationRegistry | 89.84 / 173.5
+    napi napi_wrap, no finalizer | 206.0 / 354.2
+    napi create_external + finalizer | 148.7 / 370.9
+    napi napi_wrap + finalizer | 304.7 / 511.9
+object | create + 1 call | bun-wasm | FLOOR number handle, explicit free | 12.80 / 41.37 ns/op
+    number handle + FinalizationRegistry | 15.03 / 44.65
+object | create + 1 call | firefox-wasm | FLOOR number handle, explicit free | 9.92 / 12.11 ns/op
+    number handle + FinalizationRegistry | 170.9 / 443.6
+object | create + 1 call | hermes | FLOOR number handle, explicit free | 78.14 / 78.26 ns/op
+    jsi NativeState on plain object + get(obj) | 102.5 / 106.3
+    number handle + FinalizationRegistry | 89.13 / 161.6
+    jsi HostObject (make_shared) + property get | 106.0 / 179.9
+object | create + 1 call | node | FLOOR napi number handle, explicit free | 64.63 / 131.0 ns/op
+    napi number handle + FinalizationRegistry | 49.40 / 182.9
+    napi napi_wrap, no finalizer | 240.7 / 309.6
+    napi create_external + finalizer | 97.84 / 328.8
+    napi napi_wrap + finalizer | 308.9 / 338.9
+object | create + 1 call | node-exp | FLOOR napi-exp number handle, explicit free | 59.46 / 122.9 ns/op
+    napi-exp number handle + FinalizationRegistry | 60.41 / 266.4
+    napi-exp napi_wrap + finalizer | 286.7 / 343.2
+    napi-exp create_external + finalizer | 175.5 / 373.4
+    napi-exp napi_wrap, no finalizer | 251.7 / 425.3
+object | create + 1 call | node-wasm | FLOOR number handle, explicit free | 5.69 / 5.72 ns/op
+    number handle + FinalizationRegistry | 13.02 / 21.37
+object | method call | bun | FLOOR napi napi_unwrap(this) | 33.32 / 50.39 ns/op
+    napi number handle (int32 arg) | 29.22 / 54.84
+    napi get_value_external(arg) | 36.41 / 89.04
+object | method call | bun-wasm | FLOOR number handle (i32 arg) | 2.25 / 2.25 ns/op
+object | method call | firefox-wasm | FLOOR number handle (i32 arg) | 3.77 / 4.39 ns/op
+object | method call | hermes | FLOOR jsi HostObject property get (value) | 19.25 / 19.31 ns/op
+    number handle (number arg) | 25.98 / 26.18
+    jsi getNativeState(arg) | 36.60 / 36.77
+    jsi HostObject get('get') + call | 41.32 / 41.41
+object | method call | node | FLOOR napi get_value_external(arg) | 18.09 / 18.15 ns/op
+    napi number handle (int32 arg) | 18.70 / 18.72
+    napi napi_unwrap(this) | 52.62 / 52.72
+object | method call | node-exp | FLOOR napi-exp get_value_external(arg) | 18.39 / 18.43 ns/op
+    napi-exp number handle (int32 arg) | 18.35 / 45.39
+    napi-exp napi_unwrap(this) | 54.86 / 55.07
+object | method call | node-wasm | FLOOR number handle (i32 arg) | 2.11 / 2.13 ns/op
+ready | await, one at a time | bun | FLOOR napi_create_promise + resolve at once | 76.89 / 118.1 ns/op
+    await native sync result (no promise) | 57.26 / 139.2
+    async function wrapping native sync call | 63.59 / 174.7
+    Promise.resolve(native sync result) | 65.63 / 182.2
+ready | await, one at a time | bun-wasm | FLOOR Promise.resolve(wasm sync result) | 37.41 / 44.21 ns/op
+    await wasm sync result (no promise) | 35.05 / 52.49
+ready | await, one at a time | firefox-wasm | FLOOR await wasm sync result (no promise) | 10.00 / 11.00 ns/op
+    Promise.resolve(wasm sync result) | 51.00 / 53.00
+ready | await, one at a time | hermes | FLOOR .then chain on cached Promise.resolve (no async fn) | 431.3 / 451.0 ns/op
+    await native sync result (no promise) | 634.1 / 653.7
+    native calls cached Promise.resolve | 672.5 / 700.7
+    Promise.resolve(native sync result) | 690.9 / 778.5
+ready | await, one at a time | node | FLOOR await native sync result (no promise) | 44.35 / 44.67 ns/op
+    Promise.resolve(native sync result) | 51.72 / 53.77
+    async function wrapping native sync call | 51.41 / 53.84
+    napi_create_promise + resolve at once | 136.0 / 189.9
+ready | await, one at a time | node-wasm | FLOOR await wasm sync result (no promise) | 22.97 / 26.64 ns/op
+    Promise.resolve(wasm sync result) | 32.45 / 41.92
+rec10-in | 10 scalars | bun | FLOOR bun:ffi fields as 10 arguments | 2.07 / 2.08 ns/op
+    bun:ffi JS writes f64 scratch + call() | 3.62 / 12.40
+    napi JS writes f64 scratch + call() | 27.15 / 39.32
+    napi JS spreads fields as arguments | 64.31 / 130.4
+    napi get_named_property x10 | 185.8 / 219.6
+    napi cached keys + get_property x10 | 225.3 / 242.1
+rec10-in | 10 scalars | bun-wasm | FLOOR wasm export with 10 scalar params | 13.50 / 13.75 ns/op
+    JS writes f64 memory + call() | 40.72 / 42.56
+rec10-in | 10 scalars | firefox-wasm | FLOOR JS writes f64 memory + call() | 9.89 / 10.25 ns/op
+    wasm export with 10 scalar params | 9.92 / 10.80
+rec10-in | 10 scalars | hermes | FLOOR jsi JS spreads fields as arguments | 116.9 / 117.3 ns/op
+    jsi cached PropNameID getProperty x10 | 137.5 / 138.3
+    jsi JS writes f64 scratch + call() | 162.4 / 163.1
+    jsi getProperty(const char*) x10 | 343.7 / 346.8
+rec10-in | 10 scalars | node | FLOOR napi JS writes f64 scratch + call() | 14.87 / 14.89 ns/op
+    napi JS spreads fields as arguments | 53.11 / 53.72
+    node:ffi fields as 10 arguments | 221.2 / 223.5
+    napi cached keys + get_property x10 | 446.8 / 449.4
+    napi get_named_property x10 | 580.5 / 596.9
+rec10-in | 10 scalars | node-wasm | FLOOR JS writes f64 memory + call() | 4.41 / 4.43 ns/op
+    wasm export with 10 scalar params | 7.86 / 7.97
+rec10-out | 10 scalars | bun | FLOOR bun:ffi f64 scratch, JS builds object | 2.18 / 2.19 ns/op
+    napi f64 scratch, JS builds object | 21.05 / 22.51
+    napi f64 scratch, JS reads 2 fields (no object) | 21.24 / 41.85
+    napi array of values, JS builds | 168.4 / 179.1
+    napi set_named_property x10 | 275.1 / 283.4
+    napi create_object_with_properties | 281.6 / 298.1
+    napi call cached JS factory(10 args) | 297.7 / 307.5
+    napi cached keys + set_property x10 | 312.0 / 484.3
+    napi define_properties (cached keys) | 403.0 / 777.4
+    napi define_properties (utf8name) | 552.0 / 1054
+rec10-out | 10 scalars | bun-wasm | FLOOR wasm f64 memory, JS reads 2 fields (no object) | 4.10 / 4.11 ns/op
+    wasm f64 memory, JS builds object | 4.39 / 4.39
+    wasm calls JS import make10(10 scalars) -> externref | 16.45 / 20.29
+rec10-out | 10 scalars | firefox-wasm | FLOOR wasm f64 memory, JS reads 2 fields (no object) | 5.92 / 8.29 ns/op
+    wasm f64 memory, JS builds object | 6.86 / 8.59
+    wasm calls JS import make10(10 scalars) -> externref | 14.03 / 15.33
+rec10-out | 10 scalars | hermes | FLOOR jsi f64 scratch, JS builds object | 38.98 / 67.00 ns/op
+    jsi call cached JS factory(10 args) | 140.1 / 141.6
+    jsi cached PropNameID setProperty x10 | 323.8 / 329.6
+    jsi setProperty(const char*) x10 | 737.6 / 744.7
+rec10-out | 10 scalars | node | FLOOR napi f64 scratch, JS reads 2 fields (no object) | 10.75 / 10.81 ns/op
+    napi f64 scratch, JS builds object | 22.66 / 24.80
+    napi call cached JS factory(10 args) | 96.43 / 98.65
+    v8 Object::New(proto, names, values) | 166.9 / 175.0
+    napi create_object_with_properties | 263.2 / 268.4
+    v8 Object::New + CreateDataProperty x10 | 368.2 / 376.2
+    napi define_properties (cached keys) | 437.6 / 451.1
+    napi define_properties (utf8name) | 589.9 / 605.2
+    napi array of values, JS builds | 635.9 / 654.6
+    napi cached keys + set_property x10 | 1018 / 1036
+    napi set_named_property x10 | 1135 / 1182
+rec10-out | 10 scalars | node-wasm | FLOOR wasm f64 memory, JS reads 2 fields (no object) | 4.63 / 4.69 ns/op
+    wasm f64 memory, JS builds object | 8.91 / 10.05
+    wasm calls JS import make10(10 scalars) -> externref | 33.65 / 42.89
+rec4-in | {name,tags,active,score} | bun | FLOOR napi JS spreads fields as arguments | 110.5 / 134.4 ns/op
+    napi cached keys + get_property x4 | 181.3 / 183.2
+    napi get_named_property x4 | 219.4 / 412.5
+rec4-in | {name,tags,active,score} | hermes | FLOOR jsi JS spreads fields as arguments | 106.8 / 107.4 ns/op
+    jsi cached PropNameID getProperty x4 | 132.1 / 132.6
+    jsi getProperty(const char*) x4 | 241.6 / 601.5
+rec4-in | {name,tags,active,score} | node | FLOOR napi JS spreads fields as arguments | 143.1 / 149.6 ns/op
+    napi cached keys + get_property x4 | 314.4 / 322.6
+    napi get_named_property x4 | 394.9 / 404.8
+rec4-out | {name,tags,active,score} | bun | FLOOR napi encode to scratch, JS decodes | 84.40 / 98.85 ns/op
+    napi call cached JS factory(4 args) | 186.7 / 274.3
+    napi array of values, JS builds | 190.4 / 291.6
+    napi create_object_with_properties | 232.3 / 297.0
+    napi set_named_property x4 | 281.9 / 297.7
+    napi define_properties (utf8name) | 336.4 / 416.4
+    napi define_properties (cached keys) | 268.6 / 441.2
+    napi cached keys + set_property x4 | 241.9 / 445.8
+rec4-out | {name,tags,active,score} | bun-wasm | FLOOR wasm encodes memory, JS decodes (TextDecoder) | 151.8 / 167.0 ns/op
+    wasm encodes memory, JS decodes (fromCharCode) | 214.0 / 225.9
+rec4-out | {name,tags,active,score} | firefox-wasm | FLOOR wasm encodes memory, JS decodes (fromCharCode) | 355.3 / 441.8 ns/op
+    wasm encodes memory, JS decodes (TextDecoder) | 415.9 / 556.4
+rec4-out | {name,tags,active,score} | hermes | FLOOR jsi call cached JS factory(4 args) | 177.8 / 181.2 ns/op
+    jsi cached PropNameID setProperty x4 | 236.7 / 243.2
+    jsi setProperty(const char*) x4 | 443.3 / 452.7
+    jsi encode to scratch, JS decodes | 647.5 / 732.1
+rec4-out | {name,tags,active,score} | node | FLOOR napi encode to scratch, JS decodes | 194.9 / 197.7 ns/op
+    napi call cached JS factory(4 args) | 253.1 / 256.5
+    napi create_object_with_properties | 329.7 / 334.1
+    napi define_properties (cached keys) | 393.4 / 400.9
+    napi define_properties (utf8name) | 431.3 / 449.5
+    napi set_named_property x4 | 594.7 / 604.3
+    napi cached keys + set_property x4 | 545.8 / 898.2
+    napi array of values, JS builds | 440.9 / 1406
+rec4-out | {name,tags,active,score} | node-wasm | FLOOR wasm encodes memory, JS decodes (fromCharCode) | 176.8 / 185.7 ns/op
+    wasm encodes memory, JS decodes (TextDecoder) | 336.3 / 340.4
+state-out | BenchState (8 fields) | bun | FLOOR bun:ffi encode to scratch, JS decodes (utf8Slice) | 200.7 / 324.4 ns/op
+    napi encode to scratch, JS decodes (utf8Slice) | 223.3 / 400.9
+    napi call cached JS factory(8 args) | 226.7 / 428.9
+    napi create_object_with_properties | 350.0 / 472.0
+state-out | BenchState (8 fields) | node | FLOOR napi call cached JS factory(8 args) | 158.2 / 159.8 ns/op
+    napi create_object_with_properties | 289.7 / 298.9
+    napi encode to scratch, JS decodes (utf8Slice) | 327.8 / 331.0
+str-in | a16 | bun | FLOOR bun:ffi encodeInto scratch + in_ptr(u8,len) | 13.45 / 14.60 ns/op
+    napi Buffer utf8Write scratch + call(len) | 39.13 / 42.13
+    napi get_value_string_utf16 | 37.91 / 44.60
+    napi Buffer latin1Write scratch + call(len) | 40.47 / 45.95
+    napi get_value_string_latin1 | 43.06 / 46.26
+    napi get_value_string_utf8 (stack buffer) | 38.55 / 58.80
+    napi utf8 length, malloc, copy | 56.92 / 59.77
+    napi encodeInto scratch + call(len) | 44.00 / 62.24
+str-in | a16 | bun-wasm | FLOOR wasm Buffer latin1Write memory + call(len) | 13.49 / 13.52 ns/op
+    wasm Buffer utf8Write memory + call(len) | 14.25 / 14.33
+    wasm encodeInto memory + call(len) | 18.64 / 20.44
+    wasm charCodeAt loop into memory + call(len) | 40.11 / 40.43
+    wasm js-string builtins charCodeAt loop [native] | 59.12 / 59.46
+str-in | a16 | firefox-wasm | FLOOR wasm charCodeAt loop into memory + call(len) | 24.92 / 92.85 ns/op
+    wasm js-string builtins charCodeAt loop [native] | 76.49 / 176.4
+    wasm encodeInto memory + call(len) | 160.3 / 292.2
+str-in | a16 | hermes | FLOOR jsi getStringData (no copy) | 34.68 / 34.97 ns/op
+    jsi String::utf8 (std::string) | 38.44 / 38.51
+    jsi String::utf16 (std::u16string) | 51.59 / 62.20
+    JS charCodeAt loop into scratch + call(len) | 827.6 / 1039
+str-in | a16 | node | FLOOR v8 Fast API + ValueView (no copy) | 8.89 / 8.93 ns/op
+    v8 String::ValueView (no copy) | 10.02 / 10.15
+    v8 WriteUtf8V2 (copy) | 18.73 / 18.79
+    v8 Fast API + WriteUtf8V2 (copy) | 16.86 / 22.87
+    napi get_value_string_latin1 | 23.18 / 23.31
+    napi Buffer utf8Write scratch + call(len) | 32.01 / 33.03
+    napi get_value_string_utf8 (stack buffer) | 32.67 / 33.35
+    napi Buffer latin1Write scratch + call(len) | 35.03 / 35.32
+    napi utf8 length, malloc, copy | 50.33 / 50.86
+    napi encodeInto scratch + call(len) | 51.75 / 51.91
+    napi get_value_string_utf16 | 69.02 / 69.49
+    node:ffi 'string' argument | 93.32 / 94.26
+str-in | a16 | node-wasm | FLOOR wasm charCodeAt loop into memory + call(len) | 11.95 / 11.97 ns/op
+    wasm Buffer utf8Write memory + call(len) | 14.51 / 14.59
+    wasm js-string builtins charCodeAt loop [native] | 14.90 / 14.92
+    wasm Buffer latin1Write memory + call(len) | 15.00 / 15.13
+    wasm encodeInto memory + call(len) | 32.23 / 32.38
+str-in | a1k | bun | FLOOR bun:ffi encodeInto scratch + in_ptr(u8,len) | 36.79 / 38.44 ns/op
+    napi Buffer latin1Write scratch + call(len) | 52.50 / 54.12
+    napi get_value_string_utf8 (stack buffer) | 61.82 / 64.21
+    napi get_value_string_utf16 | 61.47 / 72.31
+    napi get_value_string_latin1 | 52.31 / 75.10
+    napi Buffer utf8Write scratch + call(len) | 64.18 / 97.11
+    napi encodeInto scratch + call(len) | 65.88 / 98.02
+    napi utf8 length, malloc, copy | 110.2 / 182.1
+str-in | a1k | bun-wasm | FLOOR wasm Buffer latin1Write memory + call(len) | 27.04 / 27.22 ns/op
+    wasm Buffer utf8Write memory + call(len) | 37.08 / 37.10
+    wasm encodeInto memory + call(len) | 37.06 / 37.87
+    wasm charCodeAt loop into memory + call(len) | 641.9 / 642.1
+    wasm js-string builtins charCodeAt loop [native] | 3150 / 3191
+str-in | a1k | firefox-wasm | FLOOR wasm encodeInto memory + call(len) | 258.3 / 879.8 ns/op
+    wasm charCodeAt loop into memory + call(len) | 1190 / 3202
+    wasm js-string builtins charCodeAt loop [native] | 4988 / 9322
+str-in | a1k | hermes | FLOOR jsi getStringData (no copy) | 34.83 / 34.88 ns/op
+    jsi String::utf8 (std::string) | 68.87 / 70.36
+    jsi String::utf16 (std::u16string) | 71.92 / 74.70
+    JS charCodeAt loop into scratch + call(len) | 48960 / 49048
+str-in | a1k | node | FLOOR v8 Fast API + ValueView (no copy) | 9.51 / 9.54 ns/op
+    v8 String::ValueView (no copy) | 10.73 / 10.76
+    v8 Fast API + WriteUtf8V2 (copy) | 27.28 / 27.40
+    v8 WriteUtf8V2 (copy) | 28.83 / 28.89
+    napi get_value_string_utf8 (stack buffer) | 42.63 / 43.02
+    napi get_value_string_utf16 | 43.44 / 43.52
+    napi get_value_string_latin1 | 44.23 / 44.53
+    napi Buffer latin1Write scratch + call(len) | 45.48 / 48.25
+    napi Buffer utf8Write scratch + call(len) | 64.84 / 65.11
+    napi encodeInto scratch + call(len) | 77.83 / 79.23
+    napi utf8 length, malloc, copy | 107.2 / 108.8
+    node:ffi 'string' argument | 172.0 / 172.3
+str-in | a1k | node-wasm | FLOOR wasm Buffer latin1Write memory + call(len) | 28.73 / 29.14 ns/op
+    wasm Buffer utf8Write memory + call(len) | 48.45 / 48.67
+    wasm encodeInto memory + call(len) | 56.29 / 56.40
+    wasm js-string builtins charCodeAt loop [native] | 792.9 / 800.2
+    wasm charCodeAt loop into memory + call(len) | 1263 / 1266
+str-in | u16 | bun | FLOOR napi get_value_string_utf16 | 45.02 / 55.70 ns/op
+    bun:ffi encodeInto scratch + in_ptr(u8,len) | 30.24 / 58.88
+    napi encodeInto scratch + call(len) | 61.07 / 62.99
+    napi get_value_string_utf8 (stack buffer) | 61.38 / 63.72
+    napi Buffer utf8Write scratch + call(len) | 56.35 / 80.28
+    napi utf8 length, malloc, copy | 88.04 / 96.87
+str-in | u16 | bun-wasm | FLOOR wasm Buffer utf8Write memory + call(len) | 28.24 / 28.60 ns/op
+    wasm encodeInto memory + call(len) | 30.17 / 31.86
+str-in | u16 | firefox-wasm | FLOOR wasm encodeInto memory + call(len) | 124.1 / 397.7 ns/op
+str-in | u16 | hermes | FLOOR jsi getStringData (no copy) | 34.51 / 34.66 ns/op
+    jsi String::utf16 (std::u16string) | 49.36 / 50.06
+    jsi String::utf8 (std::string) | 130.5 / 132.9
+str-in | u16 | node | FLOOR v8 Fast API + ValueView (no copy) | 9.20 / 9.23 ns/op
+    v8 String::ValueView (no copy) | 10.49 / 10.51
+    napi get_value_string_utf16 | 23.91 / 23.97
+    v8 Fast API + WriteUtf8V2 (copy) | 32.31 / 32.41
+    v8 WriteUtf8V2 (copy) | 33.75 / 33.95
+    napi get_value_string_utf8 (stack buffer) | 48.81 / 48.99
+    napi encodeInto scratch + call(len) | 69.57 / 69.96
+    napi utf8 length, malloc, copy | 77.16 / 77.51
+    napi Buffer utf8Write scratch + call(len) | 98.21 / 98.81
+    node:ffi 'string' argument | 166.0 / 167.2
+str-in | u16 | node-wasm | FLOOR wasm encodeInto memory + call(len) | 49.80 / 49.99 ns/op
+    wasm Buffer utf8Write memory + call(len) | 73.31 / 73.50
+str-out | a16 | bun | FLOOR bun:ffi new CString(ptr) | 21.80 / 22.29 ns/op
+    bun:ffi scratch + latin1Slice | 22.27 / 22.59
+    napi cached napi_ref (constant) | 29.63 / 34.70
+    napi utf8 | 39.07 / 41.90
+    napi property key latin1 | 41.42 / 45.02
+    napi property key utf8 (internalized) | 40.49 / 55.25
+    napi scratch + Buffer utf8Slice | 52.83 / 57.93
+    napi external latin1 | 43.70 / 59.13
+    napi utf16 | 40.17 / 64.47
+    napi scratch + Buffer latin1Slice | 44.95 / 67.37
+    napi latin1 | 42.00 / 73.57
+    napi scratch + TextDecoder | 72.32 / 80.36
+    napi scratch + fromCharCode.apply | 110.6 / 121.1
+str-out | a16 | bun-wasm | FLOOR wasm writes memory + Buffer latin1Slice | 23.51 / 24.14 ns/op
+    wasm writes memory + Buffer utf8Slice | 33.07 / 33.95
+    wasm writes memory + TextDecoder.decode(subarray) | 49.93 / 53.17
+    wasm writes memory + fromCharCode.apply | 89.01 / 91.41
+str-out | a16 | firefox-wasm | FLOOR wasm writes memory + fromCharCode.apply | 176.1 / 375.2 ns/op
+    wasm writes memory + TextDecoder.decode(subarray) | 173.2 / 424.6
+str-out | a16 | hermes | FLOOR jsi cached jsi::String (constant) | 22.98 / 23.16 ns/op
+    jsi createFromAscii | 29.85 / 30.34
+    jsi createFromUtf8 | 33.58 / 34.11
+    jsi scratch + fromCharCode.apply | 282.7 / 316.1
+str-out | a16 | node | FLOOR v8 String::NewFromOneByte | 12.48 / 12.59 ns/op
+    v8 String::NewFromUtf8 | 16.50 / 16.97
+    napi latin1 | 20.15 / 20.30
+    napi utf8 | 20.59 / 20.94
+    napi property key latin1 | 23.88 / 23.95
+    napi cached napi_ref (constant) | 12.39 / 26.61
+    node:ffi toString(ptr) | 28.75 / 29.07
+    napi property key utf8 (internalized) | 27.20 / 37.39
+    napi external latin1 | 34.03 / 46.07
+    napi scratch + Buffer latin1Slice | 57.15 / 58.25
+    napi scratch + Buffer utf8Slice | 63.27 / 63.61
+    napi utf16 | 69.54 / 70.74
+    napi scratch + fromCharCode.apply | 96.58 / 191.9
+    napi scratch + TextDecoder | 120.3 / 309.9
+str-out | a16 | node-wasm | FLOOR wasm writes memory + Buffer latin1Slice | 48.54 / 49.01 ns/op
+    wasm writes memory + Buffer utf8Slice | 54.18 / 55.09
+    wasm writes memory + fromCharCode.apply | 81.72 / 87.50
+    wasm writes memory + TextDecoder.decode(subarray) | 110.7 / 112.3
+str-out | a1k | bun | FLOOR napi cached napi_ref (constant) | 31.40 / 38.85 ns/op
+    napi external latin1 | 37.70 / 47.53
+    napi external utf16 | 51.60 / 57.11
+    bun:ffi scratch + latin1Slice | 67.59 / 89.48
+    napi utf8 | 85.40 / 112.5
+    napi latin1 | 76.95 / 117.1
+    napi scratch + Buffer latin1Slice | 100.5 / 129.9
+    bun:ffi new CString(ptr) | 106.3 / 134.0
+    napi scratch + Buffer utf8Slice | 117.4 / 183.5
+    napi utf16 | 128.5 / 234.4
+    napi scratch + TextDecoder | 150.3 / 375.6
+    napi scratch + fromCharCode.apply | 1482 / 1546
+str-out | a1k | bun-wasm | FLOOR wasm writes memory + Buffer utf8Slice | 106.0 / 138.4 ns/op
+    wasm writes memory + TextDecoder.decode(subarray) | 175.7 / 201.2
+    wasm writes memory + Buffer latin1Slice | 100.2 / 237.9
+    wasm writes memory + fromCharCode.apply | 1522 / 1537
+str-out | a1k | firefox-wasm | FLOOR wasm writes memory + TextDecoder.decode(subarray) | 730.8 / 884.6 ns/op
+    wasm writes memory + fromCharCode.apply | 1560 / 2494
+str-out | a1k | hermes | FLOOR jsi cached jsi::String (constant) | 22.90 / 22.93 ns/op
+    jsi createFromAscii | 53.15 / 53.64
+    jsi createFromUtf8 | 98.77 / 99.35
+str-out | a1k | node | FLOOR napi cached napi_ref (constant) | 12.33 / 16.14 ns/op
+    napi external latin1 | 33.93 / 36.42
+    napi external utf16 | 33.62 / 63.52
+    v8 String::NewFromOneByte | 36.83 / 77.88
+    napi latin1 | 71.49 / 91.09
+    napi utf8 | 117.6 / 121.8
+    napi scratch + Buffer utf8Slice | 135.9 / 137.9
+    napi utf16 | 164.9 / 166.7
+    napi scratch + Buffer latin1Slice | 99.80 / 290.7
+    napi scratch + TextDecoder | 184.9 / 321.7
+    napi scratch + fromCharCode.apply | 2629 / 2713
+str-out | a1k | node-wasm | FLOOR wasm writes memory + Buffer latin1Slice | 106.7 / 115.2 ns/op
+    wasm writes memory + Buffer utf8Slice | 132.3 / 134.6
+    wasm writes memory + TextDecoder.decode(subarray) | 188.1 / 190.3
+    wasm writes memory + fromCharCode.apply | 2619 / 2672
+str-out | u16 | bun | FLOOR napi cached napi_ref (constant) | 29.91 / 37.93 ns/op
+    napi utf16 | 34.85 / 40.58
+    napi external utf16 | 35.59 / 49.21
+    napi property key utf16 | 40.48 / 50.65
+    bun:ffi new CString(ptr) | 48.32 / 51.17
+    bun:ffi scratch + utf8Slice | 70.60 / 83.19
+    napi utf8 | 62.54 / 85.75
+    napi scratch + Buffer utf8Slice | 97.81 / 179.8
+    napi scratch + TextDecoder | 107.9 / 210.9
+str-out | u16 | bun-wasm | FLOOR wasm writes memory + Buffer utf8Slice | 72.65 / 74.87 ns/op
+    wasm writes memory + TextDecoder.decode(subarray) | 79.36 / 83.73
+str-out | u16 | firefox-wasm | FLOOR wasm writes memory + TextDecoder.decode(subarray) | 174.4 / 352.5 ns/op
+str-out | u16 | hermes | FLOOR jsi cached jsi::String (constant) | 22.93 / 22.96 ns/op
+    jsi createFromUtf16 | 34.77 / 59.32
+    jsi createFromUtf8 | 88.48 / 93.08
+str-out | u16 | node | FLOOR napi cached napi_ref (constant) | 12.42 / 12.56 ns/op
+    napi utf16 | 21.91 / 22.09
+    napi property key utf16 | 26.35 / 28.11
+    napi external utf16 | 34.03 / 36.84
+    napi utf8 | 81.68 / 85.00
+    napi scratch + Buffer utf8Slice | 129.9 / 133.0
+    napi scratch + TextDecoder | 186.8 / 191.2
+str-out | u16 | node-wasm | FLOOR wasm writes memory + Buffer utf8Slice | 118.3 / 121.0 ns/op
+    wasm writes memory + TextDecoder.decode(subarray) | 166.9 / 176.4
+sync | add(f64,f64) | bun | FLOOR bun:ffi | 1.53 / 1.53 ns/op
+    napi | 33.51 / 48.45
+sync | add(f64,f64) | bun-wasm | FLOOR wasm export | 2.07 / 2.08 ns/op
+sync | add(f64,f64) | firefox-wasm | FLOOR wasm export | 3.69 / 5.49 ns/op
+sync | add(f64,f64) | hermes | FLOOR jsi HostFunction | 30.76 / 31.07 ns/op
+sync | add(f64,f64) | node | FLOOR napi | 31.75 / 49.66 ns/op
+sync | add(f64,f64) | node-wasm | FLOOR wasm export | 3.68 / 3.69 ns/op
+sync | add(i32,i32) | bun | FLOOR bun:ffi | 1.53 / 1.54 ns/op
+    napi | 32.26 / 33.79
+sync | add(i32,i32) | bun-wasm | FLOOR wasm export | 1.99 / 1.99 ns/op
+sync | add(i32,i32) | firefox-wasm | FLOOR wasm export | 3.25 / 3.25 ns/op
+sync | add(i32,i32) | hermes | FLOOR jsi HostFunction (local) | 24.59 / 24.69 ns/op
+    jsi HostFunction | 30.95 / 31.31
+sync | add(i32,i32) | node | FLOOR v8 Fast API | 2.91 / 2.92 ns/op
+    v8 FunctionCallback | 8.89 / 9.00
+    napi | 22.33 / 22.41
+    node:ffi | 128.4 / 145.2
+sync | add(i32,i32) | node-wasm | FLOOR wasm export | 2.95 / 3.02 ns/op
+sync | HostObject property get | hermes | FLOOR jsi HostObject::get (PropNameID::compare) | 19.43 / 19.60 ns/op
+sync | noop() | bun | FLOOR bun:ffi | 1.53 / 1.53 ns/op
+    napi | 20.16 / 32.87
+sync | noop() | bun-wasm | FLOOR wasm export | 1.74 / 1.74 ns/op
+sync | noop() | firefox-wasm | FLOOR wasm export | 4.04 / 8.95 ns/op
+sync | noop() | hermes | FLOOR jsi HostFunction (local) | 13.50 / 13.58 ns/op
+    jsi HostFunction | 19.37 / 19.41
+sync | noop() | node | FLOOR v8 Fast API | 2.05 / 2.09 ns/op
+    v8 FunctionCallback | 3.54 / 3.57
+    node:ffi | 6.75 / 6.76
+    napi | 9.52 / 9.54
+sync | noop() | node-wasm | FLOOR wasm export | 0.45 / 0.57 ns/op
+sync | wasm calls JS import | bun-wasm | FLOOR import (i32)->void, 1000 per export call | 2.65 / 2.66 ns/op
+    import (i32)->i32, 1000 per export call | 3.08 / 3.10
+sync | wasm calls JS import | firefox-wasm | FLOOR import (i32)->i32, 1000 per export call | 3.57 / 3.93 ns/op
+    import (i32)->void, 1000 per export call | 4.28 / 9.68
+sync | wasm calls JS import | node-wasm | FLOOR import (i32)->i32, 1000 per export call | 3.63 / 3.64 ns/op
+    import (i32)->void, 1000 per export call | 3.68 / 3.70

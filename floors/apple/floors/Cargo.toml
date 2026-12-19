@@ -1,0 +1,21 @@
+[package]
+name = "floors"
+version = "0.0.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[dev-dependencies]
+divan = "0.1.21"
+
+[[bin]]
+name = "alloc-audit"
+path = "src/bin/alloc_audit.rs"
+
+[[bench]]
+name = "floors"
+harness = false
+
+[[bench]]
+name = "main_actor"
+harness = false

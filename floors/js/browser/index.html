@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>running</title>
+<pre id="log"></pre>
+<pre id="result"></pre>
+<script type="module">
+  // Browser wasm floors: mitata-backed bench/wasm.mjs running inside Playwright (Chromium, Firefox, WebKit).
+  // Served cross-origin isolated (COOP/COEP) for SharedArrayBuffer and fine performance.now() resolution.
+  import { configure, report } from "../bench/lib.mjs";
+  import { run } from "../bench/wasm.mjs";
+
+  const log = document.getElementById("log");
+  const publish = (text) => { document.getElementById("result").textContent = text; };
+  globalThis.floorLog = (line) => { log.textContent += line + "\n"; };
+
+  const params = new URLSearchParams(location.search);
+  const quick = params.has("quick");
+  const platform = params.get("platform") ?? "wasm-chromium";
+  const filterStr = params.get("filter");
+  configure({ quick, browser: true, filter: filterStr ? new RegExp(filterStr) : null });
+
+  try {
+    const t = performance.now();
+    const streamed = await WebAssembly.instantiateStreaming(fetch("../build/tiny.wasm"));
+    streamed.instance.exports.add(1, 2);
+    const tinyStreamingMs = performance.now() - t;
+    const bytes = async (p) => new Uint8Array(await (await fetch(p)).arrayBuffer());
+    let a = performance.now(), b = a;
+    while (b === a) b = performance.now();
+    const worker = (url) => {
+      const w = new Worker(url, { type: "module" });
+      return { post: (m) => w.postMessage(m), onmessage: (f) => (w.onmessage = (e) => f(e.data)), terminate: () => w.terminate() };
+    };
+    const info = await run({
+      platform,
+      floor: await bytes("../build/floor.wasm"),
+      jsstring: await bytes("../build/jsstring.wasm"),
+      tiny: await bytes("../build/tiny.wasm"),
+      worker,
+      workerUrl: new URL("../bench/worker.mjs", import.meta.url),
+    });
+    publish(JSON.stringify(report({
+      host: platform,
+      version: navigator.userAgent,
+      group: "wasm",
+      crossOriginIsolated,
+      timerStepMs: b - a,
+      tinyStreamingMs,
+      ...info,
+    })));
+    document.title = "done";
+  } catch (e) {
+    publish(JSON.stringify({ error: String(e), stack: e.stack }));
+    document.title = "failed";
+  }
+</script>

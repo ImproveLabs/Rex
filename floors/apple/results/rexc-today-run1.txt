@@ -1,0 +1,27 @@
+ 0:32  up  4:26, 12 users, load averages: 24.79 24.72 25.37
+Rexc today, 21 rounds per case; load 24.79 24.72 25.37
+
+| case | min ns/op | median ns/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| add(i64, i64) [direct] | 0.92 | 0.92 | 0.00 |
+| property ready [direct] | 1.23 | 1.52 | 0.00 |
+| echo(String) ascii 16 B | 167.56 | 224.44 | 5.00 |
+| echo(String) non-ASCII 16 ch | 605.12 | 812.08 | 12.00 |
+| echo(String) ascii 1 KiB | 1213.63 | 2583.41 | 6.00 |
+| echo(String) non-ASCII 1 KiB | 7771.45 | 9398.94 | 13.00 |
+| round_trip(ClipItem) | 422.84 | 614.59 | 10.00 |
+| echo_bytes(&[u8]) -> Vec<u8>, 16 B (Data in Swift) | 168.78 | 216.43 | 6.00 |
+| echo_bytes(&[u8]) -> Vec<u8>, 1024 B (Data in Swift) | 336.75 | 515.12 | 7.00 |
+| echo_bytes(&[u8]) -> Vec<u8>, 65536 B (Data in Swift) | 7943.04 | 10924.28 | 7.00 |
+| Shapes.round_trip(Polygon(100 Points)) (closest to 100 records) | 4398.17 | 6530.85 | 22.00 |
+| Shapes.announce(Dot), no subscriber | 158.86 | 196.51 | 3.00 |
+| Shapes.announce(Dot), one Rust subscriber (event drawn(Shape)) | 235.42 | 251.98 | 4.00 |
+| SharedRef clone + drop (objc_retain/objc_release) | 40.69 | 44.59 | 0.00 |
+| token_name(Some(&SharedRef)) -> String (lend + string result) | 276.66 | 350.57 | 5.00 |
+| must_read() -> Ok(String) [throws member, succeeds] | 104.09 | 106.95 | 2.00 |
+| clear() [async, never suspends], block_on | 10577.12 | 14043.65 | 8.00 |
+| must_read() -> Err(ERR_CLIPBOARD_EMPTY) [throws member, fails] | 584.14 | 855.72 | 5.00 |
+| MainThread.is_main_thread() [async @MainActor] from a background thread, block_on | 13457.42 | 20090.89 | 9.00 |
+
+load at end 21.67 23.56 24.79
+ 0:35  up  4:28, 12 users, load averages: 21.67 23.56 24.79

@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ImproveLabs/Rex.git",
+    "url": "git+https://github.com/ImproveLabs/Rexc.git",
     "directory": "hosts/node"
   },
   "type": "module",

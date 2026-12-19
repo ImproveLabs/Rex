@@ -40,9 +40,7 @@ export const floorsArtEmulatorJob = {
         "emulator-options": "-no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none",
         "disable-animations": true,
         script: sh`
-          TRIALS="\${{ inputs.trials || '3' }}"
-          node floors/android/benchmark/run.mjs --platform=art-emulator --trials="$TRIALS" --out-dir=results/ci
-          cat floors/android/benchmark/results/ci/art-emulator.md >> "$GITHUB_STEP_SUMMARY"
+          node floors/android/benchmark/run.mjs --platform=art-emulator --trials=\${{ inputs.trials || '3' }} --out-dir=results/ci && cat floors/android/benchmark/results/ci/art-emulator.md >> "$GITHUB_STEP_SUMMARY"
         `,
       },
     },

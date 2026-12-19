@@ -15,7 +15,7 @@ const repoRoot = resolve(here, "../../..");
 
 const args = process.argv.slice(2);
 const platform = args.find((a) => a.startsWith("--platform="))?.slice(11) ?? "art-emulator";
-const trials = Number(args.find((a) => a.startsWith("--trials="))?.slice(9) ?? 1);
+const trials = Math.max(1, Number(args.find((a) => a.startsWith("--trials="))?.slice(9) || 1));
 const outDir = resolve(here, args.find((a) => a.startsWith("--out-dir="))?.slice(10) ?? "results");
 const parseOnly = args.filter((a) => a.startsWith("--parse-only=")).map((a) => a.slice(13));
 mkdirSync(outDir, { recursive: true });

@@ -21,9 +21,9 @@ fi
 CC="${CC:-clang}"
 CXX="${CXX:-clang++}"
 
-"$CC" "${cflags[@]}" -std=c11 -DNAPI_VERSION=10 "${addon[@]}" napi/floor.c -o build/floor.node "${ffi_libs[@]}"
-"$CC" "${cflags[@]}" -std=c11 -DNAPI_EXPERIMENTAL "${addon[@]}" napi/floor.c -o build/floor_exp.node "${ffi_libs[@]}"
-"$CC" "${cflags[@]}" -std=c11 "${addon[@]}" napi/tiny.c -o build/tiny.node
+"$CC" "${cflags[@]}" -std=gnu11 -D_GNU_SOURCE -DNAPI_VERSION=10 "${addon[@]}" napi/floor.c -o build/floor.node "${ffi_libs[@]}"
+"$CC" "${cflags[@]}" -std=gnu11 -D_GNU_SOURCE -DNAPI_EXPERIMENTAL "${addon[@]}" napi/floor.c -o build/floor_exp.node "${ffi_libs[@]}"
+"$CC" "${cflags[@]}" -std=gnu11 -D_GNU_SOURCE "${addon[@]}" napi/tiny.c -o build/tiny.node
 if "$CXX" "${cflags[@]}" -std=c++20 -Iv8fast "${addon[@]}" v8fast/fast.cc -o build/v8fast.node; then
   echo "built build/v8fast.node"
 else

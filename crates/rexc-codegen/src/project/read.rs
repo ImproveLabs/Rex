@@ -15,6 +15,10 @@ pub struct Project {
     pub root: PathBuf,
     /// The crate's name as Rust spells it.
     pub name: String,
+    /// The crate-relative path of the library target (`src/lib.rs` by default, or `[lib].path`).
+    pub lib_file: String,
+    /// The crate-relative parent directory of `lib_file` (`src` by default, or `.` when at crate root).
+    pub source_dir: String,
     pub declarations: Declarations,
     /// Each module's file, relative to the crate.
     pub files: BTreeMap<String, String>,
@@ -110,13 +114,21 @@ impl Project {
 }
 
 /// The keys `[package.metadata.rexc]` may hold, each a string.
-const METADATA_KEYS: &[&str] =
-    &["kotlin-package", "kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file"];
+const METADATA_KEYS: &[&str] = &[
+    "kotlin-package",
+    "kotlin-dir",
+    "kotlin-file",
+    "swift-dir",
+    "swift-file",
+    "typescript-dir",
+    "typescript-file",
+    "module-file",
+];
 
 /// The keys `[workspace.metadata.rexc]` may hold: defaults for every crate of the workspace, which a crate's own
 /// `[package.metadata.rexc]` overrides. Directories stay relative to each crate.
 const WORKSPACE_KEYS: &[&str] =
-    &["kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file"];
+    &["kotlin-dir", "kotlin-file", "swift-dir", "swift-file", "typescript-dir", "typescript-file", "module-file"];
 
 fn check_settings(settings: &serde_json::Value, keys: &[&str], place: &str) -> Result<(), String> {
     for (key, value) in settings.as_object().into_iter().flatten() {
@@ -297,9 +309,27 @@ fn read_uncached(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_projec
                 .is_some_and(|k| k.iter().any(|k| k == "lib" || k == "rlib" || k == "cdylib" || k == "staticlib"))
         })
         .and_then(|t| t["src_path"].as_str());
+    let (lib_file, source_dir) = lib.map_or_else(
+        || ("src/lib.rs".to_string(), "src".to_string()),
+        |path| {
+            let rel = Path::new(path).strip_prefix(&root).unwrap_or(Path::new(path));
+            let clean = |p: &Path| {
+                p.components()
+                    .filter(|c| !matches!(c, std::path::Component::CurDir))
+                    .map(|c| c.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            };
+            let lib_file = clean(rel);
+            let source_dir = rel.parent().map(clean).filter(|s| !s.is_empty()).unwrap_or_else(|| ".".to_string());
+            (lib_file, source_dir)
+        },
+    );
     let mut project = Project {
         name: package["name"].as_str().unwrap_or_default().replace('-', "_"),
         root: root.clone(),
+        lib_file,
+        source_dir,
         declarations: Declarations::default(),
         files: BTreeMap::new(),
         type_files: Vec::new(),
@@ -327,7 +357,7 @@ fn read_uncached(manifest_path: &Path, ancestors: &mut Vec<PathBuf>, root_projec
                 PACKAGE,
                 &manifest_path.display().to_string(),
                 "the package has no library target, where Rexc reads declarations from",
-                "declare the modules and types in the crate's `src/lib.rs`",
+                "declare the modules and types in the crate's `src/lib.rs` or configure `[lib].path` in `Cargo.toml`",
             ))
         }
         // A dependency with no library, or whose library is a proc-macro crate, can hold no declarations.

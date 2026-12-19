@@ -89,7 +89,7 @@ export function verify(resolution: Resolution): Problem[] {
         message: `add a path dependency on the generated link crate at ${at(linkDir)}`,
       });
     }
-    const libRs = join(owner.dir, "src", "lib.rs");
+    const libRs = join(owner.dir, owner.libPath);
     if (existsSync(libRs)) {
       const src = readFileSync(libRs, "utf8");
       if (!src.includes("::start()") && !src.includes("rexc_link_start")) {
@@ -99,7 +99,7 @@ export function verify(resolution: Resolution): Problem[] {
         });
       }
     } else {
-      problems.push({ where: at(owner.dir), message: "owner crate has no src/lib.rs" });
+      problems.push({ where: at(owner.dir), message: `owner crate has no ${owner.libPath}` });
     }
     problems.push(...verifyEnclosingWorkspace(resolution));
   }

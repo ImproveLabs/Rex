@@ -9,6 +9,7 @@ import {
   APP_LINK_RLIB,
   appleBuildFromXcode,
   ConfigError,
+  crateSourceDir,
   explainAutolinking,
   findCodegen,
   gradlePath,
@@ -25,6 +26,7 @@ import {
   writeLinkCrate,
 } from "../src/autolinking/index.ts";
 import { cfgMayHold, formatCfg, targetCfg } from "../src/autolinking/cfg.ts";
+import { definingCrate } from "../src/autolinking/objects.ts";
 import { appOwnedBuildRoot, strayDeploymentTargets } from "../src/autolinking/rust-build.ts";
 import { findEnclosingWorkspace } from "../src/autolinking/workspace.ts";
 
@@ -86,7 +88,7 @@ describe("config", () => {
     writeJson(join(dir, "package.json"), { name: "app", rexc: { link: { library: "my_app", autoStart: false } } });
     expect(readAppConfig(dir)).toEqual({
       autolinking: { exclude: [], localModules: "modules" },
-      link: { library: "my_app", crates: [], dir: ".rexc/link", autoStart: false },
+      link: { library: "my_app", crates: [], dir: ".rexc/link", entry: "src/lib.rs", autoStart: false },
     });
 
     writeJson(join(dir, "package.json"), { name: "app", rexc: { link: { library: "BadName" } } });
@@ -944,4 +946,126 @@ test("tracked crate directories match their [package] name", () => {
     if (folder !== name) violations.push(`${file} ([package] name = ${name})`);
   }
   expect(violations).toEqual([]);
+});
+
+describe("custom Rust entry paths", () => {
+  test("owner crate with [lib] path = '+.rs' passes verify and reports custom libPath when missing", () => {
+    const app = makeTemp("rexc-custom-owner-");
+    writeJson(join(app, "package.json"), {
+      name: "custom-owner-app",
+      rexc: {
+        link: {
+          owner: "owner",
+          dir: ".rexc/link",
+        },
+      },
+    });
+    writeFile(
+      join(app, "owner/Cargo.toml"),
+      `[package]
+name = "owner"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "+.rs"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+rexc-link = { path = "../.rexc/link" }
+
+[workspace]
+`,
+    );
+
+    const ownerMissing = readCrate(join(app, "owner"));
+    expect(ownerMissing.libPath).toBe("+.rs");
+    expect(crateSourceDir(ownerMissing)).toBe(join(app, "owner"));
+
+    const missingProblems = verify(resolveModules(app));
+    expect(missingProblems.some((p) => p.message === "owner crate has no +.rs")).toBe(true);
+
+    writeFile(
+      join(app, "owner/+.rs"),
+      `pub fn init() {
+    rexc_link::start();
+}
+`,
+    );
+    const okProblems = verify(resolveModules(app));
+    expect(okProblems).toEqual([]);
+  });
+
+  test("definingCrate resolves imported objects from crates with [lib] path = '+.rs' and skips non-source dirs", () => {
+    const root = makeTemp("rexc-custom-objects-");
+    const watchDir = join(root, "watch-crate");
+    const appDir = join(root, "app-crate");
+
+    writeFile(
+      join(watchDir, "Cargo.toml"),
+      `[package]
+name = "watch-crate"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "+.rs"
+`,
+    );
+    writeFile(join(watchDir, "+.rs"), "pub struct Watch;\n");
+
+    writeFile(
+      join(appDir, "Cargo.toml"),
+      `[package]
+name = "app-crate"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "+.rs"
+
+[dependencies]
+watch-crate = { path = "../watch-crate" }
+`,
+    );
+    writeFile(join(appDir, "+.rs"), "mod rexc;\n");
+    writeFile(join(appDir, "rexc.rs"), "use watch_crate::Watch;\n");
+    // Decoys in exempt paths that would falsely look like local definitions if scanned.
+    writeFile(join(appDir, "build.rs"), "struct Watch;\n");
+    writeFile(join(appDir, "tests/fake.rs"), "struct Watch;\n");
+    writeFile(join(appDir, "__tests__/fake.rs"), "struct Watch;\n");
+    writeFile(join(appDir, "generated/fake.rs"), "struct Watch;\n");
+    writeFile(join(appDir, "nested/Cargo.toml"), "[package]\nname = \"nested\"\nversion = \"0.1.0\"\n");
+    writeFile(join(appDir, "nested/lib.rs"), "struct Watch;\n");
+
+    const declaring = readCrate(appDir);
+    const defining = definingCrate(declaring, "Watch");
+    expect(defining?.package).toBe("watch-crate");
+    expect(defining?.lib).toBe("watch_crate");
+  });
+
+  test("custom link.entry generates Cargo.toml with [lib].path and writes the entry file there", () => {
+    const app = makeTemp("rexc-custom-link-entry-");
+    writeJson(join(app, "package.json"), {
+      name: "custom-link-entry-app",
+      rexc: {
+        link: {
+          dir: ".rexc/link",
+          entry: "+.rs",
+        },
+      },
+    });
+
+    const resolution = resolveModules(app);
+    expect(resolution.config.link.entry).toBe("+.rs");
+    const link = linkCrate(resolution);
+    expect(link.files["Cargo.toml"]).toContain('path = "+.rs"');
+    expect(link.files["+.rs"]).toContain("pub fn start() -> bool");
+    expect(link.files["src/lib.rs"]).toBeUndefined();
+
+    writeLinkCrate(link, app);
+    expect(existsSync(join(app, ".rexc/link/+.rs"))).toBe(true);
+    expect(existsSync(join(app, ".rexc/link/src/lib.rs"))).toBe(false);
+    expect(verify(resolution)).toEqual([]);
+  });
 });

@@ -30,6 +30,8 @@ export interface ResolvedCrate {
   package: string;
   /** The library name (`[lib] name`, else the package name with `-` as `_`), the name in Rust paths. */
   lib: string;
+  /** The library entry file (`[lib] path`, defaulting to `"src/lib.rs"`). */
+  libPath: string;
   /** How the crate depends on `rexc`, when it does. */
   rexc?: RexcDependency;
   /** The other crates it takes by name from crates.io: module crates it depends on, which the app patches to their
@@ -130,6 +132,7 @@ export function readCrate(dir: string): ResolvedCrate {
   if (typeof pkg.name !== "string") throw new ConfigError(`${manifest}: no [package] name`);
   const libTable = table(toml.lib);
   const libName = libTable.name;
+  const libPath = typeof libTable.path === "string" && libTable.path.length > 0 ? libTable.path : "src/lib.rs";
   const crateType = libTable["crate-type"];
   const crateTypes = Array.isArray(crateType)
     ? crateType.filter((t): t is string => typeof t === "string")
@@ -191,12 +194,18 @@ export function readCrate(dir: string): ResolvedCrate {
     crateTypes,
     package: pkg.name,
     lib: typeof libName === "string" ? libName : pkg.name.replaceAll("-", "_"),
+    libPath,
     rexc,
     namedDependencies,
     pathDependencies,
     linked,
     ...manifestModules(dir),
   };
+}
+
+/** The directory containing a crate's library entry file (e.g. `<dir>/src` by default, or `<dir>` for `[lib] path = "+.rs"`). */
+export function crateSourceDir(crate: Pick<ResolvedCrate, "dir" | "libPath">): string {
+  return dirname(join(crate.dir, crate.libPath));
 }
 
 /** The optional dependencies the `default` feature turns on, directly or through other features. */

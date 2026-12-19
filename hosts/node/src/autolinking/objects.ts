@@ -2,16 +2,36 @@
 // it, which may import the type from another crate (a Watch type next to the listener it wraps). The link names the
 // object at the crate that defines it, so no crate has to re-export another's type.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { readCrate, type ResolvedCrate } from "./crate.ts";
+import { join, resolve } from "node:path";
+import { crateSourceDir, readCrate, type ResolvedCrate } from "./crate.ts";
 
 const NOT_CRATES = new Set(["crate", "self", "super", "std", "core", "alloc"]);
+const ROOT_SKIP_DIRS = new Set([
+  "node_modules",
+  "target",
+  "generated",
+  "__tests__",
+  "tests",
+  "benches",
+  "examples",
+  "android",
+  "ios",
+  "apple",
+  ".git",
+  ".rexc",
+]);
 
-function sources(dir: string): string[] {
+function sources(dir: string, rootDir?: string): string[] {
   if (!existsSync(dir)) return [];
+  const atRoot = rootDir !== undefined && resolve(dir) === rootDir;
   return readdirSync(dir).flatMap((entry) => {
     const path = join(dir, entry);
-    if (statSync(path).isDirectory()) return sources(path);
+    if (statSync(path).isDirectory()) {
+      if (atRoot && ROOT_SKIP_DIRS.has(entry)) return [];
+      if (rootDir !== undefined && existsSync(join(path, "Cargo.toml"))) return [];
+      return sources(path, rootDir);
+    }
+    if (atRoot && entry === "build.rs") return [];
     return path.endsWith(".rs") ? [readFileSync(path, "utf8")] : [];
   });
 }
@@ -55,7 +75,9 @@ function flatten(tree: string): string[][] {
 /** The crate that defines `name`, when `declaring` imports it from another path dependency; otherwise `undefined`
  * (the declaring crate defines it, and names it at its root). */
 export function definingCrate(declaring: ResolvedCrate, name: string): ResolvedCrate | undefined {
-  const files = sources(join(declaring.dir, "src"));
+  const sourceDir = crateSourceDir(declaring);
+  const rootDir = resolve(sourceDir) === resolve(declaring.dir) ? resolve(declaring.dir) : undefined;
+  const files = sources(sourceDir, rootDir);
   if (files.some((text) => new RegExp(`\\b(struct|enum)\\s+${name}\\b`).test(text))) return undefined;
   for (const text of files) {
     for (const match of text.matchAll(/\buse\s+([^;]+);/g)) {

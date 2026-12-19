@@ -48,9 +48,10 @@ export const appConfigSchema = z.strictObject({
       library: z.string().regex(/^[a-z_][a-z0-9_]*$/).default("rexc_app"),
       crates: z.array(linkCrateSchema).default([]),
       dir: z.string().default(".rexc/link"),
+      entry: z.string().min(1).default("src/lib.rs"),
       autoStart: z.boolean().default(true),
     })
-    .default({ library: "rexc_app", crates: [], dir: ".rexc/link", autoStart: true }),
+    .default({ library: "rexc_app", crates: [], dir: ".rexc/link", entry: "src/lib.rs", autoStart: true }),
 });
 export type AppConfig = z.infer<typeof appConfigSchema>;
 

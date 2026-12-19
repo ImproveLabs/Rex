@@ -36,7 +36,7 @@ pub(super) fn read<'a>(project: &'a Project, projects: &BTreeMap<&Path, &Project
                 return Err(Diagnostic::new(codes::DUPLICATE_TYPE, span, "more than one Rexc type has this name")
                     .within(name)
                     .help("give each Rexc type in this crate a distinct name")
-                    .in_file(owner.files.get(name).map(String::as_str).unwrap_or("src")));
+                    .in_file(owner.files.get(name).map(String::as_str).unwrap_or(&owner.source_dir)));
             }
         }
         for module in owner.declarations.rust_modules.iter().chain(&owner.declarations.rust_objects) {
@@ -55,7 +55,7 @@ pub(super) fn read<'a>(project: &'a Project, projects: &BTreeMap<&Path, &Project
                     .position(|ty| ty.name() == name)
                     .and_then(|index| owner.type_files.get(index))
                     .map(String::as_str)
-                    .unwrap_or("src");
+                    .unwrap_or(&owner.source_dir);
                 let check = Placement { owner, file, site: &site, parameter: false, queued: false };
                 check.visit(&field.ty, true, false, Handle::Plain)?;
             }
@@ -157,7 +157,7 @@ fn enqueue_functions<'a>(
 }
 
 fn validate_functions(owner: &Project, name: &str, functions: &[RustFunction], queued: bool) -> Result<(), String> {
-    let file = owner.files.get(name).map(String::as_str).unwrap_or("src");
+    let file = owner.files.get(name).map(String::as_str).unwrap_or(&owner.source_dir);
     for function in functions {
         let site = format!("{name}::{}", function.name);
         let check = Placement { owner, file, site: &site, parameter: true, queued };

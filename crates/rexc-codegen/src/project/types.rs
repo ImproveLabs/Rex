@@ -200,7 +200,7 @@ impl<'a> TypeSelection<'a> {
         }
         let Some(declaration) = owner.declarations.find(name) else {
             let conditional = &owner.declarations.conditional_types[name];
-            return Ok(Some(conditional.diagnostic.in_file(conditional.file.as_deref().unwrap_or("src"))));
+            return Ok(Some(conditional.diagnostic.in_file(conditional.file.as_deref().unwrap_or(&owner.source_dir))));
         };
         self.owners.insert(name.to_string(), owner);
         let imports = owner.declarations.type_imports.get(declaration.name());

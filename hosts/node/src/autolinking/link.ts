@@ -155,9 +155,10 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
   }
 
   const crateTypes = web || node ? ["cdylib"] : appOwned ? ["rlib"] : ["cdylib", "staticlib"];
+  const entry = config.link.entry.replaceAll("\\", "/");
   const manifest = {
     package: { name: library.replaceAll("_", "-"), version: "0.0.0", edition: "2021", publish: false },
-    lib: { name: library, path: "src/lib.rs", "crate-type": crateTypes },
+    lib: { name: library, path: entry, "crate-type": crateTypes },
     dependencies,
     ...(Object.keys(target).length > 0 ? { target } : {}),
     // A workspace member takes [patch.crates-io] from the workspace root; Cargo ignores a member's own.
@@ -167,7 +168,7 @@ export function linkCrate(resolution: Resolution, options: LinkOptions = {}): Li
 
   const files: Record<string, string> = {
     "Cargo.toml": `# ${HEADER}\n${stringify(manifest)}\n`,
-    "src/lib.rs": libRs(unique, javascriptModules, webBufferModules, items.installs, items.hooks, appOwned, web, node),
+    [entry]: libRs(unique, javascriptModules, webBufferModules, items.installs, items.hooks, appOwned, web, node),
   };
   return { dir, library, javascriptModules, files, warnings: items.warnings };
 }

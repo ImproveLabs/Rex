@@ -133,7 +133,7 @@ pub(super) fn error_codes<'a>(
     if dependency.is_none() && owners.first().is_some_and(|owner| owner.root == project.root) {
         owners.truncate(1);
     }
-    let file = project.files.get(module).map_or("src/lib.rs", String::as_str);
+    let file = project.files.get(module).map_or(project.lib_file.as_str(), String::as_str);
     match owners.as_slice() {
         [owner] => {
             if let Some(decl) = owner.declarations.error_codes.iter().find(|decl| decl.name == name) {
@@ -251,7 +251,7 @@ fn record_uses<'a, 't>(
         }
         let Some(ty) = owner.declarations.find(&name) else {
             let gate = &owner.declarations.conditional_types[&name];
-            return Err(gate.diagnostic.in_file(gate.file.as_deref().unwrap_or("src")));
+            return Err(gate.diagnostic.in_file(gate.file.as_deref().unwrap_or(&owner.source_dir)));
         };
         let mut nested = Vec::new();
         match ty {

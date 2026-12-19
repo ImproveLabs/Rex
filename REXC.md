@@ -7,7 +7,9 @@ rest.
 
 ## 1. Summary
 
-A crate's Rexc modules are `src/rexc.rs`. Platform modules are traits; Rust implementations are `impl` blocks (section 16).
+A crate's Rexc modules can live in any feature-named `.rs` file reachable from the crate root (by convention often
+`src/rexc.rs`, or pinned to a single filename via optional `[package.metadata.rexc] module-file` /
+`[workspace.metadata.rexc] module-file`). Platform modules are traits; Rust implementations are `impl` blocks (section 16).
 
 ```rust
 // src/lib.rs
@@ -979,7 +981,7 @@ error[REXC0203]: `Counter::greet`: a parameter takes `String` borrowed
 | `REXC0110` | macro, generator | a Rust-implemented module or object needs an inherent impl of a concrete named type |
 | `REXC0111` | macro, generator | a Rust export must be safe and use named parameters and concrete types. Object methods and synchronous listener methods take immutable `&self` |
 | `REXC0112` | macro, generator | a constant export must be public, unconditional and list one or more of TypeScript, Kotlin and Swift, with an optional valid TypeScript name |
-| `REXC0113` | macro | a `#[rexc::module]` trait or impl is outside the crate's `src/rexc.rs` |
+| `REXC0113` | macro | a `#[rexc::module]` trait or impl is outside the configured `module-file` (only enforced when `[package.metadata.rexc] module-file` or `[workspace.metadata.rexc] module-file` is set) |
 | `REXC0115` | macro, generator | a `#[rexc::service]` trait's shape: public, not generic, `Send + Sync`, only `&self` methods that a `dyn` can call (section 17) |
 | `REXC0116` | macro, generator | a `#[rexc::provide]` impl's shape: a plain, non-generic impl of a service trait for a named type |
 | `REXC0117` | macro, generator | a `#[rexc::start]` function's shape: public, no parameters, no result, not generic, `async`, `unsafe` or `extern` |

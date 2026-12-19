@@ -55,7 +55,11 @@ pub const INSTALLED_SHAPE: &str = "REXC0118";
 pub const ALL: &[(&str, &str)] = &[
     (LIFETIME_POSITION, "Use Arc<Object> in supported containers and pass each listener as a direct Box<dyn Listener> or Arc<dyn Listener> parameter."),
     (CONSTANT_ATTRIBUTE, "A public constant lists one or more of typescript, kotlin and swift."),
-    (MODULE_FILE, "A Rexc module is written in the crate's src/rexc.rs."),
+    (
+        MODULE_FILE,
+        "When `module-file` is configured in `[package.metadata.rexc]` or `[workspace.metadata.rexc]`, a Rexc module \
+         must be written in that file.",
+    ),
     (CONSTANT_EXPRESSION, "A constant uses an unsupported value, reference or expression."),
     (CONSTANT_OVERFLOW, "A numeric constant overflows its Rust type or uses invalid arithmetic."),
     (CONSTANT_REPRESENTATION, "An output language cannot represent the constant exactly."),

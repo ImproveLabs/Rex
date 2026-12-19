@@ -1,15 +1,17 @@
-//! `#[rexc::module]` belongs in the crate's module file (`<source_dir>/rexc.rs` by default, where `<source_dir>` is
-//! the parent directory of `[lib].path`, defaulting to `src/lib.rs`, and the filename can be customized with
-//! `[package.metadata.rexc] module-file` or `[workspace.metadata.rexc] module-file`). A span with no file
-//! (rust-analyzer) is accepted, and so is any file outside the library's source tree (`tests/`, `__tests__/`,
-//! `examples/`, `benches/`, `build.rs`, `target/`, `generated/`, and `OUT_DIR`).
+//! Opt-in `module-file` enforcement for `#[rexc::module]`.
+//!
+//! By default, `#[rexc::module]` is allowed in any `.rs` file of a crate. When `[package.metadata.rexc] module-file`
+//! or `[workspace.metadata.rexc] module-file` is explicitly configured, `#[rexc::module]` inside the library's source
+//! tree (`<source_dir>`, the parent directory of `[lib].path`, defaulting to `src/lib.rs`) must live in
+//! `<source_dir>/<module-file>`. A span with no file (rust-analyzer) is accepted, and so is any file outside the
+//! library's source tree (`tests/`, `__tests__/`, `examples/`, `benches/`, `build.rs`, `target/`, `generated/`, and
+//! `OUT_DIR`).
 
 use std::path::{Component, Path, PathBuf};
 
 use proc_macro::TokenStream;
 
 const DEFAULT_LIB_PATH: &str = "src/lib.rs";
-const DEFAULT_MODULE_FILE: &str = "rexc.rs";
 const ROOT_EXEMPT_DIRS: &[&str] = &["tests", "__tests__", "examples", "benches", "target", "generated"];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -18,8 +20,8 @@ pub(crate) struct Expected {
     pub(crate) relative: String,
 }
 
-/// `Some(expected)` when `path` is inside its crate's library source tree (and not exempt) and is not the expected
-/// module file.
+/// `Some(expected)` when `module-file` is configured, `path` is inside its crate's library source tree (and not
+/// exempt), and `path` is not the expected module file.
 pub(crate) fn misplaced(path: &Path) -> Option<Expected> {
     let path = normalize(path);
     let root = normalize(&crate_root(&path)?);
@@ -41,11 +43,7 @@ pub(crate) fn misplaced(path: &Path) -> Option<Expected> {
         }
     }
 
-    let module_file = manifest
-        .package_module_file
-        .clone()
-        .or_else(|| workspace_module_file(&root, &manifest))
-        .unwrap_or_else(|| DEFAULT_MODULE_FILE.to_string());
+    let module_file = manifest.package_module_file.clone().or_else(|| workspace_module_file(&root, &manifest))?;
 
     let expected = normalize(&source_dir.join(&module_file));
     if path == expected {
@@ -338,15 +336,47 @@ mod tests {
     }
 
     #[test]
-    fn only_the_crate_src_tree_must_be_rexc_rs() {
-        let root = scratch("tree", "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n");
-        let rexc = root.join("src/rexc.rs");
-        assert!(misplaced(&rexc).is_none());
+    fn without_module_file_any_source_file_is_accepted() {
+        let root = scratch("default-any", "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n");
+        for path in [
+            "src/rexc.rs",
+            "src/clipboard_host.rs",
+            "src/door_controller.rs",
+            "src/nested/mod.rs",
+            "tests/probe.rs",
+            "examples/probe.rs",
+            "benches/probe.rs",
+            "build.rs",
+            "target/debug/build/probe-hash/out/generated.rs",
+        ] {
+            assert!(misplaced(&root.join(path)).is_none(), "{path}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+
+        let root_lib = scratch(
+            "default-any-root-entry",
+            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n\n[lib]\npath = \"+.rs\"\n",
+        );
+        for path in ["rexc.rs", "clipboard_host.rs", "nested/mod.rs", "tests/probe.rs", "build.rs"] {
+            assert!(misplaced(&root_lib.join(path)).is_none(), "{path}");
+        }
+        let _ = std::fs::remove_dir_all(&root_lib);
+    }
+
+    #[test]
+    fn configured_module_file_enforces_src_tree_and_exempts_non_lib_paths() {
+        let root = scratch(
+            "tree",
+            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n\n[package.metadata.rexc]\nmodule-file = \"bindings.rs\"\n",
+        );
+        let expected = root.join("src/bindings.rs");
+        assert!(misplaced(&expected).is_none());
         let elsewhere = root.join("src/other.rs");
         let found = misplaced(&elsewhere).unwrap();
-        assert_eq!(found.path, rexc);
-        assert_eq!(found.relative, "src/rexc.rs");
-        assert_eq!(misplaced(&root.join("src/nested/mod.rs")).unwrap().path, rexc);
+        assert_eq!(found.path, expected);
+        assert_eq!(found.relative, "src/bindings.rs");
+        assert_eq!(misplaced(&root.join("src/rexc.rs")).unwrap().path, expected);
+        assert_eq!(misplaced(&root.join("src/nested/mod.rs")).unwrap().path, expected);
         for exempt in ["tests/probe.rs", "examples/probe.rs", "benches/probe.rs", "build.rs"] {
             assert!(misplaced(&root.join(exempt)).is_none(), "{exempt}");
         }
@@ -356,10 +386,11 @@ mod tests {
     }
 
     #[test]
-    fn lib_path_at_crate_root_expects_rexc_rs_at_root_and_exempts_non_lib_paths() {
+    fn lib_path_at_crate_root_with_configured_module_file_exempts_non_lib_paths() {
         let root = scratch(
             "root-entry",
-            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n\n[lib]\npath = \"+.rs\"\n",
+            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n\n[lib]\npath = \"+.rs\"\n\n\
+             [package.metadata.rexc]\nmodule-file = \"rexc.rs\"\n",
         );
         let rexc = root.join("rexc.rs");
         assert!(misplaced(&rexc).is_none());
@@ -385,36 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn custom_lib_subdir_expects_rexc_rs_in_that_subdir() {
-        let root = scratch(
-            "custom-dir",
-            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n\n[lib]\npath = \"rust/entry.rs\"\n",
-        );
-        let rexc = root.join("rust/rexc.rs");
-        assert!(misplaced(&rexc).is_none());
-
-        let found = misplaced(&root.join("rust/other.rs")).unwrap();
-        assert_eq!(found.path, rexc);
-        assert_eq!(found.relative, "rust/rexc.rs");
-
-        assert!(misplaced(&root.join("src/other.rs")).is_none());
-        assert!(misplaced(&root.join("tests/probe.rs")).is_none());
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn custom_module_file_from_package_and_workspace_metadata() {
-        let root = scratch(
-            "custom-module-file",
-            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\n\n[package.metadata.rexc]\nmodule-file = \"bindings.rs\"\n",
-        );
-        let expected = root.join("src/bindings.rs");
-        assert!(misplaced(&expected).is_none());
-        let found = misplaced(&root.join("src/rexc.rs")).unwrap();
-        assert_eq!(found.path, expected);
-        assert_eq!(found.relative, "src/bindings.rs");
-        let _ = std::fs::remove_dir_all(&root);
-
+    fn workspace_module_file_metadata_is_enforced_in_custom_lib_subdir() {
         let ws = std::env::temp_dir().join(format!("rexc-module-file-ws-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&ws);
         std::fs::create_dir_all(ws.join("member/rust")).unwrap();
@@ -433,6 +435,8 @@ mod tests {
         let found = misplaced(&ws.join("member/rust/rexc.rs")).unwrap();
         assert_eq!(found.path, member_expected);
         assert_eq!(found.relative, "rust/api.rs");
+        assert!(misplaced(&ws.join("member/src/other.rs")).is_none());
+        assert!(misplaced(&ws.join("member/tests/probe.rs")).is_none());
         let _ = std::fs::remove_dir_all(&ws);
     }
 

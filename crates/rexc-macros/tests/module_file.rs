@@ -1,5 +1,7 @@
-//! `#[rexc::module]` compiles in `src/rexc.rs`, and in `tests/`, `examples/`, `benches/` and `OUT_DIR`. Anywhere else
-//! under the crate's `src/` it fails and names `src/rexc.rs`.
+//! By default, `#[rexc::module]` compiles in any `.rs` file of a crate. When `[package.metadata.rexc] module-file`
+//! or `[workspace.metadata.rexc] module-file` is configured, `#[rexc::module]` inside the library source tree must
+//! live in that file (while `tests/`, `__tests__/`, `examples/`, `benches/`, `build.rs`, `target/`, `generated/`, and
+//! `OUT_DIR` remain exempt).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -23,6 +25,10 @@ fn manifest(rexc: &Path) -> String {
     )
 }
 
+fn manifest_with(rexc: &Path, extra: &str) -> String {
+    format!("{}{extra}", manifest(rexc))
+}
+
 fn cargo(dir: &Path, args: &[&str]) -> std::process::Output {
     Command::new("cargo")
         .args(args)
@@ -44,23 +50,57 @@ impl Store { pub fn go() {} }
 "#;
 
 #[test]
-fn a_module_outside_src_rexc_rs_fails_and_names_that_file() {
-    let dir = std::env::temp_dir().join(format!("rexc-file-probe-{}", std::process::id()));
+fn without_module_file_any_feature_named_file_compiles() {
+    let dir = std::env::temp_dir().join(format!("rexc-file-probe-any-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let rexc = rexc();
     write(&dir.join("Cargo.toml"), &manifest(&rexc));
+    write(&dir.join("src/lib.rs"), "mod clipboard_host;\npub use clipboard_host::*;\n");
+    write(&dir.join("src/clipboard_host.rs"), MISPLACED);
+    let ok = cargo(&dir, &["check"]);
+    let stderr = String::from_utf8_lossy(&ok.stderr);
+    assert!(ok.status.success(), "{stderr}{}", String::from_utf8_lossy(&ok.stdout));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let root_dir = std::env::temp_dir().join(format!("rexc-file-probe-any-root-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root_dir);
+    write(&root_dir.join("Cargo.toml"), &manifest_with(&rexc, "[lib]\npath = \"+.rs\"\n"));
+    write(&root_dir.join("+.rs"), "mod clipboard_host;\nmod rexc;\npub use clipboard_host::*;\npub use rexc::*;\n");
+    write(&root_dir.join("clipboard_host.rs"), MISPLACED);
+    write(
+        &root_dir.join("rexc.rs"),
+        "#[rexc::module(kotlin = \"probe.Ready\", swift = \"Ready\")]\npub trait Ready { fn go(&self); }\n",
+    );
+    let ok = cargo(&root_dir, &["check"]);
+    let stderr = String::from_utf8_lossy(&ok.stderr);
+    assert!(ok.status.success(), "{stderr}{}", String::from_utf8_lossy(&ok.stdout));
+    let _ = std::fs::remove_dir_all(&root_dir);
+}
+
+#[test]
+fn configured_package_module_file_fails_outside_and_exempts_non_lib_targets() {
+    let dir = std::env::temp_dir().join(format!("rexc-file-probe-pkg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let rexc = rexc();
+    write(
+        &dir.join("Cargo.toml"),
+        &manifest_with(&rexc, "[package.metadata.rexc]\nmodule-file = \"bindings.rs\"\n"),
+    );
     write(&dir.join("src/lib.rs"), "mod misplaced;\n");
     write(&dir.join("src/misplaced.rs"), MISPLACED);
     let failed = cargo(&dir, &["check"]);
     let stderr = String::from_utf8_lossy(&failed.stderr);
     assert!(!failed.status.success(), "{stderr}");
-    assert!(stderr.contains("REXC0113") && stderr.contains("src/rexc.rs") && stderr.contains("misplaced.rs"), "{stderr}");
+    assert!(
+        stderr.contains("REXC0113") && stderr.contains("src/bindings.rs") && stderr.contains("misplaced.rs"),
+        "{stderr}"
+    );
     assert!(stderr.matches("REXC0113").count() >= 2, "{stderr}");
 
-    write(&dir.join("src/lib.rs"), "mod rexc;\npub use rexc::*;\n");
+    write(&dir.join("src/lib.rs"), "mod bindings;\npub use bindings::*;\n");
     let _ = std::fs::remove_file(dir.join("src/misplaced.rs"));
     write(
-        &dir.join("src/rexc.rs"),
+        &dir.join("src/bindings.rs"),
         r#"
         include!(concat!(env!("OUT_DIR"), "/generated.rs"));
         #[rexc::module(kotlin = "probe.Ready", swift = "Ready")]
@@ -97,25 +137,30 @@ fn a_module_outside_src_rexc_rs_fails_and_names_that_file() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn manifest_with(rexc: &Path, extra: &str) -> String {
-    format!("{}{extra}", manifest(rexc))
-}
-
 #[test]
-fn lib_path_at_crate_root_checks_root_rexc_rs_and_exempts_non_lib_paths() {
-    let dir = std::env::temp_dir().join(format!("rexc-file-probe-root-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn configured_workspace_module_file_at_crate_root_exempts_non_lib_paths() {
+    let ws = std::env::temp_dir().join(format!("rexc-file-probe-ws-root-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&ws);
     let rexc = rexc();
     write(
+        &ws.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"member\"]\n\n[workspace.metadata.rexc]\nmodule-file = \"rexc.rs\"\n",
+    );
+    let dir = ws.join("member");
+    write(
         &dir.join("Cargo.toml"),
-        &manifest_with(
-            &rexc,
-            "[lib]\npath = \"+.rs\"\n\n[[test]]\nname = \"dunder\"\npath = \"__tests__/allowed.rs\"\n",
+        &format!(
+            "[package]\nname = \"rexc-file-probe\"\nversion = \"0.0.0\"\nedition = \"2021\"\npublish = false\n\
+             [lib]\npath = \"+.rs\"\n\n[[test]]\nname = \"dunder\"\npath = \"__tests__/allowed.rs\"\n\
+             [dependencies]\nrexc = {{ path = \"{}\" }}\n\
+             [dev-dependencies]\nrexc = {{ path = \"{}\" }}\n",
+            rexc.display(),
+            rexc.display()
         ),
     );
     write(&dir.join("+.rs"), "mod misplaced;\n");
     write(&dir.join("misplaced.rs"), MISPLACED);
-    let failed = cargo(&dir, &["check"]);
+    let failed = cargo(&ws, &["check", "-p", "rexc-file-probe"]);
     let stderr = String::from_utf8_lossy(&failed.stderr);
     assert!(!failed.status.success(), "{stderr}");
     assert!(
@@ -149,67 +194,8 @@ fn lib_path_at_crate_root_checks_root_rexc_rs_and_exempts_non_lib_paths() {
         &dir.join("__tests__/allowed.rs"),
         "#[rexc::module(kotlin = \"probe.Dunder\", swift = \"Dunder\")]\npub trait Dunder { fn go(&self); }\n#[test]\nfn holds() { let _ = Dunder::NAME; }\n",
     );
-    let ok = cargo(&dir, &["check", "--all-targets"]);
+    let ok = cargo(&ws, &["check", "-p", "rexc-file-probe", "--all-targets"]);
     let stderr = String::from_utf8_lossy(&ok.stderr);
     assert!(ok.status.success(), "{stderr}{}", String::from_utf8_lossy(&ok.stdout));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn custom_lib_subdir_checks_rexc_rs_in_that_subdir() {
-    let dir = std::env::temp_dir().join(format!("rexc-file-probe-subdir-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let rexc = rexc();
-    write(&dir.join("Cargo.toml"), &manifest_with(&rexc, "[lib]\npath = \"rust/entry.rs\"\n"));
-    write(&dir.join("rust/entry.rs"), "mod misplaced;\n");
-    write(&dir.join("rust/misplaced.rs"), MISPLACED);
-    let failed = cargo(&dir, &["check"]);
-    let stderr = String::from_utf8_lossy(&failed.stderr);
-    assert!(!failed.status.success(), "{stderr}");
-    assert!(
-        stderr.contains("REXC0113") && stderr.contains("belongs in rust/rexc.rs") && stderr.contains("misplaced.rs"),
-        "{stderr}"
-    );
-
-    let _ = std::fs::remove_file(dir.join("rust/misplaced.rs"));
-    write(&dir.join("rust/entry.rs"), "mod rexc;\npub use rexc::*;\n");
-    write(
-        &dir.join("rust/rexc.rs"),
-        "#[rexc::module(kotlin = \"probe.Ready\", swift = \"Ready\")]\npub trait Ready { fn go(&self); }\n",
-    );
-    let ok = cargo(&dir, &["check"]);
-    let stderr = String::from_utf8_lossy(&ok.stderr);
-    assert!(ok.status.success(), "{stderr}{}", String::from_utf8_lossy(&ok.stdout));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn custom_module_file_metadata_is_enforced() {
-    let dir = std::env::temp_dir().join(format!("rexc-file-probe-custom-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let rexc = rexc();
-    write(
-        &dir.join("Cargo.toml"),
-        &manifest_with(&rexc, "[package.metadata.rexc]\nmodule-file = \"bindings.rs\"\n"),
-    );
-    write(&dir.join("src/lib.rs"), "mod rexc;\n");
-    write(&dir.join("src/rexc.rs"), MISPLACED);
-    let failed = cargo(&dir, &["check"]);
-    let stderr = String::from_utf8_lossy(&failed.stderr);
-    assert!(!failed.status.success(), "{stderr}");
-    assert!(
-        stderr.contains("REXC0113") && stderr.contains("belongs in src/bindings.rs") && stderr.contains("src/rexc.rs"),
-        "{stderr}"
-    );
-
-    let _ = std::fs::remove_file(dir.join("src/rexc.rs"));
-    write(&dir.join("src/lib.rs"), "mod bindings;\npub use bindings::*;\n");
-    write(
-        &dir.join("src/bindings.rs"),
-        "#[rexc::module(kotlin = \"probe.Ready\", swift = \"Ready\")]\npub trait Ready { fn go(&self); }\n",
-    );
-    let ok = cargo(&dir, &["check"]);
-    let stderr = String::from_utf8_lossy(&ok.stderr);
-    assert!(ok.status.success(), "{stderr}{}", String::from_utf8_lossy(&ok.stdout));
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&ws);
 }

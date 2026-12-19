@@ -7,7 +7,9 @@ design is in [REXC.md](../REXC.md).
 
 ## 1. A Swift module
 
-A crate's Rexc modules are `src/rexc.rs`. Declare and re-export the module in `src/lib.rs`.
+A crate's Rexc modules can live in any feature-named `.rs` file reachable from the crate root (for example `src/rexc.rs`
+or `src/clipboard.rs`). Declare and re-export the module in `src/lib.rs`. If a repository wants to pin all modules to
+a single filename, it can opt in with `module-file` in `[package.metadata.rexc]` or `[workspace.metadata.rexc]`.
 
 ```rust
 // src/lib.rs
